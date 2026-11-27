@@ -22,6 +22,12 @@ export interface ProjectSummary {
   path: string
   /** Display name (the path's basename). */
   name: string
+  /** The name the person gave it, said in its place where set. */
+  label?: string
+  /** Its colour, a CSS colour: the fill of its mark where it has no logo. */
+  color?: string
+  /** Its logo, an image's data URL: its mark. */
+  logo?: string
   /** Its repository's address, origin's (`git.example.com/me/shop`), as the hooks name it; none for a project with no remote. */
   remote?: string
   /** ISO timestamp of the project's newest activity: its most recent session. */
