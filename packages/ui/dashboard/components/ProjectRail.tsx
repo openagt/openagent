@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { projectColorOf, projectInitials } from '@openagt/hooks'
 import { Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -24,13 +25,6 @@ export function waitingByProject(waiting: readonly Waiting[]): Map<string, numbe
     for (const id of new Set([item.projectId, ...(item.under ?? [])])) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
-}
-
-/** A project's mark: its picture, or the first two letters of its name on its colour. */
-export function railLetters(name: string): string {
-  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-  const letters = words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? name).slice(0, 2)
-  return letters.toUpperCase()
 }
 
 export function ProjectRail({
@@ -87,8 +81,12 @@ export function ProjectRail({
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
               >
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-muted text-[13px] font-semibold text-foreground transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl group-data-[lit]/press:bg-primary group-data-[lit]/press:text-primary-foreground">
-                  {railLetters(name)}
+                {/* Its picture, or its letters on its colour (Settings › Project › General). */}
+                <span
+                  className="flex size-11 items-center justify-center overflow-hidden rounded-2xl text-[13px] font-semibold text-white transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl"
+                  style={{ backgroundColor: projectColorOf(project) }}
+                >
+                  {project.logo ? <img src={project.logo} alt="" className="size-full object-cover" /> : projectInitials(name)}
                 </span>
                 {project.errors?.some(error => !error.fixed) && <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />}
                 {count > 0 && (

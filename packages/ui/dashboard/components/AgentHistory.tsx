@@ -33,6 +33,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
 import { PLUGINS_ENTRY } from './PluginsSettings.js'
+import { PROJECT_SETTINGS } from '../module/index.js'
 import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
@@ -532,6 +533,9 @@ export function AgentHistory({
                         </RailLabel>
                         <SidebarGroupContent>
                           <SidebarMenu className="gap-0.5">
+                            <SidebarMenuItem>
+                              <NavRow icon={Settings2} label="Project settings" active={false} href={`?settings=${PROJECT_SETTINGS}`} onClick={leave(() => onSettings(PROJECT_SETTINGS))} />
+                            </SidebarMenuItem>
                             <SidebarMenuItem>
                               <NavRow icon={Puzzle} label="Skills" active={false} href="?settings=skills" onClick={leave(() => onSettings('skills'))} />
                             </SidebarMenuItem>
@@ -1183,7 +1187,7 @@ function ColumnProjectMenu({ projectId, name, onSettings }: { projectId: string;
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
-          <DropdownMenuItem onClick={() => onSettings('skills')}>
+          <DropdownMenuItem onClick={() => onSettings(PROJECT_SETTINGS)}>
             <Settings2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             Project settings
           </DropdownMenuItem>

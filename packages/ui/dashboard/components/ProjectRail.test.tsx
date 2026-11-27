@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { TooltipProvider } from './ui/tooltip.js'
-import { ProjectRail, railLetters, waitingByProject } from './ProjectRail.js'
+import { ProjectRail, waitingByProject } from './ProjectRail.js'
 
 // The projects' rail: Home, a press per project with what waits there, and at its foot Settings and the person.
 
@@ -52,6 +52,11 @@ describe('ProjectRail', () => {
     expect(onHome).toHaveBeenCalled()
   })
 
+  test('a project with a picture shows it in place of its letters', () => {
+    renderRail({ projects: [{ ...APP, logo: 'data:image/png;base64,AAAA', color: '#16a34a' }] })
+    expect(screen.getByRole('link', { name: 'app' }).querySelector('img')!.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  })
+
   test('a project says how many things wait on you there, an agent at work, and what is wrong with it', () => {
     const { rail } = renderRail({ waiting: [item('app-1'), item('app-1'), item('__sessions__', ['app-1', 'site-2'])], workingIn: new Set(['site-2']) })
     expect(rail.getByRole('link', { name: 'app, 3 waiting on you' }).textContent).toBe('AP3')
@@ -74,10 +79,6 @@ describe('ProjectRail', () => {
     expect(onSettings).toHaveBeenCalled()
     expect(rail.getByRole('button', { name: 'the person' })).toBeTruthy()
   })
-})
-
-test('the letters: the first two of a one-word name, the first of each of two words', () => {
-  expect(['app', 'my-site', 'OpenAgent docs', 'x'].map(railLetters)).toEqual(['AP', 'MS', 'OD', 'X'])
 })
 
 test('what waits counts in its project and in each it is listed under, once', () => {

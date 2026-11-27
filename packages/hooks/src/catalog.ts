@@ -354,6 +354,21 @@ export const PROJECT_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#db2
 
 export type ProjectColor = (typeof PROJECT_COLORS)[number]
 
+/** The colour a project's mark is drawn on: its own, or with none picked one of {@link PROJECT_COLORS}, the same for a project every time. */
+export function projectColorOf(project: { id: string; color?: ProjectColor | undefined }): ProjectColor {
+  if (project.color !== undefined) return project.color
+  let hash = 0
+  for (const char of project.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return PROJECT_COLORS[hash % PROJECT_COLORS.length]!
+}
+
+/** The letters on a project's mark with no picture: the first letters of its first two words, or its first two letters. */
+export function projectInitials(name: string): string {
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const letters = words.length >= 2 ? `${[...words[0]!][0]}${[...words[1]!][0]}` : [...(words[0] ?? name)].slice(0, 2).join('')
+  return letters.toUpperCase()
+}
+
 /** The longest name a project is given. */
 export const PROJECT_LABEL_MAX = 60
 

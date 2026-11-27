@@ -26,7 +26,7 @@ import {
   type ProjectSummary,
   type UiSettingsProps,
 } from '@openagt/ui/module'
-import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, type ProjectColor } from '@openagt/hooks'
+import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
 import { typedRepository } from '@openagt/hooks/repository-address'
 import type { ProjectIdentity } from '../src/list.js'
 import { changeIdentity, readIdentityRights } from './calls.js'
@@ -44,20 +44,9 @@ import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 /** The longest side of a picture, as it is kept: the browser draws the picked file this big before it is sent. */
 export const LOGO_SIZE = 96
 
-/** The colour a project with none picked is drawn on: one of {@link PROJECT_COLORS}, the same for a project every time. */
-export function colorOf(project: { id: string; color?: ProjectColor | undefined }): ProjectColor {
-  if (project.color !== undefined) return project.color
-  let hash = 0
-  for (const char of project.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return PROJECT_COLORS[hash % PROJECT_COLORS.length]!
-}
-
-/** The letters on a project's mark with no picture: the first letters of its first two words, or its first two letters. */
-export function initialsOf(name: string): string {
-  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-  const letters = words.length >= 2 ? `${[...words[0]!][0]}${[...words[1]!][0]}` : [...(words[0] ?? name)].slice(0, 2).join('')
-  return letters.toUpperCase()
-}
+/** The colour a project's mark is drawn on, and its letters with no picture: the shell's rail draws them the same way. */
+export const colorOf = projectColorOf
+export const initialsOf = projectInitials
 
 /** A repo's address as its row says it: its owner and name (`vikejs/vike`), the host left to the line under it. */
 export function repoName(address: string): string {
