@@ -160,9 +160,15 @@ export interface UiPromptSaveProps {
   onDone(saved: boolean): void
 }
 
+/**
+ * The Settings entry about one project, the projects module's: its name, its logo and its repos.
+ * A link to a project's settings opens it for that project (`openSettings(PROJECT_SETTINGS, projectId)`).
+ */
+export const PROJECT_SETTINGS = 'project'
+
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's. */
+  /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's, but the one picked for its entry about each project. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -377,6 +383,12 @@ export interface ViewPlaces {
        * is drawn for none, and these words ask for one, with a press for each project that has it.
        */
       pickProject?: string
+      /**
+       * A module of the computer's entry about each project (projects' Settings › Project): listed in
+       * the "Project" group, before the projects' own packages' entries, for every project, and
+       * drawn for the one picked; with every project picked, `pickProject` asks for one.
+       */
+      project?: true
     }
     props: UiSettingsProps
   }

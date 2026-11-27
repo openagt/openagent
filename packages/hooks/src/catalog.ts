@@ -1,5 +1,6 @@
 import { MODULE_NAME } from './module.js'
 import type { AgentDriverOptions, RunOptions } from './run.js'
+import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
 // The catalog (#2394): the settings modules own and other modules read, declared here beside the
@@ -333,6 +334,61 @@ export interface ProjectRecord {
   path: string
   /** When it was added, ISO. */
   addedAt: string
+  /** What the person calls it, in place of its repository's name: one line, trimmed, at most {@link PROJECT_LABEL_MAX} characters. */
+  label?: string
+  /** Its mark's colour, one of {@link PROJECT_COLORS}; none: the dashboard's own pick for it. */
+  color?: ProjectColor
+  /** Its mark's picture, over the colour: a PNG or WebP `data:` address of at most {@link PROJECT_LOGO_MAX} characters (the browser makes it 96×96). */
+  logo?: string
+  /**
+   * The repos added beside the project's own in every session of it (Rom: "1 project can have
+   * multiple repos"), by their addresses as the hooks name a repository (`github.com/vikejs/vike`):
+   * at most {@link PROJECT_REPOS_MAX}, each once, never the project's own. The agent starts in the
+   * project's folder; each of these is a copy in the session's folder, as a repo ticked in the launcher is.
+   */
+  repos?: string[]
+}
+
+/** The colours a project's mark is drawn on. */
+export const PROJECT_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#db2777', '#7c3aed', '#0891b2', '#525252'] as const
+
+export type ProjectColor = (typeof PROJECT_COLORS)[number]
+
+/** The longest name a project is given. */
+export const PROJECT_LABEL_MAX = 60
+
+/** The longest picture a project keeps, as its `data:` address: 64 KB. */
+export const PROJECT_LOGO_MAX = 64 * 1024
+
+/** The most repos a project adds beside its own. */
+export const PROJECT_REPOS_MAX = 20
+
+/** A project's name as the person gave it, trimmed: one line of at most {@link PROJECT_LABEL_MAX} characters; undefined for anything else, an empty one too. */
+export function projectLabelOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const label = value.trim()
+  return label.length > 0 && label.length <= PROJECT_LABEL_MAX && !/[\u0000-\u001f\u007f]/.test(label) ? label : undefined
+}
+
+/** Whether `value` is one of {@link PROJECT_COLORS}. */
+export function isProjectColor(value: unknown): value is ProjectColor {
+  return typeof value === 'string' && (PROJECT_COLORS as readonly string[]).includes(value)
+}
+
+/** Whether `value` is a picture a project keeps: a base64 PNG or WebP `data:` address, at most {@link PROJECT_LOGO_MAX} characters. */
+export function isProjectLogo(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= PROJECT_LOGO_MAX && /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+}
+
+/**
+ * The repos a project adds beside its own, as a list keeps them: each a repository's address as
+ * the hooks name one (`github.com/vikejs/vike`, lower case), once, at most {@link PROJECT_REPOS_MAX};
+ * what is no address is left out.
+ */
+export function projectReposOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const addresses = value.flatMap(one => (typeof one === 'string' && one === addressOfRemote(`https://${one}`) ? [one] : []))
+  return [...new Set(addresses)].slice(0, PROJECT_REPOS_MAX)
 }
 
 /** The most projects a list keeps, so a hand-edited file cannot bloat. */
@@ -354,10 +410,22 @@ export const PROJECTS = defineSetting<ProjectRecord[]>({
     return value
       .flatMap((item): ProjectRecord[] => {
         if (!isMap(item)) return []
-        const { id, path, addedAt } = item
+        const { id, path, addedAt, label, color, logo, repos } = item
         if (typeof id !== 'string' || !id || typeof path !== 'string' || !path.startsWith('/') || typeof addedAt !== 'string' || seen.has(path)) return []
         seen.add(path)
-        return [{ id, path, addedAt }]
+        const named = projectLabelOf(label)
+        const added = projectReposOf(repos)
+        return [
+          {
+            id,
+            path,
+            addedAt,
+            ...(named !== undefined ? { label: named } : {}),
+            ...(isProjectColor(color) ? { color } : {}),
+            ...(isProjectLogo(logo) ? { logo } : {}),
+            ...(added.length > 0 ? { repos: added } : {}),
+          },
+        ]
       })
       .slice(0, MOST_PROJECTS)
   },
