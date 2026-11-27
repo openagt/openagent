@@ -2,15 +2,17 @@
 // launcher's box, with the repos on this computer among every module's (`composer.where`), and the
 // same picker as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
 // project, for another module's menu (`project.add`); "Remove
-// project…" in a project's menu; what fixes "Add your first project" (`app.attention`); and
-// Settings › Repos, the folders searched for repos. Its reads and writes are its own server part's
+// project…" in a project's menu; what fixes "Add your first project" (`app.attention`);
+// Settings › Repos, the folders searched for repos; and Settings › Project › General, a project's
+// name, logo and repos (`PROJECT_SETTINGS`). Its reads and writes are its own server part's
 // (`../src/server.ts`), this computer's.
 import { useRef } from 'react'
-import { defineUiModule } from '@openagt/ui/module'
-import { FolderSearch, Trash2 } from 'lucide-react'
+import { defineUiModule, PROJECT_SETTINGS } from '@openagt/ui/module'
+import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 import { ProjectControl, SidebarProject, reposHere } from './ProjectPicker.js'
+import { ProjectSettings } from './ProjectSettings.js'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { RepoFolders } from './RepoFolders.js'
 
@@ -28,6 +30,8 @@ export default defineUiModule({
       { place: 'composer.control', id: 'project', at: 'context', order: 0, View: ProjectControl },
       { place: 'sidebar.project', id: 'project', View: SidebarProject },
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
+      // First in the "Project" group: the project itself, its name, logo and repos, one project at a time.
+      { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, pickProject: 'Each project has its own name, logo and repos. Pick a project.', View: ProjectSettings },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.
