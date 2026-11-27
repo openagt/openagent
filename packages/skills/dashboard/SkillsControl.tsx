@@ -8,6 +8,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  SetupChip,
   SetupLine,
   SetupSaid,
   inWords,
@@ -21,8 +22,8 @@ import {
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { readSkillChoices, type SkillChoices } from './calls.js'
 
-// The "Skills" line of the gear's menu under the message box (`composer.control` at `setup`), after
-// the profile's: what a run gets. The plugins on in the project that give its runs something, each
+// The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
+// profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off. The plugins on in the project that give its runs something, each
 // ticked, tickable off: the run goes without it, so it gets none of its skills nor its steps; then
 // the project's own skills, all, none or each; both as the profile in force has them until a pick
 // here. Then the project's plugins and its skills in Settings. The picks are the run's options
@@ -134,8 +135,17 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
     onChange(withProject(next.length === held.length ? 'all' : next.length === 0 ? 'none' : next))
   }
   const allPicked = picks.project === undefined || picks.project === 'all'
+  // In the launcher's menu every plugin in view, a chip each; the list holds them too, with the project's skills.
+  const chips =
+    where === 'launcher'
+      ? choices.plugins.map(plugin => (
+          <SetupChip key={plugin.name} on={!picks.without.includes(plugin.name)} disabled={busy} onClick={() => togglePlugin(plugin.name)}>
+            {plugin.name}
+          </SetupChip>
+        ))
+      : undefined
   return (
-    <SetupLine icon={<Puzzle aria-hidden />} label="Skills" value={<span className="tabular-nums">{count}</span>} disabled={busy} className="min-w-[16rem]">
+    <SetupLine icon={<Puzzle aria-hidden />} label="Skills" lead={chips} value={<span className="tabular-nums">{where === 'launcher' ? `${count} skill${count === 1 ? '' : 's'}` : count}</span>} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
         <DropdownMenuLabel>{editor ? 'Plugins, this profile' : 'Plugins, this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (

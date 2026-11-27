@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { RunOptions } from '@openagt/hooks'
-import { SetupRows, effortLabel, forgetRemembered, type ModuleCallResult, type UiComposerIn } from '@openagt/ui/module'
+import { SetupRows, effortLabel, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { AgentControl, AgentMenu, ModelWords, type MenuAgent } from './AgentMenu.js'
 
@@ -167,7 +167,7 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, seen }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void }) {
+function Box({ box, start = {}, seen, say = () => {} }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say'] }) {
   const [options, setOptions] = useState<RunOptions>(start)
   const control = (
     <AgentControl
@@ -178,7 +178,7 @@ function Box({ box, start = {}, seen }: { box: UiComposerIn; start?: RunOptions;
         seen?.(next)
       }}
       busy={false}
-      say={() => {}}
+      say={say}
     />
   )
   // A profile's editor draws the controls as rows of its form.
@@ -187,54 +187,71 @@ function Box({ box, start = {}, seen }: { box: UiComposerIn; start?: RunOptions;
 
 const trigger = () => screen.findByRole('button', { name: /^Coding agent: / })
 
+/** A row of segments of the "Agent" part, by its name, and the one it has picked. */
+const segments = (name: string) => screen.getByRole('radiogroup', { name })
+const pickedIn = (name: string) => within(segments(name)).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent
+
 describe('the control under the message box', () => {
-  test('in the launcher it shows the agent picked for every next run; a pick is the next run\'s option, and every next run\'s on this computer', async () => {
+  test("in the launcher, rows of the menu's \"Agent\": the agent picked for every next run, its models and the model's levels, each one press; a pick is the next run's option, and every next run's on this computer", async () => {
     const { host, callComputer } = hostFor({ picked: { driver: 'codex', model: 'gpt-5.6' } })
     const seen = vi.fn()
-    renderWithHost(<Box box="launcher" seen={seen} />, host)
-    await waitFor(async () => expect((await trigger()).getAttribute('aria-label')).toBe('Coding agent: Codex · Model: GPT-5.6'))
-    fireEvent.click(await trigger())
-    fireEvent.click(screen.getByRole('menuitem', { name: /Claude Code/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Opus 5.5' }))
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
+    await waitFor(() => expect(pickedIn('Coding agent')).toBe('Codex'))
+    expect(pickedIn('Model')).toBe('GPT-5.6')
+    // The menu's button says the model short; its hover all of it.
+    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Codex · Model: GPT-5.6', short: 'GPT-5.6' })
+    // An agent picked alone runs on its own default model.
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } })
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
+    expect(pickedIn('Model')).toBeUndefined()
+    fireEvent.click(within(segments('Model')).getByRole('radio', { name: 'Opus 5.5' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus' } })
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus' }))
-    // The model's own levels; a level picked goes with the run's options too.
-    fireEvent.click(await trigger())
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
+    // The model's own levels, after the agent's default; a level picked goes with the run's options too.
+    await waitFor(() => expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Default', 'Low', 'High']))
+    expect(pickedIn('Effort')).toBe('Default')
+    fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: 'Opus 5.5 High' }))
+    fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'Default' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus' } })
   })
 
-  test("an agent's row says the account its runs take first; its part lists its models, then its accounts, which put another first, or add one", async () => {
+  test("the agent's row of accounts says the one its runs take first; its list puts another first, or adds one", async () => {
     const { host, runComputerCommand } = hostFor()
     renderWithHost(<Box box="launcher" />, host)
-    fireEvent.click(await trigger())
-    const row = await screen.findByRole('menuitem', { name: /Claude Code/ })
-    await waitFor(() => expect(row.textContent).toBe('Claude CodeAda·22%'))
-    fireEvent.click(row)
-    const part = (await screen.findByText('Accounts')).closest('[role=menu]')!
-    expect([...part.querySelectorAll('[role=menuitem]')].map(item => item.textContent)).toEqual(['Opus 5.5', 'Ada22%', 'Dani61%', 'Add account…'])
+    const account = await screen.findByRole('button', { name: 'Account' })
+    await waitFor(() => expect(account.textContent).toBe('Ada·22%'))
+    await openMenu(account)
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Ada22%', 'Dani61%', 'Add account…'])
     fireEvent.click(screen.getByRole('menuitem', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
     expect(host.openPage).toHaveBeenCalledWith('permissions')
   })
 
-  test('an agent with no account read, or whose program is not here, has no accounts part', async () => {
+  test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {
     const { host } = hostFor({ agents: [OFFERED[0], { ...OFFERED[1], models: { models: [], error: '`codex` not found', missing: true } }], list: { claude: [], codex: [{ name: 'This computer', who: 'Ada L', own: true }], notInstalled: ['codex'] } })
     renderWithHost(<Box box="launcher" />, host)
-    fireEvent.click(await trigger())
+    await waitFor(() => expect(pickedIn('Coding agent')).toBe('Claude Code'))
+    const codex = within(segments('Coding agent')).getByRole('radio', { name: 'Codex' })
+    expect(codex.hasAttribute('data-disabled')).toBe(true)
+    expect(codex.getAttribute('title')).toBe('Codex is not installed.')
     await new Promise(resolve => setTimeout(resolve, 20))
-    expect(screen.getByRole('menuitem', { name: /Codex/ }).textContent).toBe('Codex')
-    expect(screen.getByRole('menuitem', { name: /Claude Code/ }).textContent).toBe('Claude Code')
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
   })
 
-  test('in a session it says the agent and model the record keeps, in words, and is no button', async () => {
+  test('in a session it says the agent and model the record keeps, in words, and is no button; the button says it short', async () => {
     const { host } = hostFor()
-    const { container } = renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    const say = vi.fn()
+    const { container } = renderWithHost(<Box box="session" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
     const said = await screen.findByText('Opus 5.5')
     expect(said.closest('button')).toBeNull()
-    expect(isMark(said.previousElementSibling)).toBe(true)
     expect(screen.getByText('High').className).toContain('text-xs')
+    expect(screen.getByText('Claude Code')).toBeTruthy()
+    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: 'Opus 5.5 High' })
     cleanup()
     renderWithHost(<Box box="session" />, host)
     await new Promise(resolve => setTimeout(resolve, 20))

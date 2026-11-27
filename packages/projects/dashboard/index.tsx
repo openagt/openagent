@@ -1,6 +1,6 @@
-// projects' UI part: the package's `./dashboard` export. The project picker in the row above the
-// launcher's box, with the repos on this computer among every module's (`composer.where`), and the
-// same picker as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
+// projects' UI part: the package's `./dashboard` export. The list of where a session works, the left
+// column of the menu under the launcher's box, with the repos on this computer among every module's (`composer.where`), and the
+// same list as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
 // project, for another module's menu (`project.add`); "Remove
 // project…" in a project's menu; what fixes "Add your first project" (`app.attention`); and
 // Settings › Repos, the folders searched for repos. Its reads and writes are its own server part's
@@ -24,8 +24,8 @@ export default defineUiModule({
   name: 'projects',
   hooks: {
     'ui.view': [
-      // First in the row above the box: where the session works, before the branch it starts from.
-      { place: 'composer.control', id: 'project', at: 'context', order: 0, View: ProjectControl },
+      // The left column of the box's menu: where the session works.
+      { place: 'composer.control', id: 'project', at: 'project', View: ProjectControl },
       { place: 'sidebar.project', id: 'project', View: SidebarProject },
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
     ],

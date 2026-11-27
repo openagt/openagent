@@ -34,26 +34,20 @@ const STARTING_SAID_AFTER_MS = 300
 // commands, and Start (posted over `sendStart`), which the daemon hands to the computer's run host
 // (#2394). The editor + control row are the shared Composer (#721); this form owns the submit.
 // What would stop the run (a coding agent not installed or logged out) is said before the Start,
-// from the check of the host the run goes to: this computer's, or the one picked in "Run on". The
+// from the check of the host the run goes to: this computer's, or the one picked in "Runs on". The
 // line a press fixes is said with its press inside: logging the agent in here. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
 // comes or goes.
 // The Context picker (#439/#314) gives the run files to look at: the picked files ride the prompt as
-// one `Context:` line at its end. The repos a session works with are a module's control after it
-// (`composer.control` at `context`), which writes them to the run's options.
-// The row above the box says where the Start goes: the "Run on" pick, which the Composer draws
-// first, then the modules' controls there (`composer.control` at `start`: the project, the projects
-// module's picker, and the branch the agent starts from).
-// Under the box, first, the gear: the session's setup in one menu (SessionSetup.tsx), then the
-// Context picker and the modules' controls there; the model menu is at the right. The gear's hover says its picks, so nothing is hidden.
-// Its last line, set apart, "When it finishes": what the agent does by itself then (the Auto level).
-// In it, how far the run takes its work: Off, then the levels the modules offer (`composer.auto`),
-// then Open PR and Merge on green where the project has a git host.
-// The level goes with the Start; Off sends none. Until the person
-// picks, the button shows the pick the daemon will start the run at: Commit, which pushes
-// nothing. Saved, so the pick holds for every next run.
-// The gear's first lines are the modules' (`composer.control` at `setup`): what they pick goes with
-// the Start in its run options.
+// one `Context:` line at its end.
+// Under the box, one button opens one menu (BoxMenu.tsx): where the session works (the projects
+// module's list), the coding agent, its model and effort, and the session's setup, every pick the
+// modules' (`composer.control`), which go with the Start in its run options, and "Runs on", where
+// the Start goes. The form adds its own row to the setup, "When it finishes": what the agent does
+// by itself then (the Auto level): Off, then the levels the modules offer (`composer.auto`), then
+// Open PR and Merge on green where the project has a git host. The level goes with the Start; Off
+// sends none. Until the person picks, the row shows the pick the daemon will start the run at:
+// Commit, which pushes nothing. Saved, so the pick holds for every next run.
 // With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
@@ -141,7 +135,7 @@ export function StartAgentForm({
   // fixed: the host's own check says what is still in the way.
   const runItems = (attention ?? []).filter(item => item.scope === 'run').length
   const readiness = useLoaded(() => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, options)), null, [projectId, JSON.stringify(options), runItems, host?.id])
-  // What the gear's hover says of its own line with the menu shut; the modules' lines say theirs.
+  // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
   const submit = async (text: string, { images }: { images: string[] }) => {
@@ -196,7 +190,7 @@ export function StartAgentForm({
         addContext={addContext}
         removeContext={removeContext}
         controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
-        // The gear's lines (his order), after the modules': set apart, what becomes of the work.
+        // The form's row of the menu's "This session", after the modules': what becomes of the work.
         setup={{
           said: setupSaid,
           lines: (

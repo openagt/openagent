@@ -92,7 +92,7 @@ function OptionsSaid({ options, onSaid }: { options: RunOptions; onSaid: (key: s
     <DropdownMenu open={false}>
       <DropdownMenuContent keepMounted>
         <ComposerControls at="setup" box={box} onSaid={onSaid} />
-        <ComposerControls at="row" box={box} onSaid={onSaid} />
+        <ComposerControls at="agent" box={box} onSaid={onSaid} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -307,7 +307,7 @@ function ProfileEditor({ host, profile, onDone }: { host: ModuleHost; profile?: 
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Its sessions</p>
           <SetupRows>
-            <ComposerControls at="row" box={box} />
+            <ComposerControls at="agent" box={box} />
             <ComposerControls at="setup" box={box} />
           </SetupRows>
         </div>

@@ -205,11 +205,13 @@ export type UiComposerIn =
   /** A profile's editor: the profile's options, which a run on it gets where it picks none. */
   | 'profile'
 
-/** What a control says of its pick with the gear's menu shut, in its hover; and whether a run needs a press of it first. */
+/** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
 export interface UiControlSaid {
   /** A few words: "3 skills", "@octocat". */
   words: string
-  /** It needs a press before a run can do its work (no account to push as): the gear is in the warning's colour. */
+  /** Fewer words, said on the menu button itself, after the project: the model and its effort ("Opus 5.5 Low"). */
+  short?: string
+  /** It needs a press before a run can do its work (no account to push as): the menu button's gear is in the warning's colour. */
   warn?: boolean
 }
 
@@ -234,7 +236,7 @@ export interface UiComposerControlProps {
   busy: boolean
   /** In the launcher: move it to another project, or to no project (`undefined`), what is typed in the box taken along. */
   pickProject?(projectId: string | undefined): void
-  /** Say what the control picks, for the gear's hover with its menu shut; nothing to say when it is not drawn. A control in the gear's menu stays mounted while the menu is shut. */
+  /** Say what the control picks, for the menu button with its menu shut; nothing to say when it is not drawn. A control in the box's menu stays mounted while the menu is shut. */
   say(said: UiControlSaid | undefined): void
 }
 
@@ -336,12 +338,15 @@ export interface ViewPlaces {
   /** Words at the end of the row above a session's message box: github's pull request labels. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**
-   * A control of the message box, writing its module's run options: a line of the gear's menu
-   * (`setup`), after the gear in the row under the box (`context`: where the run works and starts,
-   * as Claude Code on the web has its environment, repos and branch there), or at the right of that
-   * row (`row`: the model). Drawn in the launcher, in a session's box, and in a profile's editor.
+   * A control of the message box, writing its module's run options, in the one menu the button
+   * under the box opens: its left column (`project`: where the session works, the launcher's
+   * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
+   * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
+   * the run works with and starts from (`context`: its repos, its branch). Drawn in the launcher, in
+   * a session's box, and in a profile's editor (`agent` and `setup`), each as a row of a form
+   * (`SetupRows`).
    */
-  'composer.control': { entry: { id: string; at: 'setup' | 'context' | 'row'; order?: number }; props: UiComposerControlProps }
+  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /**
    * Prompts a person saved, which the message box offers in its `/` menu and its Commands menu,
    * each loading its text into the box. The view is the panel that saves what the box holds as

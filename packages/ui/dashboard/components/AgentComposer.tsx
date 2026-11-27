@@ -279,7 +279,7 @@ export function AgentComposer({
 
   const surfacedError = error ?? stopError
 
-  // What the gear's hover says of the session's setup with its menu shut.
+  // What the menu button's hover says of the session's setup with its menu shut.
   const noProject = projectId === SESSIONS_ID
   const setupSaid = autoSaid(picked ?? recorded, levels)
 
@@ -303,9 +303,8 @@ export function AgentComposer({
         sessionRow={row}
         sessionContext={context}
         {...(contextSet ? { addContext: contextSet.add, removeContext: contextSet.remove } : {})}
-        // The launcher's gear, line for line in its places: the modules' lines, as the session's record
-        // keeps its options; then, set apart and still a pick, "When it finishes". After the
-        // gear, the modules' controls there. The files picked for the next message are chips in the box.
+        // The launcher's menu, the project fixed: the modules' rows, as the session's record keeps its
+        // options; then, still a pick, "When it finishes". The files picked for the next message are chips in the box.
         controlBox={controlBox}
         setup={{
           said: setupSaid,

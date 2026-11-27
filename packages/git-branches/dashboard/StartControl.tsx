@@ -1,5 +1,5 @@
 import { useMemo, useState, type ComponentProps } from 'react'
-import { Check, GitBranch, Search } from 'lucide-react'
+import { Check, ChevronDown, GitBranch, Search } from 'lucide-react'
 import {
   Combobox,
   DropdownMenu,
@@ -21,17 +21,17 @@ import {
   PICKER_SEARCH_CLASS,
   MenuMark,
   OptionLabel,
-  RowChevron,
-  RowSaid,
   ScrollArea,
+  SetupRow,
+  SetupSaid,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   cn,
-  rowButtonClass,
   tellNextRunPicked,
   useLoaded,
   useModuleHost,
+  usePickClass,
   usePickerSearch,
   usePopupPosition,
   type UiComposerControlProps,
@@ -41,8 +41,8 @@ import { server, type StartFrom, type StartPlaces } from './calls.js'
 import { withRepos } from './ReposControl.js'
 import { folderName, type SessionRepo } from '../src/repo-names.js'
 
-// The branch a run starts from, in the row under the message box (`composer.control` at
-// `context`), after the project and its repos. With repos copied into the session's folder it is
+// The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
+// the session's repos. With repos copied into the session's folder it is
 // "Branches", as Claude Code on the web's with more than one repo: a row per repo, the project's
 // first, each with the branch it starts from and a menu of origin's others; a copy's pick goes with
 // the Start in its run options. With none, In the launcher, a menu to pick it: the project's main branch (origin's
@@ -51,7 +51,7 @@ import { folderName, type SessionRepo } from '../src/repo-names.js'
 // search for a repository that has hundreds. The button reads the pick itself, so where a Start
 // begins is on screen with the menu shut. The pick holds for every next run of the project on this
 // computer (`START_FROM`), and the run's checkout step reads it. Drawn only where it is obeyed: a
-// project with a remote whose folder is on a branch. A session's row says the branch it started
+// project with a remote whose folder is on a branch. A session's menu says the branch it started
 // from, as its record vouches for it, and the one it works on in the hover; a profile's editor,
 // for any project, draws nothing.
 
@@ -97,9 +97,10 @@ function BranchesMenu({ projectId, options, onChange, busy }: { projectId?: stri
   }
   const said = 'Where each repo starts from'
   return (
+    <SetupRow icon={<GitBranch aria-hidden />} label="Branches">
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
-        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label="Branches" />} />} />
+        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={`${repos.length + (places ? 1 : 0)} repos`} />} />} />
         <TooltipContent>{said}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="w-[20rem] max-w-[var(--available-width)]">
@@ -128,6 +129,7 @@ function BranchesMenu({ projectId, options, onChange, busy }: { projectId?: stri
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+    </SetupRow>
   )
 }
 
@@ -182,12 +184,7 @@ function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: stri
   if (from === undefined) return null
   const on = read?.on
   const said = on !== undefined && on !== from ? `Started from ${from}, works on ${on}` : `Started from ${from}`
-  return (
-    <RowSaid tip={said}>
-      <GitBranch className="size-4 shrink-0" aria-hidden />
-      <span className="truncate">{from}</span>
-    </RowSaid>
-  )
+  return <SetupSaid icon={<GitBranch aria-hidden />} label="Started from" value={from} tip={said} />
 }
 
 /** What the button reads for a pick (none is the main branch): the branch's name, the local one marked as such. */
@@ -197,16 +194,14 @@ function startFromLabel(pick: StartFrom | undefined, main: string, local: string
 }
 
 /**
- * The branch row's button, by look alone: a word and an icon that say the branch, and the chevron
- * of a menu. Of a set width at most, important to hold on a phone too: a branch's name can run
- * past the row's, and would squeeze the words beside it to nothing.
+ * The branch row's pick, by look alone: the branch, and the chevron of a select. Of a set width at
+ * most: a branch's name can run past the row's.
  */
 function BranchButton({ label, className, ...props }: { label: string } & ComponentProps<'button'>) {
   return (
-    <button type="button" {...props} className={cn(rowButtonClass, 'max-w-[16rem]!', className)}>
-      <GitBranch className="size-4 shrink-0" aria-hidden />
+    <button type="button" {...props} className={cn(usePickClass(), 'max-w-[16rem]', className)}>
       <span className="truncate">{label}</span>
-      <RowChevron />
+      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   )
 }
@@ -256,6 +251,7 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
   )
   const picked = pick === undefined ? rows[0]! : pick.kind === 'local' ? rows[1]! : (rows.find(row => row.value === `published:${pick.branch}`) ?? { value: `published:${pick.branch}`, label: pick.branch, pick })
   return (
+    <SetupRow icon={<GitBranch aria-hidden />} label="Starts from">
     <Combobox.Root<Row>
       items={rows}
       limit={ROWS_DRAWN}
@@ -309,5 +305,6 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
         </Combobox.Positioner>
       </Combobox.Portal>
     </Combobox.Root>
+    </SetupRow>
   )
 }

@@ -208,7 +208,8 @@ describe("a session's start", () => {
     renderWithHost(<StartControl {...props} />, host)
     const said = await screen.findByText('main')
     expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { agentId: 'run1' })
-    expect((await hoverTooltip(said.parentElement!)).textContent).toBe('Started from main, works on agent-fix-it')
+    expect(said.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Started from')
+    expect((await hoverTooltip(said)).textContent).toBe('Started from main, works on agent-fix-it')
     cleanup()
     const { container } = renderWithHost(<StartControl {...props} in="profile" />, host)
     expect(container.textContent).toBe('')
@@ -221,7 +222,9 @@ describe('Branches, with repos copied into the session', () => {
     const options: RunOptions = { publish: 'commit', 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }
     renderWithHost(<StartControl in="launcher" projectId="p1" options={options} onChange={onChange} busy={false} say={() => {}} />, host)
     const button = await screen.findByRole('button', { name: 'Branches each repo starts from' })
-    expect(button.textContent).toBe('Branches')
+    // A row of the box's menu, "Branches", its pick saying how many repos start somewhere.
+    expect(button.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Branches')
+    expect(button.textContent).toBe('2 repos')
     await openMenu(button)
     const rows = await screen.findAllByRole('menuitem')
     await waitFor(() => expect(rows.map(row => row.textContent)).toEqual(['This projectmain', 'notestrunk']))

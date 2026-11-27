@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as renderPage, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { forgetRemembered } from '../lib/use-async.js'
-import { MARKDOWN_RENDER, openMenu } from '../test-utils.js'
+import { MARKDOWN_RENDER } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption } from '../lib/use-modules.js'
 import { keepDraft, keepDraftImages, keptDraft, keptDraftImages, takePendingDraft } from '../lib/draft-handoff.js'
 import { resetRunHostsForTest, selectHost } from '../lib/run-hosts.js'
@@ -47,14 +47,13 @@ vi.mock('../lib/use-start-agent.js', async () => ({
 }))
 
 // The Composer is exercised by its own tests; here it hands back a typed submit, shows whether
-// the form lets it submit at all, and renders the launcher's controls: the gear's lines in a menu
-// that stands open, as the gear's does once pressed, and what its hover says beside it.
+// the form lets it submit at all, and renders the launcher's controls: the lines of the box's menu,
+// as they stand in it once it is open, and what the menu button's hover says beside it.
 const composerProps = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const composerFocus = vi.hoisted(() => vi.fn())
 const composerClear = vi.hoisted(() => vi.fn())
 vi.mock('./Composer.js', async () => {
   const { forwardRef, useImperativeHandle } = await import('react')
-  const { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } = await import('./ui/dropdown-menu.js')
   const Composer = forwardRef((props: any, ref: any) => {
     composerProps.current = props
     useImperativeHandle(ref, () => ({
@@ -64,13 +63,11 @@ vi.mock('./Composer.js', async () => {
     return (
       <>
         <div data-testid="starts-at">{props.startsAt}</div>
-        <div data-testid="controls">{props.controls}</div>
         <div data-testid="files">{props.attached?.join(', ')}</div>
         {props.setup && (
-          <DropdownMenu open>
-            <DropdownMenuTrigger data-warn={props.setup.warn === true}>gear</DropdownMenuTrigger>
-            <DropdownMenuContent aria-label="This session">{props.setup.lines}</DropdownMenuContent>
-          </DropdownMenu>
+          <section aria-label="This session" data-warn={props.setup.warn === true}>
+            {props.setup.lines}
+          </section>
         )}
         <div data-testid="said">{props.setup?.said}</div>
         <div data-testid="notes">{props.notes}</div>
@@ -129,18 +126,18 @@ afterEach(() => {
 const COMMANDS = [{ name: 'work-queue', description: 'Work the agent queue' }]
 const noop = () => {}
 
-/** The gear's menu, open. */
-const gearMenu = () => screen.getByRole('menu', { name: 'This session' })
-/** The gear's "When it finishes" line (the Auto level); its text says the publish pick. */
+/** The menu's "When it finishes" row (the Auto level). */
 const autoMenu = () => {
-  const line = screen.queryAllByRole('menuitem').find(item => item.textContent?.startsWith('When it finishes: '))
-  if (!line) throw new Error('the gear has no "When it finishes" line')
+  const line = document.querySelector<HTMLElement>('[data-setup-line="When it finishes"]')
+  if (!line) throw new Error('the menu has no "When it finishes" row')
   return line
 }
-/** What the gear's hover says with its menu shut. */
+/** The level the row has picked. */
+const autoPick = (): string => within(autoMenu()).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent ?? ''
+/** What the menu button's hover says with its menu shut. */
 const gearSaid = (): string => screen.getByTestId('said').textContent ?? ''
-/** The labels of the publish options the open "When it finishes" list has. */
-const publishOptions = () => screen.getAllByRole('menuitemradio').map(item => item.querySelector('span > span')!.textContent)
+/** The levels the "When it finishes" row offers. */
+const publishOptions = () => within(autoMenu()).getAllByRole('radio').map(radio => radio.textContent)
 /** A project with a remote on GitHub. */
 const WITH_BRANCHES = { commands: [], gitHost: true, remote: true, address: 'github.com/acme/shop' }
 
@@ -313,30 +310,28 @@ describe('StartAgentForm (#1774)', () => {
     expect(alert.parentElement!.dataset.testid).toBe('notes')
   })
 
-  test("the gear's line after the modules', set apart: \"When it finishes\"; the files picked are chips in the box, nothing of the form's after the gear", async () => {
+  test("the form's line of the box's menu: \"When it finishes\"; the files picked are chips in the box", async () => {
     onCommands.mockResolvedValue(WITH_BRANCHES)
     render(<StartAgentForm {...props} context={new Set(['src/app.ts'])} />)
-    const auto = await waitFor(autoMenu)
-    expect(auto.textContent).toBe('When it finishes: Commit')
-    expect(auto.previousElementSibling?.getAttribute('role')).toBe('separator')
-    expect(screen.getByTestId('controls').textContent).toBe('')
+    await waitFor(autoMenu)
+    expect(autoPick()).toBe('Commit')
     expect(screen.getByTestId('files').textContent).toBe('src/app.ts')
   })
 
-  test("the gear's hover says its own pick with the menu shut, the level; the modules' lines say theirs", async () => {
+  test("the menu button's hover says the form's own pick with the menu shut, the level; the modules' lines say theirs", async () => {
     onCommands.mockResolvedValue(WITH_BRANCHES)
     prefs.current = { publish: 'merge' }
     render(<StartAgentForm {...props} projectName="gemstack" />)
     await waitFor(() => expect(gearSaid()).toBe('Merge on green'))
   })
 
-  test('a session with no project: the gear has "When it finishes", which goes with the Start; no file Context after it', async () => {
+  test('a session with no project: the menu has "When it finishes", which goes with the Start', async () => {
     onCommands.mockResolvedValue(null)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} projectId="session" />)
     await waitFor(() => expect(gearSaid()).toBe('Commit'))
-    expect(autoMenu().textContent).toBe('When it finishes: Commit')
-    expect(screen.getByTestId('controls').textContent).toBe('')
+    expect(autoPick()).toBe('Commit')
+    expect(autoMenu().textContent).toContain('For each copied repo it changed')
     // The level goes for the repos a module's control picks; with none, the host drops it.
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('session', 'do the thing', { publish: 'commit' }))
@@ -346,20 +341,19 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue(WITH_BRANCHES)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
-    expect(autoMenu().textContent).toBe('When it finishes: Commit')
+    expect(autoPick()).toBe('Commit')
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
 
-    await openMenu(autoMenu())
     expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Open PR/ }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Open PR' }))
     expect(updatePreferences).toHaveBeenCalledWith({ publish: 'pr' })
 
     cleanup()
     start.mockClear()
     prefs.current = { publish: 'merge' }
     render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(autoMenu().textContent).toBe('When it finishes: Merge on green'))
+    await waitFor(() => expect(autoPick()).toBe('Merge on green'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'merge' }))
 
@@ -367,7 +361,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockClear()
     prefs.current = { publish: 'nothing' }
     render(<StartAgentForm {...props} />)
-    expect(autoMenu().textContent).toBe('When it finishes: Auto off')
+    expect(autoPick()).toBe('Off')
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'nothing' }))
   })
@@ -377,8 +371,7 @@ describe('StartAgentForm (#1774)', () => {
     prefs.current = { publish: 'merge' }
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(autoMenu().textContent).toBe('When it finishes: Publish branch'))
-    await openMenu(autoMenu())
+    await waitFor(() => expect(autoPick()).toBe('Publish branch'))
     expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch'])
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'merge' }))
@@ -388,8 +381,7 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: false, remote: false })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(autoMenu().textContent).toBe('When it finishes: Commit'))
-    await openMenu(autoMenu())
+    await waitFor(() => expect(autoPick()).toBe('Commit'))
     expect(publishOptions()).toEqual(['Off', 'Commit'])
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
@@ -398,7 +390,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockClear()
     prefs.current = { publish: 'merge' }
     render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(autoMenu().textContent).toBe('When it finishes: Commit'))
+    await waitFor(() => expect(autoPick()).toBe('Commit'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'merge' }))
   })
@@ -409,7 +401,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockResolvedValue({ agentId: 'r1' })
     const onAgentStarted = vi.fn()
     render(<StartAgentForm {...props} projectName="gemstack" onAgentStarted={onAgentStarted} />)
-    await waitFor(() => expect(autoMenu().textContent).toBe('When it finishes: Open PR'))
+    await waitFor(() => expect(autoPick()).toBe('Open PR'))
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(onAgentStarted).toHaveBeenCalled())

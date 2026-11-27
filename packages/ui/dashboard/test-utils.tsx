@@ -3,9 +3,9 @@ import { continuationPrompt, type AgentCalls } from '@openagt/hooks'
 import { mountedOf, type Mounted, type MountedModules, type MountedOption } from './lib/use-modules.js'
 import type { UiMarkdownProps, UiQuestionProps, UiRender } from './module/index.js'
 
-// The gear and its lines, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
+// The box's menu and its rows, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
 import { openMenu } from './module/testing.js'
-export { hoverTooltip, openMenu, GearMenu, gear, setupLine, openSetupLine } from './module/testing.js'
+export { hoverTooltip, openMenu, GearMenu, gear, setupLine, linePress, openSetupLine } from './module/testing.js'
 
 /**
  * A coding agent's words for its calls (`RunAgent.calls`), as the chat's tests word theirs: Claude

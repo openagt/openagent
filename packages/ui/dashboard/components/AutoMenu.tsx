@@ -1,18 +1,11 @@
-import { Check, GitMerge } from 'lucide-react'
+import { GitMerge } from 'lucide-react'
 import type { UiProject } from '@openagt/hooks/ui'
 import type { PublishPick } from '../../src/client.js'
 import { pickIn } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { onIn } from './Places.js'
-import { SetupLine } from './SessionSetup.js'
-import { OptionLabel } from './ui/option-label.js'
-import {
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-} from './ui/dropdown-menu.js'
+import { SetupRow } from './SessionSetup.js'
+import { Segmented } from './ui/segmented.js'
 
 /** A level of the menu: its pick, and what the menu says of it. */
 export interface AutoLevel {
@@ -41,14 +34,14 @@ export function autoPickIn(saved: PublishPick | undefined, levels: readonly Auto
   return pickIn(saved, levels.map(level => level.id))
 }
 
-/** The level in the words the gear's menu and its hover say: "Off" alone would not say what is off. */
+/** The level in the words the menu button's hover says: "Off" alone would not say what is off. */
 export function autoSaid(publish: PublishPick, levels: readonly AutoLevel[]): string {
   return publish === 'nothing' ? 'Auto off' : (levels.find(level => level.id === publish)?.label ?? publish)
 }
 
-// The "When it finishes" line of the gear's menu, set apart under the session's own lines: how far
-// the agent publishes its work when it finishes (the Auto level). The line reads the pick itself,
-// as the gear's hover does with the menu shut.
+// The "When it finishes" row of the box's menu, under the session's own lines: how far the agent
+// publishes its work when it finishes (the Auto level), every level in view, one press each, what
+// each does on its hover. The menu button's hover says the pick with the menu shut.
 // One level holds for all the session works in (his pick, over a level per repo): with no project, a
 // small line under it says what the level is for, the session's copies of repos (`covers`).
 export function AutoMenu({
@@ -62,27 +55,14 @@ export function AutoMenu({
   /** The levels the project is offered ({@link useAutoLevels}). */
   levels: readonly AutoLevel[]
   onPublish: (pick: PublishPick) => void
-  /** What the level is for, in a session with no project: said under the line. */
+  /** What the level is for, in a session with no project: said under the row. */
   covers?: string | undefined
 }) {
   return (
-    <>
-      <DropdownMenuSeparator />
-      <SetupLine icon={<GitMerge aria-hidden />} label="When it finishes" value={<span className="truncate">{autoSaid(publish, levels)}</span>} className="min-w-[19rem] max-w-[22rem]">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="font-normal">When the agent finishes</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={publish} onValueChange={(pick: PublishPick) => onPublish(pick)}>
-            {levels.map(level => (
-              <DropdownMenuRadioItem key={level.id} value={level.id} className="items-start">
-                <OptionLabel label={level.label} {...(level.description !== undefined ? { description: level.description } : {})} />
-                {level.id === publish && <Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </SetupLine>
-      {covers !== undefined && <p className="px-2 pb-1 pl-8 text-xs text-muted-foreground">{covers}</p>}
-    </>
+    <SetupRow icon={<GitMerge aria-hidden />} label="When it finishes">
+      <Segmented size="sm" label="When it finishes" value={publish} options={levels.map(level => ({ value: level.id, label: level.label, description: level.description }))} onChange={onPublish} />
+      {covers !== undefined && <span className="w-full text-xs text-muted-foreground">{covers}</span>}
+    </SetupRow>
   )
 }
 
