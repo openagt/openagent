@@ -104,16 +104,17 @@ describe('Settings › Appearance, its pictures and swatches', () => {
     await waitFor(() => expect(picked('Theme')).toEqual(['Dark']))
   })
 
-  test("the colours' swatches are the palette's own, the default first, and a switch of colours starts on the new one's default", async () => {
+  test("the primary colour's swatches, the colours' own first", async () => {
     prefsRead.mockResolvedValueOnce({ accent: 'green' })
     refreshPreferences()
     open('appearance')
     await waitFor(() => expect(picked('Primary colour')).toEqual(['Green']))
-    expect(within(screen.getByRole('radiogroup', { name: 'Primary colour' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))).toEqual(['Blue', 'Green', 'Aqua', 'Yellow', 'Orange', 'Red', 'Purple'])
-    fireEvent.click(screen.getByRole('radio', { name: 'Aqua' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Neutral' }))
-    expect(saves()).toEqual([{ accent: 'aqua' }, { palette: 'neutral', accent: '' }])
-    await waitFor(() => expect(picked('Primary colour')).toEqual(['The colours’ own']))
+    const names = within(screen.getByRole('radiogroup', { name: 'Primary colour' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))
+    expect(names.slice(0, 3)).toEqual(['The colours’ own', 'Amber', 'Blue'])
+    expect(names).toHaveLength(18)
+    expect(screen.queryByRole('radio', { name: 'Neutral' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))
+    expect(saves()).toEqual([{ accent: 'teal' }])
   })
 })
 

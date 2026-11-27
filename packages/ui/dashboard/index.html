@@ -18,7 +18,6 @@
         var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
         var theme = (look && look.theme) || 'system'
         if (theme === 'dark' || (theme === 'system' && systemDark)) root.classList.add('dark')
-        if (look && look.palette) root.dataset.palette = look.palette
         if (look && look.accent) root.dataset.accent = look.accent
         if (look && look.style) root.setAttribute('style', look.style)
       } catch (e) {}

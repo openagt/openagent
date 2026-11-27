@@ -25,7 +25,6 @@ const root = document.documentElement
 const clear = () => {
   root.className = ''
   root.removeAttribute('style')
-  delete root.dataset['palette']
   delete root.dataset['accent']
   localStorage.clear()
 }
@@ -45,12 +44,11 @@ function firstPaint(): void {
 }
 
 describe("the page's look from its first frame", () => {
-  test('a light theme kept on a dark OS is light from the first paint, with its palette, accent and fonts', () => {
+  test('a light theme kept on a dark OS is light from the first paint, with its accent and fonts', () => {
     osDark(true)
-    localStorage.setItem(KEPT_LOOK, JSON.stringify({ theme: 'light', palette: 'neutral', accent: 'blue', style: '--font-app: Inter;' }))
+    localStorage.setItem(KEPT_LOOK, JSON.stringify({ theme: 'light', accent: 'blue', style: '--font-app: Inter;' }))
     firstPaint()
     expect(root.classList.contains('dark')).toBe(false)
-    expect(root.dataset['palette']).toBe('neutral')
     expect(root.dataset['accent']).toBe('blue')
     expect(root.getAttribute('style')).toBe('--font-app: Inter;')
   })
@@ -67,19 +65,19 @@ describe("the page's look from its first frame", () => {
 
   test("until the preferences arrive nothing is changed; then they are applied, and kept for the next load", () => {
     osDark(true)
-    root.dataset['palette'] = 'neutral'
+    root.dataset['accent'] = 'teal'
     prefs.value = {}
     prefs.loaded = false
     const { rerender } = render(<AppFrame>page</AppFrame>)
     // The first paint's look stands: no default put over it while the preferences are on their way.
     expect(root.classList.contains('dark')).toBe(false)
-    expect(root.dataset['palette']).toBe('neutral')
+    expect(root.dataset['accent']).toBe('teal')
     expect(localStorage.getItem(KEPT_LOOK)).toBeNull()
 
-    prefs.value = { theme: 'dark', palette: 'neutral' }
+    prefs.value = { theme: 'dark', accent: 'teal' }
     prefs.loaded = true
     rerender(<AppFrame>page</AppFrame>)
     expect(root.classList.contains('dark')).toBe(true)
-    expect(JSON.parse(localStorage.getItem(KEPT_LOOK)!)).toMatchObject({ theme: 'dark', palette: 'neutral' })
+    expect(JSON.parse(localStorage.getItem(KEPT_LOOK)!)).toMatchObject({ theme: 'dark', accent: 'teal' })
   })
 })

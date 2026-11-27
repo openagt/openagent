@@ -237,18 +237,12 @@ test('writePreferences keeps a known theme and drops an unknown one (#725)', asy
 
 test('writePreferences keeps a known look, stores the default look as nothing, and drops an unknown one', async () => {
   const fs = memFs({ [FILE]: JSON.stringify({ preferences: {} }) })
-  await writePreferences({ palette: 'neutral', accent: 'blue', font: 'inter', codeFont: 'geist-mono', documentFont: 'app' }, ENV, fs)
-  assert.deepEqual(await readPreferences(ENV, fs), { palette: 'neutral', accent: 'blue', font: 'inter', codeFont: 'geist-mono', documentFont: 'app' })
-  await writePreferences({ palette: 'openagent', font: 'ibm-plex-sans', codeFont: 'jetbrains-mono', documentFont: 'source-serif-4' }, ENV, fs)
+  await writePreferences({ accent: 'blue', font: 'inter', codeFont: 'geist-mono', documentFont: 'app' }, ENV, fs)
+  assert.deepEqual(await readPreferences(ENV, fs), { accent: 'blue', font: 'inter', codeFont: 'geist-mono', documentFont: 'app' })
+  await writePreferences({ font: 'ibm-plex-sans', codeFont: 'jetbrains-mono', documentFont: 'source-serif-4' }, ENV, fs)
   assert.deepEqual(await readPreferences(ENV, fs), {})
-  await writePreferences({ palette: 'solarized', accent: 'beige', font: 'comic', codeFont: 'toString', documentFont: 'constructor' } as never, ENV, fs)
-  assert.deepEqual(await readPreferences(ENV, fs), {})  // A primary colour is kept only with the palette it belongs to.
-  await writePreferences({ accent: 'aqua' }, ENV, fs)
-  assert.deepEqual(await readPreferences(ENV, fs), { accent: 'aqua' })
-  await writePreferences({ accent: 'blue' }, ENV, fs)
+  await writePreferences({ palette: 'neutral', accent: 'beige', font: 'comic', codeFont: 'toString', documentFont: 'constructor' } as never, ENV, fs)
   assert.deepEqual(await readPreferences(ENV, fs), {})
-  await writePreferences({ palette: 'neutral', accent: 'aqua' }, ENV, fs)
-  assert.deepEqual(await readPreferences(ENV, fs), { palette: 'neutral' })
 })
 
 test('registryPreferencesStore round-trips through the same file', async () => {

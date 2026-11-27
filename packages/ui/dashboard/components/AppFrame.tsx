@@ -14,13 +14,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const preferences = usePreferences()
   const loaded = usePreferencesLoaded()
   const theme = themePreference(preferences)
-  // The rest of the look (Settings › Appearance): the palette, the primary colour, the fonts.
-  const { palette, accent, font, codeFont, documentFont } = preferences
+  // The rest of the look (Settings › Appearance): the primary colour, the fonts.
+  const { accent, font, codeFont, documentFont } = preferences
   useEffect(() => {
     if (!loaded) return
-    applyAppearance(document.documentElement, { palette, accent, font, codeFont, documentFont })
+    applyAppearance(document.documentElement, { accent, font, codeFont, documentFont })
     keepLook(document.documentElement, theme)
-  }, [loaded, palette, accent, font, codeFont, documentFont, theme])
+  }, [loaded, accent, font, codeFont, documentFont, theme])
   useEffect(() => {
     if (!loaded) return
     const root = document.documentElement
