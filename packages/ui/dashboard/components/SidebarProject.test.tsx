@@ -4,18 +4,18 @@ import type { UiSidebarProjectProps } from '../module/index.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { SidebarProject } from './SidebarProject.js'
 
-// The sidebar's project select is a module's (`sidebar.project`): the shell draws the first one's,
-// handing it the pick, and holds its place while there is none.
+// The rail's "Add a project" is a module's (`sidebar.project`): the shell draws the first one's,
+// handing it what to do with the project added, and nothing while there is none.
 
 afterEach(cleanup)
 
-test("the sidebar draws the first module's project select with the pick, and holds its place while there is none", () => {
+test("the rail draws the first module's Add a project, and nothing while there is none", () => {
   const said: UiSidebarProjectProps[] = []
   const select = (name: string) => (props: UiSidebarProjectProps) => {
     said.push(props)
     return <button type="button">{name}</button>
   }
-  const onPick = () => {}
+  const onAdded = () => {}
   const modules = mountedOf({
     views: {
       'sidebar.project': [
@@ -26,16 +26,16 @@ test("the sidebar draws the first module's project select with the pick, and hol
   })
   render(
     <ModulesContext.Provider value={modules}>
-      <SidebarProject picked="p1" pending={false} onPick={onPick} />
+      <SidebarProject onAdded={onAdded} />
     </ModulesContext.Provider>,
   )
   expect(screen.getByRole('button').textContent).toBe('first')
-  expect(said.at(-1)).toEqual({ picked: 'p1', pending: false, onPick })
+  expect(said.at(-1)).toEqual({ onAdded })
   cleanup()
   const { container } = render(
     <ModulesContext.Provider value={mountedOf()}>
-      <SidebarProject picked={null} pending={false} onPick={onPick} />
+      <SidebarProject onAdded={onAdded} />
     </ModulesContext.Provider>,
   )
-  expect(container.firstElementChild!.className).toContain('md:h-9')
+  expect(container.firstElementChild).toBeNull()
 })

@@ -186,14 +186,10 @@ export interface UiUsageLineProps {
   Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
 }
 
-/** What the sidebar's project select is given: the project every page shows, or none for every one, and the pick of another. */
+/** What the rail's "Add a project" press is given: what to do with the project it added. */
 export interface UiSidebarProjectProps {
-  /** The project picked, by id, or null for every project. */
-  picked: string | null
-  /** The project the address names is not read yet: the select holds its place, its name not said. */
-  pending: boolean
-  /** Show this project on every page, or every project (null). */
-  onPick: (projectId: string | null) => void
+  /** A repo was made a project: show it, by its id. */
+  onAdded: (projectId: string) => void
 }
 
 /** Which box a control under the message box is drawn in. */
@@ -395,9 +391,9 @@ export interface ViewPlaces {
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
   'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
-   * The project select at the top of the sidebar: the project every page shows, or every project,
-   * picked from the projects and, as the launcher offers them, the repos that could be one (the
-   * projects module's). The first module's that has one.
+   * The projects' rail's "Add a project" press, at the foot of its projects: the repos that could
+   * be one, as the launcher offers them, made a project on a pick (the projects module's). The
+   * first module's that has one.
    */
   'sidebar.project': { entry: { id: string }; props: UiSidebarProjectProps }
 }

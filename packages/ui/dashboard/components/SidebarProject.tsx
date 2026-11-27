@@ -9,12 +9,12 @@ export function ProjectDot({ project }: { project: ProjectSummary }) {
   return <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', project.errors?.some(e => !e.fixed) ? 'bg-danger' : 'bg-primary')} />
 }
 
-// The project every page shows, at the top of the sidebar (#1513): the select a module draws there
-// (`sidebar.project`, the projects module's: the launcher's picker, with every project for its
-// first row). Until one is drawn, its place is held, so the rows under it never move.
+// The projects' rail's "Add a project" (ProjectRail): the press a module draws there
+// (`sidebar.project`, the projects module's: the launcher's picker of the repos that could be a
+// project). None drawn, none shown.
 export function SidebarProject(props: UiSidebarProjectProps) {
   const [view] = useViewsAt('sidebar.project', undefined)
-  if (!view) return <div aria-hidden className="md:h-9 max-md:h-11" />
+  if (!view) return null
   const View = view.View
   return (
     <ModuleSlot package={view.package} label="project select">

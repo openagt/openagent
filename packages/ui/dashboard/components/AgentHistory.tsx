@@ -1,7 +1,7 @@
 import { PERMISSIONS_PAGE } from '../lib/use-route.js'
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound } from 'lucide-react'
+import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound, ChevronDown, Puzzle, Settings2 } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, personName } from './PersonMark.js'
@@ -28,10 +28,12 @@ import { agentOf, modelName, useAgents, useNamesRuns } from '../lib/agents.js'
 import { PackageLogo } from './Logins.js'
 import { PR_MARKS, type PrState } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { SidebarProject } from './SidebarProject.js'
+import { ProjectRail } from './ProjectRail.js'
+import { PLUGINS_ENTRY } from './PluginsSettings.js'
+import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
   Sidebar,
@@ -40,7 +42,6 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarFooter,
   SidebarMenu,
   SidebarMenuItem,
   useSidebar,
@@ -51,8 +52,6 @@ import { Slot } from './ui/slot.js'
 import { PopupPlacementContext } from './ui/popup-placement.js'
 // Global chrome relocated off the removed top navbar (#772 follow-up): the sidebar is the app's
 // chrome now, so the workspace keeps the full width.
-import { BrandLink } from './BrandLink.js'
-import { PersonMenu } from './PersonMenu.js'
 import { SidebarResizer } from './SidebarResizer.js'
 import { HideSidebarButton } from './SidebarToggle.js'
 import { JumpButton } from './JumpPalette.js'
@@ -108,6 +107,10 @@ export function AgentHistory({
   activePage = null,
   onPage = () => {},
   waiting = [],
+  waitingAll = waiting,
+  workingIn = NO_ONE,
+  everyHref = '/',
+  onEvery = () => {},
   hrefOf = route => formatRoute(route, NO_PROJECTS),
 }: {
   /** The page beside it scrolls as a page (App): the sidebar then stays where it is, as tall as the screen. */
@@ -122,7 +125,7 @@ export function AgentHistory({
   listLoaded?: boolean
   /** Pick the one project every page shows, or null for all of them. */
   onScope?: (projectId: string | null) => void
-  /** The Overview's address, which keeps the picked project: where the brand links to. */
+  /** The Overview's address, which keeps the picked project. */
   homeHref?: string
   /** The picked project's agents; unused when all projects show, where `recentAgents` is the list. */
   agents: AgentMeta[]
@@ -130,7 +133,7 @@ export function AgentHistory({
   /** The address names no project, session or page: nothing in the list is the page shown. */
   notFound?: boolean
   onSelect: (agentId: string | null) => void
-  /** The brand mark animates while any agent is working (moved off the navbar with the brand). */
+  /** The mark at the top of the rail moves while any agent is working. */
   working?: boolean
   /** Go to the Overview (no project): the brand mark and the Overview item both call it. Defaults
    *  to a no-op so a focused unit test can mount the rail without wiring the shell's chrome. */
@@ -148,6 +151,14 @@ export function AgentHistory({
   onPage?: (segment: string) => void
   /** What waits on the person (the Human Queue, #632), the picked project's or every project's: the "Waiting on you" part, named as the launcher names it. */
   waiting?: readonly Waiting[]
+  /** What waits on the person in every project, whichever is picked: the rail's counts. */
+  waitingAll?: readonly Waiting[]
+  /** The projects an agent is working in now, by id: the rail marks them. */
+  workingIn?: ReadonlySet<string>
+  /** Home's address: the Overview of every project. */
+  everyHref?: string
+  /** Go Home: every project shows, the page staying as it is. */
+  onEvery?: () => void
   /** The address a row or a nav item goes to, as the shell writes it: each is a link, which also opens in a new tab. */
   hrefOf?: (route: Route) => string
   /** Cross-project recents, for when all projects show: every project's sessions pooled. */
@@ -363,26 +374,38 @@ export function AgentHistory({
     // it is placed against the window too, or each scroll carries it off and pulls it back a frame later.
     <PopupPlacementContext.Provider value={pinned || isMobile ? 'fixed' : 'absolute'}>
       {pinned && <div aria-hidden className="w-(--sidebar-width) shrink-0" />}
-      <Sidebar className={cn('relative w-(--sidebar-width)', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]')}>
-        {/* The brand and the project select (#1513): the project picked here is the one every page
-            under it shows. No rule under it: the room around it sets it apart. */}
-        <SidebarHeader className="gap-4 pb-2">
-          {/* The mark + wordmark, the way home (#909), now that there is no navbar to hold them. */}
-          <div className="flex items-center justify-between gap-2 pt-1 pr-0.5 pl-2">
-            <BrandLink working={working} href={homeHref} onNavigate={leave(onDashboard)} />
-            {/* The jump's press, for a screen with no keyboard, beside the sidebar's own. */}
-            <span className="flex items-center gap-1">
-              <JumpButton />
-              <HideSidebarButton />
-            </span>
-          </div>
-          {/* The "Landing page | Dashboard" switch (`ViewToggle`) stood here: hidden for now, its code kept. */}
-          <SidebarProject picked={scope ?? null} pending={scopePending} onPick={onScope} />
+      <Sidebar className={cn('relative w-(--sidebar-width) flex-row!', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]')}>
+        {/* The projects, as Discord's servers (his and Rom's pick, 2026-11-27): the one picked is the one every page
+            shows, its sessions in the column beside it; Home is every project's. */}
+        <ProjectRail
+          projects={projects}
+          scope={scope}
+          pending={scopePending}
+          waiting={waitingAll}
+          working={working}
+          workingIn={workingIn}
+          homeHref={everyHref}
+          onHome={leave(onEvery)}
+          projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
+          onProject={leave(onScope)}
+          onSettings={leave(onSettings)}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+        {/* The column's head: the project picked, with its menu, or Home's words; the jump and the sidebar's own press. */}
+        <SidebarHeader className="h-12 flex-row items-center gap-1 border-b border-sidebar-border px-2 py-0">
+          {scopePending ? (
+            <Skeleton className="ml-2 h-4 w-24" />
+          ) : scope !== null ? (
+            <ColumnProjectMenu projectId={scope} name={label(scope, projects.find(p => p.id === scope)?.name ?? scope)} onSettings={leave(onSettings)} />
+          ) : (
+            <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold">All projects</span>
+          )}
+          {/* The jump's press, for a screen with no keyboard, beside the sidebar's own. */}
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            <JumpButton />
+            <HideSidebarButton />
+          </span>
         </SidebarHeader>
-        {/* Everything under the project select is one scroll (his pick, 2026-11-24): the pages, what
-            waits and the Log. The pages used to stand still over the lists, which left the Log only
-            what was left under them. The themed ScrollArea (#913) instead of the sidebar's native
-            overflow bar, matching the Overview: SidebarContent's own `overflow-auto` is suppressed. */}
         <SidebarContent className="overflow-hidden">
           <ScrollArea quiet className="min-h-0 flex-1">
             <div ref={list}>
@@ -501,18 +524,31 @@ export function AgentHistory({
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
                       </SidebarGroupContent>
                     </SidebarGroup>
+                    {/* The project's own settings, as a Discord server's are its own: under its sessions. */}
+                    {scope !== null && (
+                      <SidebarGroup data-rail-part="project" className="pt-3!">
+                        <RailLabel part="project" stuck={railScroll.stuck.has('project')}>
+                          Project
+                        </RailLabel>
+                        <SidebarGroupContent>
+                          <SidebarMenu className="gap-0.5">
+                            <SidebarMenuItem>
+                              <NavRow icon={Puzzle} label="Skills" active={false} href="?settings=skills" onClick={leave(() => onSettings('skills'))} />
+                            </SidebarMenuItem>
+                            <SidebarMenuItem>
+                              <NavRow icon={Blocks} label="Plugins" active={false} href={`?settings=${PLUGINS_ENTRY}`} onClick={leave(() => onSettings(PLUGINS_ENTRY))} />
+                            </SidebarMenuItem>
+                          </SidebarMenu>
+                        </SidebarGroupContent>
+                      </SidebarGroup>
+                    )}
                   </>
                 )}
               </Slot>
             </div>
           </ScrollArea>
         </SidebarContent>
-        {/* The person at this dashboard, as one row that opens their menu: the theme and Settings
-            (PersonMenu). */}
-        {/* At the bottom, under the scroll. */}
-        <SidebarFooter className="mt-auto border-t border-sidebar-border">
-          <PersonMenu onSettings={leave(onSettings)} />
-        </SidebarFooter>
+        </div>
         {/* Its right edge, dragged to set its width; a phone's sheet has none. */}
         {!isMobile && <SidebarResizer />}
       </Sidebar>
@@ -1123,5 +1159,43 @@ function RowMark({ said, children }: { said: string; children: ReactNode }) {
     <span role="img" aria-label={said} className="flex shrink-0 items-center gap-1">
       {children}
     </span>
+  )
+}
+
+/** No project has an agent at work. */
+const NO_ONE: ReadonlySet<string> = new Set()
+
+/**
+ * The column's head on a project's pages: its name, which opens the project's menu as Discord's
+ * server name does: its settings, and what the modules do to a project (`project.menu`).
+ */
+function ColumnProjectMenu({ projectId, name, onSettings }: { projectId: string; name: string; onSettings: (entry?: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const offered = useMenuActions('project.menu', { projectId }, projectId, open)
+  return (
+    <>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          aria-label={`${name}: the project's menu`}
+          className="focus-ring flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 text-left text-sm font-semibold transition-colors hover:bg-foreground/4 data-[popup-open]:bg-foreground/8"
+        >
+          <span className="min-w-0 truncate">{name}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
+          <DropdownMenuItem onClick={() => onSettings('skills')}>
+            <Settings2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            Project settings
+          </DropdownMenuItem>
+          {offered.offered > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              {offered.items}
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {offered.overlay}
+    </>
   )
 }

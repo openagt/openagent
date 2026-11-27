@@ -132,13 +132,13 @@ describe('AgentHistory (#785)', () => {
     expect(tones('Fix the cart · Needs merge')).toEqual([true, true])
   })
 
-  test('everything under the project select is one scroll: the pages, what waits and the Log; scrolled past what waits, the Log\'s label is held, fades the rows under it and says how many wait', () => {
+  test('everything under the column\'s head is one scroll: the pages, what waits and the Log; scrolled past what waits, the Log\'s label is held, fades the rows under it and says how many wait', () => {
     const asks = (n: number) => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'ask', scope: 'run' as const, run: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' as const, since: new Date().toISOString() })
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} selectedAgentId={null} onSelect={() => {}} waiting={[asks(1), asks(2)]} />)
-    const viewport = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!
+    const viewport = document.querySelector<HTMLElement>('[data-slot="sidebar-content"] [data-slot="scroll-area-viewport"]')!
     for (const name of [/^New agent session/, /^Overview/, 'Run 1 · Needs answer', /· done ·/]) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
-    // The person's row at the foot, and the project select, stay out of it.
-    for (const slot of ['sidebar-header', 'sidebar-footer']) expect(viewport.contains(document.querySelector(`[data-slot="${slot}"]`)!)).toBe(false)
+    // The column's head, with the project's name, and the projects' rail stay out of it.
+    for (const outside of ['[data-slot="sidebar-header"]', 'nav[aria-label="Projects"]']) expect(viewport.contains(document.querySelector(outside)!)).toBe(false)
     const part = (name: string) => document.querySelector<HTMLElement>(`[data-rail-part="${name}"]`)!
     const held = (name: string) => part(name).querySelector('[data-stuck]') !== null
     expect([held('waiting'), held('log')]).toEqual([false, false])
@@ -852,8 +852,8 @@ describe('the rows by project (#1513)', () => {
 
 describe('the rail marks the page that is open', () => {
   const PAGES = [{ segment: 'logs', label: 'Logs' }]
-  /** The person's row at the rail's foot, which opens their menu with Settings in it. */
-  const person = () => screen.getByRole('button', { name: /settings$/i })
+  /** The person's picture at the rail's foot, under its Settings press, which opens their menu with Settings in it. */
+  const person = () => screen.getAllByRole('button', { name: /settings$/i }).at(-1)!
   /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the person's row at its foot. */
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', person()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 

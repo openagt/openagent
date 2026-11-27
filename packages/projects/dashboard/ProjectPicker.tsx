@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronsUpDown, Cloud, Folder, FolderGit2, FolderSearch, Layers, Plus, Search, Sparkles } from 'lucide-react'
+import { Check, Cloud, Folder, FolderGit2, FolderSearch, Layers, Plus, Search, Sparkles } from 'lucide-react'
 import {
   cn,
   Combobox,
@@ -9,15 +9,12 @@ import {
   MENU_POPUP_CLASS,
   MENU_TRIGGER_OPEN_CLASS,
   PICKER_SEARCH_CLASS,
-  POPUP_EDGE,
-  PROJECT_ROW_CLASS,
   MenuMark,
   MiddleCut,
   rowButtonClass,
   RowChevron,
   RowSaid,
   ScrollArea,
-  Skeleton,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -28,7 +25,6 @@ import {
   usePopupPosition,
   useProjectLabel,
   useProjects,
-  useSkeleton,
   type ProjectSummary,
   type ModuleHost,
   type UiComposerControlProps,
@@ -98,14 +94,14 @@ const matches = (row: Row, query: string): boolean => `${row.label}\n${row.searc
  * group with nothing that matches is not listed. Typed as a repository's address that no row has,
  * one more row offers to add it: cloned here and made a project, as the Add-by-address way did.
  */
-function pickerGroups(none: Row, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
+function pickerGroups(none: Row | null, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
   const query = typed.trim().toLowerCase()
   const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)) : rows).slice(0, most)
   const address = typedRepository(typed)?.address
   const known = address !== undefined && [...projects, ...where.flatMap(group => group.items)].some(row => row.search.toLowerCase().includes(address))
   const add: Row[] = address !== undefined && !known ? [{ value: `address:${address}`, label: `Add ${address}`, detail: 'Cloned to this computer, as a project', pick: { kind: 'address', typed: typed.trim() }, search: '' }] : []
   const groups: Group[] = [
-    { value: 'none', items: kept([none], 1) },
+    { value: 'none', items: none ? kept([none], 1) : [] },
     { value: 'projects', label: 'Projects', items: kept(projects, SEARCH_SHOWN) },
     ...where.map(group => ({ ...group, items: kept(group.items, query ? SEARCH_SHOWN : REPOS_SHOWN) })),
     { value: 'address', items: add },
@@ -254,11 +250,12 @@ export function ProjectPicker({
   picked: string | null
   busy?: boolean
   /**
-   * Where it stands: in the row under a message box (`row`), or at the top of the sidebar
-   * (`sidebar`), the card that picks the project every page shows, its menu on its left edge.
+   * Where it stands: in the row under a message box (`row`), or at the foot of the projects' rail
+   * (`rail`), its "+": the repos that could be a project and an address typed, the projects
+   * themselves left out, its menu to its right.
    */
-  look?: 'row' | 'sidebar'
-  /** In the sidebar: the project the address names is not read yet, a bar where its name goes. */
+  look?: 'row' | 'rail'
+  /** The project picked is not read yet: nothing can be picked. */
   pending?: boolean
   /** The first row: what no project means here. */
   /**
@@ -332,13 +329,13 @@ export function ProjectPicker({
       })),
     [where],
   )
-  const groups = pickerGroups(NONE, projectRows, whereGroups, typed)
+  const rail = look === 'rail'
+  const groups = rail ? pickerGroups(null, [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
   const current = picked === null ? NONE : (projectRows.find(row => row.value === `project:${picked}`) ?? { value: `project:${picked}`, label: '', pick: { kind: 'none' }, search: '' })
   // The button says the pick in its own words: the list's row may say more.
   const shown = picked === null ? none.label : current.label
-  const loading = useSkeleton(pending)
   // No project word until the name is known, never a wrong one.
-  if (!shown && !pending) return null
+  if (!shown && !pending && !rail) return null
 
   const addFolder = async () => {
     setFolderError(null)
@@ -347,16 +344,11 @@ export function ProjectPicker({
     else if (outcome.added) setFolders(k => k + 1)
   }
 
-  const sidebar = look === 'sidebar'
-  const name = sidebar ? `Project: ${pending ? 'loading' : shown}` : 'The session works in'
-  const project = current.pick.kind === 'project' ? current.pick.project : undefined
-  const button = sidebar ? (
-    // A card on the sidebar, as high whatever it shows, so the rows under it never move: the chevrons say it opens.
-    <button type="button" className={PROJECT_ROW_CLASS}>
-      <span className="flex size-4 shrink-0 items-center justify-center">{pending ? null : project ? <ProjectDot project={project} /> : <Layers className="size-4 text-muted-foreground" aria-hidden />}</span>
-      {/* Until the projects are read, the project the address names is not known: a bar where its name goes, rather than "All projects" for a moment. */}
-      {loading ? <Skeleton className="h-4 w-24" /> : <span className="flex-1 truncate text-left">{pending ? '' : shown}</span>}
-      <ChevronsUpDown className="ml-auto" aria-hidden />
+  const name = rail ? 'Add a project' : 'The session works in'
+  const button = rail ? (
+    // As the rail's projects, a rounded square, its corners tighter under the pointer.
+    <button type="button" className="flex size-11 items-center justify-center rounded-2xl bg-muted text-success transition-[border-radius,background-color] hover:rounded-xl hover:bg-success hover:text-background data-[popup-open]:rounded-xl data-[popup-open]:bg-success data-[popup-open]:text-background">
+      <Plus className="size-5" aria-hidden />
     </button>
   ) : (
     <button type="button" className={cn(rowButtonClass, 'max-w-[16rem]!')}>
@@ -365,7 +357,7 @@ export function ProjectPicker({
       <RowChevron />
     </button>
   )
-  const trigger = <Combobox.Trigger ref={triggerRef} disabled={busy || pending} aria-label={name} className={MENU_TRIGGER_OPEN_CLASS} render={button} {...search.trigger} {...(sidebar ? { 'data-project-picker': '' } : {})} />
+  const trigger = <Combobox.Trigger ref={triggerRef} disabled={busy || pending} aria-label={name} className={MENU_TRIGGER_OPEN_CLASS} render={button} {...search.trigger} />
 
   return (
     <>
@@ -386,17 +378,13 @@ export function ProjectPicker({
           else setAdding({ address: row.pick.typed })
         }}
       >
-        {sidebar ? (
-          trigger
-        ) : (
-          <Tooltip>
-            <TooltipTrigger render={trigger} />
-            <TooltipContent>{picked === null ? none.tip : `The session works in ${shown}`}</TooltipContent>
-          </Tooltip>
-        )}
+        <Tooltip>
+          <TooltipTrigger render={trigger} />
+          <TooltipContent {...(rail ? { side: 'right' as const } : {})}>{rail ? 'Add a project' : picked === null ? none.tip : `The session works in ${shown}`}</TooltipContent>
+        </Tooltip>
         <Combobox.Portal>
-          {/* In the sidebar, on the select's left edge: the sidebar's 8 from the window, nearer than a popup's usual 16. */}
-          <Combobox.Positioner {...position} {...(sidebar ? { collisionPadding: { top: POPUP_EDGE, right: POPUP_EDGE, bottom: POPUP_EDGE, left: 8 } } : {})} sideOffset={6} align="start" className="z-50 outline-none">
+          {/* The rail's opens to its right, beside the press, as Discord's "Add a server" does. */}
+          <Combobox.Positioner {...position} {...(rail ? { side: 'right' as const, align: 'end' as const } : { align: 'start' as const })} sideOffset={rail ? 12 : 6} className="z-50 outline-none">
             <Combobox.Popup data-overlay="picker" aria-label={name} className={cn(MENU_POPUP_CLASS, 'w-[22rem] max-w-[var(--available-width)]')}>
               <div className={PICKER_SEARCH_CLASS}>
                 <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -404,7 +392,7 @@ export function ProjectPicker({
               </div>
               <ScrollArea ref={list} style={typed ? { minHeight: untyped.current } : undefined} viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
                 <div className={MENU_BODY_CLASS}>
-                  <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">No project or repo by that name.</Combobox.Empty>
+                  <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{rail ? 'No repo by that name. Paste its GitHub address to add it.' : 'No project or repo by that name.'}</Combobox.Empty>
                   <Combobox.List>
                     {(group: Group) => (
                       <Combobox.Group key={group.value} items={group.items}>
@@ -503,12 +491,12 @@ export function ProjectPicker({
 }
 
 /**
- * The sidebar's project select (`sidebar.project`): the project every page shows, or every one,
- * picked from the projects and the repos that could be one, as the launcher's picker offers them
- * (his ask, 2026-11-26). A repo picked is asked the trust question, made a project, and shown.
+ * The rail's "Add a project" (`sidebar.project`): the repos on this computer and at the git hosts
+ * that are not projects yet, and an address typed. A repo picked is asked the trust question, made
+ * a project, and shown.
  */
-export function SidebarProject({ picked, pending, onPick }: UiSidebarProjectProps) {
-  return <ProjectPicker look="sidebar" pending={pending} none={{ label: 'All projects', tip: 'Every project' }} picked={picked} onPick={onPick} />
+export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
+  return <ProjectPicker look="rail" none={{ label: 'Add a project', tip: 'Add a project' }} picked={null} onPick={id => id !== null && onAdded(id)} />
 }
 
 /**

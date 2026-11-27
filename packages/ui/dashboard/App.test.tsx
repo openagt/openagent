@@ -11,6 +11,12 @@ import { HostServicesContext } from './lib/host-services.js'
 // answers every read the shell makes, and the live feed never emits.
 const answers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 const calls = vi.hoisted(() => [] as { name: string; args: unknown[] }[])
+/** The project the sidebar's column shows, by its head: the project's menu, or "All projects" on Home. */
+function findShown(name: string): Promise<HTMLElement> {
+  if (name === 'All projects') return screen.findByText('All projects', { selector: '[data-slot="sidebar-header"] span' })
+  return screen.findByRole('button', { name: `${name}: the project's menu` })
+}
+
 vi.mock('./lib/rpc.js', () => ({
   rpc: (name: string) => async (...args: unknown[]) => {
     calls.push({ name, args })
@@ -52,32 +58,11 @@ vi.mock('./components/SettingsDialog.js', async () => {
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does.
-// The sidebar's project select is a module's (the projects module's, tested there): stood in for by
-// one with the same roles, every project first, then the projects the shell lists.
-vi.mock('./components/SidebarProject.js', async importOriginal => {
-  const { useProjects } = await import('./lib/shell-projects.js')
-  return {
-    ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
-    SidebarProject: ({ picked, pending, onPick }: { picked: string | null; pending: boolean; onPick: (id: string | null) => void }) => {
-      const projects = useProjects()
-      const [open, setOpen] = useState(false)
-      const name = pending ? 'loading' : picked === null ? 'All projects' : projects.find(project => project.id === picked)?.name
-      if (name === undefined) return null
-      const rows = [{ id: null, name: 'All projects' }, ...projects.map(project => ({ id: project.id as string | null, name: project.name }))]
-      return createElement(
-        'div',
-        null,
-        createElement('button', { type: 'button', role: 'combobox', 'aria-label': `Project: ${name}`, 'aria-expanded': open, onClick: () => setOpen(!open) }, pending ? '' : name),
-        open &&
-          createElement(
-            'div',
-            { role: 'listbox' },
-            rows.map(row => createElement('div', { key: row.id ?? 'all', role: 'option', 'aria-selected': row.id === picked, onClick: () => (setOpen(false), onPick(row.id)) }, row.name)),
-          ),
-      )
-    },
-  }
-})
+// The rail's "Add a project" is a module's (the projects module's, tested there): none here.
+vi.mock('./components/SidebarProject.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
+  SidebarProject: () => null,
+}))
 vi.mock('./components/ProjectHome.js', async importOriginal => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
   return {
@@ -842,9 +827,11 @@ describe('the project select (#1513)', () => {
     )
   }
 
+  /** Pick a project on the rail, or Home for every project, from the one the column shows. */
   async function pick(from: string, to: RegExp): Promise<void> {
-    await openMenu(await screen.findByRole('combobox', { name: `Project: ${from}` }))
-    fireEvent.click(screen.getByRole('option', { name: to }))
+    await findShown(from)
+    const rail = within(screen.getByRole('navigation', { name: 'Projects' }))
+    fireEvent.click(rail.getByRole('link', { name: to.source === 'All projects' ? /^Home/ : to }))
   }
 
   test('all projects show until one is picked; then the Overview, what needs you and the agent list show only that project', async () => {
@@ -878,9 +865,9 @@ describe('the project select (#1513)', () => {
     expect(document.title).toBe('(1) Logs · site — OpenAgent')
     // The sidebar marks the page that is open, also with Settings open over it. The person's row ends
     // in "settings", hence the patterns.
-    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => screen.getByRole(name === 'Settings' ? 'button' : 'link', { name: name === 'Settings' ? /settings$/i : new RegExp(`^${name}`) }).getAttribute('aria-current') === 'page')
+    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? screen.getAllByRole('button', { name: /settings$/i }).at(-1)! : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
     expect(marked()).toEqual(['Logs'])
-    fireEvent.click(screen.getByRole('button', { name: /settings$/i }))
+    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     expect(url()).toBe('/site/logs?settings=')
     expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
@@ -910,7 +897,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     window.history.replaceState({ written: 'by the page' }, '')
-    fireEvent.click(screen.getByRole('button', { name: /settings$/i }))
+    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     await screen.findByText("the settings dialog on ''")
     await moveToAgent()
@@ -985,7 +972,7 @@ describe('the project select (#1513)', () => {
     fireEvent.click(screen.getByText('pick app in the box'))
     expect(url()).toBe('/app/overview')
     expect(await screen.findByText('the box of app')).toBeTruthy()
-    expect(await screen.findByRole('combobox', { name: 'Project: app' })).toBeTruthy()
+    expect(await findShown('app')).toBeTruthy()
     fireEvent.click(screen.getByText('pick no project in the box'))
     expect(url()).toBe('/')
     expect(await screen.findByText('the box of session')).toBeTruthy()
@@ -999,7 +986,7 @@ describe('the project select (#1513)', () => {
     window.history.replaceState(null, '', '/site/overview')
     render(<App />)
     // The name is a project's once the projects are read.
-    await screen.findByRole('combobox', { name: 'Project: site' })
+    await findShown('site')
     fireEvent.click(await screen.findByText('New agent session'))
     expect(url()).toBe('/site')
     expect(await screen.findByText('the launcher of site')).toBeTruthy()
@@ -1008,10 +995,10 @@ describe('the project select (#1513)', () => {
     expect(url()).toBe('/app')
     await pick('app', /All projects/)
     expect(url()).toBe('/app?all')
-    expect(await screen.findByRole('combobox', { name: 'Project: All projects' })).toBeTruthy()
+    expect(await findShown('All projects')).toBeTruthy()
     // Back returns to the launcher with its project picked.
     window.history.back()
-    expect(await screen.findByRole('combobox', { name: 'Project: app' })).toBeTruthy()
+    expect(await findShown('app')).toBeTruthy()
     expect(url()).toBe('/app')
   })
 
@@ -1047,7 +1034,7 @@ describe('the project select (#1513)', () => {
     answerTwo()
     window.history.replaceState(null, '', '/gone-123/overview')
     render(<App />)
-    expect(await screen.findByRole('combobox', { name: 'Project: All projects' })).toBeTruthy()
+    expect(await findShown('All projects')).toBeTruthy()
     expect(await screen.findByText('card for app, site')).toBeTruthy()
   })
 
@@ -1181,13 +1168,13 @@ describe('the project select (#1513)', () => {
       render(<App />)
       await waitFor(() => expect(calls.some(call => call.name === 'onModules')).toBe(true))
       await new Promise(resolve => setTimeout(resolve, 100))
-      expect(screen.getByRole('combobox', { name: 'Project: loading' })).toBeTruthy()
+      expect(document.querySelector('[data-slot="sidebar-header"] [data-slot="skeleton"]')).toBeTruthy()
       expect(screen.queryByText('All projects')).toBeNull()
       expect(screen.queryByText('No sessions yet.')).toBeNull()
       // The address's word is no project's id, and every project's agents are not what the page shows.
       expect(calls.filter(call => call.name === 'onAgents' || call.name === 'onRecentAgents')).toEqual([])
       for (const answer of held) answer([PROJECT, OTHER])
-      expect(await screen.findByRole('combobox', { name: 'Project: app' })).toBeTruthy()
+      expect(await findShown('app')).toBeTruthy()
       await waitFor(() => expect(calls.some(call => call.name === 'onAgents' && call.args[0] === PROJECT.id)).toBe(true))
       expect(calls.filter(call => call.name === 'onAgents').map(call => call.args[0])).not.toContain('app')
       cleanup()
@@ -1219,7 +1206,7 @@ describe('the project select (#1513)', () => {
     cleanup()
     window.history.replaceState(null, '', '/logs-9zz')
     render(<App />)
-    expect(await screen.findByRole('combobox', { name: 'Project: logs' })).toBeTruthy()
+    expect(await findShown('logs')).toBeTruthy()
     expect(url()).toBe('/logs-9zz')
     cleanup()
     window.history.replaceState(null, '', '/gone')
@@ -1287,7 +1274,7 @@ describe('the shell on a phone', () => {
       fireEvent.click(open)
       expect(open.getAttribute('aria-expanded')).toBe('true')
       // Settings is in the person's menu at the sidebar's foot.
-      fireEvent.click(await screen.findByRole('button', { name: /settings$/i }))
+      fireEvent.click((await screen.findAllByRole('button', { name: /settings$/i })).at(-1)!)
       fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
       expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())
