@@ -292,6 +292,23 @@ describe('the Settings list', () => {
     expect(title()).toBe('SettingsotherProject agent data')
   })
 
+  test("a computer's package's entry about each project (projects' General) leads the Project group, drawn for the project picked; with every project, it asks for one", async () => {
+    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, pickProject: 'Each project has its own name. Pick a project.', View: Given, package: '@openagt/projects' }
+    render(
+      <ModulesContext.Provider value={mounted([PROFILE, GENERAL, ...MODULES.views['settings.section'].filter(section => section.id === 'skills')])}>
+        <Shown start="project" item="p2" scope={null} projects={PROJECTS as ProjectSummary[]} />
+      </ModulesContext.Provider>,
+    )
+    expect(entries('You and this computer')).not.toContain('General')
+    expect(entries('Project')).toEqual(['General', 'Skills', 'Plugins'])
+    expect(title()).toBe('SettingsotherGeneral')
+    expect(screen.getByText('for: other')).toBeTruthy()
+    await pick(select('Project'), 'All projects')
+    expect(screen.getByText('Each project has its own name. Pick a project.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
+    expect(await screen.findByText('for: plain')).toBeTruthy()
+  })
+
   test('with no project at all the Project group has nothing', () => {
     open()
     expect(screen.queryByRole('button', { name: 'Project agent data' })).toBeNull()

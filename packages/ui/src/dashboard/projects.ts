@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { type ProjectRecord, projectNameOf, repositoryAddress, sessionsHome } from '@openagt/hooks'
+import { type ProjectColor, type ProjectRecord, projectNameOf, repositoryAddress, sessionsHome } from '@openagt/hooks'
 import { listProjects } from '../distribution-hooks.js'
 import { nodeFs } from '../node-fs.js'
 import { readRuns, type AgentMeta } from '../store/index.js'
@@ -20,8 +20,16 @@ export interface ProjectSummary {
   id: string
   /** Absolute repo path. */
   path: string
-  /** Display name (the path's basename). */
+  /** Its repository's name (its folder's, with no remote). */
   name: string
+  /** The name the person gave it in Settings › Project, shown in place of `name`. */
+  label?: string
+  /** Its mark's colour, one of `PROJECT_COLORS`. */
+  color?: ProjectColor
+  /** Its mark's picture: a 96×96 PNG or WebP `data:` address. */
+  logo?: string
+  /** The repos added beside its own in every session of it, by their addresses (`github.com/vikejs/vike`). */
+  repos?: string[]
   /** Its repository's address, origin's (`git.example.com/me/shop`), as the hooks name it; none for a project with no remote. */
   remote?: string
   /** ISO timestamp of the project's newest activity: its most recent session. */
@@ -84,6 +92,10 @@ export async function summarizeProject(record: ProjectRecord, deps: SummarizeDep
     id: record.id,
     path: record.path,
     name: await (deps.name ?? projectNameOf)(record.path).catch(() => basename(record.path)),
+    ...(record.label !== undefined ? { label: record.label } : {}),
+    ...(record.color !== undefined ? { color: record.color } : {}),
+    ...(record.logo !== undefined ? { logo: record.logo } : {}),
+    ...(record.repos !== undefined ? { repos: record.repos } : {}),
   }
   if (lastActivityAt) summary.lastActivityAt = lastActivityAt
   const remote = await (deps.remote ?? (path => repositoryAddress(path)))(record.path).catch(() => undefined)
