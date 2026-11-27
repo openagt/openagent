@@ -13,8 +13,9 @@ import { CommandsMenu } from './CommandsMenu.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { usePrompts } from '../lib/use-prompts.js'
 import { IN_BOX } from '../lib/in-box.js'
-import { SessionSetupMenu, type SessionSetup } from './SessionSetup.js'
-import { ComposerControls, type ControlBox } from './Places.js'
+import type { SessionSetup } from './SessionSetup.js'
+import type { ControlBox } from './Places.js'
+import { BoxMenu } from './BoxMenu.js'
 import { RunOnMenu } from './RunOnMenu.js'
 import { selectHost, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
 import { keepDraft, keptDraft, takePendingDraft } from '../lib/draft-handoff.js'
@@ -22,7 +23,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { useIsMobile } from '../lib/use-mobile.js'
 import { readyCommands, useCommands } from '../lib/use-commands.js'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipsPastBox } from './ui/tooltip.js'
-import { BoxOfRow, RowAboveBox, rowClass, rowLeftClass } from './ui/row-item.js'
+import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { Skeleton } from './ui/skeleton.js'
 import { Slot } from './ui/slot.js'
 import { ImageTiles } from './ImageTiles.js'
@@ -38,6 +39,9 @@ import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from 
  */
 const BOX =
   '[view-transition-name:composer] flex flex-col rounded-box border border-hairline bg-card shadow-lg transition-[border-color,box-shadow] focus-within:border-hairline-strong focus-within:shadow-lift has-[[aria-expanded=true]]:border-hairline-strong has-[[aria-expanded=true]]:shadow-lift'
+
+/** A box whose caller adds no line of its own to the menu. */
+const NO_SETUP: SessionSetup = { lines: null, said: '' }
 
 /**
  * The box while the page it stands on is read: a {@link Slot}'s shape at the three bands' heights,
@@ -80,10 +84,9 @@ export const BoxNotes = createContext<HTMLElement | null>(null)
 
 // The shared agent composer (#721), laid out as Claude Code's: a box one line tall when empty that
 // holds the commands menu (+), the text (the Tiptap editor, `/` `@` `#` triggers) and the submit at
-// its right; a row under it with the gear (the session's setup) and the caller's controls at the
-// left and the modules' row controls (the coding agent's model) at the right; and
-// a row above it saying where the agent starts (led by the "Run on" pick), or, inside a session,
-// where it started (`sessionRow`).
+// its right; under it one button (BoxMenu.tsx, his pick A, 2026-11-27) saying the project, the
+// model and its effort, which opens the one menu of everything the session starts with; inside a
+// session, a row above the box saying where it started (`sessionRow`).
 // Factored out of the launcher (StartAgentForm) so the run-view chat (AgentComposer) gets the
 // same surface, wired to the same data (files, commands, saved prompts, prefs). The caller owns
 // what happens on submit: the launcher starts a run, the chat says the text to the run. The `@`
@@ -96,16 +99,13 @@ export const Composer = forwardRef<ComposerHandle, {
   addContext?: ((path: string) => void) | undefined
   /** Drop a path from the Context when its `@`/`#` chip leaves the editor (#948). */
   removeContext?: ((path: string) => void) | undefined
-  /** The session's setup, behind the gear that leads the row under the box: the profile, the skills, the git host account and the Auto level. */
+  /** The caller's lines of the menu under the box, in its "This session" after the modules': the Auto level. */
   setup?: SessionSetup | undefined
   /**
    * The box the modules' controls are drawn for (`composer.control`): the launcher's picks, or the
-   * session's. Its controls stand in the gear's menu after the setup's lines, after the caller's
-   * controls under the box (the project, the repos, the branch), and at that row's right.
+   * session's, every one in the menu the button under the box opens.
    */
   controlBox?: ControlBox | undefined
-  /** The caller's controls in the row under the box, after the gear. */
-  controls?: ReactNode
   /** The files of the project that go with the message (its Context), as chips in the box, above its text: a `#` or the Files pane adds one. */
   attached?: readonly string[] | undefined
   /** Take a file off the message, by its chip's ×. */
@@ -123,7 +123,7 @@ export const Composer = forwardRef<ComposerHandle, {
   submitLabel: string
   submitBusyLabel: string
   placeholder?: string | undefined
-  /** Inside a session: the "Run on" pick is the launcher's, since a session already runs where it
+  /** Inside a session: the "Runs on" line is the launcher's, since a session already runs where it
    *  was started. */
   inAgent?: boolean | undefined
   /** Inside a session: the row above the box, which says what the launcher's row picks. */
@@ -143,7 +143,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** The box takes the caret when it opens. */
   autoFocus?: boolean | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, controls, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, idleControl, notes, notesUnder = false, draftKey, autoFocus = false },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, idleControl, notes, notesUnder = false, draftKey, autoFocus = false },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -335,7 +335,7 @@ export const Composer = forwardRef<ComposerHandle, {
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />
   )
-  // Where the next run starts (#2394): this machine, or a host the project's modules bring.
+  // Where the next run starts (#2394): this machine, or a host the project's modules bring, a line of the menu.
   // Launcher-only: a session already runs where it was started. With no host there is nothing to pick.
   const runOnEl = inAgent || hosts.length === 0 ? null : (
     <RunOnMenu
@@ -406,9 +406,8 @@ export const Composer = forwardRef<ComposerHandle, {
   return (
     <>
       <div className="relative">
-        {/* Above the box: in a session, where it runs and its labels; in the launcher, the host it runs on,
-            where the project's modules bring one. The project, the repos and the branch are under the box. */}
-        {inAgent ? sessionRow : runOnEl && <RowAboveBox>{runOnEl}</RowAboveBox>}
+        {/* Above the box, in a session: where it runs and its labels. What the launcher's picks are is the button under the box. */}
+        {inAgent && sessionRow}
 
         {/* The box, as Claude Code's: the raised surface, the commands menu (+) at its left, the text,
             and the send at its right (the launcher's "Start agent"), the two kept at the last line. One
@@ -461,23 +460,11 @@ export const Composer = forwardRef<ComposerHandle, {
           />
         </div>
 
-        {/* How it runs, under the box (his pick): the gear and the caller's controls at the left, the
-            modules' row controls (the model) at the right, each end's item starting or ending on the box's own edge. The left
-            side is the one that gives way: a longer label there never moves the model or the page below. */}
+        {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
+            session how full its context is at the right. */}
         <TooltipsPastBox value={surface}>
           <div className={cn('mt-1', rowClass)}>
-            <div className={rowLeftClass}>
-              {setup && <SessionSetupMenu setup={setup} box={surface} busy={busy} controls={controlBox} />}
-              <BoxOfRow.Provider value={surface}>
-                {controls}
-                {controlBox && <ComposerControls at="context" box={controlBox} />}
-              </BoxOfRow.Provider>
-            </div>
-            {controlBox && (
-              <BoxOfRow.Provider value={surface}>
-                <ComposerControls at="row" box={controlBox} />
-              </BoxOfRow.Provider>
-            )}
+            <div className={rowLeftClass}>{controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}</div>
             {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
           </div>
         </TooltipsPastBox>

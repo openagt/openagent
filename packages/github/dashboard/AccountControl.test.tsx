@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiControlSaid } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { GearMenu, fakeHost, gear, linePress, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
 import type { RunOptions } from '@openagt/hooks'
 import type { AccountsRead } from './calls.js'
 import { AccountControl } from './AccountControl.js'
@@ -94,8 +94,9 @@ describe("the launcher's account", () => {
     const line = await setupLine('GitHub account')
     expect(heard(line)).toBe('GitHub account: Add one…')
     expect(told.said).toEqual({ words: 'no GitHub account', warn: true })
-    expect(line.getAttribute('aria-haspopup')).toBeNull()
-    fireEvent.click(line)
+    const press = await linePress('GitHub account')
+    expect(press.getAttribute('aria-haspopup')).toBeNull()
+    fireEvent.click(press)
     expect(await screen.findByRole('dialog', { name: 'Add a GitHub account' })).toBeTruthy()
     unmount()
     forgetRemembered()

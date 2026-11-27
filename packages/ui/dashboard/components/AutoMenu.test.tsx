@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { UiProject } from '@openagt/hooks/ui'
-import { GearMenu, openSetupLine, setupLine } from '../test-utils.js'
+import { GearMenu, setupLine } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption } from '../lib/use-modules.js'
 import { AutoMenu, autoSaid, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 
@@ -23,63 +23,41 @@ function renderMenu(over: Partial<Parameters<typeof AutoMenu>[0]> = {}) {
   return { onPublish, ...view }
 }
 
-/** What the gear's line reads, its menu open: "When it finishes: <the level>". */
-const label = async (over: Partial<Parameters<typeof AutoMenu>[0]>): Promise<string> => {
-  cleanup()
-  renderMenu(over)
-  return (await setupLine('When it finishes')).textContent ?? ''
-}
+const radios = () => screen.getAllByRole('radio')
 
 describe('AutoMenu', () => {
-  test('the line reads what will happen: the publish pick, and "Auto off" for Off, which alone would not say what is off', async () => {
-    expect(await label({ publish: 'nothing' })).toBe('When it finishes: Auto off')
-    expect(await label({ publish: 'commit' })).toBe('When it finishes: Commit')
-    expect(await label({ publish: 'branch' })).toBe('When it finishes: Publish branch')
-    expect(await label({ publish: 'pr' })).toBe('When it finishes: Open PR')
-    expect(await label({ publish: 'merge' })).toBe('When it finishes: Merge on green')
+  test('every offered level in view, each one press, the one in force picked, what each does on its hover', async () => {
+    renderMenu({ publish: 'pr' })
+    const line = await setupLine('When it finishes')
+    expect(within(line).getByRole('radiogroup', { name: 'When it finishes' })).toBeTruthy()
+    expect(radios().map(radio => radio.textContent)).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
+    expect(radios().map(radio => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false'])
+    expect(radios()[0]!.getAttribute('title')).toBe('Adds nothing to your message. The agent decides, and usually commits.')
   })
 
-  test("the gear's hover says the level in the line's words", () => {
+  test("the button's hover says the level in the row's words, and \"Auto off\" for Off, which alone would not say what is off", () => {
     expect(autoSaid('nothing', ALL)).toBe('Auto off')
     expect(autoSaid('merge', ALL)).toBe('Merge on green')
     expect(autoSaid('pr', ALL)).toBe('Open PR')
   })
 
-  test('the line is set apart from the lines above it', async () => {
-    renderMenu()
-    const line = await setupLine('When it finishes')
-    expect(line.previousElementSibling?.getAttribute('role')).toBe('separator')
-  })
-
-  test('the menu lists the offered picks under its heading, each with its description, and the check is on the current one', async () => {
-    renderMenu({ publish: 'pr' })
-    await openSetupLine('When it finishes')
-    expect(screen.getByText('When the agent finishes')).toBeTruthy()
-    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent)).toEqual([
-      'OffAdds nothing to your message. The agent decides, and usually commits.',
-      'CommitIt commits its work on its branch.',
-      'Publish branchIt commits and pushes its branch.',
-      'Open PRIt commits, pushes its branch and opens a pull request.',
-      'Merge on greenIt commits, pushes its branch and opens a pull request set to merge once its checks pass.',
-    ])
-    expect(screen.getAllByRole('menuitemradio').map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false'])
-    // The drawn check follows the same pick: the tick at the row's end, on that row alone.
-    expect(screen.getAllByRole('menuitemradio').map(item => item.lastElementChild!.classList.contains('lucide-check'))).toEqual([false, false, false, true, false])
-  })
-
   test('only the offered levels are listed', async () => {
     renderMenu({ publish: 'commit', levels: ALL.slice(0, 2) })
-    await openSetupLine('When it finishes')
-    expect(screen.getAllByRole('menuitemradio').map(item => item.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    await setupLine('When it finishes')
+    expect(radios().map(radio => radio.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
-  test('picking an option reports it', async () => {
+  test('picking a level reports it', async () => {
     const { onPublish } = renderMenu()
-    await openSetupLine('When it finishes')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Merge on green/ }))
+    await setupLine('When it finishes')
+    fireEvent.click(screen.getByRole('radio', { name: 'Merge on green' }))
     expect(onPublish).toHaveBeenCalledWith('merge')
   })
 
+  test('with no project, a line under it says what the level is for', async () => {
+    renderMenu({ covers: 'For each copied repo it changed' })
+    expect((await setupLine('When it finishes')).textContent).toContain('For each copied repo it changed')
+  })
 })
 
 describe('useAutoLevels', () => {

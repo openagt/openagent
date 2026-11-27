@@ -18,7 +18,7 @@ export default defineUiModule({
   name: 'agent-driver',
   hooks: {
     'ui.view': [
-      { place: 'composer.control', id: 'agent', at: 'row', View: AgentControl },
+      { place: 'composer.control', id: 'agent', at: 'agent', View: AgentControl },
       { place: 'overview.card', id: 'usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', View: Usage },
       { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: 45, width: '1/3', minWidth: '1/4', View: OverviewAccounts },
       { place: 'settings.section', id: 'agent', title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Bot, Users } from 'lucide-react'
+import { Bot, ChevronDown, Gauge, Sparkles, UserRound, Users } from 'lucide-react'
 import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
 import {
   MenuTick,
@@ -16,17 +16,17 @@ import {
   DropdownMenuTrigger,
   Facts,
   PackageLogo,
-  RowChevron,
+
   SETUP_PICK_CLASS,
+  Segmented,
   SetupLine,
   SetupRow,
+  SetupSaid,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   cn,
   effortLabel,
-  rowButtonClass,
-  rowItemClass,
   useModuleHost,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
@@ -35,19 +35,17 @@ import { firstAccount, useAccounts, useAllAccounts, type AccountRow } from './ac
 import { agentOptions, modelEfforts, modelName, type AgentOption } from './models.js'
 import { useAgentsOffered, usePicked } from './reads.js'
 
-// The coding agent, its model and how hard it thinks, as one control under the message box
-// (`composer.control` at the row's right, #650/#656/#658). The top level is the coding agents, and
-// each agent's submenu holds only its own models: picking a model sets both, so an incompatible
-// pair (Codex with a Claude model) can't be chosen. Under them, how hard the model may think: the
-// levels are the model's own. Each agent's part also holds its accounts on this computer, under its
-// models, and its row says the one its runs take first: who runs it is picked where what runs is.
-// The trigger says all three (ModelWords): the agent's mark, the model, and the level smaller and
-// quieter ("Opus 5.5 High"); the agent's default level says nothing.
+// The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
+// one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
+// every choice in view, one press each. The models are the picked agent's own, so an incompatible
+// pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. Then the
+// agent's accounts on this computer, the one its runs take first: who runs it is picked where what
+// runs is. The menu's button says the model and the level ("Opus 5.5 Low").
 //
 // In the launcher a pick is the next run's, and the one every next run on this computer is on (the
 // catalog's `PICKED_AGENT`, which a run reads where its options name no agent). In a session it says
 // what the run's record keeps, and offers nothing. In a profile's editor it is the profile's: its
-// agent and model, and the accounts its runs take.
+// agent and model in one menu, and the accounts its runs take.
 
 /** What a sentence says when no model is pinned and the coding agent picks for itself (#1143). */
 const NO_MODEL_PINNED = "the coding agent's default"
@@ -114,7 +112,7 @@ export interface EffortChoice {
   onChange: (level: string | undefined) => void
 }
 
-/** What the menu's trigger says, for a reader and for the gear's hover. */
+/** What the model's words say, for a reader and for the box's menu button's hover. */
 function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined): string {
   return `Coding agent: ${current?.label ?? ''} · Model: ${modelLabel(current, model) ?? NO_MODEL_PINNED}${levels.length > 0 ? ` · Effort: ${level ?? "the coding agent's default"}` : ''}`
 }
@@ -126,14 +124,11 @@ export function AgentMenu({
   onChange,
   effort,
   busy,
-  triggerClassName = rowButtonClass,
 }: {
   agents: MenuAgent[]
   /** The agent picked; the first when none is. */
   driver: string | undefined
   model: string | undefined
-  /** The press's look: the row under the box's, else a form's pick (a profile's editor). */
-  triggerClassName?: string
   /** Set the agent and model together (a model is always picked within its agent). */
   onChange: (driver: string, model: string) => void
   effort?: EffortChoice | undefined
@@ -152,10 +147,10 @@ export function AgentMenu({
   return (
     <DropdownMenu>
       <Tooltip>
-        <TooltipTrigger render={<DropdownMenuTrigger type="button" disabled={busy} aria-label={said} className={triggerClassName} />}>
+        <TooltipTrigger render={<DropdownMenuTrigger type="button" disabled={busy} aria-label={said} className={SETUP_PICK_CLASS} />}>
           {/* The model by its name, "Default" where none is picked: the button never says nothing but a mark. */}
           <ModelWords logo={current?.logo} name={current?.logo !== undefined ? (currentModelLabel ?? DEFAULT_MODEL_WORD) : [current?.label, currentModelLabel ?? DEFAULT_MODEL_WORD].join(' ')} effort={level} />
-          <RowChevron />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </TooltipTrigger>
         <TooltipContent>{said}</TooltipContent>
       </Tooltip>
@@ -231,6 +226,11 @@ export function AgentControl(props: UiComposerControlProps) {
   return <PickAgent {...props} />
 }
 
+/** The model and its level in the fewest words, as the box's menu button says them: "Opus 5.5 Low". */
+function shortOf(name: string, level: string | undefined): string {
+  return level !== undefined ? `${name} ${level}` : name
+}
+
 /** In a session: the agent and model its record keeps, said, not offered. */
 function SessionAgent({ options, say }: UiComposerControlProps) {
   const host = useModuleHost()
@@ -239,15 +239,62 @@ function SessionAgent({ options, say }: UiComposerControlProps) {
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : DEFAULT_MODEL_WORD
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  useEffect(() => say(undefined), [say])
-  // The same words as the launcher's button, said and not offered: its model, "Default" where it ran on the agent's own.
+  const words = agent !== undefined ? `Coding agent: ${agent.label} · Model: ${model !== undefined ? name : NO_MODEL_PINNED}${level !== undefined ? ` · Effort: ${level}` : ''}` : undefined
+  const short = agent !== undefined ? shortOf(name, level) : undefined
+  useEffect(() => say(words !== undefined && short !== undefined ? { words, short } : undefined), [say, words, short])
+  // The same words as the launcher's, said and not offered: its model, "Default" where it ran on the agent's own.
   if (agent === undefined) return null
+  const tip = 'A session keeps the coding agent and the model it started with'
   return (
-    <span className={rowItemClass}>
-      <ModelWords logo={agent?.logo} name={name} effort={level} />
-    </span>
+    <>
+      <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
+      <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />
+    </>
   )
 }
+
+/**
+ * The launcher's rows (his pick A, 2026-11-27): the coding agent, its models and the picked model's
+ * levels, each a row of segments, one press each; then the agent's accounts, the one its runs take
+ * first, where it has more than none.
+ */
+function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: { agents: MenuAgent[]; current: MenuAgent | undefined; model: string | undefined; effort: EffortChoice; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void }) {
+  const level = effort.level
+  return (
+    <>
+      <SetupRow icon={<Bot aria-hidden />} label="Coding agent">
+        <Segmented size="sm" label="Coding agent" value={current?.value ?? null} disabled={busy} options={agents.map(agent => ({ value: agent.value, label: agent.label, ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}) }))} onChange={onAgent} />
+      </SetupRow>
+      <SetupRow icon={<Sparkles aria-hidden />} label="Model">
+        {current && current.models.length > 0 ? (
+          <Segmented size="sm" label="Model" value={current.models.some(m => m.value === model) ? (model ?? null) : null} disabled={busy} options={current.models.map(m => ({ value: m.value, label: m.label }))} onChange={onModel} />
+        ) : (
+          <span className="text-[0.8125rem] text-muted-foreground">{current?.modelsNote}</span>
+        )}
+      </SetupRow>
+      {effort.levels.length > 0 && (
+        <SetupRow icon={<Gauge aria-hidden />} label="Effort">
+          <Segmented
+            size="sm"
+            label="Effort"
+            value={level === undefined ? DEFAULT_LEVEL : effort.levels.includes(level) ? level : null}
+            disabled={busy}
+            options={[{ value: DEFAULT_LEVEL, label: DEFAULT_MODEL_WORD, description: "The coding agent's default" }, ...effort.levels.map(one => ({ value: one, label: effortLabel(one) }))]}
+            onChange={next => effort.onChange(next === DEFAULT_LEVEL ? undefined : next)}
+          />
+        </SetupRow>
+      )}
+      {current?.account && current.accounts && (
+        <SetupLine icon={<UserRound aria-hidden />} label="Account" value={<Facts oneLine facts={[{ fact: current.account.name, className: 'not-last:shrink' }, current.account.percent !== undefined && { fact: current.account.percent, className: 'shrink-0 text-muted-foreground' }]} />} disabled={busy} className="min-w-[15rem]">
+          {current.accounts}
+        </SetupLine>
+      )}
+    </>
+  )
+}
+
+/** The effort segment that clears the pick back to the coding agent's own level: no level an agent names. */
+const DEFAULT_LEVEL = ':default'
 
 /** In the launcher and in a profile's editor: the menu, and in a profile its accounts. */
 function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlProps) {
@@ -263,8 +310,10 @@ function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlP
   const agent = offered?.find(one => one.id === shown.driver) ?? offered?.[0]
   const levels = modelEfforts(agent, shown.model)
   const current = agents.find(one => one.value === agent?.id)
-  const said = agents.length > 0 ? saidOf(current, shown.model, levels, shown.effort !== undefined ? effortLabel(shown.effort) : undefined) : undefined
-  useEffect(() => say(said !== undefined ? { words: said } : undefined), [said, say])
+  const level = shown.effort !== undefined ? effortLabel(shown.effort) : undefined
+  const said = agents.length > 0 ? saidOf(current, shown.model, levels, level) : undefined
+  const short = agents.length > 0 ? shortOf(modelLabel(current, shown.model) ?? DEFAULT_MODEL_WORD, level) : undefined
+  useEffect(() => say(said !== undefined ? { words: said, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [said, short, say, box])
   const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort'>): void => {
     const was = { driver: shown.driver, model: shown.model, effort: shown.effort }
     const merged = { ...was, ...next }
@@ -273,9 +322,21 @@ function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlP
     if (box === 'launcher') void pick(Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)))
   }
   if (agents.length === 0) return null
+  if (box === 'launcher')
+    return (
+      <AgentRows
+        agents={withAccounts}
+        current={withAccounts.find(one => one.value === agent?.id)}
+        model={shown.model}
+        effort={{ levels, level: shown.effort, onChange: effort => change({ effort }) }}
+        busy={busy}
+        // An agent picked alone runs on its own default model; a model is always one agent's own, so the effort goes with the model it was picked for.
+        onAgent={driver => change({ driver, model: undefined, effort: undefined })}
+        onModel={model => change({ driver: agent?.id, model, effort: undefined })}
+      />
+    )
   const menu = (
     <AgentMenu
-      {...(box === 'profile' ? { triggerClassName: SETUP_PICK_CLASS } : {})}
       agents={withAccounts}
       driver={agent?.id}
       model={shown.model}
@@ -285,7 +346,6 @@ function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlP
       busy={busy}
     />
   )
-  if (box !== 'profile') return menu
   // In a profile's editor, rows of its form (his pick A): the agent and its model, then each agent's accounts.
   return (
     <>

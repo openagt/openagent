@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { hoverTooltip, openMenu } from '../test-utils.js'
+import { openMenu } from '../test-utils.js'
 import { RunOnMenu, type ConnectionControl } from './RunOnMenu.js'
 
 afterEach(cleanup)
@@ -19,13 +19,13 @@ function renderMenu(over: Partial<ConnectionControl> = {}) {
   return connection
 }
 
-const trigger = () => screen.getByRole('button', { name: /^Run on: / })
+const trigger = () => screen.getByRole('button', { name: 'Runs on' })
 
-describe('the "Run on" pick in the row above the box (#2394)', () => {
-  test('it reads "This machine" while no host is picked, drawn as the row draws its items: no border', () => {
+describe('"Runs on", a row of the box\'s menu (#2394)', () => {
+  test('it reads "This machine" while no host is picked, as a select', () => {
     renderMenu()
     expect(trigger().textContent).toBe('This machine')
-    expect(trigger().className).not.toContain('border')
+    expect(trigger().className).toContain('border')
     // An icon before the name and a chevron after it.
     expect(trigger().querySelectorAll('svg')).toHaveLength(2)
   })
@@ -56,11 +56,10 @@ describe('the "Run on" pick in the row above the box (#2394)', () => {
     expect(screen.getByRole('menuitem', { name: /^This machine/ }).textContent).toContain('Runs here, in a folder of its own.')
   })
 
-  test('a host picked: the words read its name with its mark, the tooltip says it, and the tick is on its row alone', async () => {
+  test('a host picked: the words read its name with its mark, and the tick is on its row alone', async () => {
     renderMenu({ selectedHostId: 'actions' })
     expect(trigger().textContent).toBe('GitHub Actions')
     expect(trigger().querySelector('svg.lucide-workflow')).toBeTruthy()
-    expect((await hoverTooltip(trigger())).textContent).toBe('Run on — GitHub Actions')
     await openMenu(trigger())
     expect(screen.getAllByRole('menuitem').map(item => item.lastElementChild!.classList.contains('lucide-check'))).toEqual([false, true])
   })

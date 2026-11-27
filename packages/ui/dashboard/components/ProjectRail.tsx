@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { projectColorOf, projectInitials } from '@openagt/hooks'
 import { Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -7,6 +6,7 @@ import { inPlace } from '../lib/in-place.js'
 import { cn } from '../lib/utils.js'
 import { Logo } from './Logo.js'
 import { PersonMenu } from './PersonMenu.js'
+import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { ScrollArea } from './ui/scroll-area.js'
@@ -82,12 +82,7 @@ export function ProjectRail({
                 onClick={() => onProject(project.id)}
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
-                <span
-                  className="flex size-11 items-center justify-center overflow-hidden rounded-2xl text-[13px] font-semibold text-white transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl"
-                  style={{ backgroundColor: projectColorOf(project) }}
-                >
-                  {project.logo ? <img src={project.logo} alt="" className="size-full object-cover" /> : projectInitials(name)}
-                </span>
+                <ProjectMark project={{ ...project, name }} className="size-11 rounded-2xl text-[13px] transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl" />
                 {project.errors?.some(error => !error.fixed) && <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />}
                 {count > 0 && (
                   <span aria-hidden className="absolute -right-1 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[3px] border-sidebar bg-warning px-1 text-[10px] leading-none font-bold text-background tabular-nums">

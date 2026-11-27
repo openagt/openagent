@@ -71,12 +71,12 @@ export interface ControlBox {
   pickProject?: ((projectId: string | undefined) => void) | undefined
 }
 
-/** What every control of a box says of its pick, by the control, for the gear's hover. */
+/** What every control of a box says of its pick, by the control, for the menu button and its hover. */
 export type ControlsSaid = Readonly<Record<string, UiControlSaid>>
 
 /**
  * The controls at `at` of the box, each in its module's slot: the ones on where the box is. What
- * each says is handed to `onSaid`, by the control, so the gear can say it with its menu shut.
+ * each says is handed to `onSaid`, by the control, so the menu button can say it with its menu shut.
  */
 export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer.control']['entry']['at']; box: ControlBox; onSaid?: ((key: string, said: UiControlSaid | undefined) => void) | undefined }) {
   const views = useViewsAt('composer.control', box.projectId).filter(view => view.at === at)
@@ -114,7 +114,7 @@ function ControlView({ View, props, onGone }: { View: React.ComponentType<UiComp
   return <View {...props} />
 }
 
-/** What the controls of a box said, kept by the control, and how a control says it: for the gear's hover and its colour. */
+/** What the controls of a box said, kept by the control, and how a control says it: for the menu button, its hover and its gear's colour. */
 export function useControlsSaid(resetKey: unknown): { said: ControlsSaid; onSaid: (key: string, said: UiControlSaid | undefined) => void } {
   const [said, setSaid] = useState<ControlsSaid>({})
   useEffect(() => setSaid({}), [resetKey])

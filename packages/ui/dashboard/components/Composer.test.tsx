@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createRef } from 'react'
 import type { Preferences } from '../../src/index.js'
 import { resetRunHostsForTest } from '../lib/run-hosts.js'
-import { hoverTooltip, imageStore, openMenu } from '../test-utils.js'
+import { gear, hoverTooltip, imageStore, linePress, openMenu } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import type { UiPrompt, UiPromptSaveProps } from '../module/index.js'
@@ -116,51 +116,55 @@ beforeEach(async () => {
 })
 afterEach(cleanup)
 
-/** The project's modules bring a host beside this computer: "Run on" offers it. */
+/** The project's modules bring a host beside this computer: the menu's "Runs on" offers it. */
 const withHost = () => onRunHosts.mockResolvedValue([{ id: 'actions', label: 'GitHub Actions' }])
 
-/** A module's control at the right of the row under the box: the coding agent's model, say. */
-const ROW_CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'model', at: 'row', package: 'a-module', projects: [], computer: true, View: () => <button type="button">a-model</button> }
-const rowControl = () => screen.getByRole('button', { name: 'a-model' })
+/** A module's control in the menu's "Agent": the coding agent's model, say. */
+const ROW_CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'model', at: 'agent', package: 'a-module', projects: [], computer: true, View: () => <button type="button">a-model</button> }
+const rowControl = () => screen.getByRole('button', { name: 'a-model', hidden: true })
+
+/** A launcher's box, with no module's control in it. */
+const LAUNCHER_BOX = { in: 'launcher', options: {}, onChange: () => {}, busy: false } as const
 
 /** The composer with {@link ROW_CONTROL} mounted, in a launcher's box. */
 function renderWithRowControl(over: Partial<Parameters<typeof Composer>[0]> = {}) {
   render(
     <ModulesContext.Provider value={mountedOf({ views: { 'composer.control': [ROW_CONTROL] } })}>
-      <Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" controlBox={{ in: 'launcher', options: {}, onChange: () => {}, busy: false }} {...over} />
+      <Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" controlBox={LAUNCHER_BOX} {...over} />
     </ModulesContext.Provider>,
   )
 }
 
 describe('Composer (#721)', () => {
-  test('renders the commands menu and the submit button; with no host beside this machine, no "Run on"', async () => {
-    renderComposer({ submitLabel: 'Start session' })
+  test('renders the commands menu and the submit button; with no host beside this machine, no "Runs on"', async () => {
+    renderComposer({ submitLabel: 'Start session', controlBox: LAUNCHER_BOX })
     // Commands have a visible surface (#948): the `/` menu stays the fast path, the button is
     // the discoverable one.
     expect(screen.getByRole('button', { name: 'Commands' })).toBeTruthy()
     await waitFor(() => expect(onRunHosts).toHaveBeenCalledWith('p1'))
-    expect(screen.queryByRole('button', { name: /^Run on: / })).toBeNull()
+    await openMenu(gear())
+    expect(document.querySelector('[data-setup-line="Runs on"]')).toBeNull()
     // The launcher's send is the session's arrow, named for what it does, shown once the prompt has text.
     expect(screen.queryByRole('button', { name: /Start session/ })).toBeNull()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'x' } })
     expect((screen.getByRole('button', { name: /Start session/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  test(`a host the project's modules bring is offered in "Run on", and picking it or this machine leaves the other unpicked (#2394)`, async () => {
+  test(`a host the project's modules bring is offered in the menu's "Runs on", and picking it or this machine leaves the other unpicked (#2394)`, async () => {
     withHost()
     render(
       <ModulesContext.Provider value={mountedOf()}>
-        <Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" />
+        <Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" controlBox={LAUNCHER_BOX} />
       </ModulesContext.Provider>,
     )
-    const runOn = await screen.findByRole('button', { name: /^Run on: / })
-    expect(onRunHosts).toHaveBeenCalledWith('p1')
+    await waitFor(() => expect(onRunHosts).toHaveBeenCalledWith('p1'))
+    const runOn = await linePress('Runs on')
     await openMenu(runOn)
     fireEvent.click(screen.getByRole('menuitem', { name: /^GitHub Actions/ }))
-    expect(screen.getByRole('button', { name: /^Run on: / }).textContent).toBe('GitHub Actions')
-    await openMenu(screen.getByRole('button', { name: /^Run on: / }))
+    await waitFor(() => expect(runOn.textContent).toBe('GitHub Actions'))
+    await openMenu(runOn)
     fireEvent.click(screen.getByRole('menuitem', { name: /^This machine/ }))
-    expect(screen.getByRole('button', { name: /^Run on: / }).textContent).toBe('This machine')
+    await waitFor(() => expect(runOn.textContent).toBe('This machine'))
   })
 
   test('in a session (#831) the row stays', () => {
@@ -435,19 +439,14 @@ describe('Composer (#721)', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull() // nothing seeded
   })
 
-  test('the row above the box: the launcher\'s holds "Run on" alone, where a host is offered; inside a session, the one it is given, in the same place, and no "Run on" of its own', async () => {
+  test('the launcher has no row above the box, "Runs on" being in its menu; inside a session, the row it is given stands right before the box', async () => {
     withHost()
-    renderComposer()
-    // In the row that stands right before the box.
-    const followedByBox = (el: Element) => {
-      for (let row = el.parentElement; row; row = row.parentElement) if (row.nextElementSibling === box()) return true
-      return false
-    }
-    expect(followedByBox(await screen.findByRole('button', { name: /^Run on: / }))).toBe(true)
+    renderComposer({ controlBox: LAUNCHER_BOX })
+    await linePress('Runs on')
+    expect(box().previousElementSibling).toBeNull()
     cleanup()
     renderComposer({ inAgent: true, sessionRow: <div><span>where it started</span></div> })
-    expect(followedByBox(screen.getByText('where it started'))).toBe(true)
-    expect(screen.queryByRole('button', { name: /^Run on: / })).toBeNull()
+    expect(box().previousElementSibling!.textContent).toBe('where it started')
   })
 
   test('the caller\'s notes lie over the page above the box, none in the box\'s flow; a page that keeps a place for them gets them there', () => {
@@ -513,14 +512,13 @@ describe('the box', () => {
     expect(cls.filter(c => c.includes('outline') || c.includes('ring') || c.includes('border-primary'))).toEqual([])
   })
 
-  test('it holds the commands menu, the text and the submit: the modules\' row controls and "Run on" are outside it, on rows of their own', async () => {
-    withHost()
+  test('it holds the commands menu, the text and the submit: the button of its menu is outside it, on the row under it', async () => {
     renderWithRowControl()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'x' } })
     expect(box().contains(screen.getByRole('button', { name: 'Send' }))).toBe(true)
     expect(box().contains(commands())).toBe(true)
-    expect(box().contains(rowControl())).toBe(false)
-    expect(box().contains(await screen.findByRole('button', { name: /^Run on: / }))).toBe(false)
+    expect(box().contains(gear())).toBe(false)
+    expect(box().nextElementSibling!.contains(gear())).toBe(true)
     cleanup()
     renderComposer({ inAgent: true })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'x' } })
@@ -545,59 +543,23 @@ describe('the box', () => {
   })
 })
 
-const runOn = () => screen.getByRole('button', { name: /^Run on: / })
-
 describe('the rows around the box', () => {
-  test('where the agent runs is a row above the box, "Run on"; under it, the gear, then the caller\'s controls, and the modules\' row controls at the right', async () => {
-    withHost()
-    renderWithRowControl({ controls: <span>a-control</span>, setup: { said: 'Profile Default · 3 skills', lines: <span>a-line</span> } })
-    await screen.findByRole('button', { name: /^Run on: / })
-    const above = box().previousElementSibling!
+  test("under the box one button, on the box's left edge, its menu holding the modules' controls and the caller's lines: none of them in the row", async () => {
+    renderWithRowControl({ setup: { said: 'Profile Default · 3 skills', lines: <span>a-line</span> } })
     const under = box().nextElementSibling!
-    const control = screen.getByText('a-control')
-    const gear = screen.getByRole('button', { name: 'Session setup' })
-    const select = rowControl()
-    // The gear leads the row, on the box's left edge; its lines are in its menu, not in the row.
-    expect(under.contains(gear)).toBe(true)
-    expect(gear.parentElement!.firstElementChild).toBe(gear)
-    expect(gear.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(under.contains(gear())).toBe(true)
+    expect(under.querySelector('button')).toBe(gear())
+    expect(under.className).toContain('h-8')
     expect(under.contains(screen.getByText('a-line'))).toBe(false)
-    expect(above.contains(runOn())).toBe(true)
-    expect(under.contains(control)).toBe(true)
-    expect(under.contains(select)).toBe(true)
-    expect(control.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /^Run on: / })).toHaveLength(1)
-    // Said in words, drawn as every item of the rows is: no border of its own.
-    expect(runOn().textContent).toBe('This machine')
-    expect(runOn().className).not.toContain('border')
-    // Each one line of a fixed height: a longer label at the left cannot move the select or the page.
-    for (const row of [above, under]) {
-      expect(row.className).toContain('h-8')
-      expect(row.className).not.toContain('flex-wrap')
-    }
-    // The model is the row's last, so it ends on the box's right edge.
-    expect(under.lastElementChild).toBe(select)
+    expect(under.contains(rowControl())).toBe(false)
+    expect((await hoverTooltip(gear())).textContent).toBe('Profile Default · 3 skills')
+    await openMenu(gear())
+    expect(screen.getByRole('region', { name: 'This session' }).textContent).toContain('a-line')
   })
 
-  test('with nothing of the caller\'s, the row above still carries "Run on", and the row under the modules\' controls', async () => {
-    withHost()
-    renderWithRowControl()
-    const runOnButton = await screen.findByRole('button', { name: /^Run on: / })
-    expect(box().previousElementSibling!.contains(runOnButton)).toBe(true)
-    expect(box().nextElementSibling!.contains(rowControl())).toBe(true)
-  })
-
-  test("the gear's menu opens above the box, holds the caller's lines under \"This session\", and its hover says them with the menu shut; with no setup there is no gear", async () => {
-    renderComposer({ setup: { said: 'Profile Default · 3 skills', lines: <span>a-line</span> } })
-    const gear = screen.getByRole('button', { name: 'Session setup' })
-    expect((await hoverTooltip(gear)).textContent).toBe('Profile Default · 3 skills')
-    await openMenu(gear)
-    const menu = await screen.findByRole('menu')
-    expect(menu.textContent).toBe('This sessiona-line')
-    expect(menu.closest('[data-side]')!.getAttribute('data-side')).toBe('top')
-    cleanup()
+  test('with no box for the modules\' controls, no button', () => {
     renderComposer()
-    expect(screen.queryByRole('button', { name: 'Session setup' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Session setup/ })).toBeNull()
   })
 
   test("a session's words of its own close the row under the box", () => {
@@ -607,9 +569,11 @@ describe('the rows around the box', () => {
 })
 
 describe('in a session', () => {
-  test('there is no "Run on" pick: a session already runs where it was started', () => {
-    renderComposer({ inAgent: true })
-    expect(screen.queryByRole('button', { name: /^Run on: / })).toBeNull()
+  test('there is no "Runs on" pick: a session already runs where it was started', async () => {
+    withHost()
+    renderComposer({ inAgent: true, controlBox: { ...LAUNCHER_BOX, in: 'session', agentId: 'a1' } })
+    await openMenu(gear())
+    expect(document.querySelector('[data-setup-line="Runs on"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Commands' })).toBeTruthy()
   })
 

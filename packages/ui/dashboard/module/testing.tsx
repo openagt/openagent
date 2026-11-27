@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, type RenderResult } from '@testing-library/react'
 import { useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { SessionSetupMenu } from '../components/SessionSetup.js'
+import { BoxMenu, BoxMenuContext } from '../components/BoxMenu.js'
 import { vi, type Mock } from 'vitest'
 import { PaneHeaderContext } from '../components/PaneHeader.js'
 import { SidebarProvider, useSidebar } from '../components/ui/sidebar.js'
@@ -178,43 +178,63 @@ export async function openMenu(trigger: Element): Promise<void> {
   })
 }
 
-/** A box with no module's controls in it: the gear's menu stays mounted shut, as a box with controls keeps it. */
+/** A box with no module's controls in it: its menu stays mounted shut, as a box with controls keeps it. */
 const NO_CONTROLS = { in: 'launcher', options: {}, onChange: () => {}, busy: false } as const
 
 /**
- * The gear under a message box around `lines` of its menu (SessionSetup.tsx): a line is a part of
- * that menu, kept mounted with it shut as a module's line is, so what it says and a dialog it opens
- * outlive the menu. `said` is what the gear's hover says.
+ * The one button under a message box around `lines` of its menu's "This session" (BoxMenu.tsx): a
+ * line is a part of that menu, kept mounted with it shut as a module's line is, so what it says and
+ * a dialog it opens outlive the menu. `said` is what the button's hover says.
  */
 export function GearMenu({ lines, said = '', warn, busy = false }: { lines: ReactNode; said?: string; warn?: boolean; busy?: boolean }) {
-  const box = useRef<HTMLDivElement>(null)
+  return <BoxMenu setup={{ lines, said, warn }} controls={NO_CONTROLS} busy={busy} />
+}
+
+/**
+ * A part of the box's menu as a module draws it there (`useBoxMenu`), with no menu around it: a
+ * button "Box menu" stands for the menu's own, open while `aria-expanded`, and a part that shuts
+ * the menu un-presses it. Open at first.
+ */
+export function InBoxMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+  const button = useRef<HTMLButtonElement>(null)
   return (
-    <>
-      <div ref={box} />
-      <SessionSetupMenu setup={{ lines, said, warn }} box={box} busy={busy} controls={NO_CONTROLS} />
-    </>
+    <BoxMenuContext.Provider value={{ open, close: () => setOpen(false), button }}>
+      <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(true)}>
+        Box menu
+      </button>
+      {children}
+    </BoxMenuContext.Provider>
   )
 }
 
-/** The gear's button. */
-export const gear = (): HTMLElement => screen.getByRole('button', { name: 'Session setup' })
+/** The button under the box, which opens its menu. */
+export const gear = (): HTMLElement => screen.getByRole('button', { name: /^Session setup/ })
 
 /**
- * Open the gear's menu and hand back its line named `label` ("Profile", "When it finishes"): the
- * line's own words are its label, then its value ("Profile: Default").
+ * Open the box's menu and hand back its row named `label` ("Profile", "When it finishes"): the
+ * row's own words are its label, then its value ("Profile: Default").
  */
 export async function setupLine(label: string): Promise<HTMLElement> {
   await openMenu(gear())
   return await waitFor(() => {
-    const line = screen.getAllByRole('menuitem').find(item => item.textContent?.startsWith(`${label}: `))
-    if (!line) throw new Error(`the gear's menu has no "${label}" line`)
+    const line = [...document.querySelectorAll<HTMLElement>('[data-setup-line]')].find(row => row.dataset.setupLine === label && row.closest('[hidden]') === null)
+    if (!line) throw new Error(`the box's menu has no "${label}" row`)
     return line
   })
 }
 
-/** Open the list of the gear's line named `label`, and hand the line back. */
-export async function openSetupLine(label: string): Promise<HTMLElement> {
+/** The press of the row named `label` that opens its list, or does what it says. */
+export async function linePress(label: string): Promise<HTMLElement> {
   const line = await setupLine(label)
-  await openMenu(line)
-  return line
+  // The pick that opens the row's list first: a chip before it is a press of its own.
+  const press = line.querySelector<HTMLElement>('[aria-haspopup], [role="combobox"]') ?? line.querySelector<HTMLElement>('button')
+  if (!press) throw new Error(`the "${label}" row has no press`)
+  return press
+}
+
+/** Open the list of the row named `label`, and hand the row back. */
+export async function openSetupLine(label: string): Promise<HTMLElement> {
+  await openMenu(await linePress(label))
+  return await setupLine(label)
 }

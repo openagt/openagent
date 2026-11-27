@@ -1,0 +1,182 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useEffect, type ReactNode } from 'react'
+import { Bot } from 'lucide-react'
+import type { ProjectSummary } from '../../src/index.js'
+import { SESSIONS_ID } from '../../src/project-address.js'
+import { hoverTooltip, linePress, openMenu, setupLine } from '../test-utils.js'
+import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
+import { ShellProjectsContext } from '../lib/shell-projects.js'
+import type { UiComposerControlProps } from '../module/index.js'
+import { BoxMenu, useBoxMenu } from './BoxMenu.js'
+import type { ControlBox } from './Places.js'
+import { SetupLine, SetupPress, SetupSaid } from './SessionSetup.js'
+import { DropdownMenuItem } from './ui/dropdown-menu.js'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop' }
+const LOGO: ProjectSummary = { id: 'blog-2', path: '/home/me/blog', name: 'blog', label: 'My blog', color: '#2563eb', logo: 'data:image/png;base64,AAAA' }
+
+/** A module's control in the "Agent" part: it says the model short, for the button. */
+function ModelControl({ say }: UiComposerControlProps) {
+  useEffect(() => say({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low', short: 'Opus 5.5 Low' }), [say])
+  return <SetupSaid icon={<Bot aria-hidden />} label="Model" value="Opus 5.5" tip="The model" />
+}
+
+/** A module's list in the left column: two picks, one a project, one none. */
+function ProjectsControl({ pickProject }: UiComposerControlProps) {
+  const menu = useBoxMenu()
+  if (!pickProject) return null
+  return (
+    <div>
+      <button type="button" onClick={() => (menu.close(), pickProject('shop-1'))}>
+        pick shop
+      </button>
+      <span>{menu.open ? 'list open' : 'list shut'}</span>
+    </div>
+  )
+}
+
+const view = (id: string, at: MountedView<'composer.control'>['at'], View: MountedView<'composer.control'>['View']): MountedView<'composer.control'> => ({ place: 'composer.control', id, at, package: 'a-module', projects: [], computer: true, View })
+const MODULES = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl)] } })
+
+function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false, projects = [SHOP, LOGO], runOn }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; runOn?: ReactNode } = {}) {
+  const pickProject = vi.fn()
+  const controls: ControlBox = { in: 'launcher', projectId: 'shop-1', options: {}, onChange: () => {}, busy, pickProject, ...box }
+  render(
+    <ModulesContext.Provider value={MODULES}>
+      <ShellProjectsContext.Provider value={projects}>
+        <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} runOn={runOn} />
+      </ShellProjectsContext.Provider>
+    </ModulesContext.Provider>,
+  )
+  return { pickProject }
+}
+
+const button = () => screen.getByRole('button', { name: /^Session setup/ })
+const popup = () => screen.getByRole('dialog', { name: 'Session setup', hidden: true })
+
+describe('the one button under the box', () => {
+  test("says the project with its mark, the model short as a module says it, and a gear; its name says the same", async () => {
+    renderMenu()
+    await waitFor(() => expect(button().textContent).toBe('SHshop·Opus 5.5 Low·'))
+    expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low')
+    expect(button().querySelector('.lucide-settings')).toBeTruthy()
+    expect(button().querySelector('.lucide-chevron-down')).toBeTruthy()
+  })
+
+  test('a project with a logo is marked by it, and named by the name it was given', async () => {
+    renderMenu({ box: { projectId: 'blog-2' } })
+    await waitFor(() => expect(button().textContent).toBe('My blog·Opus 5.5 Low·'))
+    expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
+  })
+
+  test('with no project picked in the launcher, "Agent picks", with its mark', async () => {
+    renderMenu({ box: { projectId: SESSIONS_ID } })
+    await waitFor(() => expect(button().textContent).toBe('Agent picks·Opus 5.5 Low·'))
+    expect(button().querySelector('.lucide-sparkles')).toBeTruthy()
+  })
+
+  test("its hover says every line's words with the menu shut; in the warning's colour while a line needs a press; off while busy", async () => {
+    renderMenu({ said: 'Auto off', warn: true })
+    await waitFor(() => expect(button().textContent).toContain('Opus 5.5 Low'))
+    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Auto off')
+    expect(button().querySelector('.lucide-settings')!.getAttribute('class')).toContain('text-warning')
+    cleanup()
+    renderMenu({ busy: true })
+    expect((button() as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  test('one press opens the menu; Escape shuts it and gives the focus back to the button', async () => {
+    renderMenu()
+    expect(screen.getByText('list shut')).toBeTruthy()
+    await openMenu(button())
+    expect(screen.getByText('list open')).toBeTruthy()
+    expect(popup().hidden).toBe(false)
+    fireEvent.keyDown(document.activeElement ?? popup(), { key: 'Escape' })
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    await waitFor(() => expect(document.activeElement).toBe(button()))
+  })
+
+  test('in the launcher: the project list at the left, a pick there moving the launcher, and the menu shut after it', async () => {
+    const { pickProject } = renderMenu()
+    await openMenu(button())
+    const menu = popup()
+    const left = within(menu).getByRole('button', { name: 'pick shop' })
+    const agent = within(menu).getByRole('region', { name: 'Agent' })
+    expect(left.compareDocumentPosition(agent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(menu.className).toContain('w-[47.5rem]')
+    fireEvent.click(left)
+    expect(pickProject).toHaveBeenCalledWith('shop-1')
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+  })
+
+  test('in a session: no project list, the menu the right column alone, and over the box', async () => {
+    renderMenu({ box: { in: 'session', agentId: 'a1', pickProject: undefined } })
+    await openMenu(button())
+    expect(screen.queryByRole('button', { name: 'pick shop' })).toBeNull()
+    expect(popup().className).toContain('w-[28rem]')
+    expect(popup().closest('[data-side]')!.getAttribute('data-side')).toBe('top')
+    // The project is fixed there, and still said.
+    expect(button().textContent).toContain('shop')
+  })
+
+  test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This machine" tip="Here" /> })
+    await openMenu(button())
+    const agent = screen.getByRole('region', { name: 'Agent' })
+    const session = screen.getByRole('region', { name: 'This session' })
+    expect(within(agent).getByText('Model')).toBeTruthy()
+    expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes', 'Runs on'])
+  })
+})
+
+describe('a row of the menu', () => {
+  test('one that opens a list reads "Label: value", and its list opens from its pick', async () => {
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="Profile" value="Default"><DropdownMenuItem>Reviewer</DropdownMenuItem></SetupLine> })
+    const line = await setupLine('Profile')
+    expect(line.textContent).toBe('Profile: Default')
+    expect(screen.queryByText('Reviewer')).toBeNull()
+    await openMenu(await linePress('Profile'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reviewer' }))
+    // The row's own list shuts; the box's menu stays open.
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(button().getAttribute('aria-expanded')).toBe('true')
+  })
+
+  test('one a session keeps from its start is said, not offered, and says why it stays', async () => {
+    renderMenu({ lines: <SetupSaid icon={<Bot aria-hidden />} label="Profile" value="Reviewer" tip="This session is on the profile Reviewer" /> })
+    const line = await setupLine('Profile')
+    expect(line.textContent).toBe('Profile: Reviewer. This session is on the profile Reviewer')
+    expect(line.querySelector('button')).toBeNull()
+    expect((await hoverTooltip(screen.getByText('Reviewer'))).textContent).toBe('This session is on the profile Reviewer')
+  })
+
+  test("one that is a press runs it, its value in the warning's colour", async () => {
+    const onClick = vi.fn()
+    renderMenu({ lines: <SetupPress icon={<Bot aria-hidden />} label="GitHub account" value="Add one…" onClick={onClick} /> })
+    const press = await linePress('GitHub account')
+    expect(press.className.split(' ')).toContain('text-warning')
+    fireEvent.click(press)
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+})
+
+describe('on a phone', () => {
+  test('the same menu as a sheet from the bottom: the project list first, then the right column under it', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48rem'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    renderMenu()
+    await openMenu(button())
+    const sheet = await screen.findByRole('dialog', { name: 'Session setup' })
+    expect(sheet.getAttribute('data-overlay')).toBe('sheet')
+    const left = within(sheet).getByRole('button', { name: 'pick shop' })
+    const agent = within(sheet).getByRole('region', { name: 'Agent' })
+    expect(left.compareDocumentPosition(agent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(left)
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+  })
+})

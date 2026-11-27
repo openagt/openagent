@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, tellNextRunPicked, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, hoverTooltip, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
+import { GearMenu, fakeHost, gear, hoverTooltip, linePress, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
 import { SkillsControl, sessionSkills, skillPicksSaid } from './SkillsControl.js'
 import type { SkillChoices } from './calls.js'
 
@@ -45,13 +45,15 @@ function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProp
   const view = renderWithHost(<GearMenu lines={<SkillsControl {...all} />} />, host)
   return { onChange, view }
 }
-/** The gear's "Skills" line, once it counts `count`; a session's says why it stays after the count. */
+/** The menu's "Skills" row's pick, once it counts `count`; a session's, said, says why it stays after the count. */
 const counting = async (count: number, session = false): Promise<HTMLElement> => {
   await openMenu(gear())
   return await waitFor(() => {
-    const line = screen.getAllByRole('menuitem').find(item => (session ? item.textContent!.startsWith(`Skills: ${count}.`) : item.textContent === `Skills: ${count}`))
-    if (!line) throw new Error(`no "Skills: ${count}" line`)
-    return line
+    const line = document.querySelector('[data-setup-line="Skills"]')
+    const pick = line?.querySelector<HTMLElement>(session ? '[tabindex]' : 'button[aria-haspopup]')
+    const said = session ? `${count}.` : `${count} skill${count === 1 ? '' : 's'}`
+    if (!pick || !(session ? pick.textContent!.startsWith(said) : pick.textContent === said)) throw new Error(`no "Skills: ${said}" row`)
+    return pick
   })
 }
 const openCounting = async (count: number): Promise<void> => openMenu(await counting(count))
@@ -68,10 +70,22 @@ describe("the launcher's Skills line", () => {
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Project skills in Settings…' }))
     expect(host.openSettings).toHaveBeenCalledWith('skills', 'p1')
-    await waitFor(() => expect(screen.queryByRole('menu') === null && !gear().hasAttribute('data-popup-open')).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await openSetupLine('Skills')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Plugins in Settings…' }))
     expect(host.openSettings).toHaveBeenLastCalledWith('plugins', 'p1')
+  })
+
+  test("each plugin is a chip of the row too, one press on or off", async () => {
+    const { onChange } = draw({ options: { plugins: { without: ['notify'] } } })
+    await counting(4)
+    const chip = (name: string) => screen.getByRole('button', { name, pressed: name !== 'notify' })
+    expect(chip('ask').getAttribute('aria-pressed')).toBe('true')
+    expect(chip('notify').getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(chip('ask'))
+    expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['notify', 'ask'] } })
+    fireEvent.click(chip('notify'))
+    expect(onChange).toHaveBeenLastCalledWith({})
   })
 
   test('a plugin unticked is one the run goes without, its skills with it; ticked again, it is back', async () => {
@@ -172,8 +186,7 @@ describe("a session's Skills line, said and not offered", () => {
     draw({ in: 'session', agentId: 'a1', options: { plugins: { without: ['readability'] }, skills: { project: ['tickets'] } } })
     const said = await counting(2, true)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', { profile: 'default' })
-    expect(said.getAttribute('aria-haspopup')).toBeNull()
-    expect(said.getAttribute('aria-disabled')).toBe('true')
+    expect(said.closest('[data-setup-line]')!.querySelector('button')).toBeNull()
     expect((await hoverTooltip(said)).textContent).toBe('This session got the skills of every plugin on but readability, and the project skills tickets')
     cleanup()
     choices = { core: [], plugins: PLUGINS, project: [] }
@@ -211,8 +224,7 @@ describe("a session's Skills line, said and not offered", () => {
 describe("a profile's own skills, in its editor", () => {
   test("every plugin that gives runs something, its own picks over nothing: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
     const { onChange } = draw({ in: 'profile', projectId: null, options: { plugins: { without: ['readability'] } } })
-    await openMenu(gear())
-    const line = await waitFor(() => screen.getAllByRole('menuitem').find(item => item.textContent?.startsWith('Skills: '))!)
+    const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
     expect(say).toHaveBeenLastCalledWith({ words: 'Without readability · Every project skill' })
     await openMenu(line)
