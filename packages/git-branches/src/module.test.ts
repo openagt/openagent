@@ -190,6 +190,34 @@ test('a run in a project with repos: its checkout of the project, a copy of each
   }
 })
 
+test("the repos a project adds beside its own (projects' facts) are copied beside the ones picked, a repo picked already once", async () => {
+  const p = await project()
+  const picked = await project()
+  const beside = await project()
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-home-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = home
+  try {
+    const { checkout } = steps()
+    const name = (dir: string) => dir.split('/').pop()!
+    const repos = [{ name: name(picked.dir), from: picked.dir }]
+    const ctx: RunContext = fakeRun({ id: 'run1', project: p, options: { 'git-branches': { repos } }, facts: { projects: { beside: [beside.dir, picked.dir] } } })
+    await checkout.run(ctx)
+    const folder = join(home, 'openagent-sessions', 'run1')
+    assert.deepEqual(ctx.facts['git-branches']?.copies, { folder, branch: 'agent-run1', made: [...repos, { name: name(beside.dir), from: beside.dir }] })
+    assert.equal((await git(['branch', '--show-current'], join(folder, name(beside.dir)))).trim(), 'agent-run1')
+
+    // With none picked, the project's alone.
+    const alone: RunContext = fakeRun({ id: 'run2', project: p, facts: { projects: { beside: [beside.dir] } } })
+    await checkout.run(alone)
+    assert.deepEqual(alone.facts['git-branches']?.copies?.made, [{ name: name(beside.dir), from: beside.dir }])
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    for (const dir of [p.dir, picked.dir, beside.dir, home]) await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('the repos a run is given are checked before anything is made: a name that is no folder name, two alike, or a folder that is no repository top refuses it', async () => {
   const p = await project()
   const other = await project()
