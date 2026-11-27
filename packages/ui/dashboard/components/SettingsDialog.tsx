@@ -31,7 +31,8 @@ import { SettingsFootContext } from './SettingsRows.js'
 // (how it looks, what it tells you) and the entries of the packages that are
 // the computer's (Profile, Notifications), in one order by number: the dashboard's own stand at 20 to
 // 80, so a package's entry goes before them, between two, or after them; the plugins kept per person
-// or per computer, switched on and off, among them. Then "Project": the entries of the packages a
+// or per computer, switched on and off, among them. Then "Project": the project itself first (its
+// name, logo and repos, the projects module's entry about each project), the entries of the packages a
 // project has (its Skills first), each saved in that project's own folder, its plugins, switched on
 // and off, and the project's agent data, in one order the same way. That group shows the project picked in the
 // sidebar, and its own select changes it without leaving Settings; with "All projects" an entry is
@@ -106,18 +107,20 @@ export function SettingsDialog({
       icon: section.icon,
       body:
         section.pickProject !== undefined && !project ? (
-          <PickProject words={section.pickProject} projects={of.filter(p => section.projects.includes(p.id))} onPick={setPicked} />
+          <PickProject words={section.pickProject} projects={of.filter(p => section.computer === true || section.projects.includes(p.id))} onPick={setPicked} />
         ) : (
           <ModuleSlot package={section.package} label={`${section.title} settings`}>
-            <Body projects={projectsHaving(section.projects, of)} {...(openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
+            {/* A computer's entry about each project is drawn for the projects it is given: the one picked. */}
+            <Body projects={projectsHaving(section.computer ? of.map(p => p.id) : section.projects, of)} {...(openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
           </ModuleSlot>
         ),
     }
   }
   // Sorted once more with the dashboard's own: a package's entries are in their order already, and at the same number the dashboard's stands first.
   const byOrder = (a: Entry, b: Entry): number => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
-  const yours = [...own, ...mounted.filter(section => section.computer).map(section => moduleEntry(section, []))].sort(byOrder)
-  const forProject = mounted.filter(section => !section.computer && (project ? section.projects.includes(project.id) : section.projects.length > 0))
+  const yours = [...own, ...mounted.filter(section => section.computer && !section.project).map(section => moduleEntry(section, []))].sort(byOrder)
+  // A computer's entry about each project is every project's; a project's package's, the projects that have it.
+  const forProject = mounted.filter(section => (section.computer ? section.project === true && projects.length > 0 : project ? section.projects.includes(project.id) : section.projects.length > 0))
   // A page of the dashboard's own for one project at a time: with every project picked, it asks for one.
   const oneProject = (id: string, order: number, title: string, icon: Entry['icon'], Page: ComponentType<{ projectId: string }>, words: string): Entry => ({
     id,

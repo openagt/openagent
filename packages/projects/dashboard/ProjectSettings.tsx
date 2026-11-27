@@ -1,0 +1,389 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Cloud, FolderGit2, Plus, Search, X } from 'lucide-react'
+import {
+  Button,
+  cn,
+  Combobox,
+  Input,
+  MENU_BODY_CLASS,
+  MENU_ITEM_CLASS,
+  MENU_POPUP_CLASS,
+  MenuMark,
+  PICKER_SEARCH_CLASS,
+  projectsChanged,
+  ScrollArea,
+  Section,
+  SettingsItem,
+  SettingsItems,
+  SettingsRow,
+  SettingsSection,
+  useAction,
+  useLoaded,
+  useModuleHost,
+  usePickerSearch,
+  usePopupPosition,
+  useProjects,
+  type ProjectSummary,
+  type UiSettingsProps,
+} from '@openagt/ui/module'
+import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, type ProjectColor } from '@openagt/hooks'
+import { typedRepository } from '@openagt/hooks/repository-address'
+import type { ProjectIdentity } from '../src/list.js'
+import { changeIdentity, readIdentityRights } from './calls.js'
+import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
+
+// Settings › Project › General (the approved mock "Project settings: name, logo, repos"): what the
+// person gives a project, the projects module's entry about each project (`PROJECT_SETTINGS`). Its
+// name, in place of its repository's; its mark, a colour or a picture of theirs; and its repos
+// (Rom: "1 project can have multiple repos"): the project's own folder first, where the agent
+// starts, then the repos added beside it, a copy of each in every session of the project, as a
+// repo ticked under the launcher's box. Each change is saved as it is made, and the shell's list
+// of projects is read again, so the sidebar shows it at once. On a machine shared by a team only
+// its owner changes it; a teammate sees it.
+
+/** The longest side of a picture, as it is kept: the browser draws the picked file this big before it is sent. */
+export const LOGO_SIZE = 96
+
+/** The colour a project with none picked is drawn on: one of {@link PROJECT_COLORS}, the same for a project every time. */
+export function colorOf(project: { id: string; color?: ProjectColor | undefined }): ProjectColor {
+  if (project.color !== undefined) return project.color
+  let hash = 0
+  for (const char of project.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return PROJECT_COLORS[hash % PROJECT_COLORS.length]!
+}
+
+/** The letters on a project's mark with no picture: the first letters of its first two words, or its first two letters. */
+export function initialsOf(name: string): string {
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const letters = words.length >= 2 ? `${[...words[0]!][0]}${[...words[1]!][0]}` : [...(words[0] ?? name)].slice(0, 2).join('')
+  return letters.toUpperCase()
+}
+
+/** A repo's address as its row says it: its owner and name (`vikejs/vike`), the host left to the line under it. */
+export function repoName(address: string): string {
+  return address.split('/').slice(1).join('/') || address
+}
+
+/**
+ * A picked file as a project keeps its picture: drawn into a {@link LOGO_SIZE} square, its middle
+ * kept where it is not square, as a WebP, or a PNG where the browser writes no WebP.
+ */
+export async function pictureOf(file: Blob): Promise<string> {
+  const image = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+  canvas.width = LOGO_SIZE
+  canvas.height = LOGO_SIZE
+  const side = Math.min(image.width, image.height)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('This browser cannot draw the picture.')
+  context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, LOGO_SIZE, LOGO_SIZE)
+  image.close()
+  const webp = canvas.toDataURL('image/webp', 0.9)
+  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png')
+}
+
+/** A project's mark as Settings previews it: its picture, or its letters on its colour. */
+function Mark({ name, color, logo }: { name: string; color: string; logo: string | undefined }) {
+  return (
+    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xl font-semibold text-white" style={{ background: color }}>
+      {logo ? <img src={logo} alt="" className="size-full object-cover" /> : initialsOf(name)}
+    </span>
+  )
+}
+
+/** The entry: drawn for the project picked in Settings (with every project picked, Settings asks for one). */
+export function ProjectSettings({ projects }: UiSettingsProps) {
+  const listed = useProjects()
+  const project = listed.find(one => one.id === projects[0]?.id)
+  if (!project) return null
+  return <ProjectIdentityForm key={project.id} project={project} />
+}
+
+/** What the person changed and saved, shown until the shell's list has it. */
+type Saved = { label?: string | undefined; color?: ProjectColor | undefined; logo?: string | undefined; repos?: string[] | undefined }
+
+function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
+  const host = useModuleHost()
+  // Until it is read, or where it cannot be, the presses are there: the server refuses a teammate's change itself.
+  const rights = useLoaded<{ mayChange: boolean } | undefined>(() => readIdentityRights(host).catch(() => undefined), undefined, [])
+  const mayChange = rights?.mayChange !== false
+  // What was just saved, over the list's record until the list is read again with it.
+  const [saved, setSaved] = useState<Saved>({})
+  useEffect(() => setSaved({}), [listed])
+  const project = { ...listed, ...saved }
+  const [typed, setTyped] = useState<string | undefined>()
+  const naming = useAction()
+  const marking = useAction()
+  const listing = useAction()
+  const file = useRef<HTMLInputElement>(null)
+  const name = project.label ?? project.name
+  const color = colorOf(project)
+
+  /** Save the change `make` gives, and show it at once: the shell reads its list again behind it. */
+  const saveMade = async (action: ReturnType<typeof useAction>, make: () => Promise<{ change: ProjectIdentity; shown: Saved } | { ok: false; error: string }>, fallback: string): Promise<boolean> => {
+    let shown: Saved = {}
+    const outcome = await action.run(async () => {
+      const made = await make()
+      if ('ok' in made) return made
+      shown = made.shown
+      return changeIdentity(host, listed.id, made.change)
+    }, fallback)
+    if (!outcome.ok) return false
+    setSaved(was => ({ ...was, ...shown }))
+    projectsChanged({ changed: listed.id })
+    return true
+  }
+  const save = (action: ReturnType<typeof useAction>, change: ProjectIdentity, shown: Saved, fallback: string) => saveMade(action, async () => ({ change, shown }), fallback)
+  const label = typed ?? project.label ?? ''
+  const changedName = label.trim() !== (project.label ?? '')
+  const saveName = () =>
+    void save(naming, { label: label.trim() || null }, { label: label.trim() || undefined }, 'Could not save the name.').then(ok => {
+      if (ok) setTyped(undefined)
+    })
+  const pickColor = (picked: ProjectColor) => void save(marking, { color: picked }, { color: picked }, 'Could not save the colour.')
+  const upload = async (picked: File | undefined) => {
+    if (!picked) return
+    await saveMade(
+      marking,
+      async () => {
+        const logo = await pictureOf(picked).catch(() => undefined)
+        return logo === undefined ? { ok: false, error: 'That file is no picture this browser can read.' } : { change: { logo }, shown: { logo } }
+      },
+      'Could not save the picture.',
+    )
+  }
+  const removePicture = () => void save(marking, { logo: null }, { logo: undefined }, 'Could not remove the picture.')
+  const repos = project.repos ?? []
+  const setRepos = (next: string[]) => void save(listing, { repos: next }, { repos: next.length > 0 ? next : undefined }, 'Could not change the repos.')
+
+  return (
+    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only the owner of this machine changes them.'}>
+      <div className="flex items-center gap-4">
+        <Mark name={name} color={color} logo={project.logo} />
+        <div className="min-w-0">
+          <p className="truncate text-base font-semibold">{name}</p>
+          <p className="truncate text-xs text-faint-foreground">{project.remote ?? project.path}</p>
+        </div>
+      </div>
+      <form
+        onSubmit={event => {
+          event.preventDefault()
+          if (changedName && mayChange) saveName()
+        }}
+      >
+        <SettingsRow
+          label="Name"
+          labelFor="project-name"
+          description={project.label ? `Shown in place of ${project.name}, its repository’s name.` : 'Its repository’s name for now. Type another to show that instead.'}
+          control={
+            <div className="flex items-center gap-2">
+              <Input
+                id="project-name"
+                value={label}
+                placeholder={project.name}
+                maxLength={PROJECT_LABEL_MAX}
+                disabled={!mayChange || naming.busy}
+                onChange={event => {
+                  setTyped(event.target.value)
+                  naming.reset()
+                }}
+                className="w-60 max-md:flex-1"
+              />
+              <Button type="submit" aria-disabled={!changedName || undefined} disabled={!mayChange} loading={naming.busy} className={cn('min-w-16', !changedName && 'opacity-50')}>
+                {naming.busy ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          }
+        />
+        {naming.error && <p className="mt-2 text-xs text-danger">{naming.error}</p>}
+      </form>
+      <div>
+        <SettingsRow
+          label="Logo"
+          description={project.logo ? 'Your picture, over its colour.' : 'Its first letters on a colour, or a picture of your own.'}
+          stacked
+          control={
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <div role="radiogroup" aria-label="Logo colour" className="flex items-center gap-1.5">
+                {PROJECT_COLORS.map(one => (
+                  <button
+                    key={one}
+                    type="button"
+                    role="radio"
+                    aria-checked={one === color}
+                    aria-label={`Colour ${one}`}
+                    disabled={!mayChange || marking.busy}
+                    onClick={() => pickColor(one)}
+                    // On a phone a finger's square, not the row's 44-high press: eight of them fit its width.
+                    className={cn('size-6 rounded-md outline-offset-2 transition-[outline-color] disabled:cursor-not-allowed max-md:size-9!', one === color ? 'outline-2 outline-foreground' : 'outline-2 outline-transparent pointer-fine:hover:outline-border')}
+                    style={{ background: one }}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <input ref={file} type="file" accept="image/*" className="hidden" aria-label="Picture file" onChange={event => void upload(event.target.files?.[0]).finally(() => (event.target.value = ''))} />
+                <Button variant="secondary" disabled={!mayChange} loading={marking.busy} onClick={() => file.current?.click()}>
+                  Upload picture
+                </Button>
+                {project.logo && (
+                  <Button variant="ghost" disabled={!mayChange || marking.busy} onClick={removePicture}>
+                    Remove picture
+                  </Button>
+                )}
+              </div>
+            </div>
+          }
+        />
+        {marking.error && <p className="mt-2 text-xs text-danger">{marking.error}</p>}
+      </div>
+      <Section title="Repos" className="relative">
+        <p className="max-w-md text-xs text-faint-foreground">The agent starts in the project&rsquo;s own folder. Every session of the project gets a copy of each repo added here beside it.</p>
+        {mayChange && repos.length < PROJECT_REPOS_MAX && (
+          <div className="max-md:mt-2 md:absolute md:-top-0.5 md:right-0">
+            <AddRepo own={listed.remote} added={repos} busy={listing.busy} onAdd={address => setRepos([...repos, address])} />
+          </div>
+        )}
+        <div className="mt-6 max-md:mt-4">
+          <SettingsItems aria-label="Repos">
+            <SettingsItem
+              icon={FolderGit2}
+              title={
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">{listed.remote ? repoName(listed.remote) : listed.name}</span>
+                  <span className="shrink-0 rounded-full border border-border px-1.5 text-xs leading-4 font-normal text-muted-foreground">agent starts here</span>
+                </span>
+              }
+              detail={listed.path}
+            />
+            {repos.map(address => (
+              <SettingsItem
+                key={address}
+                icon={Cloud}
+                title={repoName(address)}
+                detail={`${address} · added beside it in every session`}
+                {...(mayChange
+                  ? {
+                      actions: (
+                        <Button variant="ghost" size="icon-sm" className="-mr-1.5" aria-label={`Remove ${address}`} disabled={listing.busy} onClick={() => setRepos(repos.filter(one => one !== address))}>
+                          <X className="size-4" aria-hidden />
+                        </Button>
+                      ),
+                    }
+                  : {})}
+              />
+            ))}
+          </SettingsItems>
+        </div>
+        {listing.error && <p className="mt-2 text-xs text-danger">{listing.error}</p>}
+      </Section>
+    </SettingsSection>
+  )
+}
+
+/** A row of the Add repo menu: a repo a module offers by its address, or the address typed. */
+interface Row {
+  value: string
+  address: string
+  label: string
+  detail: string
+  /** The address typed, which no listed repo has. */
+  typed?: true
+}
+
+type Group = { value: string; label?: string; items: Row[] }
+
+/**
+ * "+ Add repo": the repos the modules offer, as the launcher's pickers list them (`composer.where`:
+ * the ones on this computer, and the ones the person's GitHub accounts reach), each by its address,
+ * and an address pasted into the search. The project's own and the ones added already are not offered.
+ */
+function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: readonly string[]; busy: boolean; onAdd: (address: string) => void }) {
+  const search = usePickerSearch()
+  const { open, typed } = search
+  const position = usePopupPosition()
+  const taken = useMemo(() => new Set([...(own !== undefined ? [own] : []), ...added]), [own, added])
+  const where = useWhere(open, 0, new Set())
+  const query = typed.trim().toLowerCase()
+  const groups: Group[] = where
+    .map(one => {
+      const seen = new Set<string>()
+      const rows = one.repos.flatMap((repo): Row[] => {
+        const address = repo.address?.toLowerCase()
+        if (address === undefined || taken.has(address) || seen.has(address)) return []
+        seen.add(address)
+        return [{ value: `${one.key}:${address}`, address, label: repo.label, detail: address }]
+      })
+      const matching = query ? rows.filter(row => `${row.label}\n${row.address}`.toLowerCase().includes(query)) : rows
+      return { value: one.key, label: one.label, items: matching.slice(0, query ? 200 : REPOS_SHOWN) }
+    })
+    .filter(group => group.items.length > 0)
+  const pasted = typedRepository(typed)?.address
+  if (pasted !== undefined && !taken.has(pasted) && !groups.some(group => group.items.some(row => row.address === pasted))) groups.push({ value: 'typed', items: [{ value: `typed:${pasted}`, address: pasted, label: `Add ${pasted}`, detail: 'Cloned to this computer when a session needs it', typed: true }] })
+  const loading = where.find(one => one.loading)
+
+  return (
+    <Combobox.Root<Row>
+      items={groups}
+      filteredItems={groups}
+      value={null}
+      itemToStringLabel={row => row.label}
+      autoHighlight
+      {...search.root}
+      onValueChange={row => {
+        if (row) onAdd(row.address)
+      }}
+    >
+      <Combobox.Trigger
+        aria-label="Add repo"
+        disabled={busy}
+        {...search.trigger}
+        render={
+          <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11">
+            <Plus className="size-4" aria-hidden />
+            Add repo
+          </Button>
+        }
+      />
+      <Combobox.Portal>
+        <Combobox.Positioner {...position} sideOffset={6} align="end" className="z-50 outline-none">
+          <Combobox.Popup data-overlay="picker" aria-label="Add repo" className={cn(MENU_POPUP_CLASS, 'w-[22rem] max-w-[var(--available-width)]')}>
+            <div className={PICKER_SEARCH_CLASS}>
+              <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <Combobox.Input aria-label="Search repos" placeholder="Search, or paste a GitHub address" className="h-5 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+            </div>
+            <ScrollArea viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
+              <div className={MENU_BODY_CLASS}>
+                <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{loading ? '' : 'No repo by that name. Paste its address to add it.'}</Combobox.Empty>
+                <Combobox.List>
+                  {(group: Group) => (
+                    <Combobox.Group key={group.value} items={group.items}>
+                      {group.label && <Combobox.GroupLabel className="px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground">{group.label}</Combobox.GroupLabel>}
+                      <Combobox.Collection>
+                        {(row: Row) => (
+                          <Combobox.Item key={row.value} value={row} className={MENU_ITEM_CLASS}>
+                            <MenuMark>{row.typed ? <Plus className="size-3.5 text-muted-foreground" aria-hidden /> : <FolderGit2 className="size-3.5 text-muted-foreground" aria-hidden />}</MenuMark>
+                            <span className="min-w-0 flex-1 leading-5">
+                              <span className="block truncate">{row.label}</span>
+                              <span data-line2 className="block truncate text-xs leading-4 text-muted-foreground">
+                                {row.detail}
+                              </span>
+                            </span>
+                          </Combobox.Item>
+                        )}
+                      </Combobox.Collection>
+                    </Combobox.Group>
+                  )}
+                </Combobox.List>
+                {loading && (
+                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {loading.loadingWords}
+                  </p>
+                )}
+              </div>
+            </ScrollArea>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  )
+}

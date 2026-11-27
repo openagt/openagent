@@ -110,7 +110,7 @@ function pickerGroups(none: Row | null, projects: readonly Row[], where: readonl
 }
 
 /** What a module's repos (`composer.where`) answered: its heading, its repos, and whether it is still reading or could not. */
-interface WhereRead {
+export interface WhereRead {
   key: string
   label: string
   /** What is said while it is still reading. */
@@ -180,7 +180,7 @@ function detailOf(repo: UiWhereRepo): ReactNode {
  * opens or `again` changes, and again shortly while the menu is open and one is still being read.
  * A module whose read fails lists nothing, and says it could not be read.
  */
-function useWhere(open: boolean, again: number, known: ReadonlySet<string>): WhereRead[] {
+export function useWhere(open: boolean, again: number, known: ReadonlySet<string>): WhereRead[] {
   const where = useOptionsAt('composer.where', undefined)
   const [read, setRead] = useState<WhereRead[]>([])
   const [more, setMore] = useState(0)

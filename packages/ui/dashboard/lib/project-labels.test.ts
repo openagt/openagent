@@ -33,6 +33,12 @@ describe('projectLabels', () => {
     expect(labels.get('shop-2')).toBe('a/x/shop')
   })
 
+  it('says the name the person gave a project, which clashes with no other', () => {
+    const labels = projectLabels([{ ...project('shop-1', '/home/me/work/shop'), label: 'Shop (work)' }, project('shop-2', '/home/me/clients/shop')])
+    expect(labels.get('shop-1')).toBe('Shop (work)')
+    expect(labels.get('shop-2')).toBe('shop')
+  })
+
   it('reads a Windows path', () => {
     const labels = projectLabels([project('shop-1', 'C:\\work\\shop'), project('shop-2', 'C:\\clients\\shop')])
     expect(labels.get('shop-1')).toBe('work/shop')

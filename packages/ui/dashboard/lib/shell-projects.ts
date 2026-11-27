@@ -14,8 +14,8 @@ export function useProjects(): readonly ProjectSummary[] {
   return useContext(ShellProjectsContext)
 }
 
-/** What changed in the list: a project removed, by its id, or one added. */
-export type ProjectsChange = { removed: string } | { added: true }
+/** What changed in the list: a project removed, by its id, one added, or what one shows changed (its name, its logo, its repos). */
+export type ProjectsChange = { removed: string } | { added: true } | { changed: string }
 
 const listeners = new Set<(change: ProjectsChange) => void>()
 

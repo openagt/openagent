@@ -3,13 +3,14 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { type GitRunner, defineModule, PROJECTS, RunOrder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { givenFolder } from './add.js'
 import { noProjectYet } from './attention.js'
+import { findBeside, type BesideDeps } from './beside.js'
 import { notActivated } from './not-activated.js'
 
 /**
  * projects, the module (#2394): the list of projects on this computer and what changes it, a
  * project added (by its folder, by its repository's address, or from the folder `openagent` was
  * typed in) and removed, each module cleaning up its own data. In a run: the project's repository
- * is there before anything is made of it (`CLONE`), and the agent is told where the copies of the
+ * is there before anything is made of it (`CLONE`), so are the repos it adds beside its own, and the agent is told where the copies of the
  * run's repos are (`CONTEXT`). Its server part (`server.ts`) is what the dashboard's picker, Add
  * project, Remove project and Settings › Repos call.
  */
@@ -17,6 +18,8 @@ import { notActivated } from './not-activated.js'
 /** What the module works with; the real one when absent. */
 export interface ProjectsDeps {
   git?: GitRunner
+  /** How the folders of the repos a project adds beside its own are found. */
+  beside?: BesideDeps
 }
 
 export function projectsModule(deps: ProjectsDeps = {}): ModuleDefinition {
@@ -26,6 +29,7 @@ export function projectsModule(deps: ProjectsDeps = {}): ModuleDefinition {
     hooks: {
       'run.step': [
         { order: RunOrder.CLONE, name: "make sure the project's repository is here", run: ctx => cloned(ctx, git) },
+        { order: RunOrder.CLONE, name: 'find the repos the project adds beside its own', run: ctx => findBeside(ctx, deps.beside) },
         { order: RunOrder.CONTEXT, name: 'tell the agent where its repos are', run: told },
       ],
       'app.lifecycle': {

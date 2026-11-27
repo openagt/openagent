@@ -27,6 +27,7 @@ test("a run's steps, in their order: its account, its project's repository, its 
       "github: work as the run's account",
       "agent-driver: work in the run's environment",
       "projects: make sure the project's repository is here",
+      'projects: find the repos the project adds beside its own',
       'git-branches: make the checkout',
       'skills: link the skills',
       'projects: tell the agent where its repos are',
