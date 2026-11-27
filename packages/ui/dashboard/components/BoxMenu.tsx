@@ -46,7 +46,7 @@ export function useBoxMenu(): BoxMenuState {
 function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="pb-1.5 [&:not(:has([data-setup-line]))]:hidden">
-      <h3 className="px-3.5 pt-3 pb-1 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      <h3 className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
       {children}
     </section>
   )
@@ -119,7 +119,7 @@ export function BoxMenu({
     </>
   )
   const buttonClass = cn(
-    'focus-ring inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card pr-2 text-[0.8125rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground max-md:h-9',
+    'focus-ring inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card pr-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground max-md:h-9',
     agentPicks || project ? 'pl-1' : 'pl-2',
   )
   const label = words ? `Session setup: ${words}` : 'Session setup'
@@ -152,12 +152,12 @@ export function BoxMenu({
         <Drawer.Root open={open} onOpenChange={setOpen}>
           {trigger(Drawer.Trigger)}
           <Drawer.Portal keepMounted>
-            <Drawer.Backdrop className={cn(BACKDROP_CLASS, 'opacity-[calc(1-var(--drawer-swipe-progress,0))] data-swiping:duration-0')} />
+            <Drawer.Backdrop className={cn(BACKDROP_CLASS, 'opacity-[calc(1-var(--drawer-swipe-progress,0))]')} />
             <Drawer.Viewport className="fixed inset-0 z-50 flex items-end justify-center">
               <Drawer.Popup
                 data-overlay="sheet"
                 aria-label="Session setup"
-                className="flex max-h-[85dvh] w-full flex-col menu-surface rounded-t-2xl border-t border-hairline outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:select-none data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)]"
+                className="flex max-h-[85dvh] w-full flex-col menu-surface rounded-t-lg border-t border-hairline outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] transition-transform duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:select-none data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)]"
               >
                 <Drawer.Title className="sr-only">Session setup</Drawer.Title>
                 <div aria-hidden className="mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-faint-foreground/50" />
@@ -195,7 +195,7 @@ function DesktopMenu({ side, wide, anchor, children }: { side: 'bottom' | 'top';
         <Popover.Popup
           data-overlay="panel"
           aria-label="Session setup"
-          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-xl', wide ? 'w-[47.5rem]' : 'w-[28rem]')}
+          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', wide ? 'w-[47.5rem]' : 'w-[28rem]')}
         >
           {children}
         </Popover.Popup>

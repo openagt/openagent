@@ -42,7 +42,7 @@ export function Segmented<T extends string>({
           {...(option.description !== undefined ? { title: option.description } : {})}
           className={cn(
             'focus-ring flex flex-1 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] data-[disabled]:opacity-50',
-            size === 'sm' ? 'h-6 flex-none px-2.5 text-xs max-md:h-9' : 'h-7 px-3 text-sm max-md:h-10',
+            size === 'sm' ? 'h-6 flex-none px-3 text-xs max-md:h-9' : 'h-7 px-3 text-sm max-md:h-10',
             'text-muted-foreground pointer-fine:hover:text-foreground data-[checked]:bg-card data-[checked]:text-foreground data-[checked]:shadow-sm data-[checked]:ring-1 data-[checked]:ring-hairline',
           )}
         >

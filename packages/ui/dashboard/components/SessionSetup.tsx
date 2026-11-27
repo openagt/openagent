@@ -44,8 +44,8 @@ export function SetupRows({ children, className }: { children: ReactNode; classN
 export function SetupRow({ icon, label, children, className }: { icon?: ReactNode; label: string; children: ReactNode; className?: string }) {
   if (useContext(Look) === 'menu')
     return (
-      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 px-3.5 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', className)}>
-        <span className="text-[0.8125rem] text-muted-foreground">
+      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', className)}>
+        <span className="text-sm text-muted-foreground">
           {label}
           <span className="sr-only">: </span>
         </span>
@@ -68,7 +68,7 @@ export const PICK_CLASS = 'focus-ring flex h-8 min-w-0 max-w-full items-center g
 
 /** The pick's look where the row stands: a step smaller in the box's menu. */
 export function usePickClass(): string {
-  return useContext(Look) === 'menu' ? cn(PICK_CLASS, 'h-7 px-2.5 text-[0.8125rem]') : PICK_CLASS
+  return useContext(Look) === 'menu' ? cn(PICK_CLASS, 'h-7 px-3 text-sm') : PICK_CLASS
 }
 
 /**
@@ -103,7 +103,7 @@ export function SetupChip({ on, disabled, onClick, children }: { on: boolean; di
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'focus-ring inline-flex h-6 items-center rounded-full border px-2.5 text-xs transition-colors disabled:opacity-50 max-md:h-9',
+        'focus-ring inline-flex h-6 items-center rounded-full border px-3 text-xs transition-colors disabled:opacity-50 max-md:h-9',
         on ? 'border-transparent bg-accent text-foreground' : 'border-border text-muted-foreground hover:text-foreground',
       )}
     >
@@ -140,7 +140,7 @@ export function SetupSaid({ icon, label, value, tip }: { icon: ReactNode; label:
   return (
     <SetupRow icon={icon} label={label}>
       <Tooltip>
-        <TooltipTrigger render={<span tabIndex={0} className="focus-ring min-w-0 truncate rounded-sm text-[0.8125rem]" />}>
+        <TooltipTrigger render={<span tabIndex={0} className="focus-ring min-w-0 truncate rounded-sm text-sm" />}>
           {value}
           <span className="sr-only">{`. ${tip}`}</span>
         </TooltipTrigger>

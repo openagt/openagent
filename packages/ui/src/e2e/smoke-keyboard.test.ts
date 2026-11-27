@@ -64,7 +64,7 @@ test('Next in "Add project" keeps the keyboard while it waits and takes no secon
     await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/cloneTargetFor', route =>
       ++reads === 1 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'not read yet' }) }) : route.fallback(),
     )
-    await page.getByLabel('The session works in', { exact: true }).click()
+    await openBoxMenu(page)
     await page.getByLabel('Search projects and repos').fill('github.com/demo/elsewhere')
     await page.getByRole('option', { name: /github\.com\/demo\/elsewhere/ }).click()
     const form = page.getByRole('dialog', { name: 'Add project' })
@@ -122,13 +122,23 @@ test("a git account forgotten from its row leaves the keyboard in its host's sec
   })
 })
 
+/** The one button under the message box, which opens its menu. */
+const boxMenuButton = (page: Page) => page.getByRole('button', { name: /^Session setup/ })
+
+/** Open the box's menu by its button. */
+async function openBoxMenu(page: Page) {
+  await boxMenuButton(page).click()
+  await page.getByRole('dialog', { name: 'Session setup' }).waitFor()
+}
+
 /** With the keyboard on the picker `name`'s button and its popup shut, "bl" typed: the picker opens searching for it, and nothing else changes. */
 async function typedOnPicker(page: Page, name: string, search: string, unchanged: (button: Locator) => Promise<unknown>) {
   const button = page.getByRole('combobox', { name, exact: true })
   const before = await unchanged(button)
   await button.focus()
   await page.keyboard.type('bl')
-  const field = page.getByLabel(search)
+  // By its role: the box's menu keeps its own search mounted, hidden, while it is shut.
+  const field = page.getByRole('combobox', { name: search })
   await field.waitFor()
   await page.waitForTimeout(300)
   assert.equal(await field.inputValue(), 'bl', 'the search holds what was typed')
@@ -143,9 +153,22 @@ test("a letter typed on the sidebar's project picker starts its search and picks
   })
 })
 
-test("a letter typed on the launcher's project picker starts its search and picks nothing", needsChrome, async () => {
-  await flow('typed-launcher-picker', async page => {
-    await typedOnPicker(page, 'The session works in', 'Search projects and repos', button => button.textContent())
+test("the box's menu opens from the keyboard with the keyboard in its search, and Escape gives it back to the button", needsChrome, async () => {
+  await flow('box-menu-keyboard', async page => {
+    const button = boxMenuButton(page)
+    // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await button.filter({ hasText: 'Default' }).waitFor()
+    await button.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByLabel('Search projects and repos')
+    await search.waitFor()
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+    await page.keyboard.type('bl')
+    assert.equal(await search.inputValue(), 'bl', 'the search holds what was typed')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label')?.startsWith('Session setup') === true`)
+    assert.equal(await button.getAttribute('aria-expanded'), 'false', 'the menu is shut')
   })
 })
 
@@ -156,6 +179,7 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
     await page.reload()
+    await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()
     await typedOnPicker(page, 'The agent starts from', 'Search branches', button => button.textContent())
   })
@@ -163,8 +187,10 @@ test("a letter typed on the launcher's branch picker starts its search and picks
 
 test("a letter typed on a no-project session's Repos starts its search and ticks nothing", needsChrome, async () => {
   await flow('typed-repos-context', async page => {
-    await page.getByLabel('The session works in', { exact: true }).click()
+    await openBoxMenu(page)
     await page.getByRole('option', { name: /^Agent picks the project/ }).click()
+    await boxMenuButton(page).filter({ hasText: 'Agent picks' }).waitFor()
+    await openBoxMenu(page)
     await typedOnPicker(page, 'Repos', 'Search repos', button => button.textContent())
   })
 })

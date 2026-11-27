@@ -345,11 +345,11 @@ function ChoiceRows({ choices, none, typed, marks }: { choices: Choices; none: N
         {(group: Group) => (
           <Combobox.Group key={group.value} items={group.items}>
             {group.label && (
-              <Combobox.GroupLabel className={marks ? 'px-2 pt-3 pb-1 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase' : 'px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground'}>{group.label}</Combobox.GroupLabel>
+              <Combobox.GroupLabel className={marks ? 'px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase' : 'px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground'}>{group.label}</Combobox.GroupLabel>
             )}
             <Combobox.Collection>
               {(row: Row) => (
-                <Combobox.Item key={row.value} value={row} className={cn(MENU_ITEM_CLASS, marks && 'gap-2.5 has-[[data-line2]]:items-start')}>
+                <Combobox.Item key={row.value} value={row} className={cn(MENU_ITEM_CLASS, marks && 'gap-3 has-[[data-line2]]:items-start')}>
                   {/* Each row leads with its own mark; the pick is the tick at the row's end. */}
                   <RowMark row={row} none={none} marks={marks} />
                   {row.pick.kind === 'project' ? (
@@ -533,7 +533,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
           choices.pickRow(row)
         }}
       >
-        <ChoiceSearch className="m-2 h-9 rounded-lg border border-border px-2.5" />
+        <ChoiceSearch className="m-2 h-9 rounded-lg border border-border px-3" />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5">
           <ChoiceRows choices={choices} none={none} typed={typed} marks />
         </div>
@@ -545,7 +545,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
             menu.close()
             choices.addProject()
           }}
-          className={cn(MENU_ITEM_CLASS, 'w-full gap-2.5 text-muted-foreground')}
+          className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}
         >
           <ProjectMark className="size-[1.375rem] text-success">
             <Plus className="size-3.5" aria-hidden />

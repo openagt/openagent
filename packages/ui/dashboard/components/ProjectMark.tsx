@@ -14,7 +14,7 @@ export function markLetters(name: string): string {
  * pick (✦), a repo that is no project yet.
  */
 export function ProjectMark({ project, children, className }: { project?: { name: string; color?: string | undefined; logo?: string | undefined } | undefined; children?: ReactNode; className?: string }) {
-  const base = cn('flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md text-[0.5625rem] leading-none font-semibold select-none', className)
+  const base = cn('flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md text-xs leading-none font-semibold select-none', className)
   if (project?.logo) return <img data-project-mark src={project.logo} alt="" aria-hidden className={cn(base, 'object-cover')} />
   const coloured = project?.color !== undefined && children === undefined
   return (
