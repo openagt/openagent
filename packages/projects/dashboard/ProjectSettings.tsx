@@ -85,7 +85,7 @@ export async function pictureOf(file: Blob): Promise<string> {
 /** A project's mark as Settings previews it: its picture, or its letters on its colour. */
 function Mark({ name, color, logo }: { name: string; color: string; logo: string | undefined }) {
   return (
-    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-xl font-semibold text-white" style={{ background: color }}>
+    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xl font-semibold text-white" style={{ background: color }}>
       {logo ? <img src={logo} alt="" className="size-full object-cover" /> : initialsOf(name)}
     </span>
   )
