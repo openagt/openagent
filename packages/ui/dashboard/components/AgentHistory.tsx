@@ -429,10 +429,10 @@ export function AgentHistory({
         <SidebarContent className="overflow-hidden">
           <ScrollArea quiet className="min-h-0 flex-1">
             <div ref={list}>
-              {/* New/Overview/the modules' pages stack as one nav group, row against row, close under
-                  the project select (the select's own section has its room below it), with a little
-                  space below the group before the lists. */}
-              <div className="flex flex-col gap-0.5 px-2 pb-2">
+              {/* New/Overview/the modules' pages stack as one nav group, row against row, 8 under the
+                  column's head as Settings' list is (his ask, 11-28: it stood on the head's line), with a
+                  little space below the group before the lists. */}
+              <div className="flex flex-col gap-0.5 px-2 pt-2 pb-2">
                 {/* "New" starts a session — but where depends on what exists: with no project it prompts to
                     add one first, with one project it starts there, with several it opens a picker. With
                     one project picked at the top, it starts there. */}
