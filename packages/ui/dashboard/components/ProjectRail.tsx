@@ -42,6 +42,7 @@ export function ProjectRail({
   projectHref,
   onProject,
   onSettings,
+  settingsShown = false,
 }: {
   projects: readonly ProjectSummary[]
   /** The project every page shows, or null on Home. */
@@ -60,6 +61,8 @@ export function ProjectRail({
   onProject: (projectId: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string) => void
+  /** Settings is the page shown: its press is lit, and no project's. */
+  settingsShown?: boolean
 }) {
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
@@ -67,7 +70,7 @@ export function ProjectRail({
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label="Home: every project" lit={!pending && scope === null} href={homeHref} onClick={onHome}>
+          <RailPress label="Home: every project" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome}>
             <span className="flex size-11 items-center justify-center rounded-lg bg-muted">
               <Logo className="h-6 w-auto" working={working} />
             </span>
@@ -80,7 +83,7 @@ export function ProjectRail({
               <RailPress
                 key={project.id}
                 label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
-                lit={!pending && scope === project.id}
+                lit={!pending && !settingsShown && scope === project.id}
                 dot={workingIn.has(project.id)}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
@@ -104,7 +107,7 @@ export function ProjectRail({
         <FootPress label={`Search (${shortcut('K')})`} name="Search" onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
-        <FootPress label="Settings" name="Settings" onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
+        <FootPress label="Settings" name="Settings" lit={settingsShown} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
           <Settings className="size-5" aria-hidden />
         </FootPress>
         <PersonMenu compact onSettings={onSettings} />
@@ -143,13 +146,21 @@ function RailPress({ label, lit, dot = false, href, onClick, children }: { label
 }
 
 /** A press at the rail's foot: an icon, named to a screen reader and in its tip. */
-function FootPress({ label, name, onClick, children }: { label: string; name: string; onClick: () => void; children: ReactNode }) {
+function FootPress({ label, name, lit = false, onClick, children }: { label: string; name: string; /** Its page is the one shown: filled, with the rail's bar on its left, as a lit project. */ lit?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <button type="button" aria-label={name} onClick={onClick} className="focus-ring flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground">
-            {children}
+          <button
+            type="button"
+            aria-label={name}
+            {...(lit ? { 'aria-current': 'page' as const } : {})}
+            onClick={onClick}
+            // As wide as the rail, as a project's press: the bar on its left edge, the square in its middle.
+            className="group/press focus-ring relative flex w-full justify-center rounded-lg outline-none"
+          >
+            {lit && <span aria-hidden className="absolute top-1/2 left-0 h-10 w-1 -translate-y-1/2 rounded-r-full bg-foreground" />}
+            <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>
           </button>
         }
       />

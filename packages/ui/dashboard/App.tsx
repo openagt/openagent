@@ -9,7 +9,7 @@ import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sideb
 import { ProjectHome, ProjectHomeShape } from './components/ProjectHome.js'
 import { DashboardPage } from './components/DashboardPage.js'
 import { StartAgentForm } from './components/StartAgentForm.js'
-import { SettingsDialog } from './components/SettingsDialog.js'
+import { SettingsList, SettingsMain, type SettingsProps } from './components/SettingsPage.js'
 import { AgentView } from './components/AgentView.js'
 import { ChatShape } from './components/ChatPane.js'
 import { PageShape } from './components/Page.js'
@@ -185,7 +185,8 @@ export function App() {
   // segment, which is the project just left's (a ticket of it), and one the picked project does
   // not have becomes the Overview.
   const selectScope = (next: string | null) => {
-    const { scope: _scope, ...here } = route
+    // A press on the rail leaves Settings, for that project's page or Home.
+    const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
     if (here.projectId !== null) {
       if (next === null) return navigate(here, { keepQuery: true })
       if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })
@@ -354,7 +355,7 @@ export function App() {
   // showed before it, and to the Overview when there is none (a link opened cold).
   const backFromSession = () => back(() => true, showDashboard)
 
-  // Settings (#958): a dialog over the page you are on, which stays under it, its own query too;
+  // Settings (#958): a page in place of the page you are on, which waits under it in the address, its own query too;
   // with `item`, at that page inside the entry. Moving between its entries, from its list or from a
   // link inside one, replaces the address, so Back closes it rather than stepping through them.
   // Opened over the page here, it closes by Back too: the page's own entry is there again, as the page left it.
@@ -370,6 +371,10 @@ export function App() {
     const page = keepPageQuery(formatRoute(under, addresses), window.location.search)
     back(address => readAs(address) === page, () => navigate(under, { keepQuery: true }))
   }
+  // Settings as a page (his pick, 11-28): its list in the column, the entry in the main area; on a phone, one of them at a time.
+  // Once what the address names is read: the project a project's entry opens on, and the entries the projects and their packages add.
+  const settingsShown = route.settings !== undefined && addressesRead
+  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope, projects }
 
   // A module's page (#1774): its own segment, in the picked project, like the Overview.
   const showPage = (segment: string) => {
@@ -479,6 +484,7 @@ export function App() {
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
   const projectShape = !projectWord ? null : run === undefined ? <ProjectHomeShape /> : pastRun.length === 0 && startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
   const renderMain = () => {
+    if (settingsShown) return <SettingsMain {...settingsProps} />
     if (pageSegment) {
       if (modulePage)
         return <ModulePageView page={modulePage} projects={scopedProjects} projectId={scope} path={route.pagePath ?? []} />
@@ -622,7 +628,7 @@ export function App() {
   // An address that shows a "No such …" page: its own words are further down.
   const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = notFound ? 'Not found' : projectShape ? null : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the
@@ -726,6 +732,7 @@ export function App() {
           startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
           onDashboard={showDashboard}
           onSettings={showSettings}
+          settings={settingsShown && !isMobile ? { list: <SettingsList {...settingsProps} />, onClose: closeSettings } : undefined}
           pages={sidebarPages}
           activePage={pageSegment}
           onPage={showPage}
@@ -745,7 +752,7 @@ export function App() {
           // A session with no project has the files and changes of its copies of repositories beside
           // it, and the "New agent session" page with no project none; a session that is gone, or a
           // project that is not registered, has none at all.
-          enabled={!pageSegment && !(noProject && agentId === null) && !sessionGone && !unknownProject}
+          enabled={!settingsShown && !pageSegment && !(noProject && agentId === null) && !sessionGone && !unknownProject}
           files={files}
           context={context}
           toggleContext={toggleContext}
@@ -810,8 +817,6 @@ export function App() {
         hrefOf={hrefOf}
         go={go}
       />
-      {/* Once what the address names is read: the project its "Project" group opens on, and the entries the projects and their packages add. */}
-      {route.settings !== undefined && addressesRead && <SettingsDialog entry={route.settings} openItem={route.settingsItem} onEntry={showSettings} onClose={closeSettings} scope={scope} projects={projects} />}
     </SidebarProvider>
     </DaemonDown.Provider>
     </ShellProjectsContext.Provider>

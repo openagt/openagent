@@ -28,35 +28,38 @@ vi.mock('./lib/rpc.js', () => ({
 
 // Settings and a project's launcher read a dozen things of their own; these tests are about the
 // shell around them, so each is a line naming itself.
-vi.mock('./components/SettingsDialog.js', async () => {
+vi.mock('./components/SettingsPage.js', async () => {
   const { DaemonDown } = await import('./lib/use-daemon-health.js')
   const { projectsChanged } = await import('./lib/shell-projects.js')
+  type Props = { entry: string; openItem?: string | undefined; scope: string | null; onEntry: (id: string) => void; onClose: () => void }
+  function StandIn({ entry, openItem, scope, onEntry, onClose }: Props) {
+    // A change held as an entry holds one, and the question it asks before a step leaves it.
+    const [asked, setAsked] = useState<(() => void) | undefined>()
+    const release = useRef<() => void>(() => {})
+    const host = useContext(HostServicesContext)
+    return createElement(
+      'div',
+      null,
+      createElement('p', null, `the settings page on '${entry}'`),
+      createElement('p', null, `its project: ${scope ?? 'every project'}`),
+      createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
+      createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
+      createElement('button', { onClick: onClose }, 'shut the dialog'),
+      openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
+      createElement('button', { onClick: () => host?.openSettings('agent') }, 'a link to Agent'),
+      createElement('button', { onClick: () => (release.current = holdEntry(step => setAsked(() => step))) }, 'hold a change'),
+      asked &&
+        createElement(
+          'div',
+          { role: 'alertdialog', 'aria-label': 'Leave without saving?' },
+          createElement('button', { onClick: () => setAsked(undefined) }, 'Cancel'),
+          createElement('button', { onClick: () => (release.current(), setAsked(undefined), asked()) }, 'Leave'),
+        ),
+    )
+  }
   return {
-    SettingsDialog: ({ entry, openItem, scope, onEntry, onClose }: { entry: string; openItem?: string; scope: string | null; onEntry: (id: string) => void; onClose: () => void }) => {
-      // A change held as an entry holds one, and the question it asks before a step leaves it.
-      const [asked, setAsked] = useState<(() => void) | undefined>()
-      const release = useRef<() => void>(() => {})
-      const host = useContext(HostServicesContext)
-      return createElement(
-        'div',
-        null,
-        createElement('p', null, `the settings dialog on '${entry}'`),
-        createElement('p', null, `its project: ${scope ?? 'every project'}`),
-        createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
-        createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
-        createElement('button', { onClick: onClose }, 'shut the dialog'),
-        openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
-        createElement('button', { onClick: () => host?.openSettings('agent') }, 'a link to Agent'),
-        createElement('button', { onClick: () => (release.current = holdEntry(step => setAsked(() => step))) }, 'hold a change'),
-        asked &&
-          createElement(
-            'div',
-            { role: 'alertdialog', 'aria-label': 'Leave without saving?' },
-            createElement('button', { onClick: () => setAsked(undefined) }, 'Cancel'),
-            createElement('button', { onClick: () => (release.current(), setAsked(undefined), asked()) }, 'Leave'),
-          ),
-      )
-    },
+    SettingsList: () => createElement('p', null, 'the settings list'),
+    SettingsMain: StandIn,
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does.
@@ -859,9 +862,11 @@ describe('the project select (#1513)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     expect(url()).toBe('/site/logs?settings=')
-    expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
-    expect(screen.getByText('runs of site')).toBeTruthy()
-    expect(marked()).toEqual(['Logs'])
+    expect(await screen.findByText("the settings page on ''")).toBeTruthy()
+    // Settings is the page: its list in the column, the rail's Settings press lit; the page it was opened over waits under the address.
+    expect(screen.queryByText('runs of site')).toBeNull()
+    expect(screen.getByText('the settings list')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Settings' }).map(press => press.getAttribute('aria-current'))).toContain('page')
     expect(document.title).toBe('(1) Settings · site — OpenAgent')
     // Another entry replaces the address, so Back leaves Settings rather than stepping through it.
     const steps = window.history.length
@@ -871,7 +876,9 @@ describe('the project select (#1513)', () => {
     // Closed, the page under it is as it was.
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(url()).toBe('/site/logs'))
-    expect(screen.queryByText(/the settings dialog/)).toBeNull()
+    expect(screen.queryByText(/the settings page/)).toBeNull()
+    expect(await screen.findByText('runs of site')).toBeTruthy()
+    expect(marked()).toEqual(['Logs'])
     fireEvent.click(await screen.findByText('site ran'))
     expect(url()).toBe('/site/3-s')
     await waitFor(() => expect(document.title).toBe('(1) site ran · site — OpenAgent'))
@@ -888,7 +895,7 @@ describe('the project select (#1513)', () => {
     window.history.replaceState({ written: 'by the page' }, '')
     fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
-    await screen.findByText("the settings dialog on ''")
+    await screen.findByText("the settings page on ''")
     await moveToAgent()
     expect(url()).toBe('/site/logs?settings=agent')
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
@@ -896,7 +903,7 @@ describe('the project select (#1513)', () => {
     expect(window.history.state).toMatchObject({ written: 'by the page' })
     window.history.back()
     await waitFor(() => expect(url()).toBe('/site/overview'))
-    expect(screen.queryByText(/the settings dialog/)).toBeNull()
+    expect(screen.queryByText(/the settings page/)).toBeNull()
   })
 
   test("Settings opened by its address, on a first visit, waits for the projects: it opens on the address's project", async () => {
@@ -908,9 +915,9 @@ describe('the project select (#1513)', () => {
     window.history.replaceState(null, '', '/site/overview?settings=notifications')
     render(<App />)
     await waitFor(() => expect(calls.some(call => call.name === 'onProjects')).toBe(true))
-    expect(screen.queryByText(/the settings dialog/)).toBeNull()
+    expect(screen.queryByText(/the settings page/)).toBeNull()
     held.forEach(answer => answer([PROJECT, OTHER]))
-    expect(await screen.findByText("the settings dialog on 'notifications'")).toBeTruthy()
+    expect(await screen.findByText("the settings page on 'notifications'")).toBeTruthy()
     expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
   })
 
@@ -1122,7 +1129,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'remove the project shown' }))
     await waitFor(() => expect(url()).toBe('/'))
-    expect(screen.queryByText(/the settings dialog on/)).toBeNull()
+    expect(screen.queryByText(/the settings page on/)).toBeNull()
   })
 
   test('a project removed from a session\'s page leaves the page for the Overview, with the projects read again', async () => {
@@ -1274,7 +1281,7 @@ describe('the shell on a phone', () => {
       // Settings is in the person's menu at the sidebar's foot.
       fireEvent.click((await screen.findAllByRole('button', { name: /settings$/i })).at(-1)!)
       fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
-      expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
+      expect(await screen.findByText("the settings page on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())
 
       // The launcher has a top row of its own: no bar names it, and the bar of pages stays at its foot.
@@ -1417,10 +1424,10 @@ describe('the keyboard shortcuts', () => {
     fireEvent.keyDown(field, { key: '?', shiftKey: true })
     const dialog = render(<Dialog open onOpenChange={() => {}} title="A dialog">Over the page</Dialog>)
     fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
-    expect(screen.queryByText(/the settings dialog/)).toBeNull()
+    expect(screen.queryByText(/the settings page/)).toBeNull()
     dialog.unmount()
     field.remove()
     fireEvent.keyDown(document.body, { key: '?', shiftKey: true })
-    expect(await screen.findByText("the settings dialog on 'shortcuts'")).toBeTruthy()
+    expect(await screen.findByText("the settings page on 'shortcuts'")).toBeTruthy()
   })
 })

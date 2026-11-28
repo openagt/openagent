@@ -25,12 +25,12 @@ test("the Overview's Human Queue, its package's card, lists the run waiting on i
 test("Settings › Skills, its package's entry, lists the project's own skills, what each says it does, and offers nothing to tick", needsChrome, async () => {
   await flow('skills', async page => {
     await page.goto(`${demo().url}/${demo().project.id}?settings=skills`)
-    const list = page.getByRole('dialog').getByRole('list', { name: `Skills of ${demo().project.name}` })
+    const list = page.getByRole('main').getByRole('list', { name: `Skills of ${demo().project.name}` })
     await list.waitFor()
     // The skills the demo's project committed, each on the branch its runs start from.
     for (const name of ['deploy', 'release-notes']) await list.getByRole('listitem').filter({ hasText: name }).first().waitFor()
     assert.equal(await list.getByText(/^Not on .* yet$/).count(), 0)
-    assert.equal(await page.getByRole('dialog').getByRole('checkbox').count(), 0)
+    assert.equal(await page.getByRole('main').getByRole('checkbox').count(), 0)
   })
 })
 

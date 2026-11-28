@@ -25,7 +25,7 @@ import { OVERVIEW_SEGMENT, SESSIONS_ID, SETTINGS_SEGMENT, isPageSegment, type Pr
 /** What the dashboard is looking at, as carried by the URL. */
 export interface Route {
   /**
-   * The Settings dialog, open over the page the rest of the route names: the entry it shows, or
+   * The Settings page, shown in place of the page the rest of the route names: the entry it shows, or
    * `''` for its first one. Absent when it is closed. Carried as `?settings=<entry>`.
    */
   settings?: string
@@ -75,7 +75,7 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
   const item = params.get(SETTINGS_ITEM_PARAM)
   const settings = entry !== null ? { settings: entry, ...(item ? { settingsItem: item } : {}) } : {}
   const [first, ...rest] = pathname.split('/').filter(Boolean).map(decodeSegment)
-  // The old page's address, `/settings/<entry>` included: the dialog over the Overview.
+  // The old page's address, `/settings/<entry>` included: Settings over the Overview.
   if (first === SETTINGS_SEGMENT) return { projectId: null, agentId: null, settings: entry ?? rest[0] ?? '' }
   if (!first || first === OVERVIEW_SEGMENT) return { projectId: null, agentId: null, ...settings }
   const named = projects.projectOf(first)

@@ -1,0 +1,315 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { PERMISSIONS_SETTINGS, PROJECT_SETTINGS } from '@openagt/hooks/ui'
+import { PermissionsSettings } from './Accounts.js'
+import { ArrowLeft, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
+import type { ProjectSummary } from '../../src/index.js'
+import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
+
+import { useIsMobile } from '../lib/use-mobile.js'
+import { AppearanceSettings } from './AppearanceSettings.js'
+import { TEAM_ENTRY, TeamSettings } from './TeamSettings.js'
+import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
+import { ProjectMark } from './ProjectMark.js'
+import { COMPUTER_PLUGINS_ENTRY, ComputerPluginsSettings, PLUGINS_ENTRY, ProjectPluginsSettings } from './PluginsSettings.js'
+import { ModuleSlot, projectsHaving } from './ModulePageView.js'
+import { TopBar } from './Panes.js'
+import { ShowSidebarButton } from './SidebarToggle.js'
+import { buttonVariants } from './ui/button.js'
+import { DIALOG_PRESSES_CLASS } from './ui/dialog.js'
+import { ScrollArea } from './ui/scroll-area.js'
+import { InSection } from './ui/section.js'
+import { navRowClass } from './ui/nav-row.js'
+import { cn } from '../lib/utils.js'
+import { useShortcut } from '../lib/shortcut.js'
+import { useProjectLabel } from '../lib/project-labels.js'
+import { SettingsFootContext } from './SettingsRows.js'
+
+// Settings (#958) is a page (his pick, 11-28: option A). The rail stays, its gear marked; the
+// column beside it holds Settings' list in place of the sessions; the rest of the window is the
+// entry picked. It is opened over the page you were on, which the address keeps
+// (`?settings=<entry>`, and for a project's entry `&item=<project>`): "←" at the top of the list,
+// Esc and Back go back there, a press on the rail goes where it goes.
+//
+// The list has two parts. First, with no title: the dashboard's own entries (how it looks, the
+// accounts its work goes as) and the entries of the packages that are the computer's or the
+// person's (Profile, Notifications, GitHub's users and organizations), in one order by number: the
+// dashboard's own stand at 20 to 80, so a package's entry goes before them, between two, or after
+// them. Then "Projects": a row for each project, as the rail has them. A project's row opens its
+// page, whose entries are tabs in its top bar: the project itself first (General: its name, logo
+// and repos, the projects module's entry about each project, with Remove project at its foot), then
+// its plugins, then the entries of the packages the project has, each saved in that project's own
+// folder, in one order the same way.
+//
+// On a phone there is no column: the list is the page until an entry is picked, and an entry has
+// a way back to it.
+
+/** One entry of the list or of a project's tabs: the dashboard's own, or one a package adds. */
+interface Entry {
+  id: string
+  /** Its place among its neighbours, lower first: a package's entry says its own, 50 when unsaid. */
+  order?: number
+  title: string
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+  /** The entry's settings. */
+  body: ReactNode
+}
+
+export interface SettingsProps {
+  /** The entry shown, by id; `''` shows the first one, and on a phone the list. */
+  entry: string
+  /** A page inside that entry to open, by what the entry knows it as; for a project's entry, the project. */
+  openItem?: string | undefined
+  /** Show another entry, for a project's entry with the project as `item`; with `''` the list on a phone. */
+  onEntry: (id: string, item?: string) => void
+  /** Leave Settings, for the page it was opened over. */
+  onClose: () => void
+  /** The project picked on the rail: the one a project's entry opens on when the address names none. */
+  scope: string | null
+  projects: ProjectSummary[]
+}
+
+/** What both of Settings' parts read: its entries, the project shown and its tabs, the entry shown. */
+function useSettingsModel({ entry, openItem, onEntry, scope, projects }: SettingsProps) {
+  const mounted = useMountedModules().views['settings.section']
+  const phone = useIsMobile()
+  const listOnly = phone && entry === ''
+  const label = useProjectLabel()
+  const own = useOwnEntries()
+
+  const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
+    const Body = section.View
+    return {
+      id: section.id,
+      ...(section.order !== undefined ? { order: section.order } : {}),
+      title: section.title,
+      icon: section.icon,
+      body: (
+        <ModuleSlot package={section.package} label={`${section.title} settings`}>
+          {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
+          <Body projects={project ? projectsHaving([project.id], [project]) : []} {...(!project && openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
+        </ModuleSlot>
+      ),
+    }
+  }
+  // Sorted once more with the dashboard's own: a package's entries are in their order already, and at the same number the dashboard's stands first.
+  const byOrder = (a: Entry, b: Entry): number => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+  // The person's and this computer's: a computer's package's own, and a project's package's entry that is the person's (GitHub's users and organizations).
+  const yours = [...own, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder)
+  /** A project's tabs: a computer's entry about each project, its plugins, and its own packages' entries. */
+  const tabsOf = (project: ProjectSummary): Entry[] =>
+    [
+      { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: <ProjectPluginsSettings projectId={project.id} /> },
+      ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
+    ].sort(byOrder)
+
+  const ownShown = yours.find(e => e.id === entry)
+  // A project's entry is the address's project's, else the rail's, else the first; an entry that project has not shows its first tab.
+  const project = ownShown ? null : (projects.find(p => p.id === openItem) ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
+  const tabs = project ? tabsOf(project) : []
+  const projectEntry = entry !== '' && projects.some(p => tabsOf(p).some(e => e.id === entry))
+  const tab = tabs.find(e => e.id === entry) ?? (projectEntry ? tabs[0] : undefined)
+  const current = ownShown ?? tab ?? yours[0]!
+  const inProject = tab !== undefined && current === tab && project !== null
+
+  const row = (key: string, picked: boolean, onClick: () => void, mark: ReactNode, title: string) => (
+    <li key={key}>
+      <button
+        type="button"
+        aria-current={picked ? 'page' : undefined}
+        onClick={onClick}
+        // The sidebar's row. On a phone the list is a page of its own: none is marked, since no entry is open beside it.
+        className={cn(navRowClass(picked && !phone), 'text-left')}
+      >
+        {mark}
+        <span className="truncate">{title}</span>
+      </button>
+    </li>
+  )
+  const item = (e: Entry) => {
+    const Icon = e.icon
+    // The entry shown, pressed again, goes nowhere.
+    return row(e.id, e === current, () => (e !== current || listOnly) && onEntry(e.id), <Icon aria-hidden />, e.title)
+  }
+  // A project's row opens its page on the tab shown, where that project has it, else on its first.
+  const projectRow = (p: ProjectSummary) => {
+    const picked = inProject && p.id === project.id
+    const open = () => {
+      if (picked && !listOnly) return
+      const next = tabsOf(p)
+      onEntry((inProject && next.some(e => e.id === current.id) ? current.id : next[0]?.id) ?? PROJECT_SETTINGS, p.id)
+    }
+    return row(p.id, picked, open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
+  }
+  // A bar's icon press, pulled out by its own padding so its glyph stands on the bar's inset; a finger's 44 on a phone.
+  const iconPress = cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), '-ml-1.5 text-muted-foreground hover:text-foreground')
+
+  return { phone, listOnly, label, yours, tabs, project, current, inProject, item, projectRow, iconPress }
+}
+
+/** Settings' list: the person's entries, then a row per project. Beside the rail in the column; on a phone, the page while no entry is picked. */
+export function SettingsList(props: SettingsProps) {
+  const { yours, projects, item, projectRow } = { ...useSettingsModel(props), projects: props.projects }
+  return (
+    <nav aria-label="Settings" className="flex flex-col gap-4 px-2 pt-2 pb-2">
+      {/* Named for a screen reader only: the list starts with them, and needs no title over it. */}
+      <section aria-label="You and this computer">
+        <ul className="flex flex-col gap-0.5">{yours.map(item)}</ul>
+      </section>
+      {projects.length > 0 && (
+        <section aria-label="Projects">
+          <p className="flex h-8 items-center px-2 text-xs font-medium text-faint-foreground">Projects</p>
+          <ul className="flex flex-col gap-0.5">{projects.map(projectRow)}</ul>
+        </section>
+      )}
+    </nav>
+  )
+}
+
+/** The entry shown, Settings' main part: its top bar, a project's tabs in it, its settings and its presses. */
+export function SettingsMain(props: SettingsProps) {
+  const { entry, onEntry, onClose } = props
+  const model = useSettingsModel(props)
+  const { phone, listOnly, label, tabs, current, iconPress } = model
+  // The project whose page shows, tabs and all; none on an entry of the person's.
+  const project = model.inProject ? model.project : null
+  // Where an entry's presses go (`SettingsFoot`): under what scrolls, so they hold their place.
+  const [foot, setFoot] = useState<HTMLDivElement | null>(null)
+  // Opened, the page's title takes the keyboard, as a page's heading does: not the first control of the
+  // entry, where the keyboard would land when the page under Settings had it (the launcher's box).
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus({ preventScroll: true }), [])
+  // Left, the keyboard goes back to what opened it (the rail's Settings), when it is still in Settings: before its
+  // parts are taken away, so the page under it does not hand the keyboard to its own first control.
+  const opener = useRef(document.activeElement)
+  useLayoutEffect(
+    () => () => {
+      const back = opener.current
+      const at = document.activeElement
+      const inSettings = at === null || at === document.body || title.current?.closest('main')?.contains(at) || at.closest('nav[aria-label="Settings"]') !== null
+      if (back instanceof HTMLElement && back.isConnected && back !== document.body && inSettings) back.focus({ preventScroll: true })
+    },
+    [],
+  )
+  // Opened with no entry, a computer shows the first: the address names it, as it names every other.
+  useEffect(() => {
+    if (!phone && entry === '') onEntry(current.id)
+  }, [phone, entry, current.id, onEntry])
+  // Esc leaves Settings, as its "←" does: not while a popup over it takes the key, nor while a field is typed in.
+  useShortcut('leaveSettings', onClose)
+
+  const tabBar = project && (
+    <nav aria-label={`${label(project.id, project.name)} settings`} className={cn('scrollbar-none flex min-w-0 items-stretch gap-1 overflow-x-auto', phone ? 'h-10 px-2 shadow-[inset_0_-1px_0_var(--color-border)]' : 'h-11')}>
+      {tabs.map(e => (
+        <button
+          key={e.id}
+          type="button"
+          aria-current={e === current ? 'page' : undefined}
+          onClick={() => e !== current && onEntry(e.id, project.id)}
+          // A line under the tab shown, on the bar's own line; the words a step quieter on the others.
+          className={cn(
+            'focus-ring shrink-0 border-b-2 px-2 text-sm font-medium whitespace-nowrap transition-colors',
+            e === current ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {e.title}
+        </button>
+      ))}
+    </nav>
+  )
+
+  return listOnly ? (
+    // A phone's list: the page, its bar's arrow leaving Settings.
+    <div className="flex min-h-0 flex-1 flex-col">
+      <TopBar>
+        <div className="flex h-11 items-center gap-2 pr-2 pl-4">
+          <button type="button" aria-label="Close settings" onClick={onClose} className={iconPress}>
+            <ArrowLeft className="size-4" aria-hidden />
+          </button>
+          <h1 ref={title} tabIndex={-1} className="min-w-0 truncate text-sm font-medium outline-none">Settings</h1>
+        </div>
+      </TopBar>
+      <ScrollArea className="min-h-0 flex-1">
+        <SettingsList {...props} />
+      </ScrollArea>
+    </div>
+  ) : (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* The page's top bar, as every page's: its line meets the column's across the window. A project's tabs stand in it, after its name. */}
+      <TopBar>
+        <div className="flex h-11 items-center gap-2 pr-2 pl-4">
+          {phone ? (
+            <button type="button" aria-label="All settings" onClick={() => onEntry('')} className={iconPress}>
+              <ArrowLeft className="size-4" aria-hidden />
+            </button>
+          ) : (
+            <ShowSidebarButton />
+          )}
+          <h1 ref={title} tabIndex={-1} className="flex min-w-0 shrink-0 items-center gap-2 text-sm font-medium outline-none">
+            {project && <ProjectMark project={{ ...project, name: label(project.id, project.name) }} />}
+            <span className="truncate">{project ? label(project.id, project.name) : current.title}</span>
+          </h1>
+          {!phone && tabBar && <div className="ml-4 min-w-0 self-stretch">{tabBar}</div>}
+        </div>
+      </TopBar>
+      {phone && tabBar}
+      {/* What goes on under the foot fades out at the visible end, as under the chat's bar. */}
+      <ScrollArea className="min-h-0 flex-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-4 after:bg-gradient-to-t after:from-background after:opacity-0 data-[overflow-y-end]:after:opacity-100">
+        <div className={cn('max-w-3xl space-y-4', phone ? 'px-4 pt-4 pb-6' : 'px-8 pt-6 pb-8')}>
+          {/* Keyed by the project too: an entry's reads and picks are of the project it was drawn for. */}
+          <div key={`${current.id}/${project?.id ?? ''}`}>
+            <SettingsFootContext.Provider value={foot}>
+              <InSection>{current.body}</InSection>
+            </SettingsFootContext.Provider>
+          </div>
+        </div>
+      </ScrollArea>
+      {/* The entry's presses, under a hairline, on the entry's own edges. */}
+      <div className="shrink-0 border-t border-hairline has-[>[data-foot]:empty]:hidden">
+        <div ref={setFoot} data-foot className={cn('max-w-3xl', phone ? 'px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'px-8 py-4', DIALOG_PRESSES_CLASS)} />
+      </div>
+    </div>
+  )
+}
+
+/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, the keys. */
+function useOwnEntries(): Entry[] {
+  return [
+    {
+      id: 'appearance',
+      order: 20,
+      title: 'Appearance',
+      icon: Palette,
+      body: <AppearanceSettings />,
+    },
+    {
+      // Every account OpenAgent's work goes as (his ask, 11-28: in Settings, not a page of its own).
+      id: PERMISSIONS_SETTINGS,
+      order: 41,
+      title: 'Permissions',
+      icon: KeyRound,
+      body: <PermissionsSettings />,
+    },
+    {
+      id: TEAM_ENTRY,
+      order: 42,
+      title: 'Team',
+      icon: Users,
+      body: <TeamSettings />,
+    },
+    {
+      id: COMPUTER_PLUGINS_ENTRY,
+      order: 45,
+      title: 'Plugins',
+      icon: Blocks,
+      body: <ComputerPluginsSettings />,
+    },
+    {
+      id: SHORTCUTS_ENTRY,
+      order: 80,
+      title: 'Keyboard shortcuts',
+      icon: Keyboard,
+      body: <ShortcutList />,
+    },
+  ]
+}
+
