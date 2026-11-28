@@ -170,7 +170,8 @@ test('the sidebar\'s order keeps only the orders it offers; the default, by crea
   assert.deepEqual(await stored({ recentsSort: 'random' }), {})
   // What the list's rows show, each a yes or no, and what it is grouped by, one list being stored as nothing.
   assert.deepEqual(await stored({ recentsPerson: true, recentsAgent: true, recentsGroup: 'day' }), { recentsPerson: true, recentsAgent: true, recentsGroup: 'day' })
-  assert.deepEqual(await stored({ recentsPerson: false, recentsAgent: 'yes', recentsGroup: 'none' }), { recentsPerson: false })
+  assert.deepEqual(await stored({ recentsPerson: false, recentsAgent: 'yes', recentsGroup: 'state' }), { recentsPerson: false })
+  assert.deepEqual(await stored({ recentsGroup: 'none' }), { recentsGroup: 'none' })
   assert.deepEqual(await stored({ recentsGroup: 'project' }), { recentsGroup: 'project' })
 })
 

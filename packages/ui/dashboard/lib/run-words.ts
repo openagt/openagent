@@ -60,3 +60,12 @@ export function runState(run: { status: string; saving?: boolean | undefined; me
   const state = need || run.status === 'waiting' ? 'waiting' : run.saving ? 'saving' : run.status === 'running' ? 'running' : run.merged ? 'merged' : run.status
   return { state, word: need?.words ?? runWord(state) }
 }
+
+/** The groups a list of runs cut by state has, in their order. */
+export const STATE_GROUPS = ['Working', 'Waiting on you', 'Done'] as const
+
+/** The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is done too. */
+export function stateGroupOf(status: string): (typeof STATE_GROUPS)[number] {
+  if (status === 'running') return 'Working'
+  return status === 'waiting' ? 'Waiting on you' : 'Done'
+}

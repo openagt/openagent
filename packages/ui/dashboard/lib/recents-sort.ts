@@ -1,6 +1,7 @@
 import type { AgentMeta, Preferences } from '../../src/index.js'
 import { agentLabel } from './agent-label.js'
 import { formatDay } from './format-date.js'
+import { STATE_GROUPS, stateGroupOf } from './run-words.js'
 
 /** An order the sidebar's list of runs offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
@@ -17,9 +18,10 @@ export type RecentsGroup = NonNullable<Preferences['recentsGroup']>
 
 /** The groupings, as the sidebar's menu lists them: the default first. */
 export const RECENTS_GROUP_LABELS: Readonly<Record<RecentsGroup, string>> = {
-  none: 'Nothing',
+  state: 'State',
   project: 'Project',
   day: 'Day',
+  none: 'Nothing',
 }
 
 /** What a group of runs with no project is called. */
@@ -42,13 +44,18 @@ export function sortRuns<R extends { agent: AgentMeta }>(rows: readonly R[], ord
 }
 
 /**
- * The ordered runs cut into the groups the person picked, each under its line: by project, a
- * project's runs together where its newest stands, the runs with none under "No project"; by day,
+ * The ordered runs cut into the groups the person picked, each under its line: by state, what
+ * works first, then what is done (what waits on the person stands over the list), runs all alike
+ * staying one list; by project, a project's runs together where its newest stands, the runs with none under "No project"; by day,
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */
 export function groupRuns<R extends { agent: AgentMeta; project?: string }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
   if (by === 'none' || (by === 'day' && order === 'name')) return [{ rows: [...rows] }]
+  if (by === 'state') {
+    const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent.status) === label) })).filter(group => group.rows.length > 0)
+    return cut.length > 1 ? cut : [{ rows: [...rows] }]
+  }
   const labelOf = (row: R) => (by === 'project' ? (row.project ?? NO_PROJECT_LABEL) : formatDay(order === 'updated' ? row.agent.updatedAt : row.agent.startedAt, now))
   const groups = new Map<string, R[]>()
   for (const row of rows) groups.set(labelOf(row), [...(groups.get(labelOf(row)) ?? []), row])

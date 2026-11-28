@@ -34,10 +34,11 @@ export interface Preferences {
   recentsPerson?: boolean
   recentsAgent?: boolean
   /**
-   * What the sidebar's list is grouped by, each group under its own line: the runs' `project`, or
-   * the `day` they are ordered by. **Absent = `none`**, one list.
+   * What the sidebar's list is grouped by, each group under its own line: how the runs stand
+   * (`state`: working, then done), their `project`, or the `day` they are ordered by; `none` is one
+   * list. **Absent = `state`**.
    */
-  recentsGroup?: 'none' | 'project' | 'day'
+  recentsGroup?: 'state' | 'none' | 'project' | 'day'
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
    * opens, saying the thought's first words. Thinking is not a step the agent took, and Claude Code
@@ -172,8 +173,8 @@ function sanitizePreferences(value: unknown): Preferences {
   if (isDocumentFont(input['documentFont']) && input['documentFont'] !== 'source-serif-4') preferences.documentFont = input['documentFont']
   // `recentsSort` is constrained to the known set; the default, `created`, is stored as nothing.
   if (input['recentsSort'] === 'updated' || input['recentsSort'] === 'name') preferences.recentsSort = input['recentsSort']
-  // How the list is grouped: constrained to the known set; the default, one list, is stored as nothing.
-  if (input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
+  // How the list is grouped: constrained to the known set; the default, how they stand, is stored as nothing.
+  if (input['recentsGroup'] === 'none' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])
   if (Object.keys(overviewLayouts).length) preferences.overviewLayouts = overviewLayouts
   return preferences
