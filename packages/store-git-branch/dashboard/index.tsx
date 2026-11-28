@@ -17,7 +17,6 @@ export default defineUiModule({
         title: 'Project agent data',
         icon: Database,
         order: 50,
-        pickProject: 'Each project keeps its agent data in one place, your folder or its own repository. Pick a project.',
         View: ProjectAgentDataSettings,
       },
     ],

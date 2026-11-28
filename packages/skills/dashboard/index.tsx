@@ -13,7 +13,7 @@ export default defineUiModule({
   name: 'skills',
   hooks: {
     'ui.view': [
-      { place: 'settings.section', id: 'skills', title: 'Skills', icon: Puzzle, order: 10, readOnly: true, View: SkillsSettings },
+      { place: 'settings.section', id: 'skills', title: 'Skills', icon: Puzzle, order: 10, View: SkillsSettings },
       { place: 'composer.control', id: 'skills', at: 'setup', order: 20, View: SkillsControl },
     ],
     'ui.option': [{ place: 'composer.commands', id: 'commands', list: (host, projectId) => readCommands(host, projectId) }],

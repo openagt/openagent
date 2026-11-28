@@ -45,7 +45,7 @@ export default defineUiModule({
       { place: 'composer.control', id: 'account', at: 'setup', order: 80, View: AccountControl },
       { place: 'composer.control', id: 'pr-base', at: 'setup', order: 85, View: PrBaseControl },
       { place: 'chat.labels', id: 'prs', order: 90, View: RunPrs },
-      { place: 'settings.section', id: 'github', title: 'GitHub', icon: Github, View: RepoOwnersSettings },
+      { place: 'settings.section', id: 'github', title: 'GitHub', icon: Github, person: true, View: RepoOwnersSettings },
     ],
     'ui.action': [addAccount, ...handoffActions, ...menuActions],
     'ui.option': [

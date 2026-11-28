@@ -6,7 +6,7 @@ test("the module adds a project's Agent data to Settings, one project at a time,
   const views = gitBranch.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['settings.section project-agent-data'])
   const entry = views[0]
-  expect(entry?.place === 'settings.section' && [entry.title, entry.order, entry.pickProject !== undefined]).toEqual(['Project agent data', 50, true])
+  expect(entry?.place === 'settings.section' && [entry.title, entry.order]).toEqual(['Project agent data', 50])
   const action = (gitBranch.hooks['ui.action'] ?? []).find(each => each.place === 'project.menu')
   expect(action?.label).toBe('Agent data…')
   const host = fakeHost('@openagt/store-git-branch')

@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeHost, mountedOf, onProjectsChanged, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
 import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
 import { PROJECT_COLORS } from '@openagt/hooks'
 
 const changeIdentity = vi.hoisted(() => vi.fn())
 const readIdentityRights = vi.hoisted(() => vi.fn())
+const removeProject = vi.hoisted(() => vi.fn(async (_projectId: string, _files: boolean) => ({})))
 vi.mock('./calls.js', () => ({
   changeIdentity: (_host: unknown, projectId: string, change: object) => changeIdentity(projectId, change),
   readIdentityRights: () => readIdentityRights(),
+  removeProject: (_host: unknown, projectId: string, files: boolean) => removeProject(projectId, files),
   readRepos: async () => ({ repos: [{ path: '/home/me/oss/lib', name: 'lib', url: 'https://github.com/me/lib.git' }], loading: false, canAddFolder: false, projects: [] }),
 }))
 
@@ -150,4 +152,24 @@ test("a teammate sees the project's name, logo and repos, and changes none of th
   expect((screen.getByRole('button', { name: 'Upload picture' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Remove github.com/vikejs/vike' })).toBeNull()
   expect(screen.queryByRole('combobox', { name: 'Add repo' })).toBeNull()
+})
+
+test('Remove project…, last and apart, asks first: Cancel keeps the project and gives the keyboard back; Remove takes it off, and Done tells the shell', async () => {
+  shown()
+  const press = await screen.findByRole('button', { name: 'Remove project…' })
+  // A press takes the keyboard, as a browser gives it.
+  press.focus()
+  fireEvent.click(press)
+  const question = await screen.findByRole('alertdialog')
+  expect(question.textContent).toMatch(/Remove the project shop\?/)
+  fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(removeProject).not.toHaveBeenCalled()
+  await waitFor(() => expect(document.activeElement).toBe(press))
+  fireEvent.click(press)
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(screen.getByRole('alertdialog').textContent).toMatch(/Project removed/))
+  expect(removeProject).toHaveBeenCalledWith('shop-1', false)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(changes).toContainEqual({ removed: 'shop-1' }))
 })

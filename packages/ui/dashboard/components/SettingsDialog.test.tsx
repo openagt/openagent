@@ -35,10 +35,10 @@ import type { ProjectSummary } from '../../src/index.js'
 
 const onClose = vi.fn()
 
-/** Settings as the shell holds it: the entry shown is the address's, and picking one changes it. */
+/** Settings as the shell holds it: the entry shown and its item are the address's, and picking one changes them. */
 function Shown({ start, item, scope, projects }: { start: string; item?: string; scope: string | null; projects: ProjectSummary[] }) {
-  const [entry, setEntry] = useState(start)
-  return <SettingsDialog entry={entry} openItem={item} onEntry={setEntry} onClose={onClose} scope={scope} projects={projects} />
+  const [at, setAt] = useState<{ entry: string; item?: string | undefined }>({ entry: start, item })
+  return <SettingsDialog entry={at.entry} openItem={at.item} onEntry={(entry, item) => setAt({ entry, item })} onClose={onClose} scope={scope} projects={projects} />
 }
 
 /** Settings opened on `entry` (its first one when `''`), with the sidebar's pick and the registered projects. */
@@ -68,7 +68,7 @@ describe('Settings dropdowns (#1172)', () => {
     open('appearance')
     const usable = async (names: string[]) => {
       const selects = screen.getAllByRole('combobox')
-      // Settings really did render its controls: the project select, then each row picked from a list, by its name.
+      // Settings really did render its controls: each row picked from a list, by its name.
       expect(selects.map(select => select.getAttribute('aria-label'))).toEqual(names)
       for (const select of selects) {
         expect((await choices(select)).length).toBeGreaterThan(0)
@@ -76,7 +76,7 @@ describe('Settings dropdowns (#1172)', () => {
         expect(showing(select)).not.toBe('')
       }
     }
-    await usable(['Project', 'Font', 'Code font', 'File preview font', 'Editor'])
+    await usable(['Font', 'Code font', 'File preview font', 'Editor'])
   })
 
   test('an editor list the daemon could not fill still leaves a usable Editor row', async () => {
@@ -195,7 +195,6 @@ describe('the Settings list', () => {
       title: 'Project agent data',
       icon: Database,
       order: 50,
-      pickProject: 'Each project keeps its agent data in one place, your folder or its own repository. Pick a project.',
       View: ({ projects }) => <p>{`Where ${projects.map(p => p.name).join(', ')}’s agent data is`}</p>,
       package: '@openagt/store-git-branch',
       projects: ['p1', 'p2', 'p3'],
@@ -203,117 +202,96 @@ describe('the Settings list', () => {
     { place: 'settings.section', id: 'tickets', title: 'Tickets', icon: Ticket, View: Given, package: '@openagt/tickets', projects: ['p1', 'p2', 'gone'] },
     { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/scheduled-agents', projects: ['p2'] },
     { place: 'settings.section', id: 'skills', title: 'Skills', icon: Puzzle, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
-    { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, readOnly: true, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
+    { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
+    { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },
   ])
-  const show = (entry: string, scope: string | null = null, item?: string) =>
+  const show = (entry: string, scope: string | null = null, item?: string, modules = MODULES) =>
     render(
-      <ModulesContext.Provider value={MODULES}>
+      <ModulesContext.Provider value={modules}>
         <Shown start={entry} {...(item !== undefined ? { item } : {})} scope={scope} projects={PROJECTS as ProjectSummary[]} />
       </ModulesContext.Provider>,
     )
   const entries = (group: string) => within(screen.getByRole('region', { name: group })).getAllByRole('button').map(b => b.textContent)
+  /** A project's page's tabs, by the project's name. */
+  const tabs = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').map(b => b.textContent)
+  const tabShown = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').find(b => b.getAttribute('aria-current') === 'page')?.textContent
   const title = () => screen.getByRole('dialog').querySelector('h2')!.textContent
 
-  test("two groups: yours and this computer's, the computer's packages among them; then the picked project's packages", () => {
+  test("the person's and this computer's entries, a project's package's entry of the person's among them; then a row per project, none of them open", () => {
     show('', 'p1')
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Your agent data', 'Keyboard shortcuts', 'Claude web'])
-    // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
-    expect(entries('Project')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'List'])
-    expect(showing(select('Project'))).toBe('gemstack')
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Your agent data', 'GitHub', 'Keyboard shortcuts', 'Claude web'])
+    expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
     // Opened on nothing in particular: the first entry.
     expect(title()).toBe('SettingsProfile')
     expect(screen.getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
 
-  test("a package's entry of the picked project is given that project alone, and the computer's none", () => {
-    show('tickets', 'p1')
-    expect(title()).toBe('SettingsgemstackTickets')
+  test("a project's row opens its page: its entries are tabs, its plugins and its packages' by their order, each drawn for that project alone", async () => {
+    show('', 'p1')
+    fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))
+    expect(title()).toBe('SettingsGEgemstack')
+    expect(screen.getByRole('button', { name: 'gemstack' }).getAttribute('aria-current')).toBe('page')
+    // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
+    expect(tabs('gemstack')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'List'])
+    expect(tabShown('gemstack')).toBe('Skills')
+    expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tickets' }))
     expect(screen.getByText('for: gemstack')).toBeTruthy()
-    expect(screen.queryByText(/^Saved to/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Project agent data' }))
+    expect(screen.getByText('Where gemstack’s agent data is')).toBeTruthy()
+    // The person's entries are drawn for no project.
     fireEvent.click(screen.getByRole('button', { name: 'Claude web' }))
     expect(title()).toBe('SettingsClaude web')
     expect(screen.getByText('for: no project')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
+    expect(screen.getByText('github for: no project')).toBeTruthy()
   })
 
-  test('the project select changes the project group, and All projects gives an entry every project that has its package, saying which', async () => {
-    show('tickets', 'p1')
-    await pick(select('Project'), 'All projects')
-    expect(entries('Project')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'Scheduler', 'List'])
-    expect(title()).toBe('SettingsAll projectsTickets')
-    expect(screen.getByText('for: gemstack, other')).toBeTruthy()
-    expect(screen.getByText('Saved to 2 projects: gemstack, other.')).toBeTruthy()
-    // An entry that only shows what is saves nothing anywhere: no line says it does.
-    fireEvent.click(screen.getByRole('button', { name: 'List' }))
-    expect(screen.getByText('for: gemstack, other')).toBeTruthy()
-    expect(screen.queryByText(/^Saved to/)).toBeNull()
-    // One that throws breaks only itself.
-    fireEvent.click(screen.getByRole('button', { name: 'Scheduler' }))
-    expect(screen.getByText('The Scheduler settings failed: boom')).toBeTruthy()
-    expect(screen.getByText('Saved to one project: other.')).toBeTruthy()
-    await pick(select('Project'), 'plain')
-    expect(entries('Project')).toEqual(['Skills', 'Plugins', 'Project agent data'])
-    // The entry it was on is not plain's: the first entry shows.
-    expect(title()).toBe('SettingsProfile')
-  })
-
-  test('with no project picked in the sidebar, the project group opens on every project', () => {
-    show('')
-    expect(showing(select('Project'))).toBe('All projects')
-    expect(entries('Project')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'Scheduler', 'List'])
-  })
-
-  test("a project's entry opened for a project (Skills, from the box's menu) is that project's, whatever the sidebar has picked; the select changes it", async () => {
-    show('skills', null, 'p2')
-    expect(showing(select('Project'))).toBe('other')
-    expect(title()).toBe('SettingsotherSkills')
-    expect(screen.getByRole('button', { name: 'Skills' }).getAttribute('aria-current')).toBe('page')
-    expect(await screen.findByRole('checkbox', { name: 'tick of other' })).toBeTruthy()
-    await pick(select('Project'), 'gemstack')
-    expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
-    expect(screen.queryByRole('checkbox', { name: 'tick of other' })).toBeNull()
-    expect(title()).toBe('SettingsgemstackSkills')
-  })
-
-  test("a project's entry with no project given follows the sidebar's pick", async () => {
-    show('skills', 'p3')
-    expect(showing(select('Project'))).toBe('plain')
-    expect(await screen.findByRole('checkbox', { name: 'tick of plain' })).toBeTruthy()
-  })
-
-  test("the project's agent data with every project picked reads none: it asks for one, and a press opens that one", async () => {
-    show('project-agent-data')
-    expect(title()).toBe('SettingsAll projectsProject agent data')
-    expect(screen.getByText(/your folder or its own repository\. Pick a project\./)).toBeTruthy()
-    expect(screen.queryByText(/’s agent data is/)).toBeNull()
-    // No line says it saves to several.
-    expect(screen.queryByText(/^Saved to/)).toBeNull()
+  test("another project's row keeps the tab shown where that project has it, else opens on its first", () => {
+    show('tickets', null, 'p1')
+    expect(tabShown('gemstack')).toBe('Tickets')
     fireEvent.click(screen.getByRole('button', { name: 'other' }))
-    expect(await screen.findByText('Where other’s agent data is')).toBeTruthy()
-    expect(showing(select('Project'))).toBe('other')
-    expect(title()).toBe('SettingsotherProject agent data')
+    expect(tabShown('other')).toBe('Tickets')
+    expect(screen.getByText('for: other')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
+    expect(tabs('plain')).toEqual(['Skills', 'Plugins', 'Project agent data'])
+    expect(tabShown('plain')).toBe('Skills')
   })
 
-  test("a computer's package's entry about each project (projects' General) leads the Project group, drawn for the project picked; with every project, it asks for one", async () => {
-    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, pickProject: 'Each project has its own name. Pick a project.', View: Given, package: '@openagt/projects' }
-    render(
-      <ModulesContext.Provider value={mounted([PROFILE, GENERAL, ...MODULES.views['settings.section'].filter(section => section.id === 'skills')])}>
-        <Shown start="project" item="p2" scope={null} projects={PROJECTS as ProjectSummary[]} />
-      </ModulesContext.Provider>,
-    )
+  test("a project's entry opened for a project (Skills, from the box's menu) is that project's; with none given, the rail's pick's, else the first project's", async () => {
+    const { unmount } = show('skills', 'p1', 'p2')
+    expect(tabShown('other')).toBe('Skills')
+    expect(await screen.findByRole('checkbox', { name: 'tick of other' })).toBeTruthy()
+    unmount()
+    const again = show('skills', 'p3')
+    expect(await screen.findByRole('checkbox', { name: 'tick of plain' })).toBeTruthy()
+    again.unmount()
+    show('skills')
+    expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
+  })
+
+  test('a project\u2019s entry that throws breaks only itself', () => {
+    show('scheduler', null, 'p2')
+    expect(screen.getByText('The Scheduler settings failed: boom')).toBeTruthy()
+    expect(tabs('other')).toContain('Tickets')
+  })
+
+  test("a computer's package's entry about each project (projects' General) is every project's first tab, drawn for that project", async () => {
+    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, View: Given, package: '@openagt/projects' }
+    show('project', null, 'p2', mounted([PROFILE, GENERAL, ...MODULES.views['settings.section'].filter(section => section.id === 'skills')]))
     expect(entries('You and this computer')).not.toContain('General')
-    expect(entries('Project')).toEqual(['General', 'Skills', 'Plugins'])
-    expect(title()).toBe('SettingsotherGeneral')
+    expect(tabs('other')).toEqual(['General', 'Skills', 'Plugins'])
     expect(screen.getByText('for: other')).toBeTruthy()
-    await pick(select('Project'), 'All projects')
-    expect(screen.getByText('Each project has its own name. Pick a project.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'plain' }))
     expect(await screen.findByText('for: plain')).toBeTruthy()
+    expect(tabShown('plain')).toBe('General')
   })
 
-  test('with no project at all the Project group has nothing', () => {
+  test('with no project at all there is no Projects part', () => {
     open()
+    expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Project agent data' })).toBeNull()
-    expect(screen.getByText('Nothing to set for your projects.')).toBeTruthy()
   })
 
   test("a package's entry of the computer's goes among the dashboard's own by its number: 50 when unsaid, after the dashboard's own at 50", () => {
@@ -372,6 +350,16 @@ describe('the Settings list', () => {
     expect(screen.getByRole('switch', { name: 'Discover OpenAgent on the Overview' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
+  })
+
+  test("on a phone a project's row opens its page, its tabs with it, and the way back is the list", () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    show('')
+    fireEvent.click(screen.getByRole('button', { name: 'other' }))
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull()
+    expect(tabShown('other')).toBe('Skills')
+    fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
+    expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
   })
 
   test('on a phone a press on the list\'s first entry opens it', () => {

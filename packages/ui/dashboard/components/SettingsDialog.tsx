@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { PERMISSIONS_SETTINGS } from '@openagt/hooks/ui'
+import { PERMISSIONS_SETTINGS, PROJECT_SETTINGS } from '@openagt/hooks/ui'
 import { PermissionsSettings } from './Accounts.js'
-import { ArrowLeft, Blocks, ChevronRight, ChevronsUpDown, Keyboard, KeyRound, Layers, Palette, Users, X } from 'lucide-react'
+import { ArrowLeft, Blocks, Keyboard, KeyRound, Palette, Users, X } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
 
@@ -10,52 +10,45 @@ import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { TEAM_ENTRY, TeamSettings } from './TeamSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
-import { PickProject } from './PickProject.js'
-import { ProjectDot } from './SidebarProject.js'
+import { ProjectMark } from './ProjectMark.js'
 import { COMPUTER_PLUGINS_ENTRY, ComputerPluginsSettings, PLUGINS_ENTRY, ProjectPluginsSettings } from './PluginsSettings.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
 import { buttonVariants } from './ui/button.js'
 import { BACKDROP_CLASS, DIALOG_PRESSES_CLASS } from './ui/dialog.js'
 import { ScrollArea } from './ui/scroll-area.js'
 import { InSection } from './ui/section.js'
-import { Select, SelectContent, SelectItem, SelectTriggerBare, SelectValue } from './ui/select.js'
-import { MENU_TRIGGER_OPEN_CLASS } from './ui/dropdown-menu.js'
 import { navRowClass } from './ui/nav-row.js'
 import { cn } from '../lib/utils.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { SettingsFootContext } from './SettingsRows.js'
 
 // Settings (#958): a dialog over the page you are on, a list of entries on the left and the
-// picked entry's settings on the right. It opens from the person's menu and closes back to the
-// page under it; the address carries it (`?settings=<entry>`), so a reload or a link opens it again.
+// picked entry's settings on the right. It opens from the rail's Settings and closes back to the
+// page under it; the address carries it (`?settings=<entry>`, and for a project's entry
+// `&item=<project>`), so a reload or a link opens it again.
 //
-// The list has two groups, by whose the settings are. First, with no title: the dashboard's own
-// (how it looks, what it tells you) and the entries of the packages that are
-// the computer's (Profile, Notifications), in one order by number: the dashboard's own stand at 20 to
-// 80, so a package's entry goes before them, between two, or after them; the plugins kept per person
-// or per computer, switched on and off, among them. Then "Project": the project itself first (its
-// name, logo and repos, the projects module's entry about each project), the entries of the packages a
-// project has (its Skills first), each saved in that project's own folder, its plugins, switched on
-// and off, and the project's agent data, in one order the same way. That group shows the project picked in the
-// sidebar, and its own select changes it without leaving Settings; with "All projects" an entry is
-// every project's that has its package, and a change saves to each. The agent data is one project's
-// at a time: with "All projects" that page asks for one.
+// The list has two parts. First, with no title: the dashboard's own entries (how it looks, the
+// accounts its work goes as) and the entries of the packages that are the computer's or the
+// person's (Profile, Notifications, GitHub's users and organizations), in one order by number: the
+// dashboard's own stand at 20 to 80, so a package's entry goes before them, between two, or after
+// them. Then "Projects": a row for each project, as the rail has them (his pick, 11-28: each project
+// its own place in the list). A project's row opens its page, whose entries are tabs across its
+// top: the project itself first (General: its name, logo and repos, the projects module's entry
+// about each project, with Remove project at its foot), then its plugins, then the entries of the
+// packages the project has, each saved in that project's own folder, in one order the same way.
 //
 // On a phone the dialog is the whole screen: the list first, then an entry over it, with a way back.
 
-/** One entry of the list: the dashboard's own, or one a package adds. */
+/** One entry of the list or of a project's tabs: the dashboard's own, or one a package adds. */
 interface Entry {
   id: string
-  /** Its place among the person's and this computer's entries, lower first: a package's entry says its own, 50 when unsaid. */
+  /** Its place among its neighbours, lower first: a package's entry says its own, 50 when unsaid. */
   order?: number
   title: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   /** The entry's settings. */
   body: ReactNode
 }
-
-/** The project select's value for every project. */
-const ALL_PROJECTS = ''
 
 export function SettingsDialog({
   entry,
@@ -67,12 +60,12 @@ export function SettingsDialog({
 }: {
   /** The entry shown, by id; `''` shows the first one, and on a phone the list. */
   entry: string
-  /** A page inside that entry to open, by what the entry knows it as; for a project's entry, the project, which the "Project" group then opens on. */
+  /** A page inside that entry to open, by what the entry knows it as; for a project's entry, the project. */
   openItem?: string | undefined
-  /** Show another entry, or with `''` the list on a phone. */
-  onEntry: (id: string) => void
+  /** Show another entry, for a project's entry with the project as `item`; with `''` the list on a phone. */
+  onEntry: (id: string, item?: string) => void
   onClose: () => void
-  /** The project picked in the sidebar: the one the "Project" group opens on, or null for all. */
+  /** The project picked on the rail: the one a project's entry opens on when the address names none. */
   scope: string | null
   projects: ProjectSummary[]
 }) {
@@ -91,83 +84,78 @@ export function SettingsDialog({
     title.tabIndex = -1
     return title
   }
-  // A project's entry opened for one project (its Skills from the box's menu) is that project's, whatever the sidebar has picked.
-  const [picked, setPicked] = useState((openItem !== undefined && projects.some(p => p.id === openItem) ? openItem : undefined) ?? scope ?? ALL_PROJECTS)
-  // A project removed while the dialog is open is no longer one to show.
-  const project = projects.find(p => p.id === picked) ?? null
   const label = useProjectLabel()
   const own = useOwnEntries()
 
   // Where an entry's presses go (`SettingsFoot`): under what scrolls, so they hold their place.
   const [foot, setFoot] = useState<HTMLDivElement | null>(null)
-  const moduleEntry = (section: MountedView<'settings.section'>, of: ProjectSummary[]): Entry => {
+  const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
     const Body = section.View
     return {
       id: section.id,
       ...(section.order !== undefined ? { order: section.order } : {}),
       title: section.title,
       icon: section.icon,
-      body:
-        section.pickProject !== undefined && !project ? (
-          <PickProject words={section.pickProject} projects={of.filter(p => section.computer === true || section.projects.includes(p.id))} onPick={setPicked} />
-        ) : (
-          <ModuleSlot package={section.package} label={`${section.title} settings`}>
-            {/* A computer's entry about each project is drawn for the projects it is given: the one picked. */}
-            <Body projects={projectsHaving(section.computer ? of.map(p => p.id) : section.projects, of)} {...(openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
-          </ModuleSlot>
-        ),
+      body: (
+        <ModuleSlot package={section.package} label={`${section.title} settings`}>
+          {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
+          <Body projects={project ? projectsHaving([project.id], [project]) : []} {...(!project && openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
+        </ModuleSlot>
+      ),
     }
   }
   // Sorted once more with the dashboard's own: a package's entries are in their order already, and at the same number the dashboard's stands first.
   const byOrder = (a: Entry, b: Entry): number => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
-  const yours = [...own, ...mounted.filter(section => section.computer && !section.project).map(section => moduleEntry(section, []))].sort(byOrder)
-  // A computer's entry about each project is every project's; a project's package's, the projects that have it.
-  const forProject = mounted.filter(section => (section.computer ? section.project === true && projects.length > 0 : project ? section.projects.includes(project.id) : section.projects.length > 0))
-  // A page of the dashboard's own for one project at a time: with every project picked, it asks for one.
-  const oneProject = (id: string, order: number, title: string, icon: Entry['icon'], Page: ComponentType<{ projectId: string }>, words: string): Entry => ({
-    id,
-    order,
-    title,
-    icon,
-    body: project ? <Page projectId={project.id} /> : <PickProject words={words} projects={projects} onPick={setPicked} />,
-  })
-  const ownForProject: Entry[] =
-    projects.length > 0
-      ? [
-          oneProject(PLUGINS_ENTRY, 15, 'Plugins', Blocks, ProjectPluginsSettings, 'Each project switches its plugins on and off. Pick a project.'),
-        ]
-      : []
-  const projectEntries = [...ownForProject, ...forProject.map(section => moduleEntry(section, project ? [project] : projects))].sort(byOrder)
-  const shown = [...yours, ...projectEntries].find(e => e.id === entry)
-  const current = shown ?? yours[0]!
+  // The person's and this computer's: a computer's package's own, and a project's package's entry that is the person's (GitHub's users and organizations).
+  const yours = [...own, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder)
+  /** A project's tabs: a computer's entry about each project, its plugins, and its own packages' entries. */
+  const tabsOf = (project: ProjectSummary): Entry[] =>
+    [
+      { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: <ProjectPluginsSettings projectId={project.id} /> },
+      ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
+    ].sort(byOrder)
+
+  const ownShown = yours.find(e => e.id === entry)
+  // A project's entry is the address's project's, else the rail's, else the first; an entry that project has not shows its first tab.
+  const project = ownShown ? null : (projects.find(p => p.id === openItem) ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
+  const tabs = project ? tabsOf(project) : []
+  const projectEntry = entry !== '' && projects.some(p => tabsOf(p).some(e => e.id === entry))
+  const tab = tabs.find(e => e.id === entry) ?? (projectEntry ? tabs[0] : undefined)
+  const current = ownShown ?? tab ?? yours[0]!
   // Opened with no entry, a computer shows the first: the address names it, as it names every other.
   useEffect(() => {
     if (!phone && entry === '') onEntry(current.id)
   }, [phone, entry, current.id, onEntry])
-  const inProject = projectEntries.includes(current)
-  // With every project picked, an entry that changes something says which projects a change goes to.
-  const shownSection = inProject && !project ? forProject.find(s => s.id === current.id) : undefined
-  const savedTo = shownSection && shownSection.readOnly !== true && shownSection.pickProject === undefined ? projectsHaving(shownSection.projects, projects) : []
+  const inProject = tab !== undefined && current === tab && project !== null
 
+  const row = (key: string, picked: boolean, onClick: () => void, mark: ReactNode, title: string) => (
+    <li key={key}>
+      <button
+        type="button"
+        aria-current={picked ? 'page' : undefined}
+        onClick={onClick}
+        // The sidebar's row. On a phone the list is a page of its own: none is marked, since no entry is open beside it.
+        className={cn(navRowClass(picked && !phone), 'text-left')}
+      >
+        {mark}
+        <span className="truncate">{title}</span>
+      </button>
+    </li>
+  )
   const item = (e: Entry) => {
     const Icon = e.icon
-    return (
-      <li key={e.id}>
-        <button
-          type="button"
-          aria-current={e === current ? 'page' : undefined}
-          onClick={() => {
-            // The entry shown, pressed again, goes nowhere.
-            if (e !== current || listOnly) onEntry(e.id)
-          }}
-          // The sidebar's row. On a phone the list is a page of its own: none is marked, since no entry is open beside it.
-          className={cn(navRowClass(e === current && !phone), 'text-left')}
-        >
-          <Icon aria-hidden />
-          <span className="truncate">{e.title}</span>
-        </button>
-      </li>
-    )
+    // The entry shown, pressed again, goes nowhere.
+    return row(e.id, e === current, () => (e !== current || listOnly) && onEntry(e.id), <Icon aria-hidden />, e.title)
+  }
+  // A project's row opens its page on the tab shown, where that project has it, else on its first.
+  const projectRow = (p: ProjectSummary) => {
+    const shown = inProject && p.id === project.id
+    const open = () => {
+      if (shown && !listOnly) return
+      const next = tabsOf(p)
+      onEntry((inProject && next.some(e => e.id === current.id) ? current.id : next[0]?.id) ?? PROJECT_SETTINGS, p.id)
+    }
+    return row(p.id, shown, open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
   }
   // A bar's icon press, pulled out by its own padding so its glyph stands on the dialog's inset; a finger's 44 on a phone.
   const iconPress = cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), 'text-muted-foreground hover:text-foreground')
@@ -206,15 +194,12 @@ export function SettingsDialog({
               <section aria-label="You and this computer">
                 <ul className="flex flex-col gap-0.5">{yours.map(item)}</ul>
               </section>
-              <section aria-label="Project">
-                <p className="flex h-8 items-center px-2 text-xs font-medium text-faint-foreground">Project</p>
-                <ProjectSelect projects={projects} value={project?.id ?? ALL_PROJECTS} onChange={setPicked} />
-                {projectEntries.length > 0 ? (
-                  <ul className="mt-0.5 flex flex-col gap-0.5">{projectEntries.map(item)}</ul>
-                ) : (
-                  <p className="px-2 pt-2 text-xs text-muted-foreground">Nothing to set for your projects.</p>
-                )}
-              </section>
+              {projects.length > 0 && (
+                <section aria-label="Projects">
+                  <p className="flex h-8 items-center px-2 text-xs font-medium text-faint-foreground">Projects</p>
+                  <ul className="flex flex-col gap-0.5">{projects.map(projectRow)}</ul>
+                </section>
+              )}
             </nav>
           )}
           {!listOnly && (
@@ -228,32 +213,42 @@ export function SettingsDialog({
                     <ArrowLeft className="size-4" aria-hidden />
                   </button>
                 )}
-                {/* The entry's title leads; the project it is of quieter before it. */}
+                {/* The entry's title; a project's page is the project's, its mark before its name, and its entries the tabs under it. */}
                 <BaseDialog.Title className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold">
                   <span className="sr-only">Settings</span>
-                  {inProject && (
-                    <>
-                      <span className="truncate font-medium text-faint-foreground">{project ? label(project.id, project.name) : 'All projects'}</span>
-                      <ChevronRight className="size-3.5 shrink-0 text-faint-foreground" aria-hidden />
-                    </>
-                  )}
-                  <span className="truncate">{current.title}</span>
+                  {inProject && <ProjectMark project={{ ...project, name: label(project.id, project.name) }} className="size-6" />}
+                  <span className="truncate">{inProject ? label(project.id, project.name) : current.title}</span>
                 </BaseDialog.Title>
                 <BaseDialog.Close aria-label="Close settings" className={cn(iconPress, '-my-1 -mr-1.5')}>
                   <X className="size-4" aria-hidden />
                 </BaseDialog.Close>
               </div>
+              {inProject && (
+                // Each tab's words on the dialog's inset, as the entry under them: the bar's own padding less the tab's.
+                <nav aria-label={`${label(project.id, project.name)} settings`} className={cn('scrollbar-none flex shrink-0 gap-1 overflow-x-auto border-b border-hairline', phone ? 'px-2' : 'px-4')}>
+                  {tabs.map(e => (
+                    <button
+                      key={e.id}
+                      type="button"
+                      aria-current={e === current ? 'page' : undefined}
+                      onClick={() => e !== current && onEntry(e.id, project.id)}
+                      // A line under the tab shown, on the bar's hairline; the words a step quieter on the others.
+                      className={cn(
+                        'focus-ring -mb-px shrink-0 rounded-t-md border-b-2 px-2 pt-1 pb-2 text-sm font-medium whitespace-nowrap transition-colors',
+                        e === current ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {e.title}
+                    </button>
+                  ))}
+                </nav>
+              )}
               {/* `peer/entry`: what goes on under the foot fades out at the body's visible end, as under the chat's bar; on a
                   phone over 32, as the Subagents list's foot, so the fade reaches past the gap between two rows. */}
               <ScrollArea className={cn('peer/entry min-h-0 flex-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-4 after:bg-gradient-to-t after:from-card after:opacity-0 data-[overflow-y-end]:after:opacity-100', phone && 'after:h-8')}>
-                <div className={cn('space-y-4', phone ? 'px-4 pt-2 pb-4' : 'px-6 pb-6', 'group-has-[>[data-foot]:empty]/frame:pb-0')}>
-                  {savedTo.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Saved to {savedTo.length === 1 ? 'one project' : `${savedTo.length} projects`}: {savedTo.map(p => label(p.id, p.name)).join(', ')}.
-                    </p>
-                  )}
-                  {/* Keyed by the projects too: an entry's reads and picks are of the projects it was drawn for. */}
-                  <div key={`${current.id}/${project?.id ?? ALL_PROJECTS}`}>
+                <div className={cn('space-y-4', phone ? 'px-4 pt-2 pb-4' : 'px-6 pb-6', inProject && (phone ? 'pt-4' : 'pt-5'), 'group-has-[>[data-foot]:empty]/frame:pb-0')}>
+                  {/* Keyed by the project too: an entry's reads and picks are of the project it was drawn for. */}
+                  <div key={`${current.id}/${inProject ? project.id : ''}`}>
                     <SettingsFootContext.Provider value={foot}>
                       {/* Under the entry's title, a section is a group of it. */}
                       <InSection>{current.body}</InSection>
@@ -268,33 +263,6 @@ export function SettingsDialog({
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>
-  )
-}
-
-/** The "Project" group's select, a row of the list that opens: every project, or one. */
-function ProjectSelect({ projects, value, onChange }: { projects: ProjectSummary[]; value: string; onChange: (id: string) => void }) {
-  const label = useProjectLabel()
-  const items = [{ value: ALL_PROJECTS, label: 'All projects' }, ...projects.map(p => ({ value: p.id, label: label(p.id, p.name) }))]
-  const picked = projects.find(p => p.id === value)
-  return (
-    <Select items={items} value={value} onValueChange={next => onChange(String(next ?? ALL_PROJECTS))}>
-      <SelectTriggerBare aria-label="Project" className={cn(navRowClass(false), 'font-medium', MENU_TRIGGER_OPEN_CLASS)}>
-        <span className="flex size-4 shrink-0 items-center justify-center">
-          {picked ? <ProjectDot project={picked} /> : <Layers className="size-4 text-muted-foreground" aria-hidden />}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-left">
-          <SelectValue />
-        </span>
-        <ChevronsUpDown aria-hidden />
-      </SelectTriggerBare>
-      <SelectContent>
-        {items.map(i => (
-          <SelectItem key={i.value} value={i.value}>
-            {i.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 
