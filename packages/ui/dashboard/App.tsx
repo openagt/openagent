@@ -737,6 +737,7 @@ export function App() {
           onPage={showPage}
           waiting={waiting}
           waitingAll={waitingRead.items}
+          working={working}
           workingIn={workingIn}
           everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
           onEvery={() => selectScope(null)}

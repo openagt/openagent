@@ -107,6 +107,7 @@ export function AgentHistory({
   onPage = () => {},
   waiting = [],
   waitingAll = waiting,
+  working = false,
   workingIn = NO_ONE,
   everyHref = '/',
   onEvery = () => {},
@@ -150,6 +151,8 @@ export function AgentHistory({
   waiting?: readonly Waiting[]
   /** What waits on the person in every project, whichever is picked: the rail's counts. */
   waitingAll?: readonly Waiting[]
+  /** Some agent is working: the mark at the top of the rail moves. */
+  working?: boolean
   /** The projects an agent is working in now, by id: the rail marks them. */
   workingIn?: ReadonlySet<string>
   /** Home's address: the Overview of every project. */
@@ -379,6 +382,7 @@ export function AgentHistory({
           scope={scope}
           pending={scopePending}
           waiting={waitingAll}
+          working={working}
           workingIn={workingIn}
           homeHref={everyHref}
           onHome={leave(onEvery)}

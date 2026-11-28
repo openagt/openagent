@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { House } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
 import { cn } from '../lib/utils.js'
+import { Logo } from './Logo.js'
 import { PersonMenu } from './PersonMenu.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
@@ -12,8 +12,8 @@ import { ScrollArea } from './ui/scroll-area.js'
 
 // The projects' rail (Suleiman and Rom, 2026-11-27: "projects like Discord's servers"): the
 // sidebar's first column, a press per project. Home, the OpenAgent mark, is every project: the
-// Overview and the sessions with no project, as Discord's Direct Messages are (a house: Rom, 11-28,
-// "it's the default view"). A project's press shows that project on every page, its sessions in
+// Overview and the sessions with no project, as Discord's Direct Messages are: OpenAgent's mark,
+// which moves while an agent works (his pick, 11-28, over Rom's house). A project's press shows that project on every page, its sessions in
 // the column beside the rail. Under the projects, "Add a project" (the projects module's,
 // `sidebar.project`); at the foot, the person's menu. Settings is one press, at the column's top.
 
@@ -31,6 +31,7 @@ export function ProjectRail({
   scope,
   pending,
   waiting,
+  working,
   workingIn,
   homeHref,
   onHome,
@@ -45,6 +46,8 @@ export function ProjectRail({
   pending: boolean
   /** Everything that waits on the person, every project's. */
   waiting: readonly Waiting[]
+  /** An agent is working somewhere: Home's mark moves. */
+  working: boolean
   /** The projects an agent is working in now. */
   workingIn: ReadonlySet<string>
   homeHref: string
@@ -61,8 +64,8 @@ export function ProjectRail({
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" lit={!pending && scope === null} href={homeHref} onClick={onHome}>
-            <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground group-data-[lit]/press:bg-primary group-data-[lit]/press:text-primary-foreground">
-              <House className="size-5" aria-hidden />
+            <span className="flex size-11 items-center justify-center rounded-lg bg-muted">
+              <Logo className="h-6 w-auto" working={working} />
             </span>
           </RailPress>
           <span aria-hidden className="my-0.5 h-0.5 w-7 rounded-full bg-sidebar-border" />
