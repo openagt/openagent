@@ -71,12 +71,12 @@ function teamPress(change: () => void): Pressed {
 
 /**
  * Take an account off, on this computer: gh forgets it, and its token goes on working wherever
- * else it is. The account runs use is not taken off: another is picked first.
+ * else it is. The account runs use is not taken off while there is another to pick first.
  */
 export const forget = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {
   if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they take it off.` }
-  const runs = accountsFor(await githubAccounts(), host.caller).accounts.find(account => account.runs)
-  if (runs?.login === login) return { ok: false, error: `Runs use @${login}: pick another account for runs first.` }
+  const { accounts } = accountsFor(await githubAccounts(), host.caller)
+  if (accounts.length > 1 && accounts.find(account => account.runs)?.login === login) return { ok: false, error: `Runs use @${login}: pick another account for runs first.` }
   return press(['forget', String(login)])
 })
 

@@ -429,6 +429,17 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(run).toHaveBeenCalledWith(['remove', 'claude', 'Here'], 'account-rotation'))
   })
 
+  test('the question takes the place of the press that asked it, and the keyboard goes to its Cancel; cancelled, back among the row\'s presses', async () => {
+    renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, signedOut: true }, { name: 'Here', own: false }]))
+    await openRow('Here')
+    const remove = screen.getByRole('button', { name: "Remove Here's account" })
+    remove.focus()
+    fireEvent.click(remove)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^(Use first|Remove)$/))
+  })
+
   test('Log out of the person\'s own login first says the terminal goes with it, and only the second press runs it', async () => {
     const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }]))
     await openRow('Ada')

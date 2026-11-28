@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -322,7 +322,7 @@ function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain
   return (
     // One item of the card per agent, its accounts the card's rows; a hairline from inset to inset after the first agent's.
     <li className="relative before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
-      <section aria-label={agent.name}>
+      <FocusHome as="section" aria-label={agent.name}>
         {/* An agent with no account keeps its place on the card, as a row that adds one. */}
         {accounts.length === 0 && missing}
         <ul>
@@ -345,7 +345,7 @@ function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain
             />
           ))}
         </ul>
-      </section>
+      </FocusHome>
     </li>
   )
 }
@@ -390,6 +390,7 @@ function AccountRow({
   const out = account.signedOut === true && !account.own
   const shown = account.who ?? account.name
   const isOpen = open !== undefined
+  const cancel = useRef<HTMLButtonElement>(null)
   const more = details(account, reads, next)
   return (
     // A row of the card, as a panel's: 16 in from its edges, its logo on the name's line, lit under the
@@ -444,7 +445,8 @@ function AccountRow({
         )}
       </button>
       {isOpen && (
-        <div className="relative space-y-1.5 pt-2 pl-7">
+        // Its presses give way to the question and back: the keyboard stays in the row, on the way out of the question.
+        <FocusHome className="relative space-y-1.5 pt-2 pl-7" landing={cancel}>
           {open.asking ? (
             <>
               <p className="text-xs text-muted-foreground">
@@ -454,7 +456,7 @@ function AccountRow({
                 <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
                   {open.asking === 'logout' ? 'Log out' : 'Remove'}
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
+                <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
                   Cancel
                 </Button>
               </div>
@@ -492,7 +494,7 @@ function AccountRow({
               </div>
             </>
           )}
-        </div>
+        </FocusHome>
       )}
     </li>
   )
