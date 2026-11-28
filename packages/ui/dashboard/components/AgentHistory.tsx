@@ -1,6 +1,6 @@
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, personName } from './PersonMark.js'
@@ -99,6 +99,7 @@ export function AgentHistory({
   startProjectName,
   onDashboard = () => {},
   onSettings = () => {},
+  settings,
   pages = [],
   activePage = null,
   onPage = () => {},
@@ -135,6 +136,8 @@ export function AgentHistory({
   onDashboard?: () => void
   /** Open Settings, from the person's menu at the sidebar's foot. */
   onSettings?: (entry?: string) => void
+  /** Settings is the page shown (his pick, 11-28): its list stands in the column in place of the sessions, "←" at its top leaving it. */
+  settings?: { list: ReactNode; onClose: () => void } | undefined
   /**
    * The pages the installed modules add (#1774), the picked project's only when one is picked, one nav row each, below Overview;
    * null while they are not known, when what stands under them waits so that nothing moves.
@@ -386,8 +389,27 @@ export function AgentHistory({
           projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
           onProject={leave(onScope)}
           onSettings={leave(onSettings)}
+          settingsShown={settings !== undefined}
         />
         <div className="flex min-w-0 flex-1 flex-col">
+        {settings ? (
+          <>
+            {/* Settings' list in the column: its head as high as the page's top bar, its arrow back to the page it was opened over. */}
+            <SidebarHeader className="h-11 shrink-0 flex-row items-center gap-1 px-2 py-0 shadow-[inset_0_-1px_0_var(--color-border)]">
+              <button type="button" aria-label="Close settings" onClick={settings.onClose} className={cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), 'text-muted-foreground hover:text-foreground')}>
+                <ArrowLeft className="size-4" aria-hidden />
+              </button>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">Settings</span>
+              <HideSidebarButton />
+            </SidebarHeader>
+            <SidebarContent className="overflow-hidden">
+              <ScrollArea quiet className="min-h-0 flex-1">
+                {settings.list}
+              </ScrollArea>
+            </SidebarContent>
+          </>
+        ) : (
+        <>
         {/* The column's head: the project picked, with its menu, or Home's words; the jump and the sidebar's own press. */}
         {/* As high as a page's top bar (TopBar: 44, its line drawn inside), so the two lines meet across the window. */}
         <SidebarHeader className="h-11 shrink-0 flex-row items-center gap-1 px-2 py-0 shadow-[inset_0_-1px_0_var(--color-border)]">
@@ -407,10 +429,10 @@ export function AgentHistory({
         <SidebarContent className="overflow-hidden">
           <ScrollArea quiet className="min-h-0 flex-1">
             <div ref={list}>
-              {/* New/Overview/the modules' pages stack as one nav group, row against row, close under
-                  the project select (the select's own section has its room below it), with a little
-                  space below the group before the lists. */}
-              <div className="flex flex-col gap-0.5 px-2 pb-2">
+              {/* New/Overview/the modules' pages stack as one nav group, row against row, 8 under the
+                  column's head as Settings' list is (his ask, 11-28: it stood on the head's line), with a
+                  little space below the group before the lists. */}
+              <div className="flex flex-col gap-0.5 px-2 pt-2 pb-2">
                 {/* "New" starts a session — but where depends on what exists: with no project it prompts to
                     add one first, with one project it starts there, with several it opens a picker. With
                     one project picked at the top, it starts there. */}
@@ -526,6 +548,8 @@ export function AgentHistory({
             </div>
           </ScrollArea>
         </SidebarContent>
+        </>
+        )}
         </div>
         {/* Its right edge, dragged to set its width; a phone's sheet has none. */}
         {!isMobile && <SidebarResizer />}

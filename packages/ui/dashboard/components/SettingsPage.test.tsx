@@ -29,7 +29,25 @@ vi.mock('../rpc/reads.js', async importOriginal => ({
   onDashboard: vi.fn(async () => null),
 }))
 
-import { SettingsDialog } from './SettingsDialog.js'
+import { SettingsList, SettingsMain, type SettingsProps } from './SettingsPage.js'
+import { useIsMobile } from '../lib/use-mobile.js'
+
+/** Settings as the shell lays it out: its list in the column, its entry in the main area; on a phone, the page alone. */
+function SettingsPage(props: SettingsProps) {
+  const phone = useIsMobile()
+  return (
+    <>
+      {!phone && (
+        <aside>
+          <SettingsList {...props} />
+        </aside>
+      )}
+      <main>
+        <SettingsMain {...props} />
+      </main>
+    </>
+  )
+}
 
 import type { ProjectSummary } from '../../src/index.js'
 
@@ -38,7 +56,7 @@ const onClose = vi.fn()
 /** Settings as the shell holds it: the entry shown and its item are the address's, and picking one changes them. */
 function Shown({ start, item, scope, projects }: { start: string; item?: string; scope: string | null; projects: ProjectSummary[] }) {
   const [at, setAt] = useState<{ entry: string; item?: string | undefined }>({ entry: start, item })
-  return <SettingsDialog entry={at.entry} openItem={at.item} onEntry={(entry, item) => setAt({ entry, item })} onClose={onClose} scope={scope} projects={projects} />
+  return <SettingsPage entry={at.entry} openItem={at.item} onEntry={(entry, item) => setAt({ entry, item })} onClose={onClose} scope={scope} projects={projects} />
 }
 
 /** Settings opened on `entry` (its first one when `''`), with the sidebar's pick and the registered projects. */
@@ -215,14 +233,14 @@ describe('the Settings list', () => {
   /** A project's page's tabs, by the project's name. */
   const tabs = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').map(b => b.textContent)
   const tabShown = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').find(b => b.getAttribute('aria-current') === 'page')?.textContent
-  const title = () => screen.getByRole('dialog').querySelector('h2')!.textContent
+  const title = () => screen.getByRole('heading', { level: 1 }).textContent
 
   test("the person's and this computer's entries, a project's package's entry of the person's among them; then a row per project, none of them open", () => {
     show('', 'p1')
     expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Your agent data', 'GitHub', 'Keyboard shortcuts', 'Claude web'])
     expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
     // Opened on nothing in particular: the first entry.
-    expect(title()).toBe('SettingsProfile')
+    expect(title()).toBe('Profile')
     expect(screen.getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
@@ -230,7 +248,7 @@ describe('the Settings list', () => {
   test("a project's row opens its page: its entries are tabs, its plugins and its packages' by their order, each drawn for that project alone", async () => {
     show('', 'p1')
     fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))
-    expect(title()).toBe('SettingsGEgemstack')
+    expect(title()).toBe('GEgemstack')
     expect(screen.getByRole('button', { name: 'gemstack' }).getAttribute('aria-current')).toBe('page')
     // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
     expect(tabs('gemstack')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'List'])
@@ -242,7 +260,7 @@ describe('the Settings list', () => {
     expect(screen.getByText('Where gemstack’s agent data is')).toBeTruthy()
     // The person's entries are drawn for no project.
     fireEvent.click(screen.getByRole('button', { name: 'Claude web' }))
-    expect(title()).toBe('SettingsClaude web')
+    expect(title()).toBe('Claude web')
     expect(screen.getByText('for: no project')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
     expect(screen.getByText('github for: no project')).toBeTruthy()
@@ -298,7 +316,7 @@ describe('the Settings list', () => {
     const { order: _unsaid, ...unordered } = PROFILE
     render(
       <ModulesContext.Provider value={mounted([PROFILE, { ...PROFILE, id: 'lights', title: 'Lights', order: 55, package: 'lights' }, { ...unordered, id: 'plain', title: 'Plain', package: 'plain' }])}>
-        <SettingsDialog entry="profile" onEntry={() => {}} onClose={onClose} scope={null} projects={[]} />
+        <SettingsPage entry="profile" onEntry={() => {}} onClose={onClose} scope={null} projects={[]} />
       </ModulesContext.Provider>,
     )
     expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Plain', 'Lights', 'Keyboard shortcuts'])
@@ -306,41 +324,59 @@ describe('the Settings list', () => {
 
   test('opened with no entry, a computer shows the first and its address says so; a phone shows the list, whose address is none', () => {
     const onEntry = vi.fn()
-    const { unmount } = render(<SettingsDialog entry="" onEntry={onEntry} onClose={onClose} scope={null} projects={[]} />)
+    const { unmount } = render(<SettingsPage entry="" onEntry={onEntry} onClose={onClose} scope={null} projects={[]} />)
     expect(onEntry).toHaveBeenCalledWith('appearance')
     unmount()
     onEntry.mockClear()
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-    render(<SettingsDialog entry="" onEntry={onEntry} onClose={onClose} scope={null} projects={[]} />)
+    render(<SettingsPage entry="" onEntry={onEntry} onClose={onClose} scope={null} projects={[]} />)
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
     expect(onEntry).not.toHaveBeenCalled()
   })
 
-  test('the ✕ and Escape close it', () => {
-    show('')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close settings' }).at(-1)!)
-    expect(onClose).toHaveBeenCalledTimes(1)
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    expect(onClose).toHaveBeenCalledTimes(2)
+  test('opened, its title has the keyboard, not the first control of the entry', () => {
+    show('', 'p1')
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
   })
 
-  test('opened by its address and closed, the focus goes to the page\u2019s title, not to the page\u2019s body', async () => {
+  test('left, the keyboard goes back to the press that opened it', () => {
     const Page = () => {
-      const [shown, setShown] = useState(true)
+      const [shown, setShown] = useState(false)
       return (
         <>
-          <h1>Agents</h1>
-          {shown && <SettingsDialog entry="" onEntry={() => {}} onClose={() => setShown(false)} scope={null} projects={[]} />}
+          <button type="button" onClick={() => setShown(true)}>
+            the gear
+          </button>
+          {shown && <SettingsPage entry="appearance" onEntry={() => {}} onClose={() => setShown(false)} scope={null} projects={[]} />}
         </>
       )
     }
     render(<Page />)
-    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Agents' })))
+    const gear = screen.getByRole('button', { name: 'the gear' })
+    gear.focus()
+    fireEvent.click(gear)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.activeElement).toBe(gear)
   })
 
-  test('on a phone the list is the whole dialog until an entry is picked, and an entry has a way back to it', () => {
+  test('Esc leaves it, but not while a popup over it takes the key, nor while a field is typed in', () => {
+    show('')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    const field = document.createElement('input')
+    document.body.append(field)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    const popup = document.createElement('div')
+    popup.setAttribute('data-overlay', 'dialog')
+    document.body.append(popup)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    field.remove()
+    popup.remove()
+  })
+
+  test('on a phone the list is the page until an entry is picked, an entry has a way back to it, and the list\u2019s arrow leaves Settings', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
     show('')
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
@@ -350,6 +386,8 @@ describe('the Settings list', () => {
     expect(screen.getByRole('switch', { name: 'Discover OpenAgent on the Overview' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test("on a phone a project's row opens its page, its tabs with it, and the way back is the list", () => {

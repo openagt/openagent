@@ -113,9 +113,9 @@ test("a git account forgotten from its row in Settings › Permissions leaves th
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('group', { name: 'Remove @bob' }).getByRole('button', { name: 'Remove' }).click()
     await page.getByRole('listitem', { name: '@bob' }).waitFor({ state: 'detached' })
-    // In Settings the dialog keeps the keyboard (its library's, as every overlay's): never the page's
-    // body, where Tab would start over behind the dialog. Back in its host's section is a later step.
-    const inSettings = `!!document.activeElement?.closest('[role="dialog"]')`
+    // The keyboard stays in Settings, the page's main part: never the page's body, where Tab would
+    // start over at the window's top. Back in its host's section is a later step.
+    const inSettings = `!!document.activeElement?.closest('main')`
     await page.waitForFunction(inSettings, undefined, { timeout: 10_000 }).catch(() => {})
     assert.ok(await page.evaluate(inSettings), `the keyboard is in Settings, not on ${await focused(page)}`)
   })
