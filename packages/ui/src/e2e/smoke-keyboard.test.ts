@@ -147,9 +147,9 @@ async function typedOnPicker(page: Page, name: string, search: string, unchanged
   await page.keyboard.press('Escape')
 }
 
-test("a letter typed on the sidebar's project picker starts its search and picks nothing", needsChrome, async () => {
-  await flow('typed-sidebar-picker', async page => {
-    await typedOnPicker(page, 'Project: shop', 'Search projects', button => button.getAttribute('aria-label'))
+test("a letter typed on the rail's Add a project starts its search and adds nothing", needsChrome, async () => {
+  await flow('typed-rail-add', async page => {
+    await typedOnPicker(page, 'Add a project', 'Search projects', button => button.getAttribute('aria-label'))
   })
 })
 

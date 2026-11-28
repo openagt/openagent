@@ -452,10 +452,10 @@ export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
                 className={MENU_TRIGGER_OPEN_CLASS}
                 {...search.trigger}
                 render={
-                  // As the rail's projects, a rounded square, its corners tighter under the pointer.
+                  // As the rail's projects: round, a rounded square under the pointer, as Discord's.
                   <button
                     type="button"
-                    className="flex size-11 items-center justify-center rounded-2xl bg-muted text-success transition-[border-radius,background-color] hover:rounded-xl hover:bg-success hover:text-background data-[popup-open]:rounded-xl data-[popup-open]:bg-success data-[popup-open]:text-background"
+                    className="flex size-11 items-center justify-center rounded-full bg-muted text-success transition-[border-radius,background-color] hover:rounded-lg hover:bg-success hover:text-background data-[popup-open]:rounded-lg data-[popup-open]:bg-success data-[popup-open]:text-background"
                   >
                     <Plus className="size-5" aria-hidden />
                   </button>

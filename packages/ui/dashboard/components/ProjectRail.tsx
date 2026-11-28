@@ -64,7 +64,7 @@ export function ProjectRail({
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" lit={!pending && scope === null} href={homeHref} onClick={onHome}>
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-muted transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl">
+            <span className="flex size-11 items-center justify-center rounded-full bg-muted transition-[border-radius] group-hover/press:rounded-lg group-data-[lit]/press:rounded-lg">
               <Logo className="h-6 w-auto" working={working} />
             </span>
           </RailPress>
@@ -82,10 +82,10 @@ export function ProjectRail({
                 onClick={() => onProject(project.id)}
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
-                <ProjectMark project={{ ...project, name }} className="size-11 rounded-2xl text-[13px] transition-[border-radius] group-hover/press:rounded-xl group-data-[lit]/press:rounded-xl" />
+                <ProjectMark project={{ ...project, name }} className="size-11 rounded-full text-sm transition-[border-radius] group-hover/press:rounded-lg group-data-[lit]/press:rounded-lg" />
                 {project.errors?.some(error => !error.fixed) && <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />}
                 {count > 0 && (
-                  <span aria-hidden className="absolute -right-1 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[3px] border-sidebar bg-warning px-1 text-[10px] leading-none font-bold text-background tabular-nums">
+                  <span aria-hidden className="absolute -right-1 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[3px] border-sidebar bg-warning px-1 text-xs leading-none font-bold text-background tabular-nums">
                     {count > 99 ? '99+' : count}
                   </span>
                 )}
@@ -123,7 +123,7 @@ function RailPress({ label, lit, dot = false, href, onClick, children }: { label
             aria-label={label}
             {...(lit ? { 'aria-current': 'page' as const, 'data-lit': '' } : {})}
             onClick={inPlace(onClick)}
-            className="group/press focus-ring relative flex w-full justify-center rounded-2xl outline-none"
+            className="group/press focus-ring relative flex w-full justify-center rounded-full outline-none"
           >
             <span
               aria-hidden
