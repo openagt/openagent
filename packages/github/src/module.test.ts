@@ -57,7 +57,7 @@ function accountStep(onGithub: string[], accounts: Record<string, string>, runs:
   return stepOf("work as the run's account", {
     onGithub: async dir => onGithub.includes(dir),
     workAs: async (dir, user, commitsIn) => {
-      asked.push(`${dir} ${user ?? '(the account runs use)'}, commits in ${'project' in commitsIn ? commitsIn.project : `session ${commitsIn.session}`}`)
+      asked.push(`${dir} ${user ?? '(the account runs use)'}, commits in ${commitsIn.project !== undefined ? commitsIn.project : `session ${commitsIn.session}`}`)
       const login = user ?? runs
       if (login === undefined || accounts[login] === undefined) throw new Error(`OpenAgent has no GitHub account${user !== undefined ? ` ${user}` : ''}`)
       return { login, env: { GH_TOKEN: accounts[login] } }

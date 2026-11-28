@@ -205,6 +205,7 @@ test("the repos a project adds beside its own (projects' facts) are copied besid
     await checkout.run(ctx)
     const folder = join(home, 'openagent-sessions', 'run1')
     assert.deepEqual(ctx.facts['git-branches']?.copies, { folder, branch: 'agent-run1', made: [...repos, { name: name(beside.dir), from: beside.dir }] })
+    assert.deepEqual(ctx.facts['git-branches']?.repos, [...repos, { name: name(beside.dir), from: beside.dir }], 'what the record keeps')
     assert.equal((await git(['branch', '--show-current'], join(folder, name(beside.dir)))).trim(), 'agent-run1')
 
     // With none picked, the project's alone.
