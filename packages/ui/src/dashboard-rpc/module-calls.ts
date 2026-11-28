@@ -1,6 +1,6 @@
 import { contextProjects, resolveProjectPath, runHostOf } from './context.js'
 import { findComputerModule, findProjectModule } from '../project-modules.js'
-import { callModuleFunction, computerHost, functionKind, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
+import { callModuleFunction, computerHost, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
 import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
@@ -19,15 +19,13 @@ export type { ModuleCallResult } from '../dashboard/module-host.js'
  * Call function `name` of a module's server part in one project (`@openagt/hooks/rpc`): how a
  * module's browser part reads, or changes, what a command cannot answer fast enough. Refused for
  * an unknown project, a package that is not a module of that project, and a module with no server
- * part. An act is followed as a command's is (`modules.ts`' runModuleCommand): the modules on in
- * the project are told it wrote the project's data (`projectWritten`). With `null` for
+ * part. With `null` for
  * the project, it is a call of a package that is this computer's ({@link callComputerModule}).
  */
 export async function callModule(projectId: string | null, pkg: string, name: string, input: unknown): Promise<ModuleCallResult> {
   if (projectId === null) return callComputerModule(pkg, name, input)
   const root = await resolveProjectPath(projectId)
   const module = root ? await findProjectModule(root, pkg).catch(() => undefined) : undefined
-  const kind = module?.server ? await functionKind(module.server, name) : undefined
   if (!root) return { ok: false, error: 'unknown project' }
   if (!module) return { ok: false, error: `${pkg} is no module of this project` }
   if (!module.server) return { ok: false, error: `${pkg} has no server part` }
@@ -41,10 +39,7 @@ export async function callModule(projectId: string | null, pkg: string, name: st
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
     modulesOn: async opts => modulesOn(await project(), opts?.every === true),
   })
-  const result = await callModuleFunction(module.server, name, host, input)
-  const written = kind === 'act' ? await project() : undefined
-  if (written) await (await distributionHooks()).projectWritten(written).catch(() => {})
-  return result
+  return callModuleFunction(module.server, name, host, input)
 }
 
 /** What every function is handed of this computer: its projects, and OpenAgent's accounts at the git hosts, as the modules' `account.access` answers for them. */
@@ -52,7 +47,6 @@ const COMPUTER: ComputerHostDeps = {
   projects: async () => Promise.all((await contextProjects().list()).map(project => projectRefAt(project.id, project.path))),
   accounts: {
     hosts: async () => (await distributionHooks()).gitAccounts.hosts(),
-    sendAs: async (host, login) => (await distributionHooks()).gitAccounts.sendAs(host, login),
     mergeCommit: async (dir, branch, number) => (await distributionHooks()).gitAccounts.mergeCommit(dir, branch, number),
     runAs: async (dir, login) => (await distributionHooks()).gitAccounts.runAs(dir, login),
     people: async (dir, emails) => (await distributionHooks()).gitAccounts.people(dir, emails),

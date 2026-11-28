@@ -18,7 +18,7 @@ const excludeOf = (repo: string): Promise<string> => readFile(join(repo, '.git',
 const remove = (repo: string) => removeOwnDirectory(repo, DIR, OWN, 'the-tool')
 
 async function repository(): Promise<string> {
-  const repo = await realpath(await mkdtemp(join(tmpdir(), 'agent-data-own-dir-')))
+  const repo = await realpath(await mkdtemp(join(tmpdir(), 'own-dir-')))
   await git(['init', '-q', '-b', 'main'], repo)
   await git(['config', 'user.email', 't@t'], repo)
   await git(['config', 'user.name', 't'], repo)
@@ -94,7 +94,7 @@ test('a named file git tracks stays, and so does a directory under a named file\
 
 test('a link in the directory\'s place is followed nowhere; no directory touches nothing, a rule written by hand included', async () => {
   const repo = await repository()
-  const elsewhere = await realpath(await mkdtemp(join(tmpdir(), 'agent-data-own-dir-else-')))
+  const elsewhere = await realpath(await mkdtemp(join(tmpdir(), 'own-dir-else-')))
   try {
     await excludeFromGit(repo, `/${DIR}`)
     assert.deepEqual(await remove(repo), { removed: [], kept: [] })

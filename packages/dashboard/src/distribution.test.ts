@@ -8,12 +8,10 @@ import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHande
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask and notifications-browser are the plugins it starts on, notifications-command, ui-renderer-mermaid, host-claude-web and host-github-actions among those off, and the git stores are on as their repositories say", async () => {
+test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask and notifications-browser are the plugins it starts on, notifications-command, ui-renderer-mermaid, host-claude-web and host-github-actions among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'store-filesystem',
-    'store-git-repository',
-    'store-git-branch',
     'projects',
     'git-branches',
     'github',
@@ -35,14 +33,13 @@ test("the distribution's modules load from its own install, the store's and the 
     'github-auto-reply',
     'host-github-actions',
   ])
-  // #2394: ask and the browser's notifications start on, every other plugin off; a git store keeps its own row, how its repository stands.
+  // #2394: ask and the browser's notifications start on, every other plugin off.
   assert.deepEqual(modules!.filter(entry => entry.module.plugin && entry.on).map(entry => entry.module.name), ['notifications-browser', 'ask'])
   assert.deepEqual(modules!.find(entry => entry.module.name === 'notifications-command')?.module.plugin, { scope: 'computer' }, 'notifications-command is kept per computer')
   assert.deepEqual(modules!.find(entry => entry.module.name === 'notifications-browser')?.module.plugin, { scope: 'person' }, 'notifications-browser is kept per person')
   assert.deepEqual(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin, { scope: 'person' }, 'so is ui-renderer-mermaid')
   assert.deepEqual(modules!.find(entry => entry.module.name === 'host-claude-web')?.module.plugin, { scope: 'computer' }, 'host-claude-web is kept per computer: its browser and its token are this computer\'s')
   assert.deepEqual(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin, { scope: 'project' }, 'host-github-actions is kept per project')
-  assert.deepEqual(modules!.filter(entry => entry.module.plugin?.row).map(entry => entry.module.name), ['store-git-repository', 'store-git-branch'])
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
 })
 

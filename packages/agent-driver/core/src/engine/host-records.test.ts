@@ -22,7 +22,7 @@ const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir 
 /** Record a run the way a run's process does: the two files that put its row in a list. */
 async function recordRun(repo: string, id: string, status: RunCard['status'] = 'stopped'): Promise<{ card: string; diary: string }> {
   const written = await writeRun(repo, { id, startedAt: '2026-01-01T00:00:00.000Z', status }, [{ kind: 'ended', status: 'stopped' }])
-  assert.ok(written.ok || written.committed, 'the record landed')
+  assert.ok(written.ok, 'the record landed')
   return (await runFiles(repo, id))!
 }
 

@@ -25,10 +25,7 @@ run needs you, typed in **Settings › Notification command**, the tickets, the 
 Discord, the commands that move a ticket to work, a mermaid block drawn as its diagram, GitHub
 Actions, which "Run on" then offers beside this computer in a project whose repository has the
 workflow it brings, and Claude Code on the web, which "Run on" then offers in a project on GitHub,
-through the browser extension it brings, set up in **Settings › Claude web**). The two git stores
-are on as their repositories stand: your folder's sync with a repository of yours, set in **Settings
-› Your agent data**, and a project's data on its own repository, set in the project's **Project
-agent data**. A run gets the skills of the core modules (github's on a GitHub project) and of the
+through the browser extension it brings, set up in **Settings › Claude web**). A run gets the skills of the core modules (github's on a GitHub project) and of the
 plugins on in its project, linked into its checkout; nothing is written into the project.
 
 The projects are [`@openagt/projects`](../projects/README.md)'s: the list, the project picker
@@ -109,7 +106,7 @@ them through the package's server part, as `scheduler status` says them, and sav
 
 The dashboard is a **projection of the agent's own files**. The agent's tool keeps the
 agent's card (`<id>.json`) and diary (`<id>.jsonl`) under `.openagent/` in the agent's
-checkout, and copies both onto the project's `agent-data` branch when the agent ends.
+checkout, and copies both into the project's data in `~/.openagent` when the agent ends.
 Everything the dashboard shows — live, and months later — comes from those two files, read
 through this computer's run host (`agent-driver`'s), which merges a working run's card over its
 record and streams its diary.

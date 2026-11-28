@@ -65,12 +65,12 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const died = card.status === 'running'
     if (died) card = await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
     const diary = await readLiveDiary(entry.path, card.id)
-    // A record that already says this end is not written again: a write reaches the remote, and a
+    // A record that already says this end is not written again: a
     // run that waits for its answer is here at every tick, as is one whose checkout holds work.
     const ended = card
     if (!recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)) {
       const written = await recordRun(repo, card, diary, logs)
-      if (written.ok || written.committed) result.recorded.push({ id: card.id, status: card.status })
+      if (written.ok) result.recorded.push({ id: card.id, status: card.status })
     }
     if (sessions !== undefined) {
       result.kept.push({ id: card.id, reason: card.status === 'waiting' ? 'waiting' : SESSION_FOLDER_STAYS })
@@ -87,7 +87,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     } else result.kept.push({ id: card.id, reason: reclaimed.reason })
   }
 
-  // Then the branch: a running card of this machine's with nothing on disk never started.
+  // Then the records: a running card of this machine's with nothing on disk never started.
   for (const card of recorded) {
     if (card.status !== 'running' || seen.has(card.id)) continue
     const mark = runnerMark(card)
@@ -101,7 +101,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const at = now().toISOString()
     const ended: RunCard = { ...card, status, endedAt: at }
     const written = await recordRun(repo, ended, [{ kind: 'ended', status, detail, at }], logs)
-    if (written.ok || written.committed) result.recorded.push({ id: card.id, status })
+    if (written.ok) result.recorded.push({ id: card.id, status })
   }
   return result
 }

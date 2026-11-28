@@ -9,7 +9,7 @@ import { defineSetting } from './settings.js'
 
 /**
  * The person's name and picture, as OpenAgent shows them: what they set in Settings › Profile,
- * theirs and not a git host's, the same on every computer of theirs. What is unset is the
+ * theirs and not a git host's. What is unset is the
  * computer's: git's name, and their initials.
  */
 export interface PersonInfo {

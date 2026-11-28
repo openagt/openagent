@@ -30,7 +30,7 @@ test('it says nothing in the folder is deleted and what stays; the box, not tick
   try {
     const dialog = screen.getByRole('alertdialog')
     expect(dialog.textContent).toMatch(/Nothing in the folder is deleted/)
-    for (const kept of ['.openagent', '.branches', '.agent-runner', '~/.openagent', 'agent-data']) expect(dialog.textContent).toContain(kept)
+    for (const kept of ['.openagent', '.branches', '.agent-runner', '~/.openagent']) expect(dialog.textContent).toContain(kept)
     expect(dialog.textContent).toMatch(/Add the folder again to bring\s+the project back/)
     expect(dialog.textContent).toContain('Also delete OpenAgent’s files in this folder')
     expect(dialog.textContent).not.toMatch(/This deletes/)
@@ -42,7 +42,7 @@ test('it says nothing in the folder is deleted and what stays; the box, not tick
     expect(dialog.textContent).toMatch(/A tool that\s+worked in the project removes its own files too/)
     expect(dialog.textContent).toMatch(/A scheduler\s+you set to keep running is not stopped/)
     expect(dialog.textContent).toMatch(/The agents’ conversations go with them/)
-    expect(dialog.textContent).toMatch(/this is\s+their only copy/)
+    expect(dialog.textContent).toMatch(/This is\s+their only copy/)
     expect(dialog.textContent).toMatch(/It never touches the remote, your files, your commits, a branch with work on it, or a file git tracks/)
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   } finally {

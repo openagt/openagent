@@ -18,7 +18,7 @@ function today(): string {
 
 /**
  * A ticket written by hand: its title, priority, topics, what it waits on and its text, saved with
- * the tickets command's `put` as one commit, like any other change to the tickets. Editing keeps
+ * the tickets command's `put`, like any other change to the tickets. Editing keeps
  * the lines above the title it does not show (`Issue:`, `PR:`); a new ticket is named by today
  * and its title, never over one already there.
  */

@@ -37,10 +37,10 @@ test("each scope has a folder of its own: the person's and each project's in the
   const { folders, cleanup } = await setup()
   try {
     const store = chainStore([filesystemBackend({ folders })])
-    await store.save(PERSON, { 'profiles/default.json': '{}\n' }, 'profile')
-    await store.save(COMPUTER, { 'settings.json': '{}\n' }, 'setting')
-    await store.save(projectScope(SHOP), { 'tickets/a.md': '# A\n' }, 'ticket')
-    await store.save(projectScope(NOTES), { 'queue.md': '- one\n' }, 'queue')
+    await store.save(PERSON, { 'profiles/default.json': '{}\n' })
+    await store.save(COMPUTER, { 'settings.json': '{}\n' })
+    await store.save(projectScope(SHOP), { 'tickets/a.md': '# A\n' })
+    await store.save(projectScope(NOTES), { 'queue.md': '- one\n' })
     assert.equal(await readFile(join(folders.personal, 'person', 'profiles', 'default.json'), 'utf8'), '{}\n')
     assert.equal(await readFile(join(folders.computer, 'data', 'settings.json'), 'utf8'), '{}\n')
     assert.equal(await readFile(join(folders.personal, 'projects', 'github.com', 'acme', 'shop', 'tickets', 'a.md'), 'utf8'), '# A\n')
@@ -57,35 +57,34 @@ test('a save writes each file whole and removes with null, taking the folders it
   try {
     const store = chainStore([filesystemBackend({ folders })])
     const scope = projectScope(SHOP)
-    await store.save(scope, { 'runs/ada/1.json': '{"id":"1"}', 'runs/ada/2.json': '{"id":"2"}', 'runs/bob/3.json': '{"id":"3"}', 'tickets/a.md': '# A' }, 'records')
+    await store.save(scope, { 'runs/ada/1.json': '{"id":"1"}', 'runs/ada/2.json': '{"id":"2"}', 'runs/bob/3.json': '{"id":"3"}', 'tickets/a.md': '# A' })
     assert.deepEqual(await store.list(scope, 'runs'), ['runs/ada/1.json', 'runs/ada/2.json', 'runs/bob/3.json'])
     assert.deepEqual(await store.list(scope, ''), ['runs/ada/1.json', 'runs/ada/2.json', 'runs/bob/3.json', 'tickets/a.md'])
-    await store.save(scope, { 'runs/bob/3.json': null, 'runs/ada/1.json': '{"id":"1","status":"done"}' }, 'one removed, one changed')
+    await store.save(scope, { 'runs/bob/3.json': null, 'runs/ada/1.json': '{"id":"1","status":"done"}' })
     assert.equal(await store.read(scope, 'runs/ada/1.json'), '{"id":"1","status":"done"}')
     assert.equal(await store.read(scope, 'runs/bob/3.json'), undefined)
     assert.deepEqual((await readdir(join(folders.personal, 'projects', 'github.com', 'acme', 'shop', 'runs'))).sort(), ['ada'], 'the emptied folder went with its last file')
-    await store.save(scope, { 'tickets/a.md': null, 'tickets/gone.md': null }, 'a file that is not there is removed all the same')
+    await store.save(scope, { 'tickets/a.md': null, 'tickets/gone.md': null })
     assert.deepEqual(await store.list(scope, 'tickets'), [])
     assert.deepEqual(await store.list(scope, 'nothing'), [])
     assert.deepEqual(await store.list(scope, 'runs/ada/1.json'), [], 'a file holds no files')
     assert.equal(await store.read(scope, 'runs'), undefined, 'a folder reads as no file')
     assert.deepEqual(await store.list(projectScope(NOTES), ''), [], 'a project never saved to has no files')
-    await assert.rejects(store.save(scope, { '../notes/queue.md': 'x' }, 'escape'), /is no path in a store/)
+    await assert.rejects(store.save(scope, { '../notes/queue.md': 'x' }), /is no path in a store/)
     await assert.rejects(store.read(scope, '/etc/passwd'), /is no path in a store/)
   } finally {
     await cleanup()
   }
 })
 
-test("a file being written is never read half-written or listed, and a scope's folder is read past git's own", async () => {
+test("a file being written is never read half-written or listed", async () => {
   const { folders, cleanup } = await setup()
   try {
     const store = chainStore([filesystemBackend({ folders })])
     const dir = join(folders.personal, 'projects', 'github.com', 'acme', 'shop')
-    await mkdir(join(dir, '.git'), { recursive: true })
-    await writeFile(join(dir, '.git', 'HEAD'), 'ref: refs/heads/agent-data\n')
+    await mkdir(dir, { recursive: true })
     await writeFile(join(dir, '.queue.md.123.openagent-writing'), '- half')
-    await store.save(projectScope(SHOP), { 'queue.md': '- one\n' }, 'queue')
+    await store.save(projectScope(SHOP), { 'queue.md': '- one\n' })
     assert.deepEqual(await store.list(projectScope(SHOP), ''), ['queue.md'])
   } finally {
     await cleanup()
@@ -97,21 +96,13 @@ test('a save made from the files as they are: two at once both keep their change
   try {
     const store = chainStore([filesystemBackend({ folders })])
     const add = (name: string) =>
-      store.save(
-        COMPUTER,
-        async files => ({ 'names.txt': `${(await files.read('names.txt')) ?? ''}${name}\n` }),
-        `add ${name}`,
-      )
+      store.save(COMPUTER, async files => ({ 'names.txt': `${(await files.read('names.txt')) ?? ''}${name}\n` }))
     await Promise.all([add('ada'), add('bob'), add('cy')])
     assert.deepEqual((await store.read(COMPUTER, 'names.txt'))?.split('\n').filter(Boolean).sort(), ['ada', 'bob', 'cy'])
     await assert.rejects(
-      store.save(
-        COMPUTER,
-        () => {
-          throw new Error('bob is not here')
-        },
-        'remove bob',
-      ),
+      store.save(COMPUTER, () => {
+        throw new Error('bob is not here')
+      }),
       /bob is not here/,
     )
     assert.equal((await store.read(COMPUTER, 'names.txt'))?.split('\n').filter(Boolean).length, 3)
@@ -134,7 +125,7 @@ test('a watcher hears each file changed under its folder, and nothing once it st
     // The watch starts once its folder is there: a moment after it is asked.
     await new Promise(resolve => setTimeout(resolve, 100))
     const arrived = new Promise<void>(resolve => (told = resolve))
-    await store.save(scope, { 'queue.md': '- one\n', 'tickets/a.md': '# A\n' }, 'two files')
+    await store.save(scope, { 'queue.md': '- one\n', 'tickets/a.md': '# A\n' })
     await within(arrived, 5000, 'the watcher heard nothing')
     assert.ok(
       heard.every(path => path === 'tickets' || path.startsWith('tickets/')),
@@ -143,7 +134,7 @@ test('a watcher hears each file changed under its folder, and nothing once it st
     assert.ok(!heard.some(path => path.endsWith('.openagent-writing')), 'a file being written is not told')
     stop()
     const before = heard.length
-    await store.save(scope, { 'tickets/b.md': '# B\n' }, 'one more')
+    await store.save(scope, { 'tickets/b.md': '# B\n' })
     await new Promise(resolve => setTimeout(resolve, 200))
     assert.equal(heard.length, before, 'a watcher that stopped hears nothing more')
   } finally {

@@ -12,12 +12,8 @@ import type { DashboardDistribution } from '@openagt/ui/cli'
  * every plugin starts off but the ones that say `on`.
  */
 const DISTRIBUTION: DashboardDistribution = [
-  // The store: every module's data in its folder on this computer, the person's own folder synced
-  // with a repository of theirs (this computer's: the folder is its person's, Settings › Your agent
-  // data), and a shared project's on its repository's agent-data branch.
+  // The store: every module's data in its folder on this computer.
   { package: '@openagt/store-filesystem' },
-  { package: '@openagt/store-git-repository', for: 'computer' },
-  { package: '@openagt/store-git-branch' },
   // projects: the list of projects on this computer, a project added and removed, the project
   // picker and Settings › Repos; in a run, the repository there and where its repos are. This
   // computer's: the list is.

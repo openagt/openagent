@@ -3,14 +3,13 @@
  * the agent queue (the `queue` skill's file, which this package never reads or writes) and to the
  * issue it tracks. No node imports, so browser-side code can name them too.
  *
- * Where the tickets are is not named here: `@openagt/store-filesystem` knows the project's data directory (in
- * the person's own folder, or the project's `agent-data` branch when shared).
+ * Where the tickets are is not named here: `@openagt/store-filesystem` knows the project's data directory,
+ * in the person's own folder.
  */
 
 /**
- * The directory of the project's data that holds the tickets — `tickets/<DATE>_<SLUG>.md`, their `.plan.md`
- * and `.lock.md` siblings, and `meta.json` — and the name of the repository-root link into it.
- * It holds only open tickets: closing one deletes it.
+ * The directory of the project's data that holds the tickets — `tickets/<DATE>_<SLUG>.md`, their `.plan.md`,
+ * `.lock.md` and `.claims.md` siblings, and `meta.json`. It holds only open tickets: closing one deletes it.
  */
 export const TICKETS_DIR = 'tickets'
 
@@ -23,7 +22,7 @@ export function noTicketSaid(file: string): string {
 export const META_FILE = 'meta.json'
 
 /** A ticket's siblings, written about it and never tickets of their own. */
-const SIBLING = /\.(plan|lock)\.md$/
+const SIBLING = /\.(plan|lock|claims)\.md$/
 
 /** A ticket filename without its `.md`. */
 export function ticketStem(file: string): string {
@@ -45,6 +44,11 @@ export function ticketLockName(file: string): string {
   return `${ticketStem(file)}.lock.md`
 }
 
+/** A ticket filename's sibling naming who claimed it: `a.md` → `a.claims.md`. */
+export function ticketClaimsName(file: string): string {
+  return `${ticketStem(file)}.claims.md`
+}
+
 /**
  * A bare ticket filename: a `.md` name with no path segments (so it cannot address another
  * directory), not starting with a dot, and not one of a ticket's own siblings. The gate every
@@ -54,7 +58,7 @@ export function isTicketFile(file: string): boolean {
   return /^[^./\\][^/\\]*\.md$/.test(file) && !SIBLING.test(file)
 }
 
-/** Whether a filename inside `tickets/` is a sibling (`.plan.md` / `.lock.md`) rather than a ticket. */
+/** Whether a filename inside `tickets/` is a sibling (`.plan.md`, `.lock.md`, `.claims.md`) rather than a ticket. */
 export function isSibling(file: string): boolean {
   return SIBLING.test(file)
 }

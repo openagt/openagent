@@ -17,7 +17,7 @@ export interface BranchAhead {
   branch: string
   /** The branch exists in the repository. Gone: nothing else is true of it. */
   exists: boolean
-  /** A branch this package made for an agent (`agent-*`, the data branch aside). */
+  /** A branch this package made for an agent (`agent-*`). */
   agent: boolean
   /** How many of its own commits it has beyond the base: the fewer of the counts from the commit the caller named and from the default branch, so neither another branch's work nor what it took in from the default branch is counted. */
   ahead: number

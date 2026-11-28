@@ -33,9 +33,6 @@ const EMPTY: SchedulerRow[] = []
 /** The command that starts the scheduler, run in the project. OpenAgent starts it as it starts, wherever scheduled-agents is on. */
 const START = 'npx @openagt/scheduled-agents@0.1 start'
 
-/** The tick's note that says the project schedules nothing: the page says it in its own words under the heading. */
-const NOTHING_SCHEDULED = 'no skill of this project schedules a command'
-
 /** How long a running scheduler may go without a look before its line says so: two ticks missed. */
 const LATE = 3 * TICK_MS
 
@@ -448,7 +445,7 @@ const LINE_PRESS = 'focus-ring relative rounded-sm font-medium hover:underline a
 
 /**
  * A project's scheduler in one line: whether it runs, and the model rows on Claude Code start on where
- * nothing else names one; then, in the warning colour, a look that is late or that failed; while it is
+ * nothing else names one; then, in the warning colour, a look that is late; while it is
  * off (a person stopped it: OpenAgent starts it as it starts), the ways to start it again: Start it, and
  * "In a terminal", which shows under the line the command that does it (`start`), and why a start
  * failed. The page says it is off here alone. Under the page's line when the page shows one project,
@@ -456,7 +453,6 @@ const LINE_PRESS = 'focus-ring relative rounded-sm font-medium hover:underline a
  */
 function StatusLine({ row, agents, onStart, className }: { row: SchedulerRow; agents: readonly AgentModels[]; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
   const status = schedulerStatus(row)
-  const note = row.lastTick?.note
   const [commands, setCommands] = useState(false)
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState<string>()
@@ -497,8 +493,6 @@ function StatusLine({ row, agents, onStart, className }: { row: SchedulerRow; ag
               <TooltipContent>The scheduler last looked {formatDateTime(row.lastTick.at)}</TooltipContent>
             </Tooltip>
           ),
-          // Why its last look decided nothing, when it says: a pull that failed. "off" is the status, and a project that schedules nothing says so below.
-          note !== undefined && note !== 'off' && note !== NOTHING_SCHEDULED && <span className="text-warning">{`Its last look: ${note}`}</span>,
         ]}
       />
       {presses && <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm max-md:mt-3">{presses.map((press, at) => <span key={at}>{press}</span>)}</div>}

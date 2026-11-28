@@ -11,19 +11,13 @@ import { skillUseOf } from './skill-use.js'
  * process that ran it, not by the agent.
  *
  * OpenAgent reads and changes the runs through the same command, so it needs no code of this
- * package: `--local` reads this machine's copy, the directory the writer writes to, with no fetch
- * (fast enough to poll), `--full` prints the whole record (the writer's `caller` key, every diary
- * line), and `delete` / `patch` are its Delete and Open-PR buttons, written through that directory
+ * package: `--full` prints the whole record (the writer's `caller` key, every diary
+ * line), and `delete` / `patch` are its Delete and Open-PR buttons, written
  * like the writer's own records. The package's own pages read through its server part
  * (`server.ts`), which reads as the command does (`reads.ts`).
  *
  * It answers as every OpenAgent command does (`runCommandLine`); a refusal here is a rule saying
  * no: there is no such run.
- *
- * Reads of a shared project go to origin's copy of its branch, fetched once, so a command sees
- * every run every machine pushed; a project kept on this machine reads its directory in the
- * personal folder. This machine's copy is read only with `--local` and written only by `delete`
- * and `patch`.
  */
 
 /** How many runs the bare command prints unless told otherwise: enough to see what happened lately, not the whole history. */
@@ -35,11 +29,10 @@ ${helpRows([
   ['(no command) [--branch <name>] [--limit N]', `the runs, newest first (the newest ${DEFAULT_LIMIT} unless --limit says otherwise), each with the person it is kept under; a session with no project that had a copy of this repo is listed too, with "noProject": true; --branch keeps the runs on one branch`],
   ['show <id>', 'one run: its card, and what the agent said, its result, how it ended, what it cost'],
   'For a dashboard that shows the runs, not for an agent:',
-  ['--local', `with either read: read this machine's copy, no fetch from origin`],
   ['--full', `with either read: the whole card (with the writer's caller key) and, for show, every diary line`],
   ['people [--days N]', 'who works here: each person who started runs (by the folder their runs are kept in) or committed to the main branch, with their runs of the last N days (30 unless said), what they cost, how many are going now and how many wait on an answer, their commits, the name git knows them by, and when they last did either'],
   ['skills [--days N]', 'which skills the agents used in the last N days (30 unless said): for each, how many times it was loaded or a run started with its command, in how many runs, and when last'],
-  ['delete <id>', 'remove a run, card and diary, as one commit'],
+  ['delete <id>', 'remove a run, card and diary'],
   ['patch <id> [--branch <name>] [--pr <number> --pr-url <url>] [--landed <commit> --from <commit>]', 'set the branch the work landed on, and its pull request'],
 ])}
 
@@ -63,30 +56,30 @@ const list: Command<[CliIo, GitRunner]> = async (args, io, git) => {
   const limit = values.limit === undefined ? DEFAULT_LIMIT : wholeAbove0('--limit', values.limit)
   // Each card with the person it is kept under, whichever way it is printed.
   const shown = ({ person, noProject, ...card }: ListedRunHere) => ({ ...(values.full ? card : publicCard(card)), person, ...(noProject ? { noProject } : {}) })
-  return (await newestRuns(await records(io.cwd, values.local, git), limit, values.branch)).map(shown)
+  return (await newestRuns(await records(io.cwd, git), limit, values.branch)).map(shown)
 }
 
-/** The two flags either read takes: where it reads, and how much it prints. */
-const READ_FLAGS = { local: { type: 'boolean' }, full: { type: 'boolean' } } as const
+/** The flag either read takes: how much it prints. */
+const READ_FLAGS = { full: { type: 'boolean' } } as const
 
-/** The flags of the reads of the last days, `people` and `skills`: how many days, and where they read. */
-const DAYS_FLAGS = { days: { type: 'string' }, local: { type: 'boolean' } } as const
+/** The flags of the reads of the last days, `people` and `skills`: how many days. */
+const DAYS_FLAGS = { days: { type: 'string' } } as const
 
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async skills(args, io, git) {
     const { values } = parseCommandArgs(args, DAYS_FLAGS, 0)
     const since = sinceDays(values.days)
-    const { reader, dir } = await records(io.cwd, values.local, git)
+    const { reader, dir } = await records(io.cwd, git)
     return skillUseOf(reader, dir, since)
   },
   async people(args, io, git) {
     const { values } = parseCommandArgs(args, DAYS_FLAGS, 0)
-    return peopleAt(io.cwd, sinceDays(values.days), values.local, git)
+    return peopleAt(io.cwd, sinceDays(values.days), git)
   },
   async show(args, io, git) {
     const { values, positionals } = parseCommandArgs(args, READ_FLAGS, 1)
     const id = runIdArg(positionals[0]!)
-    const at = await records(io.cwd, values.local, git)
+    const at = await records(io.cwd, git)
     const found = await runAt(at, id)
     const card = found && (await readCard(at.reader, found.at, found.run))
     if (!found || !card) throw noRun(id)
@@ -99,11 +92,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const id = runIdArg(positionals[0]!)
     const root = await inRepo(() => runsRootOf(io.cwd, git))
-    // The run is looked for inside the write cycle, after it synced the checkout: a run another
-    // machine recorded is deletable here, and one that is nowhere commits nothing.
     const written = await deleteRun(root, id, { git })
-    if (!written.ok && !written.committed) throw new Refused({ ok: false, reason: 'write-failed', id, detail: written.error }, written.error)
-    if (written.ok && !written.changed) throw noRun(id)
+    if (!written.ok) throw new Refused({ ok: false, reason: 'write-failed', id, detail: written.error }, written.error)
+    if (!written.found) throw noRun(id)
     return { ok: true, id }
   },
 
@@ -123,7 +114,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (Object.keys(patch).length === 0) throw new UsageError('patch needs --branch, --pr or --landed')
     const root = await inRepo(() => runsRootOf(io.cwd, git))
     if (await patchRun(root, id, patch, { git })) return { ok: true, id }
-    // Not patched: the cycle synced the checkout first, so a run it does not hold is no run at all.
     if (!(await runFiles(root, id, { git }))) throw noRun(id)
     throw new Refused({ ok: false, reason: 'write-failed', id }, 'the patch did not land')
   },

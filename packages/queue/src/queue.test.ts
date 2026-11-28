@@ -106,7 +106,7 @@ test('readQueue reads the queue in the project\'s data, from the project and fro
   try {
     assert.equal(await readQueue(root), undefined)
     // The pure parser and the read agree on the seam every writer uses.
-    await withProjectData(root, 'by hand', async dir => {
+    await withProjectData(root, async dir => {
       await mkdir(dir, { recursive: true })
       await writeFile(join(dir, QUEUE_FILE), '## Priority 3\n\n- [ ] by hand\n')
     })

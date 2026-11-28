@@ -6,7 +6,7 @@
 //
 // and it does what `agent-runner run` does, offline: it makes the run's checkout, drives
 // agent-driver's scripted FakeDriver with the real session log and the real inbox, records the
-// run on the data branch through the `logs` skill, and reclaims the checkout by the branches
+// run through the `logs` skill, and reclaims the checkout by the branches
 // rule. So every file the dashboard reads is written by the same code a real run writes it with;
 // only the coding agent is scripted.
 //

@@ -18,7 +18,7 @@ export const ADD_TO_QUEUE: UiActionAt<'link.menu'> = {
   doneLabel: 'Queued',
   icon: ListPlus,
   run: (host, { projectId, links }) =>
-    addToQueue({ entries: async () => (await server(host).entries(projectId, { fresh: true })).map(placed => placed.entry), run: args => host.act(projectId, args) }, links),
+    addToQueue({ entries: async () => (await server(host).entries(projectId, {})).map(placed => placed.entry), run: args => host.act(projectId, args) }, links),
   // A link an open entry already points at is queued: the button says so in place of offering it again.
   done: async (host, { projectId }) => {
     const entries = (await server(host).entries(projectId, {})).map(placed => placed.entry)

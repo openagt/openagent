@@ -8,7 +8,6 @@ import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { originUrl, remoteHostOf, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
-import { pullProjectData } from '@openagt/store-filesystem'
 import { CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -88,7 +87,6 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    pull: () => pullProjectData(repo, { git, log }),
     sweep: () => sweep(repo, { host, isAlive: isPidAlive, now, git, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
     // As the account runs work as at the git host: never the person's own `gh`. With none, nothing is asked.

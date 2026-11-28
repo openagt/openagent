@@ -17,8 +17,6 @@ test("the dashboard runs the modules of the distribution handed down, and this c
   const hooks = await loadHooks({ [DISTRIBUTION_ENV]: DEMO })
   assert.deepEqual(hooks.modules.map(module => module.name), [
     'store-filesystem',
-    'store-git-repository',
-    'store-git-branch',
     'projects',
     'git-branches',
     'github',

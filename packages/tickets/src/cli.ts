@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 import { GIT_FAILED, nodeGitRunner } from '@openagt/git-branches'
 import { Refused, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
-import { commandReader, commandWrite, nodeBranchFileFs, type BranchFileFs } from '@openagt/store-filesystem'
+import { commandReader, commandWrite, nodeDataFiles, type DataFiles } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
-import { isTicketFile, META_FILE, nameInTickets, noTicketSaid, TICKETS_DIR, ticketLockName, ticketOfPlan, ticketPlanName, ticketStem } from './names.js'
+import { isTicketFile, META_FILE, nameInTickets, noTicketSaid, TICKETS_DIR, ticketClaimsName, ticketLockName, ticketOfPlan, ticketPlanName } from './names.js'
 import { readShownTicket, readTickets, readTicketsMeta } from './tickets.js'
-import { applyClaims, applyRelease, claimHistory, claimMessage, lockOn, releaseMessage } from './locks.js'
+import { applyClaim, applyRelease, lockOn } from './locks.js'
 import { holderOf } from './holder.js'
 
 /**
@@ -14,24 +14,17 @@ import { holderOf } from './holder.js'
  * (`runCommandLine`); a refusal here is a rule saying no: the ticket is someone else's, there is
  * no such ticket.
  *
- * A project kept on this machine reads and writes its directory in the personal folder, one
- * commit per write. A shared project reads origin's copy of its branch, fetched first, so a
- * command sees what every writer pushed — its own earlier writes included — and writes as a
- * remote writer: one commit each, on a throwaway checkout of origin's tip, pushed straight to the
- * branch; a rejected push is re-applied on the new tip and pushed again. The persistent checkout
- * a daemon keeps is never touched.
- *
- * Two flags are the dashboard's, never an agent's: `--local` on the reads (this machine's copy, no
- * fetch — the dashboard polls, and the writer on that machine keeps it synced), and `--force` on `release` (lift whoever's claim: a person's answer to a dead agent).
- * The package's own module changes the tickets through it, and reads them through its server part.
+ * It reads and writes the project's data on this machine. One flag is a person's, never an agent's:
+ * `--force` on `release` lifts whoever's claim, the answer to a dead agent. The package's own module
+ * changes the tickets through this command, and reads them through its server part.
  */
 
 export const USAGE = `usage: tickets <command>
 
 ${helpRows([
-  ['list [--local]', 'every open ticket, as one JSON array'],
-  ['show <file> [--local]', 'one ticket: its text, its plan, who holds it'],
-  ['meta [--local]', 'when the tickets last caught up with the issue tracker'],
+  ['list', 'every open ticket, as one JSON array'],
+  ['show <file>', 'one ticket: its text, its plan, who holds it'],
+  ['meta', 'when the tickets last caught up with the issue tracker'],
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file>', 'remove a ticket with its plan and lock (not while someone else holds it)'],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
@@ -56,19 +49,19 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
 
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async list(args, io, git) {
-    const { values } = parseCommandArgs(args, LOCAL, 0)
-    return readTickets(TICKETS_DIR, await commandReader(io.cwd, values.local, git))
+    parseCommandArgs(args, {}, 0)
+    return readTickets(TICKETS_DIR, await commandReader(io.cwd, git))
   },
 
   async meta(args, io, git) {
-    const { values } = parseCommandArgs(args, LOCAL, 0)
-    return readTicketsMeta(TICKETS_DIR, await commandReader(io.cwd, values.local, git))
+    parseCommandArgs(args, {}, 0)
+    return readTicketsMeta(TICKETS_DIR, await commandReader(io.cwd, git))
   },
 
   async show(args, io, git) {
-    const { positionals, values } = parseCommandArgs(args, LOCAL, 1)
+    const { positionals } = parseCommandArgs(args, {}, 1)
     const file = ticketArg(positionals[0]!)
-    const shown = await readShownTicket(TICKETS_DIR, file, await commandReader(io.cwd, values.local, git))
+    const shown = await readShownTicket(TICKETS_DIR, file, await commandReader(io.cwd, git))
     if (!shown) throw noTicket(file)
     return { ok: true, ...shown }
   },
@@ -80,8 +73,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!isPutFile(file))
       throw new Refused({ ok: false, reason: 'invalid-path', file }, `${file} is not a file under ${TICKETS_DIR}/ this command writes: a ticket, its .plan.md, or ${META_FILE}`)
     const content = await io.stdin()
-    await commandWrite(io.cwd, `put ${TICKETS_DIR}/${file}`, async dir => {
-      await nodeBranchFileFs().write(join(dir, TICKETS_DIR, file), content)
+    await commandWrite(io.cwd, async dir => {
+      await nodeDataFiles().write(join(dir, TICKETS_DIR, file), content)
     }, git)
     return { ok: true, file: `${TICKETS_DIR}/${file}` }
   },
@@ -91,13 +84,13 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const file = ticketArg(positionals[0]!)
     const holder = await identity(io.cwd, git)
     type CloseOutcome = { ok: true } | { ok: false; reason: 'no-ticket' } | { ok: false; reason: 'not-holder'; holder?: string }
-    const outcome = await commandWrite(io.cwd, `close ${TICKETS_DIR}/${ticketStem(file)}`, async (dir): Promise<CloseOutcome> => {
-      const fs = nodeBranchFileFs()
+    const outcome = await commandWrite(io.cwd, async (dir): Promise<CloseOutcome> => {
+      const fs = nodeDataFiles()
       if (!(await holdsTicket(dir, file, fs))) return { ok: false, reason: 'no-ticket' }
       // Someone else's claim outranks the close: closing takes their lock with the ticket.
       const lock = await lockOn(dir, file, fs)
       if (lock && lock.holder !== holder) return { ok: false, reason: 'not-holder', ...(lock.holder === undefined ? {} : { holder: lock.holder }) }
-      for (const name of [file, ticketPlanName(file), ticketLockName(file)]) await fs.remove(join(dir, TICKETS_DIR, name)).catch(() => {})
+      for (const name of [file, ticketPlanName(file), ticketLockName(file), ticketClaimsName(file)]) await fs.remove(join(dir, TICKETS_DIR, name)).catch(() => {})
       return { ok: true }
     }, git)
     if (!outcome.ok) {
@@ -111,26 +104,13 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const file = ticketArg(positionals[0]!)
     const holder = await identity(io.cwd, git)
-    type ClaimOutcome = { ok: true; earlier: string[] } | { ok: false; reason: 'no-ticket' } | { ok: false; reason: 'claimed'; holder?: string }
-    const outcome = await commandWrite(io.cwd, claimMessage([{ ticket: file, holder }]), async (dir): Promise<ClaimOutcome> => {
-      const fs = nodeBranchFileFs()
-      if (!(await holdsTicket(dir, file, fs))) return { ok: false, reason: 'no-ticket' }
-      // A claim to plan or to work: an existing plan is not in the way, only someone's lock is.
-      const locked = await applyClaims(dir, [{ ticket: file, holder }], 'drain', fs)
-      if (locked.length) {
-        // Who claimed it before, read off the lock's history at origin's tip: this claim is not
-        // committed yet, so every holder there is an earlier one, bar this holder claiming again.
-        const patch = await git(['log', '-p', '--format=', '--no-renames', '--', `${TICKETS_DIR}/${ticketLockName(file)}`], dir)
-        return { ok: true, earlier: claimHistory(patch).filter(h => h !== holder) }
-      }
-      // The holder as the lock names it; a lock that names nobody readable is still a claim.
-      const existing = (await lockOn(dir, file, fs))?.holder
-      return { ok: false, reason: 'claimed', ...(existing === undefined ? {} : { holder: existing }) }
+    // A claim to plan or to work: an existing plan is not in the way, only someone's lock is.
+    const outcome = await commandWrite(io.cwd, async dir => {
+      const fs = nodeDataFiles()
+      return (await holdsTicket(dir, file, fs)) ? applyClaim(dir, file, holder, fs) : undefined
     }, git)
-    if (!outcome.ok) {
-      if (outcome.reason === 'no-ticket') throw noTicket(file)
-      throw new Refused({ ...outcome, file }, `${TICKETS_DIR}/${file} is claimed by ${outcome.holder ?? 'someone else'}: pick another ticket`)
-    }
+    if (!outcome) throw noTicket(file)
+    if (!outcome.ok) throw new Refused({ ok: false, reason: 'claimed', ...(outcome.holder === undefined ? {} : { holder: outcome.holder }), file }, `${TICKETS_DIR}/${file} is claimed by ${outcome.holder ?? 'someone else'}: pick another ticket`)
     return { ok: true, file: `${TICKETS_DIR}/${file}`, holder, earlier: outcome.earlier }
   },
 
@@ -140,8 +120,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // `--force` lifts whoever's claim, so it needs no identity of its own: a person's act, from
     // the dashboard, on a claim nobody answers to any more.
     const holder = values.force ? undefined : await identity(io.cwd, git)
-    const { outcome, other } = await commandWrite(io.cwd, releaseMessage(file), async dir => {
-      const fs = nodeBranchFileFs()
+    const { outcome, other } = await commandWrite(io.cwd, async dir => {
+      const fs = nodeDataFiles()
       const outcome = await applyRelease(dir, file, holder, fs)
       // Whose claim stood in the way, for the refusal to name.
       return { outcome, other: outcome === 'not-holder' ? (await lockOn(dir, file, fs))?.holder : undefined }
@@ -152,11 +132,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   },
 }
 
-/** The one flag every read takes. */
-const LOCAL = { local: { type: 'boolean' } } as const
-
-/** Whether a checkout of the project's data holds the ticket: whether its file reads. */
-function holdsTicket(dir: string, file: string, fs: BranchFileFs): Promise<boolean> {
+/** Whether the project's data holds the ticket: whether its file reads. */
+function holdsTicket(dir: string, file: string, fs: DataFiles): Promise<boolean> {
   return fs.read(join(dir, TICKETS_DIR, file)).then(() => true, () => false)
 }
 

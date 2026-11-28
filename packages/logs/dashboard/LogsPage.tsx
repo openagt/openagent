@@ -32,7 +32,7 @@ export interface LiveRuns {
 
 /**
  * The recorded runs with how the dashboard says they stand right now: a run's record stops at
- * what its computer shared last, and the dashboard asks the computers themselves. So a run the
+ * what was written last, and the dashboard reads the run itself. So a run the
  * dashboard lists is shown as it lists it, and one it lists that has no record here yet is shown
  * too, as far back as the project's own rows go.
  */
@@ -216,7 +216,7 @@ export function LogsPage({ projects }: UiPageProps) {
       return { rows, failed }
     },
     NOTHING_READ,
-    // Each read fetches origin's copy of the records branch, and a run lands only when it ends.
+    // A run's record lands when it starts and when it ends.
     60_000,
     [key],
     // Kept for the next visit: the page opens with the last list, faded until it is read again.

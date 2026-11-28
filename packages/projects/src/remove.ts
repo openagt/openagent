@@ -1,4 +1,4 @@
-import { fileBranchRepo, projectKeyAt } from '@openagt/store-filesystem'
+import { projectDataDir } from '@openagt/store-filesystem'
 import { PROJECTS, type CleanupReport, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
 import { isFolder, projectRefAt, unlistProject } from './list.js'
 import { removeProjectFiles } from './remove-files.js'
@@ -26,16 +26,13 @@ export async function removeListed(ctx: { settings: Settings; lifecycle: Project
   await unlistProject(ctx.settings, id)
   const cleaned = await ctx.lifecycle.removed(project, { files: files && here })
   if (!files || !here) return { ok: true }
-  // The records are the repository's: while another project on the list is a checkout of the
-  // same repository, or a clone of it whose records the personal folder keeps in the same
-  // directory, they stay.
-  const repository = await fileBranchRepo(record.path)
-  const key = await projectKeyAt(repository ?? record.path)
+  // The records are the repository's: while another project on the list, a checkout or another
+  // clone of the same repository, keeps its own in the same directory, they stay.
+  const records = await projectDataDir(record.path)
   let recordsUsedBy: string | undefined
   for (const other of listed) {
     if (other.id === id) continue
-    const otherRepository = await fileBranchRepo(other.path)
-    if ((repository !== undefined && otherRepository === repository) || (await projectKeyAt(otherRepository ?? other.path)) === key) recordsUsedBy = other.path
+    if ((await projectDataDir(other.path)) === records) recordsUsedBy = other.path
   }
   return { ok: true, cleanup: await removeProjectFiles(record.path, cleaned, { recordsUsedBy }) }
 }

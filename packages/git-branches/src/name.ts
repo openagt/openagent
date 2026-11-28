@@ -1,6 +1,6 @@
 import { errorMessage, nodeGitRunner } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
-import { DATA_BRANCH, AGENT_BRANCH_PREFIX, isAgentBranch } from './branch-names.js'
+import { AGENT_BRANCH_PREFIX, isAgentBranch } from './branch-names.js'
 import { currentBranch, isWorktreeRoot } from './worktree.js'
 
 /**
@@ -58,8 +58,6 @@ export async function nameBranch(path: string, name: string, git: GitRunner = no
   for (let attempt = 1; ; attempt++) {
     const taken = await branchNames(path, git)
     taken.delete(current)
-    // The data branch is nobody's session, whether or not this repo has it yet: `name data` gets `-2`.
-    taken.add(DATA_BRANCH)
     let branch = wanted
     for (let n = 2; taken.has(branch); n++) branch = `${wanted}-${n}`
     if (branch === current) return { ok: true, branch }

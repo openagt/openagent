@@ -812,7 +812,7 @@ describe('the rows by project (#1513)', () => {
     id: 'p1',
     path: '/repos/p1',
     name: 'alpha',
-    errors: [{ id: 'store-git-branch:data-sync', title: 'Not syncing with the remote', message: 'the data branch could not be pushed: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }],
+    errors: [{ id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }],
   }
   const idle: ProjectSummary = { id: 'p2', path: '/repos/p2', name: 'beta' }
 

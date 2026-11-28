@@ -81,7 +81,7 @@ export interface StoryWorld {
    */
   waitRetired(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
   /**
-   * Wait until the run's tool has recorded the run on the data branch. A run's card says how it
+   * Wait until the run's tool has recorded the run. A run's card says how it
    * ended a moment before its record lands there, and for a run that keeps its checkout (one
    * waiting on a question) that moment is the only window in which neither copy is readable — so
    * a story that acts on such a run waits here rather than on the card alone.
@@ -170,10 +170,6 @@ export async function makeWorld(): Promise<StoryWorld> {
       const added = adding.ok ? (adding.output as { ok: boolean; error?: string }) : adding
       if (!added.ok) throw new Error(`could not add the fixture repo: ${added.error}`)
       const id = projectId(resolve(cwd))
-      // Its records go to its remote, as a team's do.
-      const sharing = await rpc(callModule)(id, '@openagt/store-git-branch', 'share', { on: true })
-      const shared = sharing.ok ? (sharing.output as { ok: boolean; error?: string }) : sharing
-      if (!shared.ok) throw new Error(`could not share the fixture repo's records: ${shared.error}`)
       for (const plugin of FIXTURE_PLUGINS) {
         const switched = await rpc(sendSwitchPlugin)(plugin, true, id)
         if (!switched.ok) throw new Error(`could not switch ${plugin} on in the fixture repo: ${switched.error}`)
@@ -215,7 +211,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     async waitRecorded(project, agentId, timeoutMs = 30_000) {
       await waitFor(
         async () => ((await findRun(project.cwd, agentId).catch(() => undefined)) ? true : undefined),
-        `run ${agentId} to be recorded on the data branch`,
+        `run ${agentId} to be recorded`,
         timeoutMs,
       )
     },

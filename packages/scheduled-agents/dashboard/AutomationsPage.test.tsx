@@ -563,11 +563,10 @@ describe('the Automations page: its rows', () => {
     expect(late.className).toMatch(/text-warning/)
   })
 
-  test('a tick that decided nothing says why in the heading; a scheduler that is off says so once with the ways to start it, and one on with no process says what that means and how it starts', async () => {
-    const { host, runCommand } = hostAnswering(projectId => ({ ok: true, output: { ...STATUS, ...(projectId === 'p1' ? { lastTick: { ...STATUS.lastTick, decisions: [], note: 'agent-data could not be pulled: origin is unreachable' } } : { on: false, lastTick: { ...STATUS.lastTick, decisions: [], note: 'off' } }) } }))
+  test('a scheduler that is off says so once with the ways to start it, and one on with no process says what that means and how it starts', async () => {
+    const { host, runCommand } = hostAnswering(projectId => ({ ok: true, output: { ...STATUS, ...(projectId === 'p1' ? { lastTick: { ...STATUS.lastTick, decisions: [], note: 'no skill of this project schedules a command' } } : { on: false, lastTick: { ...STATUS.lastTick, decisions: [], note: 'off' } }) } }))
     show(host, [GEMSTACK, OTHER])
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })
-    expect(within(gemstack).getByText(/: agent-data could not be pulled: origin is unreachable/)).toBeTruthy()
     const other = screen.getByRole('region', { name: 'other' })
     expect(within(other).getByText('Scheduler off')).toBeTruthy()
     expect(within(other).queryByText(/: off/)).toBeNull()

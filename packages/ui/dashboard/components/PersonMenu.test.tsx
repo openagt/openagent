@@ -102,12 +102,12 @@ describe('PersonMenu: what is missing', () => {
 
   test('a module says something on this computer needs setting up: a dot on the picture, and its fix in the menu, here opening its Settings entry', async () => {
     onPerson.mockResolvedValue({ name: 'Ada Lovelace' })
-    onAttention.mockResolvedValue({ items: [{ kind: 'setup', scope: 'computer', id: 'not-backed-up', words: 'Your agent data is not backed up', fix: { label: 'Back up your agent data…', settings: 'agent-data' }, module: 'store-git-repository' }], whole: true })
+    onAttention.mockResolvedValue({ items: [{ kind: 'setup', scope: 'computer', id: 'no-command', words: 'The notification command is not set', fix: { label: 'Set the notification command…', settings: 'notifications-command' }, module: 'notifications-command' }], whole: true })
     const { container } = render(<PersonMenu onSettings={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace: settings, something is missing' }))
     expect(container.ownerDocument.querySelector('[data-testid="missing-dot"]')).toBeTruthy()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Back up your agent data…' }))
-    expect(openSettings).toHaveBeenCalledWith('agent-data')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Set the notification command…' }))
+    expect(openSettings).toHaveBeenCalledWith('notifications-command')
   })
 })
 

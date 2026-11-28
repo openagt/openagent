@@ -12,8 +12,7 @@ export function AddProjectEffects() {
           <code className={code}>.branches</code>, <code className={code}>.agent-runner</code>)
         </li>
         <li>
-          keeps the agents&rsquo; records in your own folder <code className={code}>~/.openagent</code>, outside the project, unless you
-          choose to share them
+          keeps the agents&rsquo; records in your own folder <code className={code}>~/.openagent</code>, outside the project
         </li>
         <li>
           gives each agent its skills in its own copy, hidden from git: <code className={code}>branches</code>,{' '}

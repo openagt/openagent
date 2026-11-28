@@ -13,7 +13,7 @@ const NOTHING_READ: ProjectRead[] = []
 
 /**
  * Every project's open entries, from the server part's `entries` in each: the very list an agent
- * reads. This machine's copy, no fetch: cheap enough to follow the queue closely. The AI Queue card
+ * reads. Cheap enough to follow the queue closely. The AI Queue card
  * and the queue's tile read it alike, with what the files the entries name are called.
  */
 export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; state: ReadState; names: FileNames } {

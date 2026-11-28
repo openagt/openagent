@@ -1,13 +1,11 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { DATA_BRANCH, nodeGitRunner } from '@openagt/git-branches'
-import { writeSharing } from '@openagt/store-filesystem'
+import { nodeGitRunner } from '@openagt/git-branches'
 
 /**
- * A project for the tests: one commit on `main`, a bare `origin`, the `agent-data` branch born
- * on origin, a tracked `.claude/skills/work-queue`. Real git, because the records, the checkouts
- * and the reclaim rule are git.
+ * A project for the tests: one commit on `main`, a bare `origin`, a tracked
+ * `.claude/skills/work-queue`. Real git, because the checkouts and the reclaim rule are git.
  */
 
 export const git = nodeGitRunner()
@@ -30,13 +28,6 @@ export async function testRepo(): Promise<string> {
   await git(['init', '-q', '--bare', origin], base)
   await git(['remote', 'add', 'origin', origin], repo)
   await git(['push', '-q', '-u', 'origin', 'main'], repo)
-  // The data branch, parentless, as the skills make it.
-  const tree = (await git(['hash-object', '-t', 'tree', '/dev/null'], repo)).trim()
-  const commit = (await git(['commit-tree', tree, '-m', `create the ${DATA_BRANCH} branch`], repo)).trim()
-  await git(['push', '-q', 'origin', `${commit}:refs/heads/${DATA_BRANCH}`], repo)
-  await git(['fetch', '-q', 'origin'], repo)
-  // A project that shares its records with origin: the person's yes, given once per clone.
-  await writeSharing(repo, true)
   return repo
 }
 

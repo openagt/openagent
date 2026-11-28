@@ -52,8 +52,8 @@ export { readHandoff, workAt, sessionCopies, type Handoff, type HandoffCommit, t
 export { originGit, type ReachRemote } from './origin-git.js'
 export { pushRefusalLine } from './cli.js'
 // The git every module runs: one runner with a timeout per subcommand, and the few facts about a
-// repository more than one module asks; what a project's repository hides from git; the lock on a
-// branch's checkout; the account a repository's branches are sent as; where the sessions with no
+// repository more than one module asks; what a project's repository hides from git; a
+// lock every process on this computer takes; git talking with origin as an account; where the sessions with no
 // project work; a package's commands.
 export {
   GIT_FAILED,
@@ -74,8 +74,8 @@ export {
   pushBranch,
 } from './git.js'
 export { excludeFromGit, unexcludeFromGit, unexcludeOnceGone, repositoryCheckouts, type ExcludeFs } from './git-exclude.js'
-export { CHECKOUT_LOCK_WAIT_MS, checkoutLockPath, withCheckoutLock, withLockFile, type CheckoutLockDeps } from './checkout-lock.js'
-export { NoRemoteAccountError, accountGit, clearRemoteAccount, noAccountSentence, readRemoteAccount, writeRemoteAccount, type RemoteAccount } from './remote-account.js'
+export { withLockFile, type LockFileDeps } from './lock-file.js'
+export { accountGit, type RemoteAccount } from './remote-account.js'
 export { listSessionFolders, runsRootOf, sessionFolder, sessionsHomeOf } from './sessions.js'
-export { BRANCHES_DIR, DATA_BRANCH, publishedBase, publishedBranch } from './branch-names.js'
+export { BRANCHES_DIR, publishedBase, publishedBranch } from './branch-names.js'
 export { addProject, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome, type SessionProject } from './add.js'

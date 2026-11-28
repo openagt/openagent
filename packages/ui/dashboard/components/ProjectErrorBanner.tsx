@@ -4,8 +4,7 @@ import { formatAge } from '../lib/format-date.js'
 import { Facts } from './ui/panel.js'
 
 // What the person has to fix in the project (#1500), at the top of its page: what the modules on
-// in it say needs setting up, each said until its condition is gone (#1599: an agent-data branch
-// that cannot reach origin). This renders exactly what the project list carries — no state of its
+// in it say needs setting up, each said until its condition is gone. This renders exactly what the project list carries — no state of its
 // own, and nothing to dismiss: the way to make it go away is to fix the thing it names.
 
 export function ProjectErrorBanner({ errors: all }: { errors: ProjectError[] | undefined }) {

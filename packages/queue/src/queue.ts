@@ -1,4 +1,4 @@
-import { readProjectFile } from '@openagt/store-filesystem'
+import { openProjectReader } from '@openagt/store-filesystem'
 import { QUEUE_FILE } from './names.js'
 
 // The agent queue, `TODO_AGENTS.md`: every task agents will work on next, in markdown list items
@@ -127,12 +127,7 @@ export function removeQueueEntry(md: string, entry: string): string {
   return lines.join('\n')
 }
 
-/**
- * The queue as it stands: its markdown, or `undefined` when the project has no queue. From
- * anywhere in the repository. `fresh` fetches first, for a long-lived process about to act on
- * the queue, whose local view may trail what other writers pushed.
- */
-export async function readQueue(cwd: string, opts: { fresh?: boolean } = {}): Promise<string | undefined> {
-  return readProjectFile(cwd, QUEUE_FILE, opts)
+/** The queue as it stands: its markdown, or `undefined` when the project has no queue. From anywhere in the repository. */
+export async function readQueue(cwd: string): Promise<string | undefined> {
+  return (await openProjectReader(cwd)).read(QUEUE_FILE)
 }
-

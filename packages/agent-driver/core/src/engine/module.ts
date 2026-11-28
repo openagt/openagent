@@ -23,7 +23,7 @@ import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
  * agent-driver, the module (#2394), as far as the run engine of this package is it: this computer
  * as the host runs are started on (`host.ts`); and a run's steps, which work on the leg of the run
  * this process runs (`leg.ts`): this process working in the run's environment once the run's
- * accounts are set, and the run's marker pushed; the agent's turns, opening the run's live record
+ * accounts are set, and the run's marker written; the agent's turns, opening the run's live record
  * first; the record saved from what the session kept, with where the work ended up, as the run's
  * facts say; and the record said again without the branch the reclaim deleted. And what the coding
  * agents need of the person (`attention.ts`), with the installs a press started ended as the app
@@ -73,7 +73,7 @@ async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<Pro
  * `RunOrder.ACCOUNTS` put there (the account the run works as at its git host) is this process's
  * until the leg ends, so everything of the run that reaches a remote, its marker and its record,
  * its checkout's fetch, goes as that account. The run's mark names the account. A person's run
- * marks itself, and its marker is pushed now, while its checkout is made and its agent starts:
+ * marks itself, and its marker is written now, while its checkout is made and its agent starts:
  * pushing takes seconds, and the person watching the run waits on the agent.
  */
 function workInEnvironment(ctx: RunContext): void {
@@ -86,7 +86,7 @@ function workInEnvironment(ctx: RunContext): void {
   leg.card = markerCard({ id: leg.id, startedAt: leg.card.startedAt, prompt: leg.prompt, driver: leg.driver.id, ...modelOf(leg.model), mark: leg.mark })
   leg.marking = writeMarker(leg.repo, leg.card, here.logs).then(
     marked => {
-      if (!marked.ok && !marked.committed) here.log(`[agent-runner] the run's record could not be written: ${marked.error}`)
+      if (!marked.ok) here.log(`[agent-runner] the run's record could not be written: ${marked.error}`)
     },
     err => here.log(`[agent-runner] the run's record could not be written: ${errorMessage(err)}`),
   )
@@ -191,7 +191,7 @@ async function reopenedCard(leg: Leg, workspace: string, earlier: EarlierLeg, br
   // work is new and not landed: left on the record, every reader would go on saying it is.
   if (branchMadeAgain) delete running.caller?.['landed']
   const reopened = await recordRun(leg.repo, running, earlier.diary, here.logs)
-  if (!reopened.ok && !reopened.committed) here.log(`[agent-runner] the run's record could not be written: ${reopened.error}`)
+  if (!reopened.ok) here.log(`[agent-runner] the run's record could not be written: ${reopened.error}`)
   return running
 }
 
@@ -226,7 +226,7 @@ async function saveRecord(ctx: RunContext): Promise<void> {
   diary ??= [...(leg.earlier?.diary ?? []), { kind: 'ended', status: end.status, ...(detail !== undefined ? { detail } : {}), at: card.endedAt ?? here.clock() }]
   await leg.marking
   const recorded = await recordRun(leg.repo, card, diary, here.logs)
-  if (!recorded.ok && !recorded.committed) here.log(`[agent-runner] the run's record could not be written: ${recorded.error}`)
+  if (!recorded.ok) here.log(`[agent-runner] the run's record could not be written: ${recorded.error}`)
   leg.recorded = { card, diary }
 }
 
@@ -240,5 +240,5 @@ async function recordGone(ctx: RunContext): Promise<void> {
   const reclaimed = ctx.facts['git-branches']?.reclaimed
   if (!leg.recorded || !reclaimed?.reclaimed || !reclaimed.deleted) return
   const rewritten = await recordBranchGone(leg.repo, leg.recorded.card, leg.recorded.diary, reclaimed.deleted, leg.here.logs)
-  if (rewritten && !rewritten.ok && !rewritten.committed) leg.here.log(`[agent-runner] the run's record could not be written: ${rewritten.error}`)
+  if (rewritten && !rewritten.ok) leg.here.log(`[agent-runner] the run's record could not be written: ${rewritten.error}`)
 }

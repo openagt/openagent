@@ -26,9 +26,8 @@ test('an agent branch is the one a checkout was created on or a renamed one; nev
   assert.equal(isAgentBranch('agent-add-comments'), true)
   assert.equal(isAgentBranch('main'), false)
   assert.equal(isAgentBranch('data'), false)
-  assert.equal(isAgentBranch('agent-data'), false, 'the data branch carries the prefix but is nobody\'s')
-  assert.equal(isSafeAgentId('data'), false, 'agent-data is the data branch')
   assert.equal(isSafeAgentId('data-2'), true)
+  assert.equal(isSafeAgentId('../data'), false)
 })
 
 // Browser-side code imports this entry (`@openagt/git-branches/branch-names`): one node module

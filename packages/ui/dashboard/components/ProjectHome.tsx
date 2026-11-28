@@ -83,8 +83,7 @@ export function ProjectHome({
         <div data-testid="home-top-row" className="-mr-2.5">
           <ProjectActions projectId={projectId} />
         </div>
-        {/* Above everything, because an agent started on a project whose agent-data branch cannot
-            reach origin (#1599) works from stale tickets and a queue nobody else will see. */}
+        {/* Above everything: what a project needs fixed holds back the agents started on it. */}
         <ProjectErrorBanner errors={errors} />
       </div>
       {/* What waits for the person comes first, and the box under it, at the bottom, as an agent's

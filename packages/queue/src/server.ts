@@ -12,12 +12,10 @@ import { parseQueueSections, type PlacedEntry } from './queue.js'
 
 /**
  * The project's open queue entries, in file order, each with the priority of the section it sits
- * in. This machine's copy, with no fetch, cheap enough to poll: what the page, the AI Queue card
- * and the Overview's line show. With `fresh`, origin's copy, fetched first, as the command reads
- * it: what "Add to queue" reads before it adds a link someone may have queued on another machine.
+ * in: cheap enough to poll.
  */
-export const entries = read(async (host, input: { fresh?: boolean }): Promise<PlacedEntry[]> => {
-  const reader = await commandReader(host.root, input.fresh !== true, nodeGitRunner())
+export const entries = read(async (host, _input: object): Promise<PlacedEntry[]> => {
+  const reader = await commandReader(host.root, nodeGitRunner())
   return parseQueueSections((await reader.read(QUEUE_FILE)) ?? '')
 })
 

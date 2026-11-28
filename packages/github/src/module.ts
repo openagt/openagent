@@ -11,7 +11,7 @@ import { loginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { ADD_ACCOUNT } from './ids.js'
-import { cliAnswer, githubAccounts, hostAccounts, sendAs } from './host-accounts.js'
+import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
@@ -81,7 +81,6 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
       'account.access': {
         git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
         hosts: hostAccounts,
-        sendAs,
         mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
         // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
         runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),

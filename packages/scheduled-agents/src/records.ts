@@ -3,8 +3,8 @@ import { isTime } from './names.js'
 import { promptCommand, type Schedule } from './schedule.js'
 
 /**
- * The runs a command has, read off the run records on the project's `agent-data` branch, so
- * every machine that shares the branch counts the same ones against a command's cap and pace. A
+ * The runs a command has, read off the run records in the project's data, so
+ * every process counts the same ones against a command's cap and pace. A
  * record names only what its run was asked; which command of the schedule that is, is decided
  * here when the records are counted: the scheduled command the prompt names, else the prompt's first
  * word without its slash. A run a person started from a dashboard counts like a scheduled one.
@@ -43,8 +43,7 @@ function startFor(card: RunCard, command: string, schedule: Schedule, host: stri
 }
 
 /**
- * When one command last started, whatever became of the run; nothing when it never did. A skill's
- * command counts every machine's runs; an automation kept on this machine, this machine's. A
+ * When one command last started, whatever became of the run; nothing when it never did. A
  * scheduled run's start is when its command was asked about, before its check ran: the tick gives
  * the run that moment as its start. A record whose start is not a time is not counted.
  */
@@ -73,8 +72,7 @@ export interface LastRun {
  * Each command's last run: the latest run it has, by its start, whatever became of it. It says
  * `failed` only when that run ended `failed`: one still going, ended well, stopped by a person or
  * waiting for an answer does not, so a later run takes a failure's place. One still going says
- * `running`. Counted like the starts: every machine's runs for a skill's command, this machine's
- * for an automation kept here.
+ * `running`. Counted like the starts.
  */
 export async function lastRuns(repo: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<Record<string, LastRun>> {
   const latest = new Map<string, LastRun>()
@@ -89,7 +87,7 @@ export async function lastRuns(repo: string, schedule: Schedule, host: string, d
   return Object.fromEntries(latest)
 }
 
-/** The runs of one command still in flight: on any machine for a skill's command, on this one for an automation kept here and for a row that resumed them. */
+/** The runs of one command still in flight. */
 export async function inFlight(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<RunCard[]> {
   const cards = await listRuns(repo, {}, deps)
   return cards.filter(card => card.status === 'running' && (commandOf(card, schedule, host) === command || resumedBy(card, host)?.by === command))

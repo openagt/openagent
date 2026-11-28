@@ -134,18 +134,18 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test("a project's row says what is wrong with it, that it is not activated, or what the modules note of it", async () => {
-    const stranded: ProjectSummary = { ...ALPHA, errors: [{ id: 'store-git-branch:data-sync', title: 'Not syncing with the remote', message: 'the data branch could not be pushed: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }] }
+    const stranded: ProjectSummary = { ...ALPHA, errors: [{ id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }] }
     const idle: ProjectSummary = { id: 'beta-2', path: '/home/me/beta', name: 'beta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
-    const local: ProjectSummary = { id: 'gamma-3', path: '/home/me/gamma', name: 'gamma', notes: [{ id: 'store-filesystem:data-here', words: 'Local only, no remote' }] }
-    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', name: 'delta', notes: [{ id: 'store-filesystem:data-here', words: 'Records kept on this machine' }] }
+    const local: ProjectSummary = { id: 'gamma-3', path: '/home/me/gamma', name: 'gamma', notes: [{ id: 'projects:not-activated', words: 'Folder not on this disk' }] }
+    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', name: 'delta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
     renderPicker({ projects: [stranded, idle, local, kept] })
     await openMenu(trigger())
     const broken = screen.getByRole('option', { name: /alpha/ })
-    expect(within(broken).getByText('Not syncing with the remote').className).toContain('text-danger')
-    expect(within(broken).getByText('Not syncing with the remote').getAttribute('title')).toContain('Permission denied (publickey)')
+    expect(within(broken).getByText('The remote is unreachable').className).toContain('text-danger')
+    expect(within(broken).getByText('The remote is unreachable').getAttribute('title')).toContain('Permission denied (publickey)')
     expect(within(screen.getByRole('option', { name: /beta/ })).getByText('Not activated').className).toContain('text-muted-foreground')
-    expect(within(screen.getByRole('option', { name: /gamma/ })).getByText('Local only, no remote').className).toContain('text-muted-foreground')
-    expect(within(screen.getByRole('option', { name: /delta/ })).getByText('Records kept on this machine')).toBeTruthy()
+    expect(within(screen.getByRole('option', { name: /gamma/ })).getByText('Folder not on this disk').className).toContain('text-muted-foreground')
+    expect(within(screen.getByRole('option', { name: /delta/ })).getByText('Not activated')).toBeTruthy()
   })
 
   test("a repository's address typed into the search is offered to add, unless a project or repo has it; picked, the trust question says where it is cloned to, and on a yes it is a project", async () => {
@@ -485,9 +485,9 @@ describe('SidebarProject', () => {
 
 test("what one press brings up (a folder behind main) is said quietly, with the plain dot; what is wrong stays red", async () => {
   const behind: ProjectSummary = { id: 'b', path: '/home/me/behind', name: 'behind', errors: [{ id: 'git-branches:folder-behind', title: 'This project’s folder is 25 commits behind main.', fixed: true }] }
-  const broken: ProjectSummary = { id: 'x', path: '/home/me/broken', name: 'broken', errors: [{ id: 'store:sync', title: 'Not syncing with the remote' }] }
+  const broken: ProjectSummary = { id: 'x', path: '/home/me/broken', name: 'broken', errors: [{ id: 'store:sync', title: 'The remote is unreachable' }] }
   renderPicker({ projects: [behind, broken] })
   const quiet = await screen.findByText('This project’s folder is 25 commits behind main.')
   expect(quiet.className).toContain('text-muted-foreground')
-  expect(screen.getByText('Not syncing with the remote').className).toContain('text-danger')
+  expect(screen.getByText('The remote is unreachable').className).toContain('text-danger')
 })

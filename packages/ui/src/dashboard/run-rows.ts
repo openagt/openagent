@@ -32,8 +32,7 @@ export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullR
 }
 
 /**
- * A run another machine's daemon started is marked as from another host (#1648): the data branch
- * is shared precisely so other machines' runs show up here, and a row that looked exactly like
+ * A run another machine's daemon started is marked as from another host (#1648): a row that looked exactly like
  * one of this daemon's own sent the user reading the archive by hand to learn whose it was. A run
  * with no recorded host predates the field and passes through untouched.
  */

@@ -20,7 +20,7 @@ export const CERTIFICATE_FILE = 'cert.pem'
 /**
  * The folder the key and the certificate are kept in: `$XDG_CONFIG_HOME/openagent-address` when
  * that is set, else `~/.openagent-address`, beside the registry file. Not in the personal folder
- * `~/.openagent`, which may be pushed to a repository: the key never leaves this computer.
+ * `~/.openagent`, which a person may copy elsewhere: the key never leaves this computer.
  */
 export function secureAddressDir(env: NodeJS.ProcessEnv): string {
   if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, 'openagent-address')

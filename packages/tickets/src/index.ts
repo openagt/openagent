@@ -27,26 +27,11 @@ export {
 export {
   lockContent,
   lockHolder,
-  claimTickets,
-  releaseTicket,
-  applyClaims,
+  applyClaim,
   applyRelease,
-  claimMessage,
-  releaseMessage,
-  type TicketClaim,
-  type ClaimPhase,
+  type ClaimOutcome,
   type ReleaseOutcome,
 } from './locks.js'
 export { holderOf, type Holder } from './holder.js'
-export {
-  ticketsDir,
-  syncTickets,
-  ticketsFunnel,
-  resolveTicketDeps,
-  type TicketDeps,
-  type TicketFiles,
-  type TicketsFunnel,
-  type LinkFs,
-} from './store.js'
 export { runCli, USAGE, type CliIo } from './cli.js'
 export { CLI_BIN_DIR, SKILL_DIR, SKILL_NAME } from './bin-dir.js'

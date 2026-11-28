@@ -1,7 +1,6 @@
 import { newestFirst, parseDiary, parseRunCard, runCardFile, runDiaryFile, runIdOfFile, type AnyDiaryLine, type RunCard } from './record.js'
 
-// Walking the runs, through whichever copy of the records is read: this machine's checkout of the
-// project's data, or origin's copy read off git. A run is two files in the folder of the person it
+// Walking the runs of a project's data. A run is two files in the folder of the person it
 // is kept under, `<dir>/<person>/<id>.json` and `<id>.jsonl`; this module is the one place that
 // lays them out, for every reader of them.
 

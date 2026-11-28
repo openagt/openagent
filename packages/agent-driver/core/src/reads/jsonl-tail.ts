@@ -24,7 +24,7 @@ export class JsonlTailer<T> {
 
   /**
    * Point the tailer at the log's new home, keeping the read offset. For a log that is
-   * *relocated with its content intact* — a run's diary is copied verbatim onto the data branch
+   * *relocated with its content intact* — a run's diary is copied verbatim into the project's data
    * when the run ends and its checkout is reclaimed — the bytes already consumed are a prefix of
    * the new file, so the next {@link pull} delivers exactly the lines the move would otherwise
    * have swallowed, without replaying what was already delivered.

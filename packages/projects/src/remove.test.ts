@@ -28,7 +28,7 @@ function app(answer: Awaited<ReturnType<ProjectsLifecycle['removed']>> = { remov
 
 async function listed(settings = memorySettings()) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-remove-')))
-  assert.equal((await addFolder({ settings, lifecycle: { added: async () => {} } }, dir, false)).ok, true)
+  assert.equal((await addFolder({ settings, lifecycle: { added: async () => {} } }, dir)).ok, true)
   const [record] = await settings.get(PROJECTS)
   return { dir, settings, id: record!.id }
 }

@@ -4,11 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readCallersWith } from '@openagt/hooks'
-import { ACCOUNTS_FRESH_MS, accountsChanged, accountsWiring, githubAccounts, hostAccounts, sendAs } from './host-accounts.js'
+import { ACCOUNTS_FRESH_MS, accountsChanged, accountsWiring, githubAccounts, hostAccounts } from './host-accounts.js'
 import type { GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts as the server keeps them: a read asks GitHub once per account, so the
-// asks that come every few seconds (each push, each "Send as") take the last answer.
+// asks that come every few seconds (each push, each listing) take the last answer.
 
 test('the accounts are read again at most once a minute, and at once after a press changed them', async () => {
   const real = accountsWiring.read
@@ -32,8 +32,8 @@ test('the accounts are read again at most once a minute, and at once after a pre
   }
 })
 
-test('on a machine shared by a team, “Send as” offers a person their accounts and the shared ones, and sends as no other', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'send-as-team-'))
+test('on a machine shared by a team, a person has their accounts and the shared ones, and no other', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'host-accounts-team-'))
   const env = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
   const real = accountsWiring.read
@@ -43,7 +43,6 @@ test('on a machine shared by a team, “Send as” offers a person their account
   try {
     readCallersWith(() => ({ login: 'brillout', owner: false, teamOwner: 'suleimansh' }))
     assert.deepEqual((await hostAccounts())[0]?.logins, ['rom-bot'])
-    assert.deepEqual(await sendAs('github.com', 'owner-bot'), { ok: false, error: '@owner-bot is not your GitHub account here, and nobody shared it with the team.' })
     readCallersWith(() => ({ login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }))
     assert.deepEqual((await hostAccounts())[0]?.logins, ['owner-bot'])
   } finally {

@@ -70,8 +70,8 @@ test('cleanup: checkouts go under the reclaim rule; uncommitted work, branches w
     await run(worktreePath(repo, 'dirty'), 'name', 'fix-title')
     assert.equal(await readlink(join(repo, '.branches', 'agent-fix-title')), 'agent-dirty')
     // Another tool's checkout in the same directory.
-    await mkdir(join(repo, '.branches', 'agent-data'))
-    await writeFile(join(repo, '.branches', 'agent-data', 'card.json'), '{}\n')
+    await mkdir(join(repo, '.branches', 'tool-data'))
+    await writeFile(join(repo, '.branches', 'tool-data', 'card.json'), '{}\n')
     const work = (await branches(repo)).find(line => line.startsWith('agent-done '))
 
     // Taken off the list without its files: nothing of this tool's goes.
@@ -83,12 +83,12 @@ test('cleanup: checkouts go under the reclaim rule; uncommitted work, branches w
       removed: ['.branches/agent-done'],
       kept: [
         { path: '.branches/agent-dirty', reason: 'agent-fix-title has uncommitted work; the checkout was kept' },
-        { path: '.branches/agent-data', reason: 'not made by branches' },
+        { path: '.branches/tool-data', reason: 'not made by branches' },
       ],
     })
     assert.equal(await exists(worktreePath(repo, 'done')), false)
     assert.equal(await readFile(join(worktreePath(repo, 'dirty'), 'index.html'), 'utf8'), '<h1>Edited</h1>\n', 'uncommitted work is untouched')
-    assert.equal(await readFile(join(repo, '.branches', 'agent-data', 'card.json'), 'utf8'), '{}\n')
+    assert.equal(await readFile(join(repo, '.branches', 'tool-data', 'card.json'), 'utf8'), '{}\n')
     assert.equal(await readlink(join(repo, '.branches', 'agent-fix-title')), 'agent-dirty', 'the kept checkout keeps its link')
     assert.ok((await branches(repo)).includes(work!), 'the branch with work on it stays, at the same commit')
     const hidden = await excludeOf(repo)
@@ -101,7 +101,7 @@ test('cleanup: checkouts go under the reclaim rule; uncommitted work, branches w
     // The person commits the work and the other tool takes its checkout away.
     await git(['add', '-A'], worktreePath(repo, 'dirty'))
     await git(['commit', '-q', '-m', 'edited'], worktreePath(repo, 'dirty'))
-    await rm(join(repo, '.branches', 'agent-data'), { recursive: true })
+    await rm(join(repo, '.branches', 'tool-data'), { recursive: true })
     const kept = (await branches(repo)).filter(line => line.startsWith('agent-'))
     assert.equal(kept.length, 2)
 

@@ -25,13 +25,13 @@ function count(name: string, value: unknown): number {
   return value
 }
 
-/** The project's newest `limit` runs, newest first: what `logs --limit` prints, from origin's copy of the records, fetched. */
+/** The project's newest `limit` runs, newest first: what `logs --limit` prints. */
 export const runs = read(async (host: RpcHost, input: { limit: number }): Promise<ShownRun[]> => {
-  const cards = await newestRuns(await records(host.root, false, nodeGitRunner()), count('limit', input.limit))
+  const cards = await newestRuns(await records(host.root, nodeGitRunner()), count('limit', input.limit))
   return cards.map(({ person, noProject, ...card }) => ({ ...publicCard(card), person, ...(noProject ? { noProject, copies: copiesOf(card) } : {}) }))
 })
 
-/** Who works in the project, with what they did in the last `days` days: what `logs people --local` prints, from this machine's copy. */
+/** Who works in the project, with what they did in the last `days` days: what `logs people` prints. */
 export const people = read(
-  async (host: RpcHost, input: { days: number }): Promise<PersonActivity[]> => peopleAt(host.root, Date.now() - count('days', input.days) * DAY, true, nodeGitRunner()),
+  async (host: RpcHost, input: { days: number }): Promise<PersonActivity[]> => peopleAt(host.root, Date.now() - count('days', input.days) * DAY, nodeGitRunner()),
 )

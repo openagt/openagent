@@ -67,7 +67,6 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     schedule: { commands, unreadable: [] },
     host: 'this-box',
     now: () => NOW,
-    pull: async () => ({ ok: true }),
     sweep: async () => {},
     // Every scheduled command's skill is where a run's checkout starts, unless a test says otherwise.
     atStart: async () => ({ ref: 'origin/main', reached: true, there: true }),
@@ -355,7 +354,7 @@ test('a command with a word after its folder name: the whole name is what the sw
   assert.deepEqual(second.decisions.map(dec => dec.outcome.replace(/ 2026.*$/, '')), ['started', 'not due (last start 1d ago, every 7d)'])
 })
 
-test('off: the pull and the sweep still run, nothing is decided', async () => {
+test('off: the sweep still runs, nothing is decided', async () => {
   let swept = false
   const { deps: d, seen } = deps({ stateOver: { on: false }, sweep: async () => { swept = true } })
   const record = await tick(d)
@@ -389,13 +388,6 @@ test('every command starts switched off: it is not started, and says so, until a
   // A state edited by hand: anything but a time is off.
   const edited = deps({ commands, stateOver: { switches: { 'work-queue': 'yes' as never } } })
   assert.equal((await tick(edited.deps)).decisions[0]!.outcome, 'switched off on this machine')
-})
-
-test('a pull that fails ends the tick with the reason: a stale branch must not start anything', async () => {
-  const { deps: d, seen } = deps({ pull: async () => ({ ok: false, error: 'origin is unreachable' }) })
-  const record = await tick(d)
-  assert.equal(record.note, 'agent-data could not be pulled: origin is unreachable')
-  assert.deepEqual(seen.spawned, [])
 })
 
 test('no skill schedules a command: no decisions, and the note says so', async () => {
@@ -537,10 +529,10 @@ test("this machine's number of agents at once stands in for the skill's, against
   assert.match(record.decisions[0]!.outcome, /^cap reached \(1 in flight/)
 })
 
-test('a marker whose push failed twice is withdrawn and nothing is spawned', async () => {
-  const { deps: d, seen } = deps({ writeMarker: async () => ({ ok: false, committed: true, error: 'the agent-data branch could not be pushed: rejected' }) })
+test('a marker that could not be written is withdrawn and nothing is spawned', async () => {
+  const { deps: d, seen } = deps({ writeMarker: async () => ({ ok: false, error: 'no space left on device' }) })
   const record = await tick(d)
-  assert.deepEqual(record.decisions, [{ command: 'work-queue', outcome: 'another machine got there first: the agent-data branch could not be pushed: rejected' }])
+  assert.deepEqual(record.decisions, [{ command: 'work-queue', outcome: 'not started: its record could not be written: no space left on device' }])
   assert.deepEqual(seen.withdrawn, ['2026-09-16T14-01-00-000Z'])
   assert.deepEqual(seen.spawned, [])
 })
@@ -559,15 +551,12 @@ test("a skill's unreadable schedule is named in the state and the readable comma
   assert.equal(alone.note, undefined)
   assert.deepEqual(alone.decisions, [{ command: 'triage', outcome: 'unreadable schedule: the front matter is not YAML' }])
 
-  // With the scheduler off, or the branch not pulled, it is named all the same: nothing else says why the commands are missing.
+  // With the scheduler off, it is named all the same: nothing else says why the commands are missing.
   const off = deps({ stateOver: { on: false } })
   off.deps.schedule = only.deps.schedule
   const idle = await tick(off.deps)
   assert.equal(idle.note, 'off')
   assert.deepEqual(idle.decisions, alone.decisions)
-  const stale = deps({ pull: async () => ({ ok: false, error: 'origin is unreachable' }) })
-  stale.deps.schedule = only.deps.schedule
-  assert.deepEqual((await tick(stale.deps)).decisions, alone.decisions)
 })
 
 test("a row on Codex, by this machine's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and Claude's quota is never read", async () => {
@@ -670,17 +659,13 @@ test('the quota is read once per tick, however many commands start', async () =>
   assert.equal(reads, 1)
 })
 
-test('the schedule is listed as the skills say it, switched on or off, with the scheduler off and when the pull failed; nothing is swept then', async () => {
+test('the schedule is listed as the skills say it, switched on or off, with the scheduler off too', async () => {
   const commands = [command('work-queue'), command('update-tickets', { when: 'gh issue list' })]
   const said = [{ command: 'work-queue', when: 'npx queue', ...ON_CLAUDE }, { command: 'update-tickets', when: 'gh issue list', ...ON_CLAUDE }]
   const off = deps({ commands, stateOver: { switches: {} } })
   assert.deepEqual((await tick(off.deps)).schedule, said)
   const stopped = await tick({ ...off.deps, state: { ...off.deps.state, on: false } })
   assert.deepEqual([stopped.note, stopped.schedule], ['off', said])
-  const order: string[] = []
-  const stale = deps({ commands, pull: async () => ({ ok: false, error: 'offline' }), sweep: async () => void order.push('sweep') })
-  const unpulled = await tick(stale.deps)
-  assert.deepEqual([unpulled.note, unpulled.schedule, order], ['agent-data could not be pulled: offline', said, []])
   // A command the tick starts is listed as before: its runs are the records' to say.
   const started = await tick(deps({ commands }).deps)
   assert.deepEqual(started.schedule, said)
@@ -715,7 +700,7 @@ test('a run asked for by hand starts whatever the switch, the pace and the quota
   assert.deepEqual(switched.seen.since, ['2026-09-16T13:59:30Z'])
 })
 
-test('a run asked for by hand is held by what holds a tick apart from the switch, the pace and the quota: the cap, where a checkout starts, the coding agent, the pull, the skill folder; nothing is swept', async () => {
+test('a run asked for by hand is held by what holds a tick apart from the switch, the pace and the quota: the cap, where a checkout starts, the coding agent, the skill folder; nothing is swept', async () => {
   const queue = command('work-queue')
   const off = { stateOver: { switches: {} } }
   const full = deps({ ...off, inFlightCards: [running('r1', 'work-queue')] })
@@ -725,15 +710,12 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   const loggedOut = deps({ ...off, ready: async () => ({ problems: ['Claude Code is not logged in.'], warnings: [] }) })
   assert.deepEqual(await startNow(loggedOut.deps, queue), { ok: false, outcome: 'not ready: Claude Code is not logged in.' })
   const swept: string[] = []
-  const offline = deps({ ...off, pull: async () => ({ ok: false, error: 'offline' }), sweep: async () => void swept.push('sweep') })
-  assert.deepEqual(await startNow(offline.deps, queue), { ok: false, outcome: 'agent-data could not be pulled: offline' })
-  assert.deepEqual(offline.seen.checks, [])
   const elsewhere = command('codex-only', { dir: CODEX })
   assert.deepEqual(await startNow(deps({ stateOver: { switches: {}, runsOn: { 'codex-only': 'claude-code' } } }).deps, elsewhere), { ok: false, outcome: 'not a command of Claude Code: its skill is only under .agents/skills, not .claude/skills' })
   const fine = deps({ ...off, sweep: async () => void swept.push('sweep') })
   assert.equal((await startNow(fine.deps, queue)).ok, true)
   assert.deepEqual(swept, [])
-  // Not ready within its time, counted from before the pull: given up before anything is written, so no record says running for a run that never was.
+  // Not ready within its time, counted from when it was asked: given up before anything is written, so no record says running for a run that never was.
   let at = 0
   const slow = deps({ ...off, check: async () => ((at += 20_001), { ok: true, stdout: '["one entry"]', stderr: '' }) })
   assert.deepEqual(await startNow(slow.deps, queue, () => at), { ok: false, outcome: 'took longer than 20 seconds to get ready, so nothing was started: ask again' })
@@ -951,10 +933,10 @@ test('a row with each resumes first, then starts: its cap counts the runs it res
   assert.deepEqual((await tick(onCodex.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: not a command of Codex: its skill is only under .claude/skills, not .agents/skills'])
 })
 
-test('a row with each starts one run for a thing across every machine: a marker for it that landed first keeps it, and this machine\'s is withdrawn', async () => {
+test('a row with each starts one run for a thing: a marker for it that landed first keeps it, and the later one is withdrawn', async () => {
   const theirs: RunCard = { id: '2026-09-16T14-00-59-000Z', startedAt: NOW.toISOString(), status: 'running', intent: '/reply', caller: { runner: { host: 'other-box', for: 'https://x/issues/5' } } }
   const lost = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], ...asking(['https://x/issues/5', 'a'], ['https://x/issues/6', 'b']) })
-  assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: another machine got there first: run 2026-09-16T14-00-59-000Z is for https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
+  assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: another start got there first: run 2026-09-16T14-00-59-000Z is for https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
   assert.deepEqual(lost.seen.withdrawn, ['2026-09-16T14-01-00-000Z'])
   assert.deepEqual(lost.seen.spawned.map(r => r.for), ['https://x/issues/6'])
 })
@@ -969,16 +951,16 @@ test('a check is told when its command was switched on on this machine, as $SWIT
   assert.equal((await runCheck(process.cwd(), 'printf "%s" "$SWITCHED_ON"', 10_000, 'x', '2026-09-16T12:00:00Z')).stdout, '2026-09-16T12:00:00Z')
 })
 
-test('between ticks, only the rows that may be checked more often and are due again are decided, with no pull and no sweep; a scheduler off decides none', async () => {
+test('between ticks, only the rows that may be checked more often and are due again are decided, with no sweep; a scheduler off decides none', async () => {
   const often = replyRow({ checkEvery: { ms: 15_000, text: '15s' } })
   const minutely = { ...replyRow(), name: 'other' }
   const asked: string[] = []
   const { deps: d, seen } = deps({ commands: [often, minutely], ...printing(['r1', 'Why this name?']), ...records(ended('r1')) })
-  let pulled = 0
-  const looked = await glance({ ...d, pull: async () => (pulled++, { ok: true }) }, command => (asked.push(command.name), true))
+  let swept = 0
+  const looked = await glance({ ...d, sweep: async () => void swept++ }, command => (asked.push(command.name), true))
   assert.deepEqual(looked, [{ command: 'reply', outcome: 'resumed r1', run: 'r1' }])
   assert.deepEqual(asked, ['reply'], 'a row that says nothing waits for the tick')
-  assert.equal(pulled, 0, 'the tick pulls and sweeps')
+  assert.equal(swept, 0, 'the tick sweeps')
   assert.deepEqual(seen.resumed.map(r => r.id), ['r1'])
   assert.deepEqual(await glance(d, () => false), [], 'not due again yet')
   assert.deepEqual(await glance({ ...d, state: { ...d.state, on: false } }, () => true), [])

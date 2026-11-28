@@ -88,7 +88,7 @@ export function addingFor(caller: TeamCaller | undefined, path: string = picksPa
 
 /**
  * Where a teammate's own things are kept on a machine shared by a team: beside the machine's
- * person folder, which is the owner's and synced with their data, never in it. The dashboard's
+ * person folder, which is the owner's, never in it. The dashboard's
  * preferences of theirs are there too (ui's team/preferences.ts).
  */
 export function teammateFolder(login: string, env: NodeJS.ProcessEnv = process.env): string {

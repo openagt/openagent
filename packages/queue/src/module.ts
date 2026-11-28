@@ -145,7 +145,7 @@ export function alreadyQueued(entries: readonly string[], link: LinkToQueue): bo
 
 /**
  * Queue the links, in order, in one project, each as one `queue add` (`run`), after one read of the
- * open entries (`entries`, origin's copy) so that a link already queued is left as it is: "add"
+ * open entries (`entries`) so that a link already queued is left as it is: "add"
  * means the set ends up queued, and a second entry would outlive the first's check-off as open
  * work naming something done. Stops at the first failure: a read that could not be made, a
  * command that could not run, or one that answered a refusal (`{ ok: false, reason }`), whose

@@ -34,10 +34,6 @@ export const RunOrder = {
  * last, the end of the chain.
  */
 export const StoreOrder = {
-  /** store-git-branch: a shared project's data, on its branch. */
-  GIT_BRANCH: -200,
-  /** store-git-repository: the person's folder, synced with a repository of theirs. */
-  GIT_REPOSITORY: -100,
   /** store-filesystem: files on this computer. */
   FILESYSTEM: 1000,
 } as const

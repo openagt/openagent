@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
-import { nodeBranchFileFs, projectDataDir, withProjectData, type BranchFileFs, type CommitMessage, type FileBranchWrite } from '@openagt/store-filesystem'
+import { nodeDataFiles, projectDataDir, withProjectData, type DataFiles, type DataWrite } from '@openagt/store-filesystem'
 import { nodeGitRunner, sessionsHomeOf } from '@openagt/git-branches'
 import { noreplyEmail, teamCallerOf, type GitRunner, type TeamCaller } from '@openagt/hooks'
 import {
@@ -22,23 +22,18 @@ import {
 import { findEntry, readCard, runEntries, type RecordsReader } from './records.js'
 
 // Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
-// (its directory in the personal folder, or the checkout of its `agent-data` branch when the
-// project is shared). This module is a long-lived process's side: it reads that directory,
-// walking it as `records.ts` does, and writes through the caller's funnel. The `logs` command
-// reads with `records.ts` alone, through whichever copy of the records it is asked for.
+// in the personal folder. This module reads that directory, walking it as `records.ts` does, and
+// writes through the caller's funnel. The `logs` command reads with `records.ts` alone.
 //
 // A session with no project is recorded in the sessions home, and again in the data of each
 // project it has a copy of (`COPIES_DIR`), so that project's logs have it too: every write, patch
 // and delete of its record goes to each of them after the home's.
 
-/** The plain-file seams an operation on the branch's files needs. */
-export type RecordFiles = BranchFileFs
+/** The plain-file seams an operation on the records needs. */
+export type RecordFiles = DataFiles
 
-/**
- * A caller's write funnel: apply `op` to a checkout of the branch, commit, push. The default is
- * the persistent checkout's serialized cycle; a test's fake stands in.
- */
-export type RecordFunnel = (root: string, message: CommitMessage, op: (dir: string) => Promise<void>) => Promise<FileBranchWrite>
+/** A caller's write funnel: apply `op` to the project's data, one write at a time. The default is the project's data write; a test's fake stands in. */
+export type RecordFunnel = (root: string, op: (dir: string) => Promise<void>) => Promise<DataWrite>
 
 /** Injectable seams so every operation is unit-testable off disk and git; production takes the defaults. */
 export interface RecordDeps extends Partial<RecordFiles> {
@@ -52,11 +47,11 @@ export interface RecordDeps extends Partial<RecordFiles> {
 }
 
 /** The default funnel: the project's data write. */
-export const recordFunnel: RecordFunnel = (root, message, op) => withProjectData(root, message, op)
+export const recordFunnel: RecordFunnel = (root, op) => withProjectData(root, op)
 
 /** Fill in whatever a caller left out, so an operation reads the same way in tests and out. */
 export function resolveRecordDeps(deps: RecordDeps): RecordFiles & { funnel: RecordFunnel; git: GitRunner; projects?: () => Promise<readonly string[]> } {
-  const fs = nodeBranchFileFs()
+  const fs = nodeDataFiles()
   return {
     ...(deps.projects ? { projects: deps.projects } : {}),
     read: deps.read ?? fs.read,
@@ -68,9 +63,9 @@ export function resolveRecordDeps(deps: RecordDeps): RecordFiles & { funnel: Rec
   }
 }
 
-/** The runs directory inside a checkout of the branch. */
-function runsDir(checkout: string): string {
-  return join(checkout, RUNS_DIR)
+/** The runs directory inside the project's data. */
+function runsDir(data: string): string {
+  return join(data, RUNS_DIR)
 }
 
 /** The project's runs directory, from anywhere in the project's clone. */
@@ -78,21 +73,21 @@ export async function runsPath(root: string, git: GitRunner = nodeGitRunner()): 
   return runsDir(await projectDataDir(root, { git }))
 }
 
-/** The checkout's files as a reader of the records: a file that cannot be read reads as absent. */
+/** The files as a reader of the records: a file that cannot be read reads as absent. */
 function asRecords(r: RecordFiles): RecordsReader {
   return { list: dir => r.list(dir), read: path => r.read(path).catch(() => undefined) }
 }
 
-/** The card and diary paths of one run inside a checkout, searched across every person's directory; `undefined` when it is nowhere. */
-async function locate(checkout: string, id: string, r: RecordFiles): Promise<{ card: string; diary: string } | undefined> {
+/** The card and diary paths of one run inside the project's data, searched across every person's directory; `undefined` when it is nowhere. */
+async function locate(data: string, id: string, r: RecordFiles): Promise<{ card: string; diary: string } | undefined> {
   if (!isRunId(id)) return undefined
-  const dir = runsDir(checkout)
+  const dir = runsDir(data)
   const run = await findEntry(asRecords(r), dir, id)
   return run && { card: join(dir, run.person, runCardFile(id)), diary: join(dir, run.person, runDiaryFile(id)) }
 }
 
 /**
- * Every run of the project, newest first, off the persistent checkout, each with the person it is
+ * Every run of the project, newest first, each with the person it is
  * kept under: each person's directory is read, a card that does not parse is skipped. `since`
  * (epoch ms) keeps only the runs started at or after it. Never throws: a missing directory is no runs.
  */
@@ -110,7 +105,7 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
   return cards
 }
 
-/** Where one run's two files sit on the persistent checkout, or `undefined` when the run is not there. */
+/** Where one run's two files sit, or `undefined` when the run is not there. */
 export async function runFiles(root: string, id: string, deps: RecordDeps = {}): Promise<{ card: string; diary: string } | undefined> {
   const r = resolveRecordDeps(deps)
   return locate(await projectDataDir(root, { git: r.git }), id, r)
@@ -149,33 +144,32 @@ function startedForOf(card: RunCard): TeamCaller | undefined {
 }
 
 /**
- * Record a run: its card and its diary, as one commit, under the directory of the person who
+ * Record a run: its card and its diary, under the directory of the person who
  * started it, the one the repository commits as by the person's own settings (an account the run
  * works as is not that person; where those settings name nobody, whoever git commits as there) — or where the run already sits, when it does, so a run recorded again
- * (its ending, written by a later process) stays in one place. Never throws; the funnel's outcome
- * says whether the commit landed and whether it was pushed.
+ * (its ending, written by a later process) stays in one place. Never throws.
  */
-export async function writeRun(root: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<FileBranchWrite> {
+export async function writeRun(root: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
   const r = resolveRecordDeps(deps)
-  if (!isRunId(card.id)) return { ok: false, committed: false, error: `not a run id: ${card.id}` }
+  if (!isRunId(card.id)) return { ok: false, error: `not a run id: ${card.id}` }
   // On a machine shared by a team, the run is its person's, under their address at GitHub: not the machine's git user's.
   const startedFor = startedForOf(card)
   const person = personDir(startedFor ? noreplyEmail(startedFor) : (await ownEmail(root)) || (await r.git(['config', 'user.email'], root).catch(() => '')))
   kept.delete(root)
   let keptUnder = person
-  const written = await r.funnel(root, `logs: record run ${card.id}`, async checkout => {
-    const existing = await locate(checkout, card.id, r)
+  const written = await r.funnel(root, async data => {
+    const existing = await locate(data, card.id, r)
     const files = existing ?? {
-      card: join(runsDir(checkout), person, runCardFile(card.id)),
-      diary: join(runsDir(checkout), person, runDiaryFile(card.id)),
+      card: join(runsDir(data), person, runCardFile(card.id)),
+      diary: join(runsDir(data), person, runDiaryFile(card.id)),
     }
     keptUnder = basename(dirname(files.card))
     await r.write(files.card, formatRunCard(card))
     await r.write(files.diary, formatDiary(diary))
   })
   for (const copy of await copiedInto(root, card, r)) {
-    await r.funnel(copy, `logs: record session ${card.id}`, async checkout => {
-      const dir = join(checkout, COPIES_DIR, (await copyEntry(checkout, card.id, r)) ?? keptUnder)
+    await r.funnel(copy, async data => {
+      const dir = join(data, COPIES_DIR, (await copyEntry(data, card.id, r)) ?? keptUnder)
       await r.write(join(dir, runCardFile(card.id)), formatRunCard(card))
       await r.write(join(dir, runDiaryFile(card.id)), formatDiary(diary))
     })
@@ -200,21 +194,20 @@ async function copiedInto(root: string, card: RunCard, r: { projects?: () => Pro
 }
 
 /** The person a session's copy of its record is kept under in a project's data, when it is there. */
-async function copyEntry(checkout: string, id: string, r: RecordFiles): Promise<string | undefined> {
-  return (await findEntry(asRecords(r), join(checkout, COPIES_DIR), id))?.person
+async function copyEntry(data: string, id: string, r: RecordFiles): Promise<string | undefined> {
+  return (await findEntry(asRecords(r), join(data, COPIES_DIR), id))?.person
 }
 
 /**
- * Patch a late fact onto a run's card — the branch its work landed on, the pull request — as one
- * commit. True when the card now carries it, committed; a push that could not go out rides the
- * next cycle. False when there is no such run.
+ * Patch a late fact onto a run's card — the branch its work landed on, the pull request.
+ * True when the card now carries it; false when there is no such run.
  */
 export async function patchRun(root: string, id: string, patch: RunPatch, deps: RecordDeps = {}): Promise<boolean> {
   const r = resolveRecordDeps(deps)
   let patched: RunCard | undefined
-  const result = await r.funnel(root, `logs: patch run ${id}`, async checkout => {
+  const result = await r.funnel(root, async data => {
     patched = undefined
-    const files = await locate(checkout, id, r)
+    const files = await locate(data, id, r)
     const card = files ? parseRunCard(await r.read(files.card).catch(() => '')) : undefined
     if (!files || !card) return
     const { landed, copyPrs, ...facts } = patch
@@ -228,37 +221,40 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
   const card: RunCard | undefined = patched
   if (card === undefined) return false
   for (const copy of await copiedInto(root, card, r)) {
-    await r.funnel(copy, `logs: patch session ${id}`, async checkout => {
-      const person = await copyEntry(checkout, id, r)
-      if (person !== undefined) await r.write(join(checkout, COPIES_DIR, person, runCardFile(id)), formatRunCard(card))
+    await r.funnel(copy, async data => {
+      const person = await copyEntry(data, id, r)
+      if (person !== undefined) await r.write(join(data, COPIES_DIR, person, runCardFile(id)), formatRunCard(card))
     })
   }
-  return result.ok || result.committed
+  return result.ok
 }
 
 /**
- * Delete a run as one commit: its card, its diary, and any other file named after its id that
- * another package keeps beside them (`<id>.<anything>`). A run that is not there is a landed no-op.
+ * Delete a run: its card, its diary, and any other file named after its id that another package
+ * keeps beside them (`<id>.<anything>`). Answers whether it was there.
  */
-export async function deleteRun(root: string, id: string, deps: RecordDeps = {}): Promise<FileBranchWrite> {
+export async function deleteRun(root: string, id: string, deps: RecordDeps = {}): Promise<{ ok: true; found: boolean } | { ok: false; error: string }> {
   const r = resolveRecordDeps(deps)
+  let found = false
   let card: RunCard | undefined
-  const result = await r.funnel(root, `logs: delete run ${id}`, async checkout => {
-    const files = await locate(checkout, id, r)
+  const result = await r.funnel(root, async data => {
+    const files = await locate(data, id, r)
     if (!files) return
+    found = true
     card = parseRunCard(await r.read(files.card).catch(() => ''))
     await removeNamed(dirname(files.card), id, r)
   })
   kept.delete(root)
+  if (!result.ok) return result
   const deleted: RunCard | undefined = card
-  if (deleted === undefined) return result
+  if (deleted === undefined) return { ok: true, found }
   for (const copy of await copiedInto(root, deleted, r)) {
-    await r.funnel(copy, `logs: delete session ${id}`, async checkout => {
-      const person = await copyEntry(checkout, id, r)
-      if (person !== undefined) await removeNamed(join(checkout, COPIES_DIR, person), id, r)
+    await r.funnel(copy, async data => {
+      const person = await copyEntry(data, id, r)
+      if (person !== undefined) await removeNamed(join(data, COPIES_DIR, person), id, r)
     })
   }
-  return result
+  return { ok: true, found }
 }
 
 /** Every file in `dir` named after the run `id`: its card, its diary, and any other `<id>.<anything>`. */

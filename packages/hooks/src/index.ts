@@ -104,7 +104,6 @@ export {
   scopeKey,
   chainStore,
   changesOf,
-  messageOf,
   isStorePath,
   checkPath,
   isUnder,
@@ -112,16 +111,13 @@ export {
   type Changes,
   type ScopeFiles,
   type Update,
-  type Message,
-  type ReadOptions,
   type Store,
-  type StoreContext,
   type StoreBackend,
 } from './store.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, enabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
 export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, PICKED_PROFILE, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, NAME_RUNS, type AgentPick, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, type Profile, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
-export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, RepositoryAccount, RunAccount } from './account.js'
+export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, RunAccount } from './account.js'
 export { ROUTE_PATH, type AppContext, type AppLifecycle, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
-export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type OwnRow, type ModuleDefinition } from './module.js'
+export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
 export { runPipeline, type OrderedStep, type StepError, type PipelineResult } from './pipeline.js'
 export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type GivenSkill, type Hooks } from './loader.js'

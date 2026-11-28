@@ -9,14 +9,14 @@ import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { RunContext, RunFound, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
 import { settingsIn, type Settings } from './settings.js'
-import { chainStore, changesOf, checkPath, isUnder, messageOf, scopeKey, type Scope, type Store, type StoreBackend } from './store.js'
+import { chainStore, changesOf, checkPath, isUnder, scopeKey, type Scope, type Store, type StoreBackend } from './store.js'
 
 /** A store kept in memory: the end of the chain, as the filesystem store is. */
 export interface MemoryStore extends StoreBackend {
   /** The files a scope holds, by path. */
   files(scope: Scope): Record<string, string>
-  /** Every save, in order: its scope, its message, the paths it changed. */
-  readonly saves: readonly { scope: Scope; message: string; paths: string[] }[]
+  /** Every save, in order: its scope, the paths it changed. */
+  readonly saves: readonly { scope: Scope; paths: string[] }[]
 }
 
 /** Settings kept in a memory store: for a function's host, or any test that reads and saves a setting. */
@@ -27,7 +27,7 @@ export function memorySettings(): Settings {
 export function memoryStore(): MemoryStore {
   const data = new Map<string, Map<string, string>>()
   const watchers = new Set<{ key: string; path: string; onChange: (path: string) => void }>()
-  const saves: { scope: Scope; message: string; paths: string[] }[] = []
+  const saves: { scope: Scope; paths: string[] }[] = []
   const filesOf = (scope: Scope): Map<string, string> => {
     const key = scopeKey(scope)
     let files = data.get(key)
@@ -52,7 +52,7 @@ export function memoryStore(): MemoryStore {
   const store: Store = {
     read,
     list,
-    save(scope, update, message) {
+    save(scope, update) {
       const save = async (): Promise<void> => {
         const changes = await changesOf(update, { read: path => read(scope, path), list: dir => list(scope, dir) })
         const files = filesOf(scope)
@@ -61,7 +61,7 @@ export function memoryStore(): MemoryStore {
           else files.set(path, text)
         }
         const paths = Object.keys(changes)
-        saves.push({ scope, message: messageOf(message), paths })
+        saves.push({ scope, paths })
         for (const path of paths) changed(scope, path)
       }
       const done = saving.then(save, save)
@@ -204,10 +204,9 @@ export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> &
   }
 }
 
-/** OpenAgent's accounts for a test: none at any host, so nothing can be sent. */
+/** OpenAgent's accounts for a test: none at any host. */
 const NO_ACCOUNTS: GitAccounts = {
   hosts: async () => [],
-  sendAs: async host => ({ ok: false, error: `OpenAgent has no account at ${host}` }),
   mergeCommit: async () => ({ pending: false }),
   runAs: async () => undefined,
   people: async () => [],

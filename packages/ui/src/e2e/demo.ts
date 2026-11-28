@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { foldersOf } from '@openagt/store-filesystem'
 import { projectId } from '../project-id.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
@@ -53,7 +54,7 @@ export interface DemoOptions {
   log?: (line: string) => void
 }
 
-/** What the demo's project holds: two tickets on its data branch, for the Tickets page. */
+/** What the demo's project holds: two tickets, for the Tickets page. */
 const SHOP_FILES: Record<string, string> = {
   'README.md': '# shop\n\nThe demo project: a small web shop.\n',
   // Two skills of its own, committed as a project keeps them: Settings › Skills lists them, and they are commands in the box.
@@ -83,6 +84,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   const home = mkdtempSync(join(tmpdir(), 'openagent-demo-'))
   const shop = join(home, 'projects', 'shop')
   const toAdd = join(home, 'projects', 'blog')
+  const config = join(home, '.config')
   await mkdir(shop, { recursive: true })
   await mkdir(toAdd, { recursive: true })
   // The person the dashboard names is the home's git user: "Demo", not whoever runs the demo.
@@ -94,12 +96,12 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     [shop, SHOP_FILES],
     [toAdd, { 'README.md': '# blog\n\nThe project to add from the dashboard.\n' }],
   ] as const) {
-    await makeFixtureRepo(cwd, files, { user: DEMO_USER, origin: join(home, '.origins', `${basename(cwd)}.git`) })
+    await makeFixtureRepo(cwd, files, { user: DEMO_USER, origin: join(home, '.origins', `${basename(cwd)}.git`), folders: foldersOf({ XDG_CONFIG_HOME: config }) })
   }
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !handedToAgents(name)))
   // Its temporary folder in the home too, so what the dashboard leaves there goes with it.
   await mkdir(join(home, 'tmp'))
-  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: join(home, '.config'), TMPDIR: join(home, 'tmp') })
+  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') })
   // Started in the home, which is no repository, so the CLI adds no project of its own. A process
   // group of its own: a Ctrl+C at the terminal reaches only the demo, which stops the runs first.
   const cli = spawn(process.execPath, [CLI, '--port', String(options.port ?? 0)], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
@@ -195,11 +197,6 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const adding = await call<{ ok: true; output: { ok: boolean; error?: string } } | { ok: false; error: string }>(`${encodeURIComponent('@openagt/projects')}/addProject`, null, { path: shop })
     const added = adding.ok ? adding.output : adding
     if (!added.ok) throw new Error(`could not add the demo project: ${added.error}`)
-    // Its records go to its remote, as a team's do.
-    const sharing = await call<{ ok: true; output: { ok: boolean; error?: string } } | { ok: false; error: string }>(`${encodeURIComponent('@openagt/store-git-branch')}/share`, id, { on: true })
-    const shared = sharing.ok ? sharing.output : sharing
-    if (!shared.ok) throw new Error(`could not share the demo project's records: ${shared.error}`)
-
     // It has on every plugin with a page of its own, so each page can be walked.
     for (const plugin of SHOP_PLUGINS) {
       const switched = await call<{ ok: boolean; error?: string }>('sendSwitchPlugin', plugin, true, id)

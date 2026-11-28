@@ -5,7 +5,6 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from './project-id.js'
-import { readSharing, SHARE_SETTING, writeSharing } from '@openagt/store-filesystem'
 import { PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { addFolder, givenFolder } from './add.js'
@@ -56,18 +55,10 @@ test('adding a folder makes it a project, an empty folder included, and tells th
   const settings = memorySettings()
   const { said, lifecycle } = told()
   try {
-    assert.deepEqual(await addFolder({ settings, lifecycle }, dir, false), { ok: true, alreadyActivated: false })
-    // The person's answer on the agents' records is written with the add: kept on this machine.
-    assert.equal(await readSharing(dir), false)
+    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, alreadyActivated: false })
     assert.deepEqual(said, [`${projectId(dir)} ${dir}`], 'the modules on in it start their work there')
 
-    // A yes is to the remote that is there: this folder has none, so the records stay kept.
-    assert.deepEqual(await addFolder({ settings, lifecycle }, dir, true), { ok: true, alreadyActivated: true, noRemote: true })
-    assert.equal(await readSharing(dir), false)
-    // With a remote, the same answer shares them from now on.
-    execFileSync('git', ['remote', 'add', 'origin', join(dir, 'origin.git')], { cwd: dir })
-    assert.deepEqual(await addFolder({ settings, lifecycle }, dir, true), { ok: true, alreadyActivated: true })
-    assert.equal(await readSharing(dir), true)
+    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, alreadyActivated: true })
     assert.equal(said.length, 1, 'added again, it was on the list already: the modules are not told twice')
     assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), [dir])
 
@@ -78,28 +69,22 @@ test('adding a folder makes it a project, an empty folder included, and tells th
   }
 })
 
-test("the folder openagent was typed in: the repository it is in is added, once, by its top folder, its answer on the records as it is; inside a listed project it is that one; outside a repository, none", async () => {
+test("the folder openagent was typed in: the repository it is in is added, once, by its top folder; inside a listed project it is that one; outside a repository, none", async () => {
   const dir = await folder('projects-given-')
   const other = await folder('projects-given-other-')
   const outside = await folder('projects-given-outside-')
   const settings = memorySettings()
   try {
-    // A clone whose person said yes before: its folder moved, so it is not on the list any more.
     execFileSync('git', ['init', '-q'], { cwd: dir })
-    execFileSync('git', ['remote', 'add', 'origin', join(dir, 'origin.git')], { cwd: dir })
-    await writeSharing(dir, true)
     await mkdir(join(dir, 'src'))
     const given = await givenFolder(settings, join(dir, 'src'))
     assert.equal(given?.added, true)
     assert.equal(given?.project.dir, dir)
     assert.equal(given?.project.id, projectId(dir))
-    assert.equal(await readSharing(dir), true, 'the yes stays: starting there is no answer')
     assert.deepEqual(await givenFolder(settings, join(dir, 'src')), { project: given!.project, added: false })
 
-    // A repository never asked stays unasked: it reads as kept, and nothing is written for it.
     execFileSync('git', ['init', '-q'], { cwd: other })
     assert.equal((await givenFolder(settings, other))?.added, true)
-    assert.throws(() => execFileSync('git', ['config', '--local', '--get', SHARE_SETTING], { cwd: other, stdio: 'pipe' }))
 
     assert.equal(await givenFolder(settings, outside), undefined)
     assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), [dir, other])
