@@ -730,7 +730,6 @@ export function App() {
           startIntent={agentStart.intent}
           startId={agentStart.id}
           startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
-          working={working}
           onDashboard={showDashboard}
           onSettings={showSettings}
           pages={sidebarPages}

@@ -147,9 +147,18 @@ async function typedOnPicker(page: Page, name: string, search: string, unchanged
   await page.keyboard.press('Escape')
 }
 
-test("a letter typed on the rail's Add a project starts its search and adds nothing", needsChrome, async () => {
-  await flow('typed-rail-add', async page => {
-    await typedOnPicker(page, 'Add a project', 'Search projects', button => button.getAttribute('aria-label'))
+test("the rail's Add a project opens its dialog with the keyboard in its search; Escape closes it and gives the keyboard back", needsChrome, async () => {
+  await flow('rail-add-keyboard', async page => {
+    const add = page.getByRole('button', { name: 'Add a project' })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByRole('dialog', { name: 'Add a project' }).getByRole('combobox', { name: 'Search repos' })
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search repos'`)
+    await page.keyboard.type('bl')
+    assert.equal(await search.inputValue(), 'bl', 'the search holds what was typed')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog', { name: 'Add a project' }).waitFor({ state: 'detached' })
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Add a project'`)
   })
 })
 

@@ -25,6 +25,8 @@ export const pickDirectory = (host: Pick<ModuleHost, 'callComputer'>) => untilAn
 
 /** Add the folder at `path` as a project. */
 export const addProject = (host: Pick<ModuleHost, 'callComputer'>, path: string) => server(host).addProject({ path })
+/** Start a project from a name: an empty repository in `~/projects/<name>`. */
+export const newProject = (host: Pick<ModuleHost, 'callComputer'>, name: string) => server(host).newProject({ name })
 
 /** Where what was typed would be cloned to, or why it is no address. */
 export const cloneTargetFor = (host: Pick<ModuleHost, 'callComputer'>, address: string) => server(host).cloneTargetFor({ address })

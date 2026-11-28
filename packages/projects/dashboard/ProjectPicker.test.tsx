@@ -10,6 +10,7 @@ const addProject = vi.hoisted(() => vi.fn())
 const cloneTargetFor = vi.hoisted(() => vi.fn())
 const addFromAddress = vi.hoisted(() => vi.fn())
 const pickDirectory = vi.hoisted(() => vi.fn())
+const newProject = vi.hoisted(() => vi.fn())
 vi.mock('./calls.js', () => ({
   readRepos: () => readRepos(),
   addFolderToSearch: () => addFolderToSearch(),
@@ -17,6 +18,7 @@ vi.mock('./calls.js', () => ({
   pickDirectory: () => pickDirectory(),
   cloneTargetFor: (_host: unknown, address: string) => cloneTargetFor(address),
   addFromAddress: (_host: unknown, address: string) => addFromAddress(address),
+  newProject: (host: unknown, name: string) => newProject(host, name),
 }))
 
 const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, agentPicksDetail, repoDetail, shownAddress } = await import('./ProjectPicker.js')
@@ -374,11 +376,14 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     await screen.findByRole('option', { name: /client/ })
   })
 
-  test('"Add a project…" shuts the menu and opens the panel that adds one, at the folder dialog', async () => {
+  test('"Add a project…" shuts the menu and opens the rail\'s dialog; a folder chosen there is asked the trust question', async () => {
     pickDirectory.mockResolvedValue({ ok: true, path: '/home/me/new' })
     renderPicker()
     fireEvent.click(screen.getByRole('button', { name: 'Add a project…' }))
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a project' }))
+    fireEvent.click(dialog.getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose a folder…' }))
     await waitFor(() => expect(pickDirectory).toHaveBeenCalled())
     expect(await screen.findByText('Do you trust this repository?')).toBeTruthy()
   })
@@ -427,26 +432,54 @@ describe('SidebarProject', () => {
       </ShellProjectsContext.Provider>
     )
     const view = renderWithHost(ui(projects), fakeHost('@openagt/projects'), modulesWith(GITHUB([{ label: 'suleimansh/agent', address: 'github.com/suleimansh/agent', private: true }])))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a project' }))
     return { onAdded, rerender: (listed: ProjectSummary[]) => view.rerender(ui(listed)) }
   }
+  const dialog = () => within(screen.getByRole('dialog', { name: 'Add a project' }))
 
-  test("the rail's + lists the repos that could be a project, on this computer and on GitHub, and no project", async () => {
+  test("the rail's + opens a dialog: where a project starts from, and a search over the repos that could be one", async () => {
     renderAdd()
-    await openMenu(screen.getByRole('combobox', { name: 'Add a project' }))
-    await screen.findByRole('option', { name: /suleimansh\/agent/ })
-    expect(options()).toEqual(['vikegithub.com/vikejs/vike', 'notes/home/me/notes', 'suleimansh/agentPrivate·Not on this computer'])
-    expect(screen.queryByRole('option', { name: /alpha/ })).toBeNull()
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this machineA repo that\u2019s already here', 'New projectAn empty repo from a name'])
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'v' } })
+    await dialog().findByRole('option', { name: /vike/ })
+    expect(dialog().queryByRole('option', { name: /alpha/ })).toBeNull()
+  })
+
+  test('GitHub repository lists the repos the accounts reach; Folder on this machine the ones here; Escape steps back, then closes', async () => {
+    renderAdd()
+    fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))
+    await dialog().findByRole('option', { name: /suleimansh\/agent/ })
+    expect(dialog().queryByRole('option', { name: /vike/ })).toBeNull()
+    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    await dialog().findByRole('option', { name: /vike/ })
+    expect(dialog().queryByRole('option', { name: /suleimansh\/agent/ })).toBeNull()
+    expect(dialog().getByRole('button', { name: 'Choose a folder…' })).toBeTruthy()
+    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
+    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Add a project' })).toBeNull()
   })
 
   test('a repo picked there is asked the trust question, and once it is a project, it is the one shown', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     const { onAdded, rerender } = renderAdd()
-    await openMenu(screen.getByRole('combobox', { name: 'Add a project' }))
-    fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'I trust it, add it' }))
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
     rerender([ALPHA, { id: 'vike-9', path: VIKE.path, name: 'vike' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('vike-9'))
+  })
+
+  test('New project makes one from a name, and shows it', async () => {
+    newProject.mockResolvedValue({ ok: true, alreadyActivated: false, path: '/home/me/projects/my-app' })
+    const { onAdded, rerender } = renderAdd()
+    fireEvent.click(dialog().getByRole('option', { name: /^New project/ }))
+    fireEvent.change(dialog().getByLabelText(/Its name/), { target: { value: 'my-app' } })
+    fireEvent.click(dialog().getByRole('button', { name: 'Make the project' }))
+    await waitFor(() => expect(newProject).toHaveBeenCalledWith(expect.anything(), 'my-app'))
+    rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', name: 'my-app' }])
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('my-app-3'))
   })
 })
 

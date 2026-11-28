@@ -1,7 +1,7 @@
 import { PERMISSIONS_PAGE } from '../lib/use-route.js'
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound, ChevronDown, Puzzle, Settings2 } from 'lucide-react'
+import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound, ChevronDown, Settings } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, personName } from './PersonMark.js'
@@ -10,7 +10,7 @@ import type { ComponentType } from 'react'
 import type { AgentMeta, AgentStatus, RecentAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { waitingKey } from '../../src/client.js'
 import type { ModuleHostPerson } from '../module/index.js'
-import { buttonVariants } from './ui/button.js'
+import { Button, buttonVariants } from './ui/button.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS } from '../../src/project-address.js'
@@ -28,11 +28,10 @@ import { agentOf, modelName, useAgents, useNamesRuns } from '../lib/agents.js'
 import { PackageLogo } from './Logins.js'
 import { PR_MARKS, type PrState } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
-import { PLUGINS_ENTRY } from './PluginsSettings.js'
 import { PROJECT_SETTINGS } from '../module/index.js'
 import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
@@ -101,7 +100,6 @@ export function AgentHistory({
   startIntent = '',
   startId = null,
   startProjectName,
-  working = false,
   onDashboard = () => {},
   onSettings = () => {},
   pages = [],
@@ -134,8 +132,6 @@ export function AgentHistory({
   /** The address names no project, session or page: nothing in the list is the page shown. */
   notFound?: boolean
   onSelect: (agentId: string | null) => void
-  /** The mark at the top of the rail moves while any agent is working. */
-  working?: boolean
   /** Go to the Overview (no project): the brand mark and the Overview item both call it. Defaults
    *  to a no-op so a focused unit test can mount the rail without wiring the shell's chrome. */
   onDashboard?: () => void
@@ -383,7 +379,6 @@ export function AgentHistory({
           scope={scope}
           pending={scopePending}
           waiting={waitingAll}
-          working={working}
           workingIn={workingIn}
           homeHref={everyHref}
           onHome={leave(onEvery)}
@@ -397,13 +392,16 @@ export function AgentHistory({
           {scopePending ? (
             <Skeleton className="ml-2 h-4 w-24" />
           ) : scope !== null ? (
-            <ColumnProjectMenu projectId={scope} name={label(scope, projects.find(p => p.id === scope)?.name ?? scope)} onSettings={leave(onSettings)} />
+            <ColumnProjectMenu projectId={scope} name={label(scope, projects.find(p => p.id === scope)?.name ?? scope)} />
           ) : (
             <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold">All projects</span>
           )}
           {/* The jump's press, for a screen with no keyboard, beside the sidebar's own. */}
+          {/* The one Settings press (Rom, 11-27: "having only 1 settings btn is important"), with the
+              search, at the top: on a project's pages it opens on that project's own settings. */}
           <span className="ml-auto flex shrink-0 items-center gap-1">
             <JumpButton />
+            <SettingsButton onClick={leave(() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined))} />
             <HideSidebarButton />
           </span>
         </SidebarHeader>
@@ -525,27 +523,6 @@ export function AgentHistory({
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
                       </SidebarGroupContent>
                     </SidebarGroup>
-                    {/* The project's own settings, as a Discord server's are its own: under its sessions. */}
-                    {scope !== null && (
-                      <SidebarGroup data-rail-part="project" className="pt-3!">
-                        <RailLabel part="project" stuck={railScroll.stuck.has('project')}>
-                          Project
-                        </RailLabel>
-                        <SidebarGroupContent>
-                          <SidebarMenu className="gap-0.5">
-                            <SidebarMenuItem>
-                              <NavRow icon={Settings2} label="Project settings" active={false} href={`?settings=${PROJECT_SETTINGS}`} onClick={leave(() => onSettings(PROJECT_SETTINGS))} />
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <NavRow icon={Puzzle} label="Skills" active={false} href="?settings=skills" onClick={leave(() => onSettings('skills'))} />
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <NavRow icon={Blocks} label="Plugins" active={false} href={`?settings=${PLUGINS_ENTRY}`} onClick={leave(() => onSettings(PLUGINS_ENTRY))} />
-                            </SidebarMenuItem>
-                          </SidebarMenu>
-                        </SidebarGroupContent>
-                      </SidebarGroup>
-                    )}
                   </>
                 )}
               </Slot>
@@ -1169,11 +1146,25 @@ function RowMark({ said, children }: { said: string; children: ReactNode }) {
 /** No project has an agent at work. */
 const NO_ONE: ReadonlySet<string> = new Set()
 
+/** Settings, at the column's top. */
+function SettingsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Tooltip>
+      {/* A press of 28 whose hit area is 44 on a phone, as the jump's beside it. */}
+      <TooltipTrigger render={<Button variant="ghost" size="icon-bar" className="text-muted-foreground" aria-label="Settings" onClick={onClick} />}>
+        <Settings className="size-4" aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>Settings</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /**
  * The column's head on a project's pages: its name, which opens the project's menu as Discord's
- * server name does: its settings, and what the modules do to a project (`project.menu`).
+ * server name does, with what the modules do to a project (`project.menu`). Its settings are in
+ * Settings, the one press beside it.
  */
-function ColumnProjectMenu({ projectId, name, onSettings }: { projectId: string; name: string; onSettings: (entry?: string) => void }) {
+function ColumnProjectMenu({ projectId, name }: { projectId: string; name: string }) {
   const [open, setOpen] = useState(false)
   const offered = useMenuActions('project.menu', { projectId }, projectId, open)
   return (
@@ -1187,16 +1178,7 @@ function ColumnProjectMenu({ projectId, name, onSettings }: { projectId: string;
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
-          <DropdownMenuItem onClick={() => onSettings(PROJECT_SETTINGS)}>
-            <Settings2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            Project settings
-          </DropdownMenuItem>
-          {offered.offered > 0 && (
-            <>
-              <DropdownMenuSeparator />
-              {offered.items}
-            </>
-          )}
+          {offered.items}
         </DropdownMenuContent>
       </DropdownMenu>
       {offered.overlay}

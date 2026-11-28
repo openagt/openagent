@@ -1,27 +1,27 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Check, Cloud, FolderGit2, FolderSearch, Layers, Plus, Search, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowLeft, Check, Cloud, FolderGit2, FolderOpen, FolderSearch, Github, Layers, Link2, Plus, Search, Sparkles } from 'lucide-react'
 import {
+  BACKDROP_CLASS,
+  Button,
   cn,
+  DIALOG_POPUP_CLASS,
+  Input,
+  projectsChanged,
   Combobox,
   Facts,
-  MENU_BODY_CLASS,
   MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MENU_TRIGGER_OPEN_CLASS,
   PICKER_SEARCH_CLASS,
   MenuMark,
   MiddleCut,
   ProjectMark,
-  ScrollArea,
   useBoxMenu,
   useLoaded,
   useModuleHost,
   useOptionsAt,
-  usePickerSearch,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  usePopupPosition,
   useProjectLabel,
   useProjects,
   type ProjectSummary,
@@ -33,7 +33,7 @@ import {
 } from '@openagt/ui/module'
 import { addressOfRemote, typedRepository } from '@openagt/hooks/repository-address'
 import type { ReposRead } from '../src/server.js'
-import { addFolderToSearch, readRepos } from './calls.js'
+import { addFolderToSearch, newProject, readRepos } from './calls.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 
 /** How many repos the list shows before a search: the search reaches the rest. */
@@ -239,7 +239,7 @@ interface NoneRow {
  * on a yes it is a project (a sticky repo) and picked. The repos are read when the list is drawn,
  * so the crawl that finds them has run by the time it is opened, and again each time it opens.
  */
-function useProjectChoices({ open, typed, none, picked, onPick, reposOnly = false }: { open: boolean; typed: string; none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void; /** Only what could be a project: the rail's "Add a project". */ reposOnly?: boolean }) {
+export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly = false }: { open: boolean; typed: string; none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void; /** Only what could be a project: the rail's "Add a project". */ reposOnly?: boolean }) {
   const host = useModuleHost()
   const projects = useProjects()
   const label = useProjectLabel()
@@ -315,7 +315,23 @@ function useProjectChoices({ open, typed, none, picked, onPick, reposOnly = fals
         onClose={() => setAdding(null)}
       />
     )
-  return { groups, current, where, here, folderError, addFolder, pickRow, addProject: () => setAdding({ dialog: true }), panel }
+  return {
+    groups,
+    current,
+    where,
+    here,
+    folderError,
+    addFolder,
+    pickRow,
+    addProject: () => setAdding({ dialog: true }),
+    /** Add one by an address the person types in the panel. */
+    addByAddress: () => setAdding({ address: '' }),
+    /** A folder made a project another way (a new project): picked once the projects read again have it. */
+    madeProject: (path: string) => setAdded({ path, over: picked }),
+    /** The panel that makes a repo a project is open. */
+    adding: adding !== null,
+    panel,
+  }
 }
 
 type Choices = ReturnType<typeof useProjectChoices>
@@ -421,71 +437,234 @@ function AddFolder({ choices }: { choices: Choices }) {
 }
 
 /**
- * The projects' rail's "Add a project" (`sidebar.project`): its "+", which lists the repos that
- * could be a project, on this computer and those a module's accounts reach, and an address typed,
- * the projects themselves left out. A repo picked is asked the trust question, made a project, and
- * shown. Its list opens to its right, as Discord's "Add a server" does.
+ * The projects' rail's "Add a project" (`sidebar.project`): its "+", which opens {@link AddProjectDialog}.
+ * The project added is shown.
  */
 export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
-  const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
-  const position = usePopupPosition()
-  const search = usePickerSearch()
-  const { open, typed } = search
+  const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const choices = useProjectChoices({ open, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
-  // The list as tall as its rows with nothing typed, and that tall while a person types, so the search
-  // stays where it is as the rows narrow.
-  const list = useRef<HTMLDivElement>(null)
-  const untyped = useRef<number>(undefined)
-  useLayoutEffect(() => {
-    if (!typed && list.current) untyped.current = list.current.offsetHeight
-  })
   return (
     <>
-      <Combobox.Root<Row> items={choices.groups} filteredItems={choices.groups} value={null} isItemEqualToValue={sameRow} itemToStringLabel={row => row.label} autoHighlight {...search.root} onValueChange={choices.pickRow}>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Combobox.Trigger
-                ref={triggerRef}
-                aria-label="Add a project"
-                className={MENU_TRIGGER_OPEN_CLASS}
-                {...search.trigger}
-                render={
-                  // As the rail's projects: round, a rounded square under the pointer, as Discord's.
-                  <button
-                    type="button"
-                    className="flex size-11 items-center justify-center rounded-full bg-muted text-success transition-[border-radius,background-color] hover:rounded-lg hover:bg-success hover:text-background data-[popup-open]:rounded-lg data-[popup-open]:bg-success data-[popup-open]:text-background"
-                  >
-                    <Plus className="size-5" aria-hidden />
-                  </button>
-                }
-              />
-            }
-          />
-          <TooltipContent side="right">Add a project</TooltipContent>
-        </Tooltip>
-        <Combobox.Portal>
-          <Combobox.Positioner {...position} side="right" align="start" sideOffset={12} className="z-50 outline-none">
-            <Combobox.Popup data-overlay="picker" aria-label="Add a project" className={cn(MENU_POPUP_CLASS, 'w-[22rem] max-w-[var(--available-width)]')}>
-              <ChoiceSearch />
-              <ScrollArea ref={list} style={typed ? { minHeight: untyped.current } : undefined} viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
-                <div className={MENU_BODY_CLASS}>
-                  <ChoiceRows choices={choices} none={none} typed={typed} marks={false} empty="No repo by that name. Paste its GitHub address to add it." />
-                </div>
-              </ScrollArea>
-              {choices.here?.canAddFolder && (
-                <div className="border-t border-border p-1">
-                  <AddFolder choices={choices} />
-                </div>
-              )}
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-      {choices.panel(triggerRef)}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              ref={triggerRef}
+              type="button"
+              aria-label="Add a project"
+              aria-haspopup="dialog"
+              {...(open ? { 'data-popup-open': '' } : {})}
+              onClick={() => setOpen(true)}
+              // As the rail's projects, a rounded square.
+              className="focus-ring flex size-11 items-center justify-center rounded-lg bg-muted text-success transition-colors hover:bg-success hover:text-background data-[popup-open]:bg-success data-[popup-open]:text-background"
+            />
+          }
+        >
+          <Plus className="size-5" aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent side="right">Add a project</TooltipContent>
+      </Tooltip>
+      {open && (
+        <AddProjectDialog
+          opener={triggerRef}
+          onAdded={id => {
+            setOpen(false)
+            onAdded(id)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   )
+}
+
+/** Where a project can start from, the dialog's first list. */
+type Source = 'github' | 'url' | 'folder' | 'new'
+
+const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plus }[] = [
+  { source: 'github', label: 'GitHub repository', detail: 'Your repos, and the accounts shared with you', Icon: Github },
+  { source: 'url', label: 'Git URL', detail: 'Clone from any address', Icon: Link2 },
+  { source: 'folder', label: 'Folder on this machine', detail: 'A repo that\u2019s already here', Icon: FolderOpen },
+  { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
+]
+
+/** The group of this computer's own repos (the projects module's `composer.where`). */
+const HERE = 'where:@openagt/projects/this-computer'
+
+/** One row of the dialog: where to start from, or a repo that could be a project. */
+type DialogRow = { value: string; label: string; source?: Source; row?: Row }
+type DialogGroup = { value: string; label?: string; items: DialogRow[] }
+
+const asDialog = (groups: readonly Group[]): DialogGroup[] => groups.map(group => ({ value: group.value, ...(group.label ? { label: group.label } : {}), items: group.items.map(row => ({ value: row.value, label: row.label, row })) }))
+
+/**
+ * "Add a project", over the page, as the mock he and Rom picked (2026-11-27) and T3 Code's: a search
+ * of the repos that could be a project, or a GitHub address pasted, over "Start from": a GitHub
+ * repository, a Git URL, a folder on this machine, or a new project from a name. Each repo picked is
+ * asked the trust question, made a project, and the dialog closes on it. The arrows move, Enter
+ * picks, Escape steps back, then closes.
+ */
+export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObject<HTMLElement | null>; onAdded: (projectId: string) => void; onClose: () => void }) {
+  const host = useModuleHost()
+  const [view, setView] = useState<'start' | 'github' | 'folder' | 'new'>('start')
+  const [typed, setTyped] = useState('')
+  const [name, setName] = useState('')
+  const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
+  const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => inputRef.current?.focus(), [view])
+  useEffect(() => () => opener.current?.focus(), [opener])
+
+  const repoGroups = choices.groups.filter(group => (view === 'github' ? group.value !== HERE : view === 'folder' ? group.value === HERE : true))
+  const groups: DialogGroup[] =
+    view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
+  const back = () => {
+    setTyped('')
+    setView('start')
+  }
+  const pick = (item: DialogRow | null) => {
+    if (!item) return
+    if (item.row) return choices.pickRow(item.row)
+    if (item.source === 'url') return choices.addByAddress()
+    if (item.source) setView(item.source)
+  }
+  const make = async (event: FormEvent) => {
+    event.preventDefault()
+    setMaking({ busy: true })
+    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
+    if (!made.ok) return setMaking({ busy: false, error: made.error })
+    projectsChanged({ added: true })
+    if (made.path) choices.madeProject(made.path)
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || choices.adding) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (view === 'start') onClose()
+    else back()
+  }
+  const title = view === 'github' ? 'GitHub repository' : view === 'folder' ? 'Folder on this machine' : view === 'new' ? 'New project' : undefined
+
+  return (
+    <>
+      {!choices.adding &&
+        createPortal(
+          <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
+            <div className={BACKDROP_CLASS} onClick={onClose} />
+            <div role="dialog" data-overlay="dialog" aria-modal="true" aria-label="Add a project" className={cn(DIALOG_POPUP_CLASS, 'overflow-hidden md:w-[min(34rem,calc(100vw-2rem))] md:p-0! max-md:px-0! max-md:pt-0!')}>
+              {title && (
+                <div className="flex items-center gap-2 border-b border-hairline px-2 py-1.5">
+                  <Button type="button" variant="ghost" size="icon-bar" aria-label="Back" onClick={back}>
+                    <ArrowLeft className="size-4" aria-hidden />
+                  </Button>
+                  <span className="text-sm font-medium">{title}</span>
+                </div>
+              )}
+              {view === 'new' ? (
+                <form onSubmit={event => void make(event)} className="flex flex-col gap-3 p-4">
+                  <label htmlFor="new-project-name" className="text-sm text-muted-foreground">
+                    Its name. OpenAgent makes an empty repository in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
+                  </label>
+                  <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
+                  {making.error && <p className="text-sm text-danger">{making.error}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={back}>
+                      Back
+                    </Button>
+                    <Button type="submit" disabled={making.busy || !name.trim()}>
+                      {making.busy ? 'Making it…' : 'Make the project'}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Combobox.Root<DialogRow>
+                  inline
+                  open
+                  items={groups}
+                  filteredItems={groups}
+                  value={null}
+                  isItemEqualToValue={(a, b) => a.value === b.value}
+                  itemToStringLabel={item => item.label}
+                  autoHighlight
+                  inputValue={typed}
+                  onInputValueChange={setTyped}
+                  onValueChange={pick}
+                >
+                  <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
+                    <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={view === 'folder' ? 'Search the repos on this machine' : 'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </div>
+                  <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
+                    <Combobox.List>
+                      {(group: DialogGroup) => (
+                        <Combobox.Group key={group.value} items={group.items}>
+                          {group.label && <Combobox.GroupLabel className="px-2 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</Combobox.GroupLabel>}
+                          <Combobox.Collection>
+                            {(item: DialogRow) => {
+                              const source = item.source && SOURCES.find(one => one.source === item.source)
+                              const detail = source ? source.detail : item.row?.detail
+                              const Icon = source?.Icon ?? (item.row?.pick.kind === 'repo' ? FolderGit2 : item.row?.pick.kind === 'address' ? Plus : Cloud)
+                              return (
+                                <Combobox.Item key={item.value} value={item} className={cn(MENU_ITEM_CLASS, 'gap-3 py-2')}>
+                                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-muted text-muted-foreground">
+                                    <Icon className="size-4" aria-hidden />
+                                  </span>
+                                  <span className="min-w-0 flex-1 leading-5">
+                                    <span className="block truncate">{item.label}</span>
+                                    {detail && (
+                                      <span data-line2 className="flex min-w-0 text-xs leading-4 text-muted-foreground">
+                                        {item.row?.pick.kind === 'repo' && typeof detail === 'string' ? <MiddleCut text={detail} /> : <span className="min-w-0 truncate">{detail}</span>}
+                                      </span>
+                                    )}
+                                  </span>
+                                </Combobox.Item>
+                              )
+                            }}
+                          </Combobox.Collection>
+                        </Combobox.Group>
+                      )}
+                    </Combobox.List>
+                    {view !== 'start' &&
+                      choices.where
+                        .filter(one => (view === 'folder' ? `where:${one.key}` === HERE : `where:${one.key}` !== HERE))
+                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached}</p> : null))}
+                    {view === 'folder' && (
+                      <div className="mt-1 border-t border-hairline pt-1">
+                        <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>
+                          <FolderOpen className="size-4 shrink-0" aria-hidden />
+                          <span>Choose a folder…</span>
+                        </button>
+                        <AddFolder choices={choices} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
+                    <span>
+                      <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+                    </span>
+                    <span>
+                      <Kbd>Enter</Kbd> pick
+                    </span>
+                    <span>
+                      <Kbd>Esc</Kbd> {view === 'start' ? 'close' : 'back'}
+                    </span>
+                  </div>
+                </Combobox.Root>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {choices.panel(opener)}
+    </>
+  )
+}
+
+/** A key, as the dialog's foot names it. */
+function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded-sm border border-border px-1 font-mono text-xs">{children}</kbd>
 }
 
 /**
@@ -498,6 +677,7 @@ export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
 export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void }) {
   const menu = useBoxMenu()
   const [typed, setTyped] = useState('')
+  const [adding, setAdding] = useState(false)
   useEffect(() => {
     if (!menu.open) setTyped('')
   }, [menu.open])
@@ -540,7 +720,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
           type="button"
           onClick={() => {
             menu.close()
-            choices.addProject()
+            setAdding(true)
           }}
           className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}
         >
@@ -552,6 +732,17 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
         <AddFolder choices={choices} />
       </div>
       {choices.panel(menu.button)}
+      {/* The rail's "Add a project" dialog: the project added is the session's. */}
+      {adding && (
+        <AddProjectDialog
+          opener={menu.button}
+          onAdded={id => {
+            setAdding(false)
+            onPick(id)
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </>
   )
 }

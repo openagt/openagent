@@ -1,8 +1,11 @@
+import { mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
-import { addRepoFolder, changeProject, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
+import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { canPickDirectory, pickDirectory as askForDirectory, type PickDirectoryResult } from './pick-directory.js'
 import { removeListed, type RemoveResult } from './remove.js'
 import { thisComputersRepos, type FoundRepo } from './repos.js'
@@ -73,6 +76,24 @@ export const addFromAddress = act(async (host: RpcComputerHost, { address, waitM
     const added = await addFolder(host, cloned.path, false)
     return added.ok ? { ...added, path: cloned.path } : added
   }, waitMs)
+})
+
+/** What a new project's name may be: a folder's name, letters, digits, dots, dashes and underscores, not starting with a dot. */
+const PROJECT_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/
+
+/**
+ * Start a project from a name: an empty folder `~/projects/<name>`, where a project added by its
+ * address is cloned, made a repository with its first commit, and added as {@link addProject} adds
+ * one. A folder already there is not touched: the answer says so.
+ */
+export const newProject = act(async (host: RpcComputerHost, { name }: { name: string }): Promise<AddResult> => {
+  const trimmed = typeof name === 'string' ? name.trim() : ''
+  if (!PROJECT_NAME.test(trimmed)) return { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' }
+  const path = join(homedir(), 'projects', trimmed)
+  if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` }
+  await mkdir(path, { recursive: true })
+  const added = await addFolder(host, path, false)
+  return added.ok ? { ...added, path } : added
 })
 
 /**

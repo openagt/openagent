@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { addFromAddress, addProject, changeIdentity, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
+import { addFromAddress, addProject, changeIdentity, newProject, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
@@ -36,6 +36,26 @@ test('Add project adds the path, trimmed, tells the app, and refuses no path; Re
     assert.deepEqual(await host.settings.get(PROJECTS), [])
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('New project makes an empty repository in ~/projects/<name> and adds it; a bad name, or a folder already there, is refused', async () => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'projects-new-')))
+  const before = process.env.HOME
+  process.env.HOME = home
+  const host = computerRpcHost()
+  try {
+    assert.deepEqual(await newProject(host, { name: '../up' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
+    assert.deepEqual(await newProject(host, { name: '.hidden' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
+    const path = join(home, 'projects', 'my-app')
+    assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, alreadyActivated: false, path })
+    assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
+    assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
+    assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` })
+  } finally {
+    if (before === undefined) delete process.env.HOME
+    else process.env.HOME = before
+    await rm(home, { recursive: true, force: true })
   }
 })
 

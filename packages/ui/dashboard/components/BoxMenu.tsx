@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
@@ -174,7 +174,7 @@ export function BoxMenu({
       ) : (
         <Popover.Root open={open} onOpenChange={setOpen}>
           {trigger(Popover.Trigger)}
-          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} {...(!launcher && box ? { anchor: box } : {})}>
+          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher}>
             <TooltipsPastBox value={null}>
               {leftColumn && <div className="flex w-[19rem] shrink-0 flex-col border-r border-hairline">{leftColumn}</div>}
               <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-1">{right}</div>
@@ -186,20 +186,42 @@ export function BoxMenu({
   )
 }
 
-/** The desktop's menu: wide with the project list, under the button or over the box, where the page has no room on that side. */
-function DesktopMenu({ side, wide, anchor, children }: { side: 'bottom' | 'top'; wide: boolean; anchor?: RefObject<HTMLElement | null>; children: ReactNode }) {
+/**
+ * The desktop's menu, as wide as the message box (Rom: "even bigger"; his: "same prompt area width",
+ * 2026-11-27), from the box's left edge: under the button, or in a session over the box, where the
+ * page has no room below it.
+ */
+function DesktopMenu({ side, wide, box, over, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; children: ReactNode }) {
   const position = usePopupPosition()
+  const width = useWidthOf(box)
   return (
     <Popover.Portal keepMounted>
-      <Popover.Positioner {...position} {...(anchor ? { anchor } : {})} side={side} align="start" sideOffset={6} className="z-50 outline-none">
+      <Popover.Positioner {...position} {...(over && box ? { anchor: box } : {})} side={side} align="start" sideOffset={6} className="z-50 outline-none">
         <Popover.Popup
           data-overlay="panel"
           aria-label="Session setup"
-          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', wide ? 'w-[47.5rem]' : 'w-[28rem]')}
+          style={width !== undefined ? { width } : undefined}
+          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
         >
           {children}
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
   )
+}
+
+/** The width of what `ref` holds, followed as it changes; none while there is nothing measured. */
+function useWidthOf(ref: RefObject<HTMLElement | null> | undefined): number | undefined {
+  const [width, setWidth] = useState<number>()
+  useEffect(() => {
+    const element = ref?.current
+    if (!element) return
+    const measure = () => setWidth(element.getBoundingClientRect().width || undefined)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
 }
