@@ -80,22 +80,14 @@ export interface AppStart {
 export interface AppLifecycle {
   /**
    * The app started, or the plugin was switched on since (one kept per person or per computer):
-   * start the module's own background work. A plugin kept per project, or one that keeps its own
-   * row, starts with the app wherever it is on, and its work asks where it is on now
-   * ({@link AppContext.projects}, its row).
+   * start the module's own background work. A plugin kept per project starts
+   * with the app wherever it is on, and its work asks where it is on now ({@link AppContext.projects}).
    */
   started?(app: AppContext): void | Promise<void>
   /** The app is stopping, or the plugin was switched off: called for the modules that were started, the last started first. */
   stopping?(): void | Promise<void>
   /** A project was added: called for the modules that are on in it. */
   projectAdded?(project: ProjectRef, app: AppContext): void | Promise<void>
-  /**
-   * A module wrote the project's data from outside this process's store: its server's act, or its
-   * command, which writes as a one-shot writer (straight to origin, for a project whose data is
-   * shared). Called for the modules on in it, the shell waiting on them before it answers the act:
-   * a store that keeps the data elsewhere takes it in now, so the next read shows the change.
-   */
-  projectWritten?(project: ProjectRef, app: AppContext): void | Promise<void>
   /**
    * A project is to be taken off the list: why the module refuses it now, in words (a run of its
    * own at work there); nothing when it may go. Asked of every module, on in the project or not,
@@ -148,7 +140,7 @@ export type AttentionMark = 'question' | 'pull-request' | 'branch' | 'changes'
  * Something that needs the person: something to set up, or something waiting on them. A list
  * shows it as a row: what is needed, what it is about, then the rest; a row of an item about a
  * run opens the run, else what fixes it. A `note` needs nothing of them: it says how a project
- * stands where nothing is wrong with it ("Records kept on this machine"), and the shell draws the
+ * stands where nothing is wrong with it ("Not activated"), and the shell draws the
  * project's notes under its name.
  */
 export interface AttentionItem {

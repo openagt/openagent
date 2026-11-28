@@ -6,7 +6,7 @@ import { distributionSettings } from '../distribution-hooks.js'
 /**
  * The person at this dashboard, as the foot of its sidebar shows them: their name, and a picture
  * when they have one. Both are the person's own (the catalog's `user-info.person`, saved with the
- * person, the same on every computer of theirs): what they typed in Settings › Profile, or copied
+ * person): what they typed in Settings › Profile, or copied
  * once from a profile at a git host. With no name set, the name is git's own `user.name`, else this
  * computer's user; with no picture, none. No git host is ever asked.
  */

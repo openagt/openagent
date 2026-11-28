@@ -137,7 +137,7 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
     ...(meta.branch ? { branch: meta.branch } : {}),
     startedAt: meta.startedAt,
     ...(meta.updatedAt ? { updatedAt: meta.updatedAt } : {}),
-    // Another computer's daemon started it (#1648): the shared data branch shows its runs here too.
+    // Another computer's daemon started it (#1648).
     ...(meta.host !== undefined && meta.host !== thisHost ? { computer: { name: meta.host } } : {}),
     // A host beside this computer's (`run.host`): "no agents working" over a cloud session at work was a lie (#1668).
     ...(meta.target !== undefined ? { host: meta.target } : {}),

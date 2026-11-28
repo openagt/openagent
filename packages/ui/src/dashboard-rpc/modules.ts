@@ -3,7 +3,6 @@ import { contextProjects, resolveProjectPath } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { findComputerModule, findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runCommand, type ModuleCommandResult } from '../project-modules.js'
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
-import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
 
 export type { ModuleCommandResult } from '../project-modules.js'
 
@@ -63,22 +62,15 @@ export async function onModules(): Promise<DashboardModule[]> {
  * module of that project, so a page can run only its own package's commands, never an arbitrary
  * program.
  *
- * `acts` says the command is a module's action on the project (a claim released, an entry added),
- * not a page's read. Only then are the modules on in the project told it was written
- * (`app.lifecycle`'s `projectWritten`): in a project that shares its records a package's command
- * writes as a remote writer, straight to origin, and the store that keeps them there takes the
- * change in at once, so the next read shows it instead of the next sync. `input` is what the command reads
- * on standard input: a whole file an action writes, a ticket say.
+ * `input` is what the command reads on standard input: a whole file an action writes, a ticket say.
  */
-export async function runModuleCommand(projectId: string, pkg: string, args: string[], command?: string, acts = false, input?: string | null): Promise<ModuleCommandResult> {
+export async function runModuleCommand(projectId: string, pkg: string, args: string[], command?: string | null, input?: string | null): Promise<ModuleCommandResult> {
   const root = await resolveProjectPath(projectId)
   if (!root) return { ok: false, error: 'unknown project' }
   if (!Array.isArray(args)) return { ok: false, error: 'arguments must be a list' }
   const module = await findProjectModule(root, pkg)
   if (!module) return { ok: false, error: `${pkg} brings no module to this project` }
-  const result = await runCommand(root, module, args, command, typeof input === 'string' ? input : undefined)
-  if (acts && projectId !== SESSIONS_ID) await (await distributionHooks()).projectWritten(await projectRefAt(projectId, root)).catch(() => {})
-  return result
+  return runCommand(root, module, args, typeof command === 'string' ? command : undefined, typeof input === 'string' ? input : undefined)
 }
 
 /**

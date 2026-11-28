@@ -3,7 +3,7 @@ import { Facts, PageLink, Panel, PanelGroup, PanelNote, PartDescription, PersonM
 import { membersOf, peopleWithRuns, type Member, type PersonActivity } from '../src/people.js'
 
 // The Overview's Members card: who worked in the projects shown in the last 30 days, as the
-// package's server part reads each (what `logs people --local` prints), the same person counted
+// package's server part reads each (what `logs people` prints), the same person counted
 // once, across projects and across the emails of one account at the git host: whoever started
 // agents or committed to the main branch. Each by the name git knows them by, with their runs and
 // what they cost (as the dashboard lists the runs), their commits, whether a run of theirs is
@@ -55,7 +55,7 @@ export function MembersCard({ projects }: UiCardProps) {
             server.people(project.id, { days: DAYS }).catch((): PersonActivity[] => []),
             host.agents(project.id, { since: new Date(since).toISOString() }).catch(() => undefined),
           ])
-          // The runs as the dashboard lists them, each computer's by its own word: a record stops at what was shared last.
+          // The runs as the dashboard lists them: a record stops at what was written last.
           const people = runs ? peopleWithRuns(recorded, runs, since) : recorded
           // Each project's git host is asked of its own people: another project may be on another host.
           const accounts = people.length ? await host.people(project.id, people.map(person => person.person)).catch(() => []) : []

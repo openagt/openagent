@@ -1,8 +1,8 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DATA_BRANCH, errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { OPENAGENT_DIR, type GitRunner, type CleanupReport } from '@openagt/hooks'
-import { clearSharing, removeFileBranch, removePersonalData, SHARE_SETTING } from '@openagt/store-filesystem'
+import { projectDataDir, removeProjectData } from '@openagt/store-filesystem'
 
 /**
  * What OpenAgent left in a project's folder, removed: what a person asks for with the box in the
@@ -12,10 +12,8 @@ import { clearSharing, removeFileBranch, removePersonalData, SHARE_SETTING } fro
  *   what it removed and kept (`modules`). One that refused or failed ends the pass there: the
  *   records and the dashboard's directory stay. agent-driver refuses while a run is alive,
  *   scheduled-agents while a scheduler set to keep running is.
- * - the agents' records: the project's directory in the personal folder, the `agent-data`
- *   checkout and local branch, and the person's answer to "share the records". Left alone when
- *   another project on the list is a checkout of the same repository, since both places are the
- *   repository's and that project still reads them.
+ * - the agents' records: the project's directory in the personal folder. Left alone when another
+ *   project on the list is of the same repository, since that project still reads them.
  * - the dashboard's own directory, `.openagent/`: every file git does not track.
  *
  * Never the remote, a commit, a branch with work on it or a file git tracks. Nothing here throws:
@@ -35,26 +33,16 @@ export async function removeProjectFiles(root: string, modules: CleanupReport, o
   // of the records or the dashboard's directory may go from under that run.
   if (modules.failed.length > 0) {
     const reason = 'a clean-up before it did not finish'
-    report.kept.push({ path: `branch ${DATA_BRANCH}`, reason }, { path: OPENAGENT_DIR, reason })
+    report.kept.push({ path: await projectDataDir(root, { git }), reason }, { path: OPENAGENT_DIR, reason })
     return report
   }
 
   if (opts.recordsUsedBy !== undefined) {
-    report.kept.push({ path: `branch ${DATA_BRANCH}`, reason: `another project on the list uses it: ${opts.recordsUsedBy}` })
+    report.kept.push({ path: await projectDataDir(root, { git }), reason: `another project on the list uses it: ${opts.recordsUsedBy}` })
   } else {
-    const personal = await removePersonalData(root, { git })
-    if (!personal.ok) report.failed.push(`the agents' records in the personal folder: ${personal.error}`)
-    else if (personal.removed) report.removed.push(personal.removed)
-    const records = await removeFileBranch(root, DATA_BRANCH, { git })
+    const records = await removeProjectData(root, { git })
     if (!records.ok) report.failed.push(`the agents' records: ${records.error}`)
-    else {
-      report.removed.push(...records.removed)
-      // The records' checkout was another module's "not mine" a moment ago; now it is gone.
-      report.kept = report.kept.filter(kept => !records.removed.includes(kept.path))
-      report.kept.push(...records.kept)
-      // The answer goes with the records it was about; while anything of them stays, so does it.
-      if (records.kept.length === 0 && (await clearSharing(root, git))) report.removed.push(`setting ${SHARE_SETTING}`)
-    }
+    else if (records.removed) report.removed.push(records.removed)
   }
 
   await removeOwnDirectory(root, git, report)

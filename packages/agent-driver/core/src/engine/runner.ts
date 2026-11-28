@@ -76,7 +76,7 @@ export interface SpawnedRun extends RunRequest {
   id: string
   /** When the run was asked for (`run --started`), ISO: the start on its marker, kept as its record's start. */
   startedAt?: string
-  /** The run writes its own marker: a person's detached start, answered before the marker is pushed. */
+  /** The run writes its own marker: a person's detached start, answered before the marker is written. */
   mark?: boolean
   /** The coding agent, by its id; the distribution's first when absent. */
   driver?: string

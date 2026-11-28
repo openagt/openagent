@@ -57,7 +57,7 @@ export function ProfileSettings() {
   const nothingToSave = saving.busy || !changedName
 
   return (
-    <SettingsSection description="Your name and picture in OpenAgent, the same on each of your computers.">
+    <SettingsSection description="Your name and picture in OpenAgent.">
       <form
         onSubmit={event => {
           event.preventDefault()

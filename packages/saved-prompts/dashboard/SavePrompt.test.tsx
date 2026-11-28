@@ -47,7 +47,7 @@ describe('Save prompt (#649, #2394)', () => {
     const { sent } = open({ text: 'shared prompt' })
     fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Team prompt' } })
     fireEvent.click(await screen.findByRole('button', { name: 'This project' }))
-    expect(screen.getByText('Kept with this project’s agent data: whoever reads that has it')).toBeTruthy()
+    expect(screen.getByText('For everyone on this machine, in this project')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }))
     await waitFor(() => expect(sent()).toEqual([{ label: 'Team prompt', text: 'shared prompt', whose: 'project' }]))
   })

@@ -15,6 +15,5 @@ What it brings:
   agent-driver reads where a run's options name none); in a session it says the one the run is on.
 - **The Overview's line** on the profiles: how many, by name, a press from their page.
 
-The profiles are kept with the person (the `profiles.saved` setting), so each of their computers has
-the same ones. It is this computer's package (`for: 'computer'`), with a server part for the reads and
+The profiles are kept with the person (the `profiles.saved` setting). It is this computer's package (`for: 'computer'`), with a server part for the reads and
 saves (`./server`) and no Node part of its own.

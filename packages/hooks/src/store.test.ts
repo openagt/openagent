@@ -10,35 +10,35 @@ import { memoryStore } from './testing.js'
 const SHARED: ProjectRef = { id: 'shared', name: 'Shared', dir: '/projects/shared', remote: 'github.com/acme/shared' }
 const MINE: ProjectRef = { id: 'mine', name: 'Mine', dir: '/projects/mine' }
 
-/** A backend that passes every call on, writing its name down for each read it sees, and the context it was given. */
+/** A backend that passes every call on, writing its name down for each read it sees. */
 function tap(name: string, order: number, seen: string[]): StoreBackend {
   return {
     order,
-    wrap: (next, context) => ({
-      read: async (scope, path, opts) => {
-        seen.push(context.oneShot ? `${name} (one shot)` : name)
-        return next.read(scope, path, opts)
+    wrap: next => ({
+      read: async (scope, path) => {
+        seen.push(name)
+        return next.read(scope, path)
       },
-      list: (scope, dir, opts) => next.list(scope, dir, opts),
-      save: (scope, changes, message) => next.save(scope, changes, message),
+      list: (scope, dir) => next.list(scope, dir),
+      save: (scope, changes) => next.save(scope, changes),
       watch: (scope, path, onChange) => next.watch(scope, path, onChange),
     }),
   }
 }
 
-/** A backend that keeps one project's data in a store of its own and passes every other scope on, as a git branch store does. */
+/** A backend that keeps one project's data in a store of its own and passes every other scope on. */
 function keeps(project: ProjectRef, order: number): StoreBackend & { own: ReturnType<typeof memoryStore> } {
   const own = memoryStore()
   return {
     order,
     own,
-    wrap(next, context) {
-      const mine = own.wrap(next, context)
+    wrap(next) {
+      const mine = own.wrap(next)
       const pick = (scope: Scope): Store => (scope.kind === 'project' && scope.project.id === project.id ? mine : next)
       return {
-        read: (scope, path, opts) => pick(scope).read(scope, path, opts),
-        list: (scope, dir, opts) => pick(scope).list(scope, dir, opts),
-        save: (scope, changes, message) => pick(scope).save(scope, changes, message),
+        read: (scope, path) => pick(scope).read(scope, path),
+        list: (scope, dir) => pick(scope).list(scope, dir),
+        save: (scope, changes) => pick(scope).save(scope, changes),
         watch: (scope, path, onChange) => pick(scope).watch(scope, path, onChange),
       }
     },
@@ -49,21 +49,18 @@ test('a lower order wraps a higher one, and at the same order the first one give
   const seen: string[] = []
   const base = memoryStore()
   const store = chainStore([base, tap('inner', -100, seen), tap('outer', -200, seen), tap('outer-second', -200, seen)])
-  await store.save(PERSON, { 'a.json': '{}' }, 'a')
+  await store.save(PERSON, { 'a.json': '{}' })
   assert.equal(await store.read(PERSON, 'a.json'), '{}', 'the call went through to the end of the chain')
   assert.deepEqual(seen, ['outer', 'outer-second', 'inner'])
-  const once: string[] = []
-  await chainStore([base, tap('git', -100, once)], { oneShot: true }).read(PERSON, 'a.json')
-  assert.deepEqual(once, ['git (one shot)'], 'every backend is told what process it runs in')
 })
 
 test('a backend keeps the scope it owns and passes every other one on', async () => {
   const branch = keeps(SHARED, -200)
   const base = memoryStore()
   const store = chainStore([base, branch])
-  await store.save(projectScope(SHARED), { 'tickets/a.md': '# A' }, 'ticket a')
-  await store.save(projectScope(MINE), { 'tickets/b.md': '# B' }, 'ticket b')
-  await store.save(PERSON, { 'profiles/default.json': '{}' }, 'profile')
+  await store.save(projectScope(SHARED), { 'tickets/a.md': '# A' })
+  await store.save(projectScope(MINE), { 'tickets/b.md': '# B' })
+  await store.save(PERSON, { 'profiles/default.json': '{}' })
   assert.deepEqual(branch.own.files(projectScope(SHARED)), { 'tickets/a.md': '# A' })
   assert.deepEqual(base.files(projectScope(SHARED)), {}, 'the shared project never reached the store below')
   assert.deepEqual(base.files(projectScope(MINE)), { 'tickets/b.md': '# B' })
@@ -73,7 +70,7 @@ test('a backend keeps the scope it owns and passes every other one on', async ()
 test('a call no backend keeps is refused, naming its scope', async () => {
   const store = chainStore([])
   await assert.rejects(store.read(projectScope(MINE), 'a.json'), /No store keeps the project:mine data/)
-  await assert.rejects(store.save(COMPUTER, { 'a.json': '' }, 'a'), /No store keeps the computer data/)
+  await assert.rejects(store.save(COMPUTER, { 'a.json': '' }), /No store keeps the computer data/)
   assert.throws(() => store.watch(PERSON, '', () => {}), /No store keeps the person data/)
 })
 
@@ -92,32 +89,28 @@ test('the memory store: saves several files at once, removes with null, lists un
   const scope = projectScope(MINE)
   const changed: string[] = []
   const stop = store.watch(scope, 'runs', path => changed.push(path))
-  await store.save(scope, { 'runs/1.json': '{"id":"1"}', 'runs/2.json': '{"id":"2"}', 'tickets/a.md': '# A' }, 'two runs and a ticket')
-  await store.save(scope, { 'runs/2.json': null }, 'run 2 deleted')
+  await store.save(scope, { 'runs/1.json': '{"id":"1"}', 'runs/2.json': '{"id":"2"}', 'tickets/a.md': '# A' })
+  await store.save(scope, { 'runs/2.json': null })
   assert.deepEqual(await store.list(scope, 'runs'), ['runs/1.json'])
   assert.deepEqual(await store.list(scope, ''), ['runs/1.json', 'tickets/a.md'])
   assert.equal(await store.read(scope, 'runs/2.json'), undefined)
   assert.deepEqual(changed, ['runs/1.json', 'runs/2.json', 'runs/2.json'], 'the ticket is not under runs')
   stop()
-  await store.save(scope, { 'runs/3.json': '{}' }, 'run 3')
+  await store.save(scope, { 'runs/3.json': '{}' })
   assert.equal(changed.length, 3, 'a watcher that stopped hears nothing more')
   assert.deepEqual(
-    backend.saves.map(save => [save.message, save.paths]),
-    [
-      ['two runs and a ticket', ['runs/1.json', 'runs/2.json', 'tickets/a.md']],
-      ['run 2 deleted', ['runs/2.json']],
-      ['run 3', ['runs/3.json']],
-    ],
+    backend.saves.map(save => save.paths),
+    [['runs/1.json', 'runs/2.json', 'tickets/a.md'], ['runs/2.json'], ['runs/3.json']],
   )
   assert.deepEqual(await store.list(projectScope(SHARED), ''), [], 'each scope has its own files')
   await assert.rejects(store.read(scope, '../p2/a.json'), /is no path in a store/)
 })
 
-test('a save made from the files as they are: its message once it is made, and nothing saved when it throws', async () => {
+test('a save made from the files as they are, and nothing saved when it throws', async () => {
   const backend = memoryStore()
   const store = chainStore([backend])
   const scope = projectScope(MINE)
-  await store.save(scope, { 'tickets/a.md': '# A', 'tickets/b.md': '# B', 'tickets/b.lock.md': 'CLAIMED: run-1\n' }, 'tickets')
+  await store.save(scope, { 'tickets/a.md': '# A', 'tickets/b.md': '# B', 'tickets/b.lock.md': 'CLAIMED: run-1\n' })
   let claimed: string[] = []
   await store.save(
     scope,
@@ -128,21 +121,15 @@ test('a save made from the files as they are: its message once it is made, and n
       claimed = free
       return Object.fromEntries(free.map(ticket => [ticket.replace(/\.md$/, '.lock.md'), 'CLAIMED: run-2\n']))
     },
-    () => `claim ${claimed.length} ticket`,
   )
   assert.deepEqual(claimed, ['tickets/a.md'])
   assert.equal(await store.read(scope, 'tickets/a.lock.md'), 'CLAIMED: run-2\n')
-  assert.equal(backend.saves.at(-1)?.message, 'claim 1 ticket')
   await assert.rejects(
-    store.save(
-      scope,
-      () => {
-        throw new Error('run-1 holds tickets/b.md')
-      },
-      'release b',
-    ),
+    store.save(scope, () => {
+      throw new Error('run-1 holds tickets/b.md')
+    }),
     /run-1 holds tickets\/b.md/,
   )
   assert.equal(backend.saves.length, 2, 'an update that threw saves nothing')
-  await assert.rejects(store.save(scope, () => ({ '../x': 'y' }), 'escape'), /is no path in a store/)
+  await assert.rejects(store.save(scope, () => ({ '../x': 'y' })), /is no path in a store/)
 })

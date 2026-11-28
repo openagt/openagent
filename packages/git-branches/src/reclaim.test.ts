@@ -111,7 +111,7 @@ test('a checkout on the user\'s own unpushed branch goes, and the branch stays, 
 })
 
 test('a run branch holding nothing the remote lacks goes with its checkout, unpushed (#1650)', async () => {
-  // A triage that wrote only to the data branch, or a run stopped before its first commit: the
+  // A triage that changed nothing in its checkout, or a run stopped before its first commit: the
   // branch tip is the commit it started from, which origin already has.
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()

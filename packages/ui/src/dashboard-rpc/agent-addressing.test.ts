@@ -7,8 +7,8 @@ import { sendStop, sendMessage } from './control.js'
 import { callModule } from './module-calls.js'
 import { onAgents, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
-import { DATA_BRANCH, worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
-import { fileBranchPath } from '@openagt/store-filesystem'
+import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
+import { projectDataDir } from '@openagt/store-filesystem'
 import { nodeGitRunner } from '../git.js'
 import { projectId as idFor } from '../project-id.js'
 import { OPENAGENT_DIR } from '@openagt/hooks'
@@ -284,8 +284,8 @@ test('a message with no run, or an unsafe run id, is refused (#749)', async () =
 test('a resumed run reads as running, not as its recorded first leg (#768)', async () => {
   const ctx = await projectWithWorktreeAgent() // its checkout's card says `running`
   try {
-    // Its first leg was recorded on the data branch when it ended.
-    const recorded = join(await fileBranchPath(ctx.dir, DATA_BRANCH), 'agents', 'someone@example.com')
+    // Its first leg was recorded when it ended.
+    const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.agentId}.json`), JSON.stringify({ id: ctx.agentId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
     const agents = (await onAgents(ctx.projectId)) as { id: string; status: string }[]

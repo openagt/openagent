@@ -150,7 +150,7 @@ export function forgetHosted(): void {
   running = undefined
 }
 
-/** The owners `caller` named: the machine's person's, kept in their own folder (the same on each of their computers); a teammate's, in theirs. */
+/** The owners `caller` named: the machine's person's, kept in their own folder; a teammate's, in theirs. */
 function ownersOf(caller: TeamCaller | undefined): Promise<string[]> {
   return isTeammate(caller) ? readTeammateOwners(caller.login) : hostedWiring.owners()
 }
@@ -164,7 +164,7 @@ async function saveOwners(caller: TeamCaller | undefined, owners: string[]): Pro
   return { ok: true }
 }
 
-/** The users and organizations on GitHub the person named, by name, kept in their own folder: the same on each of their computers. */
+/** The users and organizations on GitHub the person named, by name, kept in their own folder. */
 export async function readOwners(caller?: TeamCaller): Promise<string[]> {
   return (await ownersOf(caller)).filter(owner => owner.startsWith(`${HOST}/`)).map(owner => owner.slice(HOST.length + 1))
 }

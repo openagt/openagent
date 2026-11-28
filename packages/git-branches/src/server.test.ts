@@ -18,7 +18,7 @@ async function folder(prefix: string): Promise<string> {
   return realpath(await mkdtemp(join(tmpdir(), prefix)))
 }
 
-test("the menu lists what origin has now, by asking origin: not the main branch, not the records' branch, not this clone's old copies; and says so where origin cannot be read", async () => {
+test("the menu lists what origin has now, by asking origin: not the main branch, not this clone's old copies; and says so where origin cannot be read", async () => {
   const dir = await folder('git-branches-start-')
   const origin = await folder('git-branches-start-origin-')
   try {
@@ -26,7 +26,7 @@ test("the menu lists what origin has now, by asking origin: not the main branch,
     git(dir, 'init', '-q', '-b', 'main')
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'first')
     git(dir, 'remote', 'add', 'origin', origin)
-    git(dir, 'push', '-q', 'origin', 'main', 'main:agent-data', 'main:agent-fix-it', 'main:feature/x', 'main:old')
+    git(dir, 'push', '-q', 'origin', 'main', 'main:agent-fix-it', 'main:feature/x', 'main:old')
     git(dir, 'fetch', '-q', 'origin')
     git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main')
     git(origin, 'update-ref', '-d', 'refs/heads/old')

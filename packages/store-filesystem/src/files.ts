@@ -1,11 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { checkPath, isUnder, type Changes, type ScopeFiles } from '@openagt/hooks'
 
 // The files of one folder, by store path: how this store reads, lists, writes and watches a
-// scope's folder, and how a git store writes the checkout it commits. Every file is written
-// whole, through a file beside it renamed into place, so a reader never sees half of one.
+// scope's folder. Every file is written whole, through a file beside it renamed into place, so a
+// reader never sees half of one.
 
 /** What a file being written is called until it is renamed into place: never listed, never told to a watcher. */
 const WRITING = '.openagent-writing'
@@ -29,9 +30,9 @@ export async function readIn(folder: string, path: string): Promise<string | und
   })
 }
 
-/** Whether an entry is one the store keeps: git's own folder and a file being written are not. */
+/** Whether an entry is one the store keeps: a file being written is not. */
 function isKept(name: string): boolean {
-  return name !== '.git' && !name.endsWith(WRITING)
+  return !name.endsWith(WRITING)
 }
 
 /** The files under `dir` in `folder` (`''` for all of them), each by its path from the folder's top, sorted; none when it is not there. */
@@ -62,7 +63,7 @@ export function filesIn(folder: string): ScopeFiles {
 
 /**
  * Write `changes` into `folder`: each file whole, its folders made; a file given `null` removed,
- * with every folder that leaves empty, since a git store keeps no empty folder either.
+ * with every folder that leaves empty.
  */
 export async function writeIn(folder: string, changes: Changes): Promise<void> {
   for (const [path, text] of Object.entries(changes)) {
@@ -72,10 +73,51 @@ export async function writeIn(folder: string, changes: Changes): Promise<void> {
       await removeEmpty(folder, dirname(file))
       continue
     }
-    await mkdir(dirname(file), { recursive: true })
-    const writing = join(dirname(file), `.${basename(file)}.${process.pid}${WRITING}`)
-    await writeFile(writing, text, 'utf8')
-    await rename(writing, file)
+    await writeFileWhole(file, text)
+  }
+}
+
+/**
+ * Write one file whole, its folders made: written aside in its directory, then moved over the old
+ * one. A write in place empties the file before it fills it, so a read in between found half a
+ * run's card, which does not parse, and the run was not there for that read. A write that fails
+ * leaves the old file as it was and nothing beside it.
+ */
+export async function writeFileWhole(path: string, content: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const aside = join(dirname(path), `.${basename(path)}.${process.pid}-${randomBytes(4).toString('hex')}${WRITING}`)
+  try {
+    await writeFile(aside, content, 'utf8')
+    await rename(aside, path)
+  } catch (err) {
+    await rm(aside, { force: true }).catch(() => {})
+    throw err
+  }
+}
+
+/**
+ * The plain-file seams an operation on a project's data needs: read, write, delete and list files
+ * under the project's directory. Injectable so an operation is unit-testable off disk; production
+ * takes {@link nodeDataFiles}.
+ */
+export interface DataFiles {
+  /** Read one file; rejects when it cannot — a caller reads the rejection as "absent". */
+  read: (path: string) => Promise<string>
+  /** Write one file, creating parents. */
+  write: (path: string, content: string) => Promise<void>
+  /** Delete one file. */
+  remove: (path: string) => Promise<void>
+  /** The files under a directory, by filename; a missing directory reads as none. */
+  list: (dir: string) => Promise<string[]>
+}
+
+/** {@link DataFiles} over `node:fs/promises`. */
+export function nodeDataFiles(): DataFiles {
+  return {
+    read: path => readFile(path, 'utf8'),
+    write: writeFileWhole,
+    remove: path => rm(path),
+    list: dir => readdir(dir).catch((): string[] => []),
   }
 }
 

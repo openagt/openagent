@@ -91,7 +91,7 @@ describe('LinkActions', () => {
     // converges the project's data and re-reads.
     runModuleCommand.mockResolvedValue({ ok: true, output: null })
     await run.mock.calls[0]![0].act('p1', ['add', 'x'])
-    expect(runModuleCommand).toHaveBeenCalledWith('p1', '@x/queue', ['add', 'x'], undefined, true, undefined)
+    expect(runModuleCommand).toHaveBeenCalledWith('p1', '@x/queue', ['add', 'x'], undefined, undefined)
     // Done: the button says so and rests, with the keyboard still on it, and a second press sends nothing.
     const rested = await screen.findByRole('button', { name: 'Queued' })
     expect(rested.getAttribute('aria-disabled')).toBe('true')

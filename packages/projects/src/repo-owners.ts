@@ -1,12 +1,12 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { personalFolder, withPersonalFolder, type PersonalFolderDeps, type FileBranchWrite } from '@openagt/store-filesystem'
+import { errorMessage } from '@openagt/git-branches'
+import { personalFolder, writeFileWhole, type DataWrite } from '@openagt/store-filesystem'
 
 /**
  * The users and organizations at a git host whose repositories the person wants listed beside
  * the ones on their computer (Rom's design: "GitHub users/orgs, e.g. vikejs"), each as
- * `<host>/<name>`: `github.com/vikejs`. One file in the personal folder, `repo-owners.json`, so
- * every computer of theirs lists the same.
+ * `<host>/<name>`: `github.com/vikejs`. One file in the personal folder, `repo-owners.json`.
  */
 
 export const REPO_OWNERS_FILE = 'repo-owners.json'
@@ -33,17 +33,11 @@ export async function readRepoOwners(folder: string = personalFolder()): Promise
   }
 }
 
-/** Write the owners, committed in the personal folder, so they go to every computer that syncs it. */
-export async function writeRepoOwners(owners: readonly string[], deps: PersonalFolderDeps = {}): Promise<FileBranchWrite> {
-  const folder = deps.folder ?? personalFolder()
+/** Write the owners. */
+export async function writeRepoOwners(owners: readonly string[], folder: string = personalFolder()): Promise<DataWrite> {
   const kept = [...new Set(owners.filter(isRepoOwner))].slice(0, MAX_OWNERS)
-  return withPersonalFolder(
-    folder,
-    'update the repo owners',
-    async () => {
-      await mkdir(folder, { recursive: true })
-      await writeFile(join(folder, REPO_OWNERS_FILE), JSON.stringify({ owners: kept }, null, 2) + '\n')
-    },
-    deps,
+  return writeFileWhole(join(folder, REPO_OWNERS_FILE), JSON.stringify({ owners: kept }, null, 2) + '\n').then(
+    () => ({ ok: true as const }),
+    err => ({ ok: false as const, error: errorMessage(err) }),
   )
 }

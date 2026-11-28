@@ -13,7 +13,7 @@ test("the person's name and picture: saved with the person, each part read stric
   assert.match((await store.read(PERSON, SETTINGS_FILE)) ?? '', /"user-info\.person"/)
 
   // Only a picture on the web, and a name that is one line: what is not valid goes, the rest stays.
-  const saved = (value: unknown) => store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'user-info.person': value }) }, 'by hand')
+  const saved = (value: unknown) => store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'user-info.person': value }) })
   await saved({ name: ' Ada ', picture: 'file:///etc/passwd' })
   assert.deepEqual(await settings.get(PERSON_INFO), { name: 'Ada' })
   await saved({ name: 'a\nb', picture: 'https://avatars.example/ada.png' })
@@ -38,7 +38,7 @@ test('the profiles: saved with the person, Default first and built in until chan
   assert.equal(profileOf(all, undefined).id, DEFAULT_PROFILE)
 
   // What is not a profile, or not an option one holds, is left out.
-  await store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'profiles.saved': [{ id: 'Bad Id', name: 'x', options: {} }, { id: 'ok', name: ' Ok ', options: { github: { account: 7 }, model: 'x', skills: { project: ['a', 3] }, plugins: { without: ['Not A Plugin'] } } }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs', 'Not A Plugin'] } } }] }) }, 'by hand')
+  await store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'profiles.saved': [{ id: 'Bad Id', name: 'x', options: {} }, { id: 'ok', name: ' Ok ', options: { github: { account: 7 }, model: 'x', skills: { project: ['a', 3] }, plugins: { without: ['Not A Plugin'] } } }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs', 'Not A Plugin'] } } }] }) })
   assert.deepEqual(await settings.get(PROFILES), [{ id: 'ok', name: 'Ok', options: {} }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs'] } } }])
   assert.equal(profileIdOf(' Social Media! '), 'social-media')
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
@@ -53,7 +53,7 @@ test("the scheduled commands a computer runs: kept on the computer, by project t
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), picks)
   assert.match((await store.read(COMPUTER, SETTINGS_FILE)) ?? '', /"scheduled-agents\.commands"/)
 
-  const saved = (value: unknown) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'scheduled-agents.commands': value }) }, 'by hand')
+  const saved = (value: unknown) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'scheduled-agents.commands': value }) })
   await saved({ shop: { 'work-queue': { on: 'yesterday', pace: { every: 6 } }, triage: { on: '2026-10-03T08:00:00.000Z', pace: 'often' } }, empty: { tidy: {} }, other: 'on' })
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { shop: { triage: { on: '2026-10-03T08:00:00.000Z' } } })
   await saved([])
@@ -89,7 +89,7 @@ test("a project's name, colour, picture and repos: kept when they are one, each 
   const store = chainStore([memoryStore()])
   const settings = settingsIn(store)
   const base = { id: 'shop', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z' }
-  const saved = (record: Record<string, unknown>) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'projects.list': [{ ...base, ...record }] }) }, 'by hand')
+  const saved = (record: Record<string, unknown>) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'projects.list': [{ ...base, ...record }] }) })
   const logo = 'data:image/png;base64,iVBORw0KGgo='
   await saved({ label: '  Shop  ', color: PROJECT_COLORS[2], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent', 'github.com/vikejs/vike'] })
   assert.deepEqual(await settings.get(PROJECTS), [{ ...base, label: 'Shop', color: PROJECT_COLORS[2], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent'] }])

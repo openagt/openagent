@@ -1,6 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { DATA_BRANCH, isSafeAgentId } from './branch-names.js'
+import { isSafeAgentId } from './branch-names.js'
 import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch } from './git.js'
 import { type GitRunner, START_FROM, isBranchName, type StartFrom, type RunFound } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
@@ -247,20 +247,18 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
 /**
  * The branches a run can start from besides the main branch and the folder's, read live from
  * origin each time the menu opens: all of origin's but its main branch, which the menu lists
- * first, and the branch that holds the runs' records, which is no code to start from. `branches`
- * is absent where origin could not be read.
+ * first. `branches` is absent where origin could not be read.
  */
 export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[] }> => {
   const git = await originGit(host.root, host.gitAccess)
   const [listed, main] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root)])
   if (!listed) return {}
-  return { branches: listed.filter(branch => branch !== DATA_BRANCH && `origin/${branch}` !== main) }
+  return { branches: listed.filter(branch => `origin/${branch}` !== main) }
 })
 
 /**
  * The branches a copy of the repo in `folder` can start from, read live from its origin as an
- * account of OpenAgent's: its main branch, origin's default, and the others, the branch that holds
- * the runs' records left out. `branches` is absent where origin could not be read; nothing at all
+ * account of OpenAgent's: its main branch, origin's default, and the others. `branches` is absent where origin could not be read; nothing at all
  * for a folder that is no repository's top, or one with no origin.
  */
 export const repoBranches = read(async (host: RpcHost, { folder }: { folder: string }): Promise<{ main?: string; branches?: string[] }> => {
@@ -270,7 +268,7 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
   const main = (await originDefaultBranch(folder).catch(() => undefined))?.slice('origin/'.length)
   const git = await originGit(folder, host.gitAccess)
   const listed = git ? await branchesOnOrigin(folder, git) : undefined
-  return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== DATA_BRANCH && branch !== main) } : {}) }
+  return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== main) } : {}) }
 })
 
 /** Pick where every next run of the project started on this computer starts from; none: the main branch. */

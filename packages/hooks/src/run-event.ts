@@ -57,7 +57,7 @@ export type ChoiceBy = 'user' | 'auto'
  * (`session-update`), the question a turn ended on (`choice`), what it cost (`usage`) and how it
  * ended (`end`). **The rest of this union is a reading vocabulary for runs recorded before the
  * daemon stopped running agents** — OpenAgent's own narration back then. They are kept
- * because that history is still on the data branch and still has to render.
+ * because that history is still recorded and still has to render.
  *
  * Every event read from a diary line that says when it was written carries that time as `at`
  * (ISO 8601), so the timeline shows the same times live, after a reload, and once the run has

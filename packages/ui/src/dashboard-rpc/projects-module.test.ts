@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DATA_BRANCH, excludeFromGit } from '@openagt/git-branches'
-import { withFileBranch } from '@openagt/store-filesystem'
+import { excludeFromGit } from '@openagt/git-branches'
+import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
 import { listProjects } from '../distribution-hooks.js'
 import { OPENAGENT_DIR } from '@openagt/hooks'
 import { handDownTestDistribution } from '../test-distribution.js'
@@ -76,7 +76,7 @@ async function usedProject(folder: string): Promise<void> {
   execFileSync('git', ['add', '-A'], { cwd: join(folder, '.branches', 'agent-worked') })
   execFileSync('git', ['commit', '-q', '-m', 'work'], { cwd: join(folder, '.branches', 'agent-worked') })
   // The agents' records, and what a run leaves in the runner's directory.
-  assert.equal((await withFileBranch(folder, DATA_BRANCH, 'a record', async dir => writeFile(join(dir, 'card.json'), '{}\n'))).ok, true)
+  assert.equal((await withProjectData(folder, dir => writeFileWhole(join(dir, 'card.json'), '{}\n'))).ok, true)
   await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
   await writeFile(join(folder, '.agent-runner', 'runs', 'r1.stderr'), 'a warning\n')
   // Hidden from git, as the tools hide their own.
@@ -96,10 +96,11 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
   try {
     await usedProject(folder)
     await writeFile(join(folder, 'mine.txt'), 'mine\n')
-    // A remote that holds the person's branch and an older copy of the records.
+    // A remote that holds the person's branch.
     execFileSync('git', ['init', '-q', '--bare', join(base, 'origin.git')])
     git('remote', 'add', 'origin', join(base, 'origin.git'))
-    git('push', '-q', 'origin', 'HEAD:refs/heads/main', `${DATA_BRANCH}:refs/heads/${DATA_BRANCH}`)
+    git('push', '-q', 'origin', 'HEAD:refs/heads/main')
+    const records = await projectDataDir(folder)
     const remote = git('ls-remote', 'origin')
     const head = git('rev-parse', 'HEAD')
     const worked = git('rev-parse', 'agent-worked')
@@ -109,7 +110,7 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
     assert.deepEqual(outcome, {
       ok: true,
       cleanup: {
-        removed: ['.branches/agent-idle', '.branches/agent-worked', '.agent-runner/runs', '.agent-runner', `.branches/${DATA_BRANCH}`, `branch ${DATA_BRANCH}`, '.branches', 'setting agent-data.share', '.openagent'],
+        removed: ['.branches/agent-idle', '.branches/agent-worked', '.branches', '.agent-runner/runs', '.agent-runner', records, '.openagent'],
         kept: [],
         failed: [],
       },
@@ -119,7 +120,8 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
     assert.equal(await readFile(join(folder, 'mine.txt'), 'utf8'), 'mine\n')
     assert.equal(git('rev-parse', 'HEAD'), head, 'the person\'s branch is where it was')
     assert.equal(git('rev-parse', 'agent-worked'), worked, 'the branch with work on it stays')
-    assert.deepEqual(git('for-each-ref', '--format=%(refname:short)', 'refs/heads').trim().split('\n').filter(name => name === 'agent-idle' || name === DATA_BRANCH), [], 'the empty branch and the records\' branch went')
+    assert.deepEqual(git('for-each-ref', '--format=%(refname:short)', 'refs/heads').trim().split('\n').filter(name => name === 'agent-idle'), [], 'the empty branch went')
+    await assert.rejects(stat(records), 'and so did the records')
     assert.equal(git('ls-remote', 'origin'), remote, 'nothing on the remote changed')
     assert.equal(git('status', '--porcelain').trim(), '?? mine.txt')
     assert.doesNotMatch(await readFile(join(folder, '.git', 'info', 'exclude'), 'utf8'), /^\/\.(agent-runner|branches)$/m, 'the rules that hid them went with them')
@@ -164,15 +166,14 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     assert.deepEqual(cleanup?.failed, [])
     assert.deepEqual(cleanup?.kept, [
       { path: '.branches/agent-idle', reason: 'agent-idle has uncommitted work; the checkout was kept' },
-      { path: `.branches/${DATA_BRANCH}`, reason: 'not made by branches' },
       { path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' },
-      { path: `branch ${DATA_BRANCH}`, reason: `another project on the list uses it: ${second}` },
+      { path: await projectDataDir(folder), reason: `another project on the list uses it: ${second}` },
       { path: '.openagent/notes.md', reason: 'git tracks it' },
     ])
     assert.deepEqual(cleanup?.removed, ['.branches/agent-worked', '.agent-runner/runs', '.openagent/.gitignore'])
     assert.equal(await readFile(join(folder, '.branches', 'agent-idle', 'draft.txt'), 'utf8'), 'draft\n')
     assert.equal(await readFile(join(folder, '.agent-runner', 'config.yml'), 'utf8'), 'personal:\n  memory: off\n')
-    assert.equal(await readFile(join(folder, '.branches', DATA_BRANCH, 'card.json'), 'utf8'), '{}\n', 'the records the other project reads are whole')
+    assert.equal(await readFile(join(await projectDataDir(folder), 'card.json'), 'utf8'), '{}\n', 'the records the other project reads are whole')
     assert.equal(git('status', '--porcelain').trim(), '', 'what stays is still hidden from git')
     assert.deepEqual((await listProjects()).map(listed => listed.path), [second])
   } finally {
@@ -211,11 +212,11 @@ test('removing a project with its files while a run of this machine is alive, on
     const cleanup = outcome.ok ? outcome.cleanup : undefined
     assert.deepEqual(cleanup?.failed, [`scheduled-agents: the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop`])
     assert.deepEqual(cleanup?.kept.filter(kept => kept.reason === 'a clean-up before it did not finish'), [
-      { path: `branch ${DATA_BRANCH}`, reason: 'a clean-up before it did not finish' },
+      { path: await projectDataDir(folder), reason: 'a clean-up before it did not finish' },
       { path: '.openagent', reason: 'a clean-up before it did not finish' },
     ])
     assert.deepEqual(await listProjects(), [])
-    assert.equal(await readFile(join(folder, '.branches', DATA_BRANCH, 'card.json'), 'utf8'), '{}\n', 'the records are whole')
+    assert.equal(await readFile(join(await projectDataDir(folder), 'card.json'), 'utf8'), '{}\n', 'the records are whole')
     assert.equal(await readFile(join(folder, OPENAGENT_DIR, '.gitignore'), 'utf8').then(() => true, () => false), true, "and so is the dashboard's directory")
   } finally {
     for (const [key, value] of Object.entries(before)) {

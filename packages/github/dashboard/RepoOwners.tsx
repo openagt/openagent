@@ -5,7 +5,7 @@ import { server } from './calls.js'
 
 // Settings › GitHub: the users and organizations on GitHub whose repositories the project picker
 // lists beside the ones on this computer and OpenAgent's accounts' own (`composer.where`). They are
-// kept in the person's own folder, the same on each computer.
+// kept in the person's own folder.
 
 export function RepoOwnersSettings() {
   const host = useModuleHost()
@@ -45,7 +45,7 @@ function Owners({ owners, onChanged }: { owners: string[]; onChanged: () => void
     <SettingsSection description="Where the project picker finds repos on GitHub, besides your projects. OpenAgent's own GitHub accounts list their repos there too.">
       <Section title="GitHub users and organizations">
         <div className="space-y-6">
-          <p className="max-w-md text-xs text-faint-foreground">Their repos are listed in the picker, read as the GitHub account runs use; picked, one is cloned. The same on each of your computers.</p>
+          <p className="max-w-md text-xs text-faint-foreground">Their repos are listed in the picker, read as the GitHub account runs use; picked, one is cloned.</p>
           {owners.length > 0 && (
             <SettingsItems aria-label="GitHub users and organizations">
               {owners.map(name => (

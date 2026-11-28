@@ -44,13 +44,13 @@ test('onProjects carries what each project’s state says: its errors, and nothi
     assert.equal('errors' in clean[0]!, false, 'a healthy project has no errors field at all')
     assert.deepEqual(asked, [dir], "each project's state is asked by its folder")
 
-    const stranded = { id: 'store-git-branch:data-sync', title: 'Not syncing with the remote', message: 'the data branch could not be pushed: permission denied', since: '2026-08-20T10:00:00.000Z' }
+    const stranded = { id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: permission denied', since: '2026-08-20T10:00:00.000Z' }
     state = { errors: [stranded], notes: [] }
     const [listed] = await onProjects()
     assert.deepEqual(listed?.errors, [stranded])
     assert.equal('notes' in listed!, false, 'a project nothing notes carries no notes field')
 
-    const here = { id: 'store-filesystem:data-here', words: 'Local only, no remote' }
+    const here = { id: 'projects:not-activated', words: 'Folder not on this disk' }
     state = { errors: [], notes: [here] }
     assert.deepEqual((await onProjects())[0]?.notes, [here])
   } finally {

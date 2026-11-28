@@ -5,11 +5,11 @@ import { POPULATE_ACTION, populateId } from './module.js'
 import { TICKETS_DIR } from './names.js'
 import { readTickets } from './tickets.js'
 
-/** Whether a project has any open ticket, in this machine's copy, with no fetch; a project that cannot be read has none. */
+/** Whether a project has any open ticket: a project that cannot be read has none. */
 export type HasTickets = (project: ProjectRef) => Promise<boolean>
 
 const hasTicketsHere: HasTickets = async project =>
-  (await readTickets(TICKETS_DIR, await commandReader(project.dir, true, nodeGitRunner())).catch(() => [])).length > 0
+  (await readTickets(TICKETS_DIR, await commandReader(project.dir, nodeGitRunner())).catch(() => [])).length > 0
 
 /**
  * "Populate the tickets" (#958, #2394), a first step of this computer's: while no project the

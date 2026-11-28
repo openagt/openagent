@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { callModuleFunction, computerHost, functionKind, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
+import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
 
 /** The app a host is made of in a test: settings in memory, no account, and a lifecycle that tells nobody. */
@@ -13,7 +13,7 @@ const SETTINGS: AppOfHost = { settings: memorySettings(), gitAccess: async () =>
 /** A project whose runs' host knows nothing of any run: what a call about none is given. */
 const NO_RUNS: ServerHostDeps = {
   projects: async () => [{ id: 'p', name: 'p', dir: '/p' }],
-  accounts: { hosts: async () => [], sendAs: async () => ({ ok: false, error: 'no account' }), mergeCommit: async () => ({ pending: false }), runAs: async () => undefined, people: async () => [] },
+  accounts: { hosts: async () => [], mergeCommit: async () => ({ pending: false }), runAs: async () => undefined, people: async () => [] },
   project: async () => ({ id: 'p', name: 'p', dir: '/p' }),
   find: async () => undefined,
   questions: async () => [],
@@ -93,7 +93,6 @@ export default { echo }`,
     for (const name of ['missing', 'plain', 'default', 'toString']) assert.deepEqual(await callModuleFunction(file, name, host, {}), { ok: false, error: `the module has no function ${name}` })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, ['x']), { ok: false, error: 'a call takes an object' })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, { big: 'x'.repeat(MAX_CALL_INPUT) }), { ok: false, error: 'the call input is too large' })
-    assert.deepEqual(await Promise.all(['echo', 'claim', 'plain', 'missing'].map(name => functionKind(file, name))), ['read', 'act', undefined, undefined])
 
     const broken = join(dir, 'broken.mjs')
     await writeFile(broken, 'export const echo = ')

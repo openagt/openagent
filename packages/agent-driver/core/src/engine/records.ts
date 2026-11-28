@@ -1,5 +1,5 @@
 import { isSkillName } from './names.js'
-import type { FileBranchWrite } from '@openagt/store-filesystem'
+import type { DataWrite } from '@openagt/store-filesystem'
 import { isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
@@ -7,10 +7,10 @@ import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
 
 /**
- * A run in flight is a run record (#1774): the `logs` skill's card on the project's `agent-data`
- * branch, written before the agent is spawned with `status: running` and this tool's own mark
+ * A run in flight is a run record (#1774): the `logs` skill's card in the project's data,
+ * written before the agent is spawned with `status: running` and this tool's own mark
  * under `caller`, and written again when the run ends — same id, same file — with how it went.
- * One file for the run's whole life, and every machine that shares the branch reads the same
+ * One file for the run's whole life, and every process reads the same
  * running cards (a scheduler counts them against its caps). No pid is held anywhere: a restart
  * loses nothing.
  *
@@ -221,18 +221,18 @@ export function projectFolders(settings: () => Promise<Pick<Settings, 'get'>>): 
   return async () => (await (await settings()).get(PROJECTS)).map(record => record.path)
 }
 
-/** Put the run's card on the branch before its agent exists. The outcome says whether it reached origin. */
-export function writeMarker(repo: string, card: RunCard, deps: RecordDeps = {}): Promise<FileBranchWrite> {
+/** Record the run's card before its agent exists. */
+export function writeMarker(repo: string, card: RunCard, deps: RecordDeps = {}): Promise<DataWrite> {
   return writeRun(repo, card, [], deps)
 }
 
-/** Take a marker back: a scheduler lost a cap to another machine's marker, so this run never starts. */
-export function withdrawMarker(repo: string, id: string, deps: RecordDeps = {}): Promise<FileBranchWrite> {
+/** Take a marker back: a scheduler lost a cap to another's marker, so this run never starts. */
+export function withdrawMarker(repo: string, id: string, deps: RecordDeps = {}): ReturnType<typeof deleteRun> {
   return deleteRun(repo, id, deps)
 }
 
 /** Record how a run went: its card and its diary, over the marker. */
-export function recordRun(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<FileBranchWrite> {
+export function recordRun(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
   return writeRun(repo, card, diary, deps)
 }
 
@@ -242,7 +242,7 @@ export function recordRun(repo: string, card: RunCard, diary: readonly AnyDiaryL
  * after the reclaim rather than reclaiming first, so the record never says `running` with no
  * checkout behind it. Nothing is written when the branch stayed.
  */
-export async function recordBranchGone(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deleted: readonly string[] | undefined, deps: RecordDeps = {}): Promise<FileBranchWrite | undefined> {
+export async function recordBranchGone(repo: string, card: RunCard, diary: readonly AnyDiaryLine[], deleted: readonly string[] | undefined, deps: RecordDeps = {}): Promise<DataWrite | undefined> {
   if (card.branch === undefined || !deleted?.includes(card.branch)) return undefined
   const branchless: RunCard = { ...card }
   delete branchless.branch

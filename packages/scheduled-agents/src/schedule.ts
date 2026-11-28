@@ -37,7 +37,7 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  *
  * `when` is a shell command, run at the repository root. The command is due while the check
  * exits 0 and prints something other than an empty JSON value. The check may read `$LAST_RUN`,
- * the time its command last started on any machine, or was switched on on this one when that is
+ * the time its command last started, or was switched on when that is
  * later: a check that asks what is new since then goes quiet once a run was started for it.
  * Inside a single-quoted `jq` program the shell does not fill it in: `env.LAST_RUN` reads it there. `every` is how often at most: the
  * command is due only once that long has passed since its last recorded start. A row carries one
@@ -53,7 +53,7 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * command and its words, on the coding agent, model and publish level its own record names; only
  * a run this machine started, as only this machine holds its conversation. An item that names what
  * a new run is for, `{ "for": "<what>", "text": "…" }`, starts one, on the row's agent and model as
- * any row's run, its record naming what it is for: one run for it, across every machine, so the
+ * any row's run, its record naming what it is for: one run for it, so the
  * check names it next time by its run. `"branch": "<name>"` beside it has the run work on that
  * branch, one that exists, instead of a fresh one. Such a check is told `$SWITCHED_ON` too, when
  * the command was switched on on this machine: what came before, it leaves. What the words and
@@ -84,7 +84,7 @@ export interface ScheduledCommand {
   waitsFor?: string
   /** How often the check may run between the minute's ticks, when the row says: its check is cheap and its answer waited for. */
   checkEvery?: { ms: number; text: string }
-  /** Runs in flight at once, across every machine, where no person set another number. */
+  /** Runs in flight at once, where no person set another number. */
   cap: number
   /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a run on Claude Code finds it linked in. */
   dir: string

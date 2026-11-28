@@ -44,7 +44,7 @@ async function answerOf<T>(key: string, start: () => Promise<T>, waitMs: number)
 export const addProject = act(async (host: RpcComputerHost, { path }: { path: string }): Promise<AddResult> => {
   const trimmed = typeof path === 'string' ? path.trim() : ''
   if (!trimmed) return { ok: false, error: 'a project path is required' }
-  return addFolder(host, trimmed, false)
+  return addFolder(host, trimmed)
 })
 
 /**
@@ -73,7 +73,7 @@ export const addFromAddress = act(async (host: RpcComputerHost, { address, waitM
     const access = await host.gitAccess(`https://${target.address}`)
     const cloned = await cloneProject(typed, access ? { access } : {})
     if (!cloned.ok) return cloned
-    const added = await addFolder(host, cloned.path, false)
+    const added = await addFolder(host, cloned.path)
     return added.ok ? { ...added, path: cloned.path } : added
   }, waitMs)
 })
@@ -92,7 +92,7 @@ export const newProject = act(async (host: RpcComputerHost, { name }: { name: st
   const path = join(homedir(), 'projects', trimmed)
   if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` }
   await mkdir(path, { recursive: true })
-  const added = await addFolder(host, path, false)
+  const added = await addFolder(host, path)
   return added.ok ? { ...added, path } : added
 })
 

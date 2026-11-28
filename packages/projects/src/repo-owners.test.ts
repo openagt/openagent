@@ -9,7 +9,7 @@ test('the owners whose repositories are listed: one file in the personal folder,
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'repo-owners-')))
   try {
     assert.deepEqual(await readRepoOwners(folder), [])
-    assert.deepEqual(await writeRepoOwners(['github.com/vikejs', 'github.com/vikejs', 'vikejs', 'github.com/../x'], { folder }), { ok: true, changed: true, pushed: false })
+    assert.deepEqual(await writeRepoOwners(['github.com/vikejs', 'github.com/vikejs', 'vikejs', 'github.com/../x'], folder), { ok: true })
     assert.deepEqual(await readRepoOwners(folder), ['github.com/vikejs'], 'once, and only host/name')
     await writeFile(join(folder, 'repo-owners.json'), '{"owners": ["github.com/brillout", 7, "evil"]}')
     assert.deepEqual(await readRepoOwners(folder), ['github.com/brillout'])

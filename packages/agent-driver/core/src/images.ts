@@ -6,8 +6,8 @@ import { IMAGE_MAX_BYTES, IMAGES_PER_MESSAGE } from './image-bounds.js'
 
 // The images a person's messages go with, kept on this computer only: one folder of the user's,
 // `$XDG_CONFIG_HOME/openagent-images` or `~/.openagent-images`, beside OpenAgent's other files and
-// readable by that user only. Not in a run's checkout, which its work is pushed from, nor in the
-// personal folder or a project's agent data, which are pushed too. A message, a run's record and
+// readable by that user only. Not in a run's checkout, which its work is pushed from, nor
+// among the records in the personal folder. A message, a run's record and
 // every hop between name an image by the name it is kept under, its content's hash and its kind
 // (`<sha256>.png`); only a driver, as it hands the image to its agent, reads the file.
 

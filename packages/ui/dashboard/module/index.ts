@@ -47,8 +47,8 @@ export interface ModuleHost {
   runCommand(projectId: string, args: string[], command?: string): Promise<ModuleCommandResult>
   /**
    * The same, for a command that changes the project's data (a claim released, an entry added):
-   * the dashboard then syncs the project's data with origin and forgets what it had read, so the
-   * change shows at once instead of at the next sync.
+   * the dashboard then forgets what it had read, so the change shows at once instead of at the
+   * next read.
    * `input` is what the command reads on standard input: a whole file it writes, a ticket say.
    */
   act(projectId: string, args: string[], command?: string, input?: string): Promise<ModuleCommandResult>
@@ -154,8 +154,8 @@ export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runCompute
 export function moduleHost(base: ModuleHostBase): ModuleHost {
   return {
     ...base,
-    runCommand: (projectId, args, command) => runModuleCommand(projectId, base.package, args, command, false),
-    act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, true, input),
+    runCommand: (projectId, args, command) => runModuleCommand(projectId, base.package, args, command),
+    act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, input),
     runComputerCommand: (args, command, input) => runComputerCommand(base.package, args, command, input),
     call: (projectId, name, input) => callModule(base.package, name, projectId, input),
     callComputer: (name, input) => callModule(base.package, name, null, input),
@@ -338,8 +338,6 @@ export { Avatar } from '../components/PersonMenu.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
 // A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).
-export { SendAs, firstSendAs } from '../components/SendAs.js'
-export { ModuleFixPress } from '../components/Attention.js'
 export { PathStrip } from '../components/PathStrip.js'
 
 export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '../components/ui/dialog.js'

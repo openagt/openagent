@@ -119,7 +119,7 @@ export function QueuePage({ projects }: UiPageProps) {
         }),
       ),
     NOTHING_READ,
-    // A local read, no fetch: cheap enough to follow the queue closely.
+    // A local read: cheap enough to follow the queue closely.
     10_000,
     [key],
     // Kept for the next visit: the page opens with the last list, faded until it is read again.

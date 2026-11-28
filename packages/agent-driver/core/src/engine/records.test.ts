@@ -1,28 +1,25 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { DATA_BRANCH } from '@openagt/git-branches'
 import { findRun, listRuns, readDiary } from '../record-store.js'
 import { lasting, markerCard, recordRun, runnerMark, withdrawMarker, writeMarker } from './records.js'
-import { git, removeRepo, testRepo } from './test-repo.js'
+import { removeRepo, testRepo } from './test-repo.js'
 
-// The marker is the logs skill's record, on the real branch: written before the agent exists,
-// read by every machine, written again at the end over the same file.
+// The marker is the logs skill's record: written before the agent exists,
+// read by every process, written again at the end over the same file.
 
 const mark = { host: 'this-box', pid: 4242 }
 
-test('a marker is a running card on agent-data, pushed to origin, that the logs skill lists like any run', async () => {
+test('a marker is a running card that the logs skill lists like any run', async () => {
   const repo = await testRepo()
   try {
     const card = markerCard({ id: '2026-09-16T14-01-00-000Z', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark })
-    const written = await writeMarker(repo, card)
-    assert.ok(written.ok && written.pushed, 'the marker reached origin, so another machine sees it')
+    assert.deepEqual(await writeMarker(repo, card), { ok: true })
     const found = await findRun(repo, card.id)
     assert.equal(found?.status, 'running')
     assert.equal(found?.intent, '/work-queue')
     assert.deepEqual(runnerMark(found!), mark)
     assert.equal(found?.caller?.['host'], mark.host, 'the machine, where a reader looks for it on a live card too')
     assert.deepEqual(await readDiary(repo, card.id), [])
-    assert.match(await git(['log', '-1', '--format=%s', `origin/${DATA_BRANCH}`], repo), /^logs: record run 2026-09-16T14-01-00-000Z/)
   } finally {
     await removeRepo(repo)
   }

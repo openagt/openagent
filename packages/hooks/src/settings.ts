@@ -67,7 +67,6 @@ export function settingsIn(store: Store): Settings {
           const sorted = Object.fromEntries(Object.entries(saved).sort(([a], [b]) => a.localeCompare(b)))
           return { [SETTINGS_FILE]: `${JSON.stringify(sorted, null, 2)}\n` }
         },
-        `setting ${setting.key}`,
       )
     },
   }

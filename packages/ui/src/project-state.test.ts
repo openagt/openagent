@@ -7,7 +7,7 @@ import { clearCache } from './dashboard/cache.js'
 
 /** A distribution of one module that says `said` when asked about a project. */
 function saying(said: AppAttention) {
-  const hooks = createHooks([{ module: defineModule({ name: 'store-git-branch', hooks: { 'store.backend': memoryStore(), 'app.attention': said } }) }], { onError: () => {} })
+  const hooks = createHooks([{ module: defineModule({ name: 'github', hooks: { 'store.backend': memoryStore(), 'app.attention': said } }) }], { onError: () => {} })
   return async () => hooks
 }
 
@@ -19,10 +19,10 @@ test("a project's errors are what the modules on in it say needs setting up, its
       hooks: saying(({ project }) => {
         asked.push(`${project?.id} at ${project?.dir}`)
         return [
-          { kind: 'setup', scope: 'project', id: 'data-sync', words: 'Not syncing with the remote', detail: 'origin refused the push', since: '2026-11-20T10:00:00.000Z' },
+          { kind: 'setup', scope: 'project', id: 'unreachable', words: 'The remote is unreachable', detail: 'origin refused the push', since: '2026-11-20T10:00:00.000Z' },
           { kind: 'setup', scope: 'computer', words: 'No account to push as' },
           { kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs answer' },
-          { kind: 'note', scope: 'project', id: 'data-here', words: 'Records kept on this machine' },
+          { kind: 'note', scope: 'project', id: 'not-activated', words: 'Not activated' },
         ]
       }),
     },
@@ -30,10 +30,10 @@ test("a project's errors are what the modules on in it say needs setting up, its
   assert.deepEqual(asked, ['shop-1 at /work/shop'])
   assert.deepEqual(state, {
     errors: [
-      { id: 'store-git-branch:data-sync', title: 'Not syncing with the remote', message: 'origin refused the push', since: '2026-11-20T10:00:00.000Z' },
-      { id: 'store-git-branch:No account to push as', title: 'No account to push as' },
+      { id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin refused the push', since: '2026-11-20T10:00:00.000Z' },
+      { id: 'github:No account to push as', title: 'No account to push as' },
     ],
-    notes: [{ id: 'store-git-branch:data-here', words: 'Records kept on this machine' }],
+    notes: [{ id: 'github:not-activated', words: 'Not activated' }],
   })
   // A module that cannot answer says nothing, and the project's page still opens.
   const broken = await readProjectState({ id: 'shop-1', path: '/work/shop' }, { hooks: async () => Promise.reject(new Error('no distribution')) })
@@ -43,12 +43,12 @@ test("a project's errors are what the modules on in it say needs setting up, its
 test("the daemon's reader answers from what it read last, and reads again in the background once that is half a minute old", async () => {
   clearCache()
   let reads = 0
-  let words = 'Not syncing with the remote'
+  let words = 'The remote is unreachable'
   const reader = projectStateReader({ hooks: saying(() => (reads++, [{ kind: 'setup', scope: 'project', words }])) })
   const project = { id: 'p', path: '/work/cached' }
-  assert.equal((await reader(project)).errors[0]?.title, 'Not syncing with the remote')
+  assert.equal((await reader(project)).errors[0]?.title, 'The remote is unreachable')
   words = 'Something else'
-  assert.equal((await reader(project)).errors[0]?.title, 'Not syncing with the remote', 'within half a minute, the last read answers')
+  assert.equal((await reader(project)).errors[0]?.title, 'The remote is unreachable', 'within half a minute, the last read answers')
   assert.equal(reads, 1)
   clearCache()
 })

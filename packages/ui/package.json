@@ -117,8 +117,6 @@
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/store-filesystem": "workspace:*",
-    "@openagt/store-git-branch": "workspace:*",
-    "@openagt/store-git-repository": "workspace:*",
     "@openagt/tickets": "workspace:*",
     "@openagt/ui-card-waiting": "workspace:*",
     "@openagt/ui-pane-changes": "workspace:*",

@@ -1,163 +1,98 @@
 import { readdir, readFile, rm, stat } from 'node:fs/promises'
-import { join, sep } from 'node:path'
-import { DATA_BRANCH, nodeGitRunner, sessionsHomeOf } from '@openagt/git-branches'
+import { dirname, join } from 'node:path'
+import { errorMessage, nodeGitRunner, sessionsHomeOf, withLockFile, type LockFileDeps } from '@openagt/git-branches'
 import { repositoryAddress, type GitRunner } from '@openagt/hooks'
-import { PROJECTS_DIR } from './folders.js'
-import { personalFolder, withPersonalFolder, type PersonalFolderDeps } from './personal-folder.js'
-import {
-  branchReach,
-  fileBranchPath,
-  fileBranchRepo,
-  listBranchDir,
-  openBranchReader,
-  pullFileBranch,
-  readBranchFile,
-  readSharing,
-  withFileBranch,
-  writeFileBranchDetached,
-  type BranchReader,
-  type CommitMessage,
-  type DetachedWrite,
-  type FileBranchDeps,
-  type FileBranchSync,
-  type FileBranchWrite,
-} from './file-branch.js'
+import { foldersOf, lockNamed, projectKey, PROJECTS_DIR, type Folders } from './folders.js'
 
-// Where a project's agent data lives. By default in the person's own folder on this machine
-// (`personal-folder.ts`), each project's data under `projects/<project>/`, so adding a project puts
-// nothing in its repository. A project the person shares writes to its own repository's
-// `agent-data` branch instead (`file-branch.ts`), which goes to its remote. One place per project
-// at a time: switching moves the data over (store-git-branch's `share.ts`).
+// Where a project's agent data lives: in the person's own folder on this computer, each project's
+// under `projects/<project>/`, so a project puts nothing in its repository. What OpenAgent writes
+// there outside the store's chain (the runs' records, the tickets, the queue) is written here, under
+// the same lock as the store's saves of that project.
 
-/** The directory, in the personal folder, holding the records of the sessions with no project (git-branches' `sessions.ts`). */
+/** The directory, in the person's folder, holding the records of the sessions with no project (git-branches' `sessions.ts`). */
 export const SESSIONS_DIR = 'sessions'
 
-/** Injectable seams; production takes the defaults. A project's data is in either place, so it takes the seams of both. */
-export type ProjectDataDeps = FileBranchDeps & PersonalFolderDeps
+/** Injectable seams; production takes the defaults. */
+export interface ProjectDataDeps {
+  git?: GitRunner
+  lock?: LockFileDeps
+  folders?: Folders
+}
+
+/** Where one project's data is: its path under the person's folder, which names its lock too. */
+interface Place {
+  folders: Folders
+  path: string
+}
 
 /**
- * Where one project's data is: its directory in the personal folder, or the persistent checkout of
- * its `agent-data` branch when the person shares the project. `repo` is the clone's own directory,
- * the same from any of its worktrees.
- */
-export type DataPlace = { kind: 'personal'; repo: string; folder: string; dir: string } | { kind: 'branch'; repo: string; dir: string }
-
-/**
- * The name a project's directory has in the personal folder: its repository's address
- * (`github.com/me/shop`), so the same project has the same directory on every machine; a
- * project with no address is named by its folder on this disk (`local/Users/me/notes`).
+ * The name a project's directory has in the person's folder: its repository's address
+ * (`github.com/me/shop`), or `local/` and its folder's path for a project with none.
  */
 export async function projectKeyAt(repo: string, git: GitRunner = nodeGitRunner()): Promise<string> {
-  const address = await repositoryAddress(repo, git)
-  const parts = (address ?? ['local', ...repo.split(sep)].join('/')).split('/').filter(part => part && part !== '.' && part !== '..')
-  return parts.join('/')
+  const remote = await repositoryAddress(repo, git)
+  return projectKey({ dir: repo, ...(remote !== undefined ? { remote } : {}) })
 }
 
-/** Where the project `cwd` is in writes and reads its data right now; for the sessions home, where the sessions with no project keep theirs. Never throws. */
-export async function projectDataPlace(cwd: string, deps: ProjectDataDeps = {}): Promise<DataPlace> {
+/** The clone's own directory, the same from any of its worktrees; `cwd` itself outside a repository. */
+async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
+  const gitDir = (await git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd).catch(() => '')).trim()
+  return gitDir ? dirname(gitDir) : cwd
+}
+
+async function placeOf(cwd: string, deps: ProjectDataDeps): Promise<Place> {
+  const folders = deps.folders ?? foldersOf()
+  // The sessions with no project keep their records together.
+  if ((await sessionsHomeOf(cwd)) !== undefined) return { folders, path: SESSIONS_DIR }
   const git = deps.git ?? nodeGitRunner()
-  // The sessions with no project keep their records together, in the personal folder.
-  const sessions = await sessionsHomeOf(cwd)
-  if (sessions !== undefined) {
-    const folder = deps.folder ?? personalFolder()
-    return { kind: 'personal', repo: sessions, folder, dir: join(folder, SESSIONS_DIR) }
-  }
-  const repo = (await fileBranchRepo(cwd, git)) ?? cwd
-  if (await readSharing(repo, git)) return { kind: 'branch', repo, dir: await fileBranchPath(repo, DATA_BRANCH, git) }
-  const folder = deps.folder ?? personalFolder()
-  return { kind: 'personal', repo, folder, dir: join(folder, PROJECTS_DIR, await projectKeyAt(repo, git)) }
+  return { folders, path: join(PROJECTS_DIR, ...(await projectKeyAt(await cloneOf(cwd, git), git)).split('/')) }
 }
 
-/** Both places a project's data may be, whichever it is in now: its directory in the personal folder, and its branch's checkout. */
-export async function projectDataDirs(cwd: string, deps: ProjectDataDeps = {}): Promise<{ personal: string; branch: string }> {
-  const git = deps.git ?? nodeGitRunner()
-  const repo = (await fileBranchRepo(cwd, git)) ?? cwd
-  return { personal: join(deps.folder ?? personalFolder(), PROJECTS_DIR, await projectKeyAt(repo, git)), branch: await fileBranchPath(repo, DATA_BRANCH, git) }
-}
-
-/** The directory a long-lived process reads the project's data off. */
+/** The directory the data of the project `cwd` is in is kept in; for the sessions home, where the sessions with no project keep theirs. Never throws. */
 export async function projectDataDir(cwd: string, deps: ProjectDataDeps = {}): Promise<string> {
-  return (await projectDataPlace(cwd, deps)).dir
+  const { folders, path } = await placeOf(cwd, deps)
+  return join(folders.personal, path)
 }
+
+/** How one write of a project's data went. */
+export type DataWrite = { ok: true } | { ok: false; error: string }
 
 /**
- * Apply one change to the project's data from a long-lived process, `op` handed the project's
- * directory: the personal folder's write, or the branch's sync-commit-push cycle. Never throws.
+ * Apply one change to the project's data, `op` handed the project's directory: one at a time per
+ * project, across every process on this computer. Never throws: a caller on a background tick has
+ * nothing to catch it.
  */
-export async function withProjectData(cwd: string, message: CommitMessage, op: (dir: string) => Promise<void>, deps: ProjectDataDeps = {}): Promise<FileBranchWrite> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return withFileBranch(place.repo, DATA_BRANCH, message, op, deps)
-  return withPersonalFolder(place.folder, message, () => op(place.dir), deps)
-}
-
-/**
- * Apply one change as a one-shot writer (a command an agent runs): the branch's detached write
- * when the project is shared, else the personal folder's own write. Throws with the reason when
- * the change could not land.
- */
-export async function writeProjectDataDetached(cwd: string, message: CommitMessage, op: (dir: string) => Promise<void>, deps: ProjectDataDeps = {}): Promise<DetachedWrite> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return writeFileBranchDetached(cwd, DATA_BRANCH, message, op, deps)
-  const written = await withPersonalFolder(place.folder, message, () => op(place.dir), deps)
-  if (!written.ok) throw new Error(written.error)
-  return { changed: written.changed }
-}
-
-/** One file of the project's data, by its path in the project's directory; `undefined` when absent. Never throws. */
-export async function readProjectFile(cwd: string, rel: string, opts: { fresh?: boolean } = {}, deps: ProjectDataDeps = {}): Promise<string | undefined> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return readBranchFile(cwd, DATA_BRANCH, rel, opts, deps)
-  return readFile(join(place.dir, rel), 'utf8').catch(() => undefined)
-}
-
-/** The entries of one directory of the project's data, by name; `[]` when absent. Never throws. */
-export async function listProjectDir(cwd: string, dir: string, opts: { fresh?: boolean } = {}, deps: ProjectDataDeps = {}): Promise<string[]> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return listBranchDir(cwd, DATA_BRANCH, dir, opts, deps)
-  return readdir(join(place.dir, dir)).catch((): string[] => [])
-}
-
-/** Reads of the project's data for a reader that opens many files. */
-export type ProjectReader = Pick<BranchReader, 'read' | 'list'>
-
-/**
- * Open the project's data for reading from any clone: the branch fetched once (see
- * `openBranchReader`), or the personal folder's directory as it is on disk.
- */
-export async function openProjectReader(cwd: string, deps: ProjectDataDeps = {}): Promise<ProjectReader> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return openBranchReader(cwd, DATA_BRANCH, deps)
-  return {
-    read: rel => readFile(join(place.dir, rel), 'utf8').catch(() => undefined),
-    list: dir => readdir(join(place.dir, dir)).catch((): string[] => []),
+export async function withProjectData(cwd: string, op: (dir: string) => Promise<void>, deps: ProjectDataDeps = {}): Promise<DataWrite> {
+  try {
+    const { folders, path } = await placeOf(cwd, deps)
+    await withLockFile(lockNamed(path, folders), deps.lock, () => op(join(folders.personal, path)))
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) }
   }
 }
 
-/**
- * The eager pull: a shared project's branch synced with its remote; for the personal folder,
- * nothing to sync, only the folder made on the first call. Never throws.
- */
-export async function pullProjectData(cwd: string, deps: ProjectDataDeps = {}): Promise<FileBranchSync> {
-  const place = await projectDataPlace(cwd, deps)
-  if (place.kind === 'branch') return pullFileBranch(place.repo, DATA_BRANCH, deps)
-  const made = await withPersonalFolder(place.folder, 'sync', async () => {}, deps)
-  if (!made.ok) return { ok: false, error: made.error }
-  return { ok: true, reach: await branchReach(place.repo, deps.git) }
+/** Reads of the project's data, by paths in the project's directory: what is not there reads as absent. */
+export interface ProjectReader {
+  /** One file's content, or `undefined` when there is no such file. */
+  read: (rel: string) => Promise<string | undefined>
+  /** One directory's entries by name; `[]` when there is no such directory. */
+  list: (dir: string) => Promise<string[]>
 }
 
-/**
- * Take the project's directory out of the personal folder, as one commit: for a person who removes
- * a project and asks for its files to go too. Answers the directory when it was there. Never throws.
- */
-export async function removePersonalData(cwd: string, deps: ProjectDataDeps = {}): Promise<{ ok: true; removed?: string } | { ok: false; error: string }> {
-  const folder = deps.folder ?? personalFolder()
-  const { personal } = await projectDataDirs(cwd, deps)
-  if (!(await stat(personal).then(() => true, () => false))) return { ok: true }
-  const removed = await withPersonalFolder(folder, `remove ${relative(personal, folder)}`, () => rm(personal, { recursive: true, force: true }), deps)
-  return removed.ok ? { ok: true, removed: personal } : { ok: false, error: removed.error }
+/** Open the project's data for reading, from anywhere in the project's clone. */
+export async function openProjectReader(cwd: string, deps: ProjectDataDeps = {}): Promise<ProjectReader> {
+  const dir = await projectDataDir(cwd, deps)
+  return {
+    read: rel => readFile(join(dir, rel), 'utf8').catch(() => undefined),
+    list: rel => readdir(join(dir, rel)).catch((): string[] => []),
+  }
 }
 
-/** A path under the personal folder as git names it. */
-function relative(path: string, folder: string): string {
-  return path.slice(folder.length + 1).split(sep).join('/')
+/** Remove the project's data, for a person who removes a project and asks for its files to go too. Answers its directory when it was there. Never throws. */
+export async function removeProjectData(cwd: string, deps: ProjectDataDeps = {}): Promise<{ ok: true; removed?: string } | { ok: false; error: string }> {
+  const dir = await projectDataDir(cwd, deps)
+  if (!(await stat(dir).then(() => true, () => false))) return { ok: true }
+  const removed = await withProjectData(cwd, at => rm(at, { recursive: true, force: true }), deps)
+  return removed.ok ? { ok: true, removed: dir } : removed
 }

@@ -290,7 +290,7 @@ export function publishInForce(state: State, command: string): Publish | undefin
 
 /**
  * How many runs of a command may be in flight at once, as this machine counts: the number a
- * person set here, else the skill's. The count it is held against is every machine's runs. The
+ * person set here, else the skill's. The count it is held against is the command's runs. The
  * state is a file a person may edit: a value that is no such number is no number set.
  */
 export function capInForce(state: State, command: { name: string; cap: number }): number {

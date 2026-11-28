@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner, DATA_BRANCH } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/hooks'
-import { personalFolder, writeSharing, SESSIONS_DIR } from '@openagt/store-filesystem'
+import { personalFolder, projectDataDir, writeFileWhole, SESSIONS_DIR } from '@openagt/store-filesystem'
 import { rpcKind } from '@openagt/hooks/rpc'
 import { rpcHost } from '@openagt/hooks/testing'
 import { runCli, DEFAULT_LIMIT } from './cli.js'
@@ -20,7 +20,7 @@ const R2 = '2026-07-05T00-00-00-000Z'
 const R3 = '2026-07-06T00-00-00-000Z'
 const card = (id: string, over: Record<string, unknown> = {}) => ({ id, startedAt: id.replace(/-(\d\d)-(\d\d)-(\d\d\d)Z$/, ':$1:$2.$3Z'), status: 'done', ...over })
 
-/** The runs on the branch: two people, three runs, one diary with the writer's lines among the agent's. */
+/** The runs of the project: two people, three runs, one diary with the writer's lines among the agent's. */
 const RUNS: Record<string, string> = {
   [`a@a/${R1}.json`]: JSON.stringify(card(R1, { intent: 'first try', branch: 'agent-r1', status: 'failed', caller: { pid: 1, host: 'laptop' } })),
   [`a@a/${R1}.jsonl`]: [
@@ -38,47 +38,24 @@ const RUNS: Record<string, string> = {
   'b@b/notes.md': 'not a run\n',
 }
 
-/** A bare origin with an `agent-data` branch holding `runs`, plus N clones acting as agents. */
-async function rig(clones: number, runs: Record<string, string> = RUNS) {
-  const bare = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-bare-')))
-  await git(['init', '--bare', '-b', 'main', bare], bare)
-  const seed = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-seed-')))
-  await git(['clone', bare, seed], seed)
-  await git(['config', 'user.email', 's@s'], seed)
-  await git(['config', 'user.name', 's'], seed)
-  await writeFile(join(seed, 'README.md'), '# t\n')
-  await git(['add', '-A'], seed)
-  await git(['commit', '-m', 'init'], seed)
-  await git(['push', 'origin', 'main'], seed)
-  const commit = (await git(['commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'create the agent-data branch'], seed)).trim()
-  await git(['checkout', '-B', DATA_BRANCH, commit], seed)
-  for (const [rel, content] of Object.entries(runs)) {
-    await mkdir(join(seed, RUNS_DIR, rel, '..'), { recursive: true })
-    await writeFile(join(seed, RUNS_DIR, rel), content)
-  }
-  if (Object.keys(runs).length) {
-    await git(['add', '-A'], seed)
-    await git(['commit', '-m', 'seed'], seed)
-  }
-  await git(['push', 'origin', DATA_BRANCH], seed)
-  // Every clone here shares the records with origin: the person's yes, given once per clone.
-  await writeSharing(seed, true)
+/** A project whose data holds `runs`, plus N worktrees of it acting as agents. */
+async function rig(agentCount: number, runs: Record<string, string> = RUNS) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-')))
+  await git(['init', '-q', '-b', 'main'], root)
+  await git(['config', 'user.email', 's@s'], root)
+  await git(['config', 'user.name', 's'], root)
+  await writeFile(join(root, 'README.md'), '# t\n')
+  await git(['add', '-A'], root)
+  await git(['commit', '-q', '-m', 'init'], root)
+  const dir = await projectDataDir(root)
+  for (const [rel, content] of Object.entries(runs)) await writeFileWhole(join(dir, RUNS_DIR, rel), content)
   const agents: string[] = []
-  for (let i = 0; i < clones; i++) {
-    const parent = await realpath(await mkdtemp(join(tmpdir(), `logs-cli-agent${i}-`)))
-    const clone = join(parent, 'clone')
-    await git(['clone', bare, clone], parent)
-    await git(['checkout', '-b', `agent-a${i}`], clone)
-    // `delete` and `patch` commit: a runner with no git identity (Linux CI) refuses to.
-    await git(['config', 'user.email', `a${i}@a`], clone)
-    await git(['config', 'user.name', `a${i}`], clone)
-    await writeSharing(clone, true)
-    agents.push(clone)
+  for (let i = 0; i < agentCount; i++) {
+    const agent = join(root, '.branches', `agent-a${i}`)
+    await git(['worktree', 'add', '-q', agent, '-b', `agent-a${i}`], root)
+    agents.push(agent)
   }
-  const cleanup = async () => {
-    for (const dir of [bare, seed, ...agents.map(a => join(a, '..'))]) await rm(dir, RETRIED_RM)
-  }
-  return { bare, seed, agents, cleanup }
+  return { root, agents, cleanup: () => rm(root, RETRIED_RM) }
 }
 
 /** Run one command, capturing the contract: parsed stdout, stderr lines, exit code. */
@@ -89,7 +66,7 @@ async function run(cwd: string, argv: string[]) {
   return { code, json: out.length ? JSON.parse(out.join('\n')) : undefined, stderr: err.join('\n') }
 }
 
-test('the bare command lists every person\'s runs off origin, newest first, the package\'s fields only; --branch and --limit narrow it', async () => {
+test('the bare command lists every person\'s runs, newest first, the package\'s fields only; --branch and --limit narrow it', async () => {
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
@@ -103,15 +80,13 @@ test('the bare command lists every person\'s runs off origin, newest first, the 
     assert.deepEqual((await run(a!, ['--branch', 'agent-r3'])).json.map((c: { id: string }) => c.id), [R3])
     assert.deepEqual((await run(a!, ['--limit', '1'])).json.map((c: { id: string }) => c.id), [R3])
     assert.deepEqual((await run(a!, ['--branch', 'agent-r1', '--limit', '1'])).json.map((c: { id: string }) => c.id), [R1], 'the cap counts matches')
-    // Nothing lands locally: the agent's clone holds no copy of the branch.
-    await assert.rejects(git(['rev-parse', '--verify', DATA_BRANCH], a!))
     assert.equal((await git(['status', '--porcelain'], a!)).trim(), '')
   } finally {
     await cleanup()
   }
 })
 
-test('a session with no project that had a copy of the repo is listed among its runs, by when it started, marked noProject; show reads it; --branch leaves it out; both off origin and --local', async () => {
+test('a session with no project that had a copy of the repo is listed among its runs, by when it started, marked noProject; show reads it; --branch leaves it out', async () => {
   const R0 = '2026-07-05T12-00-00-000Z'
   const { agents, cleanup } = await rig(1, {
     ...RUNS,
@@ -119,15 +94,12 @@ test('a session with no project that had a copy of the repo is listed among its 
     [`../${COPIES_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Edited the README."}\n',
   })
   try {
-    // This machine's copy, made the way a writer makes it: a patch through the funnel.
-    assert.equal((await run(agents[0]!, ['patch', R3, '--branch', 'agent-r3'])).code, 0)
-    for (const [cwd, flags] of [[agents[0]!, []], [agents[0]!, ['--local']]] as const) {
-      const all = await run(cwd, [...flags])
-      assert.deepEqual(all.json.map((c: { id: string }) => c.id), [R3, R0, R2, R1], 'by when each started')
-      assert.deepEqual(all.json[1], { ...card(R0), intent: 'with copies', person: 'c@c', noProject: true })
-      assert.deepEqual((await run(cwd, ['show', R0, ...flags])).json, { ...card(R0), intent: 'with copies', noProject: true, diary: [{ kind: 'said', text: 'Edited the README.' }] })
-      assert.deepEqual((await run(cwd, [...flags, '--branch', 'agent-r3'])).json.map((c: { id: string }) => c.id), [R3])
-    }
+    const [a] = agents
+    const all = await run(a!, [])
+    assert.deepEqual(all.json.map((c: { id: string }) => c.id), [R3, R0, R2, R1], 'by when each started')
+    assert.deepEqual(all.json[1], { ...card(R0), intent: 'with copies', person: 'c@c', noProject: true })
+    assert.deepEqual((await run(a!, ['show', R0])).json, { ...card(R0), intent: 'with copies', noProject: true, diary: [{ kind: 'said', text: 'Edited the README.' }] })
+    assert.deepEqual((await run(a!, ['--branch', 'agent-r3'])).json.map((c: { id: string }) => c.id), [R3])
     // The page's read has it too, with the repos it had copies of, by name.
     const shown = await runsRead(rpcHost({ root: agents[0]! }), { limit: 5 })
     assert.deepEqual(shown.find(run => run.id === R0), { ...card(R0), intent: 'with copies', person: 'c@c', noProject: true, copies: ['shop', 'site'] })
@@ -199,68 +171,33 @@ test('usage: an unknown command, a stray argument, a bad limit and an unsafe id'
   }
 })
 
-test('a repository with no remote reads its local branch; outside a repository is a refusal', async () => {
-  const solo = await realpath(await mkdtemp(join(tmpdir(), 'logs-cli-solo-')))
-  try {
-    await git(['init', '-b', 'main'], solo)
-    await git(['config', 'user.email', 's@s'], solo)
-    await git(['config', 'user.name', 's'], solo)
-    await writeFile(join(solo, 'README.md'), '# t\n')
-    await git(['add', '-A'], solo)
-    await git(['commit', '-m', 'init'], solo)
-    const commit = (await git(['commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'create the agent-data branch'], solo)).trim()
-    await git(['branch', DATA_BRANCH, commit], solo)
-    assert.deepEqual((await run(solo, [])).json, [])
-    const outside = await run(tmpdir(), [])
-    assert.equal(outside.code, 1)
-    assert.deepEqual(outside.json, { ok: false, reason: 'not-a-repo' })
-  } finally {
-    await rm(solo, RETRIED_RM)
-  }
+test('outside a repository is a refusal', async () => {
+  const outside = await run(tmpdir(), [])
+  assert.equal(outside.code, 1)
+  assert.deepEqual(outside.json, { ok: false, reason: 'not-a-repo' })
 })
 
-test('--local reads the checkout kept at .branches/agent-data, no fetch; --full prints caller and every diary line', async () => {
-  const { agents, seed, cleanup } = await rig(1)
+test('--full prints caller and every diary line', async () => {
+  const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
-    assert.deepEqual((await run(a!, ['--local'])).json, [], 'no checkout yet: nothing local, and nothing fetched')
-    // The writer's persistent checkout, made the way a writer makes it: a patch through the funnel.
-    assert.equal((await run(a!, ['patch', R3, '--branch', 'agent-r3b'])).code, 0)
-    // A run pushed to origin afterwards is not in the local copy until the writer syncs.
-    await git(['checkout', DATA_BRANCH], seed)
-    await git(['pull', '--rebase', 'origin', DATA_BRANCH], seed)
-    const R4 = '2026-07-07T00-00-00-000Z'
-    await mkdir(join(seed, RUNS_DIR, 'b@b'), { recursive: true })
-    await writeFile(join(seed, RUNS_DIR, 'b@b', `${R4}.json`), JSON.stringify(card(R4)))
-    await git(['add', '-A'], seed)
-    await git(['commit', '-m', 'r4'], seed)
-    await git(['push', 'origin', DATA_BRANCH], seed)
-    const local = await run(a!, ['--local'])
-    assert.deepEqual(local.json.map((c: { id: string }) => c.id), [R3, R2, R1])
-    assert.equal(local.json[0].branch, 'agent-r3b')
-    assert.equal(local.json[2].caller, undefined, 'caller only with --full')
-    const full = await run(a!, ['--local', '--full', '--limit', '5'])
-    assert.deepEqual(full.json[2].caller, { pid: 1, host: 'laptop' })
+    const list = (await run(a!, [])).json
+    assert.equal(list[2].caller, undefined, 'caller only with --full')
+    const full = (await run(a!, ['--full', '--limit', '5'])).json
+    assert.deepEqual(full[2].caller, { pid: 1, host: 'laptop' })
     // Each run with the person it is kept under, whichever way the list is read.
-    const people = ['b@b', 'b@b', 'a@a']
-    assert.deepEqual(local.json.map((c: { person: string }) => c.person), people)
-    assert.deepEqual(full.json.map((c: { person: string }) => c.person), people)
-    const fromOrigin = await run(a!, [])
-    assert.deepEqual(fromOrigin.json.map((c: { id: string }) => c.id), [R4, R3, R2, R1], 'without --local: origin, as before')
-    assert.deepEqual(fromOrigin.json.map((c: { person: string }) => c.person), ['b@b', ...people])
-    const shown = await run(a!, ['show', R1, '--local', '--full'])
+    for (const read of [list, full]) assert.deepEqual(read.map((c: { person: string }) => c.person), ['b@b', 'b@b', 'a@a'])
+    const shown = await run(a!, ['show', R1, '--full'])
     assert.equal(shown.code, 0)
     assert.deepEqual(shown.json.caller, { pid: 1, host: 'laptop' })
     assert.deepEqual(shown.json.diary.map((l: { kind: string }) => l.kind), ['session', 'said', 'action', 'result', 'cost', 'ended'], 'every line, the writer\'s too')
-    assert.deepEqual((await run(a!, ['show', R1, '--full'])).json.diary.length, 6, '--full off origin too')
-    assert.equal((await run(a!, ['show', R4, '--local'])).code, 1, 'not in the local copy yet')
   } finally {
     await cleanup()
   }
 })
 
-test('delete removes a run as one commit; patch sets the branch and the pull request, or that the work landed; an unknown run is refused', async () => {
-  const { agents, bare, cleanup } = await rig(1)
+test('delete removes a run; patch sets the branch and the pull request, or that the work landed; an unknown run is refused', async () => {
+  const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
     const patched = await run(a!, ['patch', R1, '--branch', 'agent-r1-fix', '--pr', '9', '--pr-url', 'https://x/pull/9'])
@@ -283,8 +220,7 @@ test('delete removes a run as one commit; patch sets the branch and the pull req
     assert.equal((await run(a!, ['patch', R1, '--landed', C, '--from', B, '--branch', 'x'])).code, 2)
     const deleted = await run(a!, ['delete', R2])
     assert.equal(deleted.code, 0)
-    assert.deepEqual((await run(a!, [])).json.map((c: { id: string }) => c.id), [R3, R1], 'gone from origin too: pushed')
-    assert.match(await git(['log', '-1', '--format=%s', DATA_BRANCH], bare), /delete run/)
+    assert.deepEqual((await run(a!, [])).json.map((c: { id: string }) => c.id), [R3, R1])
     const missing = await run(a!, ['delete', R2])
     assert.equal(missing.code, 1)
     assert.deepEqual(missing.json, { ok: false, reason: 'no-run', id: R2 })
@@ -300,7 +236,7 @@ test('delete removes a run as one commit; patch sets the branch and the pull req
   }
 })
 
-test('people and skills read the runs of the last days off origin, or with --local the checkout, alike; --days is a whole number above 0', async () => {
+test('people and skills read the runs of the last days; --days is a whole number above 0', async () => {
   // A run started with a skill's command, whose agent loaded another skill.
   const R5 = '2026-07-08T00-00-00-000Z'
   const runs = { ...RUNS, [`a@a/${R5}.json`]: JSON.stringify(card(R5, { intent: '/work-queue now', cost: 0.5 })), [`a@a/${R5}.jsonl`]: '{"kind":"action","label":"Skill","detail":"tickets","at":"2026-07-08T00:01:00.000Z"}\n' }
@@ -324,10 +260,6 @@ test('people and skills read the runs of the last days off origin, or with --loc
       { skill: 'tickets', uses: 1, runs: 1, lastAt: '2026-07-08T00:01:00.000Z' },
       { skill: 'work-queue', uses: 1, runs: 1, lastAt: '2026-07-08T00:00:00.000Z' },
     ])
-    // This machine's copy, once a write made the checkout, says the same.
-    assert.equal((await run(a!, ['patch', R3, '--branch', 'agent-r3b'])).code, 0)
-    assert.deepEqual((await run(a!, ['people', '--days', '3650', '--local'])).json, people.json)
-    assert.deepEqual((await run(a!, ['skills', '--days', '3650', '--local'])).json, skills.json)
     for (const days of ['0', 'many']) {
       assert.equal((await run(a!, ['people', '--days', days])).code, 2, days)
       assert.equal((await run(a!, ['skills', '--days', days])).code, 2, days)
@@ -337,7 +269,7 @@ test('people and skills read the runs of the last days off origin, or with --loc
   }
 })
 
-test("the server part, what the package's pages read, answers what the command prints: the newest runs off origin, and who works here off this machine's copy", async () => {
+test("the server part, what the package's pages read, answers what the command prints: the newest runs, and who works here", async () => {
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
@@ -345,9 +277,7 @@ test("the server part, what the package's pages read, answers what the command p
     assert.equal(rpcKind(peopleRead), 'read')
     const host = rpcHost({ root: a! })
     assert.deepEqual(await runsRead(host, { limit: 2 }), (await run(a!, ['--limit', '2'])).json)
-    // This machine's copy, once a write made the checkout.
-    assert.equal((await run(a!, ['patch', R3, '--branch', 'agent-r3b'])).code, 0)
-    assert.deepEqual(await peopleRead(host, { days: 3650 }), (await run(a!, ['people', '--local', '--days', '3650'])).json)
+    assert.deepEqual(await peopleRead(host, { days: 3650 }), (await run(a!, ['people', '--days', '3650'])).json)
     for (const limit of [0, 1.5, '2']) await assert.rejects(runsRead(host, { limit } as { limit: number }), /limit is a whole number above 0/)
     await assert.rejects(peopleRead(host, { days: -1 }), /days is a whole number above 0/)
   } finally {

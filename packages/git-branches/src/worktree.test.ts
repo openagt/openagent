@@ -399,8 +399,7 @@ const listing = (entries: Record<string, string[]>) => async (dir: string) => en
 
 test('worktreeDirEntries lists the agent-branch-named dirs under .branches/ and nothing else (#737/#1580)', async () => {
   const root = join('/repo', BRANCHES_DIR)
-  // `agent-data` is the data branch's checkout, not agent `data`'s.
-  const readdir = listing({ [root]: ['agent-r1', 'agent-r2', '.tmp', 'agent-data'] })
+  const readdir = listing({ [root]: ['agent-r1', 'agent-r2', '.tmp', 'data'] })
   assert.deepEqual(await worktreeDirEntries('/repo', readdir), [
     { path: join(root, 'agent-r1'), agentId: 'r1' },
     { path: join(root, 'agent-r2'), agentId: 'r2' },

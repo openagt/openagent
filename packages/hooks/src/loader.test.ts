@@ -40,7 +40,6 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   refused([{ module: defineModule({ name: 'github', hooks: {} }), on: true }], /github is a core module, always on/)
   refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' }, hooks: {} } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
   refused([{ module: defineModule({ name: 'github', hooks: { 'run.step': [{ order: Number.NaN, name: 'account', run: () => {} }] } }) }], /github's step "account" stands at no order/)
-  refused([{ module: defineModule({ name: 'store-git-branch', plugin: { scope: 'project', row: { read: async () => false, settings: 'project-agent-data' } }, hooks: {} }), on: true }], /store-git-branch keeps its own row: it starts as its row says/)
   refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /host-claude-web's route "\/bridge" is no route's path/)
   refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /host-claude-web's route "\/_bridge\/start" is no route's path/)
 })
@@ -90,50 +89,14 @@ test('a plugin is off until its Enabled row is on, in the scope it keeps the row
   await assert.rejects(hooks.setEnabled('nothing', true), /No module is named nothing/)
 })
 
-test('a plugin that keeps its own row is on as the row says, where it is asked, and is switched on its Settings entry, not here; a row that cannot be read is off, and told', async () => {
-  const errors: HandlerError[] = []
-  const shared = new Set(['p1'])
-  const asked: (string | undefined)[] = []
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'store-git-branch', plugin: { scope: 'project', row: { read: async project => (asked.push(project?.id), project !== undefined && shared.has(project.id)), settings: 'project-agent-data' } }, hooks: {} }) },
-      {
-        module: defineModule({
-          name: 'store-git-repository',
-          plugin: {
-            scope: 'computer',
-            row: {
-              read: async () => {
-                throw new Error('the folder is gone')
-              },
-              settings: 'agent-data',
-            },
-          },
-          hooks: {},
-        }),
-      },
-    ],
-    errors,
-  )
-  assert.equal(await hooks.enabled('store-git-branch', P1), true)
-  assert.equal(await hooks.enabled('store-git-branch', P2), false)
-  assert.equal(await hooks.enabled('store-git-branch'), false, 'with no project, as the row says')
-  assert.deepEqual(asked, ['p1', 'p2', undefined])
-  await assert.rejects(hooks.setEnabled('store-git-branch', true, P2), /store-git-branch keeps its own row: it is switched on its Settings entry/)
-  assert.equal(await hooks.enabled('store-git-repository'), false)
-  assert.deepEqual(messages(errors), ['store-git-repository enabled: the folder is gone'])
-  // No setting was made for either: their rows are their own.
-  assert.equal(await hooks.store.read({ kind: 'project', project: P2 }, 'settings.json'), undefined)
-})
-
 test("a question of every module's rows reads each scope's settings once, and only the rows of the modules that fill the hook asked; the modules on are every one's", async () => {
   const store = memoryStore()
   const reads: string[] = []
   const counting = defineModule({
     name: 'store-filesystem',
-    hooks: { 'store.backend': { order: store.order, wrap: (next, context) => {
-      const inner = store.wrap(next, context)
-      return { ...inner, read: (scope, path, opts) => (reads.push(`${scope.kind} ${path}`), inner.read(scope, path, opts)) }
+    hooks: { 'store.backend': { order: store.order, wrap: next => {
+      const inner = store.wrap(next)
+      return { ...inner, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), inner.read(scope, path)) }
     } } },
   })
   const step = (name: string): RunStep => ({ order: RunOrder.RUN, name, run: () => {} })
@@ -342,14 +305,13 @@ test('the people behind commit emails are the first module answering for the rep
   assert.deepEqual(await hooks.gitAccounts.people('/repos/elsewhere', ['ada@x.dev']), [])
 })
 
-test("the app's life: modules start where they are on, one that keeps its own row wherever it is, and stop the last first; a project added or written reaches the modules on in it, a removed one every module", async () => {
+test("the app's life: modules start where they are on, and stop the last first; a project added reaches the modules on in it, a removed one every module", async () => {
   const seen: string[] = []
   const errors: HandlerError[] = []
   const lifecycle = (name: string): AppLifecycle => ({
     started: async (app: AppContext) => void seen.push(`${name} started in ${(await app.projects()).map(project => project.id).join(',') || 'none'}`),
     stopping: () => void seen.push(`${name} stopping`),
     projectAdded: project => void seen.push(`${name} added ${project.id}`),
-    projectWritten: project => void seen.push(`${name} wrote ${project.id}`),
     projectRemoved: project => void seen.push(`${name} removed ${project.id}`),
   })
   const hooks = hooksOf(
@@ -372,32 +334,23 @@ test("the app's life: modules start where they are on, one that keeps its own ro
         }),
         on: true,
       },
-      // Off as its row says, and started all the same: its row may turn on while the app runs.
-      { module: defineModule({ name: 'store-git-repository', plugin: { scope: 'computer', row: { read: async () => false, settings: 'agent-data' } }, hooks: { 'app.lifecycle': lifecycle('folder sync') } }) },
     ],
     errors,
   )
   await hooks.setEnabled('github-auto-reply', true, P2)
   await hooks.started({ signal: new AbortController().signal, url: 'http://127.0.0.1:4200' })
   await hooks.projectAdded({ id: 'p3', name: 'Three', dir: '/projects/three' })
-  await hooks.projectWritten(P2)
   await hooks.projectRemoved(P1)
   await hooks.stopping()
   assert.deepEqual(seen, [
     'projects started in p1,p2',
     'auto-reply started in p2',
-    'folder sync started in p1,p2',
     'projects added p3',
     'scheduler added p3',
-    'projects wrote p2',
-    'auto-reply wrote p2',
-    'scheduler wrote p2',
     'projects removed p1',
     'auto-reply removed p1',
     'notifications-command removed p1',
     'scheduler removed p1',
-    'folder sync removed p1',
-    'folder sync stopping',
     'scheduler stopping',
     'auto-reply stopping',
     'projects stopping',

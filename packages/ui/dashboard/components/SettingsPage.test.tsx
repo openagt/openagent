@@ -206,15 +206,15 @@ describe('the Settings list', () => {
   const MODULES = mounted([
     PROFILE,
     { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/host-claude-web', projects: [], computer: true },
-    { place: 'settings.section', id: 'agent-data', title: 'Your agent data', icon: FolderGit2, order: 50, View: () => <p>Where the agent data is</p>, package: '@openagt/store-git-repository', projects: [], computer: true },
+    { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderGit2, order: 50, View: () => <p>Where the repos are</p>, package: '@openagt/projects', projects: [], computer: true },
     {
       place: 'settings.section',
-      id: 'project-agent-data',
-      title: 'Project agent data',
+      id: 'data',
+      title: 'Data',
       icon: Database,
       order: 50,
-      View: ({ projects }) => <p>{`Where ${projects.map(p => p.name).join(', ')}’s agent data is`}</p>,
-      package: '@openagt/store-git-branch',
+      View: ({ projects }) => <p>{`The data of ${projects.map(p => p.name).join(', ')}`}</p>,
+      package: '@openagt/data',
       projects: ['p1', 'p2', 'p3'],
     },
     { place: 'settings.section', id: 'tickets', title: 'Tickets', icon: Ticket, View: Given, package: '@openagt/tickets', projects: ['p1', 'p2', 'gone'] },
@@ -237,7 +237,7 @@ describe('the Settings list', () => {
 
   test("the person's and this computer's entries, a project's package's entry of the person's among them; then a row per project, none of them open", () => {
     show('', 'p1')
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Your agent data', 'GitHub', 'Keyboard shortcuts', 'Claude web'])
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Repos', 'GitHub', 'Keyboard shortcuts', 'Claude web'])
     expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
     // Opened on nothing in particular: the first entry.
     expect(title()).toBe('Profile')
@@ -251,13 +251,13 @@ describe('the Settings list', () => {
     expect(title()).toBe('GEgemstack')
     expect(screen.getByRole('button', { name: 'gemstack' }).getAttribute('aria-current')).toBe('page')
     // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
-    expect(tabs('gemstack')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'List'])
+    expect(tabs('gemstack')).toEqual(['Skills', 'Plugins', 'Data', 'Tickets', 'List'])
     expect(tabShown('gemstack')).toBe('Skills')
     expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Tickets' }))
     expect(screen.getByText('for: gemstack')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Project agent data' }))
-    expect(screen.getByText('Where gemstack’s agent data is')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Data' }))
+    expect(screen.getByText('The data of gemstack')).toBeTruthy()
     // The person's entries are drawn for no project.
     fireEvent.click(screen.getByRole('button', { name: 'Claude web' }))
     expect(title()).toBe('Claude web')
@@ -273,7 +273,7 @@ describe('the Settings list', () => {
     expect(tabShown('other')).toBe('Tickets')
     expect(screen.getByText('for: other')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'plain' }))
-    expect(tabs('plain')).toEqual(['Skills', 'Plugins', 'Project agent data'])
+    expect(tabs('plain')).toEqual(['Skills', 'Plugins', 'Data'])
     expect(tabShown('plain')).toBe('Skills')
   })
 
@@ -309,7 +309,7 @@ describe('the Settings list', () => {
   test('with no project at all there is no Projects part', () => {
     open()
     expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Project agent data' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Data' })).toBeNull()
   })
 
   test("a package's entry of the computer's goes among the dashboard's own by its number: 50 when unsaid, after the dashboard's own at 50", () => {

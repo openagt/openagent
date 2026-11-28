@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
-import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition, type OwnRow } from './module.js'
+import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
-import { chainStore, scopeKey, type Store, type StoreContext } from './store.js'
+import { chainStore, scopeKey, type Store } from './store.js'
 
 /** A module, as a distribution lists it. */
 export interface DistributionEntry {
@@ -34,8 +34,6 @@ export interface HooksOptions {
   projects?: () => Promise<ProjectRef[]>
   /** Told of each handler that threw. Without it, the error goes to stderr. */
   onError?: (error: HandlerError) => void
-  /** The process runs one command and exits, a command an agent runs: the store's backends are told ({@link StoreContext}). */
-  oneShot?: boolean
 }
 
 /** A skill, with the module that gives it. */
@@ -49,8 +47,7 @@ export interface GivenSkill extends RunSkill {
  * project; one kept per project is as the distribution starts it where no project is named, such
  * as a session with no project), and, for a run, not among the plugins the run goes without. A
  * core module is always on. The store's chain is the exception: every backend is in it, since
- * the Enabled rows are read through the store; a git store keeps its own row, what its link reads
- * to know where the data is ({@link OwnRow}).
+ * the Enabled rows are read through the store.
  *
  * A handler that throws is told to `onError`, and the others go on: one module never takes the
  * app down. A run step that throws is no such handler: it fails the run (`run`).
@@ -68,7 +65,7 @@ export interface Hooks {
   enabled(name: string, project?: ProjectRef): Promise<boolean>
   /** The modules on, in the distribution's order: every core module, and each plugin whose Enabled row is on, in `project` for one kept per project. Each scope's rows are read once for all of them. */
   on(project?: ProjectRef): Promise<ModuleDefinition[]>
-  /** Switch a plugin's Enabled row, in `project` for one kept per project. One that keeps its own row is switched on its Settings entry, not here. */
+  /** Switch a plugin's Enabled row, in `project` for one kept per project. */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** A run's steps, sorted by order; at the same order, in the distribution's order, then each module's own. */
   steps(run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]>
@@ -104,8 +101,6 @@ export interface Hooks {
   /** The app is stopping: the modules started, the last first. */
   stopping(): Promise<void>
   projectAdded(project: ProjectRef): Promise<void>
-  /** A module wrote the project's data from outside this process's store: the modules on in it are told (`AppLifecycle.projectWritten`), and answered. */
-  projectWritten(project: ProjectRef): Promise<void>
   /** Every module is told, each cleaning up its own data; what they removed and kept in the folder with `files`, and a line for each that refused or failed. */
   projectRemoved(project: ProjectRef, removal?: ProjectRemoval): Promise<CleanupReport>
   /** The folder `openagent` was typed in, made a project by the first module that answers for it: the modules on in it are told when it was added just now. */
@@ -121,11 +116,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   const byName = new Map(modules.map(module => [module.name, module]))
   const byPackage = new Map(entries.flatMap(entry => (entry.package !== undefined ? [[entry.package, entry.module]] : [])))
   const switches = new Map<string, Setting<boolean>>()
-  for (const { module, on } of entries) if (module.plugin && !module.plugin.row) switches.set(module.name, enabledSetting(module.name, module.plugin.scope, on ?? false))
-  const store = chainStore(
-    modules.flatMap(module => (module.hooks['store.backend'] ? [module.hooks['store.backend']] : [])),
-    { oneShot: opts.oneShot ?? false },
-  )
+  for (const { module, on } of entries) if (module.plugin) switches.set(module.name, enabledSetting(module.name, module.plugin.scope, on ?? false))
+  const store = chainStore(modules.flatMap(module => (module.hooks['store.backend'] ? [module.hooks['store.backend']] : [])))
   const settings = settingsIn(store)
   const report = (module: string, hook: string, error: unknown): void => {
     if (opts.onError) opts.onError({ module, hook, error })
@@ -137,7 +129,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const module = byName.get(name)
     if (!module?.plugin) return module !== undefined
     try {
-      if (module.plugin.row) return await module.plugin.row.read(project)
       const setting = switches.get(name)!
       // Kept per project, where no project is named (a session with no project): no project keeps a row for it, so it is as the distribution starts it.
       if (setting.scope === 'project' && project === undefined) return setting.default
@@ -194,17 +185,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         await lifecycle.projectAdded(project, appContext(module))
       } catch (error) {
         report(module.name, 'app.lifecycle.projectAdded', error)
-      }
-    }
-  }
-  const projectWritten = async (project: ProjectRef): Promise<void> => {
-    for (const module of await onModules(project, undefined, 'app.lifecycle')) {
-      const lifecycle = module.hooks['app.lifecycle']
-      if (!lifecycle?.projectWritten) continue
-      try {
-        await lifecycle.projectWritten(project, appContext(module))
-      } catch (error) {
-        report(module.name, 'app.lifecycle.projectWritten', error)
       }
     }
   }
@@ -312,7 +292,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     on: project => onModules(project),
     async setEnabled(name, on, project) {
       const module = byName.get(name)
-      if (module?.plugin?.row) throw new Error(`${name} keeps its own row: it is switched on its Settings entry`)
       const setting = switches.get(name)
       if (!module || !setting) throw new Error(module ? `${name} is a core module, always on` : `No module is named ${name}`)
       await settings.set(setting, on, project)
@@ -362,13 +341,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
           }),
         )
         return said.flat()
-      },
-      async sendAs(host, login) {
-        for (const module of await onModules(undefined, undefined, 'account.access')) {
-          const answer = await module.hooks['account.access']?.sendAs?.(host, login)
-          if (answer) return answer
-        }
-        return { ok: false, error: `No module answers for ${host}.` }
       },
       async mergeCommit(dir, branch, number) {
         for (const module of await onModules(undefined, undefined, 'account.access')) {
@@ -437,10 +409,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     async started(start) {
       app = start
       for (const module of modules) {
-        // A plugin kept per project starts wherever it is: its projects() says where it is on. So
-        // does one that keeps its own row: the row turns on and off on its Settings entry, never
-        // through a switch here, so its work asks the row.
-        if (module.plugin && module.plugin.scope !== 'project' && !module.plugin.row && !(await enabled(module.name))) continue
+        // A plugin kept per project starts wherever it is: its projects() says where it is on.
+        if (module.plugin && module.plugin.scope !== 'project' && !(await enabled(module.name))) continue
         await startOne(module, start)
       }
     },
@@ -448,7 +418,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       for (const module of [...live.keys()].reverse()) await stopOne(module)
     },
     projectAdded,
-    projectWritten,
     projectRemoved,
     async folderGiven(folder) {
       for (const module of modules) {
@@ -467,16 +436,15 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   return hooks
 }
 
-/** The store, each file read once while what asks of it goes on: many rows asked at once read each scope's settings once. A fresh read is the store's every time. */
+/** The store, each file read once while what asks of it goes on: many rows asked at once read each scope's settings once. */
 function readingOnce(store: Store): Store {
   const reads = new Map<string, Promise<string | undefined>>()
   return {
     ...store,
-    read(scope, path, opts) {
-      if (opts?.fresh) return store.read(scope, path, opts)
+    read(scope, path) {
       const key = `${scopeKey(scope)}\0${path}`
       let read = reads.get(key)
-      if (!read) reads.set(key, (read = store.read(scope, path, opts)))
+      if (!read) reads.set(key, (read = store.read(scope, path)))
       return read
     },
   }
@@ -492,7 +460,6 @@ function check(entries: readonly DistributionEntry[]): void {
     if (typeof module.hooks !== 'object' || module.hooks === null) throw new Error(`${name} fills no hooks: give it hooks: {}`)
     if (module.plugin !== undefined && !SETTING_SCOPES.includes(module.plugin.scope)) throw new Error(`${name} keeps its Enabled row nowhere: per person, per computer or per project`)
     if (on !== undefined && module.plugin === undefined) throw new Error(`${name} is a core module, always on: only a plugin starts on or off`)
-    if (on !== undefined && module.plugin?.row) throw new Error(`${name} keeps its own row: it starts as its row says`)
     for (const hook of Object.keys(module.hooks)) if (!(HOOK_NAMES as readonly string[]).includes(hook)) throw new Error(`${name} fills ${hook}, which is no hook`)
     for (const step of module.hooks['run.step'] ?? []) if (!Number.isFinite(step.order)) throw new Error(`${name}'s step "${step.name}" stands at no order`)
     for (const route of module.hooks['app.route'] ?? []) if (!ROUTE_PATH.test(route.path)) throw new Error(`${name}'s route ${JSON.stringify(route.path)} is no route's path: /_ and a name`)

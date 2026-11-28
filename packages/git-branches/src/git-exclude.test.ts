@@ -12,7 +12,7 @@ import { nodeGitRunner } from './git.js'
 const git = nodeGitRunner()
 
 async function repository(): Promise<string> {
-  const repo = await realpath(await mkdtemp(join(tmpdir(), 'agent-data-exclude-')))
+  const repo = await realpath(await mkdtemp(join(tmpdir(), 'git-exclude-')))
   await git(['init', '-q', '-b', 'main'], repo)
   return repo
 }

@@ -1,8 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { DATA_BRANCH, nodeGitRunner } from '@openagt/git-branches'
-import { writeSharing } from '@openagt/store-filesystem'
+import { nodeGitRunner } from '@openagt/git-branches'
 import type { FetchLike } from './actions.js'
 
 // What the tests work with: a GitHub that answers the REST calls a run's turns make, from what a
@@ -139,8 +138,7 @@ export function fakeGitHub(opts: FakeOptions = {}): { fetch: FetchLike; calls: C
 const git = nodeGitRunner()
 
 /**
- * A project for the tests: one commit on `main`, a bare `origin`, the `agent-data` branch born on
- * origin, its records shared. Real git, because the records are.
+ * A project for the tests: one commit on `main`, a bare `origin`.
  */
 export async function testRepo(): Promise<string> {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'host-github-actions-')))
@@ -156,11 +154,6 @@ export async function testRepo(): Promise<string> {
   await git(['init', '-q', '--bare', origin], base)
   await git(['remote', 'add', 'origin', origin], repo)
   await git(['push', '-q', '-u', 'origin', 'main'], repo)
-  const tree = (await git(['hash-object', '-t', 'tree', '/dev/null'], repo)).trim()
-  const commit = (await git(['commit-tree', tree, '-m', `create the ${DATA_BRANCH} branch`], repo)).trim()
-  await git(['push', '-q', 'origin', `${commit}:refs/heads/${DATA_BRANCH}`], repo)
-  await git(['fetch', '-q', 'origin'], repo)
-  await writeSharing(repo, true)
   return repo
 }
 

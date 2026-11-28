@@ -445,7 +445,7 @@ describe('module pages in the shell (#1774)', () => {
     window.history.replaceState(null, '', '/runs')
     render(<App />)
     fireEvent.click(await screen.findByText('read'))
-    await waitFor(() => expect(calls).toContainEqual({ name: 'runModuleCommand', args: [PROJECT.id, '@acme/logs', ['--limit', '5'], undefined, false] }))
+    await waitFor(() => expect(calls).toContainEqual({ name: 'runModuleCommand', args: [PROJECT.id, '@acme/logs', ['--limit', '5'], undefined] }))
   })
 })
 

@@ -5,18 +5,10 @@
 
 /**
  * Where a project's checkouts live: `<repo>/.branches/`, one directory per checkout, each named
- * as the branch it is on — the data branch's persistent checkout beside the agents' own. Dotted
- * on purpose: a `*` glob does not match a leading dot, so type-checkers, test runners and
+ * as the branch it is on. Dotted on purpose: a `*` glob does not match a leading dot, so type-checkers, test runners and
  * formatters run in the project never descend into N copies of the repository.
  */
 export const BRANCHES_DIR = '.branches'
-
-/**
- * The shared data branch of a project: the one branch a shared project's data is kept on
- * (store-git-branch), checked out once at `.branches/agent-data`. Named here, beside the agents'
- * branches it must never be taken for, for every consumer to import — never spelled out again.
- */
-export const DATA_BRANCH = 'agent-data'
 
 /** Where a clone keeps origin's copy of its branches. */
 const ON_ORIGIN = 'refs/remotes/origin/'
@@ -35,13 +27,9 @@ export function publishedBranch(base: string): string | undefined {
   return base.startsWith(ON_ORIGIN) ? base.slice(ON_ORIGIN.length) : undefined
 }
 
-/**
- * An agent id is path-safe — no separators or traversal, only our own charset — and is not `data`:
- * `agent-data` is the shared data branch ({@link DATA_BRANCH}), checked out beside the agent
- * checkouts as `.branches/agent-data`, and an agent of that id would be indistinguishable from it.
- */
+/** An agent id is path-safe: no separators or traversal, only our own charset. */
 export function isSafeAgentId(id: string): boolean {
-  return /^[A-Za-z0-9_-]+$/.test(id) && agentBranchName(id) !== DATA_BRANCH
+  return /^[A-Za-z0-9_-]+$/.test(id)
 }
 
 /**
@@ -68,11 +56,10 @@ export function agentIdFromWorktreeDir(name: string): string {
 /**
  * Whether a branch is one the package minted for an agent: the branch a checkout was created on,
  * or the session-named `agent-<name>` it was renamed to. The only branches the package ever
- * renames or deletes; a branch of the user's own is out of reach by name alone, and so is the
- * data branch, `agent-data`, which carries the prefix without being anyone's.
+ * renames or deletes; a branch of the user's own is out of reach by name alone.
  */
 export function isAgentBranch(name: string): boolean {
-  return name.startsWith(AGENT_BRANCH_PREFIX) && name !== DATA_BRANCH
+  return name.startsWith(AGENT_BRANCH_PREFIX)
 }
 
 /**

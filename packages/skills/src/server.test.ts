@@ -43,7 +43,7 @@ const MODULES: ModuleOn[] = [
   { name: 'git-branches', plugin: false, skills: [], steps: true },
   { name: 'ask', plugin: true, skills: ['ask'], steps: false },
   { name: 'notify', plugin: true, skills: [], steps: true },
-  { name: 'store-git-repository', plugin: true, skills: [], steps: false },
+  { name: 'notifications-browser', plugin: true, skills: [], steps: false },
 ]
 
 test('both only read', () => {

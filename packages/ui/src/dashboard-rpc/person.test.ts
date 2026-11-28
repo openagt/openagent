@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '../git.js'
 import { PERSON_INFO } from '@openagt/hooks'
 import { distributionSettings } from '../distribution-hooks.js'
 import { handDownTestDistribution } from '../test-distribution.js'
@@ -35,13 +34,12 @@ const said = async () => {
   return person
 }
 
-test("the person is what was saved with them, through the distribution's store: committed in their own folder, which their other computers sync", () =>
+test("the person is what was saved with them, through the distribution's store, in their own folder", () =>
   withComputer(async folder => {
     assert.equal((await onPerson()).own, undefined, "none set yet: the computer's name")
     await (await distributionSettings()).set(PERSON_INFO, { name: 'Ada Lovelace', picture: 'https://avatars.githubusercontent.com/u/1', login: 'ada' })
     assert.deepEqual(await said(), { name: 'Ada Lovelace', avatar: 'https://avatars.githubusercontent.com/u/1', login: 'ada', own: true })
     assert.match(readFileSync(join(folder, 'person', 'settings.json'), 'utf8'), /Ada Lovelace/)
-    assert.match(await nodeGitRunner()(['log', '-1', '--format=%s'], folder), /setting user-info\.person/)
   }))
 
 test("Settings › Profile saves through user-info's own function, called in no project, as the package is this computer's", () =>

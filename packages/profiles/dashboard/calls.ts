@@ -2,7 +2,7 @@ import { computerRpcClient, usePolled, type ModuleHost, type ReadState } from '@
 import type { ProfileChange, ProfilesRead } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the
-// profiles are the person's on every computer, and the pick is this computer's. Each throws the
+// profiles are the person's, and the pick is this computer's. Each throws the
 // reason a call failed, so a polled read keeps the last answer it had.
 
 export type { Profile, ProfileChange, ProfileResult, ProfileSaved, ProfilesRead, RunOptions } from '../src/server.js'

@@ -6,7 +6,7 @@ import { hasProject, save } from './calls.js'
 // The "Save prompt" dialog (#649, #626, #2394): a modal over the message box, which its menus'
 // "Save prompt…" opens. It is prefilled with what the box holds, the common "save what I just
 // wrote" path. A saved prompt is a name and a text, the person's or, in a project, the project's
-// (#1025), kept with the project's agent data.
+// (#1025), kept with the project's data.
 
 export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
   const host = useModuleHost()
@@ -101,7 +101,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
                 </button>
               ))}
             </div>
-            <span className="truncate">{whose === 'project' ? 'Kept with this project’s agent data: whoever reads that has it' : 'Yours alone, in every project'}</span>
+            <span className="truncate">{whose === 'project' ? 'For everyone on this machine, in this project' : 'Yours alone, in every project'}</span>
           </div>
         )}
         {error && (

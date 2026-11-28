@@ -4,11 +4,11 @@ import type { AppContext, AttentionArgs, AttentionItem, ProjectRef } from '@open
 import { QUEUE_FILE } from './names.js'
 import { parseQueueSections } from './queue.js'
 
-/** Whether a project's queue has an open entry, in this machine's copy, with no fetch; a project that cannot be read has none. */
+/** Whether a project's queue has an open entry: a project that cannot be read has none. */
 export type HasEntries = (project: ProjectRef) => Promise<boolean>
 
 const hasEntriesHere: HasEntries = async project => {
-  const reader = await commandReader(project.dir, true, nodeGitRunner()).catch(() => undefined)
+  const reader = await commandReader(project.dir, nodeGitRunner()).catch(() => undefined)
   return parseQueueSections((await reader?.read(QUEUE_FILE).catch(() => undefined)) ?? '').length > 0
 }
 

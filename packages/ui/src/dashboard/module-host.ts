@@ -3,7 +3,7 @@ import { currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
 import type { GitAccounts, Hooks, ProjectRef, RunFacts, RunFound, RunQuestion, InboxLine } from '@openagt/hooks'
-import { rpcKind, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '@openagt/hooks/rpc'
+import { rpcKind, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
 // (the settings, the registered projects, OpenAgent's accounts at the git hosts, the modules'
@@ -104,11 +104,6 @@ function load(file: string): Promise<Map<string, ServerFunction> | undefined> {
     imported.set(file, loading)
   }
   return loading
-}
-
-/** Whether function `name` of the server part at `file` only reads or changes something; undefined when the part has no such function. */
-export async function functionKind(file: string, name: string): Promise<RpcKind | undefined> {
-  return rpcKind((await load(file))?.get(name))
 }
 
 /** How large the input of one call may be, as JSON: what a page asks with, never a payload. */

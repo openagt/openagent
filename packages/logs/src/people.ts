@@ -120,8 +120,8 @@ export interface RunAsListed {
 
 /**
  * A project's people with their runs counted from the runs as the dashboard lists them, not from
- * the records: a record stops at what its computer shared last, and the dashboard asks the
- * computers themselves how their runs stand. Their commits and names stay as git says them; a
+ * the records: a record stops at what was written last, and the dashboard reads how
+ * the runs stand. Their commits and names stay as git says them; a
  * person with runs since `since` that no record has yet is added.
  */
 export function peopleWithRuns(people: readonly PersonActivity[], runs: readonly RunAsListed[], since: number): PersonActivity[] {

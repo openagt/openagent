@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { defineSetting, enabledSetting, SETTINGS_FILE, settingsIn } from './settings.js'
 import type { ProjectRef } from './project.js'
-import { chainStore, COMPUTER, PERSON, projectScope } from './store.js'
+import { chainStore, COMPUTER, PERSON, projectScope, scopeKey } from './store.js'
 import { memoryStore } from './testing.js'
 import { readCallersWith, type TeamCaller } from './team.js'
 
@@ -35,8 +35,8 @@ test("a setting is its default until it is set, and each scope keeps its own", a
   assert.deepEqual(Object.keys(backend.files(COMPUTER)), [SETTINGS_FILE])
   assert.deepEqual(Object.keys(backend.files(PERSON)), [SETTINGS_FILE])
   assert.deepEqual(
-    backend.saves.map(save => save.message),
-    ['setting scheduled-agents.pace', 'setting projects.editor', 'setting user-info.name'],
+    backend.saves.map(save => scopeKey(save.scope)),
+    ['project:p1', 'computer', 'person'],
   )
 })
 
@@ -50,11 +50,11 @@ test('a value that is not valid reads as the default, and a broken file as no se
   const { settings } = fresh()
   const store = chainStore([memoryStore()])
   const broken = settingsIn(store)
-  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"scheduled-agents.pace": -1}' }, 'by hand')
+  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"scheduled-agents.pace": -1}' })
   assert.equal(await broken.get(pace, P1), 6)
-  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{ torn' }, 'by hand')
+  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{ torn' })
   assert.equal(await broken.get(pace, P1), 6)
-  await store.save(projectScope(P1), { [SETTINGS_FILE]: '[1, 2]' }, 'by hand')
+  await store.save(projectScope(P1), { [SETTINGS_FILE]: '[1, 2]' })
   assert.equal(await broken.get(pace, P1), 6)
   await broken.set(pace, 4, P1)
   assert.equal(await broken.get(pace, P1), 4, 'a save writes the file whole again')

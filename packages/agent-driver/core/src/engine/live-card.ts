@@ -9,7 +9,7 @@ import { runnerMark } from './records.js'
 /**
  * A run's live record: the card and the diary agent-driver keeps under `.openagent/` in the
  * run's checkout, in the run record's shape, while the agent works. The dashboard reads them
- * there; the run copies them onto the `agent-data` branch unchanged when it ends; the sweep
+ * there; the run copies them into the project's data unchanged when it ends; the sweep
  * reads them to find a run whose process died, and closes them from outside.
  */
 

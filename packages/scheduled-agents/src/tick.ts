@@ -1,6 +1,6 @@
 import { type RunCard, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/agent-driver'
 import type { DriverQuota, DriverRateWindow, DriverReadiness, AgentAccount } from '@openagt/hooks'
-import type { FileBranchWrite } from '@openagt/store-filesystem'
+import type { DataWrite } from '@openagt/store-filesystem'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
@@ -12,7 +12,7 @@ import type { StartPoint } from './start-point.js'
 import { agentInForce, capInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
 
 /**
- * One tick (#1774): pull the branch, sweep, read the schedule, and for each command decide in
+ * One tick (#1774): sweep, read the schedule, and for each command decide in
  * the cheapest order — can the coding agent run it, is it switched on on this machine, is it due by its pace (this machine's, else its skill's), is its check
  * due, is its cap reached, is its skill where a run's checkout starts, can the coding agent start at all, is there quota — then mark and spawn one run. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A run its check started is handed
@@ -22,9 +22,9 @@ import { agentInForce, capInForce, listed, modelInForce, publishInForce, switche
  * The quota is read only when everything else says start: a read spawns the agent's CLI and the
  * agent's own usage fetch is refused upstream when asked too often.
  *
- * Two machines can tick the same queue. Each marks before it spawns, then counts again: the
- * marker that landed second past the cap is withdrawn, and that machine does not spawn. A push
- * that fails twice means another machine got there first; no spawn either.
+ * Two processes can start the same command (the scheduler, and a person's "Run now"). Each marks
+ * before it spawns, then counts again: the marker that landed second past the cap is withdrawn, and
+ * that one does not spawn. A marker that could not be written is no spawn either.
  */
 
 export interface TickDeps {
@@ -32,7 +32,6 @@ export interface TickDeps {
   schedule: Schedule
   host: string
   now: () => Date
-  pull: () => Promise<{ ok: true } | { ok: false; error: string }>
   sweep: () => Promise<unknown>
   /** Where a run's checkout starts, brought up to date, and whether a file is there: a skill that is not is no command to the run's agent. */
   atStart: (file: string) => Promise<StartPoint & { there: boolean }>
@@ -40,7 +39,7 @@ export interface TickDeps {
   check: (shell: string, lastRun: string, switchedOn: string) => Promise<CheckResult>
   /** Whether the command is switched on on this machine as of now: a person may have switched it off, or removed it, since the tick read the state. */
   stillOn: (command: string) => Promise<boolean>
-  /** When the command last started on any machine, ISO; nothing when it never did. */
+  /** When the command last started, ISO; nothing when it never did. */
   lastStart: (command: string) => Promise<string | undefined>
   inFlight: (command: string) => Promise<RunCard[]>
   /** A run's record, for a run a row resumes; nothing for a run this project has no record of. */
@@ -56,7 +55,7 @@ export interface TickDeps {
   /** How full a Codex account is now, read from its own home. */
   codexUsage?: (account: AgentAccount) => Promise<DriverRateWindow[]>
   mint: () => string
-  writeMarker: (card: RunCard) => Promise<FileBranchWrite>
+  writeMarker: (card: RunCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; publish?: Publish; attached?: string; branch?: string; for?: string; account?: string }) => Promise<void>
@@ -72,9 +71,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   // A schedule that cannot be read is named on every tick, on or off: nothing else says why a skill's commands are missing.
   const unreadable = deps.schedule.unreadable.map(({ skill, reason, own }): TickDecision => ({ command: skill, outcome: `${own ? 'unlisted automation' : 'unreadable schedule'}: ${reason}` }))
   const record: TickRecord = { at, decisions: unreadable, schedule: deps.schedule.commands.map(listed) }
-  const pulled = await deps.pull()
-  if (pulled.ok) await deps.sweep()
-  if (!pulled.ok) return { ...record, note: `agent-data could not be pulled: ${pulled.error}` }
+  await deps.sweep()
   if (!deps.state.on) return { ...record, note: 'off' }
   if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
 
@@ -85,7 +82,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
 
 /**
  * Between the minute's ticks: the rows whose skill lets their check run more often (`check-every`)
- * and that `due` says are due again, decided as a tick decides them, with no pull and no sweep,
+ * and that `due` says are due again, decided as a tick decides them, with no sweep,
  * which the minute's tick does. Their decisions are no record: the next tick writes every row's.
  */
 export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
@@ -106,7 +103,7 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  * without waiting for its pace, and whatever quota is left, as for any run a person starts. The
  * rest holds as on a tick: a command with a check starts only when the check finds work, and its
  * run is handed what the check printed; the cap, where a run's checkout starts and whether the
- * coding agent can start are as on a tick. The branch is pulled first, and nothing is swept: the
+ * coding agent can start are as on a tick. Nothing is swept: the
  * sweep is the scheduler's, and a second sweeper could take a run the scheduler is starting for
  * one that never began.
  *
@@ -116,8 +113,6 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  */
 export async function startNow(deps: TickDeps, command: ScheduledCommand, clock: () => number = Date.now): Promise<StartedNow> {
   const giveUpAt = clock() + NOW_READY_MS
-  const pulled = await deps.pull()
-  if (!pulled.ok) return { ok: false, outcome: `agent-data could not be pulled: ${pulled.error}` }
   const decided = await decide(deps, command, { readiness: {}, accounts: {} }, { late: () => clock() > giveUpAt })
   // A row with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
@@ -208,7 +203,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const agent = agentInForce(deps.state, command)
   const model = modelInForce(deps.state, command, agent)
   if (item && !ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
-  // The cap in force: this machine's number for the command, else the skill's, held against every machine's runs.
+  // The cap in force: this machine's number for the command, else the skill's, held against its runs in flight.
   const cap = capInForce(deps.state, command)
   const running = [...(await deps.inFlight(command.name)).map(describe), ...(item?.resumed ?? [])]
   if (running.length >= cap) return { outcome: capReached(running) }
@@ -235,12 +230,12 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
   if (!marked.ok) {
-    // The commit stayed local and would ride a later push: taken back, so no record says running for a run that never was.
+    // Whatever of it was written is taken back, so no record says running for a run that never was.
     await deps.withdrawMarker(id)
-    return { outcome: `another machine got there first: ${marked.error}` }
+    return { outcome: `not started: its record could not be written: ${marked.error}` }
   }
-  // Both machines' markers may have landed. The cap is the first `cap` ids in time order;
-  // a marker ranked past it is withdrawn by the machine that wrote it.
+  // Both processes' markers may have landed. The cap is the first `cap` ids in time order;
+  // a marker ranked past it is withdrawn by the one that wrote it.
   const after = await deps.inFlight(command.name)
   const rank = after.map(card => card.id).sort().indexOf(id)
   if (rank < 0) {
@@ -252,11 +247,11 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     await deps.withdrawMarker(id)
     return { outcome: capReached([...after.filter(c => c.id !== id).map(describe), ...(item?.resumed ?? [])]) }
   }
-  // One run for what an item names, across every machine: the first marker in time order keeps it.
+  // One run for what an item names: the first marker in time order keeps it.
   const first = item && after.filter(card => runnerMark(card)?.for === item.start.for).map(card => card.id).sort()[0]
   if (first !== undefined && first !== id) {
     await deps.withdrawMarker(id)
-    return { outcome: `another machine got there first: run ${first} is for ${item!.start.for}` }
+    return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
     await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })

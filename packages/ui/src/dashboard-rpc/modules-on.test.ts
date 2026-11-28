@@ -35,7 +35,7 @@ test("the modules on: with no project, the plugins that start on; in a project, 
     assert.deepEqual(await choices(SESSIONS_ID), { core: [], plugins: [{ name: 'ask', skills: ['ask'] }] }, 'ask starts on')
     const every = (await choices(SESSIONS_ID, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
-    assert.equal(every.plugins.some(plugin => plugin.name === 'store-git-repository'), false, 'not one a run gets nothing from')
+    assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')
 
     // A project on GitHub, with tickets on: github's skill is every run's there, tickets' a pick beside ask's.
     const shop = join(dir, 'shop')

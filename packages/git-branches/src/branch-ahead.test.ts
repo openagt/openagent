@@ -121,10 +121,10 @@ test('ahead: a repository with no remote has nothing pushed; the command line pr
     await git(['switch', '-q', '-c', 'agent-x'], repo)
     await commit(repo, 'b.txt', 'b\n', 'b')
     const out: string[] = []
-    assert.equal(await runCli(['ahead', 'agent-x', 'agent-data'], { cwd: repo, stdout: l => out.push(l), stderr: () => {} }, git), 0)
+    assert.equal(await runCli(['ahead', 'agent-x', 'gone'], { cwd: repo, stdout: l => out.push(l), stderr: () => {} }, git), 0)
     assert.deepEqual(JSON.parse(out.join('')), [
       { branch: 'agent-x', exists: true, agent: true, ahead: 1, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
-      { branch: 'agent-data', exists: false, agent: false, ahead: 0, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
+      { branch: 'gone', exists: false, agent: false, ahead: 0, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
     ])
     const usage: string[] = []
     assert.equal(await runCli(['ahead'], { cwd: repo, stdout: () => {}, stderr: l => usage.push(l) }, git), 2, 'at least one branch')
