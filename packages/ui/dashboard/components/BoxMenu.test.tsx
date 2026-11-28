@@ -75,9 +75,9 @@ describe('the one button under the box', () => {
     expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
   })
 
-  test('with no project picked in the launcher, "Agent picks", with its mark', async () => {
+  test('with no project picked in the launcher, "Any projects", with its mark', async () => {
     renderMenu({ box: { projectId: SESSIONS_ID } })
-    await waitFor(() => expect(button().textContent).toBe('Agent picks·Opus 5.5 Low·'))
+    await waitFor(() => expect(button().textContent).toBe('Any projects·Opus 5.5 Low·'))
     expect(button().querySelector('.lucide-sparkles')).toBeTruthy()
   })
 

@@ -111,9 +111,9 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test("the agent's pick: its row says it whole, with its mark, the projects it picks from and that it asks", async () => {
-    const none = { label: 'Agent picks', tip: 'The agent picks the project your task needs', row: { label: 'Agent picks the project', detail: agentPicksDetail(['alpha']) }, agent: true }
+    const none = { label: 'Any projects', tip: 'The agent picks the project your task needs', row: { label: 'Any projects', detail: agentPicksDetail(['alpha']) }, agent: true }
     renderPicker({ none })
-    const row = await screen.findByRole('option', { name: /^Agent picks the project/ })
+    const row = await screen.findByRole('option', { name: /^Any projects/ })
     expect(row.textContent).toContain('From alpha, by your task. It asks you when it can\u2019t tell.')
     expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
     expect(agentPicksDetail(['shop', 'blog'])).toBe('From shop and blog, by your task. It asks you when it can\u2019t tell.')
@@ -408,8 +408,8 @@ describe('ProjectList, the left column of the box\'s menu', () => {
         modulesWith(),
       )
     control({})
-    expect(screen.getAllByRole('option')[0]!.textContent).toMatch(/^Agent picks the project/)
-    fireEvent.click(await screen.findByRole('option', { name: /^Agent picks the project/ }))
+    expect(screen.getAllByRole('option')[0]!.textContent).toMatch(/^Any projects/)
+    fireEvent.click(await screen.findByRole('option', { name: /^Any projects/ }))
     expect(pickProject).toHaveBeenLastCalledWith(undefined)
     cleanup()
     control({ in: 'session' })

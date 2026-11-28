@@ -95,7 +95,7 @@ export function BoxMenu({
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
   const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
-  const words = [agentPicks ? 'Agent picks' : projectName, short].filter(Boolean).join(' · ')
+  const words = [agentPicks ? 'Any projects' : projectName, short].filter(Boolean).join(' · ')
 
   const face = (
     <>
@@ -106,7 +106,7 @@ export function BoxMenu({
       ) : (
         project && <ProjectMark project={{ ...project, name: projectName ?? project.name }} />
       )}
-      {(agentPicks || projectName) && <span className="min-w-0 truncate text-foreground">{agentPicks ? 'Agent picks' : projectName}</span>}
+      {(agentPicks || projectName) && <span className="min-w-0 truncate text-foreground">{agentPicks ? 'Any projects' : projectName}</span>}
       {(agentPicks || projectName) && <Dot />}
       {short && (
         <>

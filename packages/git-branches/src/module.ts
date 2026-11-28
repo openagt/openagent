@@ -130,7 +130,7 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
  */
 async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   const options = ctx.options['git-branches'] ?? {}
-  // A session with no project is handed the person's projects (Agent picks): the ones its options
+  // A session with no project is handed the person's projects (Any projects): the ones its options
   // name, else the list of projects on this computer, each whose folder is still here.
   const projects = options.projects ?? (ctx.project ? [] : await listedProjects(ctx.settings))
   if (projects.length === 0) return

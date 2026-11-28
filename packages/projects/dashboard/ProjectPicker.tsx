@@ -223,7 +223,7 @@ export async function reposHere(host: UiHost): Promise<{ repos: UiWhereRepo[]; l
   }
 }
 
-/** What no project means where the list is: its words, and `agent` where the agent picks the project (his words "Agent picks"). */
+/** What no project means where the list is: its words, and `agent` where the agent picks the project (Rom's words "Any projects", 11-28). */
 interface NoneRow {
   label: string
   tip: string
@@ -757,8 +757,8 @@ export function ProjectControl({ in: box, projectId, pickProject }: UiComposerCo
   const projects = useProjects()
   const label = useProjectLabel()
   if (box !== 'launcher' || !pickProject) return null
-  // The first pick: the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
-  const none: NoneRow = { label: 'Agent picks', tip: 'The agent picks the project your task needs, and asks you when it can’t tell', row: { label: 'Agent picks the project', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
+  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
+  const none: NoneRow = { label: 'Any projects', tip: 'Any of your projects: the agent picks the one your task needs, and asks you when it can’t tell', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
   return <ProjectList none={none} picked={projectId ?? null} onPick={id => pickProject(id ?? undefined)} />
 }
 
