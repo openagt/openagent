@@ -31,11 +31,11 @@ afterEach(() => {
   localStorage.clear()
   callComputer.mockClear()
   say.mockClear()
-  host.openPage.mockClear()
+  host.openSettings.mockClear()
 })
 
 describe("the launcher's Profile line", () => {
-  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens the page', async () => {
+  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens Settings › Profiles', async () => {
     draw({})
     expect((await setupLine('Profile')).textContent).toBe('Profile: Default')
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Default' })
@@ -50,7 +50,7 @@ describe("the launcher's Profile line", () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Reviewer' })
     await openSetupLine('Profile')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Manage profiles…' }))
-    expect(host.openPage).toHaveBeenCalledWith('profiles')
+    expect(host.openSettings).toHaveBeenCalledWith('profiles')
   })
 
   test('no line until the profiles are read', async () => {

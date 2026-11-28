@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
-  Page,
   Panel,
   PanelRow,
   PanelShape,
@@ -27,15 +26,15 @@ import {
 import { DEFAULT_PROFILE } from '@openagt/hooks'
 import { removeProfile, saveProfile, useProfiles, type Profile, type RunOptions } from './calls.js'
 
-// The Profiles page (#2394): a profile is a name and a saved set of run options, made once and used
+// Settings › Profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. One row per profile, Default first, each edited in a dialog over the
 // page: its name, and its run options as the message box's controls draw them, every module's
 // (`composer.control`, `in: 'profile'`), so a profile can set whatever a module lets a run pick. The
 // profiles are kept with the person, through the store, so every computer of theirs has them; a
 // computer without what a profile names runs it without that.
 
-/** The Profiles page. */
-export function ProfilesPage() {
+/** Settings › Profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
+export function ProfilesSettings() {
   const host = useModuleHost()
   const { read, state, failing, reload } = useProfiles(host)
   const [adding, setAdding] = useState(false)
@@ -55,16 +54,14 @@ export function ProfilesPage() {
     newProfile.current?.focus()
   }, [read])
   return (
-    <Page
-      title="Profiles"
-      description="An agent profile is a name and a saved set of run options: the accounts a run works as, the plugins it goes without, and the project skills it gets. Pick one from the gear under the message box; it works in any project, or in none."
-      actions={
+    <div className="space-y-4">
+      <div className="flex items-start gap-4 max-md:flex-col">
+        <p className="flex-1 text-sm text-muted-foreground">An agent profile is a name and a saved set of run options: the accounts a run works as, the plugins it goes without, and the project skills it gets. Pick one from the button under the message box; it works in any project, or in none.</p>
         <Button ref={newProfile} disabled={!read || adding} onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
           New profile
         </Button>
-      }
-    >
+      </div>
       <Slot of={{ state, value: read, failing }} shape={<PanelShape />}>
         {read =>
           read && (
@@ -78,7 +75,7 @@ export function ProfilesPage() {
       </Slot>
       {/* Over the page, so it opens at the press even while the list's shape still holds. */}
       {adding && read && <ProfileEditor host={host} onDone={async saved => (setAdding(false), saved ? ((made.current = saved), reload()) : undefined)} />}
-    </Page>
+    </div>
   )
 }
 

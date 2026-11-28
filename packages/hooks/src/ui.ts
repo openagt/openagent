@@ -166,6 +166,9 @@ export interface UiPromptSaveProps {
  */
 export const PROJECT_SETTINGS = 'project'
 
+/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(PERMISSIONS_SETTINGS)`. */
+export const PERMISSIONS_SETTINGS = 'permissions'
+
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
   /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's, but the one picked for its entry about each project. */

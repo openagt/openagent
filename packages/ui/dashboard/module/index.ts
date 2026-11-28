@@ -21,7 +21,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 
 export type { ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
 export type * from '@openagt/hooks/ui'
-export { defineUiModule, PROJECT_SETTINGS } from '@openagt/hooks/ui'
+export { defineUiModule, PERMISSIONS_SETTINGS, PROJECT_SETTINGS } from '@openagt/hooks/ui'
 
 /**
  * The project a module's server part is called in where its box has no project of its own: a

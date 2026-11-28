@@ -209,5 +209,3 @@ export function useRoute(projects: ProjectAddresses): {
   return { route, go, adjust }
 }
 
-/** The dashboard's own page of every account OpenAgent works with, at `/permissions`. */
-export const PERMISSIONS_PAGE = 'permissions'

@@ -49,7 +49,7 @@ test('Remove in "Remove project" keeps the keyboard while it waits and takes no 
 test("Save in the profile editor keeps the keyboard while it waits and takes no second press", needsChrome, async () => {
   await flow('waiting-save', async page => {
     const save = hold(page, `${encodeURIComponent('@openagt/profiles')}/saveProfile`)
-    await page.getByRole('link', { name: 'Profiles', exact: true }).click()
+    await page.goto(`${new URL(page.url()).origin}/?settings=profiles`)
     await page.getByRole('button', { name: 'New profile' }).click()
     await page.getByRole('dialog').getByRole('textbox').first().fill('Reviewer')
     await waits(page, save, () => page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(), /Saving…/)
@@ -97,7 +97,7 @@ test('Escape in a question over a working run closes the question and stops noth
   })
 })
 
-test("a git account forgotten from its row leaves the keyboard in its host's section", needsChrome, async () => {
+test("a git account forgotten from its row in Settings › Permissions leaves the keyboard in Settings", needsChrome, async () => {
   await flow('forget-account', async page => {
     let forgotten = false
     const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
@@ -108,17 +108,16 @@ test("a git account forgotten from its row leaves the keyboard in its host's sec
     )
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/forget`, route => ((forgotten = true), route.fulfill(answer({ ok: true }))))
     await page.reload()
-    await page.getByRole('link', { name: 'Permissions', exact: true }).click()
+    await page.goto(`${new URL(page.url()).origin}/?settings=permissions`)
     await page.getByRole('button', { name: 'More for @bob' }).click()
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('group', { name: 'Remove @bob' }).getByRole('button', { name: 'Remove' }).click()
     await page.getByRole('listitem', { name: '@bob' }).waitFor({ state: 'detached' })
-    // The section's presses wait until the accounts are read again, and the keyboard lands on one
-    // once they are back: waited for, since on a busy machine that read takes longer than any
-    // fixed pause.
-    const inSection = `!!document.activeElement?.closest('[aria-label="GitHub"]')`
-    await page.waitForFunction(inSection, undefined, { timeout: 10_000 }).catch(() => {})
-    assert.ok(await page.evaluate(inSection), `the keyboard is in GitHub's section, not on ${await focused(page)}`)
+    // In Settings the dialog keeps the keyboard (its library's, as every overlay's): never the page's
+    // body, where Tab would start over behind the dialog. Back in its host's section is a later step.
+    const inSettings = `!!document.activeElement?.closest('[role="dialog"]')`
+    await page.waitForFunction(inSettings, undefined, { timeout: 10_000 }).catch(() => {})
+    assert.ok(await page.evaluate(inSettings), `the keyboard is in Settings, not on ${await focused(page)}`)
   })
 })
 

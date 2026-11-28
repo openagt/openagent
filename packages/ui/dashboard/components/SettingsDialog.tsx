@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { ArrowLeft, Blocks, ChevronRight, ChevronsUpDown, Keyboard, Layers, Palette, Users, X } from 'lucide-react'
+import { PERMISSIONS_SETTINGS } from '@openagt/hooks/ui'
+import { PermissionsSettings } from './Accounts.js'
+import { ArrowLeft, Blocks, ChevronRight, ChevronsUpDown, Keyboard, KeyRound, Layers, Palette, Users, X } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
 
@@ -296,7 +298,7 @@ function ProjectSelect({ projects, value, onChange }: { projects: ProjectSummary
   )
 }
 
-/** The dashboard's own entries: how it looks, the team that shares this machine, the plugins, the keys. */
+/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, the keys. */
 function useOwnEntries(): Entry[] {
   return [
     {
@@ -305,6 +307,14 @@ function useOwnEntries(): Entry[] {
       title: 'Appearance',
       icon: Palette,
       body: <AppearanceSettings />,
+    },
+    {
+      // Every account OpenAgent's work goes as (his ask, 11-28: in Settings, not a page of its own).
+      id: PERMISSIONS_SETTINGS,
+      order: 41,
+      title: 'Permissions',
+      icon: KeyRound,
+      body: <PermissionsSettings />,
     },
     {
       id: TEAM_ENTRY,

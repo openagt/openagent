@@ -192,13 +192,13 @@ describe('AgentHistory (#785)', () => {
   test('while the modules\' pages are not known, what stands under them waits, then fades in at its place; known from the start, it is there at once', () => {
     const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} selectedAgentId={null} onSelect={() => {}} pages={pages} />
     const { rerender, unmount } = renderRail(rail(null))
-    expect([screen.queryByRole('link', { name: 'Permissions' }), screen.queryByText('Log'), screen.queryByRole('link', { name: /Welcome/ })]).toEqual([null, null, null])
+    expect([screen.queryByText('Log'), screen.queryByRole('link', { name: /Welcome/ })]).toEqual([null, null])
     rerender(<SidebarProvider>{rail([{ segment: 'logs', label: 'Logs' }])}</SidebarProvider>)
     expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).toContain('starting:opacity-0')
     expect(screen.getByRole('link', { name: /Welcome/ })).toBeTruthy()
     unmount()
-    renderRail(rail([]))
-    expect(screen.getByRole('link', { name: 'Permissions' }).parentElement?.className).not.toContain('starting:opacity-0')
+    renderRail(rail([{ segment: 'logs', label: 'Logs' }]))
+    expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).not.toContain('starting:opacity-0')
   })
 
   test('a failed run\'s mark is the failed hexagon, still', () => {
@@ -916,26 +916,6 @@ describe('AgentHistory reads a log ahead', () => {
     fireEvent.pointerEnter(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
     expect(onAgent.mock.calls).toEqual([['p2', 'run-1']])
   })
-})
-
-// The accounts the agents work with: a page of the dashboard's own, under the modules' pages.
-test('Permissions is a row of the rail, after the modules\u2019 pages, and opens its page; the one open is the active one', () => {
-  const onPage = vi.fn()
-  const { rerender } = render(
-    <SidebarProvider>
-      <AgentHistory projectId={null} agents={[]} selectedAgentId={null} onSelect={vi.fn()} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
-    </SidebarProvider>,
-  )
-  const labels = screen.getAllByRole('link').map(link => link.textContent)
-  expect(labels.indexOf('Permissions')).toBe(labels.indexOf('Logs') + 1)
-  fireEvent.click(screen.getByRole('link', { name: 'Permissions' }))
-  expect(onPage).toHaveBeenCalledWith('permissions')
-  rerender(
-    <SidebarProvider>
-      <AgentHistory projectId={null} agents={[]} selectedAgentId={null} onSelect={vi.fn()} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} activePage="permissions" />
-    </SidebarProvider>,
-  )
-  expect(screen.getByRole('link', { name: 'Permissions' }).getAttribute('aria-current')).toBe('page')
 })
 
 // A phone has no width for the rail beside the page (#1824): it is a sheet over the page.

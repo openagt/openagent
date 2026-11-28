@@ -11,15 +11,15 @@ afterEach(() => {
 })
 
 describe("the Overview line's part on the person's profiles", () => {
-  test('how many agent profiles, by name on its hover, and their page a press away', async () => {
+  test('how many agent profiles, by name on its hover, and Settings › Profiles a press away', async () => {
     const callComputer = vi.fn(async (): Promise<ModuleCallResult> => ({ ok: true, output: { profiles: [{ id: 'default', name: 'Default', options: {} }, { id: 'reviewer', name: 'Reviewer', options: {} }], picked: 'default' } }))
     const host = fakeHost('@openagt/profiles', { callComputer })
     renderWithHost(<ProfilesPart />, host)
     const part = await screen.findByRole('link', { name: '2 agent profiles' })
     expect(part.getAttribute('title')).toBe('Default, Reviewer')
-    expect(part.getAttribute('href')).toBe('/profiles')
+    expect(part.getAttribute('href')).toBe('?settings=profiles')
     fireEvent.click(part)
-    expect(host.openPage).toHaveBeenCalledWith('profiles')
+    expect(host.openSettings).toHaveBeenCalledWith('profiles')
   })
 
   test('no count before the list is read', async () => {

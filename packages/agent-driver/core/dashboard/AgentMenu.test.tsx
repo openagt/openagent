@@ -229,7 +229,7 @@ describe('the control under the message box', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
-    expect(host.openPage).toHaveBeenCalledWith('permissions')
+    expect(host.openSettings).toHaveBeenCalledWith('permissions')
   })
 
   test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {

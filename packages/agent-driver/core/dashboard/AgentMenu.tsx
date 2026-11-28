@@ -29,6 +29,7 @@ import {
   effortLabel,
   useModuleHost,
   type UiComposerControlProps,
+  PERMISSIONS_SETTINGS,
 } from '@openagt/ui/module'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
@@ -215,7 +216,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
     return {
       ...agent,
       account: firstAccount(view),
-      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openPage('permissions')} />,
+      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} />,
     }
   })
 }

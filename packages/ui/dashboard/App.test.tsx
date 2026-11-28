@@ -175,15 +175,15 @@ describe('module pages in the shell (#1774)', () => {
   test("a module opens the dashboard's own pages in the project the address picks, every project where none is, and the page it is on adds no entry", async () => {
     function Opens() {
       const host = useModuleHost()
-      return createElement('div', null, createElement('button', { onClick: () => host.openPage('permissions') }, 'open Permissions'), createElement('button', { onClick: () => host.openPage('profiles') }, 'open Profiles'))
+      return createElement('div', null, createElement('button', { onClick: () => host.openPage('logs') }, 'open Logs'), createElement('button', { onClick: () => host.openPage('profiles') }, 'open Profiles'))
     }
     answerShell([{ package: '@acme/overlay', url: moduleModule('__overlayOpensPages', { place: 'app.overlay', id: 'overlay', View: Opens }), projects: [], computer: true }])
     window.history.replaceState(null, '', '/app/overview')
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'open Permissions' }))
-    expect(window.location.pathname).toBe('/app/permissions')
+    fireEvent.click(await screen.findByRole('button', { name: 'open Logs' }))
+    expect(window.location.pathname).toBe('/app/logs')
     const entries = window.history.length
-    fireEvent.click(screen.getByRole('button', { name: 'open Permissions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'open Logs' }))
     expect(window.history.length).toBe(entries)
     fireEvent.click(screen.getByRole('button', { name: 'open Profiles' }))
     expect(window.location.pathname).toBe('/app/profiles')
@@ -345,7 +345,7 @@ describe('module pages in the shell (#1774)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'No such page' })).toBeTruthy()
   })
 
-  test("the modules' pages stand in the rail by their order, the ones of the same order as the modules are loaded, and the dashboard's own Permissions after them", async () => {
+  test("the modules' pages stand in the rail by their order, the ones of the same order as the modules are loaded", async () => {
     answerShell([
       { package: '@acme/agents', url: moduleModule('__orderedAgents', { place: 'app.page', id: 'agents', label: 'Agents', order: 90, View: () => null }), projects: [], computer: true },
       { package: '@acme/logs', url: moduleModule('__orderedLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id] },
@@ -354,7 +354,7 @@ describe('module pages in the shell (#1774)', () => {
     render(<App />)
     const rail = await screen.findByRole('link', { name: 'Agents' }).then(link => link.closest('nav') ?? document.body)
     const labels = () => within(rail as HTMLElement).getAllByRole('link').map(link => link.textContent)
-    await waitFor(() => expect(labels().filter(label => ['Logs', 'Queue', 'Agents', 'Permissions'].includes(label ?? ''))).toEqual(['Logs', 'Queue', 'Agents', 'Permissions']))
+    await waitFor(() => expect(labels().filter(label => ['Logs', 'Queue', 'Agents'].includes(label ?? ''))).toEqual(['Logs', 'Queue', 'Agents']))
   })
 
   test("with a project picked, the rail lists the pages of its packages and of this computer's, and the computer's page opens in it", async () => {
@@ -371,11 +371,11 @@ describe('module pages in the shell (#1774)', () => {
     expect(window.location.pathname).toBe('/app/agents')
   })
 
-  test("on a phone the bar names the dashboard's own pages, as it names a module's", async () => {
+  test("on a phone the bar names a module's page", async () => {
     answerShell([{ package: '@acme/logs', url: moduleModule('__phoneLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id] }])
     const wide = phoneScreen()
     try {
-      for (const [path, name] of [['/logs', 'Logs'], ['/permissions', 'Permissions']]) {
+      for (const [path, name] of [['/logs', 'Logs']]) {
         window.history.replaceState(null, '', path)
         render(<App />)
         // The name alone: the page's count stands beside it in the bar once the page has read it. Read in the wait: the first
@@ -504,19 +504,6 @@ describe('a first visit, the projects not read yet', () => {
       expect(within(screen.getByRole('main')).queryByRole('status')).toBeNull()
     } finally {
       localStorage.removeItem('openagent:listed-pages')
-    }
-  })
-
-  test("on a phone the dashboard's own page has its bar from the first frame: its word is no project's", async () => {
-    holdProjects()
-    const wide = phoneScreen()
-    try {
-      window.history.replaceState(null, '', '/permissions')
-      render(<App />)
-      // The bar holds the page's name alone.
-      expect(document.querySelector('[data-phone-bar]')!.textContent).toBe('Permissions')
-    } finally {
-      wide()
     }
   })
 

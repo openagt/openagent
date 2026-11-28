@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DropdownMenuCheckboxItem, SetupLine, forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
-import { ProfilesPage } from './ProfilesPage.js'
+import { ProfilesSettings } from './ProfilesSettings.js'
 
-// The Profiles page, its module's calls as a test answers them, beside one other module whose
+// Settings › Profiles, its module's calls as a test answers them, beside one other module whose
 // control of the message box leaves a plugin out: what a profile's editor draws and saves.
 
 const DEFAULT = { id: 'default', name: 'Default', options: {} }
@@ -36,7 +36,7 @@ function LogsControl({ options, onChange, say }: UiComposerControlProps) {
 }
 const CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'logs', at: 'setup', View: LogsControl, package: '@acme/logs', module: 'logs', projects: ['p1'] }
 const MODULES = mountedOf({ views: { 'composer.control': [CONTROL] } })
-const render = () => renderWithHost(<ProfilesPage />, host, MODULES)
+const render = () => renderWithHost(<ProfilesSettings />, host, MODULES)
 
 beforeEach(() => {
   listed = [DEFAULT, REVIEWER]
@@ -62,7 +62,7 @@ async function profileRows(hidden = false): Promise<HTMLElement[]> {
   return within(list).getAllByRole('listitem', { hidden }).filter(item => item.parentElement === list && item.classList.contains('group/row'))
 }
 
-describe('the Profiles page', () => {
+describe('Settings › Profiles', () => {
   test("while the profiles are first read, rows' shapes stand where the profiles will, and the profiles take their place", async () => {
     let answer = () => {}
     callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: { profiles: listed, picked: 'default' } }))))
