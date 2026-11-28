@@ -1,7 +1,7 @@
 import { PERMISSIONS_PAGE } from '../lib/use-route.js'
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound, ChevronDown, Settings } from 'lucide-react'
+import { Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, KeyRound, ChevronDown } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, personName } from './PersonMark.js'
@@ -10,7 +10,7 @@ import type { ComponentType } from 'react'
 import type { AgentMeta, AgentStatus, RecentAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { waitingKey } from '../../src/client.js'
 import type { ModuleHostPerson } from '../module/index.js'
-import { Button, buttonVariants } from './ui/button.js'
+import { buttonVariants } from './ui/button.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS } from '../../src/project-address.js'
@@ -32,7 +32,6 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGro
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
-import { PROJECT_SETTINGS } from '../module/index.js'
 import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
@@ -54,7 +53,6 @@ import { PopupPlacementContext } from './ui/popup-placement.js'
 // chrome now, so the workspace keeps the full width.
 import { SidebarResizer } from './SidebarResizer.js'
 import { HideSidebarButton } from './SidebarToggle.js'
-import { JumpButton } from './JumpPalette.js'
 import { readAgentLogAhead } from '../lib/agent-log.js'
 import { onPeople } from '../rpc/people.js'
 import { personSaid, usePeople } from '../lib/use-people.js'
@@ -401,11 +399,8 @@ export function AgentHistory({
             <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold">All projects</span>
           )}
           {/* The jump's press, for a screen with no keyboard, beside the sidebar's own. */}
-          {/* The one Settings press (Rom, 11-27: "having only 1 settings btn is important"), with the
-              search, at the top: on a project's pages it opens on that project's own settings. */}
+          {/* Search and the one Settings press are on the rail, over the person. */}
           <span className="ml-auto flex shrink-0 items-center gap-1">
-            <JumpButton />
-            <SettingsButton onClick={leave(() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined))} />
             <HideSidebarButton />
           </span>
         </SidebarHeader>
@@ -1149,19 +1144,6 @@ function RowMark({ said, children }: { said: string; children: ReactNode }) {
 
 /** No project has an agent at work. */
 const NO_ONE: ReadonlySet<string> = new Set()
-
-/** Settings, at the column's top. */
-function SettingsButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Tooltip>
-      {/* A press of 28 whose hit area is 44 on a phone, as the jump's beside it. */}
-      <TooltipTrigger render={<Button variant="ghost" size="icon-bar" className="text-muted-foreground" aria-label="Settings" onClick={onClick} />}>
-        <Settings className="size-4" aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>Settings</TooltipContent>
-    </Tooltip>
-  )
-}
 
 /**
  * The column's head on a project's pages: its name, which opens the project's menu as Discord's

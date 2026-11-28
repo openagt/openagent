@@ -169,18 +169,6 @@ describe('AgentHistory (#785)', () => {
     expect(screen.queryByRole('button', { name: '2 waiting' })).toBeNull()
   })
 
-  test("the one Settings press is at the column's top: on a project's pages it opens that project's settings", () => {
-    const onSettings = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} onSettings={onSettings} />)
-    const head = document.querySelector<HTMLElement>('[data-slot="sidebar-header"]')!
-    fireEvent.click(within(head).getByRole('button', { name: 'Settings' }))
-    expect(onSettings).toHaveBeenCalledWith('project')
-    cleanup()
-    renderRail(<AgentHistory projectId={null} agents={[]} selectedAgentId={null} onSelect={() => {}} onSettings={onSettings} />)
-    fireEvent.click(within(document.querySelector<HTMLElement>('[data-slot="sidebar-header"]')!).getByRole('button', { name: 'Settings' }))
-    expect(onSettings).toHaveBeenLastCalledWith(undefined)
-  })
-
   test('with nothing waiting there is no "Waiting on you" part', () => {
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent()]} selectedAgentId={null} onSelect={() => {}} />)
     expect(screen.queryByText('Waiting on you')).toBeNull()
@@ -864,8 +852,8 @@ describe('the rows by project (#1513)', () => {
 
 describe('the rail marks the page that is open', () => {
   const PAGES = [{ segment: 'logs', label: 'Logs' }]
-  /** The person's picture at the rail's foot, before the column's Settings press, which opens their menu with Settings in it. */
-  const person = () => screen.getAllByRole('button', { name: /settings$/i }).at(0)!
+  /** The person's picture at the rail's foot, under its Settings press, which opens their menu with Settings in it. */
+  const person = () => screen.getAllByRole('button', { name: /settings$/i }).at(-1)!
   /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the person's row at its foot. */
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', person()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 

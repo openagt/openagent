@@ -865,9 +865,9 @@ describe('the project select (#1513)', () => {
     expect(document.title).toBe('(1) Logs · site — OpenAgent')
     // The sidebar marks the page that is open, also with Settings open over it. The person's row ends
     // in "settings", hence the patterns.
-    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? screen.getAllByRole('button', { name: /settings$/i }).at(0)! : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
+    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? screen.getAllByRole('button', { name: /settings$/i }).at(-1)! : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
     expect(marked()).toEqual(['Logs'])
-    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(0)!)
+    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     expect(url()).toBe('/site/logs?settings=')
     expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
@@ -897,7 +897,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     window.history.replaceState({ written: 'by the page' }, '')
-    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(0)!)
+    fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     await screen.findByText("the settings dialog on ''")
     await moveToAgent()
@@ -1274,7 +1274,7 @@ describe('the shell on a phone', () => {
       fireEvent.click(open)
       expect(open.getAttribute('aria-expanded')).toBe('true')
       // Settings is in the person's menu at the sidebar's foot.
-      fireEvent.click((await screen.findAllByRole('button', { name: /settings$/i })).at(0)!)
+      fireEvent.click((await screen.findAllByRole('button', { name: /settings$/i })).at(-1)!)
       fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
       expect(await screen.findByText("the settings dialog on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())

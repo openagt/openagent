@@ -72,11 +72,16 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test('Add a project under the projects, the person at its foot; Settings is not on the rail', () => {
-    const { rail } = renderRail()
+  test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
+    const { rail, onSettings } = renderRail({ scope: 'app-1' })
     expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
-    expect(rail.getByRole('button', { name: 'the person' })).toBeTruthy()
-    expect(rail.queryByRole('button', { name: 'Settings' })).toBeNull()
+    expect(rail.getAllByRole('button').slice(-3).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Search', 'Settings', 'the person'])
+    fireEvent.click(rail.getByRole('button', { name: 'Settings' }))
+    expect(onSettings).toHaveBeenCalledWith('project')
+    cleanup()
+    const home = renderRail()
+    fireEvent.click(home.rail.getByRole('button', { name: 'Settings' }))
+    expect(home.onSettings).toHaveBeenCalledWith(undefined)
   })
 })
 

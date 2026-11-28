@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react'
+import { Search, Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
 import { cn } from '../lib/utils.js'
 import { Logo } from './Logo.js'
 import { PersonMenu } from './PersonMenu.js'
+import { openJump } from './JumpPalette.js'
+import { shortcut } from '../lib/shortcut.js'
+import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
@@ -15,7 +19,7 @@ import { ScrollArea } from './ui/scroll-area.js'
 // Overview and the sessions with no project, as Discord's Direct Messages are: OpenAgent's mark,
 // which moves while an agent works (his pick, 11-28, over Rom's house). A project's press shows that project on every page, its sessions in
 // the column beside the rail. Under the projects, "Add a project" (the projects module's,
-// `sidebar.project`); at the foot, the person's menu. Settings is one press, at the column's top.
+// `sidebar.project`); at the foot, Search, Settings (the one press) and the person's menu.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -54,7 +58,7 @@ export function ProjectRail({
   onHome: () => void
   projectHref: (projectId: string) => string
   onProject: (projectId: string) => void
-  /** Open Settings, from the person's menu. */
+  /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string) => void
 }) {
   const label = useProjectLabel()
@@ -95,7 +99,14 @@ export function ProjectRail({
           <SidebarProject onAdded={onProject} />
         </div>
       </ScrollArea>
+      {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
       <div className="flex flex-col items-center gap-1 pt-2 pb-3">
+        <FootPress label={`Search (${shortcut('K')})`} name="Search" onClick={openJump}>
+          <Search className="size-5" aria-hidden />
+        </FootPress>
+        <FootPress label="Settings" name="Settings" onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
+          <Settings className="size-5" aria-hidden />
+        </FootPress>
         <PersonMenu compact onSettings={onSettings} />
       </div>
     </nav>
@@ -124,6 +135,22 @@ function RailPress({ label, lit, dot = false, href, onClick, children }: { label
             />
             <span className="relative">{children}</span>
           </a>
+        }
+      />
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** A press at the rail's foot: an icon, named to a screen reader and in its tip. */
+function FootPress({ label, name, onClick, children }: { label: string; name: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button type="button" aria-label={name} onClick={onClick} className="focus-ring flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground">
+            {children}
+          </button>
         }
       />
       <TooltipContent side="right">{label}</TooltipContent>
