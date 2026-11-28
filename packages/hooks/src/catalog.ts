@@ -362,6 +362,27 @@ export function projectColorOf(project: { id: string; color?: ProjectColor | und
   return PROJECT_COLORS[hash % PROJECT_COLORS.length]!
 }
 
+/**
+ * The colour of each project's mark, by id: its own, or with none picked one of {@link PROJECT_COLORS}
+ * no other project has, tried from {@link projectColorOf}'s, in the list's order, so a project added
+ * last leaves the others' as they were. Past eight projects, colours come round again.
+ */
+export function projectColorsOf(projects: readonly { id: string; color?: ProjectColor | undefined }[]): Map<string, ProjectColor> {
+  const taken = new Set(projects.flatMap(project => (project.color !== undefined ? [project.color] : [])))
+  const colors = new Map<string, ProjectColor>()
+  for (const project of projects) {
+    if (project.color !== undefined) {
+      colors.set(project.id, project.color)
+      continue
+    }
+    const start = PROJECT_COLORS.indexOf(projectColorOf(project))
+    const free = PROJECT_COLORS.map((_, at) => PROJECT_COLORS[(start + at) % PROJECT_COLORS.length]!).find(color => !taken.has(color)) ?? projectColorOf(project)
+    taken.add(free)
+    colors.set(project.id, free)
+  }
+  return colors
+}
+
 /** The letters on a project's mark with no picture: the first letters of its first two words, or its first two letters. */
 export function projectInitials(name: string): string {
   const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean)

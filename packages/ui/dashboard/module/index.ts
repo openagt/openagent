@@ -297,6 +297,7 @@ export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
 export { holdEntry } from '../lib/use-route.js'
 // The projects the shell lists, and the word a module that changes the list sends it (the projects module's).
 export { useProjects, projectsChanged, type ProjectsChange } from '../lib/shell-projects.js'
+export { useProjectColor } from '../lib/project-colors.js'
 export { useProjectLabel } from '../lib/project-labels.js'
 export type { ProjectSummary } from '../../src/dashboard/projects.js'
 export { inWords } from '../lib/in-words.js'

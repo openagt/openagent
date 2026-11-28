@@ -22,6 +22,7 @@ import {
   useModuleHost,
   usePickerSearch,
   usePopupPosition,
+  useProjectColor,
   useProjects,
   type ProjectSummary,
   type UiSettingsProps,
@@ -106,7 +107,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const listing = useAction()
   const file = useRef<HTMLInputElement>(null)
   const name = project.label ?? project.name
-  const color = colorOf(project)
+  const color = useProjectColor(project)
 
   /** Save the change `make` gives, and show it at once: the shell reads its list again behind it. */
   const saveMade = async (action: ReturnType<typeof useAction>, make: () => Promise<{ change: ProjectIdentity; shown: Saved } | { ok: false; error: string }>, fallback: string): Promise<boolean> => {

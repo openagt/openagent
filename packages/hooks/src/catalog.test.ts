@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsIn } from './index.js'
-import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn } from './catalog.js'
+import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
@@ -104,4 +104,15 @@ test("a project's name, colour, picture and repos: kept when they are one, each 
   }
   await saved({ repos: Array.from({ length: 30 }, (_, i) => `github.com/me/repo-${i}`) })
   assert.equal((await settings.get(PROJECTS))[0]?.repos?.length, PROJECT_REPOS_MAX)
+})
+
+test('projects with no colour of their own get one no other project has, the first ones keeping theirs as more are added', () => {
+  const projects = Array.from({ length: 8 }, (_, at) => ({ id: `p${at}` }))
+  const colors = projectColorsOf([{ id: 'mine', color: PROJECT_COLORS[0] }, ...projects])
+  assert.equal(new Set(colors.values()).size, 9 > PROJECT_COLORS.length ? PROJECT_COLORS.length : 9)
+  assert.equal(colors.get('mine'), PROJECT_COLORS[0])
+  const two = projectColorsOf(projects.slice(0, 2))
+  assert.notEqual(two.get('p0'), two.get('p1'))
+  assert.equal(projectColorsOf(projects.slice(0, 3)).get('p1'), two.get('p1'))
+  assert.equal(projectColorsOf([{ id: 'alone' }]).get('alone'), projectColorOf({ id: 'alone' }))
 })
