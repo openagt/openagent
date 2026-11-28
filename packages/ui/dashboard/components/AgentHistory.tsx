@@ -390,7 +390,8 @@ export function AgentHistory({
         />
         <div className="flex min-w-0 flex-1 flex-col">
         {/* The column's head: the project picked, with its menu, or Home's words; the jump and the sidebar's own press. */}
-        <SidebarHeader className="h-12 flex-row items-center gap-1 border-b border-sidebar-border px-2 py-0">
+        {/* As high as a page's top bar (TopBar: 44, its line drawn inside), so the two lines meet across the window. */}
+        <SidebarHeader className="h-11 shrink-0 flex-row items-center gap-1 px-2 py-0 shadow-[inset_0_-1px_0_var(--color-border)]">
           {scopePending ? (
             <Skeleton className="ml-2 h-4 w-24" />
           ) : scope !== null ? (
