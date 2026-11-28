@@ -1,7 +1,7 @@
 {
   "name": "@openagt/user-info",
   "version": "0.0.1",
-  "description": "The person’s name and picture in OpenAgent, the same on each of their computers: Settings › Profile, optionally copied once from a GitHub profile.",
+  "description": "The person’s name and picture in OpenAgent: Settings › Profile, optionally copied once from a GitHub profile.",
   "license": "MIT",
   "repository": {
     "type": "git",

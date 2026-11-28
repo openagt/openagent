@@ -1,8 +1,8 @@
 import { defineSetting, type Settings } from '@openagt/hooks'
 
 /**
- * What the browser's notifications are about, each a switch of the person's, kept with them so
- * every computer of theirs tells them the same: what waits on them (the Human Queue: a question to
+ * What the browser's notifications are about, each a switch of the person's, kept with
+ * them: what waits on them (the Human Queue: a question to
  * answer, a pull request to review), on unless they switch it off, and plain activity (an agent
  * starts or finishes), off unless they switch it on.
  */

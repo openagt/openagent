@@ -3,12 +3,12 @@ import { act, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { publicProfile, type ProfileOutcome } from '@openagt/github'
 
 // user-info's server part: the functions Settings › Profile calls (`@openagt/hooks/rpc`), in no
-// project, since the person's name and picture are theirs on every computer. Each saves the
-// catalog's `user-info.person` through the store, which takes it to their other computers; the
+// project, since the person's name and picture are theirs. Each saves the
+// catalog's `user-info.person` through the store; the
 // shell reads it there for the foot of its sidebar. What a caller sends is checked here, whatever
 // its type says: it comes from a page.
 
-/** Call the person `name` in OpenAgent, on every computer of theirs: the picture stays as it was. */
+/** Call the person `name` in OpenAgent: the picture stays as it was. */
 export const saveName = act(async (host: RpcComputerHost, input: { name: string }): Promise<void> => {
   fromGitHub(host)
   if (!isPersonName(input.name)) throw new Error('A name is one line of at most 60 characters.')

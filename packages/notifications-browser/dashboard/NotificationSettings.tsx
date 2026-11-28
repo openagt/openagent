@@ -24,7 +24,7 @@ const KINDS: { kind: Kind; label: string; about: string }[] = [
 
 /**
  * Settings › Notifications: whether this browser shows them, asked of the browser by a press, and
- * what they are about, each kind a switch of the person's, the same on every computer of theirs.
+ * what they are about, each kind a switch of the person's.
  * While the browser shows none, the kinds are greyed and still switch.
  */
 export function NotificationSettings() {

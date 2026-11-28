@@ -30,7 +30,7 @@ import { removeProfile, saveProfile, useProfiles, type Profile, type RunOptions 
 // in any project or none. One row per profile, Default first, each edited in a dialog over the
 // page: its name, and its run options as the message box's controls draw them, every module's
 // (`composer.control`, `in: 'profile'`), so a profile can set whatever a module lets a run pick. The
-// profiles are kept with the person, through the store, so every computer of theirs has them; a
+// profiles are kept with the person, through the store; a
 // computer without what a profile names runs it without that.
 
 /** Settings › Profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */

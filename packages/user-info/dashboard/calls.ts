@@ -1,11 +1,11 @@
 import { computerRpcClient, type ModuleHost } from '@openagt/ui/module'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the
-// person's name and picture are theirs on every computer. Each throws the reason a call failed.
+// person's name and picture are theirs. Each throws the reason a call failed.
 
 const server = (host: ModuleHost) => computerRpcClient<typeof import('../src/server.js')>(host)
 
-/** Call the person `name`, on every computer of theirs. */
+/** Call the person `name`. */
 export const saveName = (host: ModuleHost, name: string) => server(host).saveName({ name })
 
 /** Show no picture of them: their initials instead. */
