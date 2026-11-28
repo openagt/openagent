@@ -30,8 +30,8 @@ export default defineUiModule({
       { place: 'composer.control', id: 'project', at: 'project', View: ProjectControl },
       { place: 'sidebar.project', id: 'project', View: SidebarProject },
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
-      // First in the "Project" group: the project itself, its name, logo and repos, one project at a time.
-      { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, pickProject: 'Each project has its own name, logo and repos. Pick a project.', View: ProjectSettings },
+      // A project's first tab: the project itself, its name, logo and repos, and Remove project at its foot.
+      { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.

@@ -171,7 +171,7 @@ export const PERMISSIONS_SETTINGS = 'permissions'
 
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's, but the one picked for its entry about each project. */
+  /** The project the entry is drawn for, a project's page's tab: its one project; none for an entry of the person's or the computer's. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -380,19 +380,17 @@ export interface ViewPlaces {
        * Among the person's and this computer's, the dashboard's own stand at 20 to 80.
        */
       order?: number
-      /** The entry only shows what is (skills' list of a project's own skills): with every project picked, no line says which projects a change is saved to. */
-      readOnly?: true
       /**
-       * The entry is one project's at a time (where its data is kept): with every project picked, it
-       * is drawn for none, and these words ask for one, with a press for each project that has it.
-       */
-      pickProject?: string
-      /**
-       * A module of the computer's entry about each project (projects' Settings › Project): listed in
-       * the "Project" group, before the projects' own packages' entries, for every project, and
-       * drawn for the one picked; with every project picked, `pickProject` asks for one.
+       * A module of the computer's entry about each project (projects' General): a tab of every
+       * project's page, drawn for that project.
        */
       project?: true
+      /**
+       * The entry is the person's, though its package is a project's (github's users and
+       * organizations, kept in the person's own folder): listed among the person's entries, drawn
+       * for no project.
+       */
+      person?: true
     }
     props: UiSettingsProps
   }

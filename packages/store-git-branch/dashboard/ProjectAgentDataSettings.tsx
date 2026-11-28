@@ -17,8 +17,8 @@ function keptWords(kept: KeptData): string {
 
 /**
  * Settings › Project › Project agent data: where one project's agent data is, the person's own folder or
- * the project's own repository, switched here, and what the modules keep there. One project's at a
- * time: Settings draws it for one (`pickProject`). Kept in the
+ * the project's own repository, switched here, and what the modules keep there, a tab of the
+ * project's page in Settings. Kept in the
  * repository, it is sent as one of OpenAgent's own accounts at the remote's host, named here,
  * never as the person's own login.
  */
