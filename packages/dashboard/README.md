@@ -79,7 +79,7 @@ the files the next message goes with.
 
 The gear's menu under the box starts with the modules' lines. **Profile** (`@openagt/profiles`)
 picks the profile of every next run on this computer: a name and a saved set of run options, kept with
-the person and edited on the Profiles page, whose editor draws every module's control of the box.
+the person and edited in Settings › Profiles, whose editor draws every module's control of the box.
 `agent-driver` puts the run on it where the run's options name none, and the record keeps it.
 **Skills** (`@openagt/skills`) picks, for this run alone, which skills it gets: the plugins on in the
 project, each ticked, tickable off, and which of the project's own skills stay in its checkout, both

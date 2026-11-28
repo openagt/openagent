@@ -27,6 +27,13 @@ test("summarizeProject names the project as its repository is named, and one wit
   assert.equal(summary.name, 'app-a')
   assert.equal(summary.id, 'app-a-1')
   assert.equal(summary.path, '/repos/app-a')
+  assert.deepEqual(Object.keys(summary).sort(), ['id', 'name', 'path'], 'nothing the person gave it, when they gave it nothing')
+})
+
+test('the summary carries what the person gave the project in Settings › Project, its name staying its repository\'s', async () => {
+  const given = { label: 'Shop', color: '#16a34a', logo: 'data:image/png;base64,iVBORw0KGgo=', repos: ['github.com/vikejs/vike'] } as const
+  const summary = await summarizeProject({ ...RECORD, ...given, repos: [...given.repos] }, deps({ name: async () => 'app-a' }))
+  assert.deepEqual({ name: summary.name, label: summary.label, color: summary.color, logo: summary.logo, repos: summary.repos }, { name: 'app-a', ...given, repos: [...given.repos] })
 })
 
 test("the summary says its repository's address, origin's; a project with no remote, or one whose address cannot be read, has none", async () => {

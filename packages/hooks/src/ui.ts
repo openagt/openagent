@@ -160,9 +160,18 @@ export interface UiPromptSaveProps {
   onDone(saved: boolean): void
 }
 
+/**
+ * The Settings entry about one project, the projects module's: its name, its logo and its repos.
+ * A link to a project's settings opens it for that project (`openSettings(PROJECT_SETTINGS, projectId)`).
+ */
+export const PROJECT_SETTINGS = 'project'
+
+/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(PERMISSIONS_SETTINGS)`. */
+export const PERMISSIONS_SETTINGS = 'permissions'
+
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's. */
+  /** The projects the entry is for: the one picked in Settings, or every project that has the module with "All projects"; none for a module of the computer's, but the one picked for its entry about each project. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -186,14 +195,10 @@ export interface UiUsageLineProps {
   Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
 }
 
-/** What the sidebar's project select is given: the project every page shows, or none for every one, and the pick of another. */
+/** What the rail's "Add a project" press is given: what to do with the project it added. */
 export interface UiSidebarProjectProps {
-  /** The project picked, by id, or null for every project. */
-  picked: string | null
-  /** The project the address names is not read yet: the select holds its place, its name not said. */
-  pending: boolean
-  /** Show this project on every page, or every project (null). */
-  onPick: (projectId: string | null) => void
+  /** A repo was made a project: show it, by its id. */
+  onAdded: (projectId: string) => void
 }
 
 /** Which box a control under the message box is drawn in. */
@@ -205,11 +210,13 @@ export type UiComposerIn =
   /** A profile's editor: the profile's options, which a run on it gets where it picks none. */
   | 'profile'
 
-/** What a control says of its pick with the gear's menu shut, in its hover; and whether a run needs a press of it first. */
+/** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
 export interface UiControlSaid {
   /** A few words: "3 skills", "@octocat". */
   words: string
-  /** It needs a press before a run can do its work (no account to push as): the gear is in the warning's colour. */
+  /** Fewer words, said on the menu button itself, after the project: the model and its effort ("Opus 5.5 Low"). */
+  short?: string
+  /** It needs a press before a run can do its work (no account to push as): the menu button's gear is in the warning's colour. */
   warn?: boolean
 }
 
@@ -234,7 +241,7 @@ export interface UiComposerControlProps {
   busy: boolean
   /** In the launcher: move it to another project, or to no project (`undefined`), what is typed in the box taken along. */
   pickProject?(projectId: string | undefined): void
-  /** Say what the control picks, for the gear's hover with its menu shut; nothing to say when it is not drawn. A control in the gear's menu stays mounted while the menu is shut. */
+  /** Say what the control picks, for the menu button with its menu shut; nothing to say when it is not drawn. A control in the box's menu stays mounted while the menu is shut. */
   say(said: UiControlSaid | undefined): void
 }
 
@@ -336,12 +343,15 @@ export interface ViewPlaces {
   /** Words at the end of the row above a session's message box: github's pull request labels. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**
-   * A control of the message box, writing its module's run options: a line of the gear's menu
-   * (`setup`), after the gear in the row under the box (`context`: where the run works and starts,
-   * as Claude Code on the web has its environment, repos and branch there), or at the right of that
-   * row (`row`: the model). Drawn in the launcher, in a session's box, and in a profile's editor.
+   * A control of the message box, writing its module's run options, in the one menu the button
+   * under the box opens: its left column (`project`: where the session works, the launcher's
+   * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
+   * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
+   * the run works with and starts from (`context`: its repos, its branch). Drawn in the launcher, in
+   * a session's box, and in a profile's editor (`agent` and `setup`), each as a row of a form
+   * (`SetupRows`).
    */
-  'composer.control': { entry: { id: string; at: 'setup' | 'context' | 'row'; order?: number }; props: UiComposerControlProps }
+  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /**
    * Prompts a person saved, which the message box offers in its `/` menu and its Commands menu,
    * each loading its text into the box. The view is the panel that saves what the box holds as
@@ -377,6 +387,12 @@ export interface ViewPlaces {
        * is drawn for none, and these words ask for one, with a press for each project that has it.
        */
       pickProject?: string
+      /**
+       * A module of the computer's entry about each project (projects' Settings › Project): listed in
+       * the "Project" group, before the projects' own packages' entries, for every project, and
+       * drawn for the one picked; with every project picked, `pickProject` asks for one.
+       */
+      project?: true
     }
     props: UiSettingsProps
   }
@@ -395,9 +411,9 @@ export interface ViewPlaces {
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
   'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
-   * The project select at the top of the sidebar: the project every page shows, or every project,
-   * picked from the projects and, as the launcher offers them, the repos that could be one (the
-   * projects module's). The first module's that has one.
+   * The projects' rail's "Add a project" press, at the foot of its projects: the repos that could
+   * be one, as the launcher offers them, made a project on a pick (the projects module's). The
+   * first module's that has one.
    */
   'sidebar.project': { entry: { id: string }; props: UiSidebarProjectProps }
 }

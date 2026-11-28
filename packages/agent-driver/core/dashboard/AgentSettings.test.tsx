@@ -42,7 +42,7 @@ describe('Settings › Coding agent', () => {
     const { host } = open({ states: [{ agent: 'claude-code', label: 'Claude Code', ready: false, problem: 'not found', fix: { kind: 'install', command: 'curl …', problem: 'not found' } }] })
     expect(await screen.findByText('Claude Code is not installed on this computer.')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Install it on Permissions' }))
-    expect(host.openPage).toHaveBeenCalledWith('permissions')
+    expect(host.openSettings).toHaveBeenCalledWith('permissions')
   })
 
   test("the Model row offers the agent's own list, after the agent's own default; each saved by its id, the default as none", async () => {

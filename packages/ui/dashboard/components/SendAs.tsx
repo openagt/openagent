@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import type { HostAccounts } from '@openagt/hooks'
-import { PERMISSIONS_PAGE } from '../lib/use-route.js'
+import { PERMISSIONS_SETTINGS } from '@openagt/hooks/ui'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js'
 
@@ -24,7 +24,7 @@ export function SendAs({ host, value, onChange, disabled = false, label = 'Send 
     return (
       <p className="text-xs text-warning">
         OpenAgent has no account{host ? ` at ${host.host}` : ''} to send it as, and never uses your own login.{' '}
-        <button type="button" className="underline underline-offset-2" onClick={() => services.openPage(PERMISSIONS_PAGE)}>
+        <button type="button" className="underline underline-offset-2" onClick={() => services.openSettings(PERMISSIONS_SETTINGS)}>
           Add one in Permissions
         </button>
         .

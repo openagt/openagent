@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react'
 
-// How wide the sidebar is, as the person dragged its edge. Remembered in this browser, as the panes'
+// How wide the sidebar's column is (the projects' rail beside it is apart), as the person dragged its edge. Remembered in this browser, as the panes'
 // sizes are (`panes.ts`): it is how one person left this screen, not a setting, and it is read at
 // once, so the sidebar has its width from the first frame. Never set: the default.
 
 const WIDTH_KEY = 'oa.sidebar-width'
 
 /** The width it has until it is dragged, and the bounds a drag keeps to, in pixels. */
-export const SIDEBAR_DEFAULT = 288
-export const SIDEBAR_MIN = 224
+export const SIDEBAR_DEFAULT = 256
+export const SIDEBAR_MIN = 208
 export const SIDEBAR_MAX = 448
 
 const listeners = new Set<() => void>()

@@ -1,7 +1,23 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { projectId } from './project-id.js'
-import { projectNameOf, repositoryAddress, defineSetting, PROJECTS, type ProjectRecord, type ProjectRef, type Settings } from '@openagt/hooks'
+import {
+  defineSetting,
+  isProjectColor,
+  isProjectLogo,
+  PROJECT_LABEL_MAX,
+  PROJECT_LOGO_MAX,
+  PROJECT_REPOS_MAX,
+  projectLabelOf,
+  projectNameOf,
+  PROJECTS,
+  repositoryAddress,
+  typedRepository,
+  type ProjectColor,
+  type ProjectRecord,
+  type ProjectRef,
+  type Settings,
+} from '@openagt/hooks'
 
 // The list of projects on this computer (#390, #2394): the PROJECTS setting of the catalog, which
 // only this module writes and the shell reads, for its sidebar, its routes and every read that
@@ -55,6 +71,66 @@ export function unlistProject(settings: Settings, id: string): Promise<ProjectRe
     const record = listed.find(project => project.id === id)
     if (record) await settings.set(PROJECTS, listed.filter(project => project.id !== id))
     return record
+  })
+}
+
+/** What the person gives a project, in Settings › Project: each part named changes, `null` takes it off; a part not named stays. */
+export interface ProjectIdentity {
+  label?: string | null
+  color?: ProjectColor | null
+  logo?: string | null
+  /** The repos added beside the project's own, by their addresses (`github.com/vikejs/vike`), in their order: the whole list. */
+  repos?: string[]
+}
+
+/** How a change of a project went: its record as it is now, or why nothing changed. */
+export type IdentityChanged = { ok: true; record: ProjectRecord } | { ok: false; error: string }
+
+/**
+ * Change what the person gives the project `id`: its name, its mark's colour and picture, the
+ * repos added beside its own. Each part is checked as {@link PROJECTS} reads it, and a part that
+ * is not one refuses the whole change, saying why. A repo given as it was typed
+ * (`https://github.com/vikejs/vike.git`) is kept by its address; one given twice counts once, and
+ * the project's own (`own`, its repository's address) is never one beside it.
+ */
+export function changeProject(settings: Settings, id: string, change: ProjectIdentity, own?: string): Promise<IdentityChanged> {
+  return oneAtATime(async () => {
+    const listed = await settings.get(PROJECTS)
+    const record = listed.find(project => project.id === id)
+    if (!record) return { ok: false, error: 'There is no such project on this computer.' }
+    const next: ProjectRecord = { ...record }
+    if (change.label !== undefined) {
+      // An empty name gives it back its repository's.
+      const cleared = change.label === null || (typeof change.label === 'string' && change.label.trim() === '')
+      const label = cleared ? undefined : projectLabelOf(change.label)
+      if (!cleared && label === undefined) return { ok: false, error: `A project's name is one line of at most ${PROJECT_LABEL_MAX} characters.` }
+      if (label === undefined) delete next.label
+      else next.label = label
+    }
+    if (change.color !== undefined) {
+      if (change.color !== null && !isProjectColor(change.color)) return { ok: false, error: 'That colour is not one of the colours offered.' }
+      if (change.color === null) delete next.color
+      else next.color = change.color
+    }
+    if (change.logo !== undefined) {
+      if (change.logo !== null && !isProjectLogo(change.logo)) return { ok: false, error: `A project's picture is a PNG or WebP of at most ${PROJECT_LOGO_MAX / 1024} KB.` }
+      if (change.logo === null) delete next.logo
+      else next.logo = change.logo
+    }
+    if (change.repos !== undefined) {
+      if (!Array.isArray(change.repos)) return { ok: false, error: 'The repos are a list of addresses.' }
+      const addresses: string[] = []
+      for (const typed of change.repos) {
+        const address = typeof typed === 'string' ? typedRepository(typed)?.address : undefined
+        if (address === undefined) return { ok: false, error: `"${String(typed).slice(0, 80)}" is not a repository's address. One looks like github.com/you/project.` }
+        if (address !== own && !addresses.includes(address)) addresses.push(address)
+      }
+      if (addresses.length > PROJECT_REPOS_MAX) return { ok: false, error: `A project adds at most ${PROJECT_REPOS_MAX} repos beside its own.` }
+      if (addresses.length === 0) delete next.repos
+      else next.repos = addresses
+    }
+    await settings.set(PROJECTS, listed.map(project => (project.id === id ? next : project)))
+    return { ok: true, record: next }
   })
 }
 

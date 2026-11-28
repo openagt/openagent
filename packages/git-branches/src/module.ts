@@ -10,7 +10,7 @@ import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
 import { reclaimWorktree } from './reclaim.js'
 import { folderName, isCopyName } from './repo-names.js'
-import { checkedRepos, dropUntouchedCopies, openSessionFolder, SESSION_FOLDER_STAYS } from './session-folder.js'
+import { checkedRepos, dropUntouchedCopies, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { unpublishedItems, unpublishedRuns, withCopies } from './unpublished.js'
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreePath, type AddedWorktree } from './worktree.js'
@@ -58,8 +58,9 @@ export default gitBranchesModule()
  * a copy of each of its repos; else a checkout of the project, the branches package's one
  * sequence, on a fresh branch or on the one the run was given. A continued run goes on in the
  * checkout it kept, or in a new one attached to its branch. A run in a project has the copies of
- * its repos too, in a session's folder beside its checkout, and its prompt says where each one
- * made now is: the agent starts in the checkout, and would not find them.
+ * its repos too, the ones picked for it and the ones its project adds beside its own (projects'
+ * facts), in a session's folder beside its checkout, and its prompt says where each one made now
+ * is: the agent starts in the checkout, and would not find them.
  *
  * A run that makes its own branch writes down the commit the branch was made at, kept for its
  * whole life: the run's own work is what came after it, which is how it is still told apart once
@@ -96,8 +97,10 @@ async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
     ctx.workspace = checkout.path
     ctx.facts['git-branches'] = { branch: checkout.branch, ...(options.branch === undefined ? await startCommit(checkout.path, git) : {}) }
   }
-  if (repos.length === 0) return
-  const copies = await openSessionFolder(sessionsHome(), ctx.id, repos, git)
+  // The repos the project adds beside its own (projects' facts), each named beside the ones picked, a repo picked already once.
+  const beside = await sessionRepos(ctx.facts.projects?.beside ?? [], git, repos)
+  if (repos.length + beside.length === 0) return
+  const copies = await openSessionFolder(sessionsHome(), ctx.id, [...repos, ...beside], git)
   ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], copies: { folder: copies.path, branch: agentBranchName(ctx.id), made: copies.made.map(({ name, from }) => ({ name, from })) } }
 }
 
@@ -127,7 +130,7 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
  */
 async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   const options = ctx.options['git-branches'] ?? {}
-  // A session with no project is handed the person's projects (Agent picks): the ones its options
+  // A session with no project is handed the person's projects (Any projects): the ones its options
   // name, else the list of projects on this computer, each whose folder is still here.
   const projects = options.projects ?? (ctx.project ? [] : await listedProjects(ctx.settings))
   if (projects.length === 0) return

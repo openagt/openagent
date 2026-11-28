@@ -40,7 +40,7 @@ export function Avatar({ person, dot = false, size = 'size-5 text-xs', className
   )
 }
 
-export function PersonMenu({ onSettings }: { onSettings: (entry?: string) => void }) {
+export function PersonMenu({ onSettings, compact = false }: { onSettings: (entry?: string) => void; /** The picture alone, at the foot of the projects' rail, its menu to its right. */ compact?: boolean }) {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   // On a machine shared by a team, the person is who signed in with GitHub (`onPerson`), and the menu signs them out.
   const { person } = usePerson()
@@ -64,14 +64,20 @@ export function PersonMenu({ onSettings }: { onSettings: (entry?: string) => voi
         aria-label={`${person ? `${person.name}: settings` : 'Settings'}${missing.length > 0 ? ', something is missing' : notes.length > 0 ? ', an update is out' : ''}`}
         // As Claude Code's (his ask, 2026-11-26, measured there): 28 high (44 on a phone), corners 8, the picture 2 in from
         // its left and a chevron 12 in from its right; the text's colour at 4% under the pointer, at 8% while its menu is open.
-        className="focus-ring flex w-full min-w-0 items-center gap-2 rounded-lg py-1 pr-3 pl-0.5 text-left text-sm transition-colors hover:bg-foreground/4 active:bg-foreground/8 data-[popup-open]:bg-foreground/8 md:h-7 max-md:h-11"
+        className={compact ? 'focus-ring flex size-11 items-center justify-center rounded-full transition-colors hover:bg-foreground/6 data-[popup-open]:bg-foreground/8' : "focus-ring flex w-full min-w-0 items-center gap-2 rounded-lg py-1 pr-3 pl-0.5 text-left text-sm transition-colors hover:bg-foreground/4 active:bg-foreground/8 data-[popup-open]:bg-foreground/8 md:h-7 max-md:h-11"}
       >
-        <Avatar person={person} dot={missing.length > 0 ? 'warning' : notes.length > 0 && 'info'} size="size-5 text-[9px]" />
-        <span className="min-w-0 flex-1 truncate">{person ? firstName(person.name) : ''}</span>
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        {compact ? (
+          <Avatar person={person} dot={missing.length > 0 ? 'warning' : notes.length > 0 && 'info'} size="size-8 text-xs" />
+        ) : (
+          <>
+            <Avatar person={person} dot={missing.length > 0 ? 'warning' : notes.length > 0 && 'info'} size="size-5 text-[9px]" />
+            <span className="min-w-0 flex-1 truncate">{person ? firstName(person.name) : ''}</span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </>
+        )}
       </DropdownMenuTrigger>
       {/* As wide as its longest line, from the row's width up to 320: a longer line goes onto a second one, never cut. */}
-      <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
+      <DropdownMenuContent {...(compact ? { side: 'right' as const, align: 'end' as const, className: 'w-max min-w-56 max-w-80' } : { align: 'start' as const, className: 'w-max min-w-(--anchor-width) max-w-80' })}>
         {person && (
           <>
             <DropdownMenuGroup>

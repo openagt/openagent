@@ -8,14 +8,13 @@ import type { Route } from '../lib/route.js'
 import { foundParts, jumpGroups, type JumpRow } from '../lib/jump.js'
 import { agentLabel } from '../lib/agent-label.js'
 import { inPlace } from '../lib/in-place.js'
-import { pressed, shortcut, shortcutKeys, useShortcut } from '../lib/shortcut.js'
+import { pressed, shortcutKeys, useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { RunMark } from './RunMark.js'
 import { KeyCaps } from './ShortcutList.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
-import { Button, buttonVariants } from './ui/button.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { buttonVariants } from './ui/button.js'
 import { Facts } from './ui/panel.js'
 
 // The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page or the
@@ -62,21 +61,6 @@ const openers = new Set<() => void>()
 /** Opens the jump, as ⌘K or Ctrl+K does. */
 export function openJump(): void {
   for (const open of openers) open()
-}
-
-/** The jump's press, for a screen with no keyboard: it says its shortcut under a pointer. */
-export function JumpButton() {
-  return (
-    <Tooltip>
-      {/* A press of 28 whose hit area is 44 on a phone. */}
-      <TooltipTrigger render={<Button variant="ghost" size="icon-bar" className="text-muted-foreground" aria-label="Jump to" onClick={openJump} />}>
-        <Search className="size-4" aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>
-        Jump to <span className="text-muted-foreground">{shortcut('K')}</span>
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 const runKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`

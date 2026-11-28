@@ -1,34 +1,29 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronsUpDown, Cloud, Folder, FolderGit2, FolderSearch, Layers, Plus, Search, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowLeft, Check, Cloud, FolderGit2, FolderOpen, FolderSearch, Github, Layers, Link2, Plus, Search, Sparkles } from 'lucide-react'
 import {
+  BACKDROP_CLASS,
+  Button,
   cn,
+  DIALOG_POPUP_CLASS,
+  Input,
+  projectsChanged,
   Combobox,
   Facts,
-  MENU_BODY_CLASS,
   MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MENU_TRIGGER_OPEN_CLASS,
   PICKER_SEARCH_CLASS,
-  POPUP_EDGE,
-  PROJECT_ROW_CLASS,
   MenuMark,
   MiddleCut,
-  rowButtonClass,
-  RowChevron,
-  RowSaid,
-  ScrollArea,
-  Skeleton,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  ProjectMark,
+  useBoxMenu,
   useLoaded,
   useModuleHost,
   useOptionsAt,
-  usePickerSearch,
-  usePopupPosition,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useProjectLabel,
   useProjects,
-  useSkeleton,
   type ProjectSummary,
   type ModuleHost,
   type UiComposerControlProps,
@@ -38,19 +33,19 @@ import {
 } from '@openagt/ui/module'
 import { addressOfRemote, typedRepository } from '@openagt/hooks/repository-address'
 import type { ReposRead } from '../src/server.js'
-import { addFolderToSearch, readRepos } from './calls.js'
+import { addFolderToSearch, newProject, readRepos } from './calls.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 
-/** How many repos the menu lists before a search: the search reaches the rest. */
+/** How many repos the list shows before a search: the search reaches the rest. */
 export const REPOS_SHOWN = 20
 
-/** How soon a menu asks again while repos are still being looked for: on this computer, or at the git hosts. */
+/** How soon the list asks again while repos are still being looked for: on this computer, or at the git hosts. */
 export const ASK_AGAIN_MS = 2000
 
 /** The most rows a search lists. */
 const SEARCH_SHOWN = 200
 
-/** A row of the menu: none, a project, a repo that is not one yet (on this computer, or at a git host), or the address typed, to add. */
+/** A row of the list: none, a project, a repo that is not one yet (on this computer, or at a git host), or the address typed, to add. */
 interface Row {
   value: string
   label: string
@@ -69,7 +64,7 @@ type Group = {
 }
 
 /**
- * A repo's address as the menu says it: its host and path, as a browser shows a page's
+ * A repo's address as the list says it: its host and path, as a browser shows a page's
  * (`github.com/vikejs/vike`), whether git reaches it over https or ssh.
  */
 export function shownAddress(url: string): string {
@@ -91,21 +86,21 @@ const sameRow = (a: Row, b: Row): boolean => a.value === b.value
 const matches = (row: Row, query: string): boolean => `${row.label}\n${row.search}`.toLowerCase().includes(query)
 
 /**
- * The groups the menu lists for a search: the first row (no project), the projects, then each
+ * The groups the list shows for a search: the first row (no project), the projects, then each
  * module's repos (`composer.where`) under its own heading: the repos on this computer that are not
  * projects (this module's), and those a module's accounts reach. With nothing typed, only the first
  * {@link REPOS_SHOWN} repos of each; a search finds any of them, by name, folder or address. A
  * group with nothing that matches is not listed. Typed as a repository's address that no row has,
  * one more row offers to add it: cloned here and made a project, as the Add-by-address way did.
  */
-function pickerGroups(none: Row, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
+function pickerGroups(none: Row | null, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
   const query = typed.trim().toLowerCase()
   const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)) : rows).slice(0, most)
   const address = typedRepository(typed)?.address
   const known = address !== undefined && [...projects, ...where.flatMap(group => group.items)].some(row => row.search.toLowerCase().includes(address))
   const add: Row[] = address !== undefined && !known ? [{ value: `address:${address}`, label: `Add ${address}`, detail: 'Cloned to this computer, as a project', pick: { kind: 'address', typed: typed.trim() }, search: '' }] : []
   const groups: Group[] = [
-    { value: 'none', items: kept([none], 1) },
+    { value: 'none', items: none ? kept([none], 1) : [] },
     { value: 'projects', label: 'Projects', items: kept(projects, SEARCH_SHOWN) },
     ...where.map(group => ({ ...group, items: kept(group.items, query ? SEARCH_SHOWN : REPOS_SHOWN) })),
     { value: 'address', items: add },
@@ -140,35 +135,33 @@ function ProjectName({ name, label }: { name: string; label: string }) {
   )
 }
 
-/** A project's row: its dot, its name, and under it what is wrong with it, or what the modules note of it. */
-function ProjectLine({ project, label }: { project: ProjectSummary; label: string }) {
+/** A project's words: its name, and under it what is wrong with it, or what the modules note of it, else its repository's address. */
+function ProjectWords({ project, label, address }: { project: ProjectSummary; label: string; /** Say its repository's address where nothing else is said: the box's list, where its rows have the room. */ address?: boolean }) {
   return (
-    <>
-      {/* The dot in a box the size of the other rows' icons, so every row's name starts at one edge. */}
-      <MenuMark className="w-3.5 justify-center">
-        <ProjectDot project={project} />
-      </MenuMark>
-      <span className="min-w-0 flex-1 leading-5">
-        <ProjectName name={project.name} label={label} />
-        {/* What the person has to fix there, in words: the project's own page carries the detail. What one press there
-            brings up (a folder behind main) is said quietly, as a note is: nothing is wrong with the project. */}
-        {project.errors?.map(e => (
-          <span key={e.id} data-line2 title={e.message} className={cn('block truncate text-xs leading-4', e.fixed ? 'text-muted-foreground' : 'text-danger')}>
-            {e.title}
+    <span className="min-w-0 flex-1 leading-5">
+      <ProjectName name={project.label ?? project.name} label={label} />
+      {/* What the person has to fix there, in words: the project's own page carries the detail. What one press there
+          brings up (a folder behind main) is said quietly, as a note is: nothing is wrong with the project. */}
+      {project.errors?.map(e => (
+        <span key={e.id} data-line2 title={e.message} className={cn('block truncate text-xs leading-4', e.fixed ? 'text-muted-foreground' : 'text-danger')}>
+          {e.title}
+        </span>
+      ))}
+      {/* Nothing wrong: what the modules note under its name (why its data stays on this machine). */}
+      {!project.errors?.length &&
+        project.notes?.map(note => (
+          <span key={note.id} data-line2 className="block truncate text-xs leading-4 text-muted-foreground">
+            {note.words}
           </span>
         ))}
-        {/* Nothing wrong: what the modules note under its name (why its data stays on this machine). */}
-        {!project.errors?.length &&
-          project.notes?.map(note => (
-            <span key={note.id} data-line2 className="block truncate text-xs leading-4 text-muted-foreground">
-              {note.words}
-            </span>
-          ))}
-      </span>
-    </>
+      {address && !project.errors?.length && !project.notes?.length && project.remote && (
+        <span data-line2 className="block truncate text-xs leading-4 text-muted-foreground">
+          {project.remote}
+        </span>
+      )}
+    </span>
   )
 }
-
 
 /**
  * What a module's repo says after its name: one on this computer its own words; one only at an
@@ -180,15 +173,15 @@ function detailOf(repo: UiWhereRepo): ReactNode {
 }
 
 /**
- * The repos every module offers (`composer.where`): read as the picker is drawn, each time its menu
- * opens or `again` changes, and again shortly while the menu is open and one is still being read.
- * A module whose read fails lists nothing, and says it could not be read.
+ * The repos every module offers (`composer.where`): read as the list is drawn, each time it opens
+ * or `again` changes, and again shortly while it is open and one is still being read. A module
+ * whose read fails lists nothing, and says it could not be read.
  */
-function useWhere(open: boolean, again: number, known: ReadonlySet<string>): WhereRead[] {
+export function useWhere(open: boolean, again: number, known: ReadonlySet<string>): WhereRead[] {
   const where = useOptionsAt('composer.where', undefined)
   const [read, setRead] = useState<WhereRead[]>([])
   const [more, setMore] = useState(0)
-  // Read as the picker is drawn, so the crawl that finds this computer's repos has run by the time the menu opens.
+  // Read as the list is drawn, so the crawl that finds this computer's repos has run by the time it opens.
   useEffect(() => {
     if (where.length === 0) return
     let live = true
@@ -218,7 +211,7 @@ function useWhere(open: boolean, again: number, known: ReadonlySet<string>): Whe
   return read.map(one => ({ ...one, repos: one.repos.filter(repo => repo.folder !== undefined || repo.address === undefined || !here.has(repo.address.toLowerCase())) }))
 }
 
-/** This computer's repos that are not projects yet, as the picker lists a module's (`composer.where`): each by its folder. */
+/** This computer's repos that are not projects yet, as the list shows a module's (`composer.where`): each by its folder. */
 export async function reposHere(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading: boolean }> {
   const read = await readRepos(host as unknown as ModuleHost)
   return {
@@ -230,61 +223,27 @@ export async function reposHere(host: UiHost): Promise<{ repos: UiWhereRepo[]; l
   }
 }
 
-// The project picker of the launcher, in the row above its box (Rom's "repos are not projects"),
-// and of the sidebar, the project every page shows (`SidebarProject`):
-// where a session works — no project, one of the projects, any repo on this computer, or one a
-// module's accounts reach (`composer.where`). The menu is the first row, the projects with their
-// lines, the repos searchable, "Search another folder…" to look in one more folder, and a
-// repository's address typed into the search offered to add. The button reads the pick, so it is
-// on screen with the menu shut.
-//
-// A repo that is not a project is asked the trust question for its folder, and on a yes it is a
-// project (a sticky repo) and picked: the session works in it. The repos are read when the picker
-// is drawn, so the crawl that finds them has run by the time the menu is opened, and again each
-// time it opens: an old list is crawled again behind the answer.
-export function ProjectPicker({
-  picked,
-  busy = false,
-  none,
-  onPick,
-  look = 'row',
-  pending = false,
-}: {
-  /** The project picked, or null for none. */
-  picked: string | null
-  busy?: boolean
-  /**
-   * Where it stands: in the row under a message box (`row`), or at the top of the sidebar
-   * (`sidebar`), the card that picks the project every page shows, its menu on its left edge.
-   */
-  look?: 'row' | 'sidebar'
-  /** In the sidebar: the project the address names is not read yet, a bar where its name goes. */
-  pending?: boolean
-  /** The first row: what no project means here. */
-  /**
-   * The first row: what no project means here. `row` is that row in the list where it says more
-   * than the button (its words and a line under them), and `agent` marks the pick where the agent
-   * picks the project (his words "Agent picks").
-   */
-  none: { label: string; tip: string; row?: { label: string; detail: string }; agent?: boolean }
-  /** A project, or none, was picked. */
-  onPick: (projectId: string | null) => void
-}) {
+/** What no project means where the list is: its words, and `agent` where the agent picks the project (Rom's words "Any projects", 11-28). */
+interface NoneRow {
+  label: string
+  tip: string
+  /** Its row in the list, where it says more than the button: its words and a line under them. */
+  row?: { label: string; detail: string }
+  agent?: boolean
+}
+
+/**
+ * Where a session works, as a list picks it — no project, one of the projects, any repo on this
+ * computer, or one a module's accounts reach (`composer.where`) — for the sidebar's select and the
+ * box's menu alike. A repo that is not a project is asked the trust question for its folder, and
+ * on a yes it is a project (a sticky repo) and picked. The repos are read when the list is drawn,
+ * so the crawl that finds them has run by the time it is opened, and again each time it opens.
+ */
+export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly = false }: { open: boolean; typed: string; none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void; /** Only what could be a project: the rail's "Add a project". */ reposOnly?: boolean }) {
   const host = useModuleHost()
   const projects = useProjects()
   const label = useProjectLabel()
-  const position = usePopupPosition()
-  const search = usePickerSearch()
-  const { open, typed } = search
-  const [adding, setAdding] = useState<{ folder: string } | { address: string } | null>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  // The list as tall as its rows with nothing typed, and that tall while a person types, so the search
-  // stays where it is as the rows narrow (opened upward too, where the list's top would move down).
-  const list = useRef<HTMLDivElement>(null)
-  const untyped = useRef<number>(undefined)
-  useLayoutEffect(() => {
-    if (!typed && list.current) untyped.current = list.current.offsetHeight
-  })
+  const [adding, setAdding] = useState<{ folder: string } | { address: string } | { dialog: true } | null>(null)
   // The folder just added, and what was picked then, until the projects read again have it: then it
   // is picked, however late that is, unless another pick was made meanwhile, which stays. The panel
   // says it was added until it closes itself or Done closes it, whether the pick came yet or not.
@@ -310,10 +269,7 @@ export function ProjectPicker({
     () => ({ value: 'none', label: none.row?.label ?? none.label, ...(none.row ? { detail: none.row.detail } : {}), pick: { kind: 'none' }, search: '' }),
     [none.label, none.row?.label, none.row?.detail],
   )
-  const projectRows = useMemo<Row[]>(
-    () => projects.map(p => ({ value: `project:${p.id}`, label: label(p.id, p.name), pick: { kind: 'project', project: p }, search: p.path })),
-    [projects, label],
-  )
+  const projectRows = useMemo<Row[]>(() => projects.map(p => ({ value: `project:${p.id}`, label: p.label ?? label(p.id, p.name), pick: { kind: 'project', project: p }, search: p.path })), [projects, label])
   // A folder here is added as it is; one only at an address is cloned, as an address typed is.
   const whereGroups = useMemo<Group[]>(
     () =>
@@ -332,13 +288,8 @@ export function ProjectPicker({
       })),
     [where],
   )
-  const groups = pickerGroups(NONE, projectRows, whereGroups, typed)
+  const groups = reposOnly ? pickerGroups(null, [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
   const current = picked === null ? NONE : (projectRows.find(row => row.value === `project:${picked}`) ?? { value: `project:${picked}`, label: '', pick: { kind: 'none' }, search: '' })
-  // The button says the pick in its own words: the list's row may say more.
-  const shown = picked === null ? none.label : current.label
-  const loading = useSkeleton(pending)
-  // No project word until the name is known, never a wrong one.
-  if (!shown && !pending) return null
 
   const addFolder = async () => {
     setFolderError(null)
@@ -346,156 +297,450 @@ export function ProjectPicker({
     if (!outcome.ok) setFolderError(outcome.error)
     else if (outcome.added) setFolders(k => k + 1)
   }
+  const pickRow = (row: Row | null) => {
+    if (!row) return
+    if (row.pick.kind === 'none') onPick(null)
+    else if (row.pick.kind === 'project') onPick(row.pick.project.id)
+    else if (row.pick.kind === 'repo') setAdding({ folder: row.pick.path })
+    else if (row.pick.kind === 'where') setAdding({ address: row.pick.address })
+    else setAdding({ address: row.pick.typed })
+  }
+  /** The panel that makes a repo a project, while one is being added: given back the focus to `opener` as it closes. */
+  const panel = (opener: RefObject<HTMLElement | null>) =>
+    adding !== null && (
+      <AddProjectPanel
+        {...('folder' in adding ? { folder: adding.folder } : 'address' in adding ? { address: adding.address } : {})}
+        opener={opener}
+        onAdded={path => setAdded({ path, over: picked })}
+        onClose={() => setAdding(null)}
+      />
+    )
+  return {
+    groups,
+    current,
+    where,
+    here,
+    folderError,
+    addFolder,
+    pickRow,
+    addProject: () => setAdding({ dialog: true }),
+    /** Add one by an address the person types in the panel. */
+    addByAddress: () => setAdding({ address: '' }),
+    /** A folder made a project another way (a new project): picked once the projects read again have it. */
+    madeProject: (path: string) => setAdded({ path, over: picked }),
+    /** The panel that makes a repo a project is open. */
+    adding: adding !== null,
+    panel,
+  }
+}
 
-  const sidebar = look === 'sidebar'
-  const name = sidebar ? `Project: ${pending ? 'loading' : shown}` : 'The session works in'
-  const project = current.pick.kind === 'project' ? current.pick.project : undefined
-  const button = sidebar ? (
-    // A card on the sidebar, as high whatever it shows, so the rows under it never move: the chevrons say it opens.
-    <button type="button" className={PROJECT_ROW_CLASS}>
-      <span className="flex size-4 shrink-0 items-center justify-center">{pending ? null : project ? <ProjectDot project={project} /> : <Layers className="size-4 text-muted-foreground" aria-hidden />}</span>
-      {/* Until the projects are read, the project the address names is not known: a bar where its name goes, rather than "All projects" for a moment. */}
-      {loading ? <Skeleton className="h-4 w-24" /> : <span className="flex-1 truncate text-left">{pending ? '' : shown}</span>}
-      <ChevronsUpDown className="ml-auto" aria-hidden />
-    </button>
-  ) : (
-    <button type="button" className={cn(rowButtonClass, 'max-w-[16rem]!')}>
-      {picked === null && none.agent ? <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-      <span className="truncate">{shown}</span>
-      <RowChevron />
-    </button>
+type Choices = ReturnType<typeof useProjectChoices>
+
+/** A row's mark, as the list leads it with: a project's own (its logo, or its letters on its colour), else what it is. */
+function RowMark({ row, none, marks }: { row: Row; none: NoneRow; /** The box's list: a project's mark; the sidebar's: its state's dot. */ marks: boolean }) {
+  const icon =
+    row.pick.kind === 'address' ? <Plus className="size-3.5" aria-hidden /> : row.pick.kind === 'none' ? none.agent ? <Sparkles className="size-3.5" aria-hidden /> : <Layers className="size-3.5" aria-hidden /> : row.pick.kind === 'repo' ? <FolderGit2 className="size-3.5" aria-hidden /> : row.pick.kind === 'where' ? <Cloud className="size-3.5" aria-hidden /> : null
+  if (marks) return <MenuMark className="h-auto self-start pt-px">{row.pick.kind === 'project' ? <ProjectMark project={{ ...row.pick.project, name: row.label }} className="size-[1.375rem]" /> : <ProjectMark className="size-[1.375rem]">{icon}</ProjectMark>}</MenuMark>
+  if (row.pick.kind === 'project')
+    // The dot in a box the size of the other rows' icons, so every row's name starts at one edge.
+    return (
+      <MenuMark className="w-3.5 justify-center">
+        <ProjectDot project={row.pick.project} />
+      </MenuMark>
+    )
+  return <MenuMark className="text-muted-foreground">{icon}</MenuMark>
+}
+
+/** The list's groups and rows, and what it says of the repos still being read, as both looks draw them. */
+function ChoiceRows({ choices, none, typed, marks, empty = 'No project or repo by that name.' }: { choices: Choices; none: NoneRow; typed: string; marks: boolean; /** What an empty search says. */ empty?: string }) {
+  return (
+    <>
+      <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{empty}</Combobox.Empty>
+      <Combobox.List>
+        {(group: Group) => (
+          <Combobox.Group key={group.value} items={group.items}>
+            {group.label && (
+              <Combobox.GroupLabel className={marks ? 'px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase' : 'px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground'}>{group.label}</Combobox.GroupLabel>
+            )}
+            <Combobox.Collection>
+              {(row: Row) => (
+                <Combobox.Item key={row.value} value={row} className={cn(MENU_ITEM_CLASS, marks && 'gap-3 has-[[data-line2]]:items-start')}>
+                  {/* Each row leads with its own mark; the pick is the tick at the row's end. */}
+                  <RowMark row={row} none={none} marks={marks} />
+                  {row.pick.kind === 'project' ? (
+                    <ProjectWords project={row.pick.project} label={row.label} address={marks} />
+                  ) : (
+                    <span className="min-w-0 flex-1 leading-5">
+                      <span className="block truncate">{row.label}</span>
+                      {row.detail && (
+                        <span data-line2 className="flex min-w-0 text-xs leading-4 text-muted-foreground" {...(row.pick.kind === 'repo' && typeof row.detail === 'string' ? { title: row.detail } : {})}>
+                          {/* A repo's path on one line, cut in its middle: where it starts and the folder it ends in show, and
+                              the whole of it is in the title and said to a screen reader. The agent's pick says what it does
+                              whole, over two lines where it needs them. */}
+                          {row.pick.kind === 'repo' && typeof row.detail === 'string' ? <MiddleCut text={row.detail} /> : row.pick.kind === 'none' ? <span className="min-w-0">{row.detail}</span> : <span className="min-w-0 truncate">{row.detail}</span>}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                  {row.value === choices.current.value && (
+                    <MenuMark>
+                      <Check className="size-3.5" aria-hidden />
+                    </MenuMark>
+                  )}
+                </Combobox.Item>
+              )}
+            </Combobox.Collection>
+          </Combobox.Group>
+        )}
+      </Combobox.List>
+      {choices.where.map(one =>
+        one.loading ? (
+          <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+            {one.loadingWords}
+          </p>
+        ) : !typed.trim() && one.repos.length > REPOS_SHOWN ? (
+          <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
+            Search to see more of the {one.repos.length} repos.
+          </p>
+        ) : one.unreached ? (
+          <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
+            {one.unreached}
+          </p>
+        ) : null,
+      )}
+    </>
   )
-  const trigger = <Combobox.Trigger ref={triggerRef} disabled={busy || pending} aria-label={name} className={MENU_TRIGGER_OPEN_CLASS} render={button} {...search.trigger} {...(sidebar ? { 'data-project-picker': '' } : {})} />
+}
+
+/** The search over the list. */
+function ChoiceSearch({ className }: { className?: string }) {
+  return (
+    <div className={cn(PICKER_SEARCH_CLASS, className)}>
+      <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <Combobox.Input aria-label="Search projects and repos" placeholder="Search, or paste a GitHub address" className="h-5 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+    </div>
+  )
+}
+
+/** "Search another folder…", where this computer has a folder dialog, and what it could not do. */
+function AddFolder({ choices }: { choices: Choices }) {
+  if (!choices.here?.canAddFolder) return null
+  return (
+    <>
+      <button type="button" onClick={() => void choices.addFolder()} className={cn(MENU_ITEM_CLASS, 'w-full text-muted-foreground')}>
+        <FolderSearch className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>Search another folder…</span>
+      </button>
+      {choices.folderError && <p className="px-2 py-1.5 text-xs text-danger">{choices.folderError}</p>}
+    </>
+  )
+}
+
+/**
+ * The projects' rail's "Add a project" (`sidebar.project`): its "+", which opens {@link AddProjectDialog}.
+ * The project added is shown.
+ */
+export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              ref={triggerRef}
+              type="button"
+              aria-label="Add a project"
+              aria-haspopup="dialog"
+              {...(open ? { 'data-popup-open': '' } : {})}
+              onClick={() => setOpen(true)}
+              // As the rail's projects, a rounded square.
+              className="focus-ring flex size-11 items-center justify-center rounded-lg bg-muted text-success transition-colors hover:bg-success hover:text-background data-[popup-open]:bg-success data-[popup-open]:text-background"
+            />
+          }
+        >
+          <Plus className="size-5" aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent side="right">Add a project</TooltipContent>
+      </Tooltip>
+      {open && (
+        <AddProjectDialog
+          opener={triggerRef}
+          onAdded={id => {
+            setOpen(false)
+            onAdded(id)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  )
+}
+
+/** Where a project can start from, the dialog's first list. */
+type Source = 'github' | 'url' | 'folder' | 'new'
+
+const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plus }[] = [
+  { source: 'github', label: 'GitHub repository', detail: 'Your repos, and the accounts shared with you', Icon: Github },
+  { source: 'url', label: 'Git URL', detail: 'Clone from any address', Icon: Link2 },
+  { source: 'folder', label: 'Folder on this machine', detail: 'A repo that\u2019s already here', Icon: FolderOpen },
+  { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
+]
+
+/** The group of this computer's own repos (the projects module's `composer.where`). */
+const HERE = 'where:@openagt/projects/this-computer'
+
+/** One row of the dialog: where to start from, or a repo that could be a project. */
+type DialogRow = { value: string; label: string; source?: Source; row?: Row }
+type DialogGroup = { value: string; label?: string; items: DialogRow[] }
+
+const asDialog = (groups: readonly Group[]): DialogGroup[] => groups.map(group => ({ value: group.value, ...(group.label ? { label: group.label } : {}), items: group.items.map(row => ({ value: row.value, label: row.label, row })) }))
+
+/**
+ * "Add a project", over the page, as the mock he and Rom picked (2026-11-27) and T3 Code's: a search
+ * of the repos that could be a project, or a GitHub address pasted, over "Start from": a GitHub
+ * repository, a Git URL, a folder on this machine, or a new project from a name. Each repo picked is
+ * asked the trust question, made a project, and the dialog closes on it. The arrows move, Enter
+ * picks, Escape steps back, then closes.
+ */
+export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObject<HTMLElement | null>; onAdded: (projectId: string) => void; onClose: () => void }) {
+  const host = useModuleHost()
+  const [view, setView] = useState<'start' | 'github' | 'folder' | 'new'>('start')
+  const [typed, setTyped] = useState('')
+  const [name, setName] = useState('')
+  const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
+  const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => inputRef.current?.focus(), [view])
+  useEffect(() => () => opener.current?.focus(), [opener])
+
+  const repoGroups = choices.groups.filter(group => (view === 'github' ? group.value !== HERE : view === 'folder' ? group.value === HERE : true))
+  const groups: DialogGroup[] =
+    view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
+  const back = () => {
+    setTyped('')
+    setView('start')
+  }
+  const pick = (item: DialogRow | null) => {
+    if (!item) return
+    if (item.row) return choices.pickRow(item.row)
+    if (item.source === 'url') return choices.addByAddress()
+    if (item.source) setView(item.source)
+  }
+  const make = async (event: FormEvent) => {
+    event.preventDefault()
+    setMaking({ busy: true })
+    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
+    if (!made.ok) return setMaking({ busy: false, error: made.error })
+    projectsChanged({ added: true })
+    if (made.path) choices.madeProject(made.path)
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || choices.adding) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (view === 'start') onClose()
+    else back()
+  }
+  const title = view === 'github' ? 'GitHub repository' : view === 'folder' ? 'Folder on this machine' : view === 'new' ? 'New project' : undefined
 
   return (
     <>
+      {!choices.adding &&
+        createPortal(
+          <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
+            <div className={BACKDROP_CLASS} onClick={onClose} />
+            <div role="dialog" data-overlay="dialog" aria-modal="true" aria-label="Add a project" className={cn(DIALOG_POPUP_CLASS, 'overflow-hidden md:w-[min(34rem,calc(100vw-2rem))] md:p-0! max-md:px-0! max-md:pt-0!')}>
+              {title && (
+                <div className="flex items-center gap-2 border-b border-hairline px-2 py-1.5">
+                  <Button type="button" variant="ghost" size="icon-bar" aria-label="Back" onClick={back}>
+                    <ArrowLeft className="size-4" aria-hidden />
+                  </Button>
+                  <span className="text-sm font-medium">{title}</span>
+                </div>
+              )}
+              {view === 'new' ? (
+                <form onSubmit={event => void make(event)} className="flex flex-col gap-3 p-4">
+                  <label htmlFor="new-project-name" className="text-sm text-muted-foreground">
+                    Its name. OpenAgent makes an empty repository in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
+                  </label>
+                  <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
+                  {making.error && <p className="text-sm text-danger">{making.error}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={back}>
+                      Back
+                    </Button>
+                    <Button type="submit" disabled={making.busy || !name.trim()}>
+                      {making.busy ? 'Making it…' : 'Make the project'}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <Combobox.Root<DialogRow>
+                  inline
+                  open
+                  items={groups}
+                  filteredItems={groups}
+                  value={null}
+                  isItemEqualToValue={(a, b) => a.value === b.value}
+                  itemToStringLabel={item => item.label}
+                  autoHighlight
+                  inputValue={typed}
+                  onInputValueChange={setTyped}
+                  onValueChange={pick}
+                >
+                  <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
+                    <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={view === 'folder' ? 'Search the repos on this machine' : 'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                  </div>
+                  <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
+                    <Combobox.List>
+                      {(group: DialogGroup) => (
+                        <Combobox.Group key={group.value} items={group.items}>
+                          {group.label && <Combobox.GroupLabel className="px-2 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</Combobox.GroupLabel>}
+                          <Combobox.Collection>
+                            {(item: DialogRow) => {
+                              const source = item.source && SOURCES.find(one => one.source === item.source)
+                              const detail = source ? source.detail : item.row?.detail
+                              const Icon = source?.Icon ?? (item.row?.pick.kind === 'repo' ? FolderGit2 : item.row?.pick.kind === 'address' ? Plus : Cloud)
+                              return (
+                                <Combobox.Item key={item.value} value={item} className={cn(MENU_ITEM_CLASS, 'gap-3 py-2')}>
+                                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-muted text-muted-foreground">
+                                    <Icon className="size-4" aria-hidden />
+                                  </span>
+                                  <span className="min-w-0 flex-1 leading-5">
+                                    <span className="block truncate">{item.label}</span>
+                                    {detail && (
+                                      <span data-line2 className="flex min-w-0 text-xs leading-4 text-muted-foreground">
+                                        {item.row?.pick.kind === 'repo' && typeof detail === 'string' ? <MiddleCut text={detail} /> : <span className="min-w-0 truncate">{detail}</span>}
+                                      </span>
+                                    )}
+                                  </span>
+                                </Combobox.Item>
+                              )
+                            }}
+                          </Combobox.Collection>
+                        </Combobox.Group>
+                      )}
+                    </Combobox.List>
+                    {view !== 'start' &&
+                      choices.where
+                        .filter(one => (view === 'folder' ? `where:${one.key}` === HERE : `where:${one.key}` !== HERE))
+                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached}</p> : null))}
+                    {view === 'folder' && (
+                      <div className="mt-1 border-t border-hairline pt-1">
+                        <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>
+                          <FolderOpen className="size-4 shrink-0" aria-hidden />
+                          <span>Choose a folder…</span>
+                        </button>
+                        <AddFolder choices={choices} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
+                    <span>
+                      <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+                    </span>
+                    <span>
+                      <Kbd>Enter</Kbd> pick
+                    </span>
+                    <span>
+                      <Kbd>Esc</Kbd> {view === 'start' ? 'close' : 'back'}
+                    </span>
+                  </div>
+                </Combobox.Root>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {choices.panel(opener)}
+    </>
+  )
+}
+
+/** A key, as the dialog's foot names it. */
+function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded-sm border border-border px-1 font-mono text-xs">{children}</kbd>
+}
+
+/**
+ * Where the next session works, as the left column of the box's menu (his pick A, 2026-11-27): the
+ * search, the agent's pick, the projects, the repos that could be one (on this computer, and those
+ * a module's accounts reach), "Add a project…" and "Search another folder…". The list is the menu's
+ * own, there whenever the menu is open; a pick of a project closes the menu, and one of a repo asks
+ * the trust question first.
+ */
+export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void }) {
+  const menu = useBoxMenu()
+  const [typed, setTyped] = useState('')
+  const [adding, setAdding] = useState(false)
+  useEffect(() => {
+    if (!menu.open) setTyped('')
+  }, [menu.open])
+  const choices = useProjectChoices({
+    open: menu.open,
+    typed,
+    none,
+    picked,
+    onPick: id => {
+      menu.close()
+      onPick(id)
+    },
+  })
+  return (
+    <>
       <Combobox.Root<Row>
-        items={groups}
-        filteredItems={groups}
-        value={current}
+        inline
+        open={menu.open}
+        items={choices.groups}
+        filteredItems={choices.groups}
+        value={choices.current}
         isItemEqualToValue={sameRow}
         itemToStringLabel={row => row.label}
         autoHighlight
-        {...search.root}
+        inputValue={typed}
+        onInputValueChange={setTyped}
         onValueChange={row => {
-          if (!row) return
-          if (row.pick.kind === 'none') onPick(null)
-          else if (row.pick.kind === 'project') onPick(row.pick.project.id)
-          else if (row.pick.kind === 'repo') setAdding({ folder: row.pick.path })
-          else if (row.pick.kind === 'where') setAdding({ address: row.pick.address })
-          else setAdding({ address: row.pick.typed })
+          // A repo is asked the trust question in a dialog of its own, over the page: the menu shuts first.
+          if (row && row.pick.kind !== 'none' && row.pick.kind !== 'project') menu.close()
+          choices.pickRow(row)
         }}
       >
-        {sidebar ? (
-          trigger
-        ) : (
-          <Tooltip>
-            <TooltipTrigger render={trigger} />
-            <TooltipContent>{picked === null ? none.tip : `The session works in ${shown}`}</TooltipContent>
-          </Tooltip>
-        )}
-        <Combobox.Portal>
-          {/* In the sidebar, on the select's left edge: the sidebar's 8 from the window, nearer than a popup's usual 16. */}
-          <Combobox.Positioner {...position} {...(sidebar ? { collisionPadding: { top: POPUP_EDGE, right: POPUP_EDGE, bottom: POPUP_EDGE, left: 8 } } : {})} sideOffset={6} align="start" className="z-50 outline-none">
-            <Combobox.Popup data-overlay="picker" aria-label={name} className={cn(MENU_POPUP_CLASS, 'w-[22rem] max-w-[var(--available-width)]')}>
-              <div className={PICKER_SEARCH_CLASS}>
-                <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <Combobox.Input aria-label="Search projects and repos" placeholder="Search, or paste a GitHub address" className="h-5 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-              </div>
-              <ScrollArea ref={list} style={typed ? { minHeight: untyped.current } : undefined} viewportClassName="max-h-[min(20rem,calc(var(--available-height)-5rem))]">
-                <div className={MENU_BODY_CLASS}>
-                  <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">No project or repo by that name.</Combobox.Empty>
-                  <Combobox.List>
-                    {(group: Group) => (
-                      <Combobox.Group key={group.value} items={group.items}>
-                        {group.label && <Combobox.GroupLabel className="px-2 pt-2 pb-1 text-xs font-normal text-muted-foreground">{group.label}</Combobox.GroupLabel>}
-                        <Combobox.Collection>
-                          {(row: Row) => (
-                            <Combobox.Item key={row.value} value={row} className={MENU_ITEM_CLASS}>
-                              {/* Each row leads with its own mark; the pick is the tick at the row's end. */}
-                              {row.pick.kind === 'address' ? (
-                                <MenuMark>
-                                  <Plus className="size-3.5 text-muted-foreground" aria-hidden />
-                                </MenuMark>
-                              ) : row.pick.kind === 'none' ? (
-                                <MenuMark>
-                                  {none.agent ? <Sparkles className="size-3.5 text-muted-foreground" aria-hidden /> : <Layers className="size-3.5 text-muted-foreground" aria-hidden />}
-                                </MenuMark>
-                              ) : row.pick.kind === 'repo' ? (
-                                <MenuMark>
-                                  <FolderGit2 className="size-3.5 text-muted-foreground" aria-hidden />
-                                </MenuMark>
-                              ) : row.pick.kind === 'where' ? (
-                                <MenuMark>
-                                  <Cloud className="size-3.5 text-muted-foreground" aria-hidden />
-                                </MenuMark>
-                              ) : null}
-                              {row.pick.kind === 'project' ? (
-                                <ProjectLine project={row.pick.project} label={row.label} />
-                              ) : (
-                                <span className="min-w-0 flex-1 leading-5">
-                                  <span className="block truncate">{row.label}</span>
-                                  {row.detail && (
-                                    <span
-                                      data-line2
-                                      className="flex min-w-0 text-xs leading-4 text-muted-foreground"
-                                      {...(row.pick.kind === 'repo' && typeof row.detail === 'string' ? { title: row.detail } : {})}
-                                    >
-                                      {/* A repo's path on one line, cut in its middle: where it starts and the folder it ends in show, and
-                                          the whole of it is in the title and said to a screen reader. */}
-                                      {/* The agent's pick says what it does whole, over two lines where it needs them. */}
-                                      {row.pick.kind === 'repo' && typeof row.detail === 'string' ? <MiddleCut text={row.detail} /> : row.pick.kind === 'none' ? <span className="min-w-0">{row.detail}</span> : <span className="min-w-0 truncate">{row.detail}</span>}
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                              {row.value === current.value && (
-                                <MenuMark>
-                                  <Check className="size-3.5" aria-hidden />
-                                </MenuMark>
-                              )}
-                            </Combobox.Item>
-                          )}
-                        </Combobox.Collection>
-                      </Combobox.Group>
-                    )}
-                  </Combobox.List>
-                  {where.map(one =>
-                    one.loading ? (
-                      <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
-                        {one.loadingWords}
-                      </p>
-                    ) : !typed.trim() && one.repos.length > REPOS_SHOWN ? (
-                      <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
-                        Search to see more of the {one.repos.length} repos.
-                      </p>
-                    ) : one.unreached ? (
-                      <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
-                        {one.unreached}
-                      </p>
-                    ) : null,
-                  )}
-                </div>
-              </ScrollArea>
-              {here?.canAddFolder && (
-                <div className="border-t border-border p-1">
-                  <button type="button" onClick={() => void addFolder()} className={cn(MENU_ITEM_CLASS, 'w-full text-muted-foreground')}>
-                    <FolderSearch className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>Search another folder…</span>
-                  </button>
-                  {folderError && <p className="px-2 py-1.5 text-xs text-danger">{folderError}</p>}
-                </div>
-              )}
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
+        <ChoiceSearch className="m-2 h-9 rounded-lg border border-border px-3" />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5">
+          <ChoiceRows choices={choices} none={none} typed={typed} marks />
+        </div>
       </Combobox.Root>
-      {adding !== null && (
-        <AddProjectPanel
-          {...('folder' in adding ? { folder: adding.folder } : { address: adding.address })}
-          opener={triggerRef}
-          onAdded={path => setAdded({ path, over: picked })}
-          onClose={() => setAdding(null)}
+      <div className="border-t border-hairline p-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            menu.close()
+            setAdding(true)
+          }}
+          className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}
+        >
+          <ProjectMark className="size-[1.375rem] text-success">
+            <Plus className="size-3.5" aria-hidden />
+          </ProjectMark>
+          <span>Add a project…</span>
+        </button>
+        <AddFolder choices={choices} />
+      </div>
+      {choices.panel(menu.button)}
+      {/* The rail's "Add a project" dialog: the project added is the session's. */}
+      {adding && (
+        <AddProjectDialog
+          opener={menu.button}
+          onAdded={id => {
+            setAdding(false)
+            onPick(id)
+          }}
+          onClose={() => setAdding(false)}
         />
       )}
     </>
@@ -503,38 +748,18 @@ export function ProjectPicker({
 }
 
 /**
- * The sidebar's project select (`sidebar.project`): the project every page shows, or every one,
- * picked from the projects and the repos that could be one, as the launcher's picker offers them
- * (his ask, 2026-11-26). A repo picked is asked the trust question, made a project, and shown.
+ * The projects module's part of the box's menu (`composer.control` at `project`): where the next
+ * session works, a pick moving the launcher to that project, or to none (the agent picks), with
+ * what is typed. A session keeps where it works: its box's button says it. A profile is for any
+ * project: it has none.
  */
-export function SidebarProject({ picked, pending, onPick }: UiSidebarProjectProps) {
-  return <ProjectPicker look="sidebar" pending={pending} none={{ label: 'All projects', tip: 'Every project' }} picked={picked} onPick={onPick} />
-}
-
-/**
- * The picker as the launcher's control (`composer.control` at `context`, first after the gear):
- * where the next session works, a pick moving the launcher to that project, or to none, with what
- * is typed. A session's box says its project in the same place, said and not offered: a session
- * keeps where it works. A profile is for any project: it has none.
- */
-export function ProjectControl({ in: box, projectId, busy, pickProject }: UiComposerControlProps) {
+export function ProjectControl({ in: box, projectId, pickProject }: UiComposerControlProps) {
   const projects = useProjects()
   const label = useProjectLabel()
-  if (box === 'session') {
-    const name = projects.find(project => project.id === projectId)
-    if (!name) return null
-    const shown = label(name.id, name.name)
-    return (
-      <RowSaid tip={`The session works in ${shown}`}>
-        <Folder className="size-4 shrink-0" aria-hidden />
-        <span className="truncate">{shown}</span>
-      </RowSaid>
-    )
-  }
   if (box !== 'launcher' || !pickProject) return null
-  // The first pick: the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
-  const none = { label: 'Agent picks', tip: 'The agent picks the project your task needs, and asks you when it can\u2019t tell', row: { label: 'Agent picks the project', detail: agentPicksDetail(projects.map(project => label(project.id, project.name))) }, agent: true }
-  return <ProjectPicker none={none} picked={projectId ?? null} busy={busy} onPick={id => pickProject(id ?? undefined)} />
+  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
+  const none: NoneRow = { label: 'Any projects', tip: 'Any of your projects: the agent picks the one your task needs, and asks you when it can’t tell', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
+  return <ProjectList none={none} picked={projectId ?? null} onPick={id => pickProject(id ?? undefined)} />
 }
 
 /**
@@ -542,8 +767,8 @@ export function ProjectControl({ in: box, projectId, busy, pickProject }: UiComp
  * name, the first few and how many more, and that it asks when it cannot tell.
  */
 export function agentPicksDetail(names: readonly string[]): string {
-  if (names.length === 0) return 'From the projects you add, by your task. It asks you when it can\u2019t tell.'
+  if (names.length === 0) return 'From the projects you add, by your task. It asks you when it can’t tell.'
   const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : [...names]
   const said = shown.length === 1 ? shown[0]! : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)!}`
-  return `From ${said}, by your task. It asks you when it can\u2019t tell.`
+  return `From ${said}, by your task. It asks you when it can’t tell.`
 }

@@ -132,13 +132,13 @@ describe('AgentHistory (#785)', () => {
     expect(tones('Fix the cart · Needs merge')).toEqual([true, true])
   })
 
-  test('everything under the project select is one scroll: the pages, what waits and the Log; scrolled past what waits, the Log\'s label is held, fades the rows under it and says how many wait', () => {
+  test('everything under the column\'s head is one scroll: the pages, what waits and the Log; scrolled past what waits, the Log\'s label is held, fades the rows under it and says how many wait', () => {
     const asks = (n: number) => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'ask', scope: 'run' as const, run: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' as const, since: new Date().toISOString() })
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} selectedAgentId={null} onSelect={() => {}} waiting={[asks(1), asks(2)]} />)
-    const viewport = document.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!
+    const viewport = document.querySelector<HTMLElement>('[data-slot="sidebar-content"] [data-slot="scroll-area-viewport"]')!
     for (const name of [/^New agent session/, /^Overview/, 'Run 1 · Needs answer', /· done ·/]) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
-    // The person's row at the foot, and the project select, stay out of it.
-    for (const slot of ['sidebar-header', 'sidebar-footer']) expect(viewport.contains(document.querySelector(`[data-slot="${slot}"]`)!)).toBe(false)
+    // The column's head, with the project's name, and the projects' rail stay out of it.
+    for (const outside of ['[data-slot="sidebar-header"]', 'nav[aria-label="Projects"]']) expect(viewport.contains(document.querySelector(outside)!)).toBe(false)
     const part = (name: string) => document.querySelector<HTMLElement>(`[data-rail-part="${name}"]`)!
     const held = (name: string) => part(name).querySelector('[data-stuck]') !== null
     expect([held('waiting'), held('log')]).toEqual([false, false])
@@ -192,13 +192,13 @@ describe('AgentHistory (#785)', () => {
   test('while the modules\' pages are not known, what stands under them waits, then fades in at its place; known from the start, it is there at once', () => {
     const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} selectedAgentId={null} onSelect={() => {}} pages={pages} />
     const { rerender, unmount } = renderRail(rail(null))
-    expect([screen.queryByRole('link', { name: 'Permissions' }), screen.queryByText('Log'), screen.queryByRole('link', { name: /Welcome/ })]).toEqual([null, null, null])
+    expect([screen.queryByText('Log'), screen.queryByRole('link', { name: /Welcome/ })]).toEqual([null, null])
     rerender(<SidebarProvider>{rail([{ segment: 'logs', label: 'Logs' }])}</SidebarProvider>)
     expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).toContain('starting:opacity-0')
     expect(screen.getByRole('link', { name: /Welcome/ })).toBeTruthy()
     unmount()
-    renderRail(rail([]))
-    expect(screen.getByRole('link', { name: 'Permissions' }).parentElement?.className).not.toContain('starting:opacity-0')
+    renderRail(rail([{ segment: 'logs', label: 'Logs' }]))
+    expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).not.toContain('starting:opacity-0')
   })
 
   test('a failed run\'s mark is the failed hexagon, still', () => {
@@ -852,8 +852,8 @@ describe('the rows by project (#1513)', () => {
 
 describe('the rail marks the page that is open', () => {
   const PAGES = [{ segment: 'logs', label: 'Logs' }]
-  /** The person's row at the rail's foot, which opens their menu with Settings in it. */
-  const person = () => screen.getByRole('button', { name: /settings$/i })
+  /** The person's picture at the rail's foot, under its Settings press, which opens their menu with Settings in it. */
+  const person = () => screen.getAllByRole('button', { name: /settings$/i }).at(-1)!
   /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the person's row at its foot. */
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', person()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 
@@ -916,26 +916,6 @@ describe('AgentHistory reads a log ahead', () => {
     fireEvent.pointerEnter(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
     expect(onAgent.mock.calls).toEqual([['p2', 'run-1']])
   })
-})
-
-// The accounts the agents work with: a page of the dashboard's own, under the modules' pages.
-test('Permissions is a row of the rail, after the modules\u2019 pages, and opens its page; the one open is the active one', () => {
-  const onPage = vi.fn()
-  const { rerender } = render(
-    <SidebarProvider>
-      <AgentHistory projectId={null} agents={[]} selectedAgentId={null} onSelect={vi.fn()} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
-    </SidebarProvider>,
-  )
-  const labels = screen.getAllByRole('link').map(link => link.textContent)
-  expect(labels.indexOf('Permissions')).toBe(labels.indexOf('Logs') + 1)
-  fireEvent.click(screen.getByRole('link', { name: 'Permissions' }))
-  expect(onPage).toHaveBeenCalledWith('permissions')
-  rerender(
-    <SidebarProvider>
-      <AgentHistory projectId={null} agents={[]} selectedAgentId={null} onSelect={vi.fn()} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} activePage="permissions" />
-    </SidebarProvider>,
-  )
-  expect(screen.getByRole('link', { name: 'Permissions' }).getAttribute('aria-current')).toBe('page')
 })
 
 // A phone has no width for the rail beside the page (#1824): it is a sheet over the page.

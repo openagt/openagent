@@ -3,22 +3,30 @@ import { createContext, useContext } from 'react'
 // How the dashboard names a project wherever it lists one or says which is picked (#2142). A
 // project's name is its folder's, so two clones called `shop` both read "shop": where names clash,
 // each says as many of its parent folders as it takes to tell it from the others (`work/shop`,
-// `clients/shop`). A name no other project has stays as it is. Only how a project is shown: its
-// address tells the clones apart its own way (`src/project-address.ts`).
+// `clients/shop`). A name no other project has stays as it is. A project the person named in
+// Settings › Project reads as they named it, and its name is no clash for the others. Only how a
+// project is shown: its address tells the clones apart its own way (`src/project-address.ts`).
 
 /** A registered project as far as its label goes. */
 export interface Labeled {
   id: string
   name: string
   path: string
+  /** The name the person gave it. */
+  label?: string | undefined
 }
 
-/** Each project's label, by id: its name, or the end of its path that no other project of the same name shares. */
+/** Each project's label, by id: the name the person gave it, else its name, or the end of its path that no other project of the same name shares. */
 export function projectLabels(projects: readonly Labeled[]): Map<string, string> {
   const byName = new Map<string, Labeled[]>()
-  for (const project of projects) byName.set(project.name, [...(byName.get(project.name) ?? []), project])
+  const unnamed = projects.filter(project => project.label === undefined)
+  for (const project of unnamed) byName.set(project.name, [...(byName.get(project.name) ?? []), project])
   const labels = new Map<string, string>()
   for (const project of projects) {
+    if (project.label !== undefined) {
+      labels.set(project.id, project.label)
+      continue
+    }
     const others = byName.get(project.name)!.filter(other => other !== project)
     labels.set(project.id, others.length === 0 ? project.name : distinctEnd(project, others))
   }

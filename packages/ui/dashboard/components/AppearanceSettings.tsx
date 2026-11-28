@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import { Radio } from '@base-ui/react/radio'
-import { ACCENTS, DEFAULT_ACCENT_LABELS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, PALETTES, PALETTE_LABELS, type Accent, type CodeFont, type DocumentFont, type Font, type Palette } from '../../src/client.js'
+import { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, type Accent, type CodeFont, type DocumentFont, type Font } from '../../src/client.js'
 import { useDetectedEditors } from '../lib/editors.js'
 import { usePreferences, updatePreferences, themePreference, type ThemePreference } from '../lib/preferences.js'
 import { Section } from './ui/section.js'
@@ -21,7 +21,6 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 export function AppearanceSettings() {
   const preferences = usePreferences()
   const editors = useDetectedEditors()
-  const palette = preferences.palette ?? 'openagent'
   return (
     <div className="space-y-8">
       <Section title="Theme">
@@ -29,21 +28,7 @@ export function AppearanceSettings() {
       </Section>
       <Section title="Colours and fonts">
         <SettingsSection>
-          <SettingsRow
-            label="Colours"
-            description="OpenAgent’s own Everforest colours, or neutral greys."
-            control={
-              <Segmented
-                label="Colours"
-                value={palette}
-                options={PALETTES.map(p => ({ value: p, label: PALETTE_LABELS[p] }))}
-                // A primary colour is one of the palette's own: the new palette starts on its default.
-                onChange={next => updatePreferences({ palette: next as Palette, accent: '' as Accent })}
-                className="max-md:flex"
-              />
-            }
-          />
-          <Swatches palette={palette} value={accentOf(palette, preferences.accent) ?? ''} onChange={accent => updatePreferences({ accent })} />
+          <Swatches value={accentOf(preferences.accent) ?? ''} onChange={accent => updatePreferences({ accent })} />
           <SettingsSelectRow
             label="Font"
             description="The font of the page and the chat."
@@ -128,17 +113,16 @@ function Page({ scheme }: { scheme: 'light' | 'dark' }) {
 }
 
 /** The primary colour as its swatches, each painted in its own colour (tailwind.css), and the picked one's name after them. */
-function Swatches({ palette, value, onChange }: { palette: Palette; value: Accent | ''; onChange: (next: Accent) => void }) {
+function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Accent) => void }) {
   const named = useId()
-  const label = (accent: Accent | ''): string => (accent === '' ? DEFAULT_ACCENT_LABELS[palette] : accent.charAt(0).toUpperCase() + accent.slice(1))
-  const accents: (Accent | '')[] = ['', ...ACCENTS[palette]]
-  // Neutral's seventeen do not fit beside the words: they stand under them, as on a phone.
-  const under = accents.length > 8
+  const label = (accent: Accent | ''): string => (accent === '' ? 'The colours’ own' : accent.charAt(0).toUpperCase() + accent.slice(1))
+  const accents: (Accent | '')[] = ['', ...ACCENTS]
   return (
     <SettingsRow
       label="Primary colour"
       description="Buttons, links and what is picked, in the colours’ own hues."
-      stacked={under}
+      // Seventeen do not fit beside the words: they stand under them, as on a phone.
+      stacked
       control={
         <div className="flex flex-wrap items-center gap-3">
           <RadioGroupPrimitive aria-label="Primary colour" aria-describedby={named} value={value} onValueChange={next => onChange(next as Accent)} className="flex flex-wrap gap-3">

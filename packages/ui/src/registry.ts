@@ -1,4 +1,4 @@
-import { accentOf, isCodeFont, isDocumentFont, isFont, isPalette, type Accent, type CodeFont, type DocumentFont, type Font, type Palette } from './appearance.js'
+import { accentOf, isCodeFont, isDocumentFont, isFont, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
 import { sanitizeOverviewLayouts, type OverviewLayouts } from './overview-layout.js'
 import { dirname, join } from 'node:path'
 import { isPublishPick, type PublishPick } from './publish-levels.js'
@@ -49,9 +49,7 @@ export interface Preferences {
   editor?: string
   /** Dashboard color theme (#725): `system` (follow the OS, the default), `light`, or `dark`. Absent = system. */
   theme?: 'system' | 'light' | 'dark'
-  /** The page's colours (`appearance.ts`). Absent = OpenAgent's own. */
-  palette?: Palette
-  /** The colour of buttons, links and what is picked, one of the palette's. Absent = the palette's own. */
+  /** The colour of buttons, links and what is picked, one of `ACCENTS`. Absent = the greys' own. */
   accent?: Accent
   /** The font of the page and the chat. Absent = IBM Plex Sans. */
   font?: Font
@@ -167,8 +165,7 @@ function sanitizePreferences(value: unknown): Preferences {
   if (typeof input['theme'] === 'string' && (KNOWN_THEMES as readonly string[]).includes(input['theme']))
     preferences.theme = input['theme'] as (typeof KNOWN_THEMES)[number]
   // How the page looks beyond light or dark: each a pick from its list; the default is stored as nothing.
-  if (isPalette(input['palette']) && input['palette'] !== 'openagent') preferences.palette = input['palette']
-  const accent = accentOf(preferences.palette, input['accent'])
+  const accent = accentOf(input['accent'])
   if (accent) preferences.accent = accent
   if (isFont(input['font']) && input['font'] !== 'ibm-plex-sans') preferences.font = input['font']
   if (isCodeFont(input['codeFont']) && input['codeFont'] !== 'jetbrains-mono') preferences.codeFont = input['codeFont']

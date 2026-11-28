@@ -37,6 +37,38 @@ test("a run's project must hold its repository: one listed and not cloned yet sa
   }
 })
 
+test("a session of a project is handed the folders of the repos the project adds beside its own: a project's, a repo found here, else one cloned as the run's account", async () => {
+  const settings = memorySettings()
+  const project = { id: 'shop-1', name: 'shop', dir: '/work/shop' }
+  const repos = ['github.com/me/lib', 'github.com/me/docs', 'github.com/vikejs/vike']
+  await settings.set(PROJECTS, [
+    { id: 'shop-1', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z', repos },
+    { id: 'lib-1', path: '/work/lib', addedAt: '2026-11-27T00:00:00.000Z' },
+  ])
+  const cloned: { address: string; env: Record<string, string> }[] = []
+  const addresses: Record<string, string> = { '/work/shop': 'github.com/me/shop', '/work/lib': 'github.com/me/lib' }
+  const beside = {
+    addressOf: async (dir: string) => addresses[dir],
+    // The project's own folder is found too, and is no repo beside it; a found repo that is a project's already is the project's.
+    found: async () => [{ path: '/work/shop', url: 'https://github.com/me/shop.git' }, { path: '/elsewhere/lib', url: 'https://github.com/me/lib.git' }, { path: '/home/me/docs', url: 'git@github.com:Me/Docs.git' }, { path: '/home/me/notes' }],
+    clone: async (address: string, access: { env: Record<string, string> }) => (cloned.push({ address, env: access.env }), { ok: true as const, path: `/home/me/projects/${address.split('/').pop()}`, cloned: true }),
+  }
+  const find = projectsModule({ beside }).hooks['run.step']!.find(one => one.name === 'find the repos the project adds beside its own')!
+  assert.equal(find.order, RunOrder.CLONE, 'before the checkout and its copies are made')
+  const ctx = run({ project, settings, env: { GIT_CONFIG_COUNT: '0' } })
+  await find.run(ctx)
+  assert.deepEqual(ctx.facts.projects, { beside: ['/work/lib', '/home/me/docs', '/home/me/projects/vike'] }, "in the project's order")
+  assert.deepEqual(cloned, [{ address: 'github.com/vikejs/vike', env: { GIT_CONFIG_COUNT: '0' } }])
+
+  // A repo that cannot be cloned refuses the run, saying which; a project that adds none, or no project, is handed nothing.
+  const refused = projectsModule({ beside: { ...beside, clone: async () => ({ ok: false as const, error: 'no account can read it' }) } }).hooks['run.step']!.find(one => one.name === find.name)!
+  await assert.rejects(async () => refused.run(run({ project, settings, env: {} })), { message: 'github.com/vikejs/vike, a repo this project adds beside its own, could not be cloned to this computer: no account can read it' })
+  for (const none of [run({ project: { id: 'lib-1', name: 'lib', dir: '/work/lib' }, settings, env: {} }), run({ settings, env: {} })]) {
+    await find.run(none)
+    assert.deepEqual(none.facts, {})
+  }
+})
+
 test("the agent is told where the copies of its repos made for this start are, in a project; with none made, or no project, nothing", async () => {
   const told = step(RunOrder.CONTEXT)
   const project = { id: 'app-1', name: 'app', dir: '/repos/app' }

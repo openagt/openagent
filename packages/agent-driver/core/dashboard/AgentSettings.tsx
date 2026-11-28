@@ -1,4 +1,4 @@
-import { SettingsSection, SettingsSelectRow, ToggleRow, inPlace, usePolled, useModuleHost, type SettingsOption } from '@openagt/ui/module'
+import { SettingsSection, SettingsSelectRow, ToggleRow, inPlace, usePolled, useModuleHost, type SettingsOption, PERMISSIONS_SETTINGS } from '@openagt/ui/module'
 import { agentOptions, type AgentOption } from './models.js'
 import { server, useAgentStates, useAgentsOffered, usePicked } from './reads.js'
 import { AgentUpdates } from './AgentUpdates.js'
@@ -46,7 +46,7 @@ export function AgentSettings() {
               <>
                 {' '}
                 <span className="text-warning">{missing.label} is not installed on this computer.</span>{' '}
-                <a href={host.pageHref('permissions')} onClick={inPlace(() => host.openPage('permissions'))} className="text-primary hover:underline">
+                <a href={`?settings=${PERMISSIONS_SETTINGS}`} onClick={inPlace(() => host.openSettings(PERMISSIONS_SETTINGS))} className="text-primary hover:underline">
                   Install it on Permissions
                 </a>
                 .

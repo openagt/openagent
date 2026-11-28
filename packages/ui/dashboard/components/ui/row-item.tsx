@@ -1,30 +1,13 @@
-import { createContext, type ReactNode, type RefObject } from 'react'
-import { ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js'
 
 // The look of what stands in the rows above and under the message box, as in Claude Code's: plain
-// words with an icon, no border, every one the same height and size, muted until pointed at. A class
-// as well as a component, so a menu's button is drawn the same way as a word that is only said.
-// min-w-0 and overflow-hidden: in a full row an item gives way, and its label is cut short. A narrow
-// box (a phone, a chat beside panes) says less instead: no chevrons. Narrow is the box's own width, its callers' `@container`, not the
-// screen's. Each width's size is said for its own widths only: a module's stylesheet, loaded later,
+// words with an icon, no border, every one the same height and size, muted. A class
+// for a word that is only said. min-w-0 and overflow-hidden: in a full row an item gives way, and its
+// label is cut short. Narrow is the box's own width, its callers' `@container`, not the screen's. Each width's size is said for its own widths only: a module's stylesheet, loaded later,
 // has its own copy of a plain class, which would win.
 export const rowItemClass = 'inline-flex h-7 min-w-0 @xl:max-w-full items-center gap-1.5 overflow-hidden rounded-md px-2 text-sm font-normal text-muted-foreground'
-
-/** A row item that is a button: it lights up under the pointer and shows the keyboard's focus. */
-export const rowButtonClass = cn(rowItemClass, 'group/row focus-ring transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50')
-
-/** The chevron of an item that opens a menu: quiet at rest, the item's colour under the pointer, and left out in a narrow box, where the row has no room for it. */
-export function RowChevron() {
-  return <ChevronDown className="size-3 shrink-0 text-faint-foreground transition-colors group-hover/row:text-current @max-xl:hidden" aria-hidden />
-}
-
-/**
- * The message box the row under it belongs to, for a menu opened from that row: it stands above the
- * box on its left edge, as the gear's does, and covers none of what is typed.
- */
-export const BoxOfRow = createContext<RefObject<HTMLElement | null> | null>(null)
 
 /** A row of items above or under the box: one line of a fixed height, no wrap. */
 export const rowClass = 'flex h-8 items-center gap-2'
@@ -59,15 +42,5 @@ export function RowSaid({ tip, children }: { tip: string; children: ReactNode })
       </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>
     </Tooltip>
-  )
-}
-
-/** A plain row item: an icon and a few words that say one thing. Not a button. */
-export function RowItem({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <span className={rowItemClass}>
-      {icon}
-      <span className="truncate">{children}</span>
-    </span>
   )
 }

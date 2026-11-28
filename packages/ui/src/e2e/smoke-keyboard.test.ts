@@ -49,7 +49,7 @@ test('Remove in "Remove project" keeps the keyboard while it waits and takes no 
 test("Save in the profile editor keeps the keyboard while it waits and takes no second press", needsChrome, async () => {
   await flow('waiting-save', async page => {
     const save = hold(page, `${encodeURIComponent('@openagt/profiles')}/saveProfile`)
-    await page.getByRole('link', { name: 'Profiles', exact: true }).click()
+    await page.goto(`${new URL(page.url()).origin}/?settings=profiles`)
     await page.getByRole('button', { name: 'New profile' }).click()
     await page.getByRole('dialog').getByRole('textbox').first().fill('Reviewer')
     await waits(page, save, () => page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(), /Saving…/)
@@ -64,7 +64,7 @@ test('Next in "Add project" keeps the keyboard while it waits and takes no secon
     await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/cloneTargetFor', route =>
       ++reads === 1 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'not read yet' }) }) : route.fallback(),
     )
-    await page.getByLabel('The session works in', { exact: true }).click()
+    await openBoxMenu(page)
     await page.getByLabel('Search projects and repos').fill('github.com/demo/elsewhere')
     await page.getByRole('option', { name: /github\.com\/demo\/elsewhere/ }).click()
     const form = page.getByRole('dialog', { name: 'Add project' })
@@ -97,7 +97,7 @@ test('Escape in a question over a working run closes the question and stops noth
   })
 })
 
-test("a git account forgotten from its row leaves the keyboard in its host's section", needsChrome, async () => {
+test("a git account forgotten from its row in Settings › Permissions leaves the keyboard in Settings", needsChrome, async () => {
   await flow('forget-account', async page => {
     let forgotten = false
     const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
@@ -108,19 +108,27 @@ test("a git account forgotten from its row leaves the keyboard in its host's sec
     )
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/forget`, route => ((forgotten = true), route.fulfill(answer({ ok: true }))))
     await page.reload()
-    await page.getByRole('link', { name: 'Permissions', exact: true }).click()
+    await page.goto(`${new URL(page.url()).origin}/?settings=permissions`)
     await page.getByRole('button', { name: 'More for @bob' }).click()
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('group', { name: 'Remove @bob' }).getByRole('button', { name: 'Remove' }).click()
     await page.getByRole('listitem', { name: '@bob' }).waitFor({ state: 'detached' })
-    // The section's presses wait until the accounts are read again, and the keyboard lands on one
-    // once they are back: waited for, since on a busy machine that read takes longer than any
-    // fixed pause.
-    const inSection = `!!document.activeElement?.closest('[aria-label="GitHub"]')`
-    await page.waitForFunction(inSection, undefined, { timeout: 10_000 }).catch(() => {})
-    assert.ok(await page.evaluate(inSection), `the keyboard is in GitHub's section, not on ${await focused(page)}`)
+    // In Settings the dialog keeps the keyboard (its library's, as every overlay's): never the page's
+    // body, where Tab would start over behind the dialog. Back in its host's section is a later step.
+    const inSettings = `!!document.activeElement?.closest('[role="dialog"]')`
+    await page.waitForFunction(inSettings, undefined, { timeout: 10_000 }).catch(() => {})
+    assert.ok(await page.evaluate(inSettings), `the keyboard is in Settings, not on ${await focused(page)}`)
   })
 })
+
+/** The one button under the message box, which opens its menu. */
+const boxMenuButton = (page: Page) => page.getByRole('button', { name: /^Session setup/ })
+
+/** Open the box's menu by its button. */
+async function openBoxMenu(page: Page) {
+  await boxMenuButton(page).click()
+  await page.getByRole('dialog', { name: 'Session setup' }).waitFor()
+}
 
 /** With the keyboard on the picker `name`'s button and its popup shut, "bl" typed: the picker opens searching for it, and nothing else changes. */
 async function typedOnPicker(page: Page, name: string, search: string, unchanged: (button: Locator) => Promise<unknown>) {
@@ -128,7 +136,8 @@ async function typedOnPicker(page: Page, name: string, search: string, unchanged
   const before = await unchanged(button)
   await button.focus()
   await page.keyboard.type('bl')
-  const field = page.getByLabel(search)
+  // By its role: the box's menu keeps its own search mounted, hidden, while it is shut.
+  const field = page.getByRole('combobox', { name: search })
   await field.waitFor()
   await page.waitForTimeout(300)
   assert.equal(await field.inputValue(), 'bl', 'the search holds what was typed')
@@ -137,15 +146,37 @@ async function typedOnPicker(page: Page, name: string, search: string, unchanged
   await page.keyboard.press('Escape')
 }
 
-test("a letter typed on the sidebar's project picker starts its search and picks nothing", needsChrome, async () => {
-  await flow('typed-sidebar-picker', async page => {
-    await typedOnPicker(page, 'Project: shop', 'Search projects', button => button.getAttribute('aria-label'))
+test("the rail's Add a project opens its dialog with the keyboard in its search; Escape closes it and gives the keyboard back", needsChrome, async () => {
+  await flow('rail-add-keyboard', async page => {
+    const add = page.getByRole('button', { name: 'Add a project' })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByRole('dialog', { name: 'Add a project' }).getByRole('combobox', { name: 'Search repos' })
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search repos'`)
+    await page.keyboard.type('bl')
+    assert.equal(await search.inputValue(), 'bl', 'the search holds what was typed')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog', { name: 'Add a project' }).waitFor({ state: 'detached' })
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Add a project'`)
   })
 })
 
-test("a letter typed on the launcher's project picker starts its search and picks nothing", needsChrome, async () => {
-  await flow('typed-launcher-picker', async page => {
-    await typedOnPicker(page, 'The session works in', 'Search projects and repos', button => button.textContent())
+test("the box's menu opens from the keyboard with the keyboard in its search, and Escape gives it back to the button", needsChrome, async () => {
+  await flow('box-menu-keyboard', async page => {
+    const button = boxMenuButton(page)
+    // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await button.filter({ hasText: 'Default' }).waitFor()
+    await button.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByLabel('Search projects and repos')
+    await search.waitFor()
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+    await page.keyboard.type('bl')
+    assert.equal(await search.inputValue(), 'bl', 'the search holds what was typed')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label')?.startsWith('Session setup') === true`)
+    assert.equal(await button.getAttribute('aria-expanded'), 'false', 'the menu is shut')
   })
 })
 
@@ -156,6 +187,7 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
     await page.reload()
+    await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()
     await typedOnPicker(page, 'The agent starts from', 'Search branches', button => button.textContent())
   })
@@ -163,8 +195,10 @@ test("a letter typed on the launcher's branch picker starts its search and picks
 
 test("a letter typed on a no-project session's Repos starts its search and ticks nothing", needsChrome, async () => {
   await flow('typed-repos-context', async page => {
-    await page.getByLabel('The session works in', { exact: true }).click()
-    await page.getByRole('option', { name: /^Agent picks the project/ }).click()
+    await openBoxMenu(page)
+    await page.getByRole('option', { name: /^Any projects/ }).click()
+    await boxMenuButton(page).filter({ hasText: 'Any projects' }).waitFor()
+    await openBoxMenu(page)
     await typedOnPicker(page, 'Repos', 'Search repos', button => button.textContent())
   })
 })

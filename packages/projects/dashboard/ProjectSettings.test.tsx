@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { fakeHost, mountedOf, onProjectsChanged, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
+import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
+import { PROJECT_COLORS } from '@openagt/hooks'
+
+const changeIdentity = vi.hoisted(() => vi.fn())
+const readIdentityRights = vi.hoisted(() => vi.fn())
+vi.mock('./calls.js', () => ({
+  changeIdentity: (_host: unknown, projectId: string, change: object) => changeIdentity(projectId, change),
+  readIdentityRights: () => readIdentityRights(),
+  readRepos: async () => ({ repos: [{ path: '/home/me/oss/lib', name: 'lib', url: 'https://github.com/me/lib.git' }], loading: false, canAddFolder: false, projects: [] }),
+}))
+
+const { ProjectSettings, colorOf, initialsOf, repoName } = await import('./ProjectSettings.js')
+const { default: projectsUi } = await import('./index.js')
+
+const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
+
+/** The modules beside the page: this one's repos on this computer, and GitHub's. */
+function modules(github: UiWhereRepo[]) {
+  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'composer.where').map(option => ({ ...option, package: '@openagt/projects', projects: [], computer: true as const }))
+  const hosted = { place: 'composer.where' as const, id: 'github', label: 'On GitHub', order: 10, repos: async () => ({ repos: github }), package: '@openagt/github', projects: [], computer: true as const }
+  return mountedOf({ options: { 'composer.where': [...own, hosted] } })
+}
+
+function shown(project: ProjectSummary = SHOP, github: UiWhereRepo[] = []) {
+  renderWithHost(
+    <ShellProjectsContext.Provider value={[project]}>
+      <ProjectSettings projects={[{ id: project.id, name: project.name }]} />
+    </ShellProjectsContext.Provider>,
+    fakeHost('@openagt/projects'),
+    modules(github),
+  )
+}
+
+const changes: unknown[] = []
+let stop = () => {}
+beforeEach(() => {
+  changeIdentity.mockResolvedValue({ ok: true })
+  readIdentityRights.mockResolvedValue({ mayChange: true })
+  stop = onProjectsChanged(change => void changes.push(change))
+})
+afterEach(() => {
+  stop()
+  changes.length = 0
+  cleanup()
+  forgetRemembered()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+test("a project's mark is its picture, or its first letters on a colour that is its own every time", () => {
+  expect(initialsOf('openagent')).toBe('OP')
+  expect(initialsOf('Open Agent')).toBe('OA')
+  expect(initialsOf('my-shop')).toBe('MS')
+  expect(colorOf({ id: 'shop-1' })).toBe(colorOf({ id: 'shop-1' }))
+  expect(PROJECT_COLORS).toContain(colorOf({ id: 'shop-1' }))
+  expect(colorOf({ id: 'shop-1', color: PROJECT_COLORS[5] })).toBe(PROJECT_COLORS[5])
+  expect(repoName('github.com/vikejs/vike')).toBe('vikejs/vike')
+})
+
+test("the repos: the project's own first, where the agent starts, then each one beside it with a press that takes it off", async () => {
+  shown()
+  const rows = (await screen.findByRole('list', { name: 'Repos' })).querySelectorAll('li')
+  expect([...rows].map(row => row.textContent)).toEqual(['me/shopagent starts here/home/me/shop', 'vikejs/vikegithub.com/vikejs/vike · added beside it in every session'])
+  fireEvent.click(screen.getByRole('button', { name: 'Remove github.com/vikejs/vike' }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { repos: [] }))
+  await waitFor(() => expect(screen.queryByText('vikejs/vike')).toBeNull())
+  expect(changes).toEqual([{ changed: 'shop-1' }])
+})
+
+test('Add repo lists the repos here and on GitHub by their addresses, leaves out the ones the project has, and takes an address pasted', async () => {
+  shown(SHOP, [
+    { address: 'github.com/vikejs/vike', label: 'vikejs/vike' },
+    { address: 'github.com/me/shop', label: 'me/shop' },
+    { address: 'github.com/me/agent', label: 'me/agent', private: true },
+  ])
+  const add = await screen.findByRole('combobox', { name: 'Add repo' })
+  await waitFor(() => {
+    if (add.getAttribute('aria-expanded') !== 'true') fireEvent.click(add)
+    expect(add.getAttribute('aria-expanded')).toBe('true')
+  })
+  await waitFor(() => expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['libgithub.com/me/lib', 'me/agentgithub.com/me/agent']))
+  fireEvent.click(screen.getByRole('option', { name: /me\/agent/ }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { repos: ['github.com/vikejs/vike', 'github.com/me/agent'] }))
+
+  await waitFor(() => {
+    if (add.getAttribute('aria-expanded') !== 'true') fireEvent.click(add)
+    expect(add.getAttribute('aria-expanded')).toBe('true')
+  })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search repos' }), { target: { value: 'https://github.com/brillout/telefunc' } })
+  fireEvent.click(await screen.findByRole('option', { name: /Add github\.com\/brillout\/telefunc/ }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { repos: ['github.com/vikejs/vike', 'github.com/me/agent', 'github.com/brillout/telefunc'] }))
+})
+
+test("the name is saved trimmed, an empty one gives back its repository's, and the colour is one of the swatches", async () => {
+  shown({ ...SHOP, label: 'Shop' })
+  const name = await screen.findByLabelText('Name')
+  expect((name as HTMLInputElement).value).toBe('Shop')
+  fireEvent.change(name, { target: { value: '  The shop  ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { label: 'The shop' }))
+  await waitFor(() => expect(screen.getAllByText('The shop').length).toBeGreaterThan(0))
+  fireEvent.change(name, { target: { value: ' ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { label: null }))
+
+  const swatches = screen.getAllByRole('radio')
+  expect(swatches).toHaveLength(PROJECT_COLORS.length)
+  expect(swatches.filter(swatch => swatch.getAttribute('aria-checked') === 'true').map(swatch => swatch.getAttribute('aria-label'))).toEqual([`Colour ${colorOf(SHOP)}`])
+  const other = PROJECT_COLORS.find(one => one !== colorOf(SHOP))!
+  fireEvent.click(screen.getByRole('radio', { name: `Colour ${other}` }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { color: other }))
+  await waitFor(() => expect(screen.getByRole('radio', { name: `Colour ${other}` }).getAttribute('aria-checked')).toBe('true'))
+})
+
+test('a picture picked is drawn into a 96 square, its middle kept, and saved; Remove picture takes it off', async () => {
+  const bitmap = { width: 300, height: 200, close: vi.fn() }
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
+  const drawImage = vi.fn()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,UklGRg==')
+  shown()
+  const file = new File(['x'], 'logo.png', { type: 'image/png' })
+  fireEvent.change(await screen.findByLabelText('Picture file'), { target: { files: [file] } })
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { logo: 'data:image/webp;base64,UklGRg==' }))
+  expect(drawImage).toHaveBeenCalledWith(bitmap, 50, 0, 200, 200, 0, 0, 96, 96)
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove picture' }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { logo: null }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull())
+})
+
+test("a change the server refuses says why and shows nothing changed", async () => {
+  changeIdentity.mockResolvedValue({ ok: false, error: "Only the machine's owner changes a project's name, logo and repos." })
+  shown()
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove github.com/vikejs/vike' }))
+  expect(await screen.findByText("Only the machine's owner changes a project's name, logo and repos.")).toBeTruthy()
+  expect(screen.getByText('vikejs/vike')).toBeTruthy()
+  expect(changes).toEqual([])
+})
+
+test("a teammate sees the project's name, logo and repos, and changes none of them", async () => {
+  readIdentityRights.mockResolvedValue({ mayChange: false })
+  shown()
+  expect(await screen.findByText(/Only the owner of this machine changes them\./)).toBeTruthy()
+  expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
+  expect(screen.getAllByRole('radio').every(swatch => (swatch as HTMLButtonElement).disabled)).toBe(true)
+  expect((screen.getByRole('button', { name: 'Upload picture' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Remove github.com/vikejs/vike' })).toBeNull()
+  expect(screen.queryByRole('combobox', { name: 'Add repo' })).toBeNull()
+})

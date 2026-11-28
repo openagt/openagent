@@ -1,4 +1,3 @@
-import { PermissionsPage } from './components/Accounts.js'
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
 import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onProjectFiles, onWaiting } from './rpc/reads.js'
@@ -37,7 +36,7 @@ import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain } from './lib/runs-changed.js'
-import { PERMISSIONS_PAGE, back, leaving, useRoute } from './lib/use-route.js'
+import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
 import { projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
@@ -51,12 +50,15 @@ import { useActiveAgents } from './lib/use-working.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
 import { useContextSet } from './lib/use-context-set.js'
-import { KeyRound, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import type { StartPicks } from './lib/started-from.js'
 import { useShortcut } from './lib/shortcut.js'
 import { FocusHome } from './lib/focus-home.js'
 import { SHORTCUTS_ENTRY } from './components/ShortcutList.js'
 import { JumpPalette } from './components/JumpPalette.js'
+
+/** The projects' rail beside the sidebar's column (ProjectRail), in pixels: the sidebar is the column's width and this. */
+const RAIL_WIDTH = 64
 
 /** Stable, so `files` keeps one identity while no project is selected. */
 const EMPTY_FILES: string[] = []
@@ -72,10 +74,6 @@ const EMPTY_WAITING: ProjectionRead<Waiting> = { items: [], whole: [] }
 function barPage({ id, label, icon }: ListedPage): { segment: string; label: string; icon?: UiIcon } {
   return { segment: id, label, ...(icon !== undefined ? { icon } : {}) }
 }
-/** The dashboard's own pages, by the name a phone's bar gives each, as it gives a module's page its label, and the icon the sidebar and the jump draw for it. */
-const OWN_PAGES = new Map([
-  [PERMISSIONS_PAGE, { label: 'Permissions', icon: KeyRound }],
-])
 
 /** The run this page started last: what the page says of it until the run's own record does. */
 interface StartedRun {
@@ -113,8 +111,8 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 // bookmark it, open two side by side. A refresh returns to the same project for free, which is
 // what the remembered-project state (#475) was for.
 //
-// The project select at the top of the sidebar (#1513) is in the URL too: the one project every page
-// shows, or none for all of them. It filters what the pages show; it is not a page of its own, so it
+// The project picked on the sidebar's rail of projects (#1513, ProjectRail) is in the URL too: the one
+// project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
 // rides along on every navigation as the address's first segment (`/{project}/overview`,
 // `/{project}/logs`). A project's own pages pick their project unless `?all` is there.
 export function App() {
@@ -430,6 +428,8 @@ export function App() {
   // Is an agent working (#875)? Drives the mark and the tab icon, and the Overview's agents at work.
   const activeAgents = useActiveAgents()
   const working = activeAgents.active.length > 0
+  // The projects an agent works in now, for the rail's marks.
+  const workingIn = useMemo(() => new Set(activeAgents.active.map(agent => agent.projectId)), [activeAgents.active])
   useFavicon(working)
 
   // Whether the daemon answers at all (#948). Without this, a dead daemon froze every surface
@@ -476,10 +476,9 @@ export function App() {
   // id after it a session's. Any other page word waits as its page's frame until its code is in.
   const [run, ...pastRun] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
-  const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !OWN_PAGES.has(pageSegment) && !listedPage
+  const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
   const projectShape = !projectWord ? null : run === undefined ? <ProjectHomeShape /> : pastRun.length === 0 && startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
   const renderMain = () => {
-    if (pageSegment === PERMISSIONS_PAGE) return <PermissionsPage />
     if (pageSegment) {
       if (modulePage)
         return <ModulePageView page={modulePage} projects={scopedProjects} projectId={scope} path={route.pagePath ?? []} />
@@ -621,9 +620,9 @@ export function App() {
   // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
   const sidebarHidden = useSidebarHidden()
   // An address that shows a "No such …" page: its own words are further down.
-  const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !OWN_PAGES.has(pageSegment) && !modulePage)
+  const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = notFound ? 'Not found' : projectShape ? null : pageSegment ? (OWN_PAGES.get(pageSegment)?.label ?? modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = notFound ? 'Not found' : projectShape ? null : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the
@@ -636,7 +635,7 @@ export function App() {
     route.settings !== undefined
       ? 'Settings'
       : pageSegment
-        ? (OWN_PAGES.get(pageSegment)?.label ?? modulePage?.label ?? (addressesRead ? 'No such page' : (listedPage?.label ?? null)))
+        ? (modulePage?.label ?? (addressesRead ? 'No such page' : (listedPage?.label ?? null)))
         : unknownProject
           ? 'No such project'
           : sessionGone
@@ -668,7 +667,7 @@ export function App() {
         bars, and the page then scrolled around the column that scrolls. */}
     {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={open => setSidebarHidden(!open)} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={open => setSidebarHidden(!open)} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
@@ -725,13 +724,17 @@ export function App() {
           startIntent={agentStart.intent}
           startId={agentStart.id}
           startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
-          working={working}
           onDashboard={showDashboard}
           onSettings={showSettings}
           pages={sidebarPages}
           activePage={pageSegment}
           onPage={showPage}
           waiting={waiting}
+          waitingAll={waitingRead.items}
+          working={working}
+          workingIn={workingIn}
+          everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
+          onEvery={() => selectScope(null)}
           hrefOf={hrefOf}
         />
         {/* A project's page and an agent's have panes beside them (Panes). A module's page takes
@@ -800,7 +803,7 @@ export function App() {
       <JumpPalette
         waiting={waiting}
         runs={pageRuns}
-        pages={[...shownPages.map(barPage), ...[...OWN_PAGES].map(([segment, page]) => ({ segment, ...page }))]}
+        pages={shownPages.map(barPage)}
         projects={projects}
         scope={scope}
         here={route}

@@ -104,16 +104,17 @@ describe('Settings › Appearance, its pictures and swatches', () => {
     await waitFor(() => expect(picked('Theme')).toEqual(['Dark']))
   })
 
-  test("the colours' swatches are the palette's own, the default first, and a switch of colours starts on the new one's default", async () => {
+  test("the primary colour's swatches, the colours' own first", async () => {
     prefsRead.mockResolvedValueOnce({ accent: 'green' })
     refreshPreferences()
     open('appearance')
     await waitFor(() => expect(picked('Primary colour')).toEqual(['Green']))
-    expect(within(screen.getByRole('radiogroup', { name: 'Primary colour' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))).toEqual(['Blue', 'Green', 'Aqua', 'Yellow', 'Orange', 'Red', 'Purple'])
-    fireEvent.click(screen.getByRole('radio', { name: 'Aqua' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Neutral' }))
-    expect(saves()).toEqual([{ accent: 'aqua' }, { palette: 'neutral', accent: '' }])
-    await waitFor(() => expect(picked('Primary colour')).toEqual(['The colours’ own']))
+    const names = within(screen.getByRole('radiogroup', { name: 'Primary colour' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))
+    expect(names.slice(0, 3)).toEqual(['The colours’ own', 'Amber', 'Blue'])
+    expect(names).toHaveLength(18)
+    expect(screen.queryByRole('radio', { name: 'Neutral' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))
+    expect(saves()).toEqual([{ accent: 'teal' }])
   })
 })
 
@@ -215,7 +216,7 @@ describe('the Settings list', () => {
 
   test("two groups: yours and this computer's, the computer's packages among them; then the picked project's packages", () => {
     show('', 'p1')
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Team', 'Plugins', 'Your agent data', 'Keyboard shortcuts', 'Claude web'])
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Your agent data', 'Keyboard shortcuts', 'Claude web'])
     // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
     expect(entries('Project')).toEqual(['Skills', 'Plugins', 'Project agent data', 'Tickets', 'List'])
     expect(showing(select('Project'))).toBe('gemstack')
@@ -292,6 +293,23 @@ describe('the Settings list', () => {
     expect(title()).toBe('SettingsotherProject agent data')
   })
 
+  test("a computer's package's entry about each project (projects' General) leads the Project group, drawn for the project picked; with every project, it asks for one", async () => {
+    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, pickProject: 'Each project has its own name. Pick a project.', View: Given, package: '@openagt/projects' }
+    render(
+      <ModulesContext.Provider value={mounted([PROFILE, GENERAL, ...MODULES.views['settings.section'].filter(section => section.id === 'skills')])}>
+        <Shown start="project" item="p2" scope={null} projects={PROJECTS as ProjectSummary[]} />
+      </ModulesContext.Provider>,
+    )
+    expect(entries('You and this computer')).not.toContain('General')
+    expect(entries('Project')).toEqual(['General', 'Skills', 'Plugins'])
+    expect(title()).toBe('SettingsotherGeneral')
+    expect(screen.getByText('for: other')).toBeTruthy()
+    await pick(select('Project'), 'All projects')
+    expect(screen.getByText('Each project has its own name. Pick a project.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
+    expect(await screen.findByText('for: plain')).toBeTruthy()
+  })
+
   test('with no project at all the Project group has nothing', () => {
     open()
     expect(screen.queryByRole('button', { name: 'Project agent data' })).toBeNull()
@@ -305,7 +323,7 @@ describe('the Settings list', () => {
         <SettingsDialog entry="profile" onEntry={() => {}} onClose={onClose} scope={null} projects={[]} />
       </ModulesContext.Provider>,
     )
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Team', 'Plugins', 'Plain', 'Lights', 'Keyboard shortcuts'])
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Plain', 'Lights', 'Keyboard shortcuts'])
   })
 
   test('opened with no entry, a computer shows the first and its address says so; a phone shows the list, whose address is none', () => {

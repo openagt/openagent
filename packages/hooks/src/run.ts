@@ -97,6 +97,17 @@ export interface ProfilesOptions {
 export interface RunFacts {
   'git-branches'?: GitBranchesFacts
   github?: GithubFacts
+  projects?: ProjectsFacts
+}
+
+/** projects' facts: where on this computer the repos its project adds beside its own are. */
+export interface ProjectsFacts {
+  /**
+   * The folders of the repos the run's project adds beside its own (`ProjectRecord.repos`), found
+   * on this computer or cloned to it at `RunOrder.CLONE`: git-branches copies each into the
+   * session's folder beside the repos picked for the run, as it copies those.
+   */
+  beside?: string[]
 }
 
 /** git-branches' facts: the run's branch and where its own work begins on it, and how its checkout went. */

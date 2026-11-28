@@ -1,4 +1,5 @@
 import { computerRpcClient, type ModuleHost } from '@openagt/ui/module'
+import type { ProjectIdentity } from '../src/list.js'
 import type { Waiting } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the
@@ -24,6 +25,8 @@ export const pickDirectory = (host: Pick<ModuleHost, 'callComputer'>) => untilAn
 
 /** Add the folder at `path` as a project. */
 export const addProject = (host: Pick<ModuleHost, 'callComputer'>, path: string) => server(host).addProject({ path })
+/** Start a project from a name: an empty repository in `~/projects/<name>`. */
+export const newProject = (host: Pick<ModuleHost, 'callComputer'>, name: string) => server(host).newProject({ name })
 
 /** Where what was typed would be cloned to, or why it is no address. */
 export const cloneTargetFor = (host: Pick<ModuleHost, 'callComputer'>, address: string) => server(host).cloneTargetFor({ address })
@@ -39,6 +42,12 @@ export const addFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>) => unt
 
 /** Stop looking in a folder the person added. */
 export const removeFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, folder: string) => server(host).removeFolderToSearch({ folder })
+
+/** Whether the person may change a project's name, logo and repos: the machine's owner, or anyone with Team mode off. */
+export const readIdentityRights = (host: Pick<ModuleHost, 'callComputer'>) => server(host).identityRights({})
+
+/** Change a project's name, colour, picture or repos: each part named changes, `null` takes it off. */
+export const changeIdentity = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, change: ProjectIdentity) => server(host).changeIdentity({ projectId, ...change })
 
 /** The folders the person added to look for repos in. */
 export const readRepoFolders = (host: Pick<ModuleHost, 'callComputer'>) => server(host).repoFolders({})

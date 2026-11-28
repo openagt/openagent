@@ -1,8 +1,7 @@
 import { Check, Laptop, Workflow, type LucideIcon } from 'lucide-react'
-import { rowButtonClass, RowChevron } from './ui/row-item.js'
 import { OptionLabel } from './ui/option-label.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel } from './ui/dropdown-menu.js'
+import { SetupLine } from './SessionSetup.js'
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel } from './ui/dropdown-menu.js'
 
 /**
  * Where the next run starts (#2394): this computer, or a host the project's modules bring (a CI
@@ -28,7 +27,7 @@ export const HOST_ICON: LucideIcon = Workflow
 /** What this computer is called in "Run on" and wherever a run's place is said. */
 export const THIS_MACHINE = 'This machine'
 
-/** The target in words, as the row above the box draws it: its icon, with a dot when it is not this machine, and its name. The menu adds its chevron. */
+/** The target in words, as the row above a session's box and the box's menu draw it: its icon, with a dot when it is not this machine, and its name. */
 export function RunOnWords({ icon: Icon, elsewhere, label }: { icon: LucideIcon; elsewhere: boolean; label: string }) {
   return (
     <>
@@ -41,46 +40,31 @@ export function RunOnWords({ icon: Icon, elsewhere, label }: { icon: LucideIcon;
   )
 }
 
-// One flat "Run on" list: this machine, then the project's hosts, with a single checkmark. Its
-// button is the target in words, drawn as the rows around the box draw their items, for the row
-// above it.
+// "Runs on" in the box's menu: one flat list, this machine, then the project's hosts, with a single
+// tick. Its pick is the target in words, as the row above a session's box says where it runs.
 export function RunOnMenu({ connection, busy }: { connection: ConnectionControl; busy: boolean }) {
   // A host picked is the target, where the project has it.
   const selectedHost = connection.selectedHostId ? connection.hosts.find(host => host.id === connection.selectedHostId) : undefined
   const summary = selectedHost ? selectedHost.label : THIS_MACHINE
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger type="button" disabled={busy} aria-label={`Run on: ${summary}`} className={rowButtonClass} />
-          }
-        >
-          <RunOnWords icon={selectedHost ? HOST_ICON : Laptop} elsewhere={selectedHost !== undefined} label={summary} />
-          <RowChevron />
-        </TooltipTrigger>
-        <TooltipContent>{`Run on — ${summary}`}</TooltipContent>
-      </Tooltip>
-      {/* The words are at the row's left: the menu opens inward. */}
-      <DropdownMenuContent align="start" className="min-w-[19rem] max-w-[22rem]">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Run on</DropdownMenuLabel>
-          {/* Each row leads with its mark; the pick is the tick at the row's end. */}
-          <DropdownMenuItem className="items-start" onClick={() => connection.onSelectLocal()}>
-            <Laptop className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <OptionLabel label={THIS_MACHINE} description={connection.noProject ? 'Runs here, in a folder of its own.' : 'Runs here, in this project.'} />
-            {!selectedHost && <Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+    <SetupLine icon={<Laptop aria-hidden />} label="Runs on" value={<RunOnWords icon={selectedHost ? HOST_ICON : Laptop} elsewhere={selectedHost !== undefined} label={summary} />} disabled={busy} className="min-w-[19rem] max-w-[22rem]">
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Run on</DropdownMenuLabel>
+        {/* Each row leads with its mark; the pick is the tick at the row's end. */}
+        <DropdownMenuItem className="items-start" onClick={() => connection.onSelectLocal()}>
+          <Laptop className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <OptionLabel label={THIS_MACHINE} description={connection.noProject ? 'Runs here, in a folder of its own.' : 'Runs here, in this project.'} />
+          {!selectedHost && <Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+        </DropdownMenuItem>
+        {/* The project's hosts: a click selects the host as the run target, which runs it on a machine of its own. */}
+        {connection.hosts.map(host => (
+          <DropdownMenuItem key={`host:${host.id}`} className="items-start" onClick={() => connection.onSelectHost(host.id)}>
+            <HOST_ICON className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <OptionLabel label={host.label} description="Runs this project on a machine of its own." />
+            {selectedHost?.id === host.id && <Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
           </DropdownMenuItem>
-          {/* The project's hosts: a click selects the host as the run target, which runs it on a machine of its own. */}
-          {connection.hosts.map(host => (
-            <DropdownMenuItem key={`host:${host.id}`} className="items-start" onClick={() => connection.onSelectHost(host.id)}>
-              <HOST_ICON className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              <OptionLabel label={host.label} description="Runs this project on a machine of its own." />
-              {selectedHost?.id === host.id && <Check className="ml-auto mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        ))}
+      </DropdownMenuGroup>
+    </SetupLine>
   )
 }

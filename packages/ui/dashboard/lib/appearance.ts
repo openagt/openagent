@@ -2,10 +2,10 @@ import { accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, fontFace } from '../../src
 import type { Preferences } from '../../src/index.js'
 
 /** The fields of the preferences that say how the page looks. */
-export type Look = { [K in 'palette' | 'accent' | 'font' | 'codeFont' | 'documentFont']?: Preferences[K] | undefined }
+export type Look = { [K in 'accent' | 'font' | 'codeFont' | 'documentFont']?: Preferences[K] | undefined }
 
-// How the page looks beyond light or dark (Settings › Appearance), put on the page: the palette
-// and the primary colour as attributes of <html>, which the tokens in tailwind.css answer to, and
+// How the page looks beyond light or dark (Settings › Appearance), put on the page: the primary
+// colour as an attribute of <html>, which the tokens in tailwind.css answer to, and
 // the three fonts as the variables `font-sans`, `font-mono` and `font-serif` read (lib/fonts.ts
 // ships their files).
 
@@ -17,10 +17,7 @@ const FALLBACKS = {
 
 /** Put the person's look on the page's root element. */
 export function applyAppearance(root: HTMLElement, preferences: Look): void {
-  // OpenAgent's own colours are the page with no palette named, as tailwind.css reads them.
-  if (preferences.palette && preferences.palette !== 'openagent') root.dataset.palette = preferences.palette
-  else delete root.dataset.palette
-  const accent = accentOf(preferences.palette, preferences.accent)
+  const accent = accentOf(preferences.accent)
   if (accent) root.dataset.accent = accent
   else delete root.dataset.accent
 

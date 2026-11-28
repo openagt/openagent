@@ -35,4 +35,4 @@ export function useProfiles(host: ModuleHost): { read: ProfilesRead | undefined;
 }
 
 /** The page's address word: `/profiles`. */
-export const PROFILES_PAGE = 'profiles'
+export const PROFILES_SETTINGS = 'profiles'

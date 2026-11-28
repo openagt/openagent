@@ -2,7 +2,6 @@ import { Skeleton } from './ui/skeleton.js'
 import { SentenceShape, Slot } from './ui/slot.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { ModuleSlot } from './ModulePageView.js'
-import { Page } from './Page.js'
 
 // The Permissions page: every account OpenAgent's agents work with, in one place. An agent can
 // reach what its accounts can, and nothing else is a permission. Every part of the page is a
@@ -10,11 +9,13 @@ import { Page } from './Page.js'
 // a row that adds one, and the git hosts'.
 
 /** The Permissions page. */
-export function PermissionsPage() {
+/** Settings › Permissions (his ask, 11-28: Profiles and Permissions belong in Settings). */
+export function PermissionsSettings() {
   return (
-    <Page title="Permissions" description="The accounts your agents work with: what an agent can reach is what these accounts can.">
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">The accounts your agents work with: what an agent can reach is what these accounts can.</p>
       <AccountsList />
-    </Page>
+    </div>
   )
 }
 

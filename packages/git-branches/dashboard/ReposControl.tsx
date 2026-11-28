@@ -1,7 +1,6 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Cloud, FolderGit2, Lock, Plus, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, Cloud, FolderGit2, Lock, Plus, Search, X } from 'lucide-react'
 import {
-  BoxOfRow,
   cn,
   Combobox,
   MENU_BODY_CLASS,
@@ -12,14 +11,14 @@ import {
   MenuMark,
   MiddleCut,
   ModuleHostContext,
-  rowButtonClass,
-  RowChevron,
   ScrollArea,
+  SetupRow,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useLoaded,
   useOptionsAt,
+  usePickClass,
   usePickerSearch,
   usePopupPosition,
   useProjects,
@@ -29,14 +28,11 @@ import {
 import type { RunOptions } from '@openagt/hooks'
 import { folderName, nameRepos, type SessionRepo } from '../src/repo-names.js'
 
-// The repos a session works with, under the message box (`composer.control` at `context`): each
+// The repos a session works with, a row of the box's menu (`composer.control` at `context`): each
 // copied into the session's folder, beside the run's checkout of its project or, with no project,
 // as all it works in. In the launcher and a profile's editor a menu ticks them on and off, written
 // to the run's options (`options['git-branches'].repos`), each named as its copy will be; in a
 // session, the repos its record keeps stay ticked, and one ticked beside them goes with the next message.
-
-/** The room the menu takes over the box at its full height: its search, its list (20rem) and the page's edge. */
-const ROOM_ABOVE_PX = 400
 
 /** The most rows a search lists. */
 const SEARCH_SHOWN = 200
@@ -165,7 +161,7 @@ export function reposSaid(names: readonly string[]): string {
 /** How many repos, in words: what the button's name says after it. */
 const counted = (count: number): string => `${count} repo${count === 1 ? '' : 's'}`
 
-// The menu under the box, one on both pages: the repos the session works with (Rom's "repos are
+// The row's list, one on both pages: the repos the session works with (Rom's "repos are
 // just context"), as Claude Code on the web's repo picker (his pick D, 11-26). The picked ones are
 // on top, each with a × that takes it off and its tick; a project's own repo leads them, kept with
 // the project (a lock, no ×), and so do the copies a session already has. Every other row has a +
@@ -196,11 +192,7 @@ export function ReposMenu({
   const search = usePickerSearch()
   const { open, typed } = search
   const position = usePopupPosition()
-  // Above the box on its left edge, as the gear's menu, where the page has the room over the box for its whole
-  // height; under its own button otherwise, as on a launcher whose box stands high: turned under the box, it
-  // would cover the row it was opened from.
-  const box = useContext(BoxOfRow)
-  const above = open && box?.current != null && box.current.getBoundingClientRect().top >= ROOM_ABOVE_PX
+  const pickClass = usePickClass()
   const repos = useReposHere(open)
   const projectRows = useMemo<Row[]>(
     () => projects.filter(p => p.path !== without).map(p => ({ value: `project:${p.id}`, label: folderName(p.path), detail: p.path, path: p.path, search: p.path })),
@@ -247,7 +239,7 @@ export function ReposMenu({
   const label = reposLabel(project, picked)
 
   return (
-    <>
+    <SetupRow icon={<FolderGit2 aria-hidden />} label="Repos">
       {adder && AddPanel && adding !== null && (
         <ModuleHostContext.Provider value={adder.host}>
           <AddPanel address={adding} opener={trigger} onAdded={path => onChange(pickFolders([...picked.map(repo => repo.from), path]))} onClose={() => setAdding(null)} />
@@ -282,11 +274,10 @@ export function ReposMenu({
                 className={MENU_TRIGGER_OPEN_CLASS}
                 {...search.trigger}
                 render={
-                  <button type="button" className={cn(rowButtonClass, 'max-w-[14rem]!')}>
-                    <FolderGit2 className="size-4 shrink-0" aria-hidden />
+                  <button type="button" className={cn(pickClass, 'max-w-[16rem]')}>
                     <span className="truncate">{label.first}</span>
                     {label.more > 0 && <span className="shrink-0 text-muted-foreground">+{label.more}</span>}
-                    <RowChevron />
+                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   </button>
                 }
               />
@@ -295,7 +286,7 @@ export function ReposMenu({
           <TooltipContent>{reposSaid(picked.map(repo => repo.name))}</TooltipContent>
         </Tooltip>
         <Combobox.Portal>
-          <Combobox.Positioner {...position} {...(above ? { anchor: box, side: 'top' as const } : {})} sideOffset={6} align="start" className="z-50 outline-none">
+          <Combobox.Positioner {...position} sideOffset={6} align="start" className="z-50 outline-none">
             <Combobox.Popup data-overlay="picker" aria-label="Repos" className={cn(MENU_POPUP_CLASS, 'w-[24rem] max-w-[var(--available-width)]')}>
               <div className={PICKER_SEARCH_CLASS}>
                 <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -361,7 +352,7 @@ export function ReposMenu({
           </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
-    </>
+    </SetupRow>
   )
 }
 

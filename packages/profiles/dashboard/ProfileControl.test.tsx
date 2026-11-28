@@ -31,11 +31,11 @@ afterEach(() => {
   localStorage.clear()
   callComputer.mockClear()
   say.mockClear()
-  host.openPage.mockClear()
+  host.openSettings.mockClear()
 })
 
 describe("the launcher's Profile line", () => {
-  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens the page', async () => {
+  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens Settings › Profiles', async () => {
     draw({})
     expect((await setupLine('Profile')).textContent).toBe('Profile: Default')
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Default' })
@@ -50,7 +50,7 @@ describe("the launcher's Profile line", () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Reviewer' })
     await openSetupLine('Profile')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Manage profiles…' }))
-    expect(host.openPage).toHaveBeenCalledWith('profiles')
+    expect(host.openSettings).toHaveBeenCalledWith('profiles')
   })
 
   test('no line until the profiles are read', async () => {
@@ -67,11 +67,11 @@ describe("a session's Profile line, said and not offered", () => {
   test('the profile its record names, by its name, a line that opens no list, with what its hover says', async () => {
     draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'reviewer' } } })
     const line = await setupLine('Profile')
-    expect(line.getAttribute('aria-haspopup')).toBeNull()
-    expect(line.getAttribute('aria-disabled')).toBe('true')
+    expect(line.querySelector('button')).toBeNull()
     expect(line.textContent).toBe('Profile: Reviewer. This session is on the profile Reviewer: its accounts, and the project skills it gets')
-    expect((await hoverTooltip(line)).textContent).toBe('This session is on the profile Reviewer: its accounts, and the project skills it gets')
-    expect(screen.getByText('Reviewer').className.split(' ')).toContain('truncate')
+    const said = screen.getByText('Reviewer')
+    expect((await hoverTooltip(said.closest('[tabindex]')!)).textContent).toBe('This session is on the profile Reviewer: its accounts, and the project skills it gets')
+    expect(said.className.split(' ')).toContain('truncate')
   })
 
   test('a record that names no profile is on Default; one this computer lacks, by its id', async () => {

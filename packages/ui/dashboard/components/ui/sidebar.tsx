@@ -14,7 +14,8 @@ import { pressed, useShortcut } from '../../lib/shortcut.js'
 // live in tailwind.css.
 
 const SIDEBAR_WIDTH = '18rem'
-const SIDEBAR_WIDTH_MOBILE = '18rem'
+// On a phone the projects' rail and the column: 4rem and 18rem.
+const SIDEBAR_WIDTH_MOBILE = '22rem'
 
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed'
@@ -137,7 +138,7 @@ function Sidebar({ side = 'left', className, children, ...props }: React.Compone
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex h-full w-full">{children}</div>
         </SheetContent>
       </Sheet>
     )

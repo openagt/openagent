@@ -1,14 +1,17 @@
+import { mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
-import { addRepoFolder, REPO_FOLDERS, removeRepoFolder } from './list.js'
+import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { canPickDirectory, pickDirectory as askForDirectory, type PickDirectoryResult } from './pick-directory.js'
 import { removeListed, type RemoveResult } from './remove.js'
 import { thisComputersRepos, type FoundRepo } from './repos.js'
 
 // The projects module's server part (`@openagt/hooks/rpc`), this computer's: what the picker, Add
-// project, Remove project and Settings › Repos call, at `/_rpc/@openagt/projects/<name>`. Each
+// project, Remove project, Settings › Repos and Settings › Project call, at `/_rpc/@openagt/projects/<name>`. Each
 // changes the list through the settings it is handed, and tells the other modules through the
 // app's lifecycle it is handed (`host.lifecycle`).
 
@@ -75,6 +78,24 @@ export const addFromAddress = act(async (host: RpcComputerHost, { address, waitM
   }, waitMs)
 })
 
+/** What a new project's name may be: a folder's name, letters, digits, dots, dashes and underscores, not starting with a dot. */
+const PROJECT_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/
+
+/**
+ * Start a project from a name: an empty folder `~/projects/<name>`, where a project added by its
+ * address is cloned, made a repository with its first commit, and added as {@link addProject} adds
+ * one. A folder already there is not touched: the answer says so.
+ */
+export const newProject = act(async (host: RpcComputerHost, { name }: { name: string }): Promise<AddResult> => {
+  const trimmed = typeof name === 'string' ? name.trim() : ''
+  if (!PROJECT_NAME.test(trimmed)) return { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' }
+  const path = join(homedir(), 'projects', trimmed)
+  if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` }
+  await mkdir(path, { recursive: true })
+  const added = await addFolder(host, path, false)
+  return added.ok ? { ...added, path } : added
+})
+
 /**
  * Take a project off the list: nothing in its folder is deleted unless `files` is true, and then
  * the answer says what went and what stayed. Addressed by id and not by path, so a project whose
@@ -83,6 +104,29 @@ export const addFromAddress = act(async (host: RpcComputerHost, { address, waitM
 export const removeProject = act(async (host: RpcComputerHost, { projectId, files }: { projectId: string; files?: boolean }): Promise<RemoveResult> => {
   if (typeof projectId !== 'string' || !projectId) return { ok: false, error: 'a project id is required' }
   return removeListed(host, projectId, files === true)
+})
+
+/** What Settings › Project says to a teammate, on a machine shared by a team: only the owner changes it. */
+export const OWNER_ONLY = "Only the machine's owner changes a project's name, logo and repos."
+
+/** Whether the caller may change a project's name, logo and repos: the machine's owner, or anyone with Team mode off. */
+const mayChange = (host: RpcComputerHost): boolean => host.caller === undefined || host.caller.owner
+
+/** Settings › Project: whether the person may change what it shows, or only see it. */
+export const identityRights = read(async (host: RpcComputerHost, _input: object): Promise<{ mayChange: boolean }> => ({ mayChange: mayChange(host) }))
+
+/**
+ * Settings › Project: change a project's name, its mark's colour and picture, and the repos added
+ * beside its own in every session of it (each part named changes, `null` takes it off). Only the
+ * machine's owner, on a machine shared by a team: a project is the machine's, every teammate's.
+ */
+export const changeIdentity = act(async (host: RpcComputerHost, { projectId, ...change }: { projectId: string } & ProjectIdentity): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (!mayChange(host)) return { ok: false, error: OWNER_ONLY }
+  if (typeof projectId !== 'string' || !projectId) return { ok: false, error: 'a project id is required' }
+  const record = (await host.settings.get(PROJECTS)).find(project => project.id === projectId)
+  const own = record && (await repositoryAddress(record.path).catch(() => undefined))
+  const changed = await changeProject(host.settings, projectId, change, own)
+  return changed.ok ? { ok: true } : changed
 })
 
 /** The repos on this computer that are not projects yet, and whether a folder can be added to look in. */
