@@ -15,7 +15,8 @@ adds a repo to it and takes one off.
   no project, the projects, the repos every module offers (`composer.where`), this computer's
   among them (the folders under your home folder and the ones added), and an address typed in
   the search, to clone. **Settings › Repos** holds the folders searched.
-- **Remove project…**, in a project's menu (`project.menu`): off the list, and with the box
+- **Remove project…**, in a project's menu (`project.menu`) and at the foot of its **Settings ›
+  General**: off the list, and with the box
   ticked OpenAgent's files in its folder too. Every module cleans up its own
   (`app.lifecycle`'s `projectRemoved`) and says what it removed and kept; the dialog lists it.
   Refused while a module says no (`app.lifecycle`'s `refuseRemoval`): agent-driver's, while a

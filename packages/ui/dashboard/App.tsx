@@ -213,13 +213,13 @@ export function App() {
     setAgentStart(prev => (prev.id === startedId ? { ...prev, listed: true } : prev))
   }, [agents, agentStart.id, agentStart.listed])
   // A module changed the list of projects (`projectsChanged`: the projects module's Add project
-  // and Remove project): it is read again at once. A project removed while its page shows, or
-  // while every page shows it, leaves for the Overview of every project, since it is gone.
+  // and Remove project): it is read again at once. A project removed while its page shows, while
+  // every page shows it, or while Settings shows it, leaves for the Overview of every project, since it is gone.
   const listChanged = useRef<(change: ProjectsChange) => void>(() => {})
   listChanged.current = change => {
     reloadProjects()
     if (!('removed' in change)) return reload()
-    if (change.removed === projectId || change.removed === scope) navigate({ projectId: null, agentId: null })
+    if (change.removed === projectId || change.removed === scope || (route.settings !== undefined && route.settingsItem === change.removed)) navigate({ projectId: null, agentId: null })
   }
   useEffect(() => onProjectsChanged(change => listChanged.current(change)), [])
 

@@ -30,8 +30,9 @@ vi.mock('./lib/rpc.js', () => ({
 // shell around them, so each is a line naming itself.
 vi.mock('./components/SettingsDialog.js', async () => {
   const { DaemonDown } = await import('./lib/use-daemon-health.js')
+  const { projectsChanged } = await import('./lib/shell-projects.js')
   return {
-    SettingsDialog: ({ entry, scope, onEntry, onClose }: { entry: string; scope: string | null; onEntry: (id: string) => void; onClose: () => void }) => {
+    SettingsDialog: ({ entry, openItem, scope, onEntry, onClose }: { entry: string; openItem?: string; scope: string | null; onEntry: (id: string) => void; onClose: () => void }) => {
       // A change held as an entry holds one, and the question it asks before a step leaves it.
       const [asked, setAsked] = useState<(() => void) | undefined>()
       const release = useRef<() => void>(() => {})
@@ -44,6 +45,7 @@ vi.mock('./components/SettingsDialog.js', async () => {
         createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
         createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
         createElement('button', { onClick: onClose }, 'shut the dialog'),
+        openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
         createElement('button', { onClick: () => host?.openSettings('agent') }, 'a link to Agent'),
         createElement('button', { onClick: () => (release.current = holdEntry(step => setAsked(() => step))) }, 'hold a change'),
         asked &&
@@ -1112,6 +1114,15 @@ describe('the project select (#1513)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'remove the project' }))
     await waitFor(() => expect(reads()).toBe(before + 1))
     expect(url()).toBe('/')
+  })
+
+  test('a project removed from its page in Settings closes Settings, for the Overview of every project', async () => {
+    answerTwo()
+    window.history.replaceState(null, '', '/app/logs?settings=project&item=site-def')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'remove the project shown' }))
+    await waitFor(() => expect(url()).toBe('/'))
+    expect(screen.queryByText(/the settings dialog on/)).toBeNull()
   })
 
   test('a project removed from a session\'s page leaves the page for the Overview, with the projects read again', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Cloud, FolderGit2, Plus, Search, X } from 'lucide-react'
+import { Cloud, FolderGit2, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   Button,
   cn,
@@ -27,6 +27,7 @@ import {
   type ProjectSummary,
   type UiSettingsProps,
 } from '@openagt/ui/module'
+import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
 import { typedRepository } from '@openagt/hooks/repository-address'
 import type { ProjectIdentity } from '../src/list.js'
@@ -106,6 +107,8 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const marking = useAction()
   const listing = useAction()
   const file = useRef<HTMLInputElement>(null)
+  // Remove project's question, asked over Settings (his pick, 11-28: at the foot of General, as the project's menu has it).
+  const [removing, setRemoving] = useState(false)
   const name = project.label ?? project.name
   const color = useProjectColor(project)
 
@@ -266,6 +269,20 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         </div>
         {listing.error && <p className="mt-2 text-xs text-danger">{listing.error}</p>}
       </Section>
+      {/* Last and apart, under a hairline: the one press here that takes something away. */}
+      <div className="border-t border-hairline pt-6">
+        <SettingsRow
+          label="Remove project"
+          description={`Takes ${name} off the dashboard’s list. Nothing in its folder is deleted unless you tick it in the next step.`}
+          control={
+            <Button variant="secondary" className="text-danger hover:text-danger" onClick={() => setRemoving(true)}>
+              <Trash2 className="size-4" aria-hidden />
+              Remove project…
+            </Button>
+          }
+        />
+        {removing && <RemoveProjectDialog on={{ projectId: listed.id }} onDone={() => setRemoving(false)} />}
+      </div>
     </SettingsSection>
   )
 }
