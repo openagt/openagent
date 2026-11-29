@@ -5,14 +5,14 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
-import { type Driver, sessionsHome } from '@openagt/hooks'
+import { defineModule, RunOrder, type Driver, sessionsHome } from '@openagt/hooks'
 import { personalFolder, SESSIONS_DIR } from '@openagt/store-filesystem'
 import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
 import { appendInbox } from '../inbox.js'
 import { resumeRun, runCommand } from './run.js'
 import { addedLine, PUBLISH_LINES } from './session.js'
-import { markerCard, writeMarker } from './records.js'
+import { markerCard, runnerMark, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
@@ -231,6 +231,26 @@ test('a run in a project with repos works in its checkout of the project, has a 
   } finally {
     await removeRepo(project)
     await removeRepo(other)
+  }
+})
+
+test('the repos its project adds beside the picked ones are on the run\'s record as the picked ones are, and its agent is told to take them as far', async () => {
+  await freshHome()
+  const project = await testRepo()
+  const picked = await repoWithoutOrigin()
+  const beside = await repoWithoutOrigin()
+  try {
+    const repos = await sessionRepos([picked])
+    const adds = defineModule({ name: 'adds', hooks: { 'run.step': [{ order: RunOrder.CLONE, name: 'a repo beside', run: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) }] } })
+    const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules({ also: [adds] }), repos })
+    assert.equal(run.status, 'done')
+    const all = [...repos, { name: 'repo-2', from: beside }]
+    assert.deepEqual((await findRun(project, run.id))?.caller?.['repos'], all)
+    assert.deepEqual(runnerMark((await findRun(project, run.id))!)?.repos, all, 'what a resume and the lists read')
+    const added = (await readDiary(project, run.id))?.find(line => line.kind === 'start')?.['added']
+    assert.match(String(added), /repo-2/)
+  } finally {
+    for (const repo of [project, picked, beside]) await removeRepo(repo)
   }
 })
 

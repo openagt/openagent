@@ -128,6 +128,8 @@ export interface GitBranchesFacts {
    * copied now. The agent is told where they are, at `RunOrder.CONTEXT`.
    */
   copies?: { folder: string; branch: string; made: { name: string; from: string }[] }
+  /** Every repo the session has a copy of, where its project adds some beside the ones its options name: what its record keeps. */
+  repos?: { name: string; from: string; base?: string }[]
 }
 
 /** A pull request, as a run's facts name it. */

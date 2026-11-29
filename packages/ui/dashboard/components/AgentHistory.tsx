@@ -252,7 +252,7 @@ export function AgentHistory({
 
   // In the order the person picked from the button beside "Log" (`recents-sort.ts`).
   const order = preferences.recentsSort ?? 'created'
-  const groupBy = preferences.recentsGroup ?? 'none'
+  const groupBy = preferences.recentsGroup ?? 'state'
   // A session with no project that has a copy of a project is listed under it (`projects-under.ts`): named by those projects,
   // and, cut by project, a row in each one's group. It opens on its own page all the same.
   const underOf = (agent: AgentMeta) => (agent.under ?? []).map(project => ({ id: project.id, label: label(project.id, project.name) }))
@@ -302,7 +302,7 @@ export function AgentHistory({
   // What a row shows beside its name and its age, and what the list is cut by: the person's picks
   // from the button beside "Log", all off until asked for. One project's list has no projects to cut it by.
   const show: Showing = { person: preferences.recentsPerson === true, agent: preferences.recentsAgent === true }
-  const groups = groupRuns(logged, groupBy === 'project' && !crossProject ? 'none' : groupBy, order)
+  const groups = groupRuns(logged, groupBy === 'project' && !crossProject ? 'state' : groupBy, order)
 
   const hasRecents = rows.length > 0 || showOptimistic
 

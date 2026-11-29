@@ -57,8 +57,7 @@ export interface GithubDeps {
 }
 
 /** Where a run's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
-/** Where a run's commits are made: a project's checkouts, and the session's folder too when the run has copies of repos there; or a session's folder alone. */
-export type CommitsIn = { project: string; session?: string } | { session: string }
+export type CommitsIn = { project?: string; session: string }
 
 /** The GitHub accounts behind a repository's commit emails, kept a day: `github people` in this process. */
 const githubPeople = keptPeople(async (dir, emails) => {
@@ -149,13 +148,12 @@ async function runsAccountAccess(): Promise<GitAccess | undefined> {
 /**
  * The git directories of `commitsIn`, as git's `gitdir:` matches them, by their real path: a
  * project's own (its common directory, its main checkout's) and its worktrees' (in it), the run's
- * among them, with every repository in the session's folder when the run has copies of repos
- * there; or every repository in a session's folder alone. A repository elsewhere, such as one a
+ * among them; and every repository in the session's folder, where its copies of repos are. A repository elsewhere, such as one a
  * test makes in the temporary folder, is not among them, and commits as its own config says.
  */
 export async function gitDirsOf(commitsIn: CommitsIn): Promise<string[]> {
-  const session = commitsIn.session !== undefined ? [`${realPath(sessionFolder(sessionsHome(), commitsIn.session))}/**`] : []
-  if (!('project' in commitsIn)) return session
+  const session = [`${realPath(sessionFolder(sessionsHome(), commitsIn.session))}/**`]
+  if (commitsIn.project === undefined) return session
   const common = realpathSync((await nodeGitRunner()(['rev-parse', '--path-format=absolute', '--git-common-dir'], commitsIn.project)).trim())
   return [common, `${common}/**`, ...session]
 }
@@ -192,7 +190,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
   }
   // A session's own folder is made after its account is picked: gh is asked in the person's home folder.
   const dir = ctx.project?.dir ?? homedir()
-  const commitsIn: CommitsIn = ctx.project ? { project: ctx.project.dir, ...(ctx.options['git-branches']?.repos?.length ? { session: ctx.id } : {}) } : { session: ctx.id }
+  const commitsIn: CommitsIn = { ...(ctx.project ? { project: ctx.project.dir } : {}), session: ctx.id }
   const kept = picked === undefined ? await ctx.settings.get(PICKED_GITHUB_ACCOUNT).catch(() => undefined) : undefined
   // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's.
   const caller = ctx.options.caller

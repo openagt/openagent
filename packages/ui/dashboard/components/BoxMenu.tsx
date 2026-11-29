@@ -176,8 +176,11 @@ export function BoxMenu({
           {trigger(Popover.Trigger)}
           <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher}>
             <TooltipsPastBox value={null}>
-              {leftColumn && <div className="flex w-[19rem] shrink-0 flex-col border-r border-hairline">{leftColumn}</div>}
-              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-1">{right}</div>
+              {/* Beside each other where the box has the room; on a narrow one, the sheet's way: over each other, scrolled as one. */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @[44rem]:flex-row @[44rem]:overflow-hidden">
+                {leftColumn && <div className="flex shrink-0 flex-col border-b border-hairline @[44rem]:w-[19rem] @[44rem]:border-r @[44rem]:border-b-0">{leftColumn}</div>}
+                <div className="min-w-0 pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
+              </div>
             </TooltipsPastBox>
           </DesktopMenu>
         </Popover.Root>
@@ -201,7 +204,7 @@ function DesktopMenu({ side, wide, box, over, children }: { side: 'bottom' | 'to
           data-overlay="panel"
           aria-label="Session setup"
           style={width !== undefined ? { width } : undefined}
-          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
+          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
         >
           {children}
         </Popover.Popup>

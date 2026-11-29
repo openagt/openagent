@@ -101,7 +101,7 @@ async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
   const beside = await sessionRepos(ctx.facts.projects?.beside ?? [], git, repos)
   if (repos.length + beside.length === 0) return
   const copies = await openSessionFolder(sessionsHome(), ctx.id, [...repos, ...beside], git)
-  ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], copies: { folder: copies.path, branch: agentBranchName(ctx.id), made: copies.made.map(({ name, from }) => ({ name, from })) } }
+  ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], copies: { folder: copies.path, branch: agentBranchName(ctx.id), made: copies.made.map(({ name, from }) => ({ name, from })) }, ...(beside.length > 0 ? { repos: [...repos, ...beside] } : {}) }
 }
 
 /**

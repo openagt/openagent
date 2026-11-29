@@ -186,7 +186,7 @@ test(
     const committer = (cwd: string) => git(cwd, 'var', 'GIT_COMMITTER_IDENT').replace(/ \d+ [+-]\d{4}$/, '')
     const account = join(dir, 'openagent-github', 'octo')
     const facts = { login: 'octo', id: 42, name: 'Octo "the" Cat' }
-    working = runEnv('tok', account, facts, gitEnv, await gitDirsOf({ project }))
+    working = runEnv('tok', account, facts, gitEnv, await gitDirsOf({ project, session: 'none' }))
     const octo = 'Octo "the" Cat <42+octo@users.noreply.github.com>'
     assert.deepEqual([author(project), author(join(project, '.branches', 'agent-x')), committer(join(project, '.branches', 'agent-x'))], [octo, octo, octo])
     assert.deepEqual([author(tests), committer(tests)], ['Tester <tester@example.com>', 'Tester <tester@example.com>'])

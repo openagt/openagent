@@ -35,6 +35,13 @@ describe('what the sidebar\'s list is cut by', () => {
     expect(cut(groupRuns(rows, 'none', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
 
+  test('by state, what works stands over what is done, each in the order; runs all alike are one list', () => {
+    const standing = (id: string, status: AgentMeta['status']) => ({ agent: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).agent, status } })
+    const mixed = [standing('a', 'done'), standing('b', 'running'), standing('c', 'failed'), standing('d', 'waiting'), standing('e', 'running')]
+    expect(cut(groupRuns(mixed, 'state', 'name', now))).toEqual([['Working', ['b', 'e']], ['Waiting on you', ['d']], ['Done', ['a', 'c']]])
+    expect(cut(groupRuns(rows, 'state', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
+  })
+
   test('by project, a project\'s runs stand together where its newest stands, those with none under "No project"', () => {
     expect(cut(groupRuns(rows, 'project', 'created', now))).toEqual([['shop', ['a', 'c']], ['No project', ['b']]])
   })

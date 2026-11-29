@@ -123,6 +123,8 @@ async function runAgent(ctx: RunContext): Promise<void> {
   const branches = ctx.facts['git-branches']
   // Where the run's own work begins, once its checkout says: on its mark for its whole life.
   if (branches?.baseCommit !== undefined) leg.mark = { ...leg.mark, baseCommit: branches.baseCommit }
+  // The repos its project added beside the picked ones are the session's as much: on its mark, as one given later is.
+  if (branches?.repos !== undefined) leg.mark = { ...leg.mark, repos: branches.repos }
   leg.card = leg.earlier ? await reopenedCard(leg, workspace, leg.earlier, branches?.again === true) : await freshCard(leg, workspace, branches?.branch)
   const dir = liveDir(workspace)
   if (leg.earlier) {
@@ -133,7 +135,7 @@ async function runAgent(ctx: RunContext): Promise<void> {
   await hideLiveDir(workspace).catch(() => {})
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
-  const copies = { folders: (ctx.options['git-branches']?.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project }
+  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project }
   ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
 }
 

@@ -961,10 +961,11 @@ describe('AgentHistory on a phone', () => {
       agent({ id: 'new', status: 'done', startedAt: '2026-10-20T08:00:00Z', updatedAt: '2026-10-20T08:01:00Z', title: 'New work' }),
     ]
     const names = () => screen.getAllByRole('link', { name: / · / }).map(row => row.getAttribute('aria-label')!.split(' · ')[0])
+    preferences.current = { recentsGroup: 'none' }
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={agents} selectedAgentId={null} onSelect={() => {}} />)
     expect(names()).toEqual(['New work', 'Old question'])
     cleanup()
-    preferences.current = { recentsSort: 'updated' }
+    preferences.current = { recentsGroup: 'none', recentsSort: 'updated' }
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={agents} selectedAgentId={null} onSelect={() => {}} />)
     expect(names()).toEqual(['Old question', 'New work'])
     await openMenu(screen.getByRole('button', { name: 'Sort and view' }))
@@ -974,8 +975,9 @@ describe('AgentHistory on a phone', () => {
       ['Last updated', 'true'],
       ['Name', 'false'],
       // One project's list has no projects to cut it by.
-      ['Nothing', 'true'],
+      ['State', 'false'],
       ['Day', 'false'],
+      ['Nothing', 'true'],
     ])
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Name' }))
     expect(updatePreferences).toHaveBeenCalledWith({ recentsSort: 'name' })
@@ -1008,6 +1010,11 @@ describe('AgentHistory on a phone', () => {
       { projectId: 'p1', projectName: 'shop', agent: agent({ id: 'c', status: 'done', title: 'Login', startedAt: at(1) }) },
     ]
     const lines = () => [...document.querySelector('[data-rail-part="log"] ul')!.children].map(item => (item.getAttribute('role') === 'presentation' ? `— ${item.textContent}` : item.firstElementChild!.getAttribute('aria-label')!.split(' · ')[0]))
+    // Cut by state until picked otherwise: what works over what is done.
+    const working = recentAgents.map(one => (one.agent.id === 'c' ? { ...one, agent: { ...one.agent, status: 'running' as const } } : one))
+    renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={working} selectedAgentId={null} onSelect={() => {}} />)
+    expect(lines()).toEqual(['— Working', 'Login', '— Done', 'Cart', 'Chat'])
+    cleanup()
     preferences.current = { recentsGroup: 'project' }
     renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={recentAgents} selectedAgentId={null} onSelect={() => {}} />)
     expect(lines()).toEqual(['— shop', 'Cart', 'Login', '— No project', 'Chat'])
