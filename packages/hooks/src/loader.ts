@@ -9,7 +9,7 @@ import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.j
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
-import { enabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
+import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
 
 /** A module, as a distribution lists it. */
@@ -43,9 +43,9 @@ export interface GivenSkill extends RunSkill {
 
 /**
  * A distribution's modules, loaded: the one way anything calls a module's hooks. A plugin's hooks
- * are called only where it is on: its Enabled row on (per person, per computer, or in the
- * project; one kept per project is as the distribution starts it where no project is named, such
- * as a session with no project), and, for a run, not among the plugins the run goes without. A
+ * are called only where it is on: its Enabled row on (per person, per computer, or, for one kept
+ * per project, the project's own, else every project's, which is also the one where no project is
+ * named, such as a session with no project), and, for a run, not among the plugins the run goes without. A
  * core module is always on. The store's chain is the exception: every backend is in it, since
  * the Enabled rows are read through the store.
  *
@@ -63,9 +63,12 @@ export interface Hooks {
   ofPackage(name: string): ModuleDefinition | undefined
   /** Whether a module is on: always for a core module; for a plugin, its Enabled row, in `project` for one kept per project. */
   enabled(name: string, project?: ProjectRef): Promise<boolean>
-  /** The modules on, in the distribution's order: every core module, and each plugin whose Enabled row is on, in `project` for one kept per project. Each scope's rows are read once for all of them. */
+  /** The modules on, in the distribution's order: every core module, and each plugin whose Enabled row is on, in `project` for one kept per project; with none, as every project has them. Each scope's rows are read once for all of them. */
   on(project?: ProjectRef): Promise<ModuleDefinition[]>
-  /** Switch a plugin's Enabled row, in `project` for one kept per project. */
+  /**
+   * Switch a plugin's Enabled row: for one kept per project, in `project`, else in every project
+   * that has no row of its own. A project switched to what every project has follows it again.
+   */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** A run's steps, sorted by order; at the same order, in the distribution's order, then each module's own. */
   steps(run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]>
@@ -91,7 +94,7 @@ export interface Hooks {
   routes(): Promise<AppRoute[]>
   /**
    * What needs the person, every module's items in the distribution's order, and whether every module answered.
-   * With no project, a plugin kept per project is asked where it is on in a project ({@link AppAttention}).
+   * With no project, a plugin kept per project is asked where it is on in every project, or in one ({@link AppAttention}).
    */
   attention(args: AttentionArgs): Promise<AttentionRead>
   /**
@@ -118,7 +121,11 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   const byName = new Map(modules.map(module => [module.name, module]))
   const byPackage = new Map(entries.flatMap(entry => (entry.package !== undefined ? [[entry.package, entry.module]] : [])))
   const switches = new Map<string, Setting<boolean>>()
-  for (const { module, on } of entries) if (module.plugin) switches.set(module.name, enabledSetting(module.name, module.plugin.scope, on ?? false))
+  for (const { module, on } of entries) {
+    if (!module.plugin) continue
+    const { scope } = module.plugin
+    switches.set(module.name, enabledSetting(module.name, scope === 'project' ? 'computer' : scope, on ?? false))
+  }
   const store = chainStore(modules.flatMap(module => (module.hooks['store.backend'] ? [module.hooks['store.backend']] : [])))
   const settings = settingsIn(store)
   const report = (module: string, hook: string, error: unknown): void => {
@@ -131,10 +138,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const module = byName.get(name)
     if (!module?.plugin) return module !== undefined
     try {
-      const setting = switches.get(name)!
-      // Kept per project, where no project is named (a session with no project): no project keeps a row for it, so it is as the distribution starts it.
-      if (setting.scope === 'project' && project === undefined) return setting.default
-      return await rows.get(setting, project)
+      const own = module.plugin.scope === 'project' && project !== undefined ? await rows.get(ownEnabledSetting(name), project) : undefined
+      return own ?? (await rows.get(switches.get(name)!))
     } catch (error) {
       report(name, 'enabled', error)
       return false
@@ -296,9 +301,13 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       const module = byName.get(name)
       const setting = switches.get(name)
       if (!module || !setting) throw new Error(module ? `${name} is a core module, always on` : `No module is named ${name}`)
-      await settings.set(setting, on, project)
+      if (module.plugin?.scope === 'project' && project !== undefined) {
+        await settings.set(ownEnabledSetting(name), on === (await settings.get(setting)) ? undefined : on, project)
+        return
+      }
+      await settings.set(setting, on)
       // Once the app started, one kept per person or per computer starts or stops with its switch.
-      if (!app || app.signal.aborted || setting.scope === 'project') return
+      if (!app || app.signal.aborted || module.plugin?.scope === 'project') return
       if (on && !live.has(module)) await startOne(module, app)
       if (!on) await stopOne(module)
     },
@@ -388,8 +397,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       },
     },
     async attention(args) {
-      // Asked about this computer, with no project: a plugin kept per project is asked as the
-      // distribution starts it, and also where it is on in one of the registry's projects.
+      // Asked about this computer, with no project: a plugin kept per project is asked where every
+      // project has it, and also where it is on in one of the registry's projects.
       const inSome = async (module: ModuleDefinition): Promise<boolean> =>
         !args.options?.plugins?.without?.includes(module.name) && (await appContext(module).projects()).length > 0
       const asked = args.project

@@ -14,7 +14,7 @@ export interface DashboardModule {
   url: string
   /** The registered projects whose packages include it, in the registry's order; none for one of the computer's, whose commands run in no project. */
   projects: string[]
-  /** Set for one the sessions with no project have: a module of every project's, or a plugin they have as the distribution starts it. */
+  /** Set for one the sessions with no project have: a module of every project's, or a plugin every project has. */
   sessions?: true
   /** Set for one of the computer's packages: what it keeps is the person's, in their home folder, and no project's. */
   computer?: true
@@ -42,7 +42,7 @@ export async function onModules(): Promise<DashboardModule[]> {
       else byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(moduleUrl(project.id, module), module), projects: [project.id] })
     }
   }
-  // The sessions with no project have what a project has where nobody switched a plugin, from the
+  // The sessions with no project have what a project has that has no plugin switched of its own, from the
   // first project that has it, else from OpenAgent's own copy.
   const sessions = await contextProjects()
     .resolvePath(SESSIONS_ID)

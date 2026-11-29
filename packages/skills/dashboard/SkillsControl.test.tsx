@@ -9,9 +9,9 @@ import type { SkillChoices } from './calls.js'
 // The plugins on in the project: ask and readability, each with its skill, and notify, with a step alone.
 
 const PLUGINS = [
-  { name: 'ask', skills: ['ask'] },
-  { name: 'readability', skills: ['readability'] },
-  { name: 'notify', skills: [] },
+  { name: 'ask', label: 'Ask', skills: ['ask'] },
+  { name: 'readability', label: 'Readability', skills: ['readability'] },
+  { name: 'notify', label: 'Notify', skills: [] },
 ]
 const PROFILES: Record<string, SkillChoices['profile']> = { default: {}, quiet: { project: 'none' }, lean: { without: ['readability'] } }
 let choices: Omit<SkillChoices, 'profile'>
@@ -66,7 +66,7 @@ describe("the launcher's Skills line", () => {
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
     expect(say).toHaveBeenLastCalledWith({ words: '4 skills' })
     expect(screen.getByText('Plugins, this session')).toBeTruthy()
-    expect(['ask', 'readability', 'notify', 'tickets', 'plan'].map(checked)).toEqual(['true', 'true', 'true', 'true', 'true'])
+    expect(['Ask', 'Readability', 'Notify', 'tickets', 'plan'].map(checked)).toEqual(['true', 'true', 'true', 'true', 'true'])
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Project skills in Settings…' }))
     expect(host.openSettings).toHaveBeenCalledWith('skills', 'p1')
@@ -79,31 +79,31 @@ describe("the launcher's Skills line", () => {
   test("each plugin is a chip of the row too, one press on or off", async () => {
     const { onChange } = draw({ options: { plugins: { without: ['notify'] } } })
     await counting(4)
-    const chip = (name: string) => screen.getByRole('button', { name, pressed: name !== 'notify' })
-    expect(chip('ask').getAttribute('aria-pressed')).toBe('true')
-    expect(chip('notify').getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(chip('ask'))
+    const chip = (name: string) => screen.getByRole('button', { name, pressed: name !== 'Notify' })
+    expect(chip('Ask').getAttribute('aria-pressed')).toBe('true')
+    expect(chip('Notify').getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(chip('Ask'))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['notify', 'ask'] } })
-    fireEvent.click(chip('notify'))
+    fireEvent.click(chip('Notify'))
     expect(onChange).toHaveBeenLastCalledWith({})
   })
 
   test('a plugin unticked is one the run goes without, its skills with it; ticked again, it is back', async () => {
     const { onChange } = draw()
     await openCounting(4)
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'ask' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Ask' }))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['ask'] } })
     cleanup()
     const again = draw({ options: { plugins: { without: ['ask', 'notify'] } } })
     await openCounting(3)
-    expect([checked('ask'), checked('notify')]).toEqual(['false', 'false'])
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'ask' }))
+    expect([checked('Ask'), checked('Notify')]).toEqual(['false', 'false'])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Ask' }))
     expect(again.onChange).toHaveBeenLastCalledWith({ plugins: { without: ['notify'] } })
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'notify' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Notify' }))
     cleanup()
     const last = draw({ options: { plugins: { without: ['notify'] } } })
     await openCounting(4)
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'notify' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Notify' }))
     expect(last.onChange).toHaveBeenLastCalledWith({})
   })
 
@@ -130,8 +130,8 @@ describe("the launcher's Skills line", () => {
     picked = 'lean'
     const { onChange } = draw()
     await openCounting(3)
-    expect(checked('readability')).toBe('false')
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'readability' }))
+    expect(checked('Readability')).toBe('false')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: [] } })
     cleanup()
     picked = 'quiet'
@@ -187,7 +187,7 @@ describe("a session's Skills line, said and not offered", () => {
     const said = await counting(2, true)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', { profile: 'default' })
     expect(said.closest('[data-setup-line]')!.querySelector('button')).toBeNull()
-    expect((await hoverTooltip(said)).textContent).toBe('This session got the skills of every plugin on but readability, and the project skills tickets')
+    expect((await hoverTooltip(said)).textContent).toBe('This session got the skills of every plugin on but Readability, and the project skills tickets')
     cleanup()
     choices = { core: [], plugins: PLUGINS, project: [] }
     draw({ in: 'session', agentId: 'a1', projectId: null, options: {} })
@@ -203,7 +203,7 @@ describe("a session's Skills line, said and not offered", () => {
     expect(await counting(4, true)).toBeTruthy()
     cleanup()
     draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'lean' } } })
-    expect((await hoverTooltip(await counting(3, true))).textContent).toBe('This session got the skills of every plugin on but readability, and every project skill')
+    expect((await hoverTooltip(await counting(3, true))).textContent).toBe('This session got the skills of every plugin on but Readability, and every project skill')
     cleanup()
     draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'lean' }, plugins: { without: [] } } })
     expect(await counting(4, true)).toBeTruthy()
@@ -226,13 +226,13 @@ describe("a profile's own skills, in its editor", () => {
     const { onChange } = draw({ in: 'profile', projectId: null, options: { plugins: { without: ['readability'] } } })
     const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
-    expect(say).toHaveBeenLastCalledWith({ words: 'Without readability · Every project skill' })
+    expect(say).toHaveBeenLastCalledWith({ words: 'Without Readability · Every project skill' })
     await openMenu(line)
     expect(screen.getByText('Plugins, this profile')).toBeTruthy()
-    expect(['ask', 'readability', 'notify'].map(checked)).toEqual(['true', 'false', 'true'])
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'readability' }))
+    expect(['Ask', 'Readability', 'Notify'].map(checked)).toEqual(['true', 'false', 'true'])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
     expect(onChange).toHaveBeenLastCalledWith({})
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'ask' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Ask' }))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['readability', 'ask'] } })
     // A profile is for any project: its project skills are all, none, or the ones it names.
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
@@ -256,9 +256,9 @@ describe('what the picks say', () => {
   })
 
   test('in words, for a hover', () => {
-    expect(skillPicksSaid({ without: [], project: undefined })).toBe('the skills of every plugin on, and every project skill')
-    expect(skillPicksSaid({ without: [], project: 'all' })).toBe('the skills of every plugin on, and every project skill')
-    expect(skillPicksSaid({ without: ['ask', 'tickets', 'queue'], project: 'none' })).toBe('the skills of every plugin on but ask, tickets and queue, and no project skill')
-    expect(skillPicksSaid({ without: [], project: ['tickets', 'plan'] })).toBe('the skills of every plugin on, and the project skills tickets and plan')
+    expect(skillPicksSaid({ without: [], project: undefined }, [])).toBe('the skills of every plugin on, and every project skill')
+    expect(skillPicksSaid({ without: [], project: 'all' }, [])).toBe('the skills of every plugin on, and every project skill')
+    expect(skillPicksSaid({ without: ['ask', 'tickets', 'queue'], project: 'none' }, [{ name: 'ask', label: 'Ask', skills: [] }])).toBe('the skills of every plugin on but Ask, tickets and queue, and no project skill')
+    expect(skillPicksSaid({ without: [], project: ['tickets', 'plan'] }, [])).toBe('the skills of every plugin on, and the project skills tickets and plan')
   })
 })

@@ -14,7 +14,7 @@ const PR = { number: 12, url: 'https://x/pull/12' }
 
 test('a plugin kept per computer, off until a person switches it on: its steps are a run\'s only once it is', async () => {
   const module = notificationsCommand()
-  assert.deepEqual(module.plugin, { scope: 'computer' })
+  assert.equal(module.plugin?.scope, 'computer')
   // Its Enabled row is read where the store keeps this computer's settings.
   const store: DistributionEntry = { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }
   assert.deepEqual(await createHooks([store, { module }]).steps({ options: {} }), [])

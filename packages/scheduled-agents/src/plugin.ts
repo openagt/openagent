@@ -8,7 +8,7 @@ import { schedulersLifecycle } from './lifecycle.js'
  */
 export default defineModule({
   name: 'scheduled-agents',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Automations', about: 'Starts agents on a schedule. Adds the Automations page.' },
   hooks: {
     'run.skills': () => [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }],
     'app.lifecycle': schedulersLifecycle(),

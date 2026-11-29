@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { defineSetting, enabledSetting, SETTINGS_FILE, settingsIn } from './settings.js'
+import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settingsIn } from './settings.js'
 import type { ProjectRef } from './project.js'
 import { chainStore, COMPUTER, PERSON, projectScope, scopeKey } from './store.js'
 import { memoryStore } from './testing.js'
@@ -77,13 +77,24 @@ test("a setting's key is its module's name, a dot, then its own name", () => {
 
 test("a plugin's Enabled row is off unless the distribution starts the plugin on, and only true or false is read", async () => {
   const { settings } = fresh()
-  const off = enabledSetting('tickets', 'project', false)
+  const off = enabledSetting('tickets', 'computer', false)
   const on = enabledSetting('ask', 'computer', true)
   assert.equal(off.key, 'tickets.enabled')
-  assert.equal(await settings.get(off, P1), false)
+  assert.equal(await settings.get(off), false)
   assert.equal(await settings.get(on), true)
   assert.equal(off.parse('yes'), undefined)
   assert.equal(off.parse(false), false)
+})
+
+test("a plugin's own row in a project is none until it is saved, and none again once none is", async () => {
+  const { settings } = fresh()
+  const own = ownEnabledSetting('tickets')
+  assert.equal(await settings.get(own, P1), undefined)
+  await settings.set(own, false, P1)
+  assert.equal(await settings.get(own, P1), false)
+  assert.equal(await settings.get(own, P2), undefined)
+  await settings.set(own, undefined, P1)
+  assert.equal(await settings.get(own, P1), undefined)
 })
 
 test('on a machine shared by a team, a pick kept per person is each teammate’s own; the owner’s is the machine’s', async () => {

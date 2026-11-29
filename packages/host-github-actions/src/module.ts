@@ -12,7 +12,7 @@ export { ACTIONS_HOST, WORKFLOW } from './turn.js'
 export function hostGithubActions(deps: ActionsHostDeps = {}): ModuleDefinition {
   return defineModule({
     name: 'host-github-actions',
-    plugin: { scope: 'project' },
+    plugin: { scope: 'project', label: 'GitHub Actions', about: 'Runs sessions on GitHub Actions.' },
     hooks: { 'run.host': [actionsHost(deps)] },
   })
 }

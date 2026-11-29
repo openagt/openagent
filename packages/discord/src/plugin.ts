@@ -6,6 +6,6 @@ import { defineModule } from '@openagt/hooks'
  */
 export default defineModule({
   name: 'discord',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Discord', about: 'Agents post to a Discord channel.' },
   hooks: { 'run.skills': () => [{ name: 'discord', dir: new URL('../', import.meta.url), command: 'discord' }] },
 })

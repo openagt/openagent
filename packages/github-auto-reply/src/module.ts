@@ -10,7 +10,7 @@ import { forgetLooks } from './replies.js'
  */
 export default defineModule({
   name: 'github-auto-reply',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.' },
   hooks: {
     'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url) }],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },

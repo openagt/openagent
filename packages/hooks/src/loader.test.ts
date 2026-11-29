@@ -80,13 +80,30 @@ test('a plugin is off until its Enabled row is on, in the scope it keeps the row
   assert.equal(await hooks.enabled('tickets', P2), false, 'each project has its own row')
   assert.equal(await hooks.enabled('queue', P1), false)
   assert.equal(await hooks.enabled('queue', P2), true)
-  assert.equal(await hooks.enabled('tickets'), false, 'a plugin kept per project, where no project is named, is as the distribution starts it: off')
+  assert.equal(await hooks.enabled('tickets'), false, 'a plugin kept per project, where no project is named, is as every project has it: as the distribution starts it, off')
   assert.equal(await hooks.enabled('queue'), true, 'or on')
   assert.equal(await hooks.enabled('notifications-command'), true)
   assert.equal(await hooks.enabled('ask'), false)
   assert.equal(await hooks.enabled('nothing'), false)
   await assert.rejects(hooks.setEnabled('github', false), /github is a core module, always on/)
   await assert.rejects(hooks.setEnabled('nothing', true), /No module is named nothing/)
+})
+
+test('a plugin kept per project is switched for every project, and a project switched there keeps its own until it follows again', async () => {
+  const hooks = hooksOf([{ module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) }])
+  const on = async (): Promise<boolean[]> => [await hooks.enabled('tickets'), await hooks.enabled('tickets', P1), await hooks.enabled('tickets', P2)]
+  await hooks.setEnabled('tickets', true)
+  assert.deepEqual(await on(), [true, true, true], 'every project, and a session with no project')
+  await hooks.setEnabled('tickets', false, P1)
+  assert.deepEqual(await on(), [true, false, true], 'off in one')
+  await hooks.setEnabled('tickets', false)
+  await hooks.setEnabled('tickets', true, P2)
+  assert.deepEqual(await on(), [false, false, true])
+  await hooks.setEnabled('tickets', true)
+  assert.deepEqual(await on(), [true, false, true], 'its own stays')
+  await hooks.setEnabled('tickets', true, P1)
+  await hooks.setEnabled('tickets', false)
+  assert.deepEqual(await on(), [false, false, true], 'switched to what every project has, it follows again; one that came to say the same is still its own')
 })
 
 test("a question of every module's rows reads each scope's settings once, and only the rows of the modules that fill the hook asked; the modules on are every one's", async () => {

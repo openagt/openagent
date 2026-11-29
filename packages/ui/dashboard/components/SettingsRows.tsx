@@ -49,6 +49,7 @@ export function SettingsRow({
   dimmed = false,
   labelFor,
   stacked = false,
+  note,
 }: {
   label: string
   description: ReactNode
@@ -57,6 +58,8 @@ export function SettingsRow({
   dimmed?: boolean
   /** The control's `id`: a click on the label works the control. */
   labelFor?: string
+  /** What is to be said of how it stands (a project that differs), under the description. */
+  note?: ReactNode
   /** A control too wide to stand beside the words (a long row of choices): under them on every screen. */
   stacked?: boolean
 }) {
@@ -73,6 +76,7 @@ export function SettingsRow({
           </label>
         )}
         <p className="mt-0.5 text-xs text-faint-foreground">{description}</p>
+        {note !== undefined && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted-foreground">{note}</p>}
       </div>
       {/* On a phone a press or a field in it is 44 high, under the thumb. */}
       <div className="shrink-0 max-md:[&_button]:h-11 max-md:[&_input]:h-11">{control}</div>
@@ -242,6 +246,7 @@ export function SettingsSelectRow({
 export function ToggleRow({
   label,
   description,
+  note,
   checked,
   onChange,
   disabled = false,
@@ -249,6 +254,8 @@ export function ToggleRow({
 }: {
   label: string
   description: string
+  /** Under the description, as a {@link SettingsRow}'s. */
+  note?: ReactNode
   checked: boolean
   onChange: (next: boolean) => void
   /** A capability the daemon or browser withholds, e.g. notifications the browser has blocked. */
@@ -261,6 +268,7 @@ export function ToggleRow({
     <SettingsRow
       label={label}
       description={description}
+      {...(note !== undefined ? { note } : {})}
       dimmed={dimmed}
       labelFor={id}
       control={

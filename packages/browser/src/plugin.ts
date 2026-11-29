@@ -6,6 +6,6 @@ import { defineModule } from '@openagt/hooks'
  */
 export default defineModule({
   name: 'browser',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Browser', about: 'Agents open and click web pages, and you watch live.' },
   hooks: { 'run.skills': () => [{ name: 'browser', dir: new URL('../', import.meta.url), command: 'browser' }] },
 })

@@ -62,8 +62,13 @@ function projectSaid(project: ProjectPick | undefined): string {
 }
 
 /** What a run's picks say, in a few words for a hover: the plugins it goes without, and which project skills it gets. */
-export function skillPicksSaid(picks: Picks): string {
-  return `the skills of every plugin on${picks.without.length > 0 ? ` but ${inWords(picks.without)}` : ''}, and ${projectSaid(picks.project)}`
+export function skillPicksSaid(picks: Picks, plugins: SkillChoices['plugins']): string {
+  return `the skills of every plugin on${picks.without.length > 0 ? ` but ${inWords(labelsOf(picks.without, plugins))}` : ''}, and ${projectSaid(picks.project)}`
+}
+
+/** The plugins named as a person reads them; one that is not among `plugins` (off there now) by its module's name. */
+function labelsOf(names: readonly string[], plugins: SkillChoices['plugins']): string[] {
+  return names.map(name => plugins.find(plugin => plugin.name === name)?.label ?? name)
 }
 
 /** How often the choices are read again, besides at once when a plugin is switched, or a profile picked for every next run. */
@@ -93,19 +98,19 @@ export function SkillsControl(props: UiComposerControlProps) {
   const under = choices && !editor ? choices.profile : {}
   const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project }
   const count = choices ? skillCount(choices, picks) : undefined
-  const words = count === undefined ? undefined : editor ? profileWords(picks) : `${count} skill${count === 1 ? '' : 's'}`
+  const words = count === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${count} skill${count === 1 ? '' : 's'}`
   const { say } = props
   useEffect(() => say(words === undefined ? undefined : { words }), [say, words])
   if (!choices || count === undefined) return null
   if (props.in === 'session')
-    return <SetupSaid icon={<Puzzle aria-hidden />} label="Skills" value={<span className="tabular-nums">{count}</span>} tip={`This session got ${skillPicksSaid({ ...picks, project: props.projectId === undefined ? 'none' : picks.project })}`} />
+    return <SetupSaid icon={<Puzzle aria-hidden />} label="Skills" value={<span className="tabular-nums">{count}</span>} tip={`This session got ${skillPicksSaid({ ...picks, project: props.projectId === undefined ? 'none' : picks.project }, choices.plugins)}`} />
   return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={count} />
 }
 
 /** What a profile's picks say on its row and in its editor. */
-function profileWords(picks: Picks): string {
+function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
   const project = projectSaid(picks.project)
-  return [...(picks.without.length > 0 ? [`Without ${inWords(picks.without)}`] : []), `${project.charAt(0).toUpperCase()}${project.slice(1)}`].join(' · ')
+  return [...(picks.without.length > 0 ? [`Without ${inWords(labelsOf(picks.without, plugins))}`] : []), `${project.charAt(0).toUpperCase()}${project.slice(1)}`].join(' · ')
 }
 
 /**
@@ -140,7 +145,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
     where === 'launcher'
       ? choices.plugins.map(plugin => (
           <SetupChip key={plugin.name} on={!picks.without.includes(plugin.name)} disabled={busy} onClick={() => togglePlugin(plugin.name)}>
-            {plugin.name}
+            {plugin.label}
           </SetupChip>
         ))
       : undefined
@@ -155,7 +160,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
         ) : (
           choices.plugins.map(plugin => (
             <DropdownMenuCheckboxItem key={plugin.name} checked={!picks.without.includes(plugin.name)} onCheckedChange={() => togglePlugin(plugin.name)}>
-              <span className="truncate">{plugin.name}</span>
+              <span className="truncate">{plugin.label}</span>
             </DropdownMenuCheckboxItem>
           ))
         )}

@@ -34,6 +34,8 @@ export const projectSkills = read(async (host: RpcHost, _input: object): Promise
 export interface PluginChoice {
   /** The plugin, by its module's name: what a session goes without. */
   name: string
+  /** Its name as a person reads it. */
+  label: string
   /** The skills it gives the project's runs, by name; none for one that gives them steps alone. */
   skills: string[]
 }
@@ -53,7 +55,7 @@ export interface SkillChoices {
 /**
  * What a session in the project picks from in the Skills line: the plugins on there that give its
  * runs something, the core modules' skills, and the project's own skills; with no project (a
- * session with none), the plugins as the distribution starts them; with `every` (a profile's
+ * session with none), the plugins every project has; with `every` (a profile's
  * editor, for any project), every plugin that gives runs something, off or on. And what the
  * profile in force has of them: `profile`, the one a session's record names, else the one picked
  * for every next run on this computer, else Default.
@@ -66,7 +68,7 @@ export const skillChoices = read(async (host: RpcHost, input: { profile?: string
   const projectPick = options.skills?.project
   return {
     core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
-    plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, skills: module.skills })),
+    plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
     project: own,
     profile: { ...(without !== undefined ? { without } : {}), ...(projectPick !== undefined ? { project: projectPick } : {}) },
   }

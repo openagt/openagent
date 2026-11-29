@@ -16,7 +16,7 @@ export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleD
   const atStart = new WeakMap<RunContext, string | undefined>()
   return defineModule({
     name: 'notifications-command',
-    plugin: { scope: 'computer' },
+    plugin: { scope: 'computer', label: 'Notification command', about: 'Runs a command of yours when something waits on you.' },
     hooks: {
       'run.step': [
         { order: RunOrder.CLONE, name: 'note the pull request the run starts with', run: ctx => void atStart.set(ctx, ctx.facts.github?.pr?.url) },

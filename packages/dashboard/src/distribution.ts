@@ -57,7 +57,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // host-claude-web, a plugin that starts off: "Run on" offers Claude Code on the web beside this
   // computer, in a project on GitHub, through the browser extension it brings.
   { package: '@openagt/host-claude-web', for: 'computer' },
-  // The plugins kept per project: ask starts on, the others are a project's once a person switches them on.
+  // The plugins kept per project: ask starts on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
   { package: '@openagt/logs' },
   { package: '@openagt/tickets' },

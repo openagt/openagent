@@ -35,11 +35,11 @@ test("the distribution's modules load from its own install, the store's and the 
   ])
   // #2394: ask and the browser's notifications start on, every other plugin off.
   assert.deepEqual(modules!.filter(entry => entry.module.plugin && entry.on).map(entry => entry.module.name), ['notifications-browser', 'ask'])
-  assert.deepEqual(modules!.find(entry => entry.module.name === 'notifications-command')?.module.plugin, { scope: 'computer' }, 'notifications-command is kept per computer')
-  assert.deepEqual(modules!.find(entry => entry.module.name === 'notifications-browser')?.module.plugin, { scope: 'person' }, 'notifications-browser is kept per person')
-  assert.deepEqual(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin, { scope: 'person' }, 'so is ui-renderer-mermaid')
-  assert.deepEqual(modules!.find(entry => entry.module.name === 'host-claude-web')?.module.plugin, { scope: 'computer' }, 'host-claude-web is kept per computer: its browser and its token are this computer\'s')
-  assert.deepEqual(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin, { scope: 'project' }, 'host-github-actions is kept per project')
+  assert.equal(modules!.find(entry => entry.module.name === 'notifications-command')?.module.plugin?.scope, 'computer', 'notifications-command is kept per computer')
+  assert.equal(modules!.find(entry => entry.module.name === 'notifications-browser')?.module.plugin?.scope, 'person', 'notifications-browser is kept per person')
+  assert.equal(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
+  assert.equal(modules!.find(entry => entry.module.name === 'host-claude-web')?.module.plugin?.scope, 'computer', 'host-claude-web is kept per computer: its browser and its token are this computer\'s')
+  assert.equal(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin?.scope, 'project', 'host-github-actions is kept per project')
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
 })
 
