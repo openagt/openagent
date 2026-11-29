@@ -2,7 +2,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { GitAccess, GitAccounts } from './account.js'
+import type { AccountSignIn, GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
@@ -85,6 +85,8 @@ export interface Hooks {
   gitAccess(remote: string): Promise<GitAccess | undefined>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
+  /** Signing a person in with a login that is their account here too: the first module's that has one. */
+  accountSignIn(): Promise<AccountSignIn | undefined>
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
   routes(): Promise<AppRoute[]>
   /**
@@ -328,6 +330,13 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')
     },
     gitAccess,
+    async accountSignIn() {
+      for (const module of await onModules(undefined, undefined, 'account.access')) {
+        const signIn = module.hooks['account.access']?.signIn
+        if (signIn) return signIn
+      }
+      return undefined
+    },
     gitAccounts: {
       async hosts() {
         const said = await Promise.all(

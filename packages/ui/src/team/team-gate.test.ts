@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request } from 'node:http'
-import type { AppRoute } from '@openagt/hooks'
+import type { AccountSignIn, AppRoute } from '@openagt/hooks'
 import { startDashboard, type Dashboard } from '../dashboard/server.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { GitHubSignIn, Poll } from './github-sign-in.js'
@@ -17,7 +17,7 @@ const SULEIMAN: TeamPerson = { login: 'suleimansh', id: 2, name: 'Suleiman' }
 const JO: TeamPerson = { login: 'jo-dev', id: 3 }
 
 /** A dashboard with Team mode's door, a team file of its own, GitHub played by `next`, and a clock the test moves. */
-async function rig() {
+async function rig(accountSignIn?: AccountSignIn) {
   const dir = await mkdtemp(join(tmpdir(), 'team-'))
   await writeFile(join(dir, 'index.html'), '<!doctype html><title>OpenAgent</title>')
   const file = join(dir, 'team.json')
@@ -36,7 +36,7 @@ async function rig() {
     { path: '/_bridge', callers: 'own', handle: (_req, res) => void res.writeHead(200).end('bridge') },
   ]
   const dashboard: Dashboard = await startDashboard(
-    testDashboardOptions({ clientBundleDir: dir, team: teamGate(teamStore(file), github, () => clock), routes: async () => routes }),
+    testDashboardOptions({ clientBundleDir: dir, team: teamGate(teamStore(file), github, () => clock, async () => accountSignIn), routes: async () => routes }),
   )
   const url = dashboard.url
   const call = async (path: string, init: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) => {
@@ -214,6 +214,80 @@ test('a change from another site is refused', async () => {
         .end(),
     )
     assert.equal(status, 403)
+  } finally {
+    await r.close()
+  }
+})
+
+/** A module's sign-in that brings the repositories, played: what became of each, and whether it is here. */
+function bringing() {
+  const did: string[] = []
+  const play = { here: true, startable: true, keeps: true, next: { state: 'pending' } as Awaited<ReturnType<AccountSignIn['poll']>> }
+  const signIn: AccountSignIn = {
+    here: async () => play.here,
+    start: async () => (play.startable ? { id: 'gh-1', userCode: 'AAAA-1111', verificationUri: 'https://github.com/login/device', expiresIn: 900 } : undefined),
+    poll: async () => play.next,
+    keep: async (id, teamOwner) => {
+      if (!play.keeps) throw new Error('the disk is full')
+      did.push(`kept ${id}, the team of ${teamOwner}`)
+    },
+    drop: async id => void did.push(`dropped ${id}`),
+  }
+  return { did, play, signIn }
+}
+
+test('a sign-in that brings the repositories: kept as the account of someone on the team, dropped for anyone else, and for a code cancelled or run out', async () => {
+  const { did, play, signIn } = bringing()
+  const r = await rig(signIn)
+  try {
+    assert.deepEqual((await r.call('/_team/me')).json, { on: false, bringsRepos: true })
+    await r.signIn(DANI, true)
+    const begin = async () => (await r.call('/_team/sign-in', { body: { repos: true } })).json as SignInCode
+    const code = await begin()
+    assert.deepEqual([code.userCode, code.repos, code.interval], ['AAAA-1111', true, 2])
+    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'pending', interval: 2 })
+    r.tick(2_000)
+    play.next = { state: 'done', person: DANI }
+    const done = await r.call('/_team/sign-in/wait', { body: { id: code.id } })
+    assert.deepEqual(done.json, { state: 'done', person: DANI })
+    assert.ok(done.setCookie)
+    assert.deepEqual(did.splice(0), ['kept gh-1, the team of nitedani'])
+
+    const stranger = await begin()
+    play.next = { state: 'done', person: JO }
+    const refused = await r.call('/_team/sign-in/wait', { body: { id: stranger.id } })
+    assert.deepEqual([refused.json, refused.setCookie], [{ state: 'not-member', login: 'jo-dev', owner: 'nitedani' }, undefined])
+    assert.deepEqual(did.splice(0), ['dropped gh-1'], 'their login stays nowhere')
+
+    const cancelled = await begin()
+    assert.deepEqual((await r.call('/_team/sign-in/cancel', { body: { id: cancelled.id } })).json, { ok: true })
+    assert.deepEqual(did.splice(0), ['dropped gh-1'])
+
+    const late = await begin()
+    r.tick(901_000)
+    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: late.id } })).json, { state: 'ended', reason: 'The code ran out. Start again.' })
+    assert.deepEqual(did.splice(0), ['dropped gh-1'])
+  } finally {
+    await r.close()
+  }
+})
+
+test('a sign-in with the repositories where it cannot be started, or a login that cannot be kept, signs in all the same; one without them never asks the module', async () => {
+  const { did, play, signIn } = bringing()
+  const r = await rig(signIn)
+  try {
+    await r.signIn(DANI, true)
+    for (const none of [{ startable: false }, { here: false }]) {
+      Object.assign(play, { here: true, startable: true }, none)
+      const code = (await r.call('/_team/sign-in', { body: { repos: true } })).json as SignInCode
+      assert.deepEqual([code.userCode, code.repos], ['K7QM-2XRD', undefined])
+    }
+    Object.assign(play, { here: true, startable: true, keeps: false, next: { state: 'done', person: DANI } })
+    const code = (await r.call('/_team/sign-in', { body: { repos: true } })).json as SignInCode
+    const done = await r.call('/_team/sign-in/wait', { body: { id: code.id } })
+    assert.deepEqual(done.json, { state: 'done', person: DANI })
+    assert.deepEqual(did, ['dropped gh-1'])
+    assert.equal(((await r.call('/_team/sign-in', { body: {} })).json as SignInCode).userCode, 'K7QM-2XRD')
   } finally {
     await r.close()
   }

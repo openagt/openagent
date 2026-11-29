@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path'
  * ended. A later command, a page's next poll, reads how it goes from them.
  */
 
-/** What this package starts that goes on after it answered: the install, and a login waiting for the browser's yes. */
-export type Job = 'install' | 'login'
+/** What this package starts that goes on after it answered: the install, a login waiting for the browser's yes, and each sign-in of a person (sign-in.ts). */
+export type Job = 'install' | 'login' | `sign-in-${string}`
 
 /** Where a job keeps what it said, which process it is, and how it ended. */
 export interface JobFiles {
