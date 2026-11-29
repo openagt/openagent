@@ -26,8 +26,8 @@ export interface AccountSignIn {
   start(): Promise<{ id: string; userCode: string; verificationUri: string; expiresIn: number } | undefined>
   /** How one goes: still waiting, over with why, or the person the host says. */
   poll(id: string): Promise<{ state: 'pending' } | { state: 'ended'; reason: string } | { state: 'done'; person: SignedInPerson }>
-  /** The login becomes the account of the person it is of, theirs alone. */
-  keep(id: string): Promise<void>
+  /** The login becomes the account of the person it is of, theirs alone. An account kept before with nobody's name on it is `teamOwner`'s. */
+  keep(id: string, teamOwner: string): Promise<void>
   /** Nothing of it stays here. */
   drop(id: string): Promise<void>
 }

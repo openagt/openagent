@@ -63,7 +63,7 @@ test('kept, the login is the account of whoever GitHub says it is, theirs alone;
     r.yes(code!.id)
     assert.deepEqual(accountLogins(r.root), [], 'GitHub said yes, and nobody decided yet')
     assert.deepEqual(await r.signIn.poll(code!.id), { state: 'done', person: { login: 'brillout', id: 7, name: 'Rom', avatar: 'https://avatars.githubusercontent.com/u/7' } })
-    await r.signIn.keep(code!.id)
+    await r.signIn.keep(code!.id, 'suleimansh')
     assert.deepEqual(accountLogins(r.root), ['brillout'])
     assert.deepEqual(readTeamPicks(r.picks).owners, { brillout: 'brillout' })
     assert.deepEqual(JSON.parse(readFileSync(join(r.root, 'brillout', 'account.json'), 'utf8')), { login: 'brillout', id: 7, name: 'Rom' })
@@ -74,13 +74,32 @@ test('kept, the login is the account of whoever GitHub says it is, theirs alone;
   }
 })
 
+test("an account with nobody's name on it is the team owner's: theirs stays shared when they sign in, a teammate's is shared no more", async () => {
+  for (const [teamOwner, shared] of [
+    ['brillout', ['brillout']],
+    ['suleimansh', []],
+  ] as const) {
+    const r = rig()
+    try {
+      changeTeamPicks(team => ({ ...team, owners: {}, shared: ['brillout'] }), r.picks)
+      const code = await r.signIn.start()
+      r.yes(code!.id)
+      await r.signIn.poll(code!.id)
+      await r.signIn.keep(code!.id, teamOwner)
+      assert.deepEqual([readTeamPicks(r.picks).owners, readTeamPicks(r.picks).shared], [{ brillout: 'brillout' }, shared])
+    } finally {
+      r.clean()
+    }
+  }
+})
+
 test('an account of that name someone else had added becomes the person\'s, and is shared no more; their own stays shared as they left it', async () => {
   const r = rig()
   const again = async (): Promise<void> => {
     const code = await r.signIn.start()
     r.yes(code!.id)
     await r.signIn.poll(code!.id)
-    await r.signIn.keep(code!.id)
+    await r.signIn.keep(code!.id, 'suleimansh')
   }
   try {
     changeTeamPicks(team => ({ ...team, owners: { brillout: 'suleimansh' }, shared: ['brillout', 'other'] }), r.picks)
@@ -113,7 +132,7 @@ test('dropped, refused by GitHub, or run out, nothing of it stays, the login lea
     r.yes(left!.id)
     await new Promise(resolve => setTimeout(resolve, 120))
     assert.deepEqual(readdirSync(r.root), [])
-    await assert.rejects(r.signIn.keep(left!.id), /has not said whose login this is/)
+    await assert.rejects(r.signIn.keep(left!.id, 'suleimansh'), /has not said whose login this is/)
     assert.deepEqual(accountLogins(r.root), [])
   } finally {
     r.clean()

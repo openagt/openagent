@@ -227,9 +227,9 @@ function bringing() {
     here: async () => play.here,
     start: async () => (play.startable ? { id: 'gh-1', userCode: 'AAAA-1111', verificationUri: 'https://github.com/login/device', expiresIn: 900 } : undefined),
     poll: async () => play.next,
-    keep: async id => {
+    keep: async (id, teamOwner) => {
       if (!play.keeps) throw new Error('the disk is full')
-      did.push(`kept ${id}`)
+      did.push(`kept ${id}, the team of ${teamOwner}`)
     },
     drop: async id => void did.push(`dropped ${id}`),
   }
@@ -251,7 +251,7 @@ test('a sign-in that brings the repositories: kept as the account of someone on 
     const done = await r.call('/_team/sign-in/wait', { body: { id: code.id } })
     assert.deepEqual(done.json, { state: 'done', person: DANI })
     assert.ok(done.setCookie)
-    assert.deepEqual(did.splice(0), ['kept gh-1'])
+    assert.deepEqual(did.splice(0), ['kept gh-1, the team of nitedani'])
 
     const stranger = await begin()
     play.next = { state: 'done', person: JO }

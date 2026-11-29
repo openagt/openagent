@@ -115,7 +115,7 @@ export function githubSignIn(deps: SignInDeps = {}): AccountSignIn {
       const person: SignedInPerson = { ...facts, avatar: `https://avatars.githubusercontent.com/u/${facts.id}` }
       return { state: 'done', person }
     },
-    async keep(id) {
+    async keep(id, teamOwner) {
       const facts = underWay.get(id)?.facts
       if (!facts) throw new Error('GitHub has not said whose login this is')
       const dir = accountDir(root(), facts.login)
@@ -124,8 +124,8 @@ export function githubSignIn(deps: SignInDeps = {}): AccountSignIn {
       renameSync(dirOf(id), dir)
       // Theirs from here on: one someone else had added under this name, and shared, is shared no more.
       changeTeamPicks(team => {
-        const was = team.owners[facts.login]
-        return { ...team, owners: { ...team.owners, [facts.login]: facts.login }, shared: was !== undefined && sameLogin(was, facts.login) ? team.shared : team.shared.filter(one => one !== facts.login) }
+        const was = team.owners[facts.login] ?? teamOwner
+        return { ...team, owners: { ...team.owners, [facts.login]: facts.login }, shared: sameLogin(was, facts.login) ? team.shared : team.shared.filter(one => one !== facts.login) }
       }, picks())
       clear(id)
       changed()

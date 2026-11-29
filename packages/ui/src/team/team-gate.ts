@@ -172,7 +172,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     const person = poll.person
     const key = newKey()
     let refused: { login: string; owner: string } | undefined
-    await store.change(team => {
+    const team = await store.change(team => {
       if (!team.on && p.turnOn)
         return signedIn(
           {
@@ -197,7 +197,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       return { state: 'not-member', ...refused }
     }
     // Signed in all the same when the login could not be kept: an account is added in Permissions.
-    await p.repos?.keep(p.deviceCode).catch(() => p.repos?.drop(p.deviceCode))
+    await p.repos?.keep(p.deviceCode, team.owner?.login ?? person.login).catch(() => p.repos?.drop(p.deviceCode))
     res.setHeader('set-cookie', sessionCookie(req, key, SESSION_DAYS * 24 * 60 * 60))
     return { state: 'done', person }
   }
