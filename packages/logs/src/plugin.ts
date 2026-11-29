@@ -7,6 +7,6 @@ import { defineModule } from '@openagt/hooks'
  */
 export default defineModule({
   name: 'logs',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Logs', about: 'Agents look back at earlier sessions. Adds the Logs page.' },
   hooks: { 'run.skills': () => [{ name: 'logs', dir: new URL('../', import.meta.url), command: 'logs' }] },
 })

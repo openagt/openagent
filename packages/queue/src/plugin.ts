@@ -10,7 +10,7 @@ import { queueAttention } from './attention.js'
  */
 export default defineModule({
   name: 'queue',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Queue', about: 'What agents work on next, in order. Adds the Queue page.' },
   hooks: {
     'app.attention': queueAttention(),
     'run.skills': () => [

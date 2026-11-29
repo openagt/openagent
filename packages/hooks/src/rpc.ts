@@ -65,7 +65,7 @@ export interface RpcHost extends RpcComputerHost {
   pullRequestsRead(prs: readonly PullRequestRead[]): void
   /**
    * The modules on in the project, in the distribution's order, each with what it gives the
-   * project's runs; for a session with no project, the ones it has as the distribution starts them.
+   * project's runs; for a session with no project, the ones every project has.
    * With `every`, every module of the distribution, the plugins that are off too: what a profile,
    * made for any project, can leave out.
    */
@@ -76,6 +76,8 @@ export interface RpcHost extends RpcComputerHost {
 export interface ModuleOn {
   /** The module, by its name. */
   name: string
+  /** Its name as a person reads it. */
+  label: string
   /** It is a plugin: a run can go without it (`RunOptions.plugins`). */
   plugin: boolean
   /** The skills it gives the runs, by name. */

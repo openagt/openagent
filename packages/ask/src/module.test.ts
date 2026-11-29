@@ -10,7 +10,7 @@ import ask, { NEEDS_ANSWER } from './module.js'
 const QUESTION: RunQuestion = { id: '2026-11-19T10:00:00.000Z', title: 'Which database?', options: [{ id: 'opt:0', label: 'SQLite' }, { id: 'opt:1', label: 'Postgres' }] }
 
 test('a plugin kept per project; its skill goes to an agent that has no question tool of its own', async () => {
-  assert.deepEqual(ask.plugin, { scope: 'project' })
+  assert.equal(ask.plugin?.scope, 'project')
   const skills = ask.hooks['run.skills']!
   const [skill] = await skills({ agent: { id: 'codex' } })
   assert.equal(skill?.name, 'ask')

@@ -26,13 +26,13 @@ async function choices(projectId: string, input: object = {}): Promise<unknown> 
   return { core, plugins }
 }
 
-test("the modules on: with no project, the plugins that start on; in a project, the ones on there, each with its skills and whether it has a step; with `every`, every plugin, off ones too", async () => {
+test("the modules on: with no project, the plugins every project has; in a project, the ones on there, each with its skills and whether it has a step; with `every`, every plugin, off ones too", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-modules-on-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
-    assert.deepEqual(await choices(SESSIONS_ID), { core: [], plugins: [{ name: 'ask', skills: ['ask'] }] }, 'ask starts on')
+    assert.deepEqual(await choices(SESSIONS_ID), { core: [], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }] }, 'ask starts on')
     const every = (await choices(SESSIONS_ID, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
     assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')
@@ -44,7 +44,7 @@ test("the modules on: with no project, the plugins that start on; in a project, 
     execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/shop.git'], { cwd: shop })
     await (await distributionSettings()).set(PROJECTS, [{ id: projectId(shop), path: shop, addedAt: '2026-09-19T00:00:00.000Z' }])
     await (await distributionHooks()).setEnabled('tickets', true, await projectRefAt(projectId(shop), shop))
-    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', skills: ['ask'] }, { name: 'tickets', skills: ['tickets', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on'] }] })
+    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on'] }] })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

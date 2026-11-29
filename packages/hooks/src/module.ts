@@ -32,9 +32,17 @@ export type HookName = keyof NodeHooks
 
 export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route']
 
-/** What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per project. */
+/**
+ * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per
+ * project. One kept per project has a row for every project too, which a project follows until it
+ * is switched there.
+ */
 export interface PluginInfo {
   scope: SettingScope
+  /** Its name as a person reads it ("Automations"): its module's name when unsaid. */
+  label?: string
+  /** What it does, in one short sentence: what its package says of itself when unsaid. */
+  about?: string
 }
 
 /** A module's Node part: what its package's `./module` entry default-exports. */

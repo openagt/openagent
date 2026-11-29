@@ -39,11 +39,11 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
 }
 
 const MODULES: ModuleOn[] = [
-  { name: 'github', plugin: false, skills: ['github'], steps: true },
-  { name: 'git-branches', plugin: false, skills: [], steps: true },
-  { name: 'ask', plugin: true, skills: ['ask'], steps: false },
-  { name: 'notify', plugin: true, skills: [], steps: true },
-  { name: 'notifications-browser', plugin: true, skills: [], steps: false },
+  { name: 'github', label: 'Github', plugin: false, skills: ['github'], steps: true },
+  { name: 'git-branches', label: 'Git-branches', plugin: false, skills: [], steps: true },
+  { name: 'ask', label: 'Ask', plugin: true, skills: ['ask'], steps: false },
+  { name: 'notify', label: 'Notify', plugin: true, skills: [], steps: true },
+  { name: 'notifications-browser', label: 'Notifications-browser', plugin: true, skills: [], steps: false },
 ]
 
 test('both only read', () => {
@@ -60,7 +60,7 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     const asked: unknown[] = []
     const host = rpcHost({ root, modulesOn: async opts => (asked.push(opts), MODULES) })
     const choices = await skillChoices(host, {})
-    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', skills: ['ask'] }, { name: 'notify', skills: [] }], project: ['plan', 'style'], profile: {} })
+    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], profile: {} })
     // A profile's editor asks for every plugin, off ones too.
     await skillChoices(host, { every: true })
     assert.deepEqual(asked, [{ every: false }, { every: true }])

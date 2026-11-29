@@ -10,7 +10,7 @@ import { AppearanceSettings } from './AppearanceSettings.js'
 import { TEAM_ENTRY, TeamSettings } from './TeamSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
-import { COMPUTER_PLUGINS_ENTRY, ComputerPluginsSettings, PLUGINS_ENTRY, ProjectPluginsSettings } from './PluginsSettings.js'
+import { ALL_PLUGINS_ENTRY, PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
 import { TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
@@ -74,7 +74,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects }: Setting
   const phone = useIsMobile()
   const listOnly = phone && entry === ''
   const label = useProjectLabel()
-  const own = useOwnEntries()
+  const own = useOwnEntries({ projects, onEntry })
 
   const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
     const Body = section.View
@@ -98,7 +98,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects }: Setting
   /** A project's tabs: a computer's entry about each project, its plugins, and its own packages' entries. */
   const tabsOf = (project: ProjectSummary): Entry[] =>
     [
-      { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: <ProjectPluginsSettings projectId={project.id} /> },
+      { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
       ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
     ].sort(byOrder)
 
@@ -272,7 +272,7 @@ export function SettingsMain(props: SettingsProps) {
 }
 
 /** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, the keys. */
-function useOwnEntries(): Entry[] {
+function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | 'onEntry'>): Entry[] {
   return [
     {
       id: 'appearance',
@@ -297,11 +297,11 @@ function useOwnEntries(): Entry[] {
       body: <TeamSettings />,
     },
     {
-      id: COMPUTER_PLUGINS_ENTRY,
+      id: ALL_PLUGINS_ENTRY,
       order: 45,
       title: 'Plugins',
       icon: Blocks,
-      body: <ComputerPluginsSettings />,
+      body: <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_ENTRY, id)} />,
     },
     {
       id: SHORTCUTS_ENTRY,

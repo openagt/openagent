@@ -42,7 +42,7 @@ const needsAnswer: AppAttention = async ({ waiting }) => {
 
 export default defineModule({
   name: 'ask',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Ask', about: 'An agent asks you a question in the chat and waits for your answer.' },
   hooks: {
     'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }]),
     'run.step': [{ order: RunOrder.CONTEXT, name: 'ask the person', run: asks }],

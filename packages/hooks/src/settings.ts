@@ -102,8 +102,14 @@ function scopeOf(setting: Setting<unknown>, project: ProjectRef | undefined): Sc
 
 /**
  * The setting behind a plugin's Enabled row, in the scope the plugin keeps it: off until a person
- * switches it on, unless the distribution starts the plugin on.
+ * switches it on, unless the distribution starts the plugin on. One kept per project has it on the
+ * computer, for every project.
  */
-export function enabledSetting(module: string, scope: SettingScope, on: boolean): Setting<boolean> {
+export function enabledSetting(module: string, scope: Exclude<SettingScope, 'project'>, on: boolean): Setting<boolean> {
   return defineSetting({ key: `${module}.enabled`, scope, default: on, parse: value => (typeof value === 'boolean' ? value : undefined) })
+}
+
+/** A plugin's own row in one project: none, and the project follows every project's ({@link enabledSetting}). Saved as none, it is taken out of the project's settings. */
+export function ownEnabledSetting(module: string): Setting<boolean | undefined> {
+  return defineSetting({ key: `${module}.enabled`, scope: 'project', default: undefined, parse: value => (typeof value === 'boolean' ? value : undefined) })
 }

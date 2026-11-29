@@ -5,7 +5,7 @@ import { memoryStore } from '@openagt/hooks/testing'
 import notificationsBrowser from './module.js'
 
 test("a plugin kept per person, with no step of a run: on where the person's row says, starting as the distribution starts it", async () => {
-  assert.deepEqual(notificationsBrowser.plugin, { scope: 'person' })
+  assert.equal(notificationsBrowser.plugin?.scope, 'person')
   assert.deepEqual(notificationsBrowser.hooks, {})
   const store: DistributionEntry = { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }
   const off = createHooks([store, { module: notificationsBrowser }])

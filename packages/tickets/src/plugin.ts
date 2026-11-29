@@ -12,7 +12,7 @@ const COMMANDS = ['plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-t
  */
 export default defineModule({
   name: 'tickets',
-  plugin: { scope: 'project' },
+  plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, for you and your agents. Adds the Tickets page.' },
   hooks: {
     'app.attention': ticketsAttention(),
     'run.skills': () => [

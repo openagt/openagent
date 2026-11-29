@@ -8,4 +8,4 @@ export { NOTIFY_ACTIVITY, NOTIFY_WAITING } from './kinds.js'
  * (`../dashboard`), and its switches are settings (`kinds.ts`): this module only makes it a plugin,
  * on where the person's Enabled row says.
  */
-export default defineModule({ name: 'notifications-browser', plugin: { scope: 'person' }, hooks: {} })
+export default defineModule({ name: 'notifications-browser', plugin: { scope: 'person', label: 'Browser notifications', about: 'Tells you in this browser when something waits on you.' }, hooks: {} })

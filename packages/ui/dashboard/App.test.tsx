@@ -362,6 +362,16 @@ describe('module pages in the shell (#1774)', () => {
     await waitFor(() => expect(labels().filter(label => ['Logs', 'Queue', 'Agents'].includes(label ?? ''))).toEqual(['Logs', 'Queue', 'Agents']))
   })
 
+  test('a plugin on in no project, there for the sessions with no project alone, adds no page', async () => {
+    answerShell([
+      { package: '@acme/logs', url: moduleModule('__someLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id], sessions: true },
+      { package: '@acme/queue', url: moduleModule('__noneQueue', { place: 'app.page', id: 'queue', label: 'Queue', View: () => null }), projects: [], sessions: true },
+    ])
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Logs' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Queue' })).toBeNull()
+  })
+
   test("with a project picked, the rail lists the pages of its packages and of this computer's, and the computer's page opens in it", async () => {
     answerShell([
       { package: '@acme/agents', url: moduleModule('__scopedAgents', { place: 'app.page', id: 'agents', label: 'Agents', View: () => createElement('p', null, 'the agents page') }), projects: [], computer: true },

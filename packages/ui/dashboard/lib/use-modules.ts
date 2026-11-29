@@ -229,6 +229,8 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       const at = views[view.place]
       if (!at) continue
       if (view.place === 'app.page' && (!isPageSegment(view.id) || at.some(page => page.id === view.id))) continue
+      // A page is of projects: a plugin on in none of them, there for the sessions with no project alone, adds none.
+      if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
       // Only a module of this computer's draws over every page: a project's package does not put things on every page.
       if (view.place === 'app.overlay' && !of.computer) continue
       // The bar has one line, the sidebar one project select: the first module's.

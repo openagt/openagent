@@ -16,7 +16,7 @@ export { WEB_HOST } from './web-runs.js'
 export function hostClaudeWeb(deps: { host?: WebHostDeps; bridge?: BridgeDeps } = {}): ModuleDefinition {
   return defineModule({
     name: 'host-claude-web',
-    plugin: { scope: 'computer' },
+    plugin: { scope: 'computer', label: 'Claude Code on the web', about: 'Runs sessions on claude.ai.' },
     hooks: {
       'run.host': [webHost(deps.host)],
       'app.lifecycle': bridgeLifecycle(deps.bridge),

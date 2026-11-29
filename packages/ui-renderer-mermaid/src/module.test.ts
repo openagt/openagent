@@ -5,7 +5,7 @@ import { memoryStore } from '@openagt/hooks/testing'
 import mermaid from './module.js'
 
 test("a plugin kept per person, with no step of a run: off until the person's row is on", async () => {
-  assert.deepEqual(mermaid.plugin, { scope: 'person' })
+  assert.equal(mermaid.plugin?.scope, 'person')
   assert.deepEqual(mermaid.hooks, {})
   const store: DistributionEntry = { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }
   const hooks = createHooks([store, { module: mermaid }])

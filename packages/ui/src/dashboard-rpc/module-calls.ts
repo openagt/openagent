@@ -69,6 +69,7 @@ async function modulesOn(project: ProjectRef | undefined, every: boolean): Promi
   const [on, given, steps] = await Promise.all([every ? hooks.modules : hooks.on(project), hooks.skills(where, { every }), every ? [] : hooks.steps({ ...where, options: {} })])
   return on.map(module => ({
     name: module.name,
+    label: module.plugin?.label ?? module.name,
     plugin: module.plugin !== undefined,
     skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
     steps: every ? module.hooks['run.step'] !== undefined : steps.some(step => step.module === module.name),
