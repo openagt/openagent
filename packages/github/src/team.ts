@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { ownedFor, ownerOf, ownsIt, sameLogin, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
-import { changeTeamPicks, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
+import { changeTeamPicks, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
@@ -72,7 +72,8 @@ export function useForRunsAs(caller: TeamCaller, login: string, logins: readonly
 export function shareAs(caller: TeamCaller, login: string, on: boolean, path: string = picksPath()): void {
   const team = readTeamPicks(path)
   if (!ownsIt(caller, owned(team, login))) throw new Error(`@${login} is someone else’s: only they share it.`)
-  changeTeamPicks(now => ({ ...now, shared: on ? [...now.shared.filter(one => one !== login), login] : now.shared.filter(one => one !== login) }), path)
+  changeTeamPicks(now => ({ ...now, owner: caller.teamOwner, shared: on ? [...now.shared.filter(one => one !== login), login] : now.shared.filter(one => one !== login) }), path)
+  ownAlone(login, path)
 }
 
 /** Whether `caller` may take `login` off: only its owner. */
@@ -83,7 +84,7 @@ export function mayForget(caller: TeamCaller | undefined, login: string, path: s
 /** The login about to be started is for `caller`: the account it adds is theirs. */
 export function addingFor(caller: TeamCaller | undefined, path: string = picksPath()): void {
   if (!caller) return
-  changeTeamPicks(team => ({ ...team, adding: caller.login }), path)
+  changeTeamPicks(team => ({ ...team, adding: caller.login, owner: caller.teamOwner }), path)
 }
 
 /**

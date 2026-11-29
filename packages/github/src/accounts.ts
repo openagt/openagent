@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { homedir } from 'node:os'
 import { dirname, join, relative, isAbsolute } from 'node:path'
 import { errorMessage } from '@openagt/git-branches'
+import { sameLogin } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { jobFiles, jobState, lastLines, startJob, stopJob, type JobFiles } from './job.js'
 
@@ -152,6 +153,8 @@ export interface TeamPicks {
   shared: string[]
   runsFor: Record<string, string>
   adding?: string
+  /** The team owner's GitHub username, as last told: an account of theirs may be the machine's. */
+  owner?: string
 }
 
 const strings = (value: unknown): Record<string, string> =>
@@ -170,6 +173,7 @@ function readPicks(path: string): PicksFile {
               shared: Array.isArray(team.shared) ? team.shared.filter((login): login is string => typeof login === 'string') : [],
               runsFor: strings(team.runsFor),
               ...(typeof team.adding === 'string' ? { adding: team.adding } : {}),
+              ...(typeof team.owner === 'string' ? { owner: team.owner } : {}),
             },
           }
         : {}),
@@ -265,12 +269,29 @@ export async function installedAccounts(root: string, cwd: string, gh: GhRunner)
   return state.installed ? state.accounts : []
 }
 
-/** The account runs use: the one picked, while OpenAgent still has it; else the first, kept as the pick from now on. */
+/** Whether `login` may be the account of work with no person behind it: not a teammate's own, which they do not share. */
+function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
+  const owner = team?.owners[login]
+  return owner === undefined || team!.shared.includes(login) || (team!.owner !== undefined && sameLogin(owner, team!.owner))
+}
+
+/** `login` became a teammate's own: what has no person behind it works as it no more. */
+export function ownAlone(login: string, path: string = picksPath()): void {
+  const picks = readPicks(path)
+  if (picks.runs[HOST] !== login || mayBeMachines(login, picks.team)) return
+  const { [HOST]: _was, ...runs } = picks.runs
+  writePicks(path, { ...picks, runs })
+}
+
+/**
+ * The account runs use: the one picked, while OpenAgent still has it; else the first that is no
+ * teammate's own (team.ts), kept as the pick from now on.
+ */
 export function runsAccount(accounts: readonly GhAccount[], path: string = picksPath()): string | undefined {
   const picks = readPicks(path)
   const picked = picks.runs[HOST]
   if (picked !== undefined && accounts.some(a => a.login === picked)) return picked
-  const first = accounts[0]?.login
+  const first = accounts.find(a => mayBeMachines(a.login, picks.team))?.login
   if (first !== undefined) writePicks(path, { ...picks, runs: { ...picks.runs, [HOST]: first } })
   return first
 }
