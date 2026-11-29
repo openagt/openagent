@@ -130,9 +130,9 @@ export function SignInSteps({
         <p className="text-xs text-muted-foreground">{reposOn !== undefined ? `Brings your GitHub repos: your agents can read and push them. The login is kept on ${reposOn}.` : 'GitHub only tells OpenAgent who you are.'}</p>
       )}
       {reposOn !== undefined && (
-        <Button variant="ghost" size="sm" disabled={asking} onClick={() => void start(false)}>
+        <button type="button" disabled={asking} onClick={() => void start(false)} className="focus-ring rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50 max-md:py-2">
           Sign in without my repos
-        </Button>
+        </button>
       )}
     </div>
   )
