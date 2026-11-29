@@ -449,7 +449,7 @@ test('a login gh could not start is refused in one line holding every line gh sa
  * A browser login run for real, with a stand-in `gh` that writes down what it is asked and
  * where: it logs in when `login` says `ok`, writing its file into the folder it is given, as gh does.
  */
-async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; root: string; dir: string; state: ReturnType<typeof jobState> }> {
+async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; home: string; root: string; dir: string; state: ReturnType<typeof jobState> }> {
   const dir = mkdtempSync(join(tmpdir(), 'gh-login-'))
   const kept = process.env['PATH']
   const log = join(dir, 'asked')
@@ -458,6 +458,7 @@ async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; root: st
     [
       '#!/bin/sh',
       `echo "GH_CONFIG_DIR=$GH_CONFIG_DIR GH_TOKEN=\${GH_TOKEN-unset} $*" >> '${log}'`,
+      `echo "$HOME" > '${log}-home-'"$1"`,
       'case "$1 $2" in',
       `  "auth login") echo "! First copy your one-time code: ABCD-1234"; sleep 0.3; [ ${login} = ok ] && echo "github.com: {}" > "$GH_CONFIG_DIR/hosts.yml" ;;`,
       `  "api --hostname") printf 'octo\t42\tOcto Cat\n' ;;`,
@@ -479,7 +480,7 @@ async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; root: st
     const realGh: GhRunner = (args, cwd, env) =>
       new Promise((resolve, reject) => execFile('gh', args, { cwd, env: { ...process.env, ...env } }, (err, out) => (err ? reject(err) : resolve(String(out)))))
     await settleAdded(root, realGh, dir, files)
-    return { asked: readFileSync(log, 'utf8').trim().split('\n'), root, dir, state: jobState(files) }
+    return { asked: readFileSync(log, 'utf8').trim().split('\n'), home: readFileSync(`${log}-home-auth`, 'utf8').trim(), root, dir, state: jobState(files) }
   } finally {
     process.env['PATH'] = kept
     delete process.env['GH_TOKEN']
@@ -487,9 +488,12 @@ async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; root: st
 }
 
 test('a browser login goes into a folder of its own, with no token from the environment, and is named by its account once GitHub said yes', async () => {
-  const { asked, root, dir, state } = await loggedIn('ok')
+  const { asked, home, root, dir, state } = await loggedIn('ok')
   try {
     assert.equal(state?.running, false)
+    // A home with no keychain in it, gone once the login ended.
+    assert.equal(home, join(root, '.adding', '.home'))
+    assert.ok(!existsSync(join(root, 'octo', '.home')))
     assert.equal(asked[0], `GH_CONFIG_DIR=${join(root, '.adding')} GH_TOKEN=unset auth login --hostname github.com --web --insecure-storage --skip-ssh-key`)
     assert.deepEqual(accountLogins(root), ['octo'])
     assert.deepEqual(JSON.parse(readFileSync(join(root, 'octo', 'account.json'), 'utf8')), { login: 'octo', id: 42, name: 'Octo Cat' })

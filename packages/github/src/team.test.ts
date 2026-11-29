@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/hooks'
-import { changeTeamPicks, forgetAccount, readTeamPicks, useForRuns } from './accounts.js'
+import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount, useForRuns } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
 import { accountsFor, addingFor, loginsFor, mayForget, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
 
@@ -84,4 +84,27 @@ test('an account forgotten takes its team word with it; a login started for a pe
   addingFor(undefined, path)
   changeTeamPicks(({ adding: _done, ...rest }) => rest, path)
   assert.equal(readTeamPicks(path).adding, undefined)
+}))
+
+test('what has no person behind it works as no teammate’s own account: the owner’s, one from before, or a shared one', withPicks(path => {
+  const runs = (...logins: string[]) => runsAccount(logins.map(login => ({ login, ok: true })), path)
+  const unpick = (): void => writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf8')) as object), runs: {} }))
+  unpick()
+  assert.equal(runs('suleiman-bot'), undefined)
+  assert.equal(runs('suleiman-bot', 'old-bot'), 'old-bot')
+  // The team owner's own, once it is told who that is.
+  unpick()
+  addingFor(SULEIMAN, path)
+  assert.equal(runs('suleiman-bot', 'dani-bot'), 'dani-bot')
+  // A teammate's while they share it, and no longer once they stop.
+  unpick()
+  shareAs(SULEIMAN, 'suleiman-bot', true, path)
+  assert.equal(runs('suleiman-bot'), 'suleiman-bot')
+  shareAs(SULEIMAN, 'suleiman-bot', false, path)
+  assert.equal(runs('suleiman-bot'), undefined)
+  // The owner's stays the one picked when they stop sharing it.
+  assert.equal(runs('dani-bot'), 'dani-bot')
+  shareAs(DANI, 'dani-bot', true, path)
+  shareAs(DANI, 'dani-bot', false, path)
+  assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))

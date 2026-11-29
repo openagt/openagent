@@ -3,7 +3,7 @@ import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { sameLogin, type AccountSignIn, type SignedInPerson } from '@openagt/hooks'
-import { accountDir, accountsRoot, asAccount, changeTeamPicks, loginInto, picksPath, whoAmI, writeFile600, type AccountFacts, type LoggingIn } from './accounts.js'
+import { accountDir, accountsRoot, asAccount, changeTeamPicks, loginInto, ownAlone, picksPath, whoAmI, writeFile600, type AccountFacts, type LoggingIn } from './accounts.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { accountsChanged } from './host-accounts.js'
 import { forgetHosted } from './hosted.js'
@@ -125,8 +125,9 @@ export function githubSignIn(deps: SignInDeps = {}): AccountSignIn {
       // Theirs from here on: one someone else had added under this name, and shared, is shared no more.
       changeTeamPicks(team => {
         const was = team.owners[facts.login] ?? teamOwner
-        return { ...team, owners: { ...team.owners, [facts.login]: facts.login }, shared: sameLogin(was, facts.login) ? team.shared : team.shared.filter(one => one !== facts.login) }
+        return { ...team, owner: teamOwner, owners: { ...team.owners, [facts.login]: facts.login }, shared: sameLogin(was, facts.login) ? team.shared : team.shared.filter(one => one !== facts.login) }
       }, picks())
+      ownAlone(facts.login, picks())
       clear(id)
       changed()
     },

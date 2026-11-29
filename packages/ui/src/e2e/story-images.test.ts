@@ -46,8 +46,12 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // Said to the ended run, the message resumes it with its own image.
     assert.deepEqual(await rpc(sendMessage)(project.id, 'And in this one?', agentId, null, { images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'And in this one?', images: [kept.name] })
-    await waitFor(async () => ((await starts()).length === 2 ? true : undefined), 'the resumed turn to reach the run\'s diary')
-    assert.deepEqual((await starts())[1], ['And in this one?', [kept.name]])
+    // One read: the diary moves from the run's checkout to its record as the run ends.
+    const resumed = await waitFor(async () => {
+      const said = await starts()
+      return said.length === 2 ? said : undefined
+    }, 'the resumed turn to reach the run\'s diary')
+    assert.deepEqual(resumed[1], ['And in this one?', [kept.name]])
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
 

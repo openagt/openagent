@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { accountLogins, readTeamPicks, changeTeamPicks } from './accounts.js'
+import { accountLogins, readTeamPicks, changeTeamPicks, runsAccount } from './accounts.js'
 import type { GhRunner } from './gh.js'
 import type { JobFiles } from './job.js'
 import { githubSignIn } from './sign-in.js'
@@ -82,11 +82,14 @@ test("an account with nobody's name on it is the team owner's: theirs stays shar
     const r = rig()
     try {
       changeTeamPicks(team => ({ ...team, owners: {}, shared: ['brillout'] }), r.picks)
+      assert.equal(runsAccount([{ login: 'brillout', ok: true }], r.picks), 'brillout')
       const code = await r.signIn.start()
       r.yes(code!.id)
       await r.signIn.poll(code!.id)
       await r.signIn.keep(code!.id, teamOwner)
       assert.deepEqual([readTeamPicks(r.picks).owners, readTeamPicks(r.picks).shared], [{ brillout: 'brillout' }, shared])
+      // The machine's account when it is the owner's: a teammate's is no longer what work with no person behind it uses.
+      assert.equal(runsAccount([{ login: 'brillout', ok: true }], r.picks), teamOwner === 'brillout' ? 'brillout' : undefined)
     } finally {
       r.clean()
     }
