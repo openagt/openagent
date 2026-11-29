@@ -331,7 +331,11 @@ export async function loginInto(root: string, adding: string, files: JobFiles, w
   rmSync(adding, { recursive: true, force: true })
   mkdirSync(adding, { recursive: true, mode: 0o700 })
   chmodSync(root, 0o700)
-  await startJob(files, `env -u GH_TOKEN -u GITHUB_TOKEN GH_CONFIG_DIR="$1" gh auth login --hostname ${HOST} --web --insecure-storage --skip-ssh-key`, [adding])
+  // Even so told, gh's login clears its active entry in the keychain of the Mac's user, found by
+  // HOME: a home of its own for the login has none. It goes once the login ended.
+  const home = join(adding, '.home')
+  mkdirSync(home, { mode: 0o700 })
+  await startJob(files, `env -u GH_TOKEN -u GITHUB_TOKEN HOME="$2" GH_CONFIG_DIR="$1" gh auth login --hostname ${HOST} --web --insecure-storage --skip-ssh-key; ended=$?; rm -rf "$2"; exit $ended`, [adding, home])
   const until = Date.now() + waitMs
   for (;;) {
     const state = jobState(files)
