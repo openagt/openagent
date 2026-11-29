@@ -26,7 +26,7 @@ const SELDOM_MS = 30_000
 
 /**
  * The profiles as the dashboard reads them, remembered across pages and loads under one key, so
- * the page, the gear's line and the Overview's line each show the others' read at once and a menu
+ * the page and the gear's line each show the other's read at once and a menu
  * lands whole from the first frame.
  */
 export function useProfiles(host: ModuleHost): { read: ProfilesRead | undefined; state: ReadState; failing: boolean; reload: () => Promise<void> } {

@@ -133,7 +133,7 @@ export const Composer = forwardRef<ComposerHandle, {
    *  like Claude Code's composer. Typing swaps it for the arrow (a live send still queues), and
    *  without one the slot keeps its collapse-when-empty behavior for the launcher. */
   idleControl?: ReactNode
-  /** The notes hang under the box's row, over what follows it, where the page has words of its own right above the box (the Overview's line): above, a note would be drawn across them. */
+  /** The notes hang under the box's row, over what follows it, where the page has something of its own right above the box (the Overview: a card, or Customize): above, a note would be drawn across them. */
   notesUnder?: boolean | undefined
   /** What the caller says about the box: laid over the page above it with the box's own notes,
    *  never in its flow, so the text being typed does not move when one comes or goes. */

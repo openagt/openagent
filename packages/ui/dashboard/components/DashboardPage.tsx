@@ -1,8 +1,9 @@
-import type { ActiveAgent, Waiting } from '../../src/index.js'
+import type { ActiveAgent } from '../../src/index.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from './ui/button.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 import { OnboardingChecklist } from './OnboardingChecklist.js'
 import { OpenAgentUpdate } from './OpenAgentUpdate.js'
@@ -10,21 +11,25 @@ import { useNamesRuns } from '../lib/agents.js'
 import { Agents } from './Agents.js'
 import { useRunsDoing } from '../lib/use-doing.js'
 import { OverviewNotices, useModuleCards, type OverviewCard } from './ModuleCards.js'
-import { CardGrid, EditOverview, TakeOffMark, UnderCards, type Under } from './CustomizeOverview.js'
+import { OverviewCards, TakeOffMark, UnderCards, type Arranging, type Under } from './CustomizeOverview.js'
 import { ALL_PROJECTS, arrangeCards } from '../../src/client.js'
 import type { ProjectSummary } from '../../src/index.js'
 import type { ReadState } from '../lib/use-async.js'
-import { Page } from './Page.js'
+import { HeadlessPage } from './Page.js'
 import { overlayOpen, pressed } from '../lib/shortcut.js'
-import { LinePart, NEEDS_YOU_ID, WORKING_ID, counted, scrollToPart } from './LinePart.js'
 import { useIsMobile } from '../lib/use-mobile.js'
 
+/** The id of the box that starts a session, in a layout. */
+const START = 'start'
+
 // The Overview landing page (#1139): what a new install can still set up ("Discover OpenAgent") while a step is open,
-// the box that starts a session, then a focused at-a-glance
+// then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board — what needs a human (the Human Queue, `ui-card-waiting`'s card) with the notices under it, then the agents
 // working now and the account's usage, then the other cards the installed packages declare, in two columns (#1818: the
 // queue package's AI Queue, the tickets package's hot tickets, the scheduler package's
 // Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
+// The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
+// say, and Customize, its one press, stands in its corner.
 // OpenAgent's own cards are projections of the same .openagent files over the shell's own polls
 // (the agents at work, what waits on the person), so they stay live; selecting a row jumps into its project or
 // straight into a session. With one project picked in the sidebar's project select (#1513), every
@@ -38,20 +43,17 @@ import { useIsMobile } from '../lib/use-mobile.js'
 // for nobody. Both are in the history, where a component nothing renders belongs.
 export function DashboardPage({
   onSelectAgent,
-  waiting,
   waitingState,
   active,
   projects,
   scope,
   start,
 }: {
-  /** The box that starts a session (StartAgentForm), the page's first part: in the picked project, else in none. */
+  /** The box that starts a session (StartAgentForm), a card the person arranges as any other: in the picked project, else in none. */
   start: ReactNode
   /** Open one session (project + run): the Agents rows link straight to a session. */
   onSelectAgent: (projectId: string, agentId: string) => void
-  /** What waits on the person, already only the picked project's when one is picked. */
-  waiting: readonly Waiting[]
-  /** What is known of what waits on the person: until it is read, by this visit or an earlier one, its part of the line has no count, and no card is drawn after the card of it. */
+  /** What is known of what waits on the person: until it is read, by this visit or an earlier one, no card is drawn after the card of it. */
   waitingState: ReadState
   /** Every agent going right now, across the projects, and what is known of it. */
   active: { active: ActiveAgent[]; state: ReadState }
@@ -68,43 +70,16 @@ export function DashboardPage({
   const shownProjects = scope === null ? projects : projects.filter(project => project.id === scope)
   // Every card the Overview can show here, each with the widths it stands at; the person's layout
   // for this page (the picked project's, else all projects') orders them, sizes them, and hides some.
-  const { cards: moduleCards, line: moduleLine, loaded: modulesLoaded } = useModuleCards(shownProjects)
-  // What the number counts, mark by mark: "1 question, 1 to publish".
-  const counts = waitingCounts(waiting)
-  // The card of what needs the person, a module's: the agents' updates stand under it, and the cards after
+  const moduleCards = useModuleCards(shownProjects)
+  // The card of what needs the person, a module's: the notices stand under it, and the cards after
   // it wait for what it shows, and for its code while its room is held.
   const needsYouCard = moduleCards.find(card => card.needsYou)
   const needsYou = needsYouCard?.id
   const needsYouWaits = needsYouCard !== undefined && (waitingState === 'unknown' || needsYouCard.holding === true)
-  // How things stand, in one line under the title, each part a link to where it is: what needs the
-  // person, who is at work, then the modules' parts, each by its order.
-  const line: { id: string; order: number; node: ReactNode }[] = [
-    {
-      id: 'needs-you',
-      order: 1,
-      node: (
-        <LinePart
-          reading={waitingState === 'unknown'}
-          shape="2 need you"
-          note={counts.length === 0 ? 'Nothing waits on you' : counts.join(', ')}
-          {...(needsYou !== undefined ? { onClick: () => scrollToPart(NEEDS_YOU_ID) } : {})}
-        >
-          {waiting.length === 0 ? 'nothing needs you' : waiting.length === 1 ? '1 needs you' : `${waiting.length} need you`}
-        </LinePart>
-      ),
-    },
-    {
-      id: 'working-now',
-      order: 2,
-      node: (
-        <LinePart reading={active.state === 'unknown'} shape="1 working" live={working.length > 0} note={counted(working.length, 'agent at work', 'agents at work', 'No agent is at work')} {...(working.length > 0 ? { onClick: () => scrollToPart(WORKING_ID) } : {})}>
-          {working.length === 0 ? 'no agent working' : `${working.length} working`}
-        </LinePart>
-      ),
-    },
-    ...moduleLine,
-  ].sort((one, other) => one.order - other.order)
   const cards: OverviewCard[] = [
+    // The box that starts a session, first until the person moves it, the whole row at any place (Rom's #2451:
+    // the person moves it or takes it off as any card; "New agent session" starts one without it).
+    { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', node: start },
     // Under what needs the person, what is at work and the usage a half each (his pick: the usage's sentence needs the room), then a column two thirds wide down the page's left and one a third wide
     // beside it, the packages' cards taking their turns in both: each third comes after the card it
     // stands beside (the hot tickets beside what is at work, the account's usage, the one figure that
@@ -117,11 +92,7 @@ export function DashboardPage({
       order: 6,
       width: '1/2',
       minWidth: '1/2',
-      node: (
-        <div id={WORKING_ID} className="flex scroll-mt-6 flex-col *:flex-1">
-          <Agents working={working} state={active.state} namesRuns={namesRuns} doing={doing} projectsNamed={scope === null} onSelectAgent={onSelectAgent} />
-        </div>
-      ),
+      node: <Agents working={working} state={active.state} namesRuns={namesRuns} doing={doing} projectsNamed={scope === null} onSelectAgent={onSelectAgent} />,
     },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.
@@ -164,7 +135,8 @@ export function DashboardPage({
 
   // What needs the person leads the cards; the notices come right under it, wherever the layout puts it: OpenAgent's own update, then the modules'.
   const underNeedsYou: Under = {
-    card: needsYou,
+    // With that card off the page, under the box.
+    card: arranged.some(({ card, hidden }) => card.id === needsYou && !hidden) ? needsYou : START,
     node: (
       <>
         <OpenAgentUpdate />
@@ -173,45 +145,43 @@ export function DashboardPage({
     ),
   }
 
+  const arranging: Arranging = {
+    layouts,
+    layoutKey,
+    notice: (
+      <>
+        <span className="font-medium text-foreground">{scopeName !== undefined ? `Arranging the layout for ${scopeName}.` : 'Arranging the layout for all projects.'}</span>{' '}
+        {scopeName !== undefined ? 'Each project keeps its own; a project you never arranged uses the all-projects one.' : 'A project you never arranged on its own uses it too.'} Drag a card by its handle, pick its width, or take it off with <TakeOffMark />. On a phone every card is full width.
+      </>
+    ),
+    ...(own
+      ? {
+          reset: (
+            <Button variant="secondary" className="max-md:h-11" onClick={reset}>
+              {resetWords}
+            </Button>
+          ),
+        }
+      : {}),
+  }
+
   return (
-    <Page
+    <HeadlessPage
       title="Overview"
-      line={
-        // Each part stands whole after its dot, and a part that starts a line (on a phone) shows no
-        // dot: the dots stand in the room the row is pulled left by, which the edge cuts off. The
-        // edge leaves a press's focus ring its room.
-        <span className="-m-1 block overflow-hidden p-1">
-          <span className="-ml-4 flex flex-wrap">
-            {line.map(part => (
-              <span key={part.id} className="whitespace-nowrap">
-                <span aria-hidden className="inline-block w-4 text-center">
-                  ·
-                </span>
-                {part.node}
-              </span>
-            ))}
-          </span>
-        </span>
-      }
       actions={
         editing ? (
-          <>
-            {own && !phone && (
-              <Button variant="ghost" onClick={reset}>
-                {resetWords}
-              </Button>
-            )}
-            {/* Focused as it takes Customize's place, which the press took away from the keyboard. */}
-            <Button autoFocus onClick={done}>
-              Done
-            </Button>
-          </>
-        ) : (
-          // Pulled out by its own padding, so its words (on a phone its mark alone, the line beside it keeping the width) end on the cards' edge.
-          <Button ref={customize} variant="ghost" className="-mr-3 gap-1.5 text-muted-foreground max-md:size-10 max-md:px-0" onClick={() => setEditing(true)}>
-            <SlidersHorizontal className="h-3.5 w-3.5 max-md:size-4" aria-hidden />
-            <span className="max-md:sr-only">Customize</span>
+          // Alone in the corner: the press that gives up the page's own layout stands in the tray. Focused as it takes Customize's place, which the press took away from the keyboard.
+          <Button autoFocus {...(phone ? {} : { size: 'sm' as const })} onClick={done}>
+            Done
           </Button>
+        ) : (
+          <Tooltip>
+            {/* On a phone its glyph ends on the bar's inset, the press pulled out by its own padding. */}
+            <TooltipTrigger render={<Button ref={customize} variant="ghost" size="icon-bar" className="text-muted-foreground max-md:-mr-1.5" aria-label="Customize" onClick={() => setEditing(true)} />}>
+              <SlidersHorizontal className="size-4" aria-hidden />
+            </TooltipTrigger>
+            <TooltipContent>Customize</TooltipContent>
+          </Tooltip>
         )
       }
     >
@@ -219,34 +189,9 @@ export function DashboardPage({
       <div className="space-y-10">
         {/* What a new install can still set up, first while a step is open (his pick): a session cannot start before its first one. */}
         {!onboardingDismissed && <OnboardingChecklist />}
-        {/* The page's own, before every card (his and Rom's pick): arranging the cards neither moves it nor takes it off. */}
-        {start}
-        {!layoutRead ? null : editing ? (
-          <EditOverview
-            arranged={arranged}
-            under={underNeedsYou}
-            layouts={layouts}
-            layoutKey={layoutKey}
-            notice={
-              <>
-                <span className="font-medium text-foreground">{scopeName !== undefined ? `Arranging the layout for ${scopeName}.` : 'Arranging the layout for all projects.'}</span>{' '}
-                {scopeName !== undefined ? 'Each project keeps its own; a project you never arranged uses the all-projects one.' : 'A project you never arranged on its own uses it too.'} Drag a card by its handle, pick its width, or take it off with <TakeOffMark />. On a phone every card is full width.
-              </>
-            }
-            // On a phone the head has room for Done alone beside the line under the title: the reset stands here, under the tray's words.
-            {...(own && phone
-              ? {
-                  reset: (
-                    <Button variant="secondary" className="h-11" onClick={reset}>
-                      {resetWords}
-                    </Button>
-                  ),
-                }
-              : {})}
-          />
-        ) : arranged.some(({ hidden }) => !hidden) ? (
+        {!layoutRead ? null : editing || arranged.some(({ hidden }) => !hidden) ? (
           // On a first visit the parts come in from the top: none is drawn under the Human Queue until it has answered, as it grows from its waiting room by more than a line.
-          <CardGrid cards={arranged.filter(({ hidden }) => !hidden)} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} />
+          <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} />
         ) : (
           <>
             <UnderCards under={underNeedsYou} />
@@ -259,23 +204,6 @@ export function DashboardPage({
           </>
         )}
       </div>
-    </Page>
+    </HeadlessPage>
   )
-}
-
-/** The marks of what waits on the person, in the order of how much they hold a run up (a question stops one), as the line under the title counts them. */
-const COUNTED: { mark: Waiting['mark']; counted: (count: number) => string }[] = [
-  { mark: 'question', counted: count => (count === 1 ? '1 question' : `${count} questions`) },
-  { mark: 'pull-request', counted: count => (count === 1 ? '1 pull request' : `${count} pull requests`) },
-  { mark: 'branch', counted: count => `${count} to publish` },
-  { mark: 'changes', counted: count => `${count} to commit` },
-  { mark: undefined, counted: count => `${count} more` },
-]
-
-/** What the line's number counts, mark by mark: "1 question", "1 to publish"; nothing for a mark none has. */
-function waitingCounts(waiting: readonly Waiting[]): string[] {
-  return COUNTED.flatMap(({ mark, counted }) => {
-    const count = waiting.filter(item => item.mark === mark).length
-    return count > 0 ? [counted(count)] : []
-  })
 }

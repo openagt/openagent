@@ -1,13 +1,13 @@
 import { useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { PhoneBarCount } from './PhoneBar.js'
+import { PhoneBarActions, PhoneBarCount } from './PhoneBar.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
 import { RowShapes } from './ui/slot.js'
 import { Waiting } from './Waiting.js'
+import { useIsMobile } from '../lib/use-mobile.js'
 import { cn } from '../lib/utils.js'
 
-// A page of the dashboard that is no chat (the Overview, and a module's page: Logs, Queue, Tickets,
-// Automations): its name, a line saying what it shows, and the page's own buttons at the end of
+// A page of the dashboard that is no chat (a module's page: Logs, Queue, Tickets, Automations): its name, a line saying what it shows, and the page's own buttons at the end of
 // that row; under them, what the page shows. The page scrolls as a page (App), its header going up
 // with the rest. A phone's bar names the page already (PhoneBar): there the name is said to a
 // screen reader only, and the count stands beside the name in the bar.
@@ -56,7 +56,7 @@ export function Page({
   /** Beside the name, in grey: how many the page shows ("14/14"). Seen on a phone too. */
   count?: ReactNode
   description?: ReactNode
-  /** In the description's place, what the page's parts say now (the Overview's "2 need you · 1 working"): a phone shows it too, at the left of the buttons' row, wrapping as text beside them, so a part of it that changes its length never moves the buttons to another row. */
+  /** In the description's place, what a page with nothing else to show says (why there is no such page): a phone shows it too, at the left of the buttons' row, wrapping as text beside them. */
   line?: ReactNode
   /** The page's own buttons, at the end of its name's row. */
   actions?: ReactNode
@@ -102,5 +102,33 @@ export function Page({
       </header>
       {children}
     </PageColumn>
+  )
+}
+
+/**
+ * A page with no header (the Overview): its name is said to a screen reader only, and its own
+ * presses stand in its corner, in a row as high as a page's top bar, level with the sidebar's first
+ * row. What the page shows starts right under it, so it stands level with the sidebar's first press.
+ * On a phone the bar names the page and holds the presses, at its end.
+ */
+export function HeadlessPage({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {
+  const phone = useIsMobile()
+  const phoneActions = useContext(PhoneBarActions)
+  return (
+    <>
+      <h1 className="sr-only">{title}</h1>
+      {phone ? (
+        phoneActions !== null && createPortal(actions, phoneActions)
+      ) : (
+        <div className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-4">
+          <ShowSidebarButton />
+          <div className="ml-auto flex items-center gap-1">{actions}</div>
+        </div>
+      )}
+      {/* The column every page stands in, with less over it: what comes first, a box or a title, is level with the sidebar's first press, or, where the column reaches the corner, 12 under the row, so the handle a part is arranged by, over the first one, is clear of it. 24 on a phone, for that too. */}
+      <div className="@container">
+        <div className="mx-auto w-full max-w-240 lg:px-8 lg:pb-8 md:max-lg:px-6 md:max-lg:pb-6 md:@max-[66rem]:pt-3 md:@min-[66rem]:pt-1.25 max-md:px-4 max-md:pt-6 max-md:pb-4">{children}</div>
+      </div>
+    </>
   )
 }

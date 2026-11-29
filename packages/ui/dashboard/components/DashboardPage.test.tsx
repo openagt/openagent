@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
-import type { ActiveAgent, Waiting } from '../../src/index.js'
+import type { ActiveAgent } from '../../src/index.js'
 
 // The Overview's own layout: its cards on a grid, ordered, sized and hidden by the person's layout
 // for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, the
@@ -8,7 +8,7 @@ import type { ActiveAgent, Waiting } from '../../src/index.js'
 vi.mock('./OpenAgentUpdate.js', () => ({ OpenAgentUpdate: () => null }))
 vi.mock('../rpc/agents.js', () => ({ onNamesRuns: async () => true }))
 vi.mock('./OnboardingChecklist.js', () => ({ OnboardingChecklist: () => <div>onboarding</div> }))
-const modules = vi.hoisted(() => ({ loaded: true, gone: false, line: [] as { id: string; order: number; node: unknown }[] }))
+const modules = vi.hoisted(() => ({ gone: false }))
 vi.mock('./ModuleCards.js', async () => {
   const { Section } = await import('./ui/section.js')
   const { PartDescription } = await import('./PartDescription.js')
@@ -19,20 +19,18 @@ vi.mock('./ModuleCards.js', async () => {
       <div>a package's card</div>
     </Section>
   )
-  // The card of what needs the person, a package's as ui-card-waiting's is, in the part the line's count scrolls to.
+  // The card of what needs the person, a package's as ui-card-waiting's is.
   const queue = (
-    <div id="needs-you">
-      <Section title="Human Queue">
-        <div>what waits on you</div>
-      </Section>
-    </div>
+    <Section title="Human Queue">
+      <div>what waits on you</div>
+    </Section>
   )
   const waiting = { id: 'human-queue', label: 'Human Queue', order: 5, width: '2/3', minWidth: '1/2', needsYou: true, node: queue }
   // The coding agents' package's usage card, a half wide, after the agents at work.
   const usage = { id: '@x/usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', node: <div>usage</div> }
   // A package's card a third wide, beside the Overview's own.
   const notes = { id: '@x/notes/recent', label: 'Notes', order: 41, width: '1/3', minWidth: '1/4', node: <div>notes</div> }
-  return { OverviewNotices: () => null, useModuleCards: () => ({ cards: [waiting, usage, notes, ...(modules.gone ? [] : [{ id: '@x/tickets/hot', label: 'Hot tickets', order: 50, width: '1/2', minWidth: '1/3', node }])], line: modules.line, loaded: modules.loaded }) }
+  return { OverviewNotices: () => null, useModuleCards: () => [waiting, usage, notes, ...(modules.gone ? [] : [{ id: '@x/tickets/hot', label: 'Hot tickets', order: 50, width: '1/2', minWidth: '1/3', node }])] }
 })
 // The screen's size, as the page reads it: a desktop's unless a test says a phone's.
 const screenSize = vi.hoisted(() => ({ phone: false }))
@@ -41,6 +39,7 @@ const prefs = vi.hoisted(() => ({ value: { onboardingDismissed: true } as Record
 vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs.value, usePreferencesLoaded: () => prefs.loaded, updatePreferences: prefs.updatePreferences }))
 
 const { DashboardPage } = await import('./DashboardPage.js')
+const { PhoneBarActions } = await import('./PhoneBar.js')
 const { FADE_AFTER_MS } = await import('./FadeWhileStale.js')
 
 const active = (agentId: string, projectId = 'p1'): ActiveAgent => ({ projectId, projectName: projectId, agentId, status: 'running', startedAt: '2026-07-25T09:00:00.000Z', updatedAt: '2026-07-25T10:00:00.000Z', intent: `working on ${agentId}` })
@@ -49,11 +48,14 @@ const projects = [{ id: 'p1', name: 'alpha' }, { id: 'p2', name: 'beta' }] as ne
 let working: ActiveAgent[] = []
 /** The modules' pages as the sidebar lists them: none known until a test says. */
 const overview = (scope: string | null = null, kept = { waiting: false, active: false }, read = true) => (
-  <DashboardPage onSelectAgent={() => {}} waiting={[]} waitingState={!read ? 'unknown' : kept.waiting ? 'kept' : 'fresh'} active={{ active: working, state: !read ? 'unknown' : kept.active ? 'kept' : 'fresh' }} projects={projects} scope={scope} start={null} />
+  <DashboardPage onSelectAgent={() => {}} waitingState={!read ? 'unknown' : kept.waiting ? 'kept' : 'fresh'} active={{ active: working, state: !read ? 'unknown' : kept.active ? 'kept' : 'fresh' }} projects={projects} scope={scope} start={<p>the box</p>} />
 )
 const show = (...args: Parameters<typeof overview>) => render(overview(...args))
 /** The cards drawn, in order, each with its grid classes. */
 const drawn = () => [...document.querySelectorAll<HTMLElement>('[data-card]')].map(el => ({ id: el.dataset['card'], spans: el.className }))
+
+/** Every card's id, in the cards' own order. */
+const ALL = ['start', 'human-queue', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
 
 beforeEach(() => {
   working = []
@@ -61,8 +63,6 @@ beforeEach(() => {
   prefs.value = { onboardingDismissed: true }
   prefs.loaded = true
   prefs.updatePreferences.mockReset()
-  modules.loaded = true
-  modules.line = []
   modules.gone = false
 })
 afterEach(cleanup)
@@ -72,26 +72,26 @@ describe('the Overview', () => {
     working = []
     show()
     await screen.findByText('Human Queue')
-    expect(drawn().map(card => card.id)).toEqual(['human-queue', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot'])
+    expect(drawn().map(card => card.id)).toEqual(ALL)
     expect(screen.getByText('No agent is at work.')).toBeTruthy()
     // Two columns once the page has the room: what needs the person two thirds wide, what is at work
     // and the usage a half each, side by side; in a middling column each is a half, in a narrow one the
     // whole row; a half is a half from a middling column on; a row's cards fill it.
-    expect(drawn()[0]!.spans).toContain('@max-2xl:basis-full')
-    expect(drawn()[0]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
-    expect(drawn()[0]!.spans).toContain('@4xl:basis-[calc(66.667%_-_0.667rem)]')
+    expect(drawn()[1]!.spans).toContain('@max-2xl:basis-full')
     expect(drawn()[1]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
-    expect(drawn()[1]!.spans).not.toContain('@4xl:')
+    expect(drawn()[1]!.spans).toContain('@4xl:basis-[calc(66.667%_-_0.667rem)]')
     expect(drawn()[2]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
     expect(drawn()[2]!.spans).not.toContain('@4xl:')
-    expect(drawn()[4]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
-    expect(drawn()[4]!.spans).not.toContain('@4xl:')
-    expect(drawn()[4]!.spans).toContain('grow-[6]')
+    expect(drawn()[3]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
+    expect(drawn()[3]!.spans).not.toContain('@4xl:')
+    expect(drawn()[5]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
+    expect(drawn()[5]!.spans).not.toContain('@4xl:')
+    expect(drawn()[5]!.spans).toContain('grow-[6]')
     cleanup()
     working = [active('r1', 'p1')]
     show()
     expect(await screen.findByText('working on r1')).toBeTruthy()
-    expect(drawn().map(card => card.id)).toEqual(['human-queue', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot'])
+    expect(drawn().map(card => card.id)).toEqual(ALL)
     cleanup()
     // With a project picked, only that project's agents count.
     show('p2')
@@ -101,19 +101,19 @@ describe('the Overview', () => {
 
   test('"Discover OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {
     working = []
-    const withBox = () => render(<DashboardPage onSelectAgent={() => {}} waiting={[]} waitingState="fresh" active={{ active: working, state: 'fresh' }} projects={projects} scope={null} start={<p>the box</p>} />)
     prefs.value = {}
-    withBox()
+    show()
     const discover = await screen.findByText('onboarding')
     expect(discover.previousElementSibling).toBeNull()
-    expect(discover.nextElementSibling!.textContent).toBe('the box')
+    expect(discover.compareDocumentPosition(screen.getByText('the box')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     cleanup()
-    prefs.value = { overviewLayouts: { '*': ['@x/usage', 'human-queue', 'working', '@x/notes/recent', '@x/tickets/hot'].map(id => ({ id, hidden: true })) } }
-    withBox()
-    expect((await screen.findByText('onboarding')).nextElementSibling!.textContent).toBe('the box')
+    prefs.value = { overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
+    show()
+    expect((await screen.findByText('onboarding')).previousElementSibling).toBeNull()
+    expect(screen.getByText(/Every card is off the Overview/)).toBeTruthy()
     cleanup()
     prefs.value = { onboardingDismissed: true }
-    withBox()
+    show()
     await screen.findByText('the box')
     expect(screen.queryByText('onboarding')).toBeNull()
   })
@@ -126,7 +126,7 @@ describe('the Overview', () => {
     }
     show()
     await screen.findByText('Human Queue')
-    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'human-queue', '@x/notes/recent', 'working'])
+    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'human-queue', '@x/notes/recent', 'start', 'working'])
     expect(screen.queryByText('usage')).toBeNull()
     expect(drawn()[0]!.spans).toContain('@4xl:basis-[calc(33.333%_-_1.333rem)]')
     // What needs the person fits half at the narrowest: a quarter is passed over for its own width, two thirds.
@@ -146,19 +146,54 @@ describe('the Overview', () => {
     expect(drawn()[0]!.id).toBe('human-queue')
   })
 
-  test('the box that starts a session is the page\'s first part, before every card, and arranging the cards leaves it there', async () => {
-    working = [active('1-a')]
-    render(<DashboardPage onSelectAgent={() => {}} waiting={[]} waitingState="fresh" active={{ active: working, state: 'fresh' }} projects={projects} scope={null} start={<p>the box</p>} />)
+  test('the page has no header: its name is said to a screen reader only, and Customize is a press named by its label', async () => {
+    show()
+    expect((await screen.findByRole('heading', { level: 1 })).className).toBe('sr-only')
+    expect(screen.getByRole('button', { name: 'Customize' }).textContent).toBe('')
+  })
+
+  test('the box that starts a session is a card: first until the person moves it, taken off and put back where it stood, full width at any place', async () => {
+    working = []
+    show()
+    await screen.findByText('the box')
+    expect(drawn().map(card => card.id)).toEqual(ALL)
+    // The same box throughout: what was typed in it stays, and it does not take the keyboard as if it were new.
     const box = screen.getByText('the box')
-    const firstCard = await waitFor(() => {
-      const card = document.querySelector('[data-card]')
-      expect(card).toBeTruthy()
-      return card!
-    })
-    expect(box.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
-    await screen.findByRole('button', { name: 'Done' })
-    expect(screen.getByText('the box')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    expect(screen.getByText('the box')).toBe(box)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getByText('the box')).toBe(box)
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    // Asleep while it is arranged, with no width to pick.
+    expect(screen.getByText('the box').closest('[inert]')).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Width of Prompt box' })).toBeNull()
+    const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box: arrow keys' }), { key: 'ArrowDown' })
+    expect(saved().map(place => place.id).slice(0, 2)).toEqual(['human-queue', 'start'])
+    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the page' }))
+    expect(saved()[0]).toEqual({ id: 'start', hidden: true })
+    cleanup()
+    // Off the page it is not drawn; + puts it back first, where it stood.
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': saved() } }
+    show()
+    await screen.findByText('Human Queue')
+    expect(screen.queryByText('the box')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Prompt box' }))
+    expect(saved().map(place => place.id)).toEqual(ALL)
+    expect(saved()[0]).toEqual({ id: 'start' })
+  })
+
+  test('the notices stand under what needs the person, and with that card off the page under the box', async () => {
+    const place = (): string[] => [...document.querySelector('[data-card]')!.parentElement!.children].map(el => (el.hasAttribute('data-card') ? el.getAttribute('data-card')! : 'notices')).slice(0, 3)
+    show()
+    await screen.findByText('Human Queue')
+    expect(place()).toEqual(['start', 'human-queue', 'notices'])
+    cleanup()
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, ...(id === 'human-queue' ? { hidden: true } : {}) })) } }
+    show()
+    await screen.findByText('the box')
+    expect(place()).toEqual(['start', 'notices', 'working'])
   })
 
   test('Customize arranges the page on its cards: a width, ✕ to the tray, + back from it, the arrow keys to move; each change is this page\'s layout at once', async () => {
@@ -168,7 +203,7 @@ describe('the Overview', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     expect(screen.getByRole('status').textContent).toMatch(/Arranging the layout for alpha/)
     // Every shown card has its bar; the agents at work, though none works, are there to be placed.
-    expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Human Queue', 'At work', 'Hot tickets'])
+    expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Human Queue', 'At work', 'Hot tickets'])
     // The card hidden waits in the tray.
     const tray = within(screen.getByRole('region', { name: 'Cards not on the page' }))
     expect(tray.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Notes'])
@@ -181,14 +216,13 @@ describe('the Overview', () => {
     // ✕ takes a card off the page.
     fireEvent.click(screen.getByRole('button', { name: 'Take Human Queue off the page' }))
     expect(saved()['p1']!.find(place => place.id === 'human-queue')).toEqual({ id: 'human-queue', hidden: true })
-    // + brings one back, at the end.
+    // + brings one back, where it stood.
     fireEvent.click(tray.getByRole('button', { name: 'Add Notes' }))
-    expect(saved()['p1']!.map(place => place.id).at(-1)).toBe('@x/notes/recent')
-    expect(saved()['p1']!.at(-1)).toEqual({ id: '@x/notes/recent' })
-    // The arrow keys on a card's handle move it among the cards on the page: Usage passes what needs the person.
+    expect(saved()['p1']![1]).toEqual({ id: '@x/notes/recent' })
+    // The arrow keys on a card's handle move it among the cards on the page: Usage passes the box.
     // (Each press here is read against the layout the page started with: the stand-in preferences do not change.)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'human-queue', '@x/usage', 'working', '@x/tickets/hot'])
+    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'human-queue', 'working', '@x/tickets/hot'])
     // Back to the all-projects layout: the project's own is forgotten, and the other layouts stay.
     fireEvent.click(screen.getByRole('button', { name: 'Use the all-projects layout' }))
     expect(saved()).toEqual({ '*': [{ id: '@x/usage' }] })
@@ -229,23 +263,25 @@ describe('the Overview', () => {
     expect(sentence.closest('[inert]')!.className).not.toMatch(/sr-only/)
   })
 
-  test("on a phone the press that gives up the page's own layout stands in the tray at the page's foot, under its words, and Done stands alone in the head", async () => {
+  test("the press that gives up the page's own layout stands in the tray at the page's foot, under its words; on a phone Done stands alone in the phone's bar", async () => {
     screenSize.phone = true
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
-    show()
+    const bar = document.body.appendChild(document.createElement('span'))
+    render(<PhoneBarActions.Provider value={bar}>{overview()}</PhoneBarActions.Provider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     const tray = screen.getByRole('region', { name: 'Cards not on the page' })
     const reset = within(tray).getByRole('button', { name: 'Reset to the default layout' })
     // Under the tray's two sentences, in its full words.
     const [, words] = tray.querySelectorAll('p')
     expect(words!.compareDocumentPosition(reset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(bar.textContent).toBe('Done')
     expect(screen.getAllByRole('button', { name: 'Reset to the default layout' })).toEqual([reset])
     fireEvent.click(reset)
     expect(prefs.updatePreferences).toHaveBeenCalledWith({ overviewLayouts: {} })
+    bar.remove()
   })
 
   test('Esc leaves Customize as Done does, and the keyboard is back on Customize', async () => {
-    // A layout of the page's own: its reset press stands before Done.
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }] } }
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
@@ -304,7 +340,7 @@ describe('the Overview', () => {
     window.removeEventListener('error', caught)
     expect(thrown).toEqual([])
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
-    expect(drawn().map(card => card.id)).toEqual(['human-queue', 'working', '@x/usage', '@x/notes/recent'])
+    expect(drawn().map(card => card.id)).toEqual(['start', 'human-queue', 'working', '@x/usage', '@x/notes/recent'])
   })
 
   test('a card dragged on the page leaves the page still, shows where it lands, and moves only when dropped', async () => {
@@ -321,7 +357,7 @@ describe('the Overview', () => {
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
     fireEvent.drop(document.querySelector('[data-card="human-queue"]')!, transfer)
     const order = (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string }[]> }).overviewLayouts['*']!.map(place => place.id)
-    expect(order).toEqual(['@x/notes/recent', 'human-queue', 'working', '@x/usage', '@x/tickets/hot'])
+    expect(order).toEqual(['start', '@x/notes/recent', 'human-queue', 'working', '@x/usage', '@x/tickets/hot'])
   })
 
   test('the cards slide to their places after a drag, never after a key or a press, nor under reduced motion', async () => {
@@ -356,7 +392,7 @@ describe('the Overview', () => {
 
   test('with every card off the page, the page says so beside the press that brings them back, which gives a room to drop the first one into', async () => {
     working = []
-    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ['@x/usage', 'human-queue', 'working', '@x/notes/recent', '@x/tickets/hot'].map(id => ({ id, hidden: true })) } }
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
     show()
     const said = await screen.findByText(/Every card is off the Overview/)
     fireEvent.click(within(said.parentElement!).getByRole('button', { name: 'Customize' }))
@@ -400,9 +436,9 @@ describe('the Overview', () => {
   test('on a first visit nothing is drawn under the Human Queue until it has answered, so nothing is pushed when it does', async () => {
     const { rerender } = show(null, { waiting: false, active: false }, false)
     await screen.findByText('Human Queue')
-    expect(drawn().map(card => card.id)).toEqual(['human-queue'])
+    expect(drawn().map(card => card.id)).toEqual(['start', 'human-queue'])
     rerender(overview())
-    await waitFor(() => expect(drawn().map(card => card.id)).toEqual(['human-queue', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']))
+    await waitFor(() => expect(drawn().map(card => card.id)).toEqual(ALL))
   })
 
   test('no card is drawn before the layout is read: a card taken off never reads anything', async () => {
@@ -410,56 +446,5 @@ describe('the Overview', () => {
     show()
     await screen.findByText('Overview')
     expect(drawn()).toEqual([])
-  })
-
-  test('the line under the title says no count before its reads, and a nothing in words after', async () => {
-    show(null, { waiting: false, active: false }, false)
-    await screen.findByText('Human Queue')
-    expect(screen.queryByRole('button', { name: /needs? you/ })).toBeNull()
-    expect(screen.queryByText(/^(no agent|\d+) working$/)).toBeNull()
-    cleanup()
-    show()
-    expect(await screen.findByRole('button', { name: 'nothing needs you' })).toBeTruthy()
-    expect(screen.getByText('no agent working')).toBeTruthy()
-  })
-
-  test("before the packages' code is in, the line is its own parts, and a package's part that comes takes its place by its order", async () => {
-    modules.loaded = false
-    const { rerender } = show()
-    const line = (await screen.findByText('no agent working')).closest('p')!
-    expect(line.textContent).toBe('·nothing needs you·no agent working')
-    // A phone shows it too, beside Customize.
-    expect(line.className).not.toContain('sr-only')
-    modules.line = [{ id: '@x/queue/queued', order: 3, node: <span>nothing queued</span> }]
-    rerender(overview())
-    expect(line.textContent).toBe('·nothing needs you·no agent working·nothing queued')
-    // Every package in, none with a part: the line is its own parts only.
-    modules.loaded = true
-    modules.line = []
-    rerender(overview())
-    expect(line.textContent).toBe('·nothing needs you·no agent working')
-  })
-
-  test("on a browser's first visit, no page known yet, the line is its own parts, and a package's part that comes takes its place", async () => {
-    modules.loaded = false
-    const { rerender } = show()
-    const firstVisit = (await screen.findByText('no agent working')).closest('p')!
-    expect(firstVisit.textContent).toBe('·nothing needs you·no agent working')
-    modules.line = [{ id: '@x/queue/queued', order: 3, node: <span>nothing queued</span> }]
-    rerender(overview())
-    expect(firstVisit.textContent).toBe('·nothing needs you·no agent working·nothing queued')
-  })
-
-  test("the line's first part: how many things wait, and how many of each mark on its hover; it takes the page to the card of what needs the person", async () => {
-    working = []
-    const item = (mark: Waiting['mark'], n: number): Waiting => ({ projectId: 'p1', projectName: 'alpha', kind: 'waiting', module: 'm', scope: 'run', run: `r${n}`, words: 'Needs it', title: `t${n}`, ...(mark ? { mark } : {}) })
-    const scrolled = vi.fn()
-    Element.prototype.scrollIntoView = scrolled
-    render(<DashboardPage onSelectAgent={() => {}} waiting={[item('question', 1), item('question', 2), item('pull-request', 3), item(undefined, 4)]} waitingState="fresh" active={{ active: [], state: 'fresh' }} projects={projects} scope={null} start={null} />)
-    const part = await screen.findByRole('button', { name: '4 need you' })
-    expect(part.getAttribute('title')).toBe('2 questions, 1 pull request, 1 more')
-    fireEvent.click(part)
-    expect(scrolled).toHaveBeenCalled()
-    expect(scrolled.mock.contexts[0]).toBe(document.getElementById('needs-you'))
   })
 })

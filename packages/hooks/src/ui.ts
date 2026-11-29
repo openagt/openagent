@@ -70,7 +70,7 @@ export interface UiFileName {
   done?: { ask: string; title: string }
 }
 
-/** What an Overview card, or a part of the line under the Overview's title, is given. */
+/** What an Overview card is given. */
 export interface UiCardProps {
   /** The registered projects that have the module, in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
@@ -297,8 +297,6 @@ export interface ViewPlaces {
     }
     props: UiCardProps
   }
-  /** A few words in the line under the Overview's title. */
-  'overview.line': { entry: { id: string; label: string; order?: number }; props: UiCardProps }
   /** A notice on the Overview, under the card of what needs the person: news of this computer, such as a coding agent's newer version. Nothing drawn when there is none. */
   'overview.notice': { entry: { id: string; order?: number }; props: UiCardProps }
   /** A pane beside the chat, on every project's page and every run's page: a tab of the side panel, which the panel's "+" and its list open. */
