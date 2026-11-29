@@ -6,6 +6,32 @@ export interface GitAccess {
   env: Record<string, string>
 }
 
+/** A person, as a git host's sign-in says them. */
+export interface SignedInPerson {
+  login: string
+  id: number
+  name?: string
+  avatar?: string
+}
+
+/**
+ * Signing a person in at a git host with the login that is also an account of theirs: on a machine
+ * shared by a team, one sign-in says who they are and brings their repositories. Each sign-in under
+ * way has an id, and ends kept, as the person's account, or dropped, nothing of it left here.
+ */
+export interface AccountSignIn {
+  /** Whether a person can sign in this way on this computer now. */
+  here(): Promise<boolean>
+  /** Start one: the code the person types at the host's page, and the seconds it holds. None when one cannot be started now. */
+  start(): Promise<{ id: string; userCode: string; verificationUri: string; expiresIn: number } | undefined>
+  /** How one goes: still waiting, over with why, or the person the host says. */
+  poll(id: string): Promise<{ state: 'pending' } | { state: 'ended'; reason: string } | { state: 'done'; person: SignedInPerson }>
+  /** The login becomes the account of the person it is of, theirs alone. */
+  keep(id: string): Promise<void>
+  /** Nothing of it stays here. */
+  drop(id: string): Promise<void>
+}
+
 /** A module's accounts, used outside a run; inside one, the module's step at `RunOrder.ACCOUNTS`, the run's first, sets them in the run's environment. */
 export interface AccountAccess {
   /** How to reach `remote`, an https address, as the account this computer picked; none when no account of the module's is for it. */
@@ -24,6 +50,8 @@ export interface AccountAccess {
   runAs?(dir: string | undefined, login?: string): Promise<RunAccount | { ok: false; error: string } | undefined>
   /** The people behind these commit emails of the repository at `dir`, as its host knows them; none for a repository the module does not answer for. */
   people?(dir: string, emails: readonly string[]): Promise<HostPerson[] | undefined>
+  /** Signing a person in with a login that is their account here too; none for a module that has no such way. */
+  signIn?: AccountSignIn
 }
 
 /** The account a run works as at a git host: its login, and what the run's environment gets for it. */

@@ -87,7 +87,8 @@ export function readFacts(dir: string): AccountFacts | undefined {
   return undefined
 }
 
-function writeFile600(path: string, text: string): void {
+/** Write a file only its user reads, whole. */
+export function writeFile600(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const next = `${path}.${process.pid}.tmp`
   writeFileSync(next, text, { mode: 0o600 })
@@ -322,7 +323,11 @@ export function loginUnderWay(files = jobFiles('login')): LoggingIn | undefined 
 export async function startLogin(root: string, files = jobFiles('login'), waitMs = 20_000): Promise<LoggingIn> {
   const under = loginUnderWay(files)
   if (under) return under
-  const adding = join(root, ADDING)
+  return loginInto(root, join(root, ADDING), files, waitMs)
+}
+
+/** The login of {@link startLogin}, into the folder `adding` of `root`'s, which it makes anew. */
+export async function loginInto(root: string, adding: string, files: JobFiles, waitMs = 20_000): Promise<LoggingIn> {
   rmSync(adding, { recursive: true, force: true })
   mkdirSync(adding, { recursive: true, mode: 0o700 })
   chmodSync(root, 0o700)
