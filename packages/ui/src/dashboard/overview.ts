@@ -7,8 +7,7 @@ import { SESSIONS_ID } from '../project-address.js'
 // The first-sidebar Overview (#437, part of #314): a cross-project glance at what the agent
 // is working on right now, and the recently active projects. It rolls up across the whole
 // registry what each project's hosts say of its runs (`run.host`), and each project's last
-// activity (ProjectSummary.lastActivityAt from its runs). The queue's size is the queue's own part
-// of the Overview's line.
+// activity (ProjectSummary.lastActivityAt from its runs).
 
 /** One project's in-flight run, surfaced in the Overview's "working now" list. */
 export interface ActiveAgent {

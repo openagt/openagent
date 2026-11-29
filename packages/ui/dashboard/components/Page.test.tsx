@@ -1,13 +1,19 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { Page } from './Page.js'
-import { PhoneBarCount } from './PhoneBar.js'
+import { HeadlessPage, Page } from './Page.js'
+import { PhoneBarActions, PhoneBarCount } from './PhoneBar.js'
+
+const screenSize = vi.hoisted(() => ({ phone: false }))
+vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
 
 // A page that is no chat: its header (name, count, line, buttons, a bar of its own) over what it
 // shows, in the one column every such page has. On a wide screen the name shows; on a phone the
 // phone's bar names the page, and the heading is said to a screen reader only.
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  screenSize.phone = false
+})
 
 test('the name, its count, the line under it and the page\'s buttons in a header, and a bar under them, over what the page shows, in one centered column', () => {
   render(
@@ -58,12 +64,12 @@ test("the buttons stand in the name's row, at its right, and the line under that
 
 test("a page's line stands where its description does from a tablet up, and on a phone first in the buttons' row, wrapping as text beside them", () => {
   render(
-    <Page title="Overview" line={<span>2 need you · 1 working</span>} actions={<button type="button">Customize</button>}>
+    <Page title="No such session" line={<span>It may have been removed.</span>} actions={<button type="button">Go to the Overview</button>}>
       <p>the parts</p>
     </Page>,
   )
-  const line = screen.getByText('2 need you · 1 working').parentElement!
-  const row = screen.getByRole('button', { name: 'Customize' }).parentElement!.parentElement!
+  const line = screen.getByText('It may have been removed.').parentElement!
+  const row = screen.getByRole('button', { name: 'Go to the Overview' }).parentElement!.parentElement!
   expect(line.parentElement).toBe(row)
   // From a tablet up the row wraps to put the line under it; on a phone the buttons never go to another row.
   expect(row.className.split(' ')).toEqual(expect.arrayContaining(['md:flex-wrap']))
@@ -96,5 +102,35 @@ test("on a phone the count stands beside the name in the phone's bar, and a page
   const heading = screen.getByRole('heading', { level: 1 })
   expect(heading.textContent).toBe('Tickets')
   expect(heading.closest('header')!.firstElementChild!.className).toContain('max-md:sr-only')
+  slot.remove()
+})
+
+test("a page with no header says its name to a screen reader only, its presses in a row as high as a top bar, over what it shows", () => {
+  render(
+    <HeadlessPage title="Overview" actions={<button type="button">Customize</button>}>
+      <p>the cards</p>
+    </HeadlessPage>,
+  )
+  expect(screen.getByRole('heading', { level: 1, name: 'Overview' }).className).toBe('sr-only')
+  const row = screen.getByRole('button', { name: 'Customize' }).parentElement!.parentElement!
+  expect(row.className.split(' ')).toContain('h-11')
+  const column = screen.getByText('the cards').parentElement!
+  expect(column.className.split(' ')).toEqual(expect.arrayContaining(['mx-auto', 'max-w-240']))
+  expect(row.compareDocumentPosition(column) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test("on a phone a page with no header has its presses at the end of the phone's bar, and no row of its own", () => {
+  screenSize.phone = true
+  const slot = document.createElement('span')
+  document.body.append(slot)
+  const { container } = render(
+    <PhoneBarActions.Provider value={slot}>
+      <HeadlessPage title="Overview" actions={<button type="button">Customize</button>}>
+        <p>the cards</p>
+      </HeadlessPage>
+    </PhoneBarActions.Provider>,
+  )
+  expect(slot.textContent).toBe('Customize')
+  expect(container.textContent).toBe('Overviewthe cards')
   slot.remove()
 })

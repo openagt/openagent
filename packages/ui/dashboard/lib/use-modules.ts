@@ -31,7 +31,7 @@ export type MountedAction<P extends ActionPlace> = Mounted<UiActionAt<P>>
 /** The option at `place`, as the shell mounts it. */
 export type MountedOption<P extends OptionPlace> = Mounted<Extract<UiOption, { place: P }>>
 
-/** The place of an entry that names none: a card, a part of the Overview's line, a Settings entry, an option. */
+/** The place of an entry that names none: a card, a Settings entry, an option. */
 export const DEFAULT_ORDER = 50
 
 /**
@@ -56,7 +56,7 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'overview.line', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.notice', 'chat.labels', 'composer.control', 'composer.prompts', 'settings.section', 'permissions.section', 'usage.line', 'overview.notice', 'sidebar.project']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.notice', 'chat.labels', 'composer.control', 'composer.prompts', 'settings.section', 'permissions.section', 'usage.line', 'overview.notice', 'sidebar.project']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'person.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.commands', 'chat.references', 'project.add']
 
@@ -156,7 +156,7 @@ function adopt(sheet: CSSStyleSheet | undefined): void {
 
 const NO_MODULES: DashboardModule[] = []
 
-/** The order cards, the Overview's line and Settings entries are drawn in: by `order` (50 when unsaid), then by package name. */
+/** The order cards and Settings entries are drawn in: by `order` (50 when unsaid), then by package name. */
 export function byMountOrder(a: { order?: number; package: string }, b: { order?: number; package: string }): number {
   return (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER) || a.package.localeCompare(b.package)
 }
@@ -240,7 +240,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
-  for (const place of ['overview.card', 'overview.line', 'overview.notice', 'settings.section', 'permissions.section', 'chat.labels', 'chat.work', 'chat.environment', 'composer.control'] as const) views[place].sort(byMountOrder)
+  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'permissions.section', 'chat.labels', 'chat.work', 'chat.environment', 'composer.control'] as const) views[place].sort(byMountOrder)
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))

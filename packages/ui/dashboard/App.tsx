@@ -20,7 +20,7 @@ import { SubagentsPanel } from './components/SubagentsPanel.js'
 import { BackgroundTasksPane } from './components/BackgroundTasksPane.js'
 import { backgroundWait } from './components/EventList.js'
 import { RunCalls } from './components/ToolCalls.js'
-import { PagesBar, PhoneBar, PhoneBarCount } from './components/PhoneBar.js'
+import { PagesBar, PhoneBar, PhoneBarActions, PhoneBarCount } from './components/PhoneBar.js'
 import { cn } from './lib/utils.js'
 import { usePolled } from './lib/use-async.js'
 import { useIsMobile } from './lib/use-mobile.js'
@@ -515,7 +515,6 @@ export function App() {
       return (
         <DashboardPage
           onSelectAgent={selectAgentInProject}
-          waiting={waiting}
           waitingState={waitingState}
           active={activeAgents}
           projects={projects}
@@ -654,6 +653,7 @@ export function App() {
   useDocumentTitle(waiting.length, projectName ?? (scope ? (labels.get(scope) ?? null) : null), pageName)
   // The phone bar's place for the page's count, once the bar is drawn.
   const [phoneCount, setPhoneCount] = useState<HTMLElement | null>(null)
+  const [phoneActions, setPhoneActions] = useState<HTMLElement | null>(null)
   // Every other page is pinned: only its own columns scroll.
   usePinnedPage(!pageScrolls)
 
@@ -778,8 +778,10 @@ export function App() {
         >
           <PaneLayout>
             <FocusHome as="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {isMobile && phoneTitle !== null && <PhoneBar title={phoneTitle} countSlot={setPhoneCount} onBack={backUp} />}
-              <PhoneBarCount.Provider value={phoneCount}>{renderMain()}</PhoneBarCount.Provider>
+              {isMobile && phoneTitle !== null && <PhoneBar title={phoneTitle} countSlot={setPhoneCount} actionsSlot={setPhoneActions} onBack={backUp} />}
+              <PhoneBarActions.Provider value={phoneActions}>
+                <PhoneBarCount.Provider value={phoneCount}>{renderMain()}</PhoneBarCount.Provider>
+              </PhoneBarActions.Provider>
             </FocusHome>
           </PaneLayout>
         </PanesProvider>

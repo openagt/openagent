@@ -8,7 +8,6 @@ import { ListTodo } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
 import { QueuePage } from './QueuePage.js'
 import { QueueCard } from './QueueCard.js'
-import { QueuePart } from './QueuePart.js'
 import { ADD_TO_QUEUE } from './add-to-queue.js'
 
 export default defineUiModule({
@@ -16,7 +15,6 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'app.page', id: 'queue', label: 'Queue', icon: ListTodo, View: QueuePage },
-      { place: 'overview.line', id: 'queued', label: 'In the queue', order: 3, View: QueuePart },
       { place: 'overview.card', id: 'queue', label: 'AI Queue', order: 8, width: '2/3', minWidth: '1/2', View: QueueCard },
     ],
     'ui.action': [ADD_TO_QUEUE],

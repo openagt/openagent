@@ -45,8 +45,8 @@ export function UnderCards({ under }: { under: Under }) {
   return <div className="min-w-0 basis-full space-y-2 empty:hidden">{under.node}</div>
 }
 
-/** The key of {@link Under} among the cards: what `CardGrid`'s `until` names to stop after it. */
-export const UNDER = 'under'
+/** The key of {@link Under} among the cards. */
+const UNDER = 'under'
 
 /** The cards with `under` drawn after the card it names, or before them all. */
 function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, draw: (placed: T, at: number) => ReactNode): ReactNode[] {
@@ -54,35 +54,6 @@ function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, d
   const drawn = cards.map(draw)
   drawn.splice(after + 1, 0, <UnderCards key={UNDER} under={under} />)
   return drawn
-}
-
-/**
- * The Overview's cards in rows, each at its width, in the order given, a row's cards filling it.
- * The cards of one row are as tall as its tallest, their content at the top: three bottoms at
- * three heights read as unfinished.
- */
-export function CardGrid({
-  cards,
-  under,
-  until,
-}: {
-  cards: Placed[]
-  under: Under
-  /** A part whose first answer is still out and can outgrow its waiting room (a card's id, or {@link UNDER}): nothing after it is drawn yet, so nothing is pushed when it answers. */
-  until?: string | undefined
-}) {
-  const drawn = withUnder(cards, under, ({ card, width }) => <CardCell key={card.id} card={card} className={cn('flex min-w-0 flex-col *:flex-1', FLEX[width])} />)
-  const last = drawn.findIndex(node => isValidElement(node) && node.key === until)
-  return <Grid>{last < 0 ? drawn : drawn.slice(0, last + 1)}</Grid>
-}
-
-/** One card in its cell, faded while it shows only what an earlier visit read ({@link FadeWhileStale}). */
-function CardCell({ card, className }: { card: OverviewCard; className: string }) {
-  return (
-    <FadeWhileStale data-card={card.id} stale={card.stale === true} className={className}>
-      {card.node}
-    </FadeWhileStale>
-  )
 }
 
 function Grid({ children, onDragOver, onDrop }: { children: ReactNode; onDragOver?: (event: DragEvent) => void; onDrop?: (event: DragEvent) => void }) {
@@ -114,19 +85,45 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
   return <span data-drop={side} aria-hidden className={cn('pointer-events-none absolute inset-y-0 z-20 w-1 rounded-full bg-primary', side === 'before' ? '-left-4.5' : '-right-4.5')} />
 }
 
+/** Arranging the cards: the layouts it writes to, and what is said above the tray. */
+export interface Arranging {
+  layouts: OverviewLayouts | undefined
+  layoutKey: string
+  /** What arranging does. */
+  notice: ReactNode
+  /** The press that gives up this page's own layout, while it has one: in the tray, under its words. */
+  reset?: ReactNode
+}
+
 /**
- * The Overview while the person arranges it, on the cards themselves (his pick over a list in a
+ * The Overview's cards in rows, each at its width, in their order, a row's cards filling it. The
+ * cards of one row are as tall as its tallest, their content at the top: three bottoms at three
+ * heights read as unfinished.
+ *
+ * While the person arranges them (`arranging`), on the cards themselves (his pick over a list in a
  * panel): each card on the page is drawn as it stands, at its width, with a small bar on its top
  * edge — a handle it is dragged by (or moved with the arrow keys; on a touch screen, by the buttons
- * either side), the widths it fits, and ✕, which puts it in the tray. The tray, above the cards,
- * holds the ones not on the page: dragged onto the page, one lands where its bar shows; its + adds
- * it at the end; a card dragged onto the tray leaves the page. While a card is dragged, from the
+ * either side), the widths it fits, and ✕, which puts it in the tray. The tray, under the cards,
+ * holds the ones not on the page: dragged onto the page, one lands where its bar shows; its + puts
+ * it back where it stood; a card dragged onto the tray leaves the page. While a card is dragged, from the
  * tray or on the page, the page stands still and a bar in a gap shows where it lands. The cards'
- * own buttons do nothing meanwhile. Every change is the layout at once, the cards sliding to their
+ * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again
+ * or loses what was typed in it. Every change is the layout at once, the cards sliding to their
  * new places: this page's (the picked project's, or the one of every project, which also lays out a
  * project never arranged on its own).
  */
-export function EditOverview({ arranged, under, layouts, layoutKey, notice, reset }: { arranged: Placed[]; /** Drawn where it stands on the page, so arranging moves nothing. */ under: Under; layouts: OverviewLayouts | undefined; layoutKey: string; /** What arranging does, said above the tray. */ notice: ReactNode; /** The press that gives up this page's own layout, when it is drawn here rather than in the page's head (on a phone). */ reset?: ReactNode }) {
+export function OverviewCards({
+  arranged,
+  under,
+  until,
+  arranging,
+}: {
+  arranged: Placed[]
+  under: Under
+  /** A card whose first answer is still out and can outgrow its waiting room: nothing after it is drawn yet, so nothing is pushed when it answers. */
+  until?: string | undefined
+  arranging?: Arranging | undefined
+}) {
   const [dragging, setDragging] = useState<Dragging | null>(null)
   // Where the card being dragged lands: beside one card (before or after it, by which half of it the
   // pointer is over), or at the end, over the page's empty room. It is drawn as a bar in the gap,
@@ -143,10 +140,11 @@ export function EditOverview({ arranged, under, layouts, layoutKey, notice, rese
   /** The layout changed: by a press or a key, the cards stand in their new places at once. None (the card moved is gone): nothing is written. */
   const write = (next: Placed[] | undefined): void => {
     if (next === undefined) return
+    if (arranging === undefined) return
     updatePreferences({
       overviewLayouts: {
-        ...layouts,
-        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
+        ...arranging.layouts,
+        [arranging.layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
       },
     })
   }
@@ -196,20 +194,71 @@ export function EditOverview({ arranged, under, layouts, layoutKey, notice, rese
     endDrag()
   }
   const last = shown.at(-1)?.card.id
+  const cards = withUnder(shown, under, ({ card, width }, at) => (
+    <FadeWhileStale
+      key={card.id}
+      data-card={card.id}
+      stale={card.stale === true}
+      // The card being moved stays where it was, faded, until it is dropped where the bar shows.
+      className={cn('flex min-w-0 flex-col', FLEX[width], arranging && 'group/cell relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      {...(arranging && {
+        draggable: true,
+        onDragStart: (event: DragEvent) => {
+          event.dataTransfer.effectAllowed = 'move'
+          setDragging({ id: card.id, from: 'page' })
+        },
+        onDragOver: (event: DragEvent) => {
+          event.preventDefault()
+          event.stopPropagation()
+          // Over a card's first half the card lands before it, over its second half after it.
+          const box = event.currentTarget.getBoundingClientRect()
+          aim({ id: card.id, side: event.clientX > box.left + box.width / 2 ? 'after' : 'before' })
+        },
+        onDrop: drop,
+        onDragEnd: endDrag,
+        style: { viewTransitionName: transitionName(card.id) },
+      })}
+    >
+      {arranging && (
+        <>
+          {/* Where the dragged card lands: a bar in the gap at this card's edge, laid over the page. */}
+          {dragging && aimed !== undefined && (aimed === 'end' ? card.id === last && <DropBar side="after" /> : aimed.id === card.id && <DropBar side={aimed.side} />)}
+          <CardBar
+            label={card.label}
+            widths={widthsFor(card)}
+            width={width}
+            first={at === 0}
+            last={at === shown.length - 1}
+            onStep={by => step(card.id, by)}
+            onWidth={picked => write(changed(card.id, { width: picked }))}
+            onHide={() => write(changed(card.id, { hidden: true }))}
+          />
+        </>
+      )}
+      {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn, its room kept. */}
+      <div inert={arranging !== undefined} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none [&_section>div:first-child>h2~*]:invisible')}>
+        {card.node}
+      </div>
+    </FadeWhileStale>
+  ))
+  // Until the card that can outgrow its room has answered, the ones after it wait.
+  const drawnTo = arranging ? -1 : cards.findIndex(node => isValidElement(node) && node.key === until)
 
   return (
     <div className="space-y-10">
       <Grid
-        onDragOver={event => {
-          if (dragging === null) return
-          event.preventDefault()
-          // Over the page's empty room, past its last card: the card lands at the end.
-          aim('end')
-        }}
-        onDrop={drop}
+        {...(arranging && {
+          onDragOver: (event: DragEvent) => {
+            if (dragging === null) return
+            event.preventDefault()
+            // Over the page's empty room, past its last card: the card lands at the end.
+            aim('end')
+          },
+          onDrop: drop,
+        })}
       >
         {/* No card on the page: the room they would stand in, to drop the first one into. */}
-        {shown.length === 0 && (
+        {arranging && shown.length === 0 && (
           <div
             data-empty
             onDragOver={event => {
@@ -225,95 +274,60 @@ export function EditOverview({ arranged, under, layouts, layoutKey, notice, rese
             No card on the page. Drag one here, or press its +.
           </div>
         )}
-        {withUnder(shown, under, ({ card, width }, at) => (
-          <div
-            key={card.id}
-            data-card={card.id}
-            draggable
-            onDragStart={event => {
-              event.dataTransfer.effectAllowed = 'move'
-              setDragging({ id: card.id, from: 'page' })
-            }}
-            onDragOver={event => {
-              event.preventDefault()
-              event.stopPropagation()
-              // Over a card's first half the card lands before it, over its second half after it.
-              const box = event.currentTarget.getBoundingClientRect()
-              aim({ id: card.id, side: event.clientX > box.left + box.width / 2 ? 'after' : 'before' })
-            }}
-            onDrop={drop}
-            onDragEnd={endDrag}
-            // The card being moved stays where it was, faded, until it is dropped where the bar shows.
-            className={cn('group/cell relative flex min-w-0 cursor-grab flex-col rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', FLEX[width], dragging?.id === card.id && 'opacity-40')}
-            style={{ viewTransitionName: transitionName(card.id) }}
-          >
-            {/* Where the dragged card lands: a bar in the gap at this card's edge, laid over the page. */}
-            {dragging && aimed !== undefined && (aimed === 'end' ? card.id === last && <DropBar side="after" /> : aimed.id === card.id && <DropBar side={aimed.side} />)}
-            <CardBar
-              label={card.label}
-              widths={widthsFor(card)}
-              width={width}
-              first={at === 0}
-              last={at === shown.length - 1}
-              onStep={by => step(card.id, by)}
-              onWidth={picked => write(changed(card.id, { width: picked }))}
-              onHide={() => write(changed(card.id, { hidden: true }))}
-            />
-            {/* The card as it stands, its own buttons asleep while it is being arranged; its sentence still for a screen reader alone, so arranging moves nothing. Its heading's link to its page is not drawn, its room kept. */}
-            <div inert className="flex flex-1 select-none flex-col *:flex-1 [&_section>div:first-child>h2~*]:invisible">
-              {card.node}
-            </div>
-          </div>
-        ))}
+        {drawnTo < 0 ? cards : cards.slice(0, drawnTo + 1)}
       </Grid>
-      {/* Under the parts, so arranging moves none of them: what it does, and the tray of the cards not on the page. A card dragged here leaves the page. */}
-      <section
-        aria-label="Cards not on the page"
-        onDragOver={event => dragging?.from === 'page' && event.preventDefault()}
-        onDrop={event => {
-          event.preventDefault()
-          if (dragging?.from === 'page') slide(changed(dragging.id, { hidden: true }))
-          endDrag()
-        }}
-        className={cn('rounded-lg border border-dashed border-border px-3 py-3', dragging?.from === 'page' && 'border-primary bg-accent/40')}
-      >
-        <p role="status" className="mb-2 text-sm text-muted-foreground">
-          {notice}
-        </p>
-        <p className="mb-2 text-sm text-muted-foreground">
-          {tray.length === 0 ? (
-            <>
-              Every card is on the page. Drag one here, or press its <TakeOffMark />, to take it off.
-            </>
-          ) : (
-            'Not on the page: drag one onto a card to put it there, or press + to add it at the end.'
-          )}
-        </p>
-        {reset !== undefined && <div className={cn(tray.length > 0 && 'mb-3')}>{reset}</div>}
-        {tray.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {tray.map(({ card }) => (
-              <li
-                key={card.id}
-                aria-label={card.label}
-                draggable
-                onDragStart={event => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  setDragging({ id: card.id, from: 'tray' })
-                }}
-                onDragEnd={endDrag}
-                className="flex cursor-grab items-center gap-1 rounded-md border border-border bg-card py-0.5 pr-0.5 pl-2 text-sm"
-              >
-                <GripVertical className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                {card.label}
-                <button type="button" aria-label={`Add ${card.label}`} onClick={() => write(moved(card.id, undefined, false))} className="focus-ring flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {arranging && (
+        <>
+          {/* Under the parts, so arranging moves none of them: what it does, and the tray of the cards not on the page. A card dragged here leaves the page. */}
+          <section
+            aria-label="Cards not on the page"
+            onDragOver={event => dragging?.from === 'page' && event.preventDefault()}
+            onDrop={event => {
+              event.preventDefault()
+              if (dragging?.from === 'page') slide(changed(dragging.id, { hidden: true }))
+              endDrag()
+            }}
+            className={cn('rounded-lg border border-dashed border-border px-3 py-3', dragging?.from === 'page' && 'border-primary bg-accent/40')}
+          >
+            <p role="status" className="mb-2 text-sm text-muted-foreground">
+              {arranging.notice}
+            </p>
+            <p className="mb-2 text-sm text-muted-foreground">
+              {tray.length === 0 ? (
+                <>
+                  Every card is on the page. Drag one here, or press its <TakeOffMark />, to take it off.
+                </>
+              ) : (
+                'Not on the page: drag one onto a card to put it there, or press + to put it back where it stood.'
+              )}
+            </p>
+            {arranging.reset !== undefined && <div className={cn(tray.length > 0 && 'mb-3')}>{arranging.reset}</div>}
+            {tray.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {tray.map(({ card }) => (
+                  <li
+                    key={card.id}
+                    aria-label={card.label}
+                    draggable
+                    onDragStart={event => {
+                      event.dataTransfer.effectAllowed = 'move'
+                      setDragging({ id: card.id, from: 'tray' })
+                    }}
+                    onDragEnd={endDrag}
+                    className="flex cursor-grab items-center gap-1 rounded-md border border-border bg-card py-0.5 pr-0.5 pl-2 text-sm"
+                  >
+                    <GripVertical className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                    {card.label}
+                    <button type="button" aria-label={`Add ${card.label}`} onClick={() => write(changed(card.id, { hidden: false }))} className="focus-ring flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
     </div>
   )
 }
