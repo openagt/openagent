@@ -33,9 +33,10 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test('the module adds one page and one card of the Overview, a third wide, right before the queue', () => {
+test('the module adds one page, on the projects\' rail, and one card of the Overview, a third wide, right before the queue', () => {
   const views = discover.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['app.page discover', 'overview.card tips'])
+  expect(views[0]?.place === 'app.page' && views[0].rail).toBe(true)
   expect(views[1]?.place === 'overview.card' && [views[1].width, views[1].order]).toEqual(['1/3', 8])
 })
 

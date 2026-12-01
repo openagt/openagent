@@ -259,7 +259,7 @@ export type UiChatLabelsProps = UiRunProps
  * component is given (`props`).
  */
 export interface ViewPlaces {
-  /** A page, with its row in the sidebar: `/<id>`, and `/<project>/<id>` with a project picked. */
+  /** A page, with its row in the sidebar, or its press on the projects' rail: `/<id>`, and `/<project>/<id>` with a project picked. */
   'app.page': {
     entry: {
       /** The page's address word: a lowercase letter, then lowercase letters and digits, never `overview` or `settings`. */
@@ -274,6 +274,8 @@ export interface ViewPlaces {
        * the ones it can name, by path.
        */
       names?(host: UiHost, projectId: string, paths: string[]): Promise<Record<string, UiFileName>>
+      /** Its press is an icon at the foot of the projects' rail, beside Search and Settings, in place of a row in the sidebar: a page about OpenAgent, whichever project is picked. */
+      rail?: true
       /** Its row's place among the modules' pages, lower first; 50 when unsaid, ties in the order the modules are loaded. */
       order?: number
     }

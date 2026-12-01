@@ -72,6 +72,21 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
+  test("at the foot, first, the pages that are about OpenAgent, each a link; the one shown is filled, and only a picked project has the bar", () => {
+    const { rail, onPage } = renderRail({ scope: 'app-1', pages: [{ segment: 'discover', label: 'Discover' }], activePage: 'discover', pageHref: segment => `/app/${segment}`, onPage: vi.fn() })
+    const discover = rail.getByRole('link', { name: 'Discover' })
+    expect([discover.getAttribute('href'), discover.getAttribute('aria-current')]).toEqual(['/app/discover', 'page'])
+    expect(discover.compareDocumentPosition(rail.getByRole('button', { name: 'Search' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const bar = (press: HTMLElement) => press.querySelector('.h-10.opacity-100') !== null
+    expect([bar(rail.getByRole('link', { name: 'app' })), bar(discover)]).toEqual([true, false])
+    fireEvent.click(discover)
+    expect(onPage).toHaveBeenCalledWith('discover')
+    cleanup()
+    const settings = renderRail({ scope: 'app-1', settingsShown: true, pages: [{ segment: 'discover', label: 'Discover' }], activePage: 'discover' })
+    expect(settings.rail.getByRole('button', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
+    expect(settings.rail.getByRole('link', { name: 'Discover' }).getAttribute('aria-current')).toBeNull()
+  })
+
   test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
     const { rail, onSettings } = renderRail({ scope: 'app-1' })
     expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
