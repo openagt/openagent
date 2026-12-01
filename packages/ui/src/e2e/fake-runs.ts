@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { sessionsHomeOf } from '@openagt/git-branches'
 import { localHost, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
-import type { ModuleDefinition, RunHost } from '@openagt/hooks'
+import type { DriverModel, ModuleDefinition, RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 
 /**
@@ -65,8 +65,33 @@ export function fakeRunHost(): RunHost {
   return localHost({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
 
-/** A coding agent's module with its agents scripted as the host's runs are: each can run here, with no CLI and no login to ask. */
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
+const model = (id: string, name: string, more: Partial<DriverModel> = {}): DriverModel => ({ id, name, efforts: LEVELS, defaultEffort: 'medium', ...more })
+
+/** The models each scripted agent lists, as many and as named as a real one's. */
+const MODELS: Record<string, DriverModel[]> = {
+  'claude-code': [
+    model('opus', 'Opus 5.5', { resolvedId: 'claude-opus-5-5', recommended: true }),
+    model('fable', 'Fable 5.2', { resolvedId: 'claude-fable-5-2' }),
+    model('sonnet', 'Sonnet 5.5', { resolvedId: 'claude-sonnet-5-5' }),
+    model('haiku', 'Haiku 5.5', { resolvedId: 'claude-haiku-5-5' }),
+    model('claude-fable-5-1', 'Fable 5.1'),
+    { id: 'claude-haiku-4-5', name: 'Haiku 4.5' },
+    model('claude-sonnet-5', 'Sonnet 5'),
+    model('claude-opus-5', 'Opus 5'),
+    model('claude-opus-4-8', 'Opus 4.8'),
+  ],
+  codex: [
+    model('gpt-6.2-sol', 'GPT-6.2-Sol', { defaultEffort: 'low' }),
+    model('gpt-6.2-astra', 'GPT-6.2-Astra', { defaultEffort: 'low' }),
+    model('gpt-6.1-terra', 'GPT-6.1 Terra', { defaultEffort: 'low' }),
+    model('gpt-6.1-sol', 'GPT-6.1-Sol', { defaultEffort: 'low' }),
+    model('gpt-6-luna', 'GPT-6-Luna'),
+  ],
+}
+
+/** A coding agent's module with its agents scripted as the host's runs are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
 export function readyAgents(module: ModuleDefinition): ModuleDefinition {
   const agents = module.hooks['run.agent'] ?? []
-  return { ...module, hooks: { ...module.hooks, 'run.agent': agents.map(agent => ({ ...agent, ready: async () => ({ problems: [], warnings: [] }) })) } }
+  return { ...module, hooks: { ...module.hooks, 'run.agent': agents.map(agent => ({ ...agent, ready: async () => ({ problems: [], warnings: [] }), models: async () => MODELS[agent.id] ?? [], saved: async () => ({ effort: () => undefined }) })) } }
 }

@@ -1,7 +1,8 @@
 import { accountRotation, firstAccountOf, inFolder, modelsAskedOnce, type DriverReadyOptions } from '@openagt/agent-driver'
 import { defineModule, type RunAgent } from '@openagt/hooks'
 import { CLAUDE_CODE_CALLS } from './calls.js'
-import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
+import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
+import { claudeSaved } from './claude-settings.js'
 import { CLAUDE_CODE_LOGO } from './logo.js'
 import { claudeLogins } from './logins.js'
 
@@ -23,6 +24,7 @@ export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRo
     calls: CLAUDE_CODE_CALLS,
     accounts: claudeLogins(),
     models: opts => models.read(opts),
+    saved: ({ cwd, personal }) => claudeSaved({ cwd, home: homeOf(), user: personal.skills }),
     // Every part of the person's setup has a switch in Claude Code: none is a warning.
     ready: ({ addedAccount }) => claudeCodeReady({ ...checks, addedAccount }),
     driver: ({ env, personal, accounts }) => new ClaudeCodeDriver({ permissionMode: 'bypassPermissions', env, personal, ...(accounts ? { accounts } : {}) }),

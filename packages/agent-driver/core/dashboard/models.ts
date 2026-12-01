@@ -41,6 +41,33 @@ export function agentOptions(agents: readonly AgentOffered[] | undefined): Agent
   })
 }
 
+/** How many families of models stand in view: the rest are one press away. */
+const FAMILIES = 4
+
+/**
+ * A row's models (his pick A, 2026-12-01): the newest of each family in view, the first of it in the
+ * agent's own order, which is the newest first; every other one under More. A family is a model's
+ * name without its version: Opus 5.5 and Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
+ */
+export function newestAndMore(models: readonly ModelOption[]): { newest: ModelOption[]; more: ModelOption[] } {
+  const seen = new Set<string>()
+  const newest: ModelOption[] = []
+  const more: ModelOption[] = []
+  for (const model of models) {
+    const family = model.label.toLowerCase().replace(/[^a-z]+/g, ' ').trim()
+    const first = !seen.has(family) && newest.length < FAMILIES
+    seen.add(family)
+    ;(first ? newest : more).push(model)
+  }
+  return { newest, more }
+}
+
+/** A word every one of the models' names starts with ("GPT-"), which a row of them leaves out; none for one model. */
+export function sharedStart(models: readonly ModelOption[]): string {
+  const start = models.length > 1 ? (/^[a-z]+[- ]/i.exec(models[0]!.label)?.[0] ?? '') : ''
+  return models.every(model => model.label.startsWith(start) && model.label.length > start.length) ? start : ''
+}
+
 /** A model of the agent, by its id or the full id it runs today. */
 function listed(agent: AgentOffered | undefined, id: string) {
   const models = agent?.models.models ?? []

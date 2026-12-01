@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { computerRpcClient, nextRunAgain, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { AgentPick } from '@openagt/hooks'
-import type { AgentOffered, AgentState, QuotaView } from '../src/server.js'
+import type { AgentDefaults, AgentOffered, AgentState, QuotaView } from '../src/server.js'
 
 // The package's server part, which every piece here reads through: what it reads is this
 // computer's (the coding agents, their accounts, the picks for every next run), so it is called in
@@ -34,6 +34,11 @@ export function usePicked(host: ModuleHost): { picked: AgentPick | undefined; pi
       await reload()
     },
   }
+}
+
+/** What each coding agent runs where nothing is picked, in the project or in none: what a start there is on. Kept in this browser, so the button names the model from its first frame. */
+export function useDefaults(host: ModuleHost, projectId: string | undefined): Record<string, AgentDefaults> | undefined {
+  return usePolled<Record<string, AgentDefaults> | undefined>(() => server(host).defaults(projectId !== undefined ? { projectId } : {}), undefined, SELDOM_MS, [projectId], { remember: `agent-driver:defaults:${projectId ?? ''}`, stored: true }).value
 }
 
 /** Whether each coding agent can run here, asked again at the pace its last answer calls for: often while an install runs, less while an agent is missing. */

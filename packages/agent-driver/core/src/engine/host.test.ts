@@ -15,7 +15,7 @@ import { markerCard, writeMarker } from './records.js'
 import { GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
-import { NOW } from './run-test-support.js'
+import { NOW, testAgent } from './run-test-support.js'
 import { memorySettings } from '@openagt/hooks/testing'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
@@ -142,6 +142,32 @@ test('a run whose options name no coding agent is on its profile\'s, else on the
     )
     await here.check!({ project, options: {} })
     assert.equal(checked.at(-1), 'codex', 'a check is asked of the agent the picks would run')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a run with no model picked, or no effort, is started on what its agent runs then, as the launcher shows it; an agent that cannot say gets neither', async () => {
+  const repo = await testRepo()
+  try {
+    const claude = { ...testAgent('claude-code'), models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'high'], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: ['low'], defaultEffort: 'low' }] }
+    const codex = { ...testAgent('codex'), models: async () => Promise.reject(new Error('not logged in')) }
+    const { host: here, runs } = host({ agents: async () => [claude, codex], settings: async () => memorySettings() })
+    const project = projectAt(repo)
+    const start = (agent: Record<string, string>) => here.start({ project, prompt: 'x', options: { 'agent-driver': agent }, title: false })
+    await here.start({ project, prompt: 'x', options: {}, title: false })
+    await start({ driver: 'claude-code', model: 'sonnet' })
+    await start({ driver: 'claude-code', model: 'opus', effort: 'low' })
+    await start({ driver: 'codex' })
+    assert.deepEqual(
+      runs.map(run => [run.driver, run.model, run.effort]),
+      [
+        [undefined, 'opus', 'high'],
+        ['claude-code', 'sonnet', 'low'],
+        ['claude-code', 'opus', 'low'],
+        ['codex', undefined, undefined],
+      ],
+    )
   } finally {
     await removeRepo(repo)
   }

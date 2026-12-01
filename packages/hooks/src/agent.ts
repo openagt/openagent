@@ -70,6 +70,12 @@ export interface Driver {
   listModels?(opts?: { signal?: AbortSignal }): Promise<DriverModel[]>
 }
 
+/** What a coding agent's own settings name: a model, and the effort for a model. */
+export interface AgentSaved {
+  model?: string
+  effort(model: string): string | undefined
+}
+
 /**
  * A coding agent, as a module fills `run.agent` with it (#2394): what a run on it is built with,
  * and whether one can start here. The run engine names no agent: it takes the one a run's options
@@ -101,6 +107,12 @@ export interface RunAgent {
    * program is not on this computer.
    */
   models?(opts?: { fresh?: boolean }): Promise<DriverModel[]>
+  /**
+   * The model and the effort its own settings on this computer name, the project's in `cwd` and the
+   * person's, which `personal.skills` off leaves out: what a run takes where none is picked.
+   * `effort` is the one for a model, by its full id. Absent: it has no settings OpenAgent reads.
+   */
+  saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
   /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or logged out. */
   ready(opts: RunAgentReadyOptions): Promise<DriverReadiness>
   /** The driver one run's sessions start on, unrestricted: nobody is there to approve what its agent does in the run's checkout. */
@@ -147,8 +159,10 @@ export interface DriverModel {
    * in the order the agent lists them. Empty or absent: this model takes no effort.
    */
   efforts?: string[]
-  /** The effort it thinks at when none is picked, when its agent says: Codex's list does, Claude Code's does not. */
+  /** The effort it thinks at when none is picked: as its agent lists it (Codex), or as its adapter knows it (Claude Code). */
   defaultEffort?: string
+  /** The model its agent recommends: what it runs when none is picked. At most one of the list; with none, the first is. */
+  recommended?: true
   /** How many tokens of conversation it holds, when the agent says; absent when it does not. */
   contextWindow?: number
 }

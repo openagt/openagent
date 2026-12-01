@@ -4,7 +4,8 @@ import { PassThrough, Readable, Writable } from 'node:stream'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ClaudeCodeDriver, settingsEffort, claudeCodeReady } from './claude-code.js'
+import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
+import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
 import type { DriverEvent } from '@openagt/hooks'
@@ -433,14 +434,23 @@ test("a logged session's card says how hard the model thinks: the effort picked,
     await writeFile(join(dir, '.claude', file), JSON.stringify({ effortLevel: level }))
   }
   try {
-    assert.equal(await settingsEffort(cwd, home, true), undefined, 'no file sets one: Claude Code does not say its default')
+    assert.equal((await claudeSaved({ cwd, home, user: true })).effort('claude-opus-5-5'), undefined, 'no file sets one: Claude Code does not say its default')
     await settings(home, 'settings.json', 'high')
-    assert.equal(await settingsEffort(cwd, home, true), 'high')
-    assert.equal(await settingsEffort(cwd, home, false), undefined, "skills off leaves the person's own settings out")
+    assert.equal((await claudeSaved({ cwd, home, user: true })).effort('claude-opus-5-5'), 'high')
+    assert.equal((await claudeSaved({ cwd, home, user: false })).effort('claude-opus-5-5'), undefined, "skills off leaves the person's own settings out")
     await settings(cwd, 'settings.json', 'low')
-    assert.equal(await settingsEffort(cwd, home, true), 'low', "the project's before the person's")
+    assert.equal((await claudeSaved({ cwd, home, user: true })).effort('claude-opus-5-5'), 'low', "the project's before the person's")
     await settings(cwd, 'settings.local.json', 'max')
-    assert.equal(await settingsEffort(cwd, home, false), 'max', 'the local before the project')
+    assert.equal((await claudeSaved({ cwd, home, user: false })).effort('claude-opus-5-5'), 'max', 'the local before the project')
+
+    // A model's own level goes before the one for every model, and `default` is no model.
+    await writeFile(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ model: 'default', effortLevel: 'low', modelSettings: { 'claude-opus-5-5': { effortLevel: 'max' } } }))
+    const saved = await claudeSaved({ cwd, home, user: true })
+    assert.deepEqual([saved.effort('claude-opus-5-5'), saved.effort('claude-fable-5-2'), saved.model], ['max', 'low', undefined])
+    await writeFile(join(home, '.claude', 'settings.json'), JSON.stringify({ model: 'opus' }))
+    await writeFile(join(cwd, '.claude', 'settings.json'), 'not json')
+    assert.equal((await claudeSaved({ home, user: true })).model, 'opus')
+    assert.equal((await claudeSaved({ cwd, home, user: true })).effort('claude-opus-5-5'), 'max', 'a file that is not settings is passed over')
 
     const lines = [JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1', model: 'claude-opus-5-5' }), JSON.stringify({ type: 'result', result: 'ok', session_id: 's1' })]
     const logged = async (id: string, effort?: string) => {

@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
   Facts,
   PackageLogo,
-
   SETUP_PICK_CLASS,
   Segmented,
   SetupLine,
@@ -27,14 +26,16 @@ import {
   TooltipTrigger,
   cn,
   effortLabel,
+  segmentClass,
   useModuleHost,
   type UiComposerControlProps,
   PERMISSIONS_SETTINGS,
 } from '@openagt/ui/module'
+import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEfforts, modelName, type AgentOption } from './models.js'
-import { useAgentsOffered, usePicked } from './reads.js'
+import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
+import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -43,13 +44,16 @@ import { useAgentsOffered, usePicked } from './reads.js'
 // agent's accounts on this computer, the one its runs take first: who runs it is picked where what
 // runs is. The menu's button says the model and the level ("Opus 5.5 Low").
 //
+// Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
+// the level the next run is on are lit, as its start reads them (`../src/in-force.ts`).
+//
 // In the launcher a pick is the next run's, and the one every next run on this computer is on (the
 // catalog's `PICKED_AGENT`, which a run reads where its options name no agent). In a session it says
 // what the run's record keeps, and offers nothing. In a profile's editor it is the profile's: its
 // agent and model in one menu, and the accounts its runs take.
 
-/** What a sentence says when no model is pinned and the coding agent picks for itself (#1143). */
-const NO_MODEL_PINNED = "the coding agent's default"
+/** What is said where no model, or no level, is picked, and none is known: in a profile that leaves it to the launcher. */
+const NOT_PICKED = 'Not picked'
 
 /** agent-driver's slice of the options. */
 function sliceOf(options: RunOptions): AgentDriverOptions {
@@ -71,9 +75,6 @@ function withSlice(options: RunOptions, slice: SliceChange): RunOptions {
  * (his pick): the coding agent's mark, the model's name, and how hard it thinks as smaller, quieter
  * words on the line's middle, neither raised nor a badge.
  */
-/** What the model button says where no model is picked: the coding agent's own default. */
-const DEFAULT_MODEL_WORD = 'Default'
-
 export function ModelWords({ logo, name, effort }: { logo?: string | undefined; name?: string | undefined; effort?: string | undefined }) {
   return (
     <>
@@ -107,7 +108,7 @@ function modelLabel(agent: AgentOption | undefined, model: string | undefined): 
 export interface EffortChoice {
   /** The levels the picked model offers, in the agent's own order. Empty: the menu has no effort part. */
   levels: readonly string[]
-  /** The level in force, or `undefined` for the agent's own default. */
+  /** The level in force, or `undefined` when none is picked. */
   level?: string | undefined
   /** Told the new level, or `undefined` when the pick is cleared back to the agent's default. */
   onChange: (level: string | undefined) => void
@@ -115,7 +116,7 @@ export interface EffortChoice {
 
 /** What the model's words say, for a reader and for the box's menu button's hover. */
 function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined): string {
-  return `Coding agent: ${current?.label ?? ''} · Model: ${modelLabel(current, model) ?? NO_MODEL_PINNED}${levels.length > 0 ? ` · Effort: ${level ?? "the coding agent's default"}` : ''}`
+  return `Coding agent: ${current?.label ?? ''} · Model: ${modelLabel(current, model) ?? NOT_PICKED}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
 }
 
 export function AgentMenu({
@@ -149,8 +150,8 @@ export function AgentMenu({
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger render={<DropdownMenuTrigger type="button" disabled={busy} aria-label={said} className={SETUP_PICK_CLASS} />}>
-          {/* The model by its name, "Default" where none is picked: the button never says nothing but a mark. */}
-          <ModelWords logo={current?.logo} name={current?.logo !== undefined ? (currentModelLabel ?? DEFAULT_MODEL_WORD) : [current?.label, currentModelLabel ?? DEFAULT_MODEL_WORD].join(' ')} effort={level} />
+          {/* The model by its name, "Not picked" where none is: the button never says nothing but a mark. */}
+          <ModelWords logo={current?.logo} name={current?.logo !== undefined ? (currentModelLabel ?? NOT_PICKED) : [current?.label, currentModelLabel ?? NOT_PICKED].join(' ')} effort={level} />
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </TooltipTrigger>
         <TooltipContent>{said}</TooltipContent>
@@ -189,7 +190,7 @@ export function AgentMenu({
             <DropdownMenuGroup>
               <DropdownMenuLabel>Effort</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => effort!.onChange(undefined)}>
-                The coding agent's default
+                {NOT_PICKED}
                 <MenuTick on={effort?.level === undefined} />
               </DropdownMenuItem>
               {levels.map(one => (
@@ -238,18 +239,18 @@ function SessionAgent({ options, say }: UiComposerControlProps) {
   const agents = useAgentsOffered(host)
   const { driver, model, effort } = sliceOf(options)
   const agent = agents?.find(one => one.id === driver)
-  const name = model !== undefined ? modelName(agent, model) : DEFAULT_MODEL_WORD
+  const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  const words = agent !== undefined ? `Coding agent: ${agent.label} · Model: ${model !== undefined ? name : NO_MODEL_PINNED}${level !== undefined ? ` · Effort: ${level}` : ''}` : undefined
-  const short = agent !== undefined ? shortOf(name, level) : undefined
-  useEffect(() => say(words !== undefined && short !== undefined ? { words, short } : undefined), [say, words, short])
-  // The same words as the launcher's, said and not offered: its model, "Default" where it ran on the agent's own.
+  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}` : undefined
+  const short = agent !== undefined && name !== undefined ? shortOf(name, level) : undefined
+  useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
+  // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) return null
   const tip = 'A session keeps the coding agent and the model it started with'
   return (
     <>
       <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
-      <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />
+      {name !== undefined && <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />}
     </>
   )
 }
@@ -268,7 +269,7 @@ function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: {
       </SetupRow>
       <SetupRow icon={<Sparkles aria-hidden />} label="Model">
         {current && current.models.length > 0 ? (
-          <Segmented size="sm" label="Model" value={current.models.some(m => m.value === model) ? (model ?? null) : null} disabled={busy} options={current.models.map(m => ({ value: m.value, label: m.label }))} onChange={onModel} />
+          <ModelRow models={current.models} model={model} busy={busy} onModel={onModel} />
         ) : (
           <span className="text-[0.8125rem] text-muted-foreground">{current?.modelsNote}</span>
         )}
@@ -278,10 +279,10 @@ function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: {
           <Segmented
             size="sm"
             label="Effort"
-            value={level === undefined ? DEFAULT_LEVEL : effort.levels.includes(level) ? level : null}
+            value={level !== undefined && effort.levels.includes(level) ? level : null}
             disabled={busy}
-            options={[{ value: DEFAULT_LEVEL, label: DEFAULT_MODEL_WORD, description: "The coding agent's default" }, ...effort.levels.map(one => ({ value: one, label: effortLabel(one) }))]}
-            onChange={next => effort.onChange(next === DEFAULT_LEVEL ? undefined : next)}
+            options={effort.levels.map(one => ({ value: one, label: effortLabel(one) }))}
+            onChange={effort.onChange}
           />
         </SetupRow>
       )}
@@ -294,26 +295,68 @@ function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: {
   )
 }
 
-/** The effort segment that clears the pick back to the coding agent's own level: no level an agent names. */
-const DEFAULT_LEVEL = ':default'
+/**
+ * The launcher's models (his pick A, 2026-12-01): the newest of each family in view, the others
+ * under More, whose press says the model while it is one of them.
+ */
+function ModelRow({ models, model, busy, onModel }: { models: AgentOption['models']; model: string | undefined; busy: boolean; onModel: (model: string) => void }) {
+  const { newest, more } = newestAndMore(models)
+  const start = sharedStart(models)
+  const short = (label: string): string => label.slice(start.length)
+  const picked = more.find(one => one.value === model)
+  return (
+    <Segmented
+      size="sm"
+      label="Model"
+      value={newest.some(one => one.value === model) ? (model ?? null) : null}
+      disabled={busy}
+      options={newest.map(one => ({ value: one.value, label: short(one.label), ...(start !== '' ? { description: one.label } : {}) }))}
+      onChange={onModel}
+      {...(more.length > 0
+        ? {
+            more: (
+              <DropdownMenu>
+                <DropdownMenuTrigger type="button" disabled={busy} aria-label={picked ? `More models, ${picked.label} picked` : 'More models'} {...(picked ? { 'data-checked': '' } : {})} className={cn(segmentClass('sm'), 'gap-1', !picked && 'data-[popup-open]:bg-transparent data-[popup-open]:text-foreground')}>
+                  {picked ? short(picked.label) : 'More'}
+                  <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {more.map(one => (
+                    <DropdownMenuItem key={one.value} onClick={() => onModel(one.value)}>
+                      {one.label}
+                      <MenuTick on={one.value === model} />
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ),
+          }
+        : {})}
+    />
+  )
+}
 
 /** In the launcher and in a profile's editor: the menu, and in a profile its accounts. */
-function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlProps) {
+function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiComposerControlProps) {
   const host = useModuleHost()
   const offered = useAgentsOffered(host)
   const agents = agentOptions(offered)
   // Who runs it is picked where what runs is, in the launcher: a profile's accounts are its own ticks.
   const withAccounts = useMenuAgents(agents, box === 'launcher')
   const { picked, pick } = usePicked(host)
+  const defaults = useDefaults(host, projectId)
   const slice = sliceOf(options)
   // The launcher's run names its own agent once one is picked for it; else it runs on its profile's, or on the one picked for every next run.
   const shown = box === 'launcher' && slice.driver === undefined ? (picked ?? {}) : slice
   const agent = offered?.find(one => one.id === shown.driver) ?? offered?.[0]
-  const levels = modelEfforts(agent, shown.model)
+  // The launcher shows what its run is on; a profile, what it picks itself.
+  const on = box === 'launcher' && agent ? inForce(shown, defaults?.[agent.id] ?? { efforts: {} }) : shown
+  const levels = modelEfforts(agent, on.model)
   const current = agents.find(one => one.value === agent?.id)
-  const level = shown.effort !== undefined ? effortLabel(shown.effort) : undefined
-  const said = agents.length > 0 ? saidOf(current, shown.model, levels, level) : undefined
-  const short = agents.length > 0 ? shortOf(modelLabel(current, shown.model) ?? DEFAULT_MODEL_WORD, level) : undefined
+  const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
+  const said = agents.length > 0 ? saidOf(current, on.model, levels, level) : undefined
+  const name = modelLabel(current, on.model)
+  const short = name !== undefined ? shortOf(name, level) : undefined
   useEffect(() => say(said !== undefined ? { words: said, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [said, short, say, box])
   const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort'>): void => {
     const was = { driver: shown.driver, model: shown.model, effort: shown.effort }
@@ -328,10 +371,11 @@ function PickAgent({ in: box, options, onChange, busy, say }: UiComposerControlP
       <AgentRows
         agents={withAccounts}
         current={withAccounts.find(one => one.value === agent?.id)}
-        model={shown.model}
-        effort={{ levels, level: shown.effort, onChange: effort => change({ effort }) }}
+        model={on.model}
+        // The level is of the model shown: its agent goes with it, and the model when one is picked.
+        effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, effort }) }}
         busy={busy}
-        // An agent picked alone runs on its own default model; a model is always one agent's own, so the effort goes with the model it was picked for.
+        // An agent picked alone runs on the model it has where none is picked; a model is always one agent's own, so the effort goes with the model it was picked for.
         onAgent={driver => change({ driver, model: undefined, effort: undefined })}
         onModel={model => change({ driver: agent?.id, model, effort: undefined })}
       />

@@ -9,6 +9,7 @@ test('the server part reads with reads and changes with acts; the accounts chang
   assert.deepEqual(Object.fromEntries(Object.entries(server).map(([name, fn]) => [name, rpcKind(fn)])), {
     agents: 'read',
     picked: 'read',
+    defaults: 'read',
     pick: 'act',
     naming: 'read',
     setNaming: 'act',

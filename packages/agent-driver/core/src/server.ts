@@ -1,10 +1,12 @@
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { callerEnv, NAME_RUNS, PICKED_AGENT, PICKED_PROFILE, PROFILES, profileOf, type AgentPick } from '@openagt/hooks'
+import { callerEnv, sessionsHome, NAME_RUNS, PICKED_AGENT, PICKED_PROFILE, PROFILES, profileOf, type AgentPick } from '@openagt/hooks'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
 import { readUsage } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
+import { readPersonal } from './engine/config.js'
+import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsOf, type AgentModels } from './models.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
@@ -16,7 +18,7 @@ import { quotaHere, type QuotaView } from './usage/quota.js'
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; and the images a message box keeps for its message.
 
-export type { AgentModels, AgentState, AgentUpdate, AgentUpdateResult, QuotaView }
+export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, QuotaView }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -53,6 +55,17 @@ export const picked = read(async (host: RpcComputerHost, input: { profile?: stri
   const { driver, model, effort } = profileOf(await host.settings.get(PROFILES), id).options['agent-driver'] ?? {}
   if (driver === undefined) return host.settings.get(PICKED_AGENT)
   return { driver, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
+})
+
+/**
+ * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
+ * none: what its settings name, else what it recommends (`in-force.ts`), as a start reads it: `defaults`.
+ */
+export const defaults = read(async (host: RpcComputerHost, input: { projectId?: string }): Promise<Record<string, AgentDefaults>> => {
+  const project = typeof input?.projectId === 'string' ? (await host.projects()).find(one => one.id === input.projectId) : undefined
+  const cwd = project?.dir ?? sessionsHome()
+  const personal = await readPersonal(cwd, () => {})
+  return Object.fromEntries(await Promise.all((await codingAgents()).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
 /** Pick the coding agent, model and effort every next run on this computer is on: `pick`. */

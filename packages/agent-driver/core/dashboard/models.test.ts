@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { agentOptions, modelEfforts, modelName } from './models.js'
+import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart } from './models.js'
 
 const CLAUDE = { id: 'claude-code', label: 'Claude Code', list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'medium', 'high'] }, { id: 'haiku', name: 'Haiku 5.5' }] } }
 
@@ -45,5 +45,28 @@ describe('modelEfforts', () => {
     expect(modelEfforts(CLAUDE, 'haiku')).toEqual([])
     expect(modelEfforts(CLAUDE, undefined)).toEqual([])
     expect(modelEfforts(undefined, 'opus')).toEqual([])
+  })
+})
+
+describe("a row's models", () => {
+  const of = (...labels: string[]) => labels.map(label => ({ value: label, label }))
+  const said = (...labels: string[]) => {
+    const { newest, more } = newestAndMore(of(...labels))
+    return [newest.map(model => model.label), more.map(model => model.label)]
+  }
+
+  test('the first of each family is in view, every other one under More, both in the agent\'s order', () => {
+    expect(said('Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5', 'Fable 5.1', 'Sonnet 5', 'Opus 4.8')).toEqual([['Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5'], ['Fable 5.1', 'Sonnet 5', 'Opus 4.8']])
+    expect(said('GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra', 'GPT-6.1-Sol', 'GPT-6-Luna', 'GPT-5.6-Terra')).toEqual([['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra', 'GPT-6-Luna'], ['GPT-6.1-Sol', 'GPT-5.6-Terra']])
+  })
+
+  test('a fifth family is under More', () => {
+    expect(said('A 1', 'B 1', 'C 1', 'D 1', 'E 1')).toEqual([['A 1', 'B 1', 'C 1', 'D 1'], ['E 1']])
+  })
+
+  test('what every name starts with is left out, and nothing where they share no word', () => {
+    expect(sharedStart(of('GPT-6.2-Sol', 'GPT-6-Luna'))).toBe('GPT-')
+    expect(sharedStart(of('Opus 5.5', 'Fable 5.2'))).toBe('')
+    expect(sharedStart(of('GPT-5.6'))).toBe('')
   })
 })
