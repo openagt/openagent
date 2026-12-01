@@ -1,13 +1,24 @@
 'use client'
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import { Radio } from '@base-ui/react/radio'
+import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils.js'
+
+/** A segment of a {@link Segmented} track, for a press beside its radios (`more`); lit, with `data-checked` on it. */
+export function segmentClass(size: 'md' | 'sm' = 'md'): string {
+  return cn(
+    'focus-ring flex flex-1 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] data-[disabled]:opacity-50',
+    size === 'sm' ? 'h-6 flex-none px-2 text-xs max-md:h-9 max-md:flex-1 max-md:px-1.5' : 'h-7 px-3 text-sm max-md:h-10',
+    'text-muted-foreground pointer-fine:hover:text-foreground data-[checked]:bg-card data-[checked]:text-foreground data-[checked]:shadow-sm data-[checked]:ring-1 data-[checked]:ring-hairline',
+  )
+}
 
 /**
  * One pick among a few short words that all stay in view, as a track of segments: the picked one a
  * card on the track, as the filter chips draw theirs. A radio group: the arrow keys move the pick,
  * and a screen reader says the group's name and each word. `null` picks none of them (no model
  * pinned). `sm` is the box's menu's: a step smaller, and the segments wrap where the row is narrow, filling each line on a phone.
+ * `more` is a press at the track's end that holds the picks not in view, a menu's button drawn as a segment ({@link segmentClass}).
  */
 export function Segmented<T extends string>({
   label,
@@ -16,6 +27,7 @@ export function Segmented<T extends string>({
   onChange,
   disabled,
   size = 'md',
+  more,
   className,
 }: {
   label: string
@@ -24,6 +36,7 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void
   disabled?: boolean | undefined
   size?: 'md' | 'sm'
+  more?: ReactNode
   className?: string
 }) {
   return (
@@ -40,15 +53,12 @@ export function Segmented<T extends string>({
           value={option.value}
           disabled={option.disabled}
           {...(option.description !== undefined ? { title: option.description } : {})}
-          className={cn(
-            'focus-ring flex flex-1 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] data-[disabled]:opacity-50',
-            size === 'sm' ? 'h-6 flex-none px-2 text-xs max-md:h-9 max-md:flex-1 max-md:px-1.5' : 'h-7 px-3 text-sm max-md:h-10',
-            'text-muted-foreground pointer-fine:hover:text-foreground data-[checked]:bg-card data-[checked]:text-foreground data-[checked]:shadow-sm data-[checked]:ring-1 data-[checked]:ring-hairline',
-          )}
+          className={segmentClass(size)}
         >
           {option.label}
         </Radio.Root>
       ))}
+      {more}
     </RadioGroupPrimitive>
   )
 }

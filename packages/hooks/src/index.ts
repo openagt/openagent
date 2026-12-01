@@ -42,6 +42,7 @@ export {
   type ReadyPrompt,
   type RotatedTurn,
   type RunAgent,
+  type AgentSaved,
   type RunAgentOptions,
   type RunAgentReadyOptions,
   type SessionLog,

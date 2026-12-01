@@ -282,7 +282,7 @@ export { OptionLabel } from '../components/ui/option-label.js'
 // A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
 export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupLine, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass } from '../components/SessionSetup.js'
 export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
-export { Segmented } from '../components/ui/segmented.js'
+export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the usage card the usage bar's line.

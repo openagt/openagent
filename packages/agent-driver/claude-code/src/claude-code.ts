@@ -1,10 +1,10 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readClaudeQuota } from './claude-code-quota.js'
 import { readClaudeModels } from './claude-code-models.js'
+import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
@@ -122,6 +122,11 @@ export class ClaudeCodeDriver implements Driver {
   }
 }
 
+/** The person's home, in an environment. */
+export function homeOf(env: NodeJS.ProcessEnv = process.env): string {
+  return env['HOME'] ?? homedir()
+}
+
 /** The options with the person's setup parts that are off turned into Claude Code's own switches. */
 function withPersonal(opts: ClaudeCodeDriverOptions): ClaudeCodeDriverOptions {
   const personal = opts.personal
@@ -133,26 +138,12 @@ function withPersonal(opts: ClaudeCodeDriverOptions): ClaudeCodeDriverOptions {
   return { ...opts, env, ...(extraArgs.length > 0 ? { extraArgs } : {}) }
 }
 
-/**
- * The effort Claude Code's settings set (`effortLevel`), as it reads them when none is passed: the
- * checkout's local settings, its project settings, then the person's own, which `skills` off
- * leaves out (`--setting-sources project,local`). None when no file sets one: Claude Code does not
- * say which default it then uses.
- */
-export async function settingsEffort(cwd: string, home: string, user: boolean): Promise<string | undefined> {
-  const files = [join(cwd, '.claude', 'settings.local.json'), join(cwd, '.claude', 'settings.json'), ...(user ? [join(home, '.claude', 'settings.json')] : [])]
-  for (const file of files) {
-    const settings = await readFile(file, 'utf8').then(text => JSON.parse(text) as unknown, () => undefined)
-    const level = typeof settings === 'object' && settings !== null ? (settings as Record<string, unknown>)['effortLevel'] : undefined
-    if (typeof level === 'string' && level !== '') return level
+/** The model said with how hard it thinks, as `effort` says it of the model, when it does. */
+function withEffort(emit: (event: DriverEvent) => void, effort: (model: string) => string | undefined): (event: DriverEvent) => void {
+  return event => {
+    const level = event.type === 'model' ? effort(event.model) : undefined
+    emit(event.type === 'model' && level !== undefined ? { ...event, effort: level } : event)
   }
-  return undefined
-}
-
-/** The model said with `effort`, when there is one. */
-function withEffort(emit: (event: DriverEvent) => void, effort: string | undefined): (event: DriverEvent) => void {
-  if (effort === undefined) return emit
-  return event => emit(event.type === 'model' ? { ...event, effort } : event)
 }
 
 let sessionCounter = 0
@@ -172,7 +163,7 @@ export class ClaudeCodeSession implements DriverSession {
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   /** {@link effortInForce}, read once for the session. */
-  private effort: Promise<string | undefined> | undefined
+  private effort: Promise<(model: string) => string | undefined> | undefined
   /** The Claude account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
   private readonly current: { account?: string } = {}
 
@@ -215,9 +206,10 @@ export class ClaudeCodeSession implements DriverSession {
     return finishTurn(this, turn, opts, emit)
   }
 
-  /** How hard the model thinks: the one picked, else the one Claude Code's settings set, read once for the session. */
-  private effortInForce(): Promise<string | undefined> {
-    return (this.effort ??= this.startOpts.effort !== undefined ? Promise.resolve(this.startOpts.effort) : settingsEffort(this.cwd, (this.config.env ?? process.env)['HOME'] ?? homedir(), this.config.personal?.skills !== false))
+  /** How hard a model thinks: the level picked, else the one Claude Code's settings name for it, read once for the session. */
+  private effortInForce(): Promise<(model: string) => string | undefined> {
+    const picked = this.startOpts.effort
+    return (this.effort ??= picked !== undefined ? Promise.resolve(() => picked) : claudeSaved({ cwd: this.cwd, home: homeOf(this.config.env), user: this.config.personal?.skills !== false }).then(saved => saved.effort))
   }
 
   /**
@@ -324,7 +316,7 @@ export class ClaudeCodeSession implements DriverSession {
     if (resumeId) args.push('--resume', resumeId)
     else if (system) args.push('--append-system-prompt', system)
     if (this.startOpts.model) args.push('--model', this.startOpts.model)
-    // How hard the model may think (`claude --effort <level>`); the CLI's own default when none.
+    // How hard the model may think (`claude --effort <level>`); the one its settings name, else its own, when none is given.
     if (this.startOpts.effort) args.push('--effort', this.startOpts.effort)
     // Nothing to do in the folder, so nothing to do it with: the CLI's built-in tools and the MCP
     // servers it would otherwise load are most of what such a turn sends, and a model with no tool

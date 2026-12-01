@@ -45,20 +45,20 @@ describe('Settings › Coding agent', () => {
     expect(host.openSettings).toHaveBeenCalledWith('permissions')
   })
 
-  test("the Model row offers the agent's own list, after the agent's own default; each saved by its id, the default as none", async () => {
+  test("the Model row offers the agent's own list, after no pick; each saved by its id, no pick as none", async () => {
     const { saves } = open()
     await waitFor(async () =>
       expect(await offered(select('Model'))).toEqual([
-        ['Default', false],
+        ['Not picked', false],
         ['Opus 5.5', false],
         ['Fable 5.1', false],
       ]),
     )
-    expect(showing(select('Model'))).toBe('Default')
+    expect(showing(select('Model'))).toBe('Not picked')
     await pick(select('Model'), 'Opus 5.5')
     await waitFor(() => expect(showing(select('Model'))).toBe('Opus 5.5'))
-    await pick(select('Model'), 'Default')
-    await waitFor(() => expect(showing(select('Model'))).toBe('Default'))
+    await pick(select('Model'), 'Not picked')
+    await waitFor(() => expect(showing(select('Model'))).toBe('Not picked'))
     expect(saves()).toEqual([
       ['pick', { model: 'opus' }],
       ['pick', {}],
@@ -68,7 +68,7 @@ describe('Settings › Coding agent', () => {
   test('a saved model the agent does not list is kept, by its id, since a start is still given it', async () => {
     open({ picked: { driver: 'claude-code', model: 'fable' } })
     await waitFor(() => expect(showing(select('Model'))).toBe('fable'))
-    expect(await choices(select('Model'))).toEqual(['Default', 'Opus 5.5', 'Fable 5.1', 'fable'])
+    expect(await choices(select('Model'))).toEqual(['Not picked', 'Opus 5.5', 'Fable 5.1', 'fable'])
     // The line is the saved id itself, not only its words: it is the one the list marks as the pick.
     const lines = within(await openList(select('Model'))).getAllByRole('option')
     expect(lines.map(line => line.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true'])
@@ -79,7 +79,7 @@ describe('Settings › Coding agent', () => {
     open({ picked: { driver: 'codex' } })
     await waitFor(() => expect(showing(select('Coding agent'))).toBe('Codex'))
     expect(await offered(select('Model'))).toEqual([
-      ['Default', false],
+      ['Not picked', false],
       ['not logged in', true],
     ])
   })
@@ -90,7 +90,7 @@ describe('Settings › Coding agent', () => {
     expect(await choices(select('Coding agent'))).toEqual(['Claude Code', 'Codex'])
     await pick(select('Coding agent'), 'Codex')
     await waitFor(() => expect(showing(select('Coding agent'))).toBe('Codex'))
-    expect(showing(select('Model'))).toBe('Default')
+    expect(showing(select('Model'))).toBe('Not picked')
     expect(saves()).toEqual([['pick', { driver: 'codex' }]])
   })
 

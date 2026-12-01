@@ -166,7 +166,7 @@ test("the box's menu opens from the keyboard with the keyboard in its search, an
     const button = boxMenuButton(page)
     // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
     await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
-    await button.filter({ hasText: 'Default' }).waitFor()
+    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
     await button.focus()
     await page.keyboard.press('Enter')
     const search = page.getByLabel('Search projects and repos')

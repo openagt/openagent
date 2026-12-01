@@ -1,0 +1,42 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import type { AgentSaved, DriverModel } from '@openagt/hooks'
+import { agentDefaults, inForce } from './in-force.js'
+import { testAgent } from './engine/run-test-support.js'
+
+// What a run is on where nothing is picked, and what a pick leaves to it.
+
+const PERSONAL = { memory: true, connectors: true, skills: true }
+const LEVELS = ['low', 'medium', 'high']
+const MODELS: DriverModel[] = [
+  { id: 'fable', name: 'Fable 5.2', resolvedId: 'claude-fable-5-2', efforts: LEVELS, defaultEffort: 'medium' },
+  { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: LEVELS, defaultEffort: 'medium', recommended: true },
+  { id: 'claude-haiku-4-5', name: 'Haiku 4.5' },
+]
+const agent = (models: () => Promise<DriverModel[]>, saved?: AgentSaved) => ({ ...testAgent('claude-code'), models, ...(saved ? { saved: async () => saved } : {}) })
+const read = (saved?: AgentSaved, models = MODELS) => agentDefaults(agent(async () => models, saved), { personal: PERSONAL })
+
+test('with no settings, the model is the recommended one, else the first listed, each model at its own level', async () => {
+  assert.deepEqual(await read(), { model: 'opus', efforts: { fable: 'medium', opus: 'medium' } })
+  assert.equal((await read(undefined, MODELS.slice(0, 1))).model, 'fable')
+})
+
+test("what the agent's settings name goes first: the model by any of its ids, a model it does not list too, and the level of each model, one the model does not take passed over", async () => {
+  const saved = (model: string, level: (id: string) => string | undefined = () => undefined): AgentSaved => ({ model, effort: level })
+  assert.equal((await read(saved('claude-fable-5-2'))).model, 'fable')
+  assert.equal((await read(saved('opusplan'))).model, 'opusplan')
+  assert.deepEqual((await read({ effort: id => (id === 'claude-opus-5-5' ? 'high' : 'ultra') })).efforts, { fable: 'medium', opus: 'high' })
+})
+
+test('an agent that cannot list its models says only what its settings name', async () => {
+  const broken = agent(async () => Promise.reject(new Error('not logged in')))
+  assert.deepEqual(await agentDefaults(broken, { personal: PERSONAL }), { efforts: {} })
+})
+
+test('a pick wins over them, and a model picked alone runs at its own level', async () => {
+  const defaults = await read({ effort: id => (id === 'claude-fable-5-2' ? 'high' : undefined) })
+  assert.deepEqual(inForce({}, defaults), { model: 'opus', effort: 'medium' })
+  assert.deepEqual(inForce({ model: 'fable' }, defaults), { model: 'fable', effort: 'high' })
+  assert.deepEqual(inForce({ effort: 'low' }, defaults), { model: 'opus', effort: 'low' })
+  assert.deepEqual(inForce({ model: 'claude-haiku-4-5' }, defaults), { model: 'claude-haiku-4-5' })
+})

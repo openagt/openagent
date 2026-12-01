@@ -37,7 +37,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     assert.equal((await stat(imagesDir())).mode & 0o777, 0o700, 'readable by this user alone')
 
     const agentId = await world.startAgent(project, 'What word is in this screenshot?', { images: [kept.name] })
-    assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: agentId, prompt: 'What word is in this screenshot?', publish: 'commit', images: [kept.name] })
+    assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: agentId, prompt: 'What word is in this screenshot?', model: 'opus', publish: 'commit', images: [kept.name] })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
     const starts = async () => (await rpc(onAgent)(project.id, agentId)).flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))

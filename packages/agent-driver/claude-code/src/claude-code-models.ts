@@ -104,8 +104,8 @@ export function readClaudeModels(opts: ReadClaudeModelsOptions = {}): Promise<Dr
  * Read one line of the CLI's output: the models when it is the answer to the `initialize` request,
  * the CLI's own error when that request failed, `undefined` for any other line.
  *
- * The CLI's first entry, `default`, is not a model: it is "no pick", which a caller already has by
- * passing no model. It is left out, so every entry names one model. An alias carries the full id
+ * The CLI's first entry, `default`, is not a model: it is "no pick". It is left out, so every entry
+ * names one model, and the model it runs is the recommended one. An alias carries the full id
  * it runs today (`claude-opus-5-5` for `opus`), the id a run on it names.
  */
 export function parseInitializeLine(line: string): { models: DriverModel[] } | { error: string } | undefined {
@@ -123,6 +123,7 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
   const listed = record(response['response'])?.['models']
   if (!Array.isArray(listed)) return { error: 'Claude Code answered without a model list' }
   const models: DriverModel[] = []
+  const recommended = listed.map(record).find(model => model?.['value'] === 'default')?.['resolvedModel']
   for (const entry of listed) {
     const model = record(entry)
     const id = model?.['value']
@@ -140,11 +141,18 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
       name,
       ...(typeof resolved === 'string' && resolved !== id ? { resolvedId: resolved } : {}),
       ...(efforts.length > 0 ? { efforts } : {}),
+      ...(efforts.includes(DEFAULT_EFFORT) ? { defaultEffort: DEFAULT_EFFORT } : {}),
       ...(window !== undefined ? { contextWindow: window } : {}),
     })
   }
+  // Two entries can run one model (an alias, and its full id): the first is the one.
+  const first = typeof recommended === 'string' ? models.find(model => (model.resolvedId ?? model.id) === recommended) : undefined
+  if (first) first.recommended = true
   return { models }
 }
+
+/** The effort a Claude model thinks at where no settings name one: the CLI does not list it, its documentation says it (code.claude.com/docs/en/model-config). */
+const DEFAULT_EFFORT = 'medium'
 
 /**
  * How much conversation a Claude model holds. The CLI does not say, and the number is what turns
