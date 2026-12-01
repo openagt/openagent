@@ -53,6 +53,8 @@ export function QueueCard({ projects }: UiCardProps) {
       <PartDescription>Tasks AI will work on next</PartDescription>
       <Slot
         of={{ state, value: shown }}
+        // As tall as the card beside it.
+        className="flex flex-col *:grow"
         shape={
           <Panel>
             <PanelNote icon={ListTodo}>
