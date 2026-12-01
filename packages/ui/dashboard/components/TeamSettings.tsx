@@ -16,8 +16,6 @@ import { teamCall, useTeam, type TeamPerson } from '../lib/team.js'
 // and alone adds people by their GitHub username, removes them, and turns it off. The people added
 // see the list, without its presses.
 
-export const TEAM_ENTRY = 'team'
-
 const SWITCH_WORDS = 'The people you add here can sign in and run agents on this machine. Nobody gets in without signing in.'
 
 export function TeamSettings() {

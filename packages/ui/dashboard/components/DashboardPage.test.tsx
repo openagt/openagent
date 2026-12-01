@@ -99,7 +99,7 @@ describe('the Overview', () => {
     expect(screen.queryByText('working on r1')).toBeNull()
   })
 
-  test('"Discover OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {
+  test('"Set up OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {
     working = []
     prefs.value = {}
     show()

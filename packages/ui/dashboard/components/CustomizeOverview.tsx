@@ -200,7 +200,8 @@ export function OverviewCards({
       data-card={card.id}
       stale={card.stale === true}
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
-      className={cn('flex min-w-0 flex-col', FLEX[width], arranging && 'group/cell relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
+      className={cn('flex min-w-0 flex-col', FLEX[width], !arranging && 'has-[>div:empty]:hidden', arranging && 'group/cell relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -236,7 +237,7 @@ export function OverviewCards({
         </>
       )}
       {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn, its room kept. */}
-      <div inert={arranging !== undefined} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none [&_section>div:first-child>h2~*]:invisible')}>
+      <div inert={arranging !== undefined} data-nothing={`${card.label}: nothing to show now`} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none empty:min-h-16 empty:items-center empty:justify-center empty:text-sm empty:text-muted-foreground empty:before:flex-none empty:before:content-[attr(data-nothing)] [&_section>div:first-child>h2~*]:invisible')}>
         {card.node}
       </div>
     </FadeWhileStale>

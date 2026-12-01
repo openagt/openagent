@@ -49,9 +49,10 @@ export function Agents({
   return (
     <PanelGroup bare title="At work">
       <PartDescription>Agents currently working</PartDescription>
-      <Slot of={{ state, value: working }} shape={<PanelShape />}>
+      {/* As tall as the card beside it: its sentence in the middle, its rows at the top. */}
+      <Slot of={{ state, value: working }} shape={<PanelShape />} className="flex flex-col *:grow">
         {() => (
-          <Panel>
+          <Panel {...(working.length > 0 ? { className: 'content-start' } : {})}>
             {working.length === 0 && <PanelNote icon={Moon}>No agent is at work.</PanelNote>}
             {working.map(agent => (
               <RunRow

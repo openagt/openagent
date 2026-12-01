@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { PERMISSIONS_SETTINGS, PROJECT_SETTINGS } from '@openagt/hooks/ui'
+import { PERMISSIONS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
 import { PermissionsSettings } from './Accounts.js'
 import { ArrowLeft, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
@@ -7,10 +7,10 @@ import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-m
 
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
-import { TEAM_ENTRY, TeamSettings } from './TeamSettings.js'
+import { TeamSettings } from './TeamSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
-import { ALL_PLUGINS_ENTRY, PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
+import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
 import { TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
@@ -290,14 +290,14 @@ function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | '
       body: <PermissionsSettings />,
     },
     {
-      id: TEAM_ENTRY,
+      id: TEAM_SETTINGS,
       order: 42,
       title: 'Team',
       icon: Users,
       body: <TeamSettings />,
     },
     {
-      id: ALL_PLUGINS_ENTRY,
+      id: PLUGINS_SETTINGS,
       order: 45,
       title: 'Plugins',
       icon: Blocks,

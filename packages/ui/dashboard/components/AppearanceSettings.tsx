@@ -65,7 +65,7 @@ export function AppearanceSettings() {
           />
           {/* The Overview's checklist hides with its own ✕, and comes back here. */}
           <ToggleRow
-            label="Discover OpenAgent on the Overview"
+            label="Set up OpenAgent on the Overview"
             description="What a new install can set up, first on the Overview until every step is done."
             checked={!(preferences.onboardingDismissed ?? false)}
             onChange={next => updatePreferences({ onboardingDismissed: !next })}

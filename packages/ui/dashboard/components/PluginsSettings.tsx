@@ -17,9 +17,8 @@ import { Slot } from './ui/slot.js'
 // gives nothing: no page, no data, no skill and no step of a run. Every plugin starts off but the
 // ones the distribution starts on.
 
-/** The Settings entries' ids: a project's Plugins, and every project's. */
+/** The Settings entry's id of a project's Plugins; every project's is `PLUGINS_SETTINGS`. */
 export const PLUGINS_ENTRY = 'plugins'
-export const ALL_PLUGINS_ENTRY = 'all-plugins'
 
 /** Read again this often while the page is open: another device may switch one. */
 const EVERY_MS = 10_000

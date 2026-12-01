@@ -148,7 +148,7 @@ describe('Settings on and off rows', () => {
     const switches = () => screen.getAllByRole('switch').map(each => [each.getAttribute('aria-label'), checked(each)])
     expect(switches()).toEqual([
       ['Show what the coding agent thought', true],
-      ['Discover OpenAgent on the Overview', true],
+      ['Set up OpenAgent on the Overview', true],
     ])
     fireEvent.click(row('Show what the coding agent thought'))
     expect(checked(row('Show what the coding agent thought'))).toBe(false)
@@ -167,11 +167,11 @@ describe('Settings on and off rows', () => {
 })
 
 describe('Settings › Appearance', () => {
-  test("the Overview's Discover OpenAgent steps show again from here, once its ✕ hid it", async () => {
+  test("the Overview's Set up OpenAgent steps show again from here, once its ✕ hid it", async () => {
     prefsRead.mockResolvedValueOnce({ onboardingDismissed: true })
     refreshPreferences()
     open('appearance')
-    const onboarding = screen.getByRole('switch', { name: 'Discover OpenAgent on the Overview' })
+    const onboarding = screen.getByRole('switch', { name: 'Set up OpenAgent on the Overview' })
     await waitFor(() => expect(checked(onboarding)).toBe(false))
     fireEvent.click(onboarding)
     expect(saves()).toEqual([{ onboardingDismissed: false }])
@@ -383,7 +383,7 @@ describe('the Settings list', () => {
     expect(screen.queryByRole('switch')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))
     expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull()
-    expect(screen.getByRole('switch', { name: 'Discover OpenAgent on the Overview' })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Set up OpenAgent on the Overview' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))

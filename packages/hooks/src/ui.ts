@@ -169,6 +169,12 @@ export const PROJECT_SETTINGS = 'project'
 /** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(PERMISSIONS_SETTINGS)`. */
 export const PERMISSIONS_SETTINGS = 'permissions'
 
+/** The Settings entry of Team mode, the dashboard's own: `openSettings(TEAM_SETTINGS)`. */
+export const TEAM_SETTINGS = 'team'
+
+/** The Settings entry of every plugin's switch, the dashboard's own: `openSettings(PLUGINS_SETTINGS)`. A project's own is `plugins`. */
+export const PLUGINS_SETTINGS = 'all-plugins'
+
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
   /** The project the entry is drawn for, a project's page's tab: its one project; none for an entry of the person's or the computer's. */

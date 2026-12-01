@@ -175,7 +175,7 @@ export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact
  * (`fact`: an age, a place) that, under the pointer and the keyboard, gives its room to the row's
  * own presses (`actions`, always shown where no mouse points, and on a phone-width screen, where a row's
  * press is the one way to its actions). With `href` it is a link (`external`
- * opens it in a new tab; else a plain click goes through `onClick`); with `onClick` alone, a press.
+ * opens it in a new tab, `onClick` told of it; else a plain click goes through `onClick`); with `onClick` alone, a press.
  * Under the pointer it lightens, with the keyboard on it it takes an inset ring, and the hairline
  * beside it gives way.
  *
@@ -214,7 +214,7 @@ export function PanelRow({ state, before, title, titleHint, meta = [], under, co
   const nameClass = 'block min-w-0 truncate text-left font-medium max-md:line-clamp-2 max-md:whitespace-normal'
   const named =
     href !== undefined ? (
-      <a data-cover href={href} title={titleHint} {...(external ? { target: '_blank', rel: 'noreferrer' } : { onClick: onClick && inPlace(onClick) })} className={cn(coverClass, nameClass)}>
+      <a data-cover href={href} title={titleHint} {...(external ? { target: '_blank', rel: 'noreferrer', onClick } : { onClick: onClick && inPlace(onClick) })} className={cn(coverClass, nameClass)}>
         {title}
       </a>
     ) : onClick !== undefined ? (

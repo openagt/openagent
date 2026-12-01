@@ -22,7 +22,7 @@ import { useIsMobile } from '../lib/use-mobile.js'
 /** The id of the box that starts a session, in a layout. */
 const START = 'start'
 
-// The Overview landing page (#1139): what a new install can still set up ("Discover OpenAgent") while a step is open,
+// The Overview landing page (#1139): what a new install can still set up ("Set up OpenAgent") while a step is open,
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board — what needs a human (the Human Queue, `ui-card-waiting`'s card) with the notices under it, then the agents
 // working now and the account's usage, then the other cards the installed packages declare, in two columns (#1818: the
