@@ -140,7 +140,8 @@ test('an install whose download fails fails, with what the download said, though
     writeFileSync(join(dir, 'no-set'), 'unset BASH_ENV\nenable -n set\n')
     writeFileSync(join(dir, 'sh'), `#!/bin/bash\nBASH_ENV=${join(dir, 'no-set')} exec "$BASH" "$@"\n`, { mode: 0o755 })
     process.env.PATH = `${dir}:${path}`
-    assert.equal(execFileSync('sh', ['-c', 'command set -o pipefail 2>/dev/null || echo none'], { encoding: 'utf8' }), 'none\n')
+    // No stdin, as an install has: on Node's, a socket, a bash that is nobody's child takes itself for a remote shell, and reads no BASH_ENV.
+    assert.equal(execFileSync('sh', ['-c', 'command set -o pipefail 2>/dev/null || echo none'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }), 'none\n')
     await assert.rejects(realInstall(download), { message: 'curl: (6) Could not resolve host: chatgpt.com' })
   } finally {
     process.env.PATH = path

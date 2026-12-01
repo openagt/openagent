@@ -13,7 +13,11 @@ jobs:
   as-agents-run-it:
     runs-on: ubuntu-latest
     # Runs as root, as agents' containers do.
-    container: node:22
+    # With an init process, as a computer has: what a test leaves behind as it ends a program is reaped,
+    # and is not found still there as a zombie.
+    container:
+      image: node:22
+      options: --init
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
