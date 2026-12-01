@@ -51,6 +51,9 @@ const DISTRIBUTION: DashboardDistribution = [
   // notifications-browser, a plugin that starts on, kept per person: desktop notifications while
   // the dashboard is open in a browser that allows them.
   { package: '@openagt/notifications-browser', for: 'computer', on: true },
+  // discover, a plugin that starts on, kept per person: tips on what OpenAgent can do, on the
+  // Overview and on a page.
+  { package: '@openagt/discover', for: 'computer', on: true },
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid', for: 'computer' },

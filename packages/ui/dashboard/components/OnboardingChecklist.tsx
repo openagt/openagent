@@ -12,7 +12,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { useAttention } from '../lib/use-attention.js'
 import { attentionDetail, attentionKey, useAttentionFixes } from './Attention.js'
 
-// "Discover OpenAgent", the Overview's first steps (#958): what a new install can set up, as the
+// "Set up OpenAgent", the Overview's first steps (#958): what a new install can set up, as the
 // modules say it needs setting up on this computer (`app.attention`: a git host account to connect, a
 // first project to add, the tickets and the queue to populate, say). Each is there until it is done,
 // as its module tells: it cannot be ticked by clicking it, and a step done outside the dashboard
@@ -23,7 +23,7 @@ import { attentionDetail, attentionKey, useAttentionFixes } from './Attention.js
 //
 // It is the Overview's first part, above the box that starts a session, while a step is there (his
 // pick). With none left it is gone: the box is how a session starts. Its ✕ hides it, and the
-// "Discover OpenAgent on the Overview" switch in Settings › Appearance brings it back: what the ✕
+// "Set up OpenAgent on the Overview" switch in Settings › Appearance brings it back: what the ✕
 // promises.
 
 /** What the ✕ says it does. */
@@ -69,7 +69,7 @@ export function OnboardingChecklist() {
   const reading = state === 'unknown' || !loginsRead
   const open = picked !== undefined && steps.some(step => step.key === picked) ? picked : steps[0]?.key
 
-  // No step left: nothing to discover, and the box under it is how a session starts. Only once what the modules
+  // No step left: nothing to set up, and the box under it is how a session starts. Only once what the modules
   // say is read: it can add a step, and the card waits for it rather than coming late.
   if (loginsRead && steps.length === 0) return null
   return (
@@ -77,7 +77,7 @@ export function OnboardingChecklist() {
     {fixes.overlay}
     <PanelGroup
       bare
-      title="Discover OpenAgent"
+      title="Set up OpenAgent"
       // How many steps are left: each leaves the card once it is done.
       count={
         reading ? (

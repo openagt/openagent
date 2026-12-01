@@ -63,12 +63,12 @@ const row = (label: string) => screen.getByRole('listitem', { name: label })
 const openStep = async (label: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${label.replace(/[/]/g, '\\/')}`) }))
 
 describe('the first steps on the Overview', () => {
-  test('is named "Discover OpenAgent", and a count says how many steps are left', async () => {
+  test('is named "Set up OpenAgent", and a count says how many steps are left', async () => {
     onDashboard.mockResolvedValue(EMPTY)
     onAttention.mockResolvedValue({ items: [NO_PROJECT_YET, CONNECT_GITHUB], whole: true })
     steps()
     // A part's heading like every other, the count beside it as every part's count stands.
-    const heading = await screen.findByRole('heading', { level: 2, name: 'Discover OpenAgent 2' })
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Set up OpenAgent 2' })
     expect(heading.className).toContain('text-sm')
     expect(within(heading).getByText('2').className).toContain('font-normal')
     expect(await screen.findByRole('list', { name: '2 steps left' })).toBeTruthy()
@@ -182,6 +182,6 @@ describe('the first steps on the Overview', () => {
     onDashboard.mockResolvedValue(WITH_PROJECT)
     onAttention.mockResolvedValue({ items: [QUEUE_EMPTY] })
     steps()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Discover OpenAgent 1' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Set up OpenAgent 1' })).toBeTruthy()
   })
 })

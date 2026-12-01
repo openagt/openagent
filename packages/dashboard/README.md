@@ -19,8 +19,8 @@ whose each is and which plugins start on, and the `openagent` command, which ser
 ([`@openagt/ui`](../ui/README.md)) with them. A project installs none of them.
 
 The core modules are always on. A plugin has an Enabled row each, switched in **Settings ›
-Plugins**: `ask` and desktop notifications while the dashboard is open (**Settings ›
-Notifications**) start on, every other plugin starts off (the command this computer runs when a
+Plugins**: `ask`, desktop notifications while the dashboard is open (**Settings ›
+Notifications**) and Discover (tips on the Overview and on their own page) start on, every other plugin starts off (the command this computer runs when a
 run needs you, typed in **Settings › Notification command**, the tickets, the queue, the logs, the browser, the scheduler,
 Discord, the commands that move a ticket to work, a mermaid block drawn as its diagram, GitHub
 Actions, which "Run on" then offers beside this computer in a project whose repository has the

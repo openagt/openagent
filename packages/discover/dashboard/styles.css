@@ -1,0 +1,33 @@
+/* A soft light, in the hues of OpenAgent's logo, that goes over the card every 8 seconds
+   (DiscoverCard.tsx), as on the banner Rom showed in #2450. The animation is named, never a
+   shorthand: a minifier reads a nameless one as none. Not drawn for a reader who asked for less motion. */
+.discover-light {
+  position: relative;
+}
+.discover-light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 22%, rgb(127 187 179 / 0.18) 36%, rgb(219 188 127 / 0.16) 46%, rgb(214 153 182 / 0.18) 56%, transparent 72%);
+  transform: translateX(-100%);
+  animation-name: discover-light;
+  animation-duration: 8s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+@keyframes discover-light {
+  0%,
+  55% {
+    transform: translateX(-100%);
+  }
+  85%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-light::after {
+    display: none;
+  }
+}
