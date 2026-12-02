@@ -76,9 +76,12 @@ function TooltipContent({
   sideOffset = 6,
   side,
   align,
+  arrow = false,
   children,
   ...props
 }: ComponentProps<typeof TooltipPrimitive.Popup> & {
+  /** A point toward the trigger, as Discord's rail has one (the rail's tooltips). */
+  arrow?: boolean
   sideOffset?: number
   side?: ComponentProps<typeof TooltipPrimitive.Positioner>['side']
   align?: ComponentProps<typeof TooltipPrimitive.Positioner>['align']
@@ -115,6 +118,10 @@ function TooltipContent({
           {...props}
         >
           {children}
+          {/* A square turned on its corner, its two outer edges drawn: half of it shows past the box's edge. */}
+          {arrow && (
+            <TooltipPrimitive.Arrow className="size-2.5 rotate-45 border-hairline bg-card data-[side=bottom]:-top-1.25 data-[side=bottom]:border-t data-[side=bottom]:border-l data-[side=left]:-right-1.25 data-[side=left]:border-t data-[side=left]:border-r data-[side=right]:-left-1.25 data-[side=right]:border-b data-[side=right]:border-l data-[side=top]:-bottom-1.25 data-[side=top]:border-r data-[side=top]:border-b" />
+          )}
         </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>

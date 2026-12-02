@@ -10,7 +10,7 @@ import { shortcut } from '../lib/shortcut.js'
 import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { RailTip } from './RailTip.js'
 import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
@@ -76,11 +76,11 @@ export function ProjectRail({
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
   return (
-    <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
+    <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label="Home: every project" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
-            <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground">
+          <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
+            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
               <House className="size-5" aria-hidden />
             </span>
           </RailPress>
@@ -92,6 +92,7 @@ export function ProjectRail({
               <RailPress
                 key={project.id}
                 label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
+                name={name}
                 lit={!pending && !settingsShown && scope === project.id}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
@@ -99,7 +100,7 @@ export function ProjectRail({
                 onPoint={onPoint && (() => onPoint(project.id))}
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
-                <ProjectMark project={{ ...project, name }} className="size-11 rounded-lg text-sm" />
+                <ProjectMark project={{ ...project, name }} className="size-10 rounded-lg text-sm" />
                 {/* Its top corner: a fault to fix (red), else an agent at work there, by the hexagon a working session has in the lists (his pick, 12-02): the bar on the left is only the pointer's and the picked one's. */}
                 {project.errors?.some(error => !error.fixed) ? (
                   <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />
@@ -122,7 +123,8 @@ export function ProjectRail({
         </div>
       </ScrollArea>
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
-      <div className="flex flex-col items-center gap-1 pt-2 pb-3">
+      {/* As wide as the rail, so its presses are, as a project's: their tooltips stand as near their squares (his note, 12-02). */}
+      <div className="flex w-full flex-col items-center gap-1 pt-2 pb-3">
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
@@ -136,9 +138,9 @@ export function ProjectRail({
 }
 
 /** One press of the rail: a link, lit as Discord lights a server, a bar on its left. */
-function RailPress({ label, lit, href, onClick, tip, onPoint, children }: { label: string; lit: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
+function RailPress({ label, name, lit, href, onClick, tip, onPoint, children }: { label: string; /** What its tooltip says: the name alone, as Discord's. */ name: string; lit: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
   return (
-    <Tipped tip={tip} label={label}>
+    <Tipped tip={tip} label={name}>
       <a
         href={href}
         aria-label={label}
@@ -168,7 +170,7 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
     ...(lit ? { 'aria-current': 'page' as const } : {}),
     // As wide as the rail, as a project's press: the square in its middle.
     className: 'group/press focus-ring flex w-full justify-center rounded-lg outline-none',
-    children: <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
+    children: <span className={cn('flex size-10 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
   }
   return (
     <Tipped tip={tip} label={label}>
@@ -179,11 +181,5 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
 
 /** A press, with its tooltip on the rail's right, or without one. */
 function Tipped({ tip, label, children }: { tip: boolean; label: string; children: ReactElement }) {
-  if (!tip) return children
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
-  )
+  return tip ? <RailTip label={label}>{children}</RailTip> : children
 }
