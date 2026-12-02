@@ -11,7 +11,7 @@ import { originGit } from './origin-git.js'
 import { reclaimWorktree } from './reclaim.js'
 import { folderName, isCopyName } from './repo-names.js'
 import { checkedRepos, dropUntouchedCopies, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
-import { unpublishedItems, unpublishedRuns, withCopies } from './unpublished.js'
+import { unpublishedItems, unpublishedRuns, withCopies, type Unpublished } from './unpublished.js'
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreePath, type AddedWorktree } from './worktree.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV, type SessionProject } from './add.js'
@@ -214,7 +214,8 @@ const onOrigin = new Map<string, { at: number; branches: Promise<string[] | unde
  */
 async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
   const project = args.project
-  if (!project) return []
+  // No project: the sessions that have none, whose work is all in their copies of repos.
+  if (!project) return workLeft(undefined, app, git)
   const [origin, unpublished] = await Promise.all([originGit(project.dir, remote => app.gitAccess(remote), git).catch(() => undefined), workLeft(project, app, git)])
   const items: AttentionItem[] = [...unpublished]
   const behind = await readFolderBehind(project.dir, { git, origin }).catch(() => undefined)
@@ -247,26 +248,28 @@ const left = new Map<string, { at: number; items: Promise<AttentionItem[]> }>()
 
 /**
  * The project's finished runs whose work never left this machine (`unpublished.ts`), as items
- * waiting on the person, read from this package's own checkouts and branches. A read that failed
- * throws, so the project is not read whole, and is not kept.
+ * waiting on the person, read from this package's own checkouts and branches; with no project, the
+ * sessions that have none, by what they left in their copies of repos. A read that failed throws,
+ * so the project is not read whole, and is not kept.
  */
-function workLeft(project: ProjectRef, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
-  const known = left.get(project.dir)
+function workLeft(project: ProjectRef | undefined, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
+  const key = project?.dir ?? ''
+  const known = left.get(key)
   if (known && Date.now() - known.at < LEFT_KEPT_MS) return known.items
   const items = (async () => {
     const runs = await app.runs(project)
-    const own = await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from))
+    const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from)) : new Map<string, Unpublished>()
     // A session's mark counts its copies of other repositories too.
     const all = await withCopies(own, runs, runId => sessionCopies(runId), async (runId, repo) => {
-      const at = await workAt(project.dir, runId, undefined, repo, { git })
+      const at = await workAt(key, runId, undefined, repo, { git })
       return at ? ((await readHandoff(at, git)) ?? undefined) : undefined
     })
     return unpublishedItems(runs, all)
   })()
   const read = { at: Date.now(), items }
-  left.set(project.dir, read)
+  left.set(key, read)
   items.catch(() => {
-    if (left.get(project.dir) === read) left.delete(project.dir)
+    if (left.get(key) === read) left.delete(key)
   })
   return items
 }

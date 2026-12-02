@@ -7,7 +7,7 @@ import { nodeGitRunner } from './git.js'
 import { RunOrder, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
-import { SESSION_FOLDER_STAYS } from './session-folder.js'
+import { addSessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
 
@@ -270,6 +270,38 @@ test("a finished run's work left on this machine is what waits on the person: it
   } finally {
     await rm(p.dir, { recursive: true, force: true })
     await rm(origin, { recursive: true, force: true })
+  }
+})
+
+test("a session with no project whose copy of a project holds a commit never pushed waits on the person, as a project's run does", async () => {
+  const p = await project()
+  const origin = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-origin-')))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-sessions-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = home
+  try {
+    await git(['init', '-q', '--bare', origin], origin)
+    await git(['remote', 'add', 'origin', origin], p.dir)
+    await git(['push', '-q', 'origin', 'main'], p.dir)
+    // The agent's `add`, mid-session: a copy of the project in the session's folder, on the session's branch.
+    const added = await addSessionRepos(join(home, 'openagent-sessions'), 'run7', [], [p.dir], git)
+    const copy = join(added.path, added.made[0]!.name)
+    await writeFile(join(copy, 'date.txt'), 'December\n')
+    await git(['add', '-A'], copy)
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'date'], copy)
+    const done: RunSummary = { id: 'run7', host: 'here', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
+    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const items = await attention({}, fakeApp({ runs: async project => (project === undefined ? [done] : []) }))
+    assert.deepEqual(
+      items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
+      [['unpushed:run7', 'Needs push', '1 commit', 'run7']],
+    )
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    await rm(p.dir, { recursive: true, force: true })
+    await rm(origin, { recursive: true, force: true })
+    await rm(home, { recursive: true, force: true })
   }
 })
 
