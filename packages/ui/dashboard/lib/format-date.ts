@@ -64,7 +64,7 @@ export function formatAge(value: string | undefined, fallback = '—'): string {
 
 /**
  * A timestamp as freshness (#948): "just now" / "12m ago" / "3h ago" / "2d ago", falling back
- * to the local date past a week. An at-a-glance board wants "2m ago", not today's date. Floored,
+ * to the day past a week, as the Logs page names its days: "Nov 22", with the year when it is not this one's. An at-a-glance board wants "2m ago", not today's date. Floored,
  * as {@link formatAge} is: one moment reads the same age in both.
  */
 export function formatRelative(value: string | undefined, fallback = '—'): string {
@@ -78,7 +78,7 @@ export function formatRelative(value: string | undefined, fallback = '—'): str
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   if (days <= 7) return `${days}d ago`
-  return date.toLocaleDateString()
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 }
 
 /**
