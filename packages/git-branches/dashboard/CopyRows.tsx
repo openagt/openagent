@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { HandoffOffers, useModuleHost, usePolled, WorkRow, type UiWorkProps } from '@openagt/ui/module'
 import { handoffSays, readHandoff, server, useHandoff, type Handoff } from './calls.js'
 import { HandoffSummary } from './HandoffSummary.js'
@@ -31,6 +32,8 @@ function CopyRow({ projectId, agentId, repo, ended, working, pr }: { projectId: 
   // What the copy holds so far, read while the agent works; kept until the ended read is in, so the row never goes and comes back.
   const sofar = usePolled<Handoff | null>(working ? () => readHandoff(host, { projectId, agentId, repo }) : null, null, COPIES_WORKING_MS, [projectId, agentId, repo, working]).value
   const handoff = ended ? (left ?? sofar) : working ? sofar : null
+  // The next step is asked again as what the copy holds or its request moves, as the project's row asks it: a request just merged offers no merge.
+  const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state])
   if (!handoff || !handoffSays(handoff)) return null
   const settled = ended && left !== null
   return (
@@ -39,7 +42,7 @@ function CopyRow({ projectId, agentId, repo, ended, working, pr }: { projectId: 
       branch={handoff.branch}
       summary={settled ? <HandoffSummary handoff={handoff} /> : <ChangedSoFar handoff={handoff} />}
       pr={pr}
-      actions={settled ? <HandoffOffers projectId={projectId} agentId={agentId} repo={repo} again={handoff} /> : undefined}
+      actions={settled ? <HandoffOffers projectId={projectId} agentId={agentId} repo={repo} again={again} /> : undefined}
     />
   )
 }

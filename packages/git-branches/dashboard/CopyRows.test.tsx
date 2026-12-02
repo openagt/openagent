@@ -64,6 +64,16 @@ test("a copy's row reads the copy's own branch: its name, its branch, what it ho
   expect(offeredFor).toContain('oa-newuser')
 })
 
+test("a copy's next steps are asked again as its request moves: one just merged is not offered a merge", async () => {
+  held = { site: worked }
+  const open = [{ repo: 'site', number: 2, url: 'https://github.com/me/site/pull/2', state: 'open' as const }]
+  const view = renderWithHost(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={open} />, host, modules)
+  await screen.findByRole('button', { name: 'Take it further' })
+  const asked = offeredFor.length
+  view.rerender(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={[{ ...open[0]!, state: 'merged' }]} />)
+  await waitFor(() => expect(offeredFor.length).toBeGreaterThan(asked))
+})
+
 test('a copy with no work has no row; while the agent works, a copy it changed says how many files so far and offers no step yet', async () => {
   held = { empty: { ...worked, commits: [], files: [], insertions: 0, deletions: 0, empty: true }, site: worked }
   renderWithHost(<CopyRows projectId="p1" agentId="run-1" working={false} ended saving={false} />, host, modules)
