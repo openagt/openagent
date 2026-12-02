@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LockOpen, MoreHorizontal, Pencil } from 'lucide-react'
 import {
   Badge,
+  InlineMarkdown,
   MiddleCut,
   Button,
   ConfirmDialog,
@@ -240,7 +241,11 @@ export function TicketFacts({
             </a>
           </Fact>
         )}
-        {ticket.waiting && <Fact name="Waiting on">{ticket.waiting}</Fact>}
+        {ticket.waiting && (
+          <Fact name="Waiting on">
+            <InlineMarkdown text={ticket.waiting} />
+          </Fact>
+        )}
         {ticket.topics && ticket.topics.length > 0 && (
           <Fact name="Topics">
             {ticket.topics.map(topic => (
