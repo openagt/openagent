@@ -445,6 +445,16 @@ describe('SidebarProject', () => {
     expect(dialog().queryByRole('option', { name: /alpha/ })).toBeNull()
   })
 
+  test('a search for a project added already finds it, says so, and opens it', async () => {
+    const { onAdded } = renderAdd()
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'alp' } })
+    const row = await dialog().findByRole('option', { name: /alpha/ })
+    expect(said(row)).toContain('Added already')
+    expect(dialog().queryByText(/No repo by that name/)).toBeNull()
+    fireEvent.click(row)
+    expect(onAdded).toHaveBeenCalledWith(ALPHA.id)
+  })
+
   test('GitHub repository lists the repos the accounts reach; Folder on this machine the ones here; Escape steps back, then closes', async () => {
     renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))

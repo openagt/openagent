@@ -286,7 +286,9 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
       })),
     [where],
   )
-  const groups = reposOnly ? pickerGroups(null, [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
+  // "Add a project" lists only what could be one; a search for one added already finds it, said so, and opens it.
+  const addedRows = useMemo<Row[]>(() => projectRows.map(row => ({ ...row, detail: 'Added already' })), [projectRows])
+  const groups = reposOnly ? pickerGroups(null, typed.trim() ? addedRows : [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
   const current = picked === null ? NONE : (projectRows.find(row => row.value === `project:${picked}`) ?? { value: `project:${picked}`, label: '', pick: { kind: 'none' }, search: '' })
 
   const addFolder = async () => {
