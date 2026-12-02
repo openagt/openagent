@@ -6,10 +6,12 @@ import { PROJECT_COLORS } from '@openagt/hooks'
 
 const changeIdentity = vi.hoisted(() => vi.fn())
 const readIdentityRights = vi.hoisted(() => vi.fn())
+const findPictures = vi.hoisted(() => vi.fn())
 const removeProject = vi.hoisted(() => vi.fn(async (_projectId: string, _files: boolean) => ({})))
 vi.mock('./calls.js', () => ({
   changeIdentity: (_host: unknown, projectId: string, change: object) => changeIdentity(projectId, change),
   readIdentityRights: () => readIdentityRights(),
+  findPictures: (_host: unknown, projectId: string) => findPictures(projectId),
   removeProject: (_host: unknown, projectId: string, files: boolean) => removeProject(projectId, files),
   readRepos: async () => ({ repos: [{ path: '/home/me/oss/lib', name: 'lib', url: 'https://github.com/me/lib.git' }], loading: false, canAddFolder: false, projects: [] }),
 }))
@@ -132,6 +134,28 @@ test('a picture picked is drawn into a 96 square, its middle kept, and saved; Re
   fireEvent.click(await screen.findByRole('button', { name: 'Remove picture' }))
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { logo: null }))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull())
+})
+
+test("Automatically find takes the first found picture the browser draws about square, saves it, and says where it came from; with none, it says so", async () => {
+  // The folder's best is a wordmark, three times wider than high: the square icon after it is taken.
+  const sizes = [{ width: 300, height: 100 }, { width: 180, height: 180 }]
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ ...sizes.shift()!, close: vi.fn() })))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D)
+  const drawnAs = ['data:image/webp;base64,V09SRA==', 'data:image/webp;base64,U1FVQVJF']
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => drawnAs.shift()!)
+  const png = (from: string) => ({ from, type: 'image/png', data: btoa('png') })
+  findPictures.mockResolvedValueOnce({ pictures: [png('logo.png'), png('public/apple-touch-icon.png')] })
+  shown()
+  fireEvent.click(await screen.findByRole('button', { name: 'Automatically find' }))
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { logo: 'data:image/webp;base64,U1FVQVJF' }))
+  expect(findPictures).toHaveBeenCalledWith('shop-1')
+  expect(await screen.findByText('Found public/apple-touch-icon.png in the project’s folder.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Remove picture' })).toBeTruthy()
+  // Nothing found: nothing changes, and it says so.
+  findPictures.mockResolvedValueOnce({ pictures: [] })
+  fireEvent.click(screen.getByRole('button', { name: 'Automatically find' }))
+  expect(await screen.findByText('Found no icon in the project’s folder, and no picture of its owner on GitHub.')).toBeTruthy()
+  expect([changeIdentity.mock.calls.length, screen.queryByText(/in the project’s folder\.$/)]).toEqual([1, null])
 })
 
 test("a change the server refuses says why and shows nothing changed", async () => {

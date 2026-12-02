@@ -49,5 +49,8 @@ export const readIdentityRights = (host: Pick<ModuleHost, 'callComputer'>) => se
 /** Change a project's name, colour, picture or repos: each part named changes, `null` takes it off. */
 export const changeIdentity = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, change: ProjectIdentity) => server(host).changeIdentity({ projectId, ...change })
 
+/** The pictures that may be a project's mark, best first: its own icons, then its GitHub owner's picture. */
+export const findPictures = (host: Pick<ModuleHost, 'callComputer'>, projectId: string) => server(host).findPictures({ projectId })
+
 /** The folders the person added to look for repos in. */
 export const readRepoFolders = (host: Pick<ModuleHost, 'callComputer'>) => server(host).repoFolders({})

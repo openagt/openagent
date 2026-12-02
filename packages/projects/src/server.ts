@@ -5,6 +5,7 @@ import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
+import { picturesFor, type FoundPicture } from './find-picture.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { canPickDirectory, pickDirectory as askForDirectory, type PickDirectoryResult } from './pick-directory.js'
 import { removeListed, type RemoveResult } from './remove.js'
@@ -127,6 +128,17 @@ export const changeIdentity = act(async (host: RpcComputerHost, { projectId, ...
   const own = record && (await repositoryAddress(record.path).catch(() => undefined))
   const changed = await changeProject(host.settings, projectId, change, own)
   return changed.ok ? { ok: true } : changed
+})
+
+/**
+ * Settings › Project › Logo's "Automatically find": the pictures that may be the project's mark, best
+ * first, its own icons in its folder, then its GitHub owner's picture. The browser draws the first it
+ * can, and saves it as a picked one (`changeIdentity`).
+ */
+export const findPictures = read(async (host: RpcComputerHost, { projectId }: { projectId: string }): Promise<{ pictures: FoundPicture[] }> => {
+  const record = (await host.settings.get(PROJECTS)).find(project => project.id === projectId)
+  if (!record) return { pictures: [] }
+  return { pictures: await picturesFor(record.path, await repositoryAddress(record.path).catch(() => undefined)) }
 })
 
 /** The repos on this computer that are not projects yet, and whether a folder can be added to look in. */

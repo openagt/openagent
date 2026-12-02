@@ -31,7 +31,8 @@ import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
 import { typedRepository } from '@openagt/hooks/repository-address'
 import type { ProjectIdentity } from '../src/list.js'
-import { changeIdentity, readIdentityRights } from './calls.js'
+import type { FoundPicture } from '../src/find-picture.js'
+import { changeIdentity, findPictures, readIdentityRights } from './calls.js'
 import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 
 // Settings › Project › General (the approved mock "Project settings: name, logo, repos"): what the
@@ -55,22 +56,64 @@ export function repoName(address: string): string {
   return address.split('/').slice(1).join('/') || address
 }
 
+/** A picture as the browser draws it: a bitmap, or for an SVG (which is none) an image element. */
+async function imageOf(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+  try {
+    const bitmap = await createImageBitmap(file)
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
+  } catch (error) {
+    if (file.type !== 'image/svg+xml') throw error
+    const url = URL.createObjectURL(file)
+    try {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      // An SVG with no size of its own is drawn whole, as a square.
+      return { source: image, width: image.naturalWidth || LOGO_SIZE, height: image.naturalHeight || LOGO_SIZE, close: () => URL.revokeObjectURL(url) }
+    } catch (failed) {
+      URL.revokeObjectURL(url)
+      throw failed
+    }
+  }
+}
+
 /**
- * A picked file as a project keeps its picture: drawn into a {@link LOGO_SIZE} square, its middle
- * kept where it is not square, as a WebP, or a PNG where the browser writes no WebP.
+ * A picture as a project keeps it: drawn into a {@link LOGO_SIZE} square, its middle kept where it
+ * is not square, as a WebP, or a PNG where the browser writes no WebP; and whether it was about square.
  */
-export async function pictureOf(file: Blob): Promise<string> {
-  const image = await createImageBitmap(file)
+async function drawn(file: Blob): Promise<{ logo: string; square: boolean }> {
+  const image = await imageOf(file)
   const canvas = document.createElement('canvas')
   canvas.width = LOGO_SIZE
   canvas.height = LOGO_SIZE
   const side = Math.min(image.width, image.height)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot draw the picture.')
-  context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, LOGO_SIZE, LOGO_SIZE)
+  context.drawImage(image.source, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, LOGO_SIZE, LOGO_SIZE)
   image.close()
   const webp = canvas.toDataURL('image/webp', 0.9)
-  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png')
+  return { logo: webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'), square: Math.max(image.width, image.height) / side <= SQUARE_ENOUGH }
+}
+
+/** How much longer than wide a found picture may be and still be taken before the next: a wordmark is cut by the square. */
+const SQUARE_ENOUGH = 1.25
+
+/** A picked file as a project keeps its picture (see {@link drawn}). */
+export async function pictureOf(file: Blob): Promise<string> {
+  return (await drawn(file)).logo
+}
+
+/** Of the pictures found, best first, the first the browser draws that is about square, else the first it draws at all. */
+export async function firstPicture(pictures: FoundPicture[]): Promise<{ logo: string; from: string } | undefined> {
+  let fallback: { logo: string; from: string } | undefined
+  for (const picture of pictures) {
+    const bytes = Uint8Array.from(atob(picture.data), char => char.charCodeAt(0))
+    const made = await drawn(new Blob([bytes], { type: picture.type })).catch(() => undefined)
+    if (!made) continue
+    if (made.square) return { logo: made.logo, from: picture.from }
+    fallback ??= { logo: made.logo, from: picture.from }
+  }
+  return fallback
 }
 
 /** A project's mark as Settings previews it: its picture, or its letters on its colour. */
@@ -105,6 +148,9 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const [typed, setTyped] = useState<string | undefined>()
   const naming = useAction()
   const marking = useAction()
+  const finding = useAction()
+  // Where the picture "Automatically find" put came from, said under the row; gone with the next change of it.
+  const [found, setFound] = useState<string | undefined>()
   const listing = useAction()
   const file = useRef<HTMLInputElement>(null)
   // Remove project's question, asked over Settings (his pick, 11-28: at the foot of General, as the project's menu has it).
@@ -136,6 +182,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const pickColor = (picked: ProjectColor) => void save(marking, { color: picked }, { color: picked }, 'Could not save the colour.')
   const upload = async (picked: File | undefined) => {
     if (!picked) return
+    setFound(undefined)
     await saveMade(
       marking,
       async () => {
@@ -145,7 +192,27 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
       'Could not save the picture.',
     )
   }
-  const removePicture = () => void save(marking, { logo: null }, { logo: undefined }, 'Could not remove the picture.')
+  const removePicture = () => {
+    setFound(undefined)
+    void save(marking, { logo: null }, { logo: undefined }, 'Could not remove the picture.')
+  }
+  // The app's own icon in the project's folder, else its GitHub owner's picture (Rom's name, 12-02).
+  const find = () => {
+    setFound(undefined)
+    marking.reset()
+    let from: string | undefined
+    void saveMade(
+      finding,
+      async () => {
+        const picture = await firstPicture((await findPictures(host, listed.id)).pictures)
+        if (!picture) return { ok: false, error: 'Found no icon in the project’s folder, and no picture of its owner on GitHub.' }
+        from = picture.from
+        return { change: { logo: picture.logo }, shown: { logo: picture.logo } }
+      },
+      'Could not find a picture.',
+    ).then(ok => ok && setFound(from))
+  }
+  const pictureBusy = marking.busy || finding.busy
   const repos = project.repos ?? []
   const setRepos = (next: string[]) => void save(listing, { repos: next }, { repos: next.length > 0 ? next : undefined }, 'Could not change the repos.')
 
@@ -205,7 +272,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                     role="radio"
                     aria-checked={one === color}
                     aria-label={`Colour ${one}`}
-                    disabled={!mayChange || marking.busy}
+                    disabled={!mayChange || pictureBusy}
                     onClick={() => pickColor(one)}
                     // On a phone a finger's square, not the row's 44-high press: eight of them fit its width.
                     className={cn('size-6 rounded-md outline-offset-2 transition-[outline-color] disabled:cursor-not-allowed max-md:size-9!', one === color ? 'outline-2 outline-foreground' : 'outline-2 outline-transparent pointer-fine:hover:outline-border')}
@@ -215,11 +282,14 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
               </div>
               <div className="flex items-center gap-2">
                 <input ref={file} type="file" accept="image/*" className="hidden" aria-label="Picture file" onChange={event => void upload(event.target.files?.[0]).finally(() => (event.target.value = ''))} />
-                <Button variant="secondary" disabled={!mayChange} loading={marking.busy} onClick={() => file.current?.click()}>
+                <Button variant="secondary" disabled={!mayChange || finding.busy} loading={finding.busy} onClick={find}>
+                  Automatically find
+                </Button>
+                <Button variant="secondary" disabled={!mayChange || finding.busy} loading={marking.busy} onClick={() => file.current?.click()}>
                   Upload picture
                 </Button>
                 {project.logo && (
-                  <Button variant="ghost" disabled={!mayChange || marking.busy} onClick={removePicture}>
+                  <Button variant="ghost" disabled={!mayChange || pictureBusy} onClick={removePicture}>
                     Remove picture
                   </Button>
                 )}
@@ -227,7 +297,8 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {marking.error && <p className="mt-2 text-xs text-danger">{marking.error}</p>}
+        {(marking.error ?? finding.error) && <p className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
+        {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
       <Section title="Repos" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">The agent starts in the project&rsquo;s own folder. Every session of the project gets a copy of each repo added here beside it.</p>
