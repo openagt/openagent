@@ -64,7 +64,7 @@ export function formatAge(value: string | undefined, fallback = '—'): string {
 
 /**
  * A timestamp as freshness (#948): "just now" / "12m ago" / "3h ago" / "2d ago", falling back
- * to the local date past a week. An at-a-glance board wants "2m ago", not today's date. Floored,
+ * to the day past a week, as the Logs page names its days: "Nov 22", with the year when it is not this one's. An at-a-glance board wants "2m ago", not today's date. Floored,
  * as {@link formatAge} is: one moment reads the same age in both.
  */
 export function formatRelative(value: string | undefined, fallback = '—'): string {
@@ -78,7 +78,7 @@ export function formatRelative(value: string | undefined, fallback = '—'): str
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   if (days <= 7) return `${days}d ago`
-  return date.toLocaleDateString()
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
 }
 
 /**
@@ -173,8 +173,12 @@ export function formatResetDay(at: number): string {
  * viewer working from a different one should not have to guess whether the two agree.
  */
 export function formatResetTooltip(at: number): string {
-  const date = new Date(at)
-  const monthDay = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return `Quota resets on ${monthDay}, ${timeOfDay(date)} (${zone})`
+  return `Quota resets on ${formatResetMoment(at)} (${zone})`
+}
+
+/** A quota reset with no week around it to place it, as a chat's row says it: "Jul 28, 8:59pm". */
+export function formatResetMoment(at: number): string {
+  const date = new Date(at)
+  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${timeOfDay(date)}`
 }

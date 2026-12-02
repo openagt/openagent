@@ -77,6 +77,9 @@ describe('formatRelative (#948)', () => {
     try {
       for (const at of ['2026-07-25T11:50:10.000Z', '2026-07-25T10:20:00.000Z', '2026-07-23T01:00:00.000Z']) expect(formatRelative(at)).toBe(formatAge(at))
       expect(formatRelative('2026-07-25T11:50:10.000Z')).toBe('9m ago')
+      // Past a week, the day, as the Logs page names it; the year only when it is not this one.
+      expect(formatRelative('2026-07-01T12:00:00.000Z')).toBe(new Date('2026-07-01T12:00:00.000Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
+      expect(formatRelative('2025-07-01T12:00:00.000Z')).toBe(new Date('2025-07-01T12:00:00.000Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))
     } finally {
       vi.useRealTimers()
     }

@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openagt/ui/module/testing'
 import type { Handoff } from './calls.js'
-import { CopyRows } from './CopyRows.js'
+import { COPIES_WORKING_MS, CopyRows } from './CopyRows.js'
 
 // The session's copies of repos in the panel of its work (`chat.work`): a row per copy that holds
 // work, read off the copy's own branch, with the next steps the modules offer for that copy.
@@ -64,7 +64,17 @@ test("a copy's row reads the copy's own branch: its name, its branch, what it ho
   expect(offeredFor).toContain('oa-newuser')
 })
 
-test('a copy with no work has no row, and neither has one of a run still going, whose branch is not read', async () => {
+test("a copy's next steps are asked again as its request moves: one just merged is not offered a merge", async () => {
+  held = { site: worked }
+  const open = [{ repo: 'site', number: 2, url: 'https://github.com/me/site/pull/2', state: 'open' as const }]
+  const view = renderWithHost(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={open} />, host, modules)
+  await screen.findByRole('button', { name: 'Take it further' })
+  const asked = offeredFor.length
+  view.rerender(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={[{ ...open[0]!, state: 'merged' }]} />)
+  await waitFor(() => expect(offeredFor.length).toBeGreaterThan(asked))
+})
+
+test('a copy with no work has no row; while the agent works, a copy it changed says how many files so far and offers no step yet', async () => {
   held = { empty: { ...worked, commits: [], files: [], insertions: 0, deletions: 0, empty: true }, site: worked }
   renderWithHost(<CopyRows projectId="p1" agentId="run-1" working={false} ended saving={false} />, host, modules)
   await waitFor(() => expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(1))
@@ -72,11 +82,28 @@ test('a copy with no work has no row, and neither has one of a run still going, 
   cleanup()
   forgetRemembered()
   call.mockClear()
-  renderWithHost(<CopyRows projectId="p1" agentId="run-1" working ended={false} saving={false} />, host, modules)
-  await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'copies', { agentId: 'run-1' }))
+  held = { empty: held.empty!, site: { ...worked, pendingFiles: ['src/footer.ts', 'README.md'] } }
+  renderWithHost(<CopyRows projectId="p1" agentId="run-2" working ended={false} saving={false} />, host, modules)
+  const row = await screen.findByRole('group', { name: 'site: its work' })
+  expect(within(row).getByText('2 files')).toBeTruthy()
+  expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(1)
   await new Promise(resolve => setTimeout(resolve, 20))
-  expect(call.mock.calls.some(([, name]) => name === 'handoff')).toBe(false)
-  expect(screen.queryByRole('group', { name: /: its work$/ })).toBeNull()
+  expect(within(row).queryByRole('button', { name: 'Take it further' })).toBeNull()
+})
+
+test('a copy the agent adds while it works (`add`) gets its row without waiting for the turn to end', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    renderWithHost(<CopyRows projectId="p1" agentId="run-1" working ended={false} saving={false} />, host, modules)
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'copies', { agentId: 'run-1' }))
+    expect(screen.queryByRole('group', { name: /: its work$/ })).toBeNull()
+    held = { 'test-project': { ...worked, commits: [], files: [], insertions: 0, deletions: 0, empty: true, pendingFiles: ['index.html'] } }
+    await vi.advanceTimersByTimeAsync(COPIES_WORKING_MS + 100)
+    const row = await screen.findByRole('group', { name: 'test-project: its work' })
+    expect(within(row).getByText('1 file')).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test("a copy's row has the pull request the run's record keeps for that copy", async () => {

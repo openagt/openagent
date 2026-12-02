@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
+import { prStates } from './pulls.js'
 
 // github as a module: the account a run works as, and the pull request a run's branch has, read
 // back into the run's facts.
@@ -197,6 +198,19 @@ test("an open request of a session's copy of another repository waits on the per
   ])
 })
 
+test("a session with no project waits on the request it opened from its copy of a project, as its own", async () => {
+  const url = 'https://github.com/me/test-project/pull/53'
+  // How the request stands, as the project's own listing read it.
+  await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
+  const run: RunSummary = { id: 's1', host: 'here', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
+  const attention = githubModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).hooks['app.attention']!
+  const items = await attention({ waiting: async () => [] } as never, { runs: async () => [run] } as never)
+  assert.deepEqual(
+    items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
+    [['run', 's1', url]],
+  )
+})
+
 test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's, one per copy", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
@@ -215,6 +229,30 @@ test("the requests of the run's copies of other repositories are read back off t
     assert.deepEqual(asked.filter(one => one.startsWith('/')).sort(), ['/api agent-api', '/site agent-site'])
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+})
+
+test("a copy the agent brought into its session while it went on (Auto's `add`) has its request read too, though the run's facts name no copies", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const config = await mkdtemp(join(tmpdir(), 'copy-prs-added-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = config
+  try {
+    const ctx = fakeRun({ facts: {} })
+    const copy = join(config, 'openagent-sessions', ctx.id, 'test-project')
+    await mkdir(copy, { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'agent-readme'], { cwd: copy })
+    // What `add` writes on a copy it makes: the folder it was copied from.
+    execFileSync('git', ['config', 'openagent.from', '/repos/test-project'], { cwd: copy })
+    await stepOf('read the pull request back', { requestOfBranch: async (dir, branch) => (dir === copy && branch === 'agent-readme' ? PR_13 : undefined) }).run(ctx)
+    assert.deepEqual(ctx.facts.github?.copyPrs, [{ repo: 'test-project', ...PR_13 }])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    await rm(config, { recursive: true, force: true })
   }
 })
 

@@ -322,17 +322,25 @@ export function AgentHistory({
 
   const hasRecents = rows.length > 0 || showOptimistic
 
-  // Each row's person, in its own project.
-  const accountIn = usePeople(rows.map(row => ({ projectId: row.projectId, person: row.agent.person })), onPeople, 'sidebar:people')
-  // A session with no project has no git host to ask who its person is: they are who a project's
-  // host said they are, on another row of the list, so one person has one picture down the list.
-  // Between two projects nothing is carried over: a project's host may know another person by the address.
+  // Each row's person, asked of its project's git host. A session with no project has none of its
+  // own: the projects it has a copy of are asked instead (a teammate's session on a shared machine).
+  const hostsOf = (row: Row): (string | null)[] => (row.projectId === SESSIONS_ID ? (row.agent.under ?? []).map(project => project.id) : [row.projectId])
+  const accountIn = usePeople(
+    rows.flatMap(row => hostsOf(row).map(projectId => ({ projectId, person: row.agent.person }))),
+    onPeople,
+    'sidebar:people',
+  )
+  const askedOf = (row: Row, person: string): ModuleHostPerson | undefined => hostsOf(row).reduce<ModuleHostPerson | undefined>((found, projectId) => found ?? accountIn(projectId, person), undefined)
+  // A session with no project and no copy of one has no git host to ask who its person is: they are
+  // who a project's host said they are, on another row of the list, so one person has one picture
+  // down the list. Between two projects nothing is carried over: a project's host may know another
+  // person by the address.
   const knownElsewhere = new Map<string, ModuleHostPerson>()
   for (const row of rows) {
-    const account = row.agent.person ? accountIn(row.projectId, row.agent.person) : undefined
+    const account = row.agent.person ? askedOf(row, row.agent.person) : undefined
     if (account && !knownElsewhere.has(row.agent.person!.toLowerCase())) knownElsewhere.set(row.agent.person!.toLowerCase(), account)
   }
-  const accountOf = (projectId: string | null, person: string): ModuleHostPerson | undefined => accountIn(projectId, person) ?? (projectId === SESSIONS_ID ? knownElsewhere.get(person.toLowerCase()) : undefined)
+  const accountOf = (row: Row, person: string): ModuleHostPerson | undefined => askedOf(row, person) ?? (row.projectId === SESSIONS_ID ? knownElsewhere.get(person.toLowerCase()) : undefined)
   // Your own runs are marked as the sidebar's foot marks you: the letters of your own name, not of
   // your email, and with no git host to ask (a session with no project), your own picture.
   const { person: me } = usePerson()
@@ -353,7 +361,7 @@ export function AgentHistory({
       // swapping it for the name a moment later.
       naming={awaitingName(row.agent, namesRuns)}
       driver={row.agent.driver}
-      {...(row.agent.person ? { person: row.agent.person, account: accountOf(row.projectId, row.agent.person), ...ownMark(row.agent.person) } : {})}
+      {...(row.agent.person ? { person: row.agent.person, account: accountOf(row, row.agent.person), ...ownMark(row.agent.person) } : {})}
       {...(row.agent.model ? { model: modelName(agentOf(codingAgents, row.agent.driver), row.agent.model) } : {})}
       {...(row.agent.effort ? { effort: row.agent.effort } : {})}
       {...(row.agent.base ? { base: row.agent.base } : {})}
@@ -606,6 +614,8 @@ export function AgentHistory({
                         </SidebarMenu>
                         {/* Nothing while the list is read: it takes a moment, and "No sessions yet." would not be true yet. */}
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
+                        {/* Every session waits on the person, under "Waiting on you": the Log is not left a heading over nothing. */}
+                        {hasRecents && !showOptimistic && logged.length === 0 && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No other sessions.</p>}
                       </SidebarGroupContent>
                     </SidebarGroup>
                   </>

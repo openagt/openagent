@@ -40,16 +40,19 @@ describe("a repo's row in the session's changes", () => {
   })
 })
 
-test("a row's count opens its repo's changes: the project's, or the copy's own tab", async () => {
+test("a row's name and its count open its repo's changes: the project's, or the copy's own tab; with nothing committed yet, the name still does", async () => {
   const { OpenChanges } = await import('./WorkRow.js')
   const opened: (string | undefined)[] = []
   render(
     <OpenChanges.Provider value={repo => opened.push(repo)}>
       <WorkRow project name="test-project" branch="b" summary={<span>+1 −0</span>} />
       <WorkRow name="oa-newuser" branch="b" summary={<span>+3 −1</span>} />
+      <WorkRow name="docs" branch="b" />
     </OpenChanges.Provider>,
   )
   screen.getByRole('button', { name: 'test-project: its changes' }).click()
   screen.getByRole('button', { name: 'oa-newuser: its changes' }).click()
-  expect(opened).toEqual([undefined, 'oa-newuser'])
+  screen.getByText('+3 −1').click()
+  screen.getByRole('button', { name: 'docs: its changes' }).click()
+  expect(opened).toEqual([undefined, 'oa-newuser', 'oa-newuser', 'docs'])
 })

@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
-import { errorMessage, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
+import { errorMessage, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, type OpenPr } from './pulls.js'
 
@@ -88,7 +88,11 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         signIn: githubSignIn(),
       },
       'app.attention': async (args, app) => {
-        if (args.project === undefined) return accountsMissing(await accounts())
+        // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
+        if (args.project === undefined) {
+          const [missing, runs] = await Promise.all([accounts(), app.runs().catch(() => [])])
+          return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
+        }
         if (!(await onGithub(args.project.dir))) return []
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
@@ -331,16 +335,21 @@ async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubD
  * The pull requests of the run's copies of other repositories, read back off the branch each copy
  * is on now, whoever opened them (the agent with `gh`, or a press): the newest of each copy's, kept
  * on the run's record beside the project's, so its row counts them. A copy whose branch has none
- * keeps the one recorded before.
+ * keeps the one recorded before. The copies are the ones its session's folder holds: the ones made
+ * as it started, and the ones the agent brought in while it went on (`add`, Auto), which the run's
+ * facts never name.
  */
 async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>): Promise<void> {
-  const copies = ctx.facts['git-branches']?.copies
-  if (!copies) return
   const git = nodeGitRunner()
+  const home = sessionsHome()
+  const made = ctx.facts['git-branches']?.copies?.made ?? []
+  const copies = [...made, ...(await foundCopies(home, ctx.id, made, git).catch(() => []))]
+  if (copies.length === 0) return
+  const folder = ctx.facts['git-branches']?.copies?.folder ?? sessionFolder(home, ctx.id)
   const before = ctx.facts.github?.copyPrs ?? []
   const read = await Promise.all(
-    copies.made.map(async ({ name }) => {
-      const dir = join(copies.folder, name)
+    copies.map(async ({ name }) => {
+      const dir = join(folder, name)
       const branch = (await git(['branch', '--show-current'], dir).catch(() => '')).trim()
       const pr = branch ? await requestOfBranch(dir, branch).catch(() => undefined) : undefined
       return pr ? { repo: name, number: pr.number, url: pr.url } : undefined

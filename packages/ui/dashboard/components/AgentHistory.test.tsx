@@ -114,6 +114,14 @@ describe('AgentHistory (#785)', () => {
     expect(screen.getAllByRole('link', { name: /Pick a colour/ }).map(link => link.getAttribute('aria-label'))).toEqual(['Pick a colour · Needs answer'])
     expect(screen.getByRole('link', { name: 'Pick a colour · Needs answer' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: /Make the cart/ })).toBeTruthy()
+    expect(screen.queryByText('No other sessions.')).toBeNull()
+  })
+
+  test('with every session waiting on the person, the Log says there are no others rather than stand empty', () => {
+    const asked = { projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'ask', scope: 'run' as const, run: 'run-2', id: 'run-2:q1', words: 'Needs answer', title: 'Pick a colour', mark: 'question' as const, since: new Date().toISOString() }
+    renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ id: 'run-2', intent: 'Pick a colour', status: 'waiting' })]} selectedAgentId={null} onSelect={() => {}} waiting={[asked]} />)
+    expect(screen.getByText('No other sessions.')).toBeTruthy()
+    expect(screen.queryByText('No sessions yet.')).toBeNull()
   })
 
   test('what waits has its mark in the colour of what it needs, as the Overview\'s Human Queue says it: an answer yellow, a merge green; its words quiet', () => {
@@ -634,6 +642,13 @@ describe('whose run a row is', () => {
     await waitFor(() => expect(row(/^session r2/).querySelector('img')?.getAttribute('src')).toBe(ada.avatar))
     // Nobody's host knows this one: the letters stay.
     expect(row(/^session r3/).querySelector('img')).toBeNull()
+  })
+
+  test("a session with no project, listed under a project it has a copy of, shows its person as that project's git host knows them", async () => {
+    onPeople.mockImplementation(async projectId => (projectId === 'p1' ? [ada] : []))
+    renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ id: 'r1', title: 'Hers', person: 'ada@x.dev', under: [{ id: 'p1', name: 'p1' }] })]} selectedAgentId={null} onSelect={() => {}} />)
+    await waitFor(() => expect(row(/^Hers/).querySelector('img')?.getAttribute('src')).toBe(ada.avatar))
+    expect(onPeople.mock.calls.map(([projectId]) => projectId)).toEqual(['p1'])
   })
 
   test('a run that names nobody has no mark', () => {
