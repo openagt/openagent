@@ -27,10 +27,13 @@ const FOLDERS_MAX = 400
 
 const TYPES: Record<string, string> = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' }
 
-/** A file's name as an icon's, by how sure it is the app's mark: a home-screen icon is square and made for it. */
+/**
+ * A file's name as an icon's: the app's logo or icon first; then a home-screen icon, square but always
+ * on a filled square of its own (Apple asks it of one), as vike's hammer on white (his try, 12-02); then a favicon.
+ */
 const KINDS: [RegExp, number][] = [
-  [/^(apple-touch-icon|android-chrome|maskable-icon|pwa)/i, 0],
-  [/^(app-?icon|icon|logo|mark)([-_.@]|\d|$)/i, 1],
+  [/^(app-?icon|icon|logo|mark)([-_.@]|\d|$)/i, 0],
+  [/^(apple-touch-icon|android-chrome|maskable-icon|pwa)/i, 1],
   [/^favicon/i, 2],
 ]
 /** A name that is another's mark, as a site's links have them (`icon-github.svg`): no app's own. */
@@ -39,8 +42,9 @@ const OTHERS = /github|gitlab|twitter|discord|slack|npm|google|facebook|linkedin
 /** Its format: an SVG is drawn sharp at any size; an .ico is mostly a small one. */
 const FORMATS: Record<string, number> = { '.svg': 0, '.png': 1, '.webp': 1, '.jpg': 2, '.jpeg': 2, '.ico': 3 }
 
-/** Folders no app's icon is in: what is installed, built, tested or someone else's. */
-const SKIPPED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'target', 'tmp', 'test', 'tests', '__tests__', 'fixtures', '__fixtures__', 'e2e', 'examples', 'example', 'snapshots'])
+/** Folders no app's icon is in: what is installed or built, and the apps it tests or shows (`test-deprecated-design`, `examples`, `playground-web`), whose logos are theirs. */
+const SKIPPED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'target', 'tmp', '__tests__', '__fixtures__', 'snapshots'])
+const OTHER_APPS = /^(tests?|examples?|fixtures|e2e|playgrounds?|demos?|boilerplates?|templates?|starters?|samples?)([-_.]|$)/i
 
 interface Candidate {
   path: string
@@ -50,7 +54,7 @@ interface Candidate {
   size: number
 }
 
-/** The icons in the folder `dir`, best first: by the name's kind, the format, how near the top, then the larger, then by path. */
+/** The icons in the folder `dir`, best first: by the format, the name's kind, how near the top, then the larger, then by path. */
 export async function iconsIn(dir: string): Promise<string[]> {
   const found: Candidate[] = []
   let folders = 0
@@ -62,7 +66,7 @@ export async function iconsIn(dir: string): Promise<string[]> {
       const path = join(folder, entry.name)
       if (entry.isDirectory()) {
         // A hidden folder is no app's, but GitHub's own.
-        if (depth < DEPTH && !SKIPPED.has(entry.name.toLowerCase()) && (!entry.name.startsWith('.') || entry.name === '.github')) deeper.push(path)
+        if (depth < DEPTH && !SKIPPED.has(entry.name.toLowerCase()) && !OTHER_APPS.test(entry.name) && (!entry.name.startsWith('.') || entry.name === '.github')) deeper.push(path)
         continue
       }
       if (!entry.isFile()) continue
@@ -75,7 +79,8 @@ export async function iconsIn(dir: string): Promise<string[]> {
     for (const next of deeper) await walk(next, depth + 1)
   }
   await walk(dir, 0)
-  found.sort((a, b) => a.kind - b.kind || a.format - b.format || a.depth - b.depth || b.size - a.size || a.path.localeCompare(b.path))
+  // An SVG first, sharp at any size and mostly with nothing behind it, whatever its name says.
+  found.sort((a, b) => a.format - b.format || a.kind - b.kind || a.depth - b.depth || b.size - a.size || a.path.localeCompare(b.path))
   return found.map(one => one.path)
 }
 

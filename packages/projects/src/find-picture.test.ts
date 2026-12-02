@@ -19,7 +19,7 @@ async function inFolder(files: Record<string, number>, body: (dir: string) => Pr
   }
 }
 
-test("the app's icons, best first: a home-screen icon, then a logo or icon, then a favicon; an SVG before a PNG, an .ico last; nearer the top, then the larger", async () => {
+test("the app's icons, best first: an SVG, then a PNG, an .ico last; of each a logo or icon, then a home-screen icon (on a square of its own), then a favicon; nearer the top, then the larger", async () => {
   await inFolder(
     {
       'favicon.ico': 10,
@@ -34,7 +34,7 @@ test("the app's icons, best first: a home-screen icon, then a logo or icon, then
     },
     async dir => {
       const found = (await iconsIn(dir)).map(path => path.slice(dir.length + 1))
-      assert.deepEqual(found, ['public/apple-touch-icon.png', 'packages/web/public/logo.svg', 'logo.png', 'assets/icon.png', 'docs/logo.png', 'public/favicon.svg', 'favicon.ico'])
+      assert.deepEqual(found, ['packages/web/public/logo.svg', 'public/favicon.svg', 'logo.png', 'assets/icon.png', 'docs/logo.png', 'public/apple-touch-icon.png', 'favicon.ico'])
     },
   )
 })
@@ -46,6 +46,9 @@ test("what is installed, built, tested or someone else's is no app's icon, nor a
       'dist/icon.png': 10,
       'test/fixtures/logo.png': 10,
       'examples/demo/logo.png': 10,
+      'test-deprecated-design/renderer/logo.svg': 10,
+      'playground-web/public/logo.svg': 10,
+      'demos/logo.png': 10,
       '.cache/logo.png': 10,
       '.github/logo.png': 10,
       'docs/icon-github.svg': 10,
@@ -65,13 +68,10 @@ test("the pictures handed to the browser: the best icons, at most 5, with their 
     const fetchOne = async (url: string) => (asked.push(url), { type: 'image/png', bytes: new Uint8Array([7, 7]) })
     const pictures = await picturesFor(dir, 'github.com/vikejs/vike', fetchOne)
     assert.equal(pictures.length, PICTURES_MAX + 1)
-    assert.deepEqual(pictures.slice(0, 2), [
-      { from: 'public/apple-touch-icon.png', type: 'image/png', data: Buffer.alloc(3, 1).toString('base64') },
-      { from: 'logo.svg', type: 'image/svg+xml', data: Buffer.alloc(2, 1).toString('base64') },
-    ])
+    assert.deepEqual(pictures[0], { from: 'logo.svg', type: 'image/svg+xml', data: Buffer.alloc(2, 1).toString('base64') })
     assert.deepEqual(pictures.at(-1), { from: 'github.com/vikejs', type: 'image/png', data: Buffer.from([7, 7]).toString('base64') })
     assert.deepEqual(asked, ['https://github.com/vikejs.png?size=192'])
-    assert.deepEqual(await picturesFor(dir, 'gitlab.com/me/shop', fetchOne).then(found => found.map(one => one.from)), ['public/apple-touch-icon.png', 'logo.svg', 'a/logo.svg', 'b/logo.svg', 'c/logo.svg'])
+    assert.deepEqual(await picturesFor(dir, 'gitlab.com/me/shop', fetchOne).then(found => found.map(one => one.from)), ['logo.svg', 'a/logo.svg', 'b/logo.svg', 'c/logo.svg', 'd/logo.svg'])
     // GitHub not answering leaves the folder's.
     assert.equal((await picturesFor(dir, 'github.com/me/shop', async () => { throw new Error('offline') })).length, PICTURES_MAX)
   })
