@@ -549,7 +549,8 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
         createPortal(
           <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
             <div className={BACKDROP_CLASS} onClick={onClose} />
-            <div role="dialog" data-overlay="dialog" aria-modal="true" aria-label="Add a project" className={cn(DIALOG_POPUP_CLASS, 'overflow-hidden md:w-[min(34rem,calc(100vw-2rem))] md:p-0! max-md:px-0! max-md:pt-0!')}>
+            {/* Its top stays where it opened, as the jump palette's does: a list that gets shorter as the person types does not move the field they type in. */}
+            <div role="dialog" data-overlay="dialog" aria-modal="true" aria-label="Add a project" className={cn(DIALOG_POPUP_CLASS, 'overflow-hidden md:top-24 md:max-h-[calc(100dvh-8rem)] md:w-[min(34rem,calc(100vw-2rem))] md:translate-y-0 md:p-0! max-md:px-0! max-md:pt-0!')}>
               {title && (
                 <div className="flex items-center gap-2 border-b border-hairline px-2 py-1.5">
                   <Button type="button" variant="ghost" size="icon-bar" aria-label="Back" onClick={back}>
