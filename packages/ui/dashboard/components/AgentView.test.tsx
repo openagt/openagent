@@ -919,6 +919,21 @@ describe('a run just started', () => {
     expect(screen.queryByText(/^Starting/)).toBeNull()
   })
 
+  test('a working run whose replay is slow says it is loading, once the page stops waiting, and never draws a turn of it before its log is in', async () => {
+    const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 1_286_000).toISOString() }
+    const { rerender } = render(view({ agentId: 'run-3', live: true, events: [], replayed: false, card }))
+    expect(await screen.findByText('Loading session…', undefined, { timeout: 3000 })).toBeTruthy()
+    expect(screen.queryByText('Move the cart')).toBeNull()
+    const log = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
+      { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
+      { kind: 'driver', event: { type: 'start', prompt: 'Now the checkout' } },
+    ] as RunEvent[]
+    rerender(view({ agentId: 'run-3', live: true, events: log, card }))
+    expect(screen.queryByText('Loading session…')).toBeNull()
+    expect(screen.getByText('Now the checkout')).toBeTruthy()
+  })
+
   test('an agent just started on a host says nothing of a set-up before its card is listed: no checkout is made for it here', () => {
     const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
     render(view({ live: true, events, startedOn: 'GitHub Actions' }))

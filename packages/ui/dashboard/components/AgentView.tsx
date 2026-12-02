@@ -348,6 +348,10 @@ export function AgentView({
           first event, a finished one is still reading its log. */}
       {!feedSettled ? null : live !== true && archived === null && shown.length === 0 ? (
         <ChatNote>Loading agent…</ChatNote>
+      ) : replaying && shown.length === 0 && shownSending === undefined ? (
+        // A working run's log is replayed whole before it shows (`use-live-events.ts`): never its
+        // first turn as if it were going on while the rest is on its way.
+        <ChatNote>Loading session…</ChatNote>
       ) : (
         // A finished log is static, so it does not follow new output; it opens at the end, where
         // the outcome, the final spend and the last changes are (#948). "Live" for the scroll
