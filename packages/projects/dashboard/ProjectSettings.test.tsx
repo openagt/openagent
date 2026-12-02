@@ -167,19 +167,23 @@ test("Automatically find takes the first found picture the browser draws about s
   expect([changeIdentity.mock.calls.length, screen.queryByText(/in the project’s folder\.$/)]).toEqual([1, null])
 })
 
-test("a mark with nothing behind it is drawn with a margin, so it is no bigger than a project's tile of letters beside it", async () => {
+test("a mark with nothing behind it is cut to what shows, and drawn the same size every time with a small margin, as Discord shows each", async () => {
   const bitmap = { width: 100, height: 100, close: vi.fn() }
   vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
-  const canvas = canvasOf(0)
+  // What shows: a shape 48 wide and 24 high in the square's middle, nothing round it.
+  const data = new Uint8ClampedArray(96 * 96 * 4)
+  for (let y = 36; y < 60; y++) for (let x = 24; x < 72; x++) data[(y * 96 + x) * 4 + 3] = 255
+  const canvas = { ...canvasOf(0), getImageData: () => ({ data }) }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvas as unknown as CanvasRenderingContext2D)
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,UklGRg==')
   shown()
   fireEvent.change(await screen.findByLabelText('Picture file'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
   await waitFor(() => expect(changeIdentity).toHaveBeenCalled())
+  // The square round it is 48, from 24 to 72 across and 24 to 72 down: 50 of the picture's 100, drawn 80 wide, 8 in.
   expect([canvas.drawImage.mock.calls, canvas.clearRect.mock.calls]).toEqual([
     [
       [bitmap, 0, 0, 100, 100, 0, 0, 96, 96],
-      [bitmap, 0, 0, 100, 100, 13, 13, 70, 70],
+      [bitmap, 25, 25, 50, 50, 8, 8, 80, 80],
     ],
     [[0, 0, 96, 96]],
   ])
