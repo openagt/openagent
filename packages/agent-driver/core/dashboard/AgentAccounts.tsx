@@ -65,7 +65,8 @@ export function AddedAccountsUsage({ list, label }: { list: string; /** Whose ac
   const added = view && view.accounts.length > 1 ? view.accounts.filter(a => !a.own) : []
   if (added.length === 0) return null
   return (
-    <div className="space-y-1.5 border-t border-border pt-3" aria-label={`Other ${label} accounts`}>
+    // Under the person's own bar, a line between them; with no bar of theirs (their login has no reading), the card's first rows.
+    <div className="space-y-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0" aria-label={`Other ${label} accounts`}>
       {added.map(account => (
         <div key={account.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <span className="w-24 truncate">{account.name}</span>
