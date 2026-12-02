@@ -28,7 +28,7 @@ import { usePinnedPage } from './lib/use-pinned-page.js'
 import { NotFound } from './components/NotFound.js'
 import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
-import type { UiIcon } from './module/index.js'
+import type { PageEntry } from './components/ProjectRail.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { startPicks } from './lib/use-start-agent.js'
@@ -71,7 +71,7 @@ const EMPTY_WAITING: ProjectionRead<Waiting> = { items: [], whole: [] }
 
 
 /** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
-function barPage({ id, label, icon }: ListedPage): { segment: string; label: string; icon?: UiIcon } {
+function barPage({ id, label, icon }: ListedPage): PageEntry {
   return { segment: id, label, ...(icon !== undefined ? { icon } : {}) }
 }
 
@@ -448,8 +448,10 @@ export function App() {
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const sidebarPages = useMemo(() => {
     const known = listedPages ?? (healthy ? null : [])
-    return known && (scope ? known.filter(page => pageIn(page, scope)) : known).map(barPage)
+    return known && (scope ? known.filter(page => pageIn(page, scope)) : known).filter(page => !page.rail).map(barPage)
   }, [listedPages, healthy, scope])
+  // The ones whose press is on the projects' rail.
+  const railPages = useMemo(() => (listedPages ?? []).filter(page => page.rail && (scope === null || pageIn(page, scope))).map(barPage), [listedPages, scope])
 
   // Route the main pane: the Overview dashboard when no project is selected (#471); else the
   // project home/launcher, a running agent's live output, or a finished agent's replay. Each live
@@ -734,6 +736,7 @@ export function App() {
           onSettings={showSettings}
           settings={settingsShown && !isMobile ? { list: <SettingsList {...settingsProps} />, onClose: closeSettings } : undefined}
           pages={sidebarPages}
+          railPages={railPages}
           activePage={pageSegment}
           onPage={showPage}
           waiting={waiting}

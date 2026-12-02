@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Search, Settings } from 'lucide-react'
+import { Blocks, Search, Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
@@ -8,7 +8,7 @@ import { Logo } from './Logo.js'
 import { PersonMenu } from './PersonMenu.js'
 import { openJump } from './JumpPalette.js'
 import { shortcut } from '../lib/shortcut.js'
-import { PROJECT_SETTINGS } from '../module/index.js'
+import { PROJECT_SETTINGS, type UiIcon } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
@@ -19,7 +19,9 @@ import { ScrollArea } from './ui/scroll-area.js'
 // Overview and the sessions with no project, as Discord's Direct Messages are: OpenAgent's mark,
 // which moves while an agent works (his pick, 11-28, over Rom's house). A project's press shows that project on every page, its sessions in
 // the column beside the rail. Under the projects, "Add a project" (the projects module's,
-// `sidebar.project`); at the foot, Search, Settings (the one press) and the person's menu.
+// `sidebar.project`); at the foot, the modules' pages that are about OpenAgent (`rail`: Discover),
+// Search, Settings (the one press) and the person's menu. The bar on the left is a picked project's
+// alone (his ask, 12-01): a foot's press whose page is shown is only filled.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -28,6 +30,13 @@ export function waitingByProject(waiting: readonly Waiting[]): Map<string, numbe
     for (const id of new Set([item.projectId, ...(item.under ?? [])])) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
+}
+
+/** A module's page as the sidebar, the rail, the bar of pages and the jump list draw it: by its address word. */
+export interface PageEntry {
+  segment: string
+  label: string
+  icon?: UiIcon
 }
 
 export function ProjectRail({
@@ -41,6 +50,10 @@ export function ProjectRail({
   onHome,
   projectHref,
   onProject,
+  pages = [],
+  activePage = null,
+  pageHref = segment => `/${segment}`,
+  onPage = () => {},
   onSettings,
   settingsShown = false,
 }: {
@@ -59,6 +72,12 @@ export function ProjectRail({
   onHome: () => void
   projectHref: (projectId: string) => string
   onProject: (projectId: string) => void
+  /** The modules' pages whose press is here, at the foot. */
+  pages?: readonly PageEntry[]
+  /** The module page that is the current view, by its segment, or null. */
+  activePage?: string | null
+  pageHref?: (segment: string) => string
+  onPage?: (segment: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string) => void
   /** Settings is the page shown: its press is lit, and no project's. */
@@ -102,8 +121,13 @@ export function ProjectRail({
           <SidebarProject onAdded={onProject} />
         </div>
       </ScrollArea>
-      {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
+      {/* The pages' presses first, so one that comes in moves no other. Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
       <div className="flex flex-col items-center gap-1 pt-2 pb-3">
+        {pages.map(({ segment, label: name, icon: Icon = Blocks }) => (
+          <FootPress key={segment} label={name} name={name} lit={!settingsShown && activePage === segment} href={pageHref(segment)} onClick={() => onPage(segment)}>
+            <Icon className="size-5" aria-hidden />
+          </FootPress>
+        ))}
         <FootPress label={`Search (${shortcut('K')})`} name="Search" onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
@@ -145,25 +169,18 @@ function RailPress({ label, lit, dot = false, href, onClick, children }: { label
   )
 }
 
-/** A press at the rail's foot: an icon, named to a screen reader and in its tip. */
-function FootPress({ label, name, lit = false, onClick, children }: { label: string; name: string; /** Its page is the one shown: filled, with the rail's bar on its left, as a lit project. */ lit?: boolean; onClick: () => void; children: ReactNode }) {
+/** A press at the rail's foot: an icon, named to a screen reader and in its tip; with `href`, a link. Its page shown, it is filled, with no bar: the bar is a picked project's. */
+function FootPress({ label, name, lit = false, href, onClick, children }: { label: string; name: string; lit?: boolean; href?: string; onClick: () => void; children: ReactNode }) {
+  const press = {
+    'aria-label': name,
+    ...(lit ? { 'aria-current': 'page' as const } : {}),
+    // As wide as the rail, as a project's press: the square in its middle.
+    className: 'group/press focus-ring flex w-full justify-center rounded-lg outline-none',
+    children: <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
+  }
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={name}
-            {...(lit ? { 'aria-current': 'page' as const } : {})}
-            onClick={onClick}
-            // As wide as the rail, as a project's press: the bar on its left edge, the square in its middle.
-            className="group/press focus-ring relative flex w-full justify-center rounded-lg outline-none"
-          >
-            {lit && <span aria-hidden className="absolute top-1/2 left-0 h-10 w-1 -translate-y-1/2 rounded-r-full bg-foreground" />}
-            <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>
-          </button>
-        }
-      />
+      <TooltipTrigger render={href !== undefined ? <a {...press} href={href} onClick={inPlace(onClick)} /> : <button {...press} type="button" onClick={onClick} />} />
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   )

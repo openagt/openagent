@@ -30,7 +30,7 @@ import { agentLabel, awaitingName } from '../lib/agent-label.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { ProjectRail } from './ProjectRail.js'
+import { ProjectRail, type PageEntry } from './ProjectRail.js'
 import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
@@ -101,6 +101,7 @@ export function AgentHistory({
   onSettings = () => {},
   settings,
   pages = [],
+  railPages = [],
   activePage = null,
   onPage = () => {},
   waiting = [],
@@ -142,7 +143,9 @@ export function AgentHistory({
    * The pages the installed modules add (#1774), the picked project's only when one is picked, one nav row each, below Overview;
    * null while they are not known, when what stands under them waits so that nothing moves.
    */
-  pages?: readonly { segment: string; label: string; icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }> }[] | null
+  pages?: readonly PageEntry[] | null
+  /** The modules' pages whose press is on the projects' rail, at its foot, in place of a row. */
+  railPages?: readonly PageEntry[]
   /** The module page that is the current view, by its segment, or null. */
   activePage?: string | null
   /** Open a module's page by its segment. */
@@ -388,6 +391,10 @@ export function AgentHistory({
           onHome={leave(onEvery)}
           projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
           onProject={leave(onScope)}
+          pages={railPages}
+          activePage={activePage}
+          pageHref={pageHref}
+          onPage={segment => leave(() => onPage(segment))()}
           onSettings={leave(onSettings)}
           settingsShown={settings !== undefined}
         />
