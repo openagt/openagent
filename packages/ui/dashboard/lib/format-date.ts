@@ -173,8 +173,12 @@ export function formatResetDay(at: number): string {
  * viewer working from a different one should not have to guess whether the two agree.
  */
 export function formatResetTooltip(at: number): string {
-  const date = new Date(at)
-  const monthDay = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return `Quota resets on ${monthDay}, ${timeOfDay(date)} (${zone})`
+  return `Quota resets on ${formatResetMoment(at)} (${zone})`
+}
+
+/** A quota reset with no week around it to place it, as a chat's row says it: "Jul 28, 8:59pm". */
+export function formatResetMoment(at: number): string {
+  const date = new Date(at)
+  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${timeOfDay(date)}`
 }

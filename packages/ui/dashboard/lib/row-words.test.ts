@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
 import { formatRunEvent } from '../../src/client.js'
+import { formatResetMoment } from './format-date.js'
 import { rowWords } from './row-words.js'
 
 // The chat's words for the rows the terminal writes with glyphs. Each is said as a chat says
@@ -42,7 +43,7 @@ describe('the chat says a row in its own words', () => {
   test("the quota reads in words, and comes back on the reader's own clock", () => {
     const at = Date.UTC(2026, 9, 16, 18, 30)
     const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
-    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour quota is used up', thing: `resets ${new Date(at).toLocaleString()}` })
+    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour quota is used up', thing: `resets ${formatResetMoment(at)}` })
     expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour quota is running low')
     // A quota that is fine is no row, as it is no line in the terminal either.
     expect(rowWords(quota('allowed'))).toBeUndefined()

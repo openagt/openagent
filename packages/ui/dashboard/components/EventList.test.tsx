@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
 import { continuationPrompt } from '@openagt/hooks'
+import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
 import { RunCalls } from './ToolCalls.js'
@@ -50,7 +51,7 @@ describe('EventList conversation rows', () => {
     expect(screen.getByText(/five-hour quota is running low/)).toBeTruthy()
     expect(screen.getByText(/five-hour quota is used up/)).toBeTruthy()
     // When it comes back is said on the reader's own clock, not in the machine's spelling.
-    expect(screen.getAllByText(`resets ${new Date(Date.UTC(2026, 8, 30, 11, 30)).toLocaleString()}`)).toHaveLength(2)
+    expect(screen.getAllByText(`resets ${formatResetMoment(Date.UTC(2026, 8, 30, 11, 30))}`)).toHaveLength(2)
     expect(screen.queryByText(/2026-09-30T11:30/)).toBeNull()
   })
 

@@ -1,5 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import type { DriverEvent } from '@openagt/hooks'
+import { formatResetMoment } from './format-date.js'
 
 /**
  * The chat's own words for the rows that are neither a message, a step, nor a card: how a run
@@ -65,7 +66,7 @@ function driverWords(event: DriverEvent): RowWords | undefined {
       // The reading is a row only when the quota is tight (EventList drops the rest), and the
       // time it comes back is said on the reader's own clock, not in the machine's spelling.
       const window = event.limit.window.replace(/_/g, '-')
-      const resets = `resets ${new Date(event.limit.resetsAt).toLocaleString()}`
+      const resets = `resets ${formatResetMoment(event.limit.resetsAt)}`
       if (event.limit.status === 'rejected') return { said: `The ${window} quota is used up`, thing: resets }
       if (event.limit.status === 'allowed_warning') return { said: `The ${window} quota is running low`, thing: resets }
       return undefined
