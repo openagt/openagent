@@ -8,13 +8,14 @@ import { shortcut } from '../lib/shortcut.js'
 // hides it, and while it is hidden the same button stands at the start of the page's top row (an
 // agent's bar, the "New agent session" page's, a page's header) to show it. Cmd/Ctrl+B does both. A phone's
 // sidebar is a sheet, opened from the bar of pages (PagesBar): there the button in its top row closes it.
+// Hidden, its column comes out over the page from the rail (AgentHistory): there the same button keeps it open.
 
 const SHORTCUT = shortcut('B')
 
-/** In the sidebar's top row: hides it, and on a phone closes its sheet. */
+/** In the sidebar's top row: hides it, and on a phone closes its sheet; in its column out over the page, keeps it open. */
 export function HideSidebarButton() {
-  const { toggleSidebar } = useSidebar()
-  return <ToggleButton label="Hide the sidebar" onClick={toggleSidebar} />
+  const { isMobile, open, toggleSidebar } = useSidebar()
+  return <ToggleButton label={!isMobile && !open ? 'Keep the sidebar open' : 'Hide the sidebar'} onClick={toggleSidebar} />
 }
 
 /** At the start of a page's top row while the sidebar is hidden: shows it again. A page drawn without the shell has no sidebar to show. */

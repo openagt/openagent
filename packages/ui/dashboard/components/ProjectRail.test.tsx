@@ -78,6 +78,23 @@ describe('ProjectRail', () => {
     expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, true])
   })
 
+  test('beside a hidden sidebar its presses say where the pointer is, and have no tooltips: the column out over the page names them', async () => {
+    const onPoint = vi.fn()
+    const { rail } = renderRail({ scope: 'app-1', tips: false, onPoint })
+    fireEvent.pointerEnter(rail.getByRole('link', { name: 'my-site' }))
+    fireEvent.pointerEnter(rail.getByRole('link', { name: 'Home: every project' }))
+    expect(onPoint.mock.calls).toEqual([['site-2'], [null]])
+    fireEvent.focus(rail.getByRole('link', { name: 'my-site' }))
+    fireEvent.focus(rail.getByRole('button', { name: 'Search' }))
+    await new Promise(done => setTimeout(done, 700))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    cleanup()
+    // With the sidebar shown, they have.
+    const shown = renderRail({ scope: 'app-1' })
+    fireEvent.focus(shown.rail.getByRole('link', { name: 'my-site' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('my-site')
+  })
+
   test('Settings shown, no project is lit and its press has no bar: it is no project\'s', () => {
     const { rail } = renderRail({ scope: 'app-1', settingsShown: true })
     expect([rail.getByRole('link', { name: 'app' }).getAttribute('aria-current'), rail.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')]).toEqual([null, 'page'])

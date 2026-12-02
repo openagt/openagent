@@ -853,6 +853,51 @@ describe('the project select (#1513)', () => {
     fireEvent.click(rail.getByRole('link', { name: to.source === 'All projects' ? /^Home/ : to }))
   }
 
+  test('hidden, the sidebar leaves its rail; the pointer on a project brings that one\'s column out over the page, a press in it opens there, and its own button keeps it open, that project picked', async () => {
+    answerTwo()
+    window.history.replaceState(null, '', '/app/overview')
+    try {
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Hide the sidebar' }))
+      const rail = within(screen.getByRole('navigation', { name: 'Projects' }))
+      const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
+      /** The column out over the page, once it is: a moment after the pointer came. */
+      const peeked = () =>
+        waitFor(() => {
+          const column = document.querySelector<HTMLElement>('[data-peek]')
+          if (!column) throw new Error('no column out')
+          return within(column)
+        })
+      expect([document.querySelector('[data-peek]'), screen.queryByRole('link', { name: /^Overview/ })]).toEqual([null, null])
+      // The other project's column, its sessions and what waits there, while app stays the one picked and the page app's.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      const column = await peeked()
+      expect(await column.findByText('site ran')).toBeTruthy()
+      expect([column.getByText('site asks'), column.queryByText('app asks')]).toEqual([expect.anything(), null])
+      expect(rail.getByRole('link', { name: /^app/ }).getAttribute('aria-current')).toBe('page')
+      expect(column.getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBeNull()
+      // Off the rail and the column, it goes.
+      fireEvent.pointerLeave(sidebar)
+      await waitFor(() => expect(document.querySelector('[data-peek]')).toBeNull())
+      // A press in it opens there: site's Logs, site picked.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      fireEvent.click((await peeked()).getByRole('link', { name: 'Logs' }))
+      await waitFor(() => expect(url()).toBe('/site/logs'))
+      expect(rail.getByRole('link', { name: /^site/ }).getAttribute('aria-current')).toBe('page')
+      // Home's column, kept open: every project picked, the page staying.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^Home/ }))
+      const home = await peeked()
+      await home.findByText('All projects')
+      fireEvent.click(home.getByRole('button', { name: 'Keep the sidebar open' }))
+      await waitFor(() => expect(url()).toBe('/logs'))
+      expect([document.querySelector('[data-peek]'), screen.getByRole('button', { name: 'Hide the sidebar' })]).toEqual([null, expect.anything()])
+    } finally {
+      localStorage.removeItem('oa.sidebar-hidden')
+      const { setSidebarHidden } = await import('./lib/sidebar-width.js')
+      setSidebarHidden(false)
+    }
+  })
+
   test('all projects show until one is picked; then the Overview, what needs you and the agent list show only that project', async () => {
     answerTwo()
     render(<App />)

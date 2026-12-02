@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { House, Search, Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -20,6 +20,9 @@ import { ScrollArea } from './ui/scroll-area.js'
 // beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
 // the foot, Search, Settings (the one press) and the person's menu. The bar on the left is a picked
 // project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.
+// With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
+// column out over the page (his idea, 12-02, pick A): then its presses have no tooltips, which would
+// only cover the column, whose head already names what the press is.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -43,6 +46,8 @@ export function ProjectRail({
   onProject,
   onSettings,
   settingsShown = false,
+  tips = true,
+  onPoint,
 }: {
   projects: readonly ProjectSummary[]
   /** The project every page shows, or null on Home. */
@@ -63,6 +68,10 @@ export function ProjectRail({
   onSettings: (entry?: string) => void
   /** Settings is the page shown: its press is lit, and no project's. */
   settingsShown?: boolean
+  /** Its presses say what they are in a tooltip: not while a column is out over the page beside them. */
+  tips?: boolean
+  /** The pointer came onto Home's press (null) or a project's. */
+  onPoint?: (scope: string | null) => void
 }) {
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
@@ -70,7 +79,7 @@ export function ProjectRail({
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label={`Home: every project${working ? ', an agent is working' : ''}`} lit={!pending && !settingsShown && scope === null} dot={working} href={homeHref} onClick={onHome}>
+          <RailPress label={`Home: every project${working ? ', an agent is working' : ''}`} lit={!pending && !settingsShown && scope === null} dot={working} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
             <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground">
               <House className="size-5" aria-hidden />
             </span>
@@ -87,6 +96,8 @@ export function ProjectRail({
                 dot={workingIn.has(project.id)}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
+                tip={tips}
+                onPoint={onPoint && (() => onPoint(project.id))}
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
                 <ProjectMark project={{ ...project, name }} className="size-11 rounded-lg text-sm" />
@@ -104,10 +115,10 @@ export function ProjectRail({
       </ScrollArea>
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
       <div className="flex flex-col items-center gap-1 pt-2 pb-3">
-        <FootPress label={`Search (${shortcut('K')})`} name="Search" onClick={openJump}>
+        <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
-        <FootPress label="Settings" name="Settings" lit={settingsShown} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
+        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
           <Settings className="size-5" aria-hidden />
         </FootPress>
         <PersonMenu compact onSettings={onSettings} />
@@ -117,36 +128,32 @@ export function ProjectRail({
 }
 
 /** One press of the rail: a link, lit as Discord lights a server, a bar on its left. */
-function RailPress({ label, lit, dot = false, href, onClick, children }: { label: string; lit: boolean; /** Something goes on there: a short bar on its left while it is not lit. */ dot?: boolean; href: string; onClick: () => void; children: ReactNode }) {
+function RailPress({ label, lit, dot = false, href, onClick, tip, onPoint, children }: { label: string; lit: boolean; /** Something goes on there: a short bar on its left while it is not lit. */ dot?: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <a
-            href={href}
-            aria-label={label}
-            {...(lit ? { 'aria-current': 'page' as const, 'data-lit': '' } : {})}
-            onClick={inPlace(onClick)}
-            className="group/press focus-ring relative flex w-full justify-center rounded-lg outline-none"
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-foreground transition-[height,opacity]',
-                lit ? 'h-10 opacity-100' : dot ? 'h-2 opacity-100 group-hover/press:h-5' : 'h-2 opacity-0 group-hover/press:h-5 group-hover/press:opacity-100',
-              )}
-            />
-            <span className="relative">{children}</span>
-          </a>
-        }
-      />
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
+    <Tipped tip={tip} label={label}>
+      <a
+        href={href}
+        aria-label={label}
+        {...(lit ? { 'aria-current': 'page' as const, 'data-lit': '' } : {})}
+        onClick={inPlace(onClick)}
+        onPointerEnter={onPoint}
+        className="group/press focus-ring relative flex w-full justify-center rounded-lg outline-none"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-foreground transition-[height,opacity]',
+            lit ? 'h-10 opacity-100' : dot ? 'h-2 opacity-100 group-hover/press:h-5' : 'h-2 opacity-0 group-hover/press:h-5 group-hover/press:opacity-100',
+          )}
+        />
+        <span className="relative">{children}</span>
+      </a>
+    </Tipped>
   )
 }
 
 /** A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, it is filled, with no bar: the bar is a picked project's. */
-function FootPress({ label, name, lit = false, onClick, children }: { label: string; name: string; lit?: boolean; onClick: () => void; children: ReactNode }) {
+function FootPress({ label, name, lit = false, tip, onClick, children }: { label: string; name: string; lit?: boolean; tip: boolean; onClick: () => void; children: ReactNode }) {
   const press = {
     'aria-label': name,
     ...(lit ? { 'aria-current': 'page' as const } : {}),
@@ -155,8 +162,18 @@ function FootPress({ label, name, lit = false, onClick, children }: { label: str
     children: <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
   }
   return (
+    <Tipped tip={tip} label={label}>
+      <button {...press} type="button" onClick={onClick} />
+    </Tipped>
+  )
+}
+
+/** A press, with its tooltip on the rail's right, or without one. */
+function Tipped({ tip, label, children }: { tip: boolean; label: string; children: ReactElement }) {
+  if (!tip) return children
+  return (
     <Tooltip>
-      <TooltipTrigger render={<button {...press} type="button" onClick={onClick} />} />
+      <TooltipTrigger render={children} />
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   )

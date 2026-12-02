@@ -88,6 +88,7 @@ export function AgentHistory({
   pageScrolls = false,
   projectId,
   scope = null,
+  picked = scope,
   scopePending = false,
   listLoaded = true,
   onScope = () => {},
@@ -117,6 +118,8 @@ export function AgentHistory({
   everyHref = '/',
   onEvery = () => {},
   hrefOf = route => formatRoute(route, NO_PROJECTS),
+  peeking = false,
+  onPeek = () => {},
 }: {
   /** The page beside it scrolls as a page (App): the sidebar then stays where it is, as tall as the screen. */
   pageScrolls?: boolean
@@ -124,6 +127,8 @@ export function AgentHistory({
   projectId: string | null
   /** The one project every page shows (#1513), picked at the top of the rail; null when all show. */
   scope?: string | null
+  /** The one picked, which the rail lights: `scope` but while the column is out for another. */
+  picked?: string | null
   /** The address names a project that is not read yet: the select names none, and nothing says all show. */
   scopePending?: boolean
   /** Whether the list of agents shown is read: until it is, an empty list is not "No sessions yet." */
@@ -168,6 +173,10 @@ export function AgentHistory({
   onEvery?: () => void
   /** The address a row or a nav item goes to, as the shell writes it: each is a link, which also opens in a new tab. */
   hrefOf?: (route: Route) => string
+  /** The sidebar is hidden and its column is out over the page, for the press the pointer is on: `scope` is that one's. */
+  peeking?: boolean
+  /** With the sidebar hidden, the pointer rests on Home's press (null) or a project's, or left the rail and the column (undefined). */
+  onPeek?: (scope: string | null | undefined) => void
   /** Cross-project recents, for when all projects show: every project's sessions pooled. */
   recentAgents?: RecentAgent[]
   /** Select a pooled recent: jump into its project's session (project + run both change). */
@@ -364,8 +373,29 @@ export function AgentHistory({
     />
   )
 
-  // Hidden on a wide screen (SidebarToggle): the page takes its room.
-  if (!isMobile && !open) return null
+  // Hidden on a wide screen (SidebarToggle): the column's room is the page's, and the rail stays (his idea, Rom's "nice
+  // idea", 12-02). The pointer resting on one of its presses brings that one's column out over the page, a moment
+  // later so that crossing the rail brings nothing; from one press to another it follows at once. It goes once the
+  // pointer is off the rail and the column, a menu opened from the column being still of it.
+  const hidden = !isMobile && !open
+  const sidebar = useRef<HTMLDivElement>(null)
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(peekTimer.current), [])
+  const point = (to: string | null) => {
+    clearTimeout(peekTimer.current)
+    if (peeking) onPeek(to)
+    else peekTimer.current = setTimeout(() => onPeek(to), PEEK_MS)
+  }
+  const unpoint = () => {
+    clearTimeout(peekTimer.current)
+    const check = () => {
+      const at = sidebar.current
+      if (at?.matches(':hover')) return
+      if (at?.querySelector('[data-popup-open]')) peekTimer.current = setTimeout(check, PEEK_MS)
+      else onPeek(undefined)
+    }
+    peekTimer.current = setTimeout(check, PEEK_MS)
+  }
 
   // Beside a page that scrolls as a page, the sidebar is fixed to the window, and a strip as wide
   // holds its place: one that scrolled with the page (even one that stuck at the top) moved with
@@ -380,13 +410,17 @@ export function AgentHistory({
     // Fixed to the window (or a phone's sheet), it stays put while the page scrolls: what opens from
     // it is placed against the window too, or each scroll carries it off and pulls it back a frame later.
     <PopupPlacementContext.Provider value={pinned || isMobile ? 'fixed' : 'absolute'}>
-      {pinned && <div aria-hidden className="w-(--sidebar-width) shrink-0" />}
-      <Sidebar className={cn('relative w-(--sidebar-width) flex-row!', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]')}>
+      {pinned && <div aria-hidden className={cn('shrink-0', hidden ? 'w-16' : 'w-(--sidebar-width)')} />}
+      <Sidebar
+        ref={sidebar}
+        className={cn('relative flex-row!', hidden ? 'w-16' : 'w-(--sidebar-width)', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]', peeking && 'z-30')}
+        {...(hidden ? { onPointerLeave: unpoint, onPointerEnter: () => clearTimeout(peekTimer.current) } : {})}
+      >
         {/* The projects, as Discord's servers (his and Rom's pick, 2026-11-27): the one picked is the one every page
             shows, its sessions in the column beside it; Home is every project's. */}
         <ProjectRail
           projects={projects}
-          scope={scope}
+          scope={picked}
           pending={scopePending}
           waiting={waitingAll}
           working={working}
@@ -397,9 +431,19 @@ export function AgentHistory({
           onProject={leave(onScope)}
           onSettings={leave(onSettings)}
           settingsShown={settings !== undefined}
+          tips={!hidden}
+          {...(hidden ? { onPoint: point } : {})}
         />
-        <div className="flex min-w-0 flex-1 flex-col">
-        {settings ? (
+        {(!hidden || peeking) && (
+        <div
+          data-peek={peeking ? '' : undefined}
+          className={cn(
+            'flex min-w-0 flex-1 flex-col',
+            // Over the page, as wide as the column is when shown, its edge and a shadow on the page.
+            peeking && 'absolute inset-y-0 left-16 w-[calc(var(--sidebar-width)-4rem)] rounded-r-lg border-r border-sidebar-border bg-sidebar shadow-2xl',
+          )}
+        >
+        {settings && !peeking ? (
           <>
             {/* Settings' list in the column: its head as high as the page's top bar, its arrow back to the page it was opened over. */}
             <SidebarHeader className="h-11 shrink-0 flex-row items-center gap-1 px-2 py-0 shadow-[inset_0_-1px_0_var(--color-border)]">
@@ -453,7 +497,7 @@ export function AgentHistory({
                 {/* The Overview entry (Rom): the way home, over the lists and more prominent than a
                     menu row. Carries the Human Queue count (#632) so the one cross-project signal stays visible, and
                     highlights while it is the current view: only this carries the active fill. */}
-                <NavRow icon={LayoutDashboard} label="Overview" active={projectId === null && activePage === null} href={homeHref} onClick={leave(onDashboard)}>
+                <NavRow icon={LayoutDashboard} label="Overview" active={!notFound && projectId === null && activePage === null} href={homeHref} onClick={leave(onDashboard)}>
                   {waiting.length > 0 && (
                     <Tooltip>
                       <TooltipTrigger render={<span className={WAITING_COUNT} />}>{waiting.length}</TooltipTrigger>
@@ -558,8 +602,9 @@ export function AgentHistory({
         </>
         )}
         </div>
-        {/* Its right edge, dragged to set its width; a phone's sheet has none. */}
-        {!isMobile && <SidebarResizer />}
+        )}
+        {/* Its right edge, dragged to set its width; a phone's sheet has none, nor a hidden one. */}
+        {!isMobile && !hidden && <SidebarResizer />}
       </Sidebar>
     </PopupPlacementContext.Provider>
   )
@@ -632,6 +677,9 @@ function NewButton({
 }
 
 /** How many of what waits on the person the sidebar lists before a row offers the rest, as the Human Queue does. */
+/** How long the pointer rests on a press of the rail before its column comes out over the page, and stays off both before it goes, in ms. */
+const PEEK_MS = 150
+
 const WAITING_SHOWN = 5
 
 /** How many wait, in the waiting colour on its own soft fill: the Overview row's count, and the Log label's once what waits is scrolled out. */
