@@ -80,7 +80,7 @@ export function ProjectRail({
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
-            <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
               <House className="size-5" aria-hidden />
             </span>
           </RailPress>
@@ -100,7 +100,7 @@ export function ProjectRail({
                 onPoint={onPoint && (() => onPoint(project.id))}
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
-                <ProjectMark project={{ ...project, name }} className="size-11 rounded-lg text-sm" />
+                <ProjectMark project={{ ...project, name }} className="size-10 rounded-lg text-sm" />
                 {/* Its top corner: a fault to fix (red), else an agent at work there, by the hexagon a working session has in the lists (his pick, 12-02): the bar on the left is only the pointer's and the picked one's. */}
                 {project.errors?.some(error => !error.fixed) ? (
                   <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />
@@ -169,7 +169,7 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
     ...(lit ? { 'aria-current': 'page' as const } : {}),
     // As wide as the rail, as a project's press: the square in its middle.
     className: 'group/press focus-ring flex w-full justify-center rounded-lg outline-none',
-    children: <span className={cn('flex size-11 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
+    children: <span className={cn('flex size-10 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
   }
   return (
     <Tipped tip={tip} label={label}>
@@ -180,13 +180,19 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
 
 /** A press, with its tooltip on the rail's right, or without one. */
 function Tipped({ tip, label, children }: { tip: boolean; label: string; children: ReactElement }) {
-  if (!tip) return children
+  return tip ? <RailTip label={label}>{children}</RailTip> : children
+}
+
+/**
+ * The rail's tooltip, as Discord's rail names a server (his asks, 12-02): a box of its own, its name large,
+ * its point 2 from the square. For a press as wide as the rail, its 40 square in its middle (a module's
+ * press on the rail too: "Add a project"), so the point is as near every square.
+ */
+export function RailTip({ label, children }: { label: string; children: ReactElement }) {
   return (
     <Tooltip>
       <TooltipTrigger render={children} />
-      {/* As Discord's rail names a server (his ask, 12-02): a box of its own, pointing at the press, its name large. The
-          press is as wide as the rail, its square 10 in from its edge: just past the edge, the point is 7 from the square. */}
-      <TooltipContent side="right" sideOffset={2} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
+      <TooltipContent side="right" sideOffset={-3} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
         {label}
       </TooltipContent>
     </Tooltip>

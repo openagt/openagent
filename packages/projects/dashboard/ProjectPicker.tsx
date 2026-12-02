@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, Cloud, FolderGit2, FolderOpen, FolderSearch, Github, Layers, Link2, Plus, Search, Sparkles } from 'lucide-react'
 import {
+  RailTip,
   BACKDROP_CLASS,
   Button,
   cn,
@@ -19,9 +20,6 @@ import {
   useLoaded,
   useModuleHost,
   useOptionsAt,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   useProjectLabel,
   useProjects,
   type ProjectSummary,
@@ -445,25 +443,24 @@ export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              ref={triggerRef}
-              type="button"
-              aria-label="Add a project"
-              aria-haspopup="dialog"
-              {...(open ? { 'data-popup-open': '' } : {})}
-              onClick={() => setOpen(true)}
-              // As the rail's projects, a rounded square.
-              className="focus-ring flex size-11 items-center justify-center rounded-lg bg-muted text-success transition-colors hover:bg-success hover:text-background data-[popup-open]:bg-success data-[popup-open]:text-background"
-            />
-          }
+      {/* As the rail's presses, as wide as it, its square in the middle, and as Discord's "Add a server" (his ask, 12-02): a white disc with a plus on a dark square, green under the pointer. */}
+      <RailTip label="Add a project">
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label="Add a project"
+          aria-haspopup="dialog"
+          {...(open ? { 'data-popup-open': '' } : {})}
+          onClick={() => setOpen(true)}
+          className="group/press focus-ring flex w-full justify-center rounded-lg outline-none"
         >
-          <Plus className="size-5" aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent side="right">Add a project</TooltipContent>
-      </Tooltip>
+          <span className="flex size-10 items-center justify-center rounded-lg bg-muted transition-colors group-hover/press:bg-success group-data-[popup-open]/press:bg-success">
+            <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-muted transition-colors group-hover/press:text-success group-data-[popup-open]/press:text-success">
+              <Plus className="size-3.5" strokeWidth={3} aria-hidden />
+            </span>
+          </span>
+        </button>
+      </RailTip>
       {open && (
         <AddProjectDialog
           opener={triggerRef}
