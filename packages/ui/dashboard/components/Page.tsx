@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PhoneBarActions, PhoneBarCount } from './PhoneBar.js'
-import { ShowSidebarButton } from './SidebarToggle.js'
+import { ShowSidebarButton, SidebarCorner } from './SidebarToggle.js'
 import { RowShapes } from './ui/slot.js'
 import { Waiting } from './Waiting.js'
 import { useIsMobile } from '../lib/use-mobile.js'
@@ -66,6 +66,8 @@ export function Page({
 }) {
   const phoneCount = useContext(PhoneBarCount)
   return (
+    <div className="relative @container">
+      <SidebarCorner />
     <PageColumn>
       {count !== undefined && phoneCount !== null && createPortal(count, phoneCount)}
       <header className="mb-6 max-md:mb-4">
@@ -75,8 +77,6 @@ export function Page({
           <div className={cn('flex items-center justify-between gap-4 md:min-h-8 md:items-start', line !== undefined && 'md:flex-wrap md:gap-y-1')}>
             {/* A page's name and its count never give up width: the buttons do. As high as a row of buttons, at the top: where the buttons take two rows, the name stands beside the first, not between them. */}
             <div className="flex shrink-0 items-center gap-2 md:min-h-8">
-              {/* While the sidebar is hidden, the button that shows it again stands before the name. */}
-              <ShowSidebarButton />
               <h1 className="text-2xl font-semibold tracking-tight">
                 <span className="max-md:sr-only">{title}</span>
                 {/* A space, not only a margin, so a screen reader says the name and the count apart. */}
@@ -102,6 +102,7 @@ export function Page({
       </header>
       {children}
     </PageColumn>
+    </div>
   )
 }
 

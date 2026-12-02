@@ -3,7 +3,7 @@ import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onProjectFiles, onWaiting } from './rpc/reads.js'
 import { sendStart } from './rpc/control.js'
 import { onProjects } from './rpc/projects.js'
-import { AgentHistory } from './components/AgentHistory.js'
+import { AgentHistory, type PageEntry, type Peek } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
 import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
 import { ProjectHome, ProjectHomeShape } from './components/ProjectHome.js'
@@ -28,7 +28,6 @@ import { usePinnedPage } from './lib/use-pinned-page.js'
 import { NotFound } from './components/NotFound.js'
 import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
-import type { PageEntry } from './components/AgentHistory.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { startPicks } from './lib/use-start-agent.js'
@@ -158,6 +157,17 @@ export function App() {
   // word is no project's id, so nothing is read for it, and nothing says every project shows either.
   // A page's word counts: before the projects are read, a project's name reads as one.
   const scopePending = scope === null && (route.scope !== undefined || pageSegment !== null) && !addressesRead
+  // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
+  const sidebarHidden = useSidebarHidden()
+  // With the sidebar hidden, the rail's press the pointer rests on (AgentHistory), Home's, a project's or Settings',
+  // whose column is out over the page (his idea, 12-02, pick A); undefined while none is.
+  const [peek, setPeek] = useState<Peek | undefined>(undefined)
+  const peeking = sidebarHidden && peek !== undefined
+  const peekScope = peeking && peek !== 'settings' ? peek.scope : undefined
+  // The project the sidebar's column shows: the picked one, or the one peeked at.
+  const column = peekScope !== undefined ? peekScope : scope
+  // The column is out for another than the picked one: nothing in it is the page shown.
+  const elsewhere = peekScope !== undefined && peekScope !== scope
   const scopedProjects = useMemo(() => (scope ? projects.filter(p => p.id === scope) : projects), [projects, scope])
   // The modules' pages the dashboard has: every one, or with a project picked only the pages of the
   // packages that project has and this computer's. The sidebar lists these, and a URL names a page only among these.
@@ -182,16 +192,20 @@ export function App() {
   // A session's page, which has no project, keeps the project picked: it is listed under it.
   // A page about OpenAgent, with no row (Discover), is no project's, as Settings is (his ask,
   // 12-02): its address names none (`/discover`), whichever was picked.
-  const scoped = (next: Route): Route => {
+  // From the column out over the page, it is the project of that column that is kept (`within`).
+  const scoped = (next: Route, within = scope): Route => {
     if (next.page !== undefined && openagentIds.has(next.page)) {
       const { scope: _none, ...unscoped } = next
       return unscoped
     }
-    return { ...next, ...(scope ? { scope: next.scope ?? (next.projectId === SESSIONS_ID ? scope : next.projectId) ?? scope } : {}) }
+    return { ...next, ...(within ? { scope: next.scope ?? (next.projectId === SESSIONS_ID ? within : next.projectId) ?? within } : {}) }
   }
   const go = (next: Route, options?: { beside?: boolean }) => navigate(scoped(next), options)
   /** Where `go` would take the page: a link's address. */
   const hrefOf = (next: Route) => formatRoute(scoped(next), addresses)
+  /** The same, from the sidebar's column: the project it shows is the one kept. */
+  const columnGo = (next: Route) => navigate(scoped(next, column))
+  const columnHref = (next: Route) => formatRoute(scoped(next, column), addresses)
   /** A module's page, at a sub-path, in `inProject` or the picked project. */
   const pageRoute = (segment: string, path?: string[], inProject?: string): Route => ({ projectId: null, agentId: null, page: segment, ...(path && path.length ? { pagePath: path } : {}), ...(inProject ? { scope: inProject } : {}) })
 
@@ -225,6 +239,8 @@ export function App() {
   // The list is the picked project's, on a session's page opened from it too.
   const agentsOf = projectsState !== 'unknown' ? (scope ?? projectId) : null
   const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000)
+  // The sessions of a project the column is out for, read while it is out: the last list this browser kept, at once.
+  const { agents: peekAgents, state: peekState } = useAgents(column !== null && column !== agentsOf ? column : null, null, 10_000)
   useEffect(() => {
     const startedId = agentStart.id
     if (startedId === null || agentStart.listed || !agents.some(agent => agent.id === startedId)) return
@@ -292,6 +308,8 @@ export function App() {
   const waiting = useMemo(() => (scope ? waitingRead.items.filter(item => item.projectId === scope || item.under?.includes(scope)) : waitingRead.items), [waitingRead, scope])
   // What every part that shows it reads, a module's card among them: one object while the read stands.
   const waitingShown = useMemo(() => ({ items: waiting, state: waitingState, all: waitingRead }), [waiting, waitingState, waitingRead])
+  // The same in the sidebar's column, for the project it shows.
+  const columnWaiting = useMemo(() => (column === scope ? waiting : column ? waitingRead.items.filter(item => item.projectId === column || item.under?.includes(column)) : waitingRead.items), [column, scope, waiting, waitingRead])
   // A URL naming a project that is not registered (renamed, removed, mistyped). Only this load's
   // read, and a non-empty one, is the answer: the list this browser kept from its last load may lack
   // a project added since. Until that read, a project the kept list has is drawn from the first
@@ -309,7 +327,7 @@ export function App() {
   // The shared sidebar's recents when all projects show (#shared-shell): the rail pools every
   // project's sessions here.
   const allShow = scope === null && !scopePending
-  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow, agentStart)
+  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart)
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
   // A session listed under the picked project is the sessions' own.
   const pageRuns = useMemo(
@@ -463,10 +481,12 @@ export function App() {
   const healthy = daemon === 'answering'
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
-  const sidebarPages = useMemo(() => {
+  const pagesIn = (within: string | null) => {
     const known = listedPages ?? (healthy ? null : [])
-    return known && (scope ? known.filter(page => pageIn(page, scope)) : known).filter(page => !page.unlisted).map(barPage)
-  }, [listedPages, healthy, scope])
+    return known && (within ? known.filter(page => pageIn(page, within)) : known).filter(page => !page.unlisted).map(barPage)
+  }
+  const sidebarPages = useMemo(() => pagesIn(scope), [listedPages, healthy, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  const columnPages = useMemo(() => pagesIn(column), [listedPages, healthy, column]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Route the main pane: the Overview dashboard when no project is selected (#471); else the
   // project home/launcher, a running agent's live output, or a finished agent's replay. Each live
@@ -637,10 +657,15 @@ export function App() {
   }
 
   const isMobile = useIsMobile()
+  // Shown again, by the column's own press out over the page, its shortcut or a page's: the column it showed is kept, picked.
+  const keepOpen = (open: boolean) => {
+    if (open && elsewhere) selectScope(column)
+    if (open && peeking && peek === 'settings' && !settingsShown) showSettings()
+    setPeek(undefined)
+    setSidebarHidden(!open)
+  }
   // The width its edge was dragged to (SidebarResizer), in place of the sidebar's own default.
   const sidebarWidth = useSidebarWidth()
-  // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
-  const sidebarHidden = useSidebarHidden()
   // An address that shows a "No such …" page: its own words are further down.
   const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
@@ -690,7 +715,7 @@ export function App() {
         bars, and the page then scrolled around the column that scrolls. */}
     {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={open => setSidebarHidden(!open)} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
@@ -728,38 +753,43 @@ export function App() {
       <div className={cn('relative flex min-h-0 flex-1', pageScrolls ? 'overflow-x-clip' : 'overflow-hidden')}>
         <AgentHistory
           pageScrolls={pageScrolls}
-          notFound={notFound}
-          projectId={projectId}
-          scope={scope}
+          // Out for another project than the picked one, nothing in the column is the page shown.
+          notFound={notFound || elsewhere}
+          projectId={elsewhere ? null : projectId}
+          scope={column}
+          picked={scope}
           scopePending={scopePending}
-          listLoaded={(scope === null ? recentState : agentsState) === 'fresh'}
+          listLoaded={(column === null ? recentState : column === agentsOf ? agentsState : peekState) === 'fresh'}
           onScope={selectScope}
-          homeHref={formatRoute({ projectId: null, agentId: null, ...(scope ? { scope } : {}) }, addresses)}
-          agents={agents}
-          selectedAgentId={agentId}
-          // A row of the picked project's list opens in that project, whichever page is showing.
-          onSelect={id => go({ projectId: scope ?? projectId, agentId: id })}
+          homeHref={columnHref({ projectId: null, agentId: null })}
+          agents={column === agentsOf ? agents : peekAgents}
+          selectedAgentId={elsewhere ? null : agentId}
+          // A row of the column's list opens in that project, whichever page is showing.
+          onSelect={id => columnGo({ projectId: column ?? projectId, agentId: id })}
           recentAgents={recentAgents}
-          onSelectRecent={selectAgentInProject}
+          onSelectRecent={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
           projects={projects}
           onNewAgentInProject={newAgentInProject}
           startTick={agentStart.tick}
           startIntent={agentStart.intent}
           startId={agentStart.id}
           startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
-          onDashboard={showDashboard}
+          onDashboard={() => columnGo({ projectId: null, agentId: null })}
           onSettings={showSettings}
-          settings={settingsShown && !isMobile ? { list: <SettingsList {...settingsProps} />, onClose: closeSettings } : undefined}
-          pages={sidebarPages}
-          activePage={pageSegment}
-          onPage={showPage}
-          waiting={waiting}
+          // Settings' list in the column: Settings shown, and no project's column out over it; or its own out, from the gear.
+          settings={!isMobile && ((settingsShown && peekScope === undefined) || (peeking && peek === 'settings')) ? { list: <SettingsList {...settingsProps} closed={!settingsShown} />, onClose: settingsShown ? closeSettings : undefined } : undefined}
+          settingsShown={settingsShown && !isMobile}
+          pages={columnPages}
+          activePage={elsewhere ? null : pageSegment}
+          onPage={segment => columnGo({ projectId: null, agentId: null, page: segment })}
+          waiting={columnWaiting}
           waitingAll={waitingRead.items}
-          working={working}
           workingIn={workingIn}
           everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
           onEvery={() => selectScope(null)}
-          hrefOf={hrefOf}
+          hrefOf={columnHref}
+          peeking={peeking}
+          onPeek={setPeek}
         />
         {/* A project's page and an agent's have panes beside them (Panes). A module's page takes
             the full width itself (#1774), the way the Overview does. */}

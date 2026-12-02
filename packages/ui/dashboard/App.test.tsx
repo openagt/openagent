@@ -58,7 +58,8 @@ vi.mock('./components/SettingsPage.js', async () => {
     )
   }
   return {
-    SettingsList: () => createElement('p', null, 'the settings list'),
+    SettingsList: ({ onEntry, closed }: { onEntry: (entry: string) => void; closed?: boolean }) =>
+      createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('agent') }, 'Agent, in the list')),
     SettingsMain: StandIn,
   }
 })
@@ -852,6 +853,70 @@ describe('the project select (#1513)', () => {
     const rail = within(screen.getByRole('navigation', { name: 'Projects' }))
     fireEvent.click(rail.getByRole('link', { name: to.source === 'All projects' ? /^Home/ : to }))
   }
+
+  test('hidden, the sidebar leaves its rail; the pointer on a project brings that one\'s column out over the page, a press in it opens there, and its own button keeps it open, that project picked; on the gear, Settings\' list', async () => {
+    answerTwo()
+    window.history.replaceState(null, '', '/app/overview')
+    try {
+      render(<App />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Hide the sidebar' }))
+      const rail = within(screen.getByRole('navigation', { name: 'Projects' }))
+      const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
+      /** The column out over the page, once it is: a moment after the pointer came. */
+      const peeked = () =>
+        waitFor(() => {
+          const column = document.querySelector<HTMLElement>('[data-peek]')
+          if (!column) throw new Error('no column out')
+          return within(column)
+        })
+      expect([document.querySelector('[data-peek]'), screen.queryByRole('link', { name: /^Overview/ })]).toEqual([null, null])
+      // The other project's column, its sessions and what waits there, while app stays the one picked and the page app's.
+      // Crossing the press's own mark on the way keeps it coming.
+      const site = rail.getByRole('link', { name: /^site/ })
+      fireEvent.pointerEnter(site)
+      fireEvent.pointerOver(site.lastElementChild!, { relatedTarget: site })
+      const column = await peeked()
+      expect(await column.findByText('site ran')).toBeTruthy()
+      expect([column.getByText('site asks'), column.queryByText('app asks')]).toEqual([expect.anything(), null])
+      expect(rail.getByRole('link', { name: /^app/ }).getAttribute('aria-current')).toBe('page')
+      expect(column.getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBeNull()
+      // The pointer in the column keeps it; onto the rail's other presses (Search), it goes, the rail being no part of it (his ask, 12-02).
+      fireEvent.pointerOver(column.getByText('site ran'))
+      await new Promise(done => setTimeout(done, 400))
+      expect(document.querySelector('[data-peek]')).not.toBeNull()
+      fireEvent.pointerOver(rail.getByRole('button', { name: /^Search/ }))
+      await waitFor(() => expect(document.querySelector('[data-peek]')).toBeNull())
+      // Off the sidebar, it goes.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      await peeked()
+      fireEvent.pointerLeave(sidebar)
+      await waitFor(() => expect(document.querySelector('[data-peek]')).toBeNull())
+      // A press in it opens there: site's Logs, site picked.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      fireEvent.click((await peeked()).getByRole('link', { name: 'Logs' }))
+      await waitFor(() => expect(url()).toBe('/site/logs'))
+      expect(rail.getByRole('link', { name: /^site/ }).getAttribute('aria-current')).toBe('page')
+      // Home's column, kept open: every project picked, the page staying.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^Home/ }))
+      const home = await peeked()
+      await home.findByText('All projects')
+      fireEvent.click(home.getByRole('button', { name: 'Keep the sidebar open' }))
+      await waitFor(() => expect(url()).toBe('/logs'))
+      expect([document.querySelector('[data-peek]'), screen.getByRole('button', { name: 'Hide the sidebar' })]).toEqual([null, expect.anything()])
+      // Hidden again, the gear brings Settings' list out: a press in it opens that entry over the page.
+      fireEvent.click(screen.getByRole('button', { name: 'Hide the sidebar' }))
+      // The gear, first: with no person read, their menu is named Settings too.
+      fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getAllByRole('button', { name: 'Settings' })[0]!)
+      const list = await peeked()
+      expect([list.getByText('the settings list'), list.queryByRole('button', { name: 'Close settings' }), list.getByTestId('settings-closed').textContent]).toEqual([expect.anything(), null, 'true'])
+      fireEvent.click(list.getByRole('button', { name: 'Agent, in the list' }))
+      await waitFor(() => expect(url()).toBe('/logs?settings=agent'))
+    } finally {
+      localStorage.removeItem('oa.sidebar-hidden')
+      const { setSidebarHidden } = await import('./lib/sidebar-width.js')
+      setSidebarHidden(false)
+    }
+  })
 
   test('all projects show until one is picked; then the Overview, what needs you and the agent list show only that project', async () => {
     answerTwo()

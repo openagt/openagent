@@ -21,7 +21,6 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
     scope: null,
     pending: false,
     waiting: [] as Waiting[],
-    working: false,
     workingIn: new Set<string>(),
     homeHref: '/',
     onHome: vi.fn(),
@@ -72,10 +71,36 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test('Home is a house; an agent at work anywhere gives it the short bar a working project has', () => {
-    const { rail } = renderRail({ scope: 'app-1', working: true })
-    const home = rail.getByRole('link', { name: 'Home: every project, an agent is working' })
-    expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, true])
+  test('Home is a house, with no mark of its own while an agent works: the project it works in has the working hexagon on its corner', () => {
+    const { rail } = renderRail({ workingIn: new Set(['app-1', 'site-2']) })
+    const home = rail.getByRole('link', { name: 'Home: every project' })
+    expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, false])
+    // The project's mark is the working hexagon on its corner, not the bar, which is the pointer's and the picked one's.
+    // A fault to fix takes the corner first: my-site's red dot.
+    const corner = (name: RegExp) => {
+      const press = rail.getByRole('link', { name })
+      return [press.querySelector('[data-working] svg') !== null, press.querySelector('.bg-danger') !== null, press.querySelector('.h-2.opacity-100') !== null]
+    }
+    expect([corner(/^app, an agent is working/), corner(/^my-site, an agent is working/)]).toEqual([[true, false, false], [false, true, false]])
+  })
+
+  test('beside a hidden sidebar its presses say where the pointer is, and have no tooltips: the column out over the page names them', async () => {
+    const onPoint = vi.fn()
+    const onPointSettings = vi.fn()
+    const { rail } = renderRail({ scope: 'app-1', tips: false, onPoint, onPointSettings })
+    fireEvent.pointerEnter(rail.getByRole('link', { name: 'my-site' }))
+    fireEvent.pointerEnter(rail.getByRole('link', { name: 'Home: every project' }))
+    fireEvent.pointerEnter(rail.getByRole('button', { name: 'Settings' }))
+    expect([onPoint.mock.calls, onPointSettings.mock.calls.length]).toEqual([[['site-2'], [null]], 1])
+    fireEvent.focus(rail.getByRole('link', { name: 'my-site' }))
+    fireEvent.focus(rail.getByRole('button', { name: 'Search' }))
+    await new Promise(done => setTimeout(done, 700))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    cleanup()
+    // With the sidebar shown, they have.
+    const shown = renderRail({ scope: 'app-1' })
+    fireEvent.focus(shown.rail.getByRole('link', { name: 'my-site' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('my-site')
   })
 
   test('Settings shown, no project is lit and its press has no bar: it is no project\'s', () => {

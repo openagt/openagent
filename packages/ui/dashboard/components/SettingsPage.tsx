@@ -66,10 +66,12 @@ export interface SettingsProps {
   /** The project picked on the rail: the one a project's entry opens on when the address names none. */
   scope: string | null
   projects: ProjectSummary[]
+  /** Settings is not the page shown: its list is out from the gear, over another page. No row is lit, and each opens its entry. */
+  closed?: boolean
 }
 
 /** What both of Settings' parts read: its entries, the project shown and its tabs, the entry shown. */
-function useSettingsModel({ entry, openItem, onEntry, scope, projects }: SettingsProps) {
+function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = false }: SettingsProps) {
   const mounted = useMountedModules().views['settings.section']
   const phone = useIsMobile()
   const listOnly = phone && entry === ''
@@ -115,10 +117,10 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects }: Setting
     <li key={key}>
       <button
         type="button"
-        aria-current={picked ? 'page' : undefined}
+        aria-current={picked && !closed ? 'page' : undefined}
         onClick={onClick}
         // The sidebar's row. On a phone the list is a page of its own: none is marked, since no entry is open beside it.
-        className={cn(navRowClass(picked && !phone), 'text-left')}
+        className={cn(navRowClass(picked && !phone && !closed), 'text-left')}
       >
         {mark}
         <span className="truncate">{title}</span>
@@ -128,13 +130,13 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects }: Setting
   const item = (e: Entry) => {
     const Icon = e.icon
     // The entry shown, pressed again, goes nowhere.
-    return row(e.id, e === current, () => (e !== current || listOnly) && onEntry(e.id), <Icon aria-hidden />, e.title)
+    return row(e.id, e === current, () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title)
   }
   // A project's row opens its page on the tab shown, where that project has it, else on its first.
   const projectRow = (p: ProjectSummary) => {
     const picked = inProject && p.id === project.id
     const open = () => {
-      if (picked && !listOnly) return
+      if (picked && !listOnly && !closed) return
       const next = tabsOf(p)
       onEntry((inProject && next.some(e => e.id === current.id) ? current.id : next[0]?.id) ?? PROJECT_SETTINGS, p.id)
     }
