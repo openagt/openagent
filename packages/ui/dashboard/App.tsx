@@ -165,6 +165,14 @@ export function App() {
   const modulePage = pageSegment ? shownPages.find(page => page.id === pageSegment) : undefined
   // The sidebar's rows of them, there from the first frame: the last load's until the modules are imported.
   const listedPages = useListedPages(modules)
+  const railIds = useMemo(() => new Set((listedPages ?? []).filter(page => page.rail).map(page => page.id)), [listedPages])
+  // An address that names a project before such a page (an old link) is written without it.
+  useEffect(() => {
+    if (pageSegment !== null && railIds.has(pageSegment) && route.scope !== undefined) {
+      const { scope: _none, ...unscoped } = route
+      adjust(unscoped)
+    }
+  }, [pageSegment, railIds, route, adjust])
 
   /** An address as the shell writes it once the projects are read: an id is its project's name. */
   const readAs = (address: string) => keepPageQuery(formatRoute(parseRoute(address, addresses), addresses), address.split('?')[1] ?? '')
@@ -172,7 +180,15 @@ export function App() {
   // Every navigation keeps the picked project, and one into another project's page, or into a
   // page in a named project, picks that project: the pages never show a project the select does not name.
   // A session's page, which has no project, keeps the project picked: it is listed under it.
-  const scoped = (next: Route): Route => ({ ...next, ...(scope ? { scope: next.scope ?? (next.projectId === SESSIONS_ID ? scope : next.projectId) ?? scope } : {}) })
+  // A page about OpenAgent, whose press is on the rail (Discover), is no project's, as Settings is (his ask,
+  // 12-02): its address names none (`/discover`), whichever was picked.
+  const scoped = (next: Route): Route => {
+    if (next.page !== undefined && railIds.has(next.page)) {
+      const { scope: _none, ...unscoped } = next
+      return unscoped
+    }
+    return { ...next, ...(scope ? { scope: next.scope ?? (next.projectId === SESSIONS_ID ? scope : next.projectId) ?? scope } : {}) }
+  }
   const go = (next: Route, options?: { beside?: boolean }) => navigate(scoped(next), options)
   /** Where `go` would take the page: a link's address. */
   const hrefOf = (next: Route) => formatRoute(scoped(next), addresses)
@@ -185,8 +201,9 @@ export function App() {
   // segment, which is the project just left's (a ticket of it), and one the picked project does
   // not have becomes the Overview.
   const selectScope = (next: string | null) => {
-    // A press on the rail leaves Settings, for that project's page or Home.
+    // A press on the rail leaves Settings, for that project's page or Home, and a page about OpenAgent (Discover), for their Overview.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
+    if (here.page !== undefined && railIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
       if (next === null) return navigate(here, { keepQuery: true })
       if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })

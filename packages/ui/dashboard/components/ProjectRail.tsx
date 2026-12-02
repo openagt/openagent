@@ -80,16 +80,18 @@ export function ProjectRail({
   onPage?: (segment: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string) => void
-  /** Settings is the page shown: its press is lit, and no project's. */
+  /** Settings is the page shown: its press is lit, and no project's, as a foot's page's is. */
   settingsShown?: boolean
 }) {
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
+  // One of the foot's pages is shown, or Settings: they are no project's, so no project is lit.
+  const footShown = settingsShown || pages.some(page => page.segment === activePage)
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label="Home: every project" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome}>
+          <RailPress label="Home: every project" lit={!pending && !footShown && scope === null} href={homeHref} onClick={onHome}>
             <span className="flex size-11 items-center justify-center rounded-lg bg-muted">
               <Logo className="h-6 w-auto" working={working} />
             </span>
@@ -102,7 +104,7 @@ export function ProjectRail({
               <RailPress
                 key={project.id}
                 label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
-                lit={!pending && !settingsShown && scope === project.id}
+                lit={!pending && !footShown && scope === project.id}
                 dot={workingIn.has(project.id)}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
