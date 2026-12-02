@@ -76,7 +76,7 @@ export function ProjectRail({
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
   return (
-    <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
+    <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>

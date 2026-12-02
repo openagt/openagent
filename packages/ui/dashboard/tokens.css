@@ -9,16 +9,19 @@
   /* Let the browser paint native theme-matched scrollbars + form controls (the shadcn way).
      `.dark` flips it below. */
   color-scheme: light;
-  --background: oklch(1 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.54 0 0);
+  /* Discord's light greys, read from its page (his ask, 12-02): a page a step off white, the rail and the
+     sidebar one cool grey a step under it, a box white over the page; ink a soft near-black, a second
+     line and an icon a cool grey; a fill and a hover the tile's grey. */
+  --background: #fbfbfb;
+  --sidebar: #f3f3f4;
+  --foreground: #2e2e34;
+  --card: #ffffff;
+  --card-foreground: #2e2e34;
+  --muted: #e7e7e9;
+  --muted-foreground: #5f6069;
   /* A row's second line, an age. */
-  --faint-foreground: oklch(0.62 0 0);
-  --border: oklch(0.922 0 0);
+  --faint-foreground: #7d7e87;
+  --border: #e0e0e2;
   /* The edge of what a person types into or ticks, as shadcn's: the border's own colour in light,
      white at 15% in dark, where the field is also filled (input.tsx). */
   --input: var(--border);
@@ -28,8 +31,8 @@
   /* Where the keyboard is: blue whichever primary colour is picked, so the ring reads the same on every press. */
   --focus: oklch(0.546 0.245 262.881);
   /* The hover and active fill. */
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --accent: #e7e7e9;
+  --accent-foreground: #2e2e34;
 
   /* Status: the whole vocabulary, four meanings and a merged pull request (green, amber, red,
      blue and violet 600). */

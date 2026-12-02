@@ -8,7 +8,8 @@ import { cn } from '../../lib/utils.js'
  */
 export function navRowClass(active: boolean): string {
   return cn(
-    'focus-ring flex w-full items-center gap-2 rounded-lg px-2 text-sm font-normal text-foreground transition-colors md:h-8 max-md:h-11 [&>svg]:size-4 [&>svg]:shrink-0',
-    active ? 'bg-foreground/8 [&>svg]:text-foreground' : 'hover:bg-foreground/4 active:bg-foreground/8 [&>svg]:text-muted-foreground',
+    'focus-ring flex w-full items-center gap-2 rounded-lg px-2 text-sm font-normal transition-colors md:h-8 max-md:h-11 [&>svg]:size-4 [&>svg]:shrink-0',
+    // In light, as Discord's channels: a row is a cool grey until the pointer is on it or it is the page shown (his ask, 12-02).
+    active ? 'bg-foreground/8 text-foreground [&>svg]:text-foreground' : 'text-muted-foreground hover:bg-foreground/4 hover:text-foreground active:bg-foreground/8 dark:text-foreground [&>svg]:text-muted-foreground',
   )
 }
