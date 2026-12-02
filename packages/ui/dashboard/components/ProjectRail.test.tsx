@@ -72,13 +72,14 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test("at the foot, first, the pages that are about OpenAgent, each a link; the one shown is filled, and only a picked project has the bar", () => {
+  test("at the foot, first, the pages that are about OpenAgent, each a link; the one shown is filled, with no bar, and no project is lit while it shows", () => {
     const { rail, onPage } = renderRail({ scope: 'app-1', pages: [{ segment: 'discover', label: 'Discover' }], activePage: 'discover', pageHref: segment => `/app/${segment}`, onPage: vi.fn() })
     const discover = rail.getByRole('link', { name: 'Discover' })
     expect([discover.getAttribute('href'), discover.getAttribute('aria-current')]).toEqual(['/app/discover', 'page'])
     expect(discover.compareDocumentPosition(rail.getByRole('button', { name: 'Search' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // No project's either: the page is OpenAgent's.
     const bar = (press: HTMLElement) => press.querySelector('.h-10.opacity-100') !== null
-    expect([bar(rail.getByRole('link', { name: 'app' })), bar(discover)]).toEqual([true, false])
+    expect([bar(rail.getByRole('link', { name: 'app' })), bar(discover), rail.getByRole('link', { name: 'app' }).getAttribute('aria-current')]).toEqual([false, false, null])
     fireEvent.click(discover)
     expect(onPage).toHaveBeenCalledWith('discover')
     cleanup()

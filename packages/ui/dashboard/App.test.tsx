@@ -386,7 +386,7 @@ describe('module pages in the shell (#1774)', () => {
     expect(window.location.pathname).toBe('/app/agents')
   })
 
-  test('a page about OpenAgent has its press at the foot of the rail of projects, and no row in the sidebar', async () => {
+  test('a page about OpenAgent has its press at the foot of the rail of projects, no row in the sidebar, and no project in its address', async () => {
     answerShell([
       { package: '@acme/discover', url: moduleModule('__railDiscover', { place: 'app.page', id: 'discover', label: 'Discover', rail: true, View: () => createElement('p', null, 'the tips') }), projects: [], computer: true },
       { package: '@acme/logs', url: moduleModule('__railLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id] },
@@ -398,7 +398,16 @@ describe('module pages in the shell (#1774)', () => {
     expect(press.closest('nav')?.getAttribute('aria-label')).toBe('Projects')
     fireEvent.click(press)
     expect(await screen.findByText('the tips')).toBeTruthy()
-    expect([window.location.pathname, screen.getByRole('link', { name: 'Discover' }).getAttribute('aria-current')]).toEqual(['/app/discover', 'page'])
+    // No project's: its address names none, whichever was picked, and an old one that named one is written without it.
+    expect([window.location.pathname, screen.getByRole('link', { name: 'Discover' }).getAttribute('aria-current')]).toEqual(['/discover', 'page'])
+    cleanup()
+    window.history.replaceState(null, '', '/app/discover')
+    render(<App />)
+    expect(await screen.findByText('the tips')).toBeTruthy()
+    await waitFor(() => expect(window.location.pathname).toBe('/discover'))
+    // A project's press leaves it, for that project's Overview.
+    fireEvent.click(screen.getByRole('link', { name: 'app' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/app/overview'))
   })
 
   test("on a phone the bar names a module's page", async () => {
