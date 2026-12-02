@@ -184,8 +184,9 @@ function Tipped({ tip, label, children }: { tip: boolean; label: string; childre
   return (
     <Tooltip>
       <TooltipTrigger render={children} />
-      {/* As Discord's rail names a server (his ask, 12-02): a box of its own, pointing at the press, its name large. */}
-      <TooltipContent side="right" sideOffset={12} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
+      {/* As Discord's rail names a server (his ask, 12-02): a box of its own, pointing at the press, its name large. The
+          press is as wide as the rail, its square 10 in from its edge: just past the edge, the point is 7 from the square. */}
+      <TooltipContent side="right" sideOffset={2} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
         {label}
       </TooltipContent>
     </Tooltip>
