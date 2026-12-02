@@ -136,7 +136,8 @@ export function AgentView({
   // context is: the run's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
   const ranOn = agentOf(useAgents(), driver)
-  const contextWindow = modelContextWindow(ranOn, model)
+  // The window its CLI said at the run's last turn, else what its agent says of the model.
+  const contextWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
   // Where the agent runs, for the row above the message box: a host by its own name. A run another
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)

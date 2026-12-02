@@ -56,6 +56,8 @@ export interface RunCard {
   cost?: number
   /** How much of the model's context the conversation filled at the run's last turn. */
   contextTokens?: number
+  /** How much the model's context holds, as its coding agent said at the run's last turn. */
+  contextWindow?: number
   /** The writer's own record, under one key: stored as given, never read. */
   caller?: Record<string, unknown>
 }
@@ -155,7 +157,7 @@ export function personDir(email: string | undefined): string {
 }
 
 /** The fields this package knows; every other field on a card is the writer's and passes through. */
-const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'branch', 'pr', 'cost', 'contextTokens', 'caller']
+const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'caller']
 
 /**
  * A card read back from its file: the package's fields, each kept only when it has the right
@@ -182,6 +184,7 @@ export function parseRunCard(json: string): RunCard | undefined {
   }
   if (typeof r['cost'] === 'number') card.cost = r['cost']
   if (typeof r['contextTokens'] === 'number') card.contextTokens = r['contextTokens']
+  if (typeof r['contextWindow'] === 'number') card.contextWindow = r['contextWindow']
   const pr = r['pr']
   if (pr && typeof pr === 'object' && typeof (pr as Record<string, unknown>)['number'] === 'number' && typeof (pr as Record<string, unknown>)['url'] === 'string') {
     card.pr = { number: (pr as { number: number }).number, url: (pr as { url: string }).url }
@@ -197,8 +200,8 @@ export function parseRunCard(json: string): RunCard | undefined {
  * pretty, one trailing newline.
  */
 export function formatRunCard(card: RunCard): string {
-  const { id, startedAt, endedAt, status, intent, title, driver, model, effort, branch, pr, cost, contextTokens, caller, ...theirs } = card
-  const ordered = { id, startedAt, endedAt, status, intent, title, driver, model, effort, branch, pr, cost, contextTokens, ...theirs, caller }
+  const { id, startedAt, endedAt, status, intent, title, driver, model, effort, branch, pr, cost, contextTokens, contextWindow, caller, ...theirs } = card
+  const ordered = { id, startedAt, endedAt, status, intent, title, driver, model, effort, branch, pr, cost, contextTokens, contextWindow, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
 }
 

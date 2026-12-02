@@ -44,6 +44,14 @@ describe("a session's Activity panel", () => {
     expect(screen.queryByRole('region', { name: 'Context' })).toBeNull()
   })
 
+  test('never more than all of it, and nearly full it says what happens next: the agent summarizes and carries on', () => {
+    render(<ActivityPanel {...base} context={{ used: 224_000, size: 200_000 }} />)
+    expect(part('Context').textContent).toBe('Context100% used200k / 200kNearly full: the agent will summarize the older part of the conversation and carry on.')
+    cleanup()
+    render(<ActivityPanel {...base} context={{ used: 224_000, size: 1_000_000 }} />)
+    expect(part('Context').textContent).toBe('Context22% used224k / 1.0MAs of the last turn.')
+  })
+
   test('what runs in the background, while anything does: its subagents, which open, then its background commands', () => {
     const open = vi.fn()
     render(<ActivityPanel {...base} subagents={[{ key: 'call:a', name: 'Count README lines' }]} background={[{ id: 't1', description: 'pnpm test', since: new Date().toISOString() }]} onOpenSubagent={open} />)

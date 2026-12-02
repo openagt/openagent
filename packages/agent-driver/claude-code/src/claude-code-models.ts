@@ -131,7 +131,7 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
     const resolved = model?.['resolvedModel']
     if (typeof id !== 'string' || typeof name !== 'string' || id === 'default') continue
     // How hard the model may think, as the CLI lists it (`--effort`). It says nothing about how
-    // much conversation a model holds: that is what this package knows of the model's family.
+    // much conversation a model holds: that is what this package knows of the model.
     const efforts = model?.['supportsEffort'] === true && Array.isArray(model['supportedEffortLevels'])
       ? (model['supportedEffortLevels'] as unknown[]).filter((level): level is string => typeof level === 'string')
       : []
@@ -155,12 +155,15 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
 const DEFAULT_EFFORT = 'medium'
 
 /**
- * How much conversation a Claude model holds. The CLI does not say, and the number is what turns
- * tokens into "how full is this session", so it is kept here by model family rather than guessed
- * from nothing: a model this does not know shows no fullness at all, which is honest.
+ * How much conversation a Claude model holds, until a run on it says (the CLI tells it in each
+ * turn's result, `contextWindowIn`, but not in its model list): the number that turns tokens into
+ * "how full is this session". Only what the CLI was seen to say of each model (2.1.318, 2026-12):
+ * a model this does not know shows no fullness until its first turn says it, which is honest.
  */
 const CONTEXT_WINDOWS: { match: RegExp; tokens: number }[] = [
-  { match: /^claude-(opus|sonnet|haiku|fable)-(4|5)/, tokens: 200_000 },
+  { match: /^claude-(opus|sonnet|haiku)-5-5($|-)/, tokens: 1_000_000 },
+  { match: /^claude-fable-5-[12]($|-)/, tokens: 1_000_000 },
+  { match: /^claude-(opus|sonnet|haiku)-4-/, tokens: 200_000 },
 ]
 
 /** The window of a model by its full id, or `undefined` for a model this does not know. */

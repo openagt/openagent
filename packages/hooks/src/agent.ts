@@ -401,6 +401,8 @@ export interface DriverUsage {
    * window is far fuller than it is. Absent when the agent reports no per-call reading.
    */
   contextTokens?: number
+  /** How much the model's context holds, as the agent's CLI says it of the model that ran the turn; absent where it says nothing. */
+  contextWindow?: number
 }
 
 /**
@@ -758,6 +760,8 @@ export interface LogCard {
   pr?: { number: number; url: string }
   /** How much of the model's context the conversation filled at the last turn ({@link DriverUsage.contextTokens}). */
   contextTokens?: number
+  /** How much the model's context holds, as its CLI said at the last turn ({@link DriverUsage.contextWindow}). */
+  contextWindow?: number
   caller?: Record<string, unknown>
 }
 

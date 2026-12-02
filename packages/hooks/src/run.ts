@@ -319,6 +319,8 @@ export interface RunSummary {
   cost?: number
   /** How much of the model's context the conversation filled at its last turn. */
   contextTokens?: number
+  /** How much the model's context holds, as its coding agent said at the run's last turn. */
+  contextWindow?: number
   /** The coding agent it is on (`RunAgent.id`), with the model and effort it was started with. */
   agent?: { id: string; model?: string; effort?: string }
   /** Its options, one slice per module, as its record keeps them: what its box's controls say. */

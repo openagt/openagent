@@ -30,13 +30,17 @@ test('parseInitializeLine reads the models in the CLI\'s order, "default" saying
   assert.deepEqual(parseInitializeLine(ANSWER), {
     models: [
       // The CLI lists the levels a model may think at; how much conversation it holds it does not
-      // say, so that comes from what this package knows of the family (`contextWindowOf`).
-      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium', contextWindow: 200_000, recommended: true },
-      { id: 'claude-fable-5-1', name: 'Fable 5.1', contextWindow: 200_000 },
+      // say, so that comes from what this package knows of the model (`contextWindowOf`).
+      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium', contextWindow: 1_000_000, recommended: true },
+      { id: 'claude-fable-5-1', name: 'Fable 5.1', contextWindow: 1_000_000 },
       { id: 'haiku', name: 'Haiku 4.5', resolvedId: 'claude-haiku-4-5-20251001', contextWindow: 200_000 },
     ],
   })
   assert.equal(contextWindowOf('gpt-5.6-terra'), undefined, 'a model this does not know says nothing')
+  // What the CLI said of each model in a turn's result (2.1.318): a million for the current ones, so a session at 224k is not "100% used".
+  for (const id of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']) assert.equal(contextWindowOf(id), 1_000_000, id)
+  assert.equal(contextWindowOf('claude-opus-4-6'), 200_000)
+  assert.equal(contextWindowOf('claude-opus-5'), undefined, 'one the CLI was not seen to say waits for its first turn to say it')
 })
 
 test('parseInitializeLine skips every other line', () => {

@@ -6,7 +6,7 @@ import { lasted, useNow } from './BackgroundTasksPane.js'
 import { StopTask } from './StopTask.js'
 import type { UiWorkProps } from '../module/index.js'
 import { cn } from '../lib/utils.js'
-import { tokenWords } from './ContextCircle.js'
+import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
 import { ViewsAt } from './Places.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button } from './ui/button.js'
@@ -73,7 +73,8 @@ export function ActivityPanel({
   className?: string
 }) {
   const now = useNow(background.length > 0 || subagents.length > 0)
-  const part = context && context.size > 0 ? Math.min(Math.max(context.used, 0) / context.size, 1) : undefined
+  const full = context && context.size > 0 ? contextPart(context.used, context.size) : undefined
+  const part = full?.part
   return (
     <div aria-label="Activity" className={cn('flex flex-col gap-4 text-sm', className)}>
       <Part name="Environment">
@@ -96,12 +97,13 @@ export function ActivityPanel({
         <Part name="Context">
           <div className="flex items-baseline justify-between">
             <span>{`${Math.round(part * 100)}% used`}</span>
-            <span className="text-xs text-muted-foreground">{`${tokenWords(context.used)} / ${tokenWords(context.size)}`}</span>
+            <span className="text-xs text-muted-foreground">{`${tokenWords(full?.used ?? 0)} / ${tokenWords(context.size)}`}</span>
           </div>
           <div className="mt-1.5 mb-1 h-1 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${Math.round(part * 100)}% of the context used`}>
-            <div className={cn('h-full rounded-full', part >= 0.9 ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
+            <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
-          <p className="text-xs text-muted-foreground">As of the last turn.</p>
+          {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. */}
+          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : 'As of the last turn.'}</p>
         </Part>
       )}
       {(background.length > 0 || subagents.length > 0) && (

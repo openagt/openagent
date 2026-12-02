@@ -234,6 +234,7 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     ...(card.person !== undefined ? { person: card.person } : {}),
     ...(card.cost !== undefined ? { cost: card.cost } : {}),
     ...(card.contextTokens !== undefined ? { contextTokens: card.contextTokens } : {}),
+    ...(card.contextWindow !== undefined ? { contextWindow: card.contextWindow } : {}),
     ...(card.driver !== undefined ? { agent: { id: card.driver, ...(card.model !== undefined ? { model: card.model } : {}), ...(card.effort !== undefined ? { effort: card.effort } : {}) } } : {}),
     ...withRan(isOptions(options) ? options : undefined, card),
     ...(branch !== undefined ? { branch } : {}),
