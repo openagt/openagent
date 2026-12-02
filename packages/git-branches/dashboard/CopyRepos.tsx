@@ -1,5 +1,6 @@
 import { BookMarked } from 'lucide-react'
-import { EnvironmentRow, repoPath, useLoaded, useModuleHost, type UiRunProps } from '@openagt/ui/module'
+import { EnvironmentRow, repoPath, useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
+import { COPIES_WORKING_MS } from './CopyRows.js'
 import { server } from './calls.js'
 import type { CopyRepo } from '../src/handoff.js'
 
@@ -9,8 +10,8 @@ import type { CopyRepo } from '../src/handoff.js'
 
 export function CopyRepos({ projectId, agentId, working }: UiRunProps) {
   const host = useModuleHost()
-  // A copy is made as the run starts, and one may be added while it runs: read again as it stops or goes on.
-  const repos = useLoaded<CopyRepo[] | null>(() => server(host).repos(projectId, { agentId }).catch(() => []), [], [projectId, agentId, working], { remember: `git-branches:repos:${projectId}:${agentId}` })
+  // A copy is made as the run starts, and its agent may add one while it works (`add`): read while it works, and again as it stops or goes on.
+  const repos = usePolled<CopyRepo[] | null>(() => server(host).repos(projectId, { agentId }).catch(() => []), [], working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:repos:${projectId}:${agentId}` }).value
   return (
     <>
       {(repos ?? []).map(repo => (

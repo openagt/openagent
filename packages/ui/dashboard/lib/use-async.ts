@@ -408,7 +408,8 @@ export function useLoaded<T>(
 export function usePolled<T>(
   load: (() => Promise<T>) | null,
   initial: T,
-  everyMs: number,
+  /** `null`: read once, and again as `deps` change, as `useLoaded` does. */
+  everyMs: number | null,
   deps: DependencyList,
   keep?: Keep,
   again?: Again,
