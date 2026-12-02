@@ -158,3 +158,28 @@ test("the settings, kept in each scope's folder: a project's with the project's 
     await cleanup()
   }
 })
+
+test("a project that gets a remote keeps what it kept without one: its settings, its records, merged into the remote's folder, where what was written since stays", async () => {
+  const { folders, cleanup } = await setup()
+  try {
+    const store = chainStore([filesystemBackend({ folders })])
+    const local: ProjectRef = { id: 'tp-1', name: 'ticket-platform', dir: '/home/me/projects/ticket-platform' }
+    await store.save(projectScope(local), { 'settings.json': '{"plugins":["logs","tickets"]}\n', 'sessions/a/card.json': '{"id":"a"}\n' })
+    // The agent made the repository and added it as origin; a session's record was written there first.
+    const published: ProjectRef = { ...local, remote: 'github.com/me/ticket-platform' }
+    const there = join(folders.personal, 'projects', 'github.com', 'me', 'ticket-platform')
+    await mkdir(join(there, 'sessions', 'b'), { recursive: true })
+    await writeFile(join(there, 'sessions', 'b', 'card.json'), '{"id":"b"}\n')
+    assert.equal(await store.read(projectScope(published), 'settings.json'), '{"plugins":["logs","tickets"]}\n')
+    assert.deepEqual(await store.list(projectScope(published), 'sessions'), ['sessions/a/card.json', 'sessions/b/card.json'])
+    // The folder it had without a remote is gone, with the folders it left empty.
+    assert.deepEqual(await readdir(join(folders.personal, 'projects')), ['github.com'])
+    // A file both had stays as the remote's folder has it.
+    await store.save(projectScope(local), { 'settings.json': '{"old":true}\n' })
+    await store.save(projectScope(published), { 'queue.md': '- one\n' })
+    assert.equal(await store.read(projectScope(published), 'settings.json'), '{"plugins":["logs","tickets"]}\n')
+    assert.equal(await store.read(projectScope(published), 'queue.md'), '- one\n')
+  } finally {
+    await cleanup()
+  }
+})

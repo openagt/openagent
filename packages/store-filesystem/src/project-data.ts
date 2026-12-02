@@ -2,6 +2,7 @@ import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { errorMessage, nodeGitRunner, sessionsHomeOf, withLockFile, type LockFileDeps } from '@openagt/git-branches'
 import { repositoryAddress, type GitRunner } from '@openagt/hooks'
+import { adoptLocalData } from './adopt.js'
 import { foldersOf, lockNamed, projectKey, PROJECTS_DIR, type Folders } from './folders.js'
 
 // Where a project's agent data lives: in the person's own folder on this computer, each project's
@@ -45,7 +46,12 @@ async function placeOf(cwd: string, deps: ProjectDataDeps): Promise<Place> {
   // The sessions with no project keep their records together.
   if ((await sessionsHomeOf(cwd)) !== undefined) return { folders, path: SESSIONS_DIR }
   const git = deps.git ?? nodeGitRunner()
-  return { folders, path: join(PROJECTS_DIR, ...(await projectKeyAt(await cloneOf(cwd, git), git)).split('/')) }
+  const dir = await cloneOf(cwd, git)
+  const remote = await repositoryAddress(dir, git)
+  const project = { dir, ...(remote !== undefined ? { remote } : {}) }
+  // What the project kept before it had a remote comes with it (`adopt.ts`).
+  await adoptLocalData(project, folders, deps.lock)
+  return { folders, path: join(PROJECTS_DIR, ...projectKey(project).split('/')) }
 }
 
 /** The directory the data of the project `cwd` is in is kept in; for the sessions home, where the sessions with no project keep theirs. Never throws. */
