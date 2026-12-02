@@ -71,11 +71,17 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test('Home is a house, with no bar of its own while an agent works: the project it works in has it', () => {
-    const { rail } = renderRail({ scope: 'app-1', workingIn: new Set(['site-2']) })
+  test('Home is a house, with no mark of its own while an agent works: the project it works in has the working hexagon on its corner', () => {
+    const { rail } = renderRail({ workingIn: new Set(['app-1', 'site-2']) })
     const home = rail.getByRole('link', { name: 'Home: every project' })
     expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, false])
-    expect(rail.getByRole('link', { name: /^my-site/ }).querySelector('.h-2.opacity-100')).not.toBeNull()
+    // The project's mark is the working hexagon on its corner, not the bar, which is the pointer's and the picked one's.
+    // A fault to fix takes the corner first: my-site's red dot.
+    const corner = (name: RegExp) => {
+      const press = rail.getByRole('link', { name })
+      return [press.querySelector('[data-working] svg') !== null, press.querySelector('.bg-danger') !== null, press.querySelector('.h-2.opacity-100') !== null]
+    }
+    expect([corner(/^app, an agent is working/), corner(/^my-site, an agent is working/)]).toEqual([[true, false, false], [false, true, false]])
   })
 
   test('beside a hidden sidebar its presses say where the pointer is, and have no tooltips: the column out over the page names them', async () => {

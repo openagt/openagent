@@ -11,6 +11,7 @@ import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
 // The projects' rail (Suleiman and Rom, 2026-11-27: "projects like Discord's servers"): the
@@ -92,7 +93,6 @@ export function ProjectRail({
                 key={project.id}
                 label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
                 lit={!pending && !settingsShown && scope === project.id}
-                dot={workingIn.has(project.id)}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
                 tip={tips}
@@ -100,7 +100,16 @@ export function ProjectRail({
               >
                 {/* Its picture, or its letters on its colour (Settings › Project › General). */}
                 <ProjectMark project={{ ...project, name }} className="size-11 rounded-lg text-sm" />
-                {project.errors?.some(error => !error.fixed) && <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />}
+                {/* Its top corner: a fault to fix (red), else an agent at work there, by the hexagon a working session has in the lists (his pick, 12-02): the bar on the left is only the pointer's and the picked one's. */}
+                {project.errors?.some(error => !error.fixed) ? (
+                  <span aria-hidden className="absolute top-0 right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-danger" />
+                ) : (
+                  workingIn.has(project.id) && (
+                    <span aria-hidden data-working className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-sidebar">
+                      <StateCell state="working" />
+                    </span>
+                  )
+                )}
                 {count > 0 && (
                   <span aria-hidden className="absolute -right-1 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[3px] border-sidebar bg-warning px-1 text-xs leading-none font-bold text-background tabular-nums">
                     {count > 99 ? '99+' : count}
@@ -127,7 +136,7 @@ export function ProjectRail({
 }
 
 /** One press of the rail: a link, lit as Discord lights a server, a bar on its left. */
-function RailPress({ label, lit, dot = false, href, onClick, tip, onPoint, children }: { label: string; lit: boolean; /** Something goes on there: a short bar on its left while it is not lit. */ dot?: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
+function RailPress({ label, lit, href, onClick, tip, onPoint, children }: { label: string; lit: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
   return (
     <Tipped tip={tip} label={label}>
       <a
@@ -142,7 +151,7 @@ function RailPress({ label, lit, dot = false, href, onClick, tip, onPoint, child
           aria-hidden
           className={cn(
             'absolute top-1/2 left-0 w-1 -translate-y-1/2 rounded-r-full bg-foreground transition-[height,opacity]',
-            lit ? 'h-10 opacity-100' : dot ? 'h-2 opacity-100 group-hover/press:h-5' : 'h-2 opacity-0 group-hover/press:h-5 group-hover/press:opacity-100',
+            lit ? 'h-10 opacity-100' : 'h-2 opacity-0 group-hover/press:h-5 group-hover/press:opacity-100',
           )}
         />
         <span className="relative">{children}</span>
