@@ -636,6 +636,13 @@ describe('whose run a row is', () => {
     expect(row(/^session r3/).querySelector('img')).toBeNull()
   })
 
+  test("a session with no project, listed under a project it has a copy of, shows its person as that project's git host knows them", async () => {
+    onPeople.mockImplementation(async projectId => (projectId === 'p1' ? [ada] : []))
+    renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ id: 'r1', title: 'Hers', person: 'ada@x.dev', under: [{ id: 'p1', name: 'p1' }] })]} selectedAgentId={null} onSelect={() => {}} />)
+    await waitFor(() => expect(row(/^Hers/).querySelector('img')?.getAttribute('src')).toBe(ada.avatar))
+    expect(onPeople.mock.calls.map(([projectId]) => projectId)).toEqual(['p1'])
+  })
+
   test('a run that names nobody has no mark', () => {
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ title: 'Very old' })]} selectedAgentId={null} onSelect={() => {}} />)
     expect(row(/^Very old/).querySelector('[class*="rounded-full"][class*="size-3.5"]')).toBeNull()
