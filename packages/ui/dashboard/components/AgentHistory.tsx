@@ -1,5 +1,5 @@
 import { RevealedTitle } from './RevealedTitle.js'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
@@ -376,25 +376,30 @@ export function AgentHistory({
   // Hidden on a wide screen (SidebarToggle): the column's room is the page's, and the rail stays (his idea, Rom's "nice
   // idea", 12-02). The pointer resting on one of its presses brings that one's column out over the page, a moment
   // later so that crossing the rail brings nothing; from one press to another it follows at once. It goes once the
-  // pointer is off the rail and the column, a menu opened from the column being still of it.
+  // pointer is off those presses and the column, as on the rail's other presses or its empty room (his ask, 12-02),
+  // a menu opened from the column being still of it.
   const hidden = !isMobile && !open
   const sidebar = useRef<HTMLDivElement>(null)
-  const peekTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(peekTimer.current), [])
+  // Bringing a column out and taking it away wait apart: the pointer crossing a press's own icon keeps its column coming.
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => (clearTimeout(opening.current), clearTimeout(closing.current)), [])
   const point = (to: Peek) => {
-    clearTimeout(peekTimer.current)
+    clearTimeout(opening.current)
+    clearTimeout(closing.current)
     if (peeking) onPeek(to)
-    else peekTimer.current = setTimeout(() => onPeek(to), PEEK_MS)
+    else opening.current = setTimeout(() => onPeek(to), PEEK_MS)
   }
   const unpoint = () => {
-    clearTimeout(peekTimer.current)
+    clearTimeout(opening.current)
+    clearTimeout(closing.current)
     const check = () => {
       const at = sidebar.current
-      if (at?.matches(':hover')) return
-      if (at?.querySelector('[data-popup-open]')) peekTimer.current = setTimeout(check, PEEK_MS)
+      if (at?.querySelector('[data-peek]:hover, [data-peeker]:hover')) return
+      if (at?.querySelector('[data-popup-open]')) closing.current = setTimeout(check, PEEK_MS)
       else onPeek(undefined)
     }
-    peekTimer.current = setTimeout(check, PEEK_MS)
+    closing.current = setTimeout(check, PEEK_MS)
   }
 
   // Beside a page that scrolls as a page, the sidebar is fixed to the window, and a strip as wide
@@ -414,7 +419,16 @@ export function AgentHistory({
       <Sidebar
         ref={sidebar}
         className={cn('relative flex-row!', hidden ? 'w-16 border-r-0' : 'w-(--sidebar-width)', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]', peeking && 'z-30')}
-        {...(hidden ? { onPointerLeave: unpoint, onPointerEnter: () => clearTimeout(peekTimer.current) } : {})}
+        {...(hidden
+          ? {
+              onPointerLeave: unpoint,
+              // Onto the column, or a press that brings one out (whose own handler follows): it stays; onto anything else, it goes.
+              onPointerOver: (event: ReactPointerEvent) => {
+                if (event.target instanceof Element && event.target.closest('[data-peek], [data-peeker]')) clearTimeout(closing.current)
+                else unpoint()
+              },
+            }
+          : {})}
       >
         {/* The projects, as Discord's servers (his and Rom's pick, 2026-11-27): the one picked is the one every page
             shows, its sessions in the column beside it; Home is every project's. */}

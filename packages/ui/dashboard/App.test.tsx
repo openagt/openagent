@@ -871,13 +871,24 @@ describe('the project select (#1513)', () => {
         })
       expect([document.querySelector('[data-peek]'), screen.queryByRole('link', { name: /^Overview/ })]).toEqual([null, null])
       // The other project's column, its sessions and what waits there, while app stays the one picked and the page app's.
-      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      // Crossing the press's own mark on the way keeps it coming.
+      const site = rail.getByRole('link', { name: /^site/ })
+      fireEvent.pointerEnter(site)
+      fireEvent.pointerOver(site.lastElementChild!, { relatedTarget: site })
       const column = await peeked()
       expect(await column.findByText('site ran')).toBeTruthy()
       expect([column.getByText('site asks'), column.queryByText('app asks')]).toEqual([expect.anything(), null])
       expect(rail.getByRole('link', { name: /^app/ }).getAttribute('aria-current')).toBe('page')
       expect(column.getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBeNull()
-      // Off the rail and the column, it goes.
+      // The pointer in the column keeps it; onto the rail's other presses (Search), it goes, the rail being no part of it (his ask, 12-02).
+      fireEvent.pointerOver(column.getByText('site ran'))
+      await new Promise(done => setTimeout(done, 400))
+      expect(document.querySelector('[data-peek]')).not.toBeNull()
+      fireEvent.pointerOver(rail.getByRole('button', { name: /^Search/ }))
+      await waitFor(() => expect(document.querySelector('[data-peek]')).toBeNull())
+      // Off the sidebar, it goes.
+      fireEvent.pointerEnter(rail.getByRole('link', { name: /^site/ }))
+      await peeked()
       fireEvent.pointerLeave(sidebar)
       await waitFor(() => expect(document.querySelector('[data-peek]')).toBeNull())
       // A press in it opens there: site's Logs, site picked.

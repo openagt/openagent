@@ -145,6 +145,7 @@ function RailPress({ label, lit, href, onClick, tip, onPoint, children }: { labe
         {...(lit ? { 'aria-current': 'page' as const, 'data-lit': '' } : {})}
         onClick={inPlace(onClick)}
         onPointerEnter={onPoint}
+        data-peeker={onPoint ? '' : undefined}
         className="group/press focus-ring relative flex w-full justify-center rounded-lg outline-none"
       >
         <span
@@ -171,7 +172,7 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
   }
   return (
     <Tipped tip={tip} label={label}>
-      <button {...press} type="button" onClick={onClick} onPointerEnter={onPoint} />
+      <button {...press} type="button" onClick={onClick} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
     </Tipped>
   )
 }
