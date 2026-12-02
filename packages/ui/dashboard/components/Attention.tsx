@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react'
-import { CircleAlert, Info } from 'lucide-react'
+import { Check, CircleAlert, Info } from 'lucide-react'
 import type { Attention } from '@openagt/hooks'
 import type { UiActionResult } from '../module/index.js'
 import { useMountedModules } from '../lib/use-modules.js'
@@ -111,11 +111,23 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
   const [fixed, setFixed] = useState(0)
   const items = (useAttention(projectId, undefined, fixed) ?? []).filter(item => item.kind === 'setup' && item.scope === 'project')
   const [failed, setFailed] = useState<string | null>(null)
+  // What a fix said it did ("The folder is up to date."), said where its item was once the item is gone.
+  const [done, setDone] = useState<string | null>(null)
   const { fixOf, pending, overlay } = useAttentionFixes(projectId, result => {
     setFailed(result.ok ? null : result.error)
+    setDone(result.ok ? (result.said ?? 'Done.') : null)
     setFixed(n => n + 1)
   })
-  if (items.length === 0) return null
+  if (items.length === 0) {
+    return done === null ? null : (
+      <section aria-label="Project" className="rounded-md border border-border px-3 py-2 text-sm">
+        <div role="status" className="flex items-center gap-x-3">
+          <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="flex-1 text-muted-foreground">{done}</span>
+        </div>
+      </section>
+    )
+  }
   return (
     <>
       {items.map(item => {

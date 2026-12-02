@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import type { UiWorkProps } from '../module/index.js'
 import { askActivity } from '../lib/panes.js'
 import { cn } from '../lib/utils.js'
-import { ViewsAt } from './Places.js'
+import { usePressSaid, ViewsAt } from './Places.js'
 import { WorkRowPlace } from './WorkRow.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
@@ -12,7 +12,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 // when other repos wait too, which opens the Activity panel. Nothing waiting, no line. Its ✕ hides
 // it until another step waits (a commit made, a pull request to open next), and this browser keeps
 // that for the session, so it stays hidden on coming back to it. The steps stay in the Activity
-// panel.
+// panel. A press that leaves nothing to press next (a merge, a pull request set to merge once its
+// checks pass) leaves its words on the line, where the bar was, until the ✕, the next step, or the
+// run's request moving on.
 
 /** localStorage key prefix: the step a person hid the line on, for each session. */
 const HIDDEN_KEY = 'oa.next-step-hidden:'
@@ -65,12 +67,26 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
     observer.observe(rows.current, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step'] })
     return () => observer.disconnect()
   }, [read])
-  const shown = now.count > 0 && hidden !== now.step
+  // What the last press said, while no step waits: once the run's request moves on it is old news.
+  const { said, forget } = usePressSaid(work.projectId, work.agentId)
+  const prState = work.pr?.state
+  const prSeen = useRef(prState)
+  useEffect(() => {
+    if (prSeen.current !== prState) forget()
+    prSeen.current = prState
+  }, [prState, forget])
+  const saying = now.count === 0 && said !== undefined
+  const shown = (now.count > 0 && hidden !== now.step) || saying
   const more = now.count - 1
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-2" hidden={!shown}>
       <div role="group" aria-label="Next step" className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-card py-1 pr-1 pl-3 shadow-xs">
-        <div ref={rows} className="min-w-0 flex-1">
+        {saying && (
+          <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 flex-1 truncate text-sm', said.error ? 'text-danger' : 'text-muted-foreground')}>
+            {said.text}
+          </span>
+        )}
+        <div ref={rows} className="min-w-0 flex-1" hidden={saying}>
           <WorkRowPlace.Provider value="line">
             <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
           </WorkRowPlace.Provider>
@@ -89,6 +105,7 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
                 aria-label="Hide until the next step"
                 className={cn('grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground')}
                 onClick={() => {
+                  if (saying) return forget()
                   hideOn(session, now.step)
                   setHidden(now.step)
                 }}

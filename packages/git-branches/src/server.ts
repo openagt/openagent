@@ -153,11 +153,12 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   if (branch === undefined) return { ok: false, error: 'This session recorded no branch to merge.' }
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
-  if (!merged.deleted) return { ok: true }
+  const said = `Merged into ${merged.into}.`
+  if (!merged.deleted) return { ok: true, said }
   try {
     // Its work is read from the commit it landed as once the branch is gone, measured from where it began.
     await host.record(agentId, { 'git-branches': { landed: merged.commit, baseCommit: merged.from } })
-    return { ok: true }
+    return { ok: true, said }
   } catch (err) {
     // The merge is in whatever the record says; a record that could not be written is said, since the page reads the record.
     return { ok: false, error: `Merged into ${merged.into}, but ${errorMessage(err)}` }
