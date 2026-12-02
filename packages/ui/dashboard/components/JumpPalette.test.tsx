@@ -88,6 +88,17 @@ describe('the jump', () => {
     })
   })
 
+  test('a run waiting on you is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
+    const merge: Waiting = { ...WAITING, module: 'github', run: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
+    draw({ waiting: [WAITING, merge] })
+    act(() => openJump())
+    const list = await screen.findByRole('listbox')
+    const row = (name: string) => within(list).getByRole('option', { name: new RegExp(name) })
+    expect(row('Cart page').querySelector('.text-success')).not.toBeNull()
+    expect(row('Cart page').querySelector('.text-warning')).toBeNull()
+    expect(row('Pick a colour').querySelector('.text-warning')).not.toBeNull()
+  })
+
   test('the runs last opened come first among the recent ones, and the one on the page is not among them', async () => {
     draw({ here: { projectId: 'blog', agentId: 'r-post' } })
     cleanup()

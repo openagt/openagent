@@ -12,6 +12,8 @@ import { pressed, shortcutKeys, useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { RunMark } from './RunMark.js'
+import { waitingTone } from './WaitingList.js'
+import { runState } from '../lib/run-words.js'
 import { KeyCaps } from './ShortcutList.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 import { buttonVariants } from './ui/button.js'
@@ -136,7 +138,8 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       const key = runKey(item.projectId, item.run)
       return [{
         key,
-        mark: <RunMark status="waiting" />,
+        // Drawn as the sidebar's "Waiting on you" draws it: in the colour of what it needs.
+        mark: <RunMark status={runState({ status: 'waiting' }, item).state} className={waitingTone(item)} />,
         name: item.title ?? item.words,
         // Found by what the run's own row is found by (its branch, its request), and by what waits.
         also: [...(known.get(key)?.also ?? []), ...(item.detail !== undefined ? [item.detail] : [])],
