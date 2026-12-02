@@ -1,6 +1,6 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
-import { type AgentCliParser, type CliIo, toolQuestion, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
+import { type AgentCliParser, type CliIo, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
 import type { AccountReading, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
@@ -498,14 +498,15 @@ export class CodexAppServerParser implements AgentCliParser {
 const ASK_REQUEST = 'item/tool/requestUserInput'
 
 /**
- * The question a request_user_input request asks, from its params: `{questions: [{id, header,
- * question, isOther, isSecret, options: [{label, description}]}]}`. The first one, as with Claude
- * Code's; one that asks for a secret is no card's to ask, and is refused.
+ * The questions a request_user_input request asks, from its params: `{questions: [{id, header,
+ * question, isOther, isSecret, options: [{label, description}]}]}`. Every one, as with Claude
+ * Code's: the first, with the others as its `next`. One that asks for a secret is no card's to ask,
+ * and the request is refused.
  */
 export function codexQuestion(params: unknown): Question | undefined {
   const questions = field(params, 'questions')
-  const first: unknown = Array.isArray(questions) ? questions[0] : undefined
-  return field(first, 'isSecret') === true ? undefined : toolQuestion(first)
+  if (Array.isArray(questions) && questions.some(question => field(question, 'isSecret') === true)) return undefined
+  return toolQuestions(questions)
 }
 
 /** Two token readings added up. */

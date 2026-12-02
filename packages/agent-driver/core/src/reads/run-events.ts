@@ -87,7 +87,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
       if (typeof line['sessionId'] === 'string' && line['driver'] === undefined) return { kind: 'session-update', sessionId: line['sessionId'] }
       return line as unknown as RunEvent
     case 'question': {
-      const { kind: _kind, title, header, options, recommended, multi, file } = line
+      const { kind: _kind, title, header, options, recommended, multi, file, next } = line
       return {
         kind: 'choice',
         id: 'question',
@@ -97,6 +97,8 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
         ...(typeof recommended === 'string' ? { recommended } : {}),
         ...(multi === true ? { multi: true } : {}),
         ...(typeof file === 'string' ? { file } : {}),
+        // The questions the agent asked with it, which the card asks after it.
+        ...(Array.isArray(next) && next.length > 0 ? { next } : {}),
       } as RunEvent
     }
     case 'cost':

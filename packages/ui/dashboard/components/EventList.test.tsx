@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
-import { continuationPrompt } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt } from '@openagt/hooks'
 import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -506,6 +506,15 @@ describe('EventList question and answer', () => {
     // No "Asking" line and no list of the choices any more.
     expect(screen.queryByRole('button', { name: /^Asking/ })).toBeNull()
     expect(screen.queryByText(/○ Red/)).toBeNull()
+  })
+
+  test('the questions answered at once are one box, a row per question with its answer under it', () => {
+    render(<EventList events={resumed(answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which fields?', answer: 'Title, Time' }, { question: 'Who signs up?' }]))} projectId="p1" stick={false} />)
+    const box = screen.getByRole('group', { name: 'Your answer' })
+    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red', 'Which fields?', 'Title, Time', 'Who signs up?', 'Skipped'])
+    expect(screen.queryByText(/You paused to ask/)).toBeNull()
+    // The card is gone: its question was answered.
+    expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
   })
 
   test('an agent that asks twice under one id: each answered question is said once, by its box', () => {

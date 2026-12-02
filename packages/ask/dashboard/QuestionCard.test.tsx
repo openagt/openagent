@@ -55,6 +55,62 @@ describe('QuestionCard', () => {
     expect(keys.className.split(' ')).not.toContain('flex')
   })
 
+  test('the questions asked with it are asked in the same card, one at a time with a pager, and every answer is sent at once on Submit', async () => {
+    const said = 'You paused to ask 3 questions.'
+    answers({ ok: true, said })
+    const onSaid = vi.fn()
+    const checks = { title: 'Which checks?', multi: true, options: [{ id: 'lint', label: 'Lint' }, { id: 'tests', label: 'Tests' }] }
+    render(panel({ question: { ...choice, next: [{ title: 'Who signs up?', options: [{ id: 'all', label: 'Anyone' }, { id: 'invited', label: 'Invited only' }] }, checks] }, onSaid }))
+    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+    const pager = () => screen.getByRole('navigation', { name: 'Questions' }).textContent
+    expect(pager()).toBe('1 of 3')
+    expect(button('Previous question').disabled).toBe(true)
+    expect(button('Next question').disabled).toBe(false)
+    fireEvent.click(option(/SQLite/))
+    fireEvent.click(button('Next'))
+    // On to the second: nothing is sent, and it opens on its own first option.
+    expect(screen.getByRole('region', { name: 'Who signs up?' })).toBeTruthy()
+    expect(pager()).toBe('2 of 3')
+    expect(option(/Anyone/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(option(/Invited only/))
+    // Back keeps what was picked, and so does forward again.
+    fireEvent.click(button('Previous question'))
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(button('Next question'))
+    expect(option(/Invited only/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(button('Next question'))
+    // The last: forward is off, Next is Submit, and with nothing ticked it sends nothing.
+    expect(screen.getByRole('region', { name: 'Which checks?' })).toBeTruthy()
+    expect(button('Next question').disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Lint/ }).getAttribute('aria-checked')).toBe('false')
+    expect(button('Submit').disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Lint/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Tests/ }))
+    expect(host.call).not.toHaveBeenCalled()
+    fireEvent.click(button('Submit'))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: 'lite', next: [{ picked: 'invited' }, { picked: ['lint', 'tests'] }] })))
+    expect(host.call).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onSaid).toHaveBeenCalledWith(said))
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  test('of several questions, Skip passes the one shown by, and on the last sends every answer', async () => {
+    answers({ ok: true, said: 'You paused to ask 2 questions.' })
+    render(panel({ question: { ...choice, next: [{ title: 'Who signs up?', options: [{ id: 'all', label: 'Anyone' }] }] } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.getByRole('region', { name: 'Who signs up?' })).toBeTruthy()
+    expect(host.call).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ skip: true, next: [{ skip: true }] })))
+  })
+
+  test('a single question has no pager', () => {
+    render(panel())
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
+  })
+
   test('the recommended option starts picked; picking a row sends nothing until Submit', async () => {
     answers({ ok: true, said: continuationPrompt('Which database?', 'SQLite') })
     render(panel())

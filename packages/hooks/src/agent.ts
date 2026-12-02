@@ -698,6 +698,12 @@ export interface Question {
   multi?: boolean
   /** A markdown file the question is about (a plan under approval). */
   file?: string
+  /**
+   * The questions the agent asked at once with this one, after it, as Claude Code's
+   * AskUserQuestion asks up to four: the card asks them one after the other, and the agent is
+   * told every answer together (`answersPrompt`).
+   */
+  next?: Question[]
 }
 
 // The inbox: what reaches a running agent from outside, one line per message or answer.

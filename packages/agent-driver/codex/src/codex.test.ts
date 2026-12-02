@@ -873,8 +873,11 @@ test('a turn interrupted with no question of the agent’s still fails', async (
   await assert.rejects(session.prompt('go'), /interrupted/)
 })
 
-test('a question is read off request_user_input’s params: the first one, its descriptions the details', () => {
+test('a question is read off request_user_input’s params: every one, its descriptions the details', () => {
   assert.deepEqual(codexQuestion(ASKED), QUESTION)
+  const second = { ...ASKED.questions[0], question: 'And then?' }
+  assert.deepEqual(codexQuestion({ ...ASKED, questions: [ASKED.questions[0], second] }), { ...QUESTION, next: [{ ...QUESTION, title: 'And then?' }] })
+  assert.equal(codexQuestion({ ...ASKED, questions: [ASKED.questions[0], { ...second, isSecret: true }] }), undefined, 'a secret asked with it refuses the whole request')
   assert.equal(codexQuestion({ ...ASKED, questions: [] }), undefined)
   assert.equal(codexQuestion(undefined), undefined)
 })

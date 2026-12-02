@@ -1,7 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent } from '../../src/client.js'
-import { answeredQuestion } from '@openagt/hooks'
+import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
@@ -364,11 +364,16 @@ function isTall(text: string): boolean {
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
 // with: a box as wide as the question's card was, the question and the answer under it in grey, as
 // Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
-function Answer({ question, answer }: { question: string; answer?: string | undefined }) {
+// The questions answered with it (`next`) follow it in the same box, each with its answer.
+function Answer({ question, answer, next = [] }: QuestionAnswered & { next?: QuestionAnswered[] | undefined }) {
   return (
     <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
-      <div className="font-medium text-foreground">{question}</div>
-      {answer !== undefined ? <div className="text-muted-foreground">{answer}</div> : <div className="italic text-muted-foreground">Skipped</div>}
+      {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
+        <Fragment key={at}>
+          <div className={cn('font-medium text-foreground', at > 0 && 'mt-2')}>{each.question}</div>
+          {each.answer !== undefined ? <div className="text-muted-foreground">{each.answer}</div> : <div className="italic text-muted-foreground">Skipped</div>}
+        </Fragment>
+      ))}
     </div>
   )
 }

@@ -95,8 +95,8 @@ export {
   type RunFound,
   LOCAL_HOST,
 } from './run.js'
-export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
-export { answeredQuestion, continuationPrompt, skipPrompt } from './run-event.js'
+export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
+export { answeredQuestion, answersPrompt, continuationPrompt, skipPrompt } from './run-event.js'
 export { runName } from './run-name.js'
 export {
   PERSON,

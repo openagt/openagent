@@ -660,6 +660,8 @@ export interface UiQuestion {
   recommended?: string
   /** Any number of options may be picked, those `default` checked as it opens. */
   multi?: boolean
+  /** The questions the agent asked with this one, after it: the card asks them one after the other. */
+  next?: readonly Omit<UiQuestion, 'id' | 'next'>[]
 }
 
 /** What a question's card is given: the question, the run that asks it, and how the chat it is in takes the answer. */

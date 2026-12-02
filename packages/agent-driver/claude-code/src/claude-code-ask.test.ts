@@ -96,14 +96,33 @@ test('a question in a shape this version cannot read is refused with a word to a
   assert.equal(parser.result().question, undefined)
 })
 
-test('a question is read off AskUserQuestion’s input: the first one asked, its description the detail, many answers when it says so', () => {
+test('a question is read off AskUserQuestion’s input: its description the detail, many answers when it says so', () => {
   assert.deepEqual(askedQuestion(input), question)
-  const multi = askedQuestion({ questions: [{ question: 'Which pages?', header: 'Pages', options: [{ label: 'Home' }, { label: '' }, { label: 'About' }], multiSelect: true }, { question: 'Second?', options: [{ label: 'x' }] }] })
+  const multi = askedQuestion({ questions: [{ question: 'Which pages?', header: 'Pages', options: [{ label: 'Home' }, { label: '' }, { label: 'About' }], multiSelect: true }] })
   assert.deepEqual(multi, { title: 'Which pages?', header: 'Pages', options: [{ id: 'opt:0', label: 'Home' }, { id: 'opt:2', label: 'About' }], multi: true })
   assert.equal(askedQuestion({ questions: [] }), undefined)
   assert.equal(askedQuestion({ questions: [{ question: '', options: [{ label: 'x' }] }] }), undefined)
   assert.equal(askedQuestion({ questions: [{ question: 'Which?', options: [] }] }), undefined)
   assert.equal(askedQuestion(null), undefined)
+})
+
+test('every question of one AskUserQuestion call is asked: the first, with the others after it in their order', () => {
+  const option = (label: string) => ({ label, description: `${label}, then` })
+  const four = askedQuestion({
+    questions: [
+      { question: 'How do people sign in?', header: 'Sign-in', options: [option('Email link'), option('Password')], multiSelect: false },
+      { question: 'Who can sign up?', header: 'Sign-up', options: [option('Anyone'), option('Invited only')], multiSelect: false },
+      { question: 'Where are events kept?', header: 'Storage', options: [option('SQLite'), option('Postgres')], multiSelect: false },
+      { question: 'Which fields does an event have?', header: 'Fields', options: [option('Title'), option('Place'), option('Time')], multiSelect: true },
+    ],
+  })
+  const read = (title: string, header: string, labels: string[]) => ({ title, header, options: labels.map((label, at) => ({ id: `opt:${at}`, label, detail: `${label}, then` })) })
+  assert.deepEqual(four, {
+    ...read('How do people sign in?', 'Sign-in', ['Email link', 'Password']),
+    next: [read('Who can sign up?', 'Sign-up', ['Anyone', 'Invited only']), read('Where are events kept?', 'Storage', ['SQLite', 'Postgres']), { ...read('Which fields does an event have?', 'Fields', ['Title', 'Place', 'Time']), multi: true }],
+  })
+  // One no card can ask is asked by none: the agent is told to ask them all in its reply, so none is dropped.
+  assert.equal(askedQuestion({ questions: [{ question: 'Which?', options: [option('A')] }, { question: 'Then?', options: [] }] }), undefined)
 })
 
 /** A `claude` that writes `lines`, keeps what it is sent, and exits with `code` once it has written them. */

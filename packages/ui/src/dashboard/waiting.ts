@@ -2,7 +2,7 @@ import { projectsUnder } from './projects-under.js'
 import type { Attention, Hooks, WaitingRun } from '@openagt/hooks'
 import { readRunEvents, type AgentMeta } from '../store/index.js'
 import { contextRuns, runHostOf } from '../dashboard-rpc/context.js'
-import { pendingChoices } from '../open-choices.js'
+import { pendingChoices, runQuestion } from '../open-choices.js'
 import type { RunEvent } from '@openagt/hooks'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
@@ -169,7 +169,7 @@ async function waitingRuns(project: ProjectSummary | undefined, read: Promise<Ag
       const questions = pendingChoices((await events(project, meta.id).catch(() => undefined)) ?? [])
       const name = runName(meta)
       const endedAt = meta.endedAt ?? meta.updatedAt
-      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(question => ({ ...question, options: [...question.options] })) }
+      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(runQuestion) }
     }),
   )
 }

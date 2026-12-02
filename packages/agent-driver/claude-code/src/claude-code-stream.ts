@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, toolQuestion, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import { type CliIo, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
@@ -710,13 +710,13 @@ export class StreamJsonParser {
 const ASK_TOOL = 'AskUserQuestion'
 
 /**
- * The question an AskUserQuestion call asks, from its input: `{questions: [{question, header,
- * options: [{label, description}], multiSelect}]}`. The call may ask up to four at once; the card
- * shows one, the first, and the agent asks the rest after its answer.
+ * The questions an AskUserQuestion call asks, from its input: `{questions: [{question, header,
+ * options: [{label, description}], multiSelect}]}`. The call may ask up to four at once: the first,
+ * with the others as its `next`, which the card asks one after the other.
  */
 export function askedQuestion(input: unknown): Question | undefined {
   const questions = typeof input === 'object' && input !== null ? (input as Record<string, unknown>)['questions'] : undefined
-  return Array.isArray(questions) ? toolQuestion(questions[0]) : undefined
+  return toolQuestions(questions)
 }
 
 /**

@@ -7,7 +7,7 @@ import { SESSIONS_ID } from '../project-address.js'
 import type { ProjectRef, RunFacts, RunFound, RunQuestion, RunRef } from '@openagt/hooks'
 import type { ModuleOn } from '@openagt/hooks/rpc'
 import { readRunEvents } from '../store/index.js'
-import { pendingChoices } from '../open-choices.js'
+import { pendingChoices, runQuestion } from '../open-choices.js'
 import { sayForModule } from '../dashboard/run-inbox.js'
 
 // A module's functions (`@openagt/hooks/rpc`), which the page calls at `/_rpc/<module>/<name>`
@@ -106,7 +106,7 @@ async function recordFor(projectId: string, root: string, agentId: string, facts
 async function runQuestions(projectId: string, root: string, agentId: string): Promise<RunQuestion[]> {
   const run = await runRefAt(projectId, root, agentId)
   const events = await readRunEvents(await runHostOf(run), run).catch(() => undefined)
-  return pendingChoices(events ?? []).map(question => ({ ...question, options: [...question.options] }))
+  return pendingChoices(events ?? []).map(runQuestion)
 }
 
 /**

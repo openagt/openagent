@@ -2,7 +2,7 @@
  * A question the agent stopped to ask: how a turn ends when the agent will not decide alone, which
  * every driver reports the same way (`DriverTurn.question`, a `question` event). A driver whose
  * agent asks with a tool of its own (Claude Code's AskUserQuestion, Codex's request_user_input)
- * reads its question with {@link toolQuestion}; a question written in the agent's message is the
+ * reads its questions with {@link toolQuestions}; a question written in the agent's message is the
  * caller's to read (`DriverPromptOptions.questionIn`), as the module that teaches it writes it.
  * The answer goes back in the kernel's words (`continuationPrompt` in `@openagt/hooks`).
  */
@@ -40,4 +40,17 @@ export function toolQuestion(raw: unknown): Question | undefined {
   if (title === '' || options.length === 0) return undefined
   const header = str(asked['header'])
   return { title, ...(header !== '' ? { header } : {}), options, ...(recommended !== undefined ? { recommended } : {}), ...(asked['multiSelect'] === true ? { multi: true } : {}) }
+}
+
+/**
+ * The questions one call of an agent's own question tool asks, as one question whose `next` are
+ * the others in their order: the card asks every one, and the agent is told every answer. None
+ * when any is no question a card can ask, so none is dropped unasked.
+ */
+export function toolQuestions(raw: unknown): Question | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined
+  const asked = raw.map(toolQuestion)
+  if (!asked.every(question => question !== undefined)) return undefined
+  const [first, ...next] = asked as [Question, ...Question[]]
+  return next.length > 0 ? { ...first, next } : first
 }
