@@ -60,7 +60,18 @@ export function WorkRow({
         <Mark className={cn('size-4 shrink-0', pr ? prTone(state as PullRequestState | undefined) : 'text-muted-foreground')} aria-hidden />
         <div className="flex min-w-20 flex-1 items-center gap-2">
           <Tooltip>
-            <TooltipTrigger render={<span className={cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')} />}>{name}</TooltipTrigger>
+            {/* The repo's name opens its changes, as its count does: a row with nothing committed yet has no count to press. */}
+            <TooltipTrigger
+              render={
+                openChanges ? (
+                  <button type="button" aria-label={`${name}: its changes`} className={cn('focus-ring min-w-0 truncate rounded-sm text-left hover:underline', onLine ? 'font-medium' : 'text-muted-foreground')} onClick={() => openChanges(project ? undefined : name)} />
+                ) : (
+                  <span className={cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')} />
+                )
+              }
+            >
+              {name}
+            </TooltipTrigger>
             <TooltipContent className="whitespace-pre-line">{[project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')}</TooltipContent>
           </Tooltip>
           {pr && (
@@ -71,7 +82,8 @@ export function WorkRow({
           )}
           {summary &&
             (openChanges ? (
-              <button type="button" aria-label={`${name}: its changes`} className="flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10" onClick={() => openChanges(project ? undefined : name)}>
+              // The pointer's second place for it: the name is the press a keyboard and a screen reader find.
+              <button type="button" tabIndex={-1} aria-hidden className="flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10" onClick={() => openChanges(project ? undefined : name)}>
                 {summary}
               </button>
             ) : (
