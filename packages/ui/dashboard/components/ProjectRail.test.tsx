@@ -72,20 +72,16 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test("at the foot, first, the pages that are about OpenAgent, each a link; the one shown is filled, with no bar, and no project is lit while it shows", () => {
-    const { rail, onPage } = renderRail({ scope: 'app-1', pages: [{ segment: 'discover', label: 'Discover' }], activePage: 'discover', pageHref: segment => `/app/${segment}`, onPage: vi.fn() })
-    const discover = rail.getByRole('link', { name: 'Discover' })
-    expect([discover.getAttribute('href'), discover.getAttribute('aria-current')]).toEqual(['/app/discover', 'page'])
-    expect(discover.compareDocumentPosition(rail.getByRole('button', { name: 'Search' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // No project's either: the page is OpenAgent's.
-    const bar = (press: HTMLElement) => press.querySelector('.h-10.opacity-100') !== null
-    expect([bar(rail.getByRole('link', { name: 'app' })), bar(discover), rail.getByRole('link', { name: 'app' }).getAttribute('aria-current')]).toEqual([false, false, null])
-    fireEvent.click(discover)
-    expect(onPage).toHaveBeenCalledWith('discover')
-    cleanup()
-    const settings = renderRail({ scope: 'app-1', settingsShown: true, pages: [{ segment: 'discover', label: 'Discover' }], activePage: 'discover' })
-    expect(settings.rail.getByRole('button', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
-    expect(settings.rail.getByRole('link', { name: 'Discover' }).getAttribute('aria-current')).toBeNull()
+  test('Home is a house; an agent at work anywhere gives it the short bar a working project has', () => {
+    const { rail } = renderRail({ scope: 'app-1', working: true })
+    const home = rail.getByRole('link', { name: 'Home: every project, an agent is working' })
+    expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, true])
+  })
+
+  test('Settings shown, no project is lit and its press has no bar: it is no project\'s', () => {
+    const { rail } = renderRail({ scope: 'app-1', settingsShown: true })
+    expect([rail.getByRole('link', { name: 'app' }).getAttribute('aria-current'), rail.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')]).toEqual([null, 'page'])
+    expect(rail.getByRole('button', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
   })
 
   test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {

@@ -30,7 +30,7 @@ import { agentLabel, awaitingName } from '../lib/agent-label.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { ProjectRail, type PageEntry } from './ProjectRail.js'
+import { ProjectRail } from './ProjectRail.js'
 import { useMenuActions } from './Places.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
@@ -77,6 +77,13 @@ function near(projectId: string | null, agent: AgentMeta): { onNear?: () => void
 // projects, each row naming its project and jumping into it when selected. `agents`/`recentAgents` are owned by the shell
 // so the rail and the main pane share one list. `startTick`/`startIntent`/`startId` seed an optimistic
 // "starting…" row once a start reports its run, until that run's real card lands.
+/** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
+export interface PageEntry {
+  segment: string
+  label: string
+  icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+}
+
 export function AgentHistory({
   pageScrolls = false,
   projectId,
@@ -101,7 +108,6 @@ export function AgentHistory({
   onSettings = () => {},
   settings,
   pages = [],
-  railPages = [],
   activePage = null,
   onPage = () => {},
   waiting = [],
@@ -144,8 +150,6 @@ export function AgentHistory({
    * null while they are not known, when what stands under them waits so that nothing moves.
    */
   pages?: readonly PageEntry[] | null
-  /** The modules' pages whose press is on the projects' rail, at its foot, in place of a row. */
-  railPages?: readonly PageEntry[]
   /** The module page that is the current view, by its segment, or null. */
   activePage?: string | null
   /** Open a module's page by its segment. */
@@ -391,10 +395,6 @@ export function AgentHistory({
           onHome={leave(onEvery)}
           projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
           onProject={leave(onScope)}
-          pages={railPages}
-          activePage={activePage}
-          pageHref={pageHref}
-          onPage={segment => leave(() => onPage(segment))()}
           onSettings={leave(onSettings)}
           settingsShown={settings !== undefined}
         />
