@@ -218,6 +218,30 @@ test("the requests of the run's copies of other repositories are read back off t
   }
 })
 
+test("a copy the agent brought into its session while it went on (Auto's `add`) has its request read too, though the run's facts name no copies", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const config = await mkdtemp(join(tmpdir(), 'copy-prs-added-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = config
+  try {
+    const ctx = fakeRun({ facts: {} })
+    const copy = join(config, 'openagent-sessions', ctx.id, 'test-project')
+    await mkdir(copy, { recursive: true })
+    execFileSync('git', ['init', '-q', '-b', 'agent-readme'], { cwd: copy })
+    // What `add` writes on a copy it makes: the folder it was copied from.
+    execFileSync('git', ['config', 'openagent.from', '/repos/test-project'], { cwd: copy })
+    await stepOf('read the pull request back', { requestOfBranch: async (dir, branch) => (dir === copy && branch === 'agent-readme' ? PR_13 : undefined) }).run(ctx)
+    assert.deepEqual(ctx.facts.github?.copyPrs, [{ repo: 'test-project', ...PR_13 }])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    await rm(config, { recursive: true, force: true })
+  }
+})
+
 test('on a machine shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are by its person', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-step-'))
   const before = process.env['XDG_CONFIG_HOME']
