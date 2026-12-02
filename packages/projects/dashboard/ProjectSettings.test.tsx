@@ -16,7 +16,7 @@ vi.mock('./calls.js', () => ({
   readRepos: async () => ({ repos: [{ path: '/home/me/oss/lib', name: 'lib', url: 'https://github.com/me/lib.git' }], loading: false, canAddFolder: false, projects: [] }),
 }))
 
-const { ProjectSettings, colorOf, initialsOf, repoName } = await import('./ProjectSettings.js')
+const { ProjectSettings, colorOf, initialsOf, repoName, sizedSvg } = await import('./ProjectSettings.js')
 const { default: projectsUi } = await import('./index.js')
 
 const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
@@ -131,9 +131,13 @@ test('a picture picked is drawn into a 96 square, its middle kept, and saved; Re
   fireEvent.change(await screen.findByLabelText('Picture file'), { target: { files: [file] } })
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { logo: 'data:image/webp;base64,UklGRg==' }))
   expect(drawImage).toHaveBeenCalledWith(bitmap, 50, 0, 200, 200, 0, 0, 96, 96)
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove picture' }))
+  // A picture is drawn alone, as the rail draws it: no colour to pick while it is there.
+  await screen.findByRole('button', { name: 'Remove picture' })
+  expect(screen.queryByRole('radiogroup', { name: 'Logo colour' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove picture' }))
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { logo: null }))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull())
+  expect(screen.getByRole('radiogroup', { name: 'Logo colour' })).toBeTruthy()
 })
 
 test("Automatically find takes the first found picture the browser draws about square, saves it, and says where it came from; with none, it says so", async () => {
@@ -156,6 +160,14 @@ test("Automatically find takes the first found picture the browser draws about s
   fireEvent.click(screen.getByRole('button', { name: 'Automatically find' }))
   expect(await screen.findByText('Found no icon in the project’s folder, and no picture of its owner on GitHub.')).toBeTruthy()
   expect([changeIdentity.mock.calls.length, screen.queryByText(/in the project’s folder\.$/)]).toEqual([1, null])
+})
+
+test('an SVG with only a viewBox is given its size, its longer side 192, so it is drawn whole and centred; one with none is left as it is', async () => {
+  const sized = async (svg: string) => new DOMParser().parseFromString(await (await sizedSvg(new Blob([svg], { type: 'image/svg+xml' }))).text(), 'image/svg+xml').documentElement
+  const wide = await sized('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-326 -326 651.9 325.95"><circle r="1"/></svg>')
+  expect([wide.getAttribute('width'), wide.getAttribute('height'), wide.querySelector('circle') !== null]).toEqual(['192', '96', true])
+  const none = await sized('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20"/>')
+  expect([none.getAttribute('width'), none.getAttribute('height')]).toEqual(['10', '20'])
 })
 
 test("a change the server refuses says why and shows nothing changed", async () => {

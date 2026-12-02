@@ -56,24 +56,39 @@ export function repoName(address: string): string {
   return address.split('/').slice(1).join('/') || address
 }
 
+/**
+ * An SVG given the size its `viewBox` says, its longer side {@link SVG_SIZE}: one with only a
+ * `viewBox` (OpenAgent's own logo) is taken by the browser as 300 by 150, and cut off-centre.
+ */
+export async function sizedSvg(file: Blob): Promise<Blob> {
+  const document = new DOMParser().parseFromString(await file.text(), 'image/svg+xml')
+  const svg = document.documentElement
+  const [, , width, height] = (svg.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
+  if (!width || !height || width <= 0 || height <= 0) return file
+  const scale = SVG_SIZE / Math.max(width, height)
+  svg.setAttribute('width', String(Math.round(width * scale)))
+  svg.setAttribute('height', String(Math.round(height * scale)))
+  return new Blob([new XMLSerializer().serializeToString(document)], { type: 'image/svg+xml' })
+}
+
+/** The longer side an SVG is drawn at before it goes into the square: twice the square, so it is sharp. */
+const SVG_SIZE = LOGO_SIZE * 2
+
 /** A picture as the browser draws it: a bitmap, or for an SVG (which is none) an image element. */
 async function imageOf(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
-  try {
+  if (file.type !== 'image/svg+xml') {
     const bitmap = await createImageBitmap(file)
     return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() }
-  } catch (error) {
-    if (file.type !== 'image/svg+xml') throw error
-    const url = URL.createObjectURL(file)
-    try {
-      const image = new Image()
-      image.src = url
-      await image.decode()
-      // An SVG with no size of its own is drawn whole, as a square.
-      return { source: image, width: image.naturalWidth || LOGO_SIZE, height: image.naturalHeight || LOGO_SIZE, close: () => URL.revokeObjectURL(url) }
-    } catch (failed) {
-      URL.revokeObjectURL(url)
-      throw failed
-    }
+  }
+  const url = URL.createObjectURL(await sizedSvg(file))
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    return { source: image, width: image.naturalWidth || SVG_SIZE, height: image.naturalHeight || SVG_SIZE, close: () => URL.revokeObjectURL(url) }
+  } catch (failed) {
+    URL.revokeObjectURL(url)
+    throw failed
   }
 }
 
@@ -116,10 +131,10 @@ export async function firstPicture(pictures: FoundPicture[]): Promise<{ logo: st
   return fallback
 }
 
-/** A project's mark as Settings previews it: its picture, or its letters on its colour. */
+/** A project's mark as Settings previews it, as the rail draws it: its picture alone, or its letters on its colour. */
 function Mark({ name, color, logo }: { name: string; color: string; logo: string | undefined }) {
   return (
-    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xl font-semibold text-white" style={{ background: color }}>
+    <span aria-hidden className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xl font-semibold text-white" style={logo ? undefined : { background: color }}>
       {logo ? <img src={logo} alt="" className="size-full object-cover" /> : initialsOf(name)}
     </span>
   )
@@ -260,10 +275,12 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
       <div>
         <SettingsRow
           label="Logo"
-          description={project.logo ? 'Your picture, over its colour.' : 'Its first letters on a colour, or a picture of your own.'}
+          description={project.logo ? 'Its picture. Remove it for its first letters on a colour again.' : 'Its first letters on a colour, or a picture.'}
           stacked
           control={
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              {/* A picture is drawn alone (the rail's mark): its colour is kept for its letters, and picked again once it is removed. */}
+              {!project.logo && (
               <div role="radiogroup" aria-label="Logo colour" className="flex items-center gap-1.5">
                 {PROJECT_COLORS.map(one => (
                   <button
@@ -280,6 +297,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                   />
                 ))}
               </div>
+              )}
               <div className="flex items-center gap-2">
                 <input ref={file} type="file" accept="image/*" className="hidden" aria-label="Picture file" onChange={event => void upload(event.target.files?.[0]).finally(() => (event.target.value = ''))} />
                 <Button variant="secondary" disabled={!mayChange || finding.busy} loading={finding.busy} onClick={find}>
