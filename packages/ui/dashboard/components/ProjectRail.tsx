@@ -15,14 +15,13 @@ import { ScrollArea } from './ui/scroll-area.js'
 
 // The projects' rail (Suleiman and Rom, 2026-11-27: "projects like Discord's servers"): the
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:
-// the Overview and the sessions with no project, as Discord's Direct Messages are; its short bar says
-// an agent is working. A project's press shows that project on every page, its sessions in the column
+// the Overview and the sessions with no project, as Discord's Direct Messages are. A project's press shows that project on every page, its sessions in the column
 // beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
 // the foot, Search, Settings (the one press) and the person's menu. The bar on the left is a picked
 // project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
-// column out over the page (his idea, 12-02, pick A): then its presses have no tooltips, which would
-// only cover the column, whose head already names what the press is.
+// column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
+// have no tooltips, which would only cover the column, whose head already names what the press is.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -38,7 +37,6 @@ export function ProjectRail({
   scope,
   pending,
   waiting,
-  working,
   workingIn,
   homeHref,
   onHome,
@@ -48,6 +46,7 @@ export function ProjectRail({
   settingsShown = false,
   tips = true,
   onPoint,
+  onPointSettings,
 }: {
   projects: readonly ProjectSummary[]
   /** The project every page shows, or null on Home. */
@@ -56,8 +55,6 @@ export function ProjectRail({
   pending: boolean
   /** Everything that waits on the person, every project's. */
   waiting: readonly Waiting[]
-  /** An agent is working somewhere: Home has the short bar a working project has. */
-  working: boolean
   /** The projects an agent is working in now. */
   workingIn: ReadonlySet<string>
   homeHref: string
@@ -72,6 +69,8 @@ export function ProjectRail({
   tips?: boolean
   /** The pointer came onto Home's press (null) or a project's. */
   onPoint?: (scope: string | null) => void
+  /** The pointer came onto the Settings press. */
+  onPointSettings?: () => void
 }) {
   const label = useProjectLabel()
   const counts = waitingByProject(waiting)
@@ -79,7 +78,7 @@ export function ProjectRail({
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label={`Home: every project${working ? ', an agent is working' : ''}`} lit={!pending && !settingsShown && scope === null} dot={working} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
+          <RailPress label="Home: every project" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
             <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground">
               <House className="size-5" aria-hidden />
             </span>
@@ -118,7 +117,7 @@ export function ProjectRail({
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
-        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
+        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onPoint={onPointSettings} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
           <Settings className="size-5" aria-hidden />
         </FootPress>
         <PersonMenu compact onSettings={onSettings} />
@@ -153,7 +152,7 @@ function RailPress({ label, lit, dot = false, href, onClick, tip, onPoint, child
 }
 
 /** A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, it is filled, with no bar: the bar is a picked project's. */
-function FootPress({ label, name, lit = false, tip, onClick, children }: { label: string; name: string; lit?: boolean; tip: boolean; onClick: () => void; children: ReactNode }) {
+function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }: { label: string; name: string; lit?: boolean; tip: boolean; onPoint?: (() => void) | undefined; onClick: () => void; children: ReactNode }) {
   const press = {
     'aria-label': name,
     ...(lit ? { 'aria-current': 'page' as const } : {}),
@@ -163,7 +162,7 @@ function FootPress({ label, name, lit = false, tip, onClick, children }: { label
   }
   return (
     <Tipped tip={tip} label={label}>
-      <button {...press} type="button" onClick={onClick} />
+      <button {...press} type="button" onClick={onClick} onPointerEnter={onPoint} />
     </Tipped>
   )
 }

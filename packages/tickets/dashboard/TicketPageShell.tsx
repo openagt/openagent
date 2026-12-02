@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { MiddleCut, PageColumn, ShowSidebarButton, Skeleton, cn } from '@openagt/ui/module'
+import { MiddleCut, PageColumn, SidebarCorner, Skeleton, cn } from '@openagt/ui/module'
 
 // The frame every page under the tickets list sits in (#1144, #685): the breadcrumb back to the
 // list, then the page's own content, in the column every page has. A page under a list needs the
@@ -53,13 +53,13 @@ export function TicketPageShell({
   // A step's words are 16 high; its padding makes it a target of 24, 44 on a phone.
   const step = 'focus-ring min-w-0 truncate rounded-sm py-1 pointer-fine:hover:text-foreground pointer-fine:hover:underline max-md:-my-2 max-md:min-h-11'
   return (
+    <div className="relative @container">
+      <SidebarCorner />
     <PageColumn>
       <div className={cn(aside !== undefined && 'lg:grid lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:gap-12')}>
         <div className="min-w-0">
-          {/* While the sidebar is hidden, the button that shows it again stands first. A phone's top bar
-              goes back to the list with its arrow and names it, so there the crumb is said, not drawn. */}
+          {/* A phone's top bar goes back to the list with its arrow and names it, so there the crumb is said, not drawn. */}
           <nav aria-label="Breadcrumb" className="mb-4 flex min-h-7 items-center gap-1 text-sm text-faint-foreground max-md:sr-only">
-            <ShowSidebarButton />
             <button type="button" className={`${step} shrink-0`} onClick={onBack}>
               Tickets
             </button>
@@ -85,5 +85,6 @@ export function TicketPageShell({
         {aside !== undefined && <div className="min-w-0 max-lg:mt-12">{aside}</div>}
       </div>
     </PageColumn>
+    </div>
   )
 }

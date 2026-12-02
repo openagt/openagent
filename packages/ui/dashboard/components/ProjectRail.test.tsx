@@ -21,7 +21,6 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
     scope: null,
     pending: false,
     waiting: [] as Waiting[],
-    working: false,
     workingIn: new Set<string>(),
     homeHref: '/',
     onHome: vi.fn(),
@@ -72,18 +71,21 @@ describe('ProjectRail', () => {
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('aria-current'))).toEqual([])
   })
 
-  test('Home is a house; an agent at work anywhere gives it the short bar a working project has', () => {
-    const { rail } = renderRail({ scope: 'app-1', working: true })
-    const home = rail.getByRole('link', { name: 'Home: every project, an agent is working' })
-    expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, true])
+  test('Home is a house, with no bar of its own while an agent works: the project it works in has it', () => {
+    const { rail } = renderRail({ scope: 'app-1', workingIn: new Set(['site-2']) })
+    const home = rail.getByRole('link', { name: 'Home: every project' })
+    expect([home.querySelector('svg.lucide-house') !== null, home.querySelector('.h-2.opacity-100') !== null]).toEqual([true, false])
+    expect(rail.getByRole('link', { name: /^my-site/ }).querySelector('.h-2.opacity-100')).not.toBeNull()
   })
 
   test('beside a hidden sidebar its presses say where the pointer is, and have no tooltips: the column out over the page names them', async () => {
     const onPoint = vi.fn()
-    const { rail } = renderRail({ scope: 'app-1', tips: false, onPoint })
+    const onPointSettings = vi.fn()
+    const { rail } = renderRail({ scope: 'app-1', tips: false, onPoint, onPointSettings })
     fireEvent.pointerEnter(rail.getByRole('link', { name: 'my-site' }))
     fireEvent.pointerEnter(rail.getByRole('link', { name: 'Home: every project' }))
-    expect(onPoint.mock.calls).toEqual([['site-2'], [null]])
+    fireEvent.pointerEnter(rail.getByRole('button', { name: 'Settings' }))
+    expect([onPoint.mock.calls, onPointSettings.mock.calls.length]).toEqual([[['site-2'], [null]], 1])
     fireEvent.focus(rail.getByRole('link', { name: 'my-site' }))
     fireEvent.focus(rail.getByRole('button', { name: 'Search' }))
     await new Promise(done => setTimeout(done, 700))

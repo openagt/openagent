@@ -314,7 +314,7 @@ export { PriorityBadge, StateCell, StatePill, type WorkState } from '../componen
 export { Stepper } from '../components/ui/stepper.js'
 export { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
 export { Empty } from '../components/ui/empty.js'
-export { ShowSidebarButton } from '../components/SidebarToggle.js'
+export { SidebarCorner } from '../components/SidebarToggle.js'
 export { FilterChips, type FilterChip } from '../components/FilterChips.js'
 export { FileIcon } from '../components/FileIcon.js'
 export { MiddleCut, PathCut } from '../components/MiddleCut.js'

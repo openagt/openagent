@@ -27,6 +27,21 @@ export function ShowSidebarButton() {
   return <ToggleButton label="Show the sidebar" onClick={toggleSidebar} />
 }
 
+/**
+ * On a page with no top bar of its own (Logs, a ticket), while the sidebar is hidden: the button that
+ * shows it again, in the page's corner, where the Overview's stands (his ask, 12-02). Inside a box that is
+ * `relative @container`; where the page's column comes near the corner it takes its own row over the column.
+ */
+export function SidebarCorner() {
+  const sidebar = useOptionalSidebar()
+  if (!sidebar || sidebar.isMobile || sidebar.open) return null
+  return (
+    <div className="flex h-11 items-center pl-4 @min-[66rem]:absolute @min-[66rem]:top-0 @min-[66rem]:left-0">
+      <ShowSidebarButton />
+    </div>
+  )
+}
+
 function ToggleButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Tooltip>

@@ -245,6 +245,19 @@ describe('the Settings list', () => {
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
 
+  test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {
+    const onEntry = vi.fn()
+    render(
+      <ModulesContext.Provider value={MODULES}>
+        <SettingsList entry="" onEntry={onEntry} onClose={onClose} scope="p1" projects={PROJECTS as ProjectSummary[]} closed />
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getAllByRole('button').filter(b => b.getAttribute('aria-current') === 'page')).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
+    fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))
+    expect(onEntry.mock.calls).toEqual([['profile'], ['skills', 'p1']])
+  })
+
   test("a project's row opens its page: its entries are tabs, its plugins and its packages' by their order, each drawn for that project alone", async () => {
     show('', 'p1')
     fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))

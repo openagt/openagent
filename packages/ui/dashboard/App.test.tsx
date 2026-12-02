@@ -58,7 +58,8 @@ vi.mock('./components/SettingsPage.js', async () => {
     )
   }
   return {
-    SettingsList: () => createElement('p', null, 'the settings list'),
+    SettingsList: ({ onEntry, closed }: { onEntry: (entry: string) => void; closed?: boolean }) =>
+      createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('agent') }, 'Agent, in the list')),
     SettingsMain: StandIn,
   }
 })
@@ -853,7 +854,7 @@ describe('the project select (#1513)', () => {
     fireEvent.click(rail.getByRole('link', { name: to.source === 'All projects' ? /^Home/ : to }))
   }
 
-  test('hidden, the sidebar leaves its rail; the pointer on a project brings that one\'s column out over the page, a press in it opens there, and its own button keeps it open, that project picked', async () => {
+  test('hidden, the sidebar leaves its rail; the pointer on a project brings that one\'s column out over the page, a press in it opens there, and its own button keeps it open, that project picked; on the gear, Settings\' list', async () => {
     answerTwo()
     window.history.replaceState(null, '', '/app/overview')
     try {
@@ -891,6 +892,14 @@ describe('the project select (#1513)', () => {
       fireEvent.click(home.getByRole('button', { name: 'Keep the sidebar open' }))
       await waitFor(() => expect(url()).toBe('/logs'))
       expect([document.querySelector('[data-peek]'), screen.getByRole('button', { name: 'Hide the sidebar' })]).toEqual([null, expect.anything()])
+      // Hidden again, the gear brings Settings' list out: a press in it opens that entry over the page.
+      fireEvent.click(screen.getByRole('button', { name: 'Hide the sidebar' }))
+      // The gear, first: with no person read, their menu is named Settings too.
+      fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getAllByRole('button', { name: 'Settings' })[0]!)
+      const list = await peeked()
+      expect([list.getByText('the settings list'), list.queryByRole('button', { name: 'Close settings' }), list.getByTestId('settings-closed').textContent]).toEqual([expect.anything(), null, 'true'])
+      fireEvent.click(list.getByRole('button', { name: 'Agent, in the list' }))
+      await waitFor(() => expect(url()).toBe('/logs?settings=agent'))
     } finally {
       localStorage.removeItem('oa.sidebar-hidden')
       const { setSidebarHidden } = await import('./lib/sidebar-width.js')

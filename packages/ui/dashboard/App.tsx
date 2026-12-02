@@ -3,7 +3,7 @@ import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onProjectFiles, onWaiting } from './rpc/reads.js'
 import { sendStart } from './rpc/control.js'
 import { onProjects } from './rpc/projects.js'
-import { AgentHistory } from './components/AgentHistory.js'
+import { AgentHistory, type PageEntry, type Peek } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
 import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
 import { ProjectHome, ProjectHomeShape } from './components/ProjectHome.js'
@@ -28,7 +28,6 @@ import { usePinnedPage } from './lib/use-pinned-page.js'
 import { NotFound } from './components/NotFound.js'
 import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
-import type { PageEntry } from './components/AgentHistory.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { startPicks } from './lib/use-start-agent.js'
@@ -160,14 +159,15 @@ export function App() {
   const scopePending = scope === null && (route.scope !== undefined || pageSegment !== null) && !addressesRead
   // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
   const sidebarHidden = useSidebarHidden()
-  // With the sidebar hidden, the rail's press the pointer rests on (AgentHistory), Home's (null) or a project's,
+  // With the sidebar hidden, the rail's press the pointer rests on (AgentHistory), Home's, a project's or Settings',
   // whose column is out over the page (his idea, 12-02, pick A); undefined while none is.
-  const [peek, setPeek] = useState<string | null | undefined>(undefined)
+  const [peek, setPeek] = useState<Peek | undefined>(undefined)
   const peeking = sidebarHidden && peek !== undefined
+  const peekScope = peeking && peek !== 'settings' ? peek.scope : undefined
   // The project the sidebar's column shows: the picked one, or the one peeked at.
-  const column = peeking ? peek : scope
+  const column = peekScope !== undefined ? peekScope : scope
   // The column is out for another than the picked one: nothing in it is the page shown.
-  const elsewhere = peeking && column !== scope
+  const elsewhere = peekScope !== undefined && peekScope !== scope
   const scopedProjects = useMemo(() => (scope ? projects.filter(p => p.id === scope) : projects), [projects, scope])
   // The modules' pages the dashboard has: every one, or with a project picked only the pages of the
   // packages that project has and this computer's. The sidebar lists these, and a URL names a page only among these.
@@ -660,6 +660,7 @@ export function App() {
   // Shown again, by the column's own press out over the page, its shortcut or a page's: the column it showed is kept, picked.
   const keepOpen = (open: boolean) => {
     if (open && elsewhere) selectScope(column)
+    if (open && peeking && peek === 'settings' && !settingsShown) showSettings()
     setPeek(undefined)
     setSidebarHidden(!open)
   }
@@ -775,13 +776,14 @@ export function App() {
           startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
           onDashboard={() => columnGo({ projectId: null, agentId: null })}
           onSettings={showSettings}
-          settings={settingsShown && !isMobile ? { list: <SettingsList {...settingsProps} />, onClose: closeSettings } : undefined}
+          // Settings' list in the column: Settings shown, and no project's column out over it; or its own out, from the gear.
+          settings={!isMobile && ((settingsShown && peekScope === undefined) || (peeking && peek === 'settings')) ? { list: <SettingsList {...settingsProps} closed={!settingsShown} />, onClose: settingsShown ? closeSettings : undefined } : undefined}
+          settingsShown={settingsShown && !isMobile}
           pages={columnPages}
           activePage={elsewhere ? null : pageSegment}
           onPage={segment => columnGo({ projectId: null, agentId: null, page: segment })}
           waiting={columnWaiting}
           waitingAll={waitingRead.items}
-          working={working}
           workingIn={workingIn}
           everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
           onEvery={() => selectScope(null)}
