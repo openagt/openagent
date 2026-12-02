@@ -252,7 +252,7 @@ export { Separator } from '../components/ui/separator.js'
 export { DiffStat } from '../components/DiffStat.js'
 export { ScrollArea } from '../components/ui/scroll-area.js'
 export { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip.js'
-export { RailTip } from '../components/ProjectRail.js'
+export { RailTip } from '../components/RailTip.js'
 export {
   DropdownMenu,
   DropdownMenuContent,

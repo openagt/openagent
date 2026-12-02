@@ -10,7 +10,7 @@ import { shortcut } from '../lib/shortcut.js'
 import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { RailTip } from './RailTip.js'
 import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
@@ -123,7 +123,8 @@ export function ProjectRail({
         </div>
       </ScrollArea>
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
-      <div className="flex flex-col items-center gap-1 pt-2 pb-3">
+      {/* As wide as the rail, so its presses are, as a project's: their tooltips stand as near their squares (his note, 12-02). */}
+      <div className="flex w-full flex-col items-center gap-1 pt-2 pb-3">
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
@@ -181,20 +182,4 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
 /** A press, with its tooltip on the rail's right, or without one. */
 function Tipped({ tip, label, children }: { tip: boolean; label: string; children: ReactElement }) {
   return tip ? <RailTip label={label}>{children}</RailTip> : children
-}
-
-/**
- * The rail's tooltip, as Discord's rail names a server (his asks, 12-02): a box of its own, its name large,
- * its point 2 from the square. For a press as wide as the rail, its 40 square in its middle (a module's
- * press on the rail too: "Add a project"), so the point is as near every square.
- */
-export function RailTip({ label, children }: { label: string; children: ReactElement }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent side="right" sideOffset={-3} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
 }
