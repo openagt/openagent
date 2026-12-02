@@ -386,25 +386,18 @@ describe('module pages in the shell (#1774)', () => {
     expect(window.location.pathname).toBe('/app/agents')
   })
 
-  test('a page about OpenAgent has its press at the foot of the rail of projects, no row in the sidebar, and no project in its address', async () => {
+  test('a page about OpenAgent has no row in the sidebar, no press on the rail, and no project in its address', async () => {
     answerShell([
-      { package: '@acme/discover', url: moduleModule('__railDiscover', { place: 'app.page', id: 'discover', label: 'Discover', rail: true, View: () => createElement('p', null, 'the tips') }), projects: [], computer: true },
+      { package: '@acme/discover', url: moduleModule('__railDiscover', { place: 'app.page', id: 'discover', label: 'Discover', unlisted: true, View: () => createElement('p', null, 'the tips') }), projects: [], computer: true },
       { package: '@acme/logs', url: moduleModule('__railLogs', { place: 'app.page', id: 'logs', label: 'Logs', View: () => null }), projects: [PROJECT.id] },
     ])
-    window.history.replaceState(null, '', '/app/overview')
-    render(<App />)
-    await screen.findByRole('link', { name: 'Logs' })
-    const press = screen.getByRole('link', { name: 'Discover' })
-    expect(press.closest('nav')?.getAttribute('aria-label')).toBe('Projects')
-    fireEvent.click(press)
-    expect(await screen.findByText('the tips')).toBeTruthy()
-    // No project's: its address names none, whichever was picked, and an old one that named one is written without it.
-    expect([window.location.pathname, screen.getByRole('link', { name: 'Discover' }).getAttribute('aria-current')]).toEqual(['/discover', 'page'])
-    cleanup()
+    // An address that names a project before it (an old link) is written without it: the page is no project's, Home is lit.
     window.history.replaceState(null, '', '/app/discover')
     render(<App />)
     expect(await screen.findByText('the tips')).toBeTruthy()
     await waitFor(() => expect(window.location.pathname).toBe('/discover'))
+    expect(screen.queryByRole('link', { name: 'Discover' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Home: every project' }).getAttribute('aria-current')).toBe('page')
     // A project's press leaves it, for that project's Overview.
     fireEvent.click(screen.getByRole('link', { name: 'app' }))
     await waitFor(() => expect(window.location.pathname).toBe('/app/overview'))

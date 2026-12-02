@@ -28,7 +28,7 @@ import { usePinnedPage } from './lib/use-pinned-page.js'
 import { NotFound } from './components/NotFound.js'
 import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
-import type { PageEntry } from './components/ProjectRail.js'
+import type { PageEntry } from './components/AgentHistory.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { startPicks } from './lib/use-start-agent.js'
@@ -165,14 +165,14 @@ export function App() {
   const modulePage = pageSegment ? shownPages.find(page => page.id === pageSegment) : undefined
   // The sidebar's rows of them, there from the first frame: the last load's until the modules are imported.
   const listedPages = useListedPages(modules)
-  const railIds = useMemo(() => new Set((listedPages ?? []).filter(page => page.rail).map(page => page.id)), [listedPages])
+  const openagentIds = useMemo(() => new Set((listedPages ?? []).filter(page => page.unlisted).map(page => page.id)), [listedPages])
   // An address that names a project before such a page (an old link) is written without it.
   useEffect(() => {
-    if (pageSegment !== null && railIds.has(pageSegment) && route.scope !== undefined) {
+    if (pageSegment !== null && openagentIds.has(pageSegment) && route.scope !== undefined) {
       const { scope: _none, ...unscoped } = route
       adjust(unscoped)
     }
-  }, [pageSegment, railIds, route, adjust])
+  }, [pageSegment, openagentIds, route, adjust])
 
   /** An address as the shell writes it once the projects are read: an id is its project's name. */
   const readAs = (address: string) => keepPageQuery(formatRoute(parseRoute(address, addresses), addresses), address.split('?')[1] ?? '')
@@ -180,10 +180,10 @@ export function App() {
   // Every navigation keeps the picked project, and one into another project's page, or into a
   // page in a named project, picks that project: the pages never show a project the select does not name.
   // A session's page, which has no project, keeps the project picked: it is listed under it.
-  // A page about OpenAgent, whose press is on the rail (Discover), is no project's, as Settings is (his ask,
+  // A page about OpenAgent, with no row (Discover), is no project's, as Settings is (his ask,
   // 12-02): its address names none (`/discover`), whichever was picked.
   const scoped = (next: Route): Route => {
-    if (next.page !== undefined && railIds.has(next.page)) {
+    if (next.page !== undefined && openagentIds.has(next.page)) {
       const { scope: _none, ...unscoped } = next
       return unscoped
     }
@@ -203,7 +203,7 @@ export function App() {
   const selectScope = (next: string | null) => {
     // A press on the rail leaves Settings, for that project's page or Home, and a page about OpenAgent (Discover), for their Overview.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
-    if (here.page !== undefined && railIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
+    if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
       if (next === null) return navigate(here, { keepQuery: true })
       if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })
@@ -465,10 +465,8 @@ export function App() {
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const sidebarPages = useMemo(() => {
     const known = listedPages ?? (healthy ? null : [])
-    return known && (scope ? known.filter(page => pageIn(page, scope)) : known).filter(page => !page.rail).map(barPage)
+    return known && (scope ? known.filter(page => pageIn(page, scope)) : known).filter(page => !page.unlisted).map(barPage)
   }, [listedPages, healthy, scope])
-  // The ones whose press is on the projects' rail.
-  const railPages = useMemo(() => (listedPages ?? []).filter(page => page.rail && (scope === null || pageIn(page, scope))).map(barPage), [listedPages, scope])
 
   // Route the main pane: the Overview dashboard when no project is selected (#471); else the
   // project home/launcher, a running agent's live output, or a finished agent's replay. Each live
@@ -753,7 +751,6 @@ export function App() {
           onSettings={showSettings}
           settings={settingsShown && !isMobile ? { list: <SettingsList {...settingsProps} />, onClose: closeSettings } : undefined}
           pages={sidebarPages}
-          railPages={railPages}
           activePage={pageSegment}
           onPage={showPage}
           waiting={waiting}

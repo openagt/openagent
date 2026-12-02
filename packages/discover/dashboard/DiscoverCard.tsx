@@ -24,7 +24,15 @@ export function DiscoverCard({ projects }: UiCardProps) {
     <PanelGroup
       bare
       title="Discover"
-      count={read.state === 'unknown' ? undefined : `${fresh.length} new`}
+      // How many are new, as a number on a pill (Rom, 12-02: the card, not a press on the rail, with a number on it).
+      badge={
+        read.state === 'unknown' ? undefined : (
+          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-info px-1.5 text-xs leading-none font-bold text-background tabular-nums">
+            <span aria-hidden>{fresh.length}</span>
+            <span className="sr-only">{fresh.length} new</span>
+          </span>
+        )
+      }
       action={
         <PageLink href={host.pageHref('discover')} onOpen={() => host.openPage('discover')}>
           All {tips.length}
