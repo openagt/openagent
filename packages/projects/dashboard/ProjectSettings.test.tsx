@@ -17,6 +17,9 @@ vi.mock('./calls.js', () => ({
 }))
 
 const { ProjectSettings, colorOf, initialsOf, repoName, sizedSvg } = await import('./ProjectSettings.js')
+
+/** A canvas's drawing as the tests stand it in: what is drawn, and its pixels, all opaque or all see-through. */
+const canvasOf = (alpha: number) => ({ drawImage: vi.fn(), clearRect: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray(96 * 96 * 4).fill(alpha) }) })
 const { default: projectsUi } = await import('./index.js')
 
 const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
@@ -123,14 +126,16 @@ test("the name is saved trimmed, an empty one gives back its repository's, and t
 test('a picture picked is drawn into a 96 square, its middle kept, and saved; Remove picture takes it off', async () => {
   const bitmap = { width: 300, height: 200, close: vi.fn() }
   vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
-  const drawImage = vi.fn()
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D)
+  const canvas = canvasOf(255)
+  const drawImage = canvas.drawImage
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvas as unknown as CanvasRenderingContext2D)
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,UklGRg==')
   shown()
   const file = new File(['x'], 'logo.png', { type: 'image/png' })
   fireEvent.change(await screen.findByLabelText('Picture file'), { target: { files: [file] } })
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { logo: 'data:image/webp;base64,UklGRg==' }))
-  expect(drawImage).toHaveBeenCalledWith(bitmap, 50, 0, 200, 200, 0, 0, 96, 96)
+  // A picture with a background of its own fills the square.
+  expect(drawImage.mock.calls).toEqual([[bitmap, 50, 0, 200, 200, 0, 0, 96, 96]])
   // A picture is drawn alone, as the rail draws it: no colour to pick while it is there.
   await screen.findByRole('button', { name: 'Remove picture' })
   expect(screen.queryByRole('radiogroup', { name: 'Logo colour' })).toBeNull()
@@ -144,7 +149,7 @@ test("Automatically find takes the first found picture the browser draws about s
   // The folder's best is a wordmark, three times wider than high: the square icon after it is taken.
   const sizes = [{ width: 300, height: 100 }, { width: 180, height: 180 }]
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ ...sizes.shift()!, close: vi.fn() })))
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvasOf(255) as unknown as CanvasRenderingContext2D)
   const drawnAs = ['data:image/webp;base64,V09SRA==', 'data:image/webp;base64,U1FVQVJF']
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => drawnAs.shift()!)
   const png = (from: string) => ({ from, type: 'image/png', data: btoa('png') })
@@ -160,6 +165,24 @@ test("Automatically find takes the first found picture the browser draws about s
   fireEvent.click(screen.getByRole('button', { name: 'Automatically find' }))
   expect(await screen.findByText('Found no icon in the project’s folder, and no picture of its owner on GitHub.')).toBeTruthy()
   expect([changeIdentity.mock.calls.length, screen.queryByText(/in the project’s folder\.$/)]).toEqual([1, null])
+})
+
+test("a mark with nothing behind it is drawn with a margin, so it is no bigger than a project's tile of letters beside it", async () => {
+  const bitmap = { width: 100, height: 100, close: vi.fn() }
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
+  const canvas = canvasOf(0)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvas as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,UklGRg==')
+  shown()
+  fireEvent.change(await screen.findByLabelText('Picture file'), { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } })
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalled())
+  expect([canvas.drawImage.mock.calls, canvas.clearRect.mock.calls]).toEqual([
+    [
+      [bitmap, 0, 0, 100, 100, 0, 0, 96, 96],
+      [bitmap, 0, 0, 100, 100, 13, 13, 70, 70],
+    ],
+    [[0, 0, 96, 96]],
+  ])
 })
 
 test('an SVG with only a viewBox is given its size, its longer side 192, so it is drawn whole and centred; one with none is left as it is', async () => {

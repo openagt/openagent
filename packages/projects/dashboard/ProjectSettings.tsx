@@ -104,10 +104,35 @@ async function drawn(file: Blob): Promise<{ logo: string; square: boolean }> {
   const side = Math.min(image.width, image.height)
   const context = canvas.getContext('2d')
   if (!context) throw new Error('This browser cannot draw the picture.')
-  context.drawImage(image.source, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, LOGO_SIZE, LOGO_SIZE)
+  const draw = (inset: number) => context.drawImage(image.source, (image.width - side) / 2, (image.height - side) / 2, side, side, inset, inset, LOGO_SIZE - 2 * inset, LOGO_SIZE - 2 * inset)
+  draw(0)
+  // A mark with nothing behind it reaches the square's edges, and looks bigger than a project's tile of
+  // letters beside it on the rail (his note, 12-02, as Discord shows one): it is drawn with a margin.
+  if (seeThrough(context)) {
+    context.clearRect(0, 0, LOGO_SIZE, LOGO_SIZE)
+    draw(Math.round(LOGO_SIZE * LOGO_MARGIN))
+  }
   image.close()
   const webp = canvas.toDataURL('image/webp', 0.9)
   return { logo: webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png'), square: Math.max(image.width, image.height) / side <= SQUARE_ENOUGH }
+}
+
+/** The margin around a mark with nothing behind it, of the square's side on each side. */
+const LOGO_MARGIN = 0.14
+
+/** Whether a picture drawn into the square has nothing behind it: a quarter of its edge or more is see-through. */
+function seeThrough(context: CanvasRenderingContext2D): boolean {
+  const { data } = context.getImageData(0, 0, LOGO_SIZE, LOGO_SIZE)
+  let edge = 0
+  let clear = 0
+  for (let at = 0; at < LOGO_SIZE * LOGO_SIZE; at++) {
+    const x = at % LOGO_SIZE
+    const y = Math.floor(at / LOGO_SIZE)
+    if (x !== 0 && y !== 0 && x !== LOGO_SIZE - 1 && y !== LOGO_SIZE - 1) continue
+    edge++
+    if (data[at * 4 + 3]! < 200) clear++
+  }
+  return clear * 4 >= edge
 }
 
 /** How much longer than wide a found picture may be and still be taken before the next: a wordmark is cut by the square. */

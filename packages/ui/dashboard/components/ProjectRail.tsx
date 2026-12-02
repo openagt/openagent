@@ -79,7 +79,7 @@ export function ProjectRail({
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-background/40 dark:bg-black/20">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
-          <RailPress label="Home: every project" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
+          <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
             <span className="flex size-11 items-center justify-center rounded-lg bg-muted text-foreground">
               <House className="size-5" aria-hidden />
             </span>
@@ -92,6 +92,7 @@ export function ProjectRail({
               <RailPress
                 key={project.id}
                 label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
+                name={name}
                 lit={!pending && !settingsShown && scope === project.id}
                 href={projectHref(project.id)}
                 onClick={() => onProject(project.id)}
@@ -136,9 +137,9 @@ export function ProjectRail({
 }
 
 /** One press of the rail: a link, lit as Discord lights a server, a bar on its left. */
-function RailPress({ label, lit, href, onClick, tip, onPoint, children }: { label: string; lit: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
+function RailPress({ label, name, lit, href, onClick, tip, onPoint, children }: { label: string; /** What its tooltip says: the name alone, as Discord's. */ name: string; lit: boolean; href: string; onClick: () => void; tip: boolean; onPoint: (() => void) | undefined; children: ReactNode }) {
   return (
-    <Tipped tip={tip} label={label}>
+    <Tipped tip={tip} label={name}>
       <a
         href={href}
         aria-label={label}
@@ -183,7 +184,10 @@ function Tipped({ tip, label, children }: { tip: boolean; label: string; childre
   return (
     <Tooltip>
       <TooltipTrigger render={children} />
-      <TooltipContent side="right">{label}</TooltipContent>
+      {/* As Discord's rail names a server (his ask, 12-02): a box of its own, pointing at the press, its name large. */}
+      <TooltipContent side="right" sideOffset={12} arrow className="rounded-lg px-3 py-1.5 text-base font-semibold shadow-xl">
+        {label}
+      </TooltipContent>
     </Tooltip>
   )
 }
