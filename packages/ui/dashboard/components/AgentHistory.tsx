@@ -614,6 +614,8 @@ export function AgentHistory({
                         </SidebarMenu>
                         {/* Nothing while the list is read: it takes a moment, and "No sessions yet." would not be true yet. */}
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
+                        {/* Every session waits on the person, under "Waiting on you": the Log is not left a heading over nothing. */}
+                        {hasRecents && !showOptimistic && logged.length === 0 && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No other sessions.</p>}
                       </SidebarGroupContent>
                     </SidebarGroup>
                   </>
