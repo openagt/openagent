@@ -88,7 +88,11 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         signIn: githubSignIn(),
       },
       'app.attention': async (args, app) => {
-        if (args.project === undefined) return accountsMissing(await accounts())
+        // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
+        if (args.project === undefined) {
+          const [missing, runs] = await Promise.all([accounts(), app.runs().catch(() => [])])
+          return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
+        }
         if (!(await onGithub(args.project.dir))) return []
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.

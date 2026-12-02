@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
+import { prStates } from './pulls.js'
 
 // github as a module: the account a run works as, and the pull request a run's branch has, read
 // back into the run's facts.
@@ -195,6 +196,19 @@ test("an open request of a session's copy of another repository waits on the per
   assert.deepEqual(copyRequestsWaiting([run], read), [
     { kind: 'waiting', scope: 'run', run: 'r1', id: 'https://github.com/me/oa-newuser/pull/11', words: 'Needs merge', title: 'Add PR-flow test lines', detail: 'oa-newuser #11', mark: 'pull-request', since: '2026-11-26T16:05:00Z', fix: { label: 'Open PR #11', href: 'https://github.com/me/oa-newuser/pull/11' } },
   ])
+})
+
+test("a session with no project waits on the request it opened from its copy of a project, as its own", async () => {
+  const url = 'https://github.com/me/test-project/pull/53'
+  // How the request stands, as the project's own listing read it.
+  await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
+  const run: RunSummary = { id: 's1', host: 'here', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
+  const attention = githubModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).hooks['app.attention']!
+  const items = await attention({ waiting: async () => [] } as never, { runs: async () => [run] } as never)
+  assert.deepEqual(
+    items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
+    [['run', 's1', url]],
+  )
 })
 
 test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's, one per copy", async () => {
