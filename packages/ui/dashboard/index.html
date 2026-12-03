@@ -22,9 +22,50 @@
         if (look && look.style) root.setAttribute('style', look.style)
       } catch (e) {}
     </script>
+    <!-- The first frame is part of the document so it can paint before the scripts and sign-in check finish. -->
+    <style>
+      .boot-frame {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        background: var(--color-background, #fff);
+        color: var(--color-muted-foreground, #666);
+        font: 0.875rem system-ui, sans-serif;
+      }
+      .dark .boot-frame {
+        background: var(--color-background, #141414);
+        color: var(--color-muted-foreground, #aaa);
+      }
+      .boot-sidebar {
+        width: min(20rem, 35vw);
+        border-inline-end: 1px solid var(--color-border, color-mix(in srgb, currentColor 25%, transparent));
+        padding: 1rem;
+      }
+      .boot-page {
+        position: relative;
+        display: grid;
+        flex: 1;
+        min-width: 0;
+        place-items: center;
+      }
+      .boot-page::before {
+        position: absolute;
+        inset: 2.75rem 0 auto;
+        border-top: 1px solid var(--color-border, color-mix(in srgb, currentColor 25%, transparent));
+        content: '';
+      }
+      @media (max-width: 767px) {
+        .boot-sidebar { display: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-frame">
+        <aside class="boot-sidebar" aria-hidden="true"><img src="/logo.svg" width="32" height="32" alt="" /></aside>
+        <main class="boot-page"><span role="status">Loading OpenAgent…</span></main>
+      </div>
+    </div>
     <script type="module" src="/main.tsx"></script>
   </body>
 </html>

@@ -514,6 +514,7 @@ describe('a first visit, the projects not read yet', () => {
     answers.set('onAgents', () => [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'tidy up' }])
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
+    expect(screen.getByText('Loading session…').getAttribute('role')).toBe('status')
     const foot = await screen.findByTestId('chat-bottom')
     expect(await within(foot).findByRole('status', {}, { timeout: 2000 })).toBeTruthy()
     answer()
