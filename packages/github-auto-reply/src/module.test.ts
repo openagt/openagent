@@ -24,3 +24,8 @@ test("its skill tells a woken agent to answer every comment of its own pull requ
   assert.match(skill, /Answer each one where it was written.*a line comment .* with a reply in its own thread/)
   assert.match(skill, /A question your work answered.* gets that answer there too, not only in your final message/)
 })
+
+test('its row lets 4 runs work at once, each on a thread of its own: one busy thread holds up no other', async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
+})

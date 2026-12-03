@@ -136,7 +136,7 @@ export function EditPanel({
     const { runsOn: _runsOn, model: _model, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
     return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}) }
   })()
-  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would))}. ` : ''}${runsOnWords(would, schedulerModel, codingAgents)}. ${publishes(would)}.`
+  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would), would.each)}. ` : ''}${runsOnWords(would, schedulerModel, codingAgents)}. ${publishes(would)}.`
 
   const save = async (): Promise<void> => {
     if (problem !== undefined || paced === undefined || count === undefined) return
@@ -317,7 +317,8 @@ export function EditPanel({
         <AgentsFields
           name={`How many of ${title} at once`}
           draft={agents}
-          asSaid={own ? undefined : { label: asSaid, says: lower(atOnceWords(scheduled.skillAgents ?? 1)) }}
+          asSaid={own ? undefined : { label: asSaid, says: lower(atOnceWords(scheduled.skillAgents ?? 1, scheduled.each)) }}
+          each={scheduled.each === true}
           start={scheduled.skillAgents ?? 1}
           where={where}
           disabled={saving}
