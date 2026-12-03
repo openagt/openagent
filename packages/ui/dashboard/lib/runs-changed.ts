@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RunsChanged } from '../../src/dashboard-rpc/runs-changed.js'
 import type { Again } from './use-async.js'
+import { heard } from './rpc.js'
 
 // The daemon tells the page the moment the runs of a project change, here or on another computer
 // (`GET /_rpc/changes`), and the reads that list runs read again at once; and the moment a pull
@@ -51,6 +52,7 @@ function connect(): void {
   const source = new EventSource('/_rpc/changes')
   stream = source
   source.onopen = () => {
+    heard()
     setOpen(true)
     // Opened again: what changed while it was not is read now.
     if (opened) tellAll()
@@ -58,6 +60,7 @@ function connect(): void {
   }
   source.onerror = () => setOpen(false)
   source.onmessage = message => {
+    heard()
     try {
       const change = JSON.parse(String(message.data)) as RunsChanged
       if (change.kind === 'runs' && typeof change.projectId === 'string') tell(change.projectId)

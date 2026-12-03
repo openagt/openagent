@@ -60,9 +60,9 @@ const { keepDraft, keptDraft } = await import('../lib/draft-handoff.js')
 const { ConfirmDialog } = await import('./ui/confirm-dialog.js')
 
 function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {}) {
-  const onAgentStarted = vi.fn()
-  render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} onAgentStarted={onAgentStarted} {...over} />)
-  return { onAgentStarted }
+  const onContinued = vi.fn()
+  render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} onContinued={onContinued} {...over} />)
+  return { onContinued }
 }
 
 const props = (): { inAgent: boolean; busyLabel: string; placeholder: string; autoFocus?: boolean } =>
@@ -292,13 +292,13 @@ describe('AgentComposer, live (#714)', () => {
   test('a submit goes to the run as a message named by an id, and the page is told it waits to be read', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
-    const { onAgentStarted } = renderComposer({ onQueued })
+    const { onContinued } = renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String) }))
     const id = (sendMessage.mock.calls[0]![4] as { id: string }).id
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
     // The run was live already: nothing was started, so the shell is told nothing.
-    expect(onAgentStarted).not.toHaveBeenCalled()
+    expect(onContinued).not.toHaveBeenCalled()
   })
 
   test('⌘Enter sends it for after the turn', async () => {
@@ -431,26 +431,26 @@ describe('AgentComposer, ended (#720, #1774)', () => {
   test('a message sent to an ended run is not queued: it continues the run', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()
-    const { onAgentStarted } = renderComposer({ live: false, onQueued })
+    const { onContinued } = renderComposer({ live: false, onQueued })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalled())
+    await waitFor(() => expect(onContinued).toHaveBeenCalled())
     expect(onQueued).not.toHaveBeenCalled()
   })
 
-  test('a send is the same message call: the daemon resumes the run, and the shell follows the same run', async () => {
+  test('a send is the same message call: the daemon resumes the run, and the shell is told the run it was shown for goes on', async () => {
     sendMessage.mockResolvedValue({ ok: true })
-    const { onAgentStarted } = renderComposer({ live: false })
+    const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('hello', 'run-1'))
+    await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
   })
 
   test('a refused resume shows why and moves nowhere', async () => {
     sendMessage.mockResolvedValue({ ok: false, error: 'the resume hook: no run run-1 in this project' })
-    const { onAgentStarted } = renderComposer({ live: false })
+    const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no run run-1 in this project'))
-    expect(onAgentStarted).not.toHaveBeenCalled()
+    expect(onContinued).not.toHaveBeenCalled()
   })
 
   test('offers no "Run on", since a session cannot change it (#831)', () => {

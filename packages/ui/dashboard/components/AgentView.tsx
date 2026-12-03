@@ -75,7 +75,7 @@ export function AgentView({
   writing = '',
   replayed = true,
   startedWith,
-  onAgentStarted,
+  onContinued,
   contextSet,
   onDeleted,
   onBack,
@@ -118,8 +118,8 @@ export function AgentView({
   replayed?: boolean
   /** The prompt this page just started the agent with: shown until the agent's own prompt line arrives. */
   startedWith?: string | undefined
-  /** Jump to the agent a continuation started (#959). */
-  onAgentStarted?: ((intent: string, agentId: string) => void) | undefined
+  /** A message continued this ended session (#959): it goes live again, on this page if it is still the one shown. */
+  onContinued?: ((intent: string) => void) | undefined
   /** The shell's Context, for the message box to send with the next message. */
   contextSet?: ContextSet | undefined
   /** Leave this session after it is deleted (#1032) — back to the project home. */
@@ -344,7 +344,7 @@ export function AgentView({
             live={feedLive}
             asked={outcome?.waiting === true}
             files={files}
-            onAgentStarted={onAgentStarted}
+            onContinued={onContinued}
             onSending={onSending}
             onQueued={onQueued}
             editInBox={editInBox}

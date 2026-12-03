@@ -37,6 +37,19 @@ export function isUnreachable(err: unknown): boolean {
   return err instanceof Error && err.name === 'Unreachable'
 }
 
+/** How many times OpenAgent answered this page anything: a call's answer, or a piece of one of its streams. */
+let answers = 0
+
+/** OpenAgent answered this page just now. */
+export function heard(): void {
+  answers++
+}
+
+/** How many times OpenAgent answered this page so far ({@link heard}): a count taken twice says whether it answered in between. */
+export function heardSoFar(): number {
+  return answers
+}
+
 export function rpc<F extends (...args: never[]) => unknown>(
   name: string,
   { signal }: { signal?: AbortSignal } = {},
@@ -56,6 +69,7 @@ export function rpc<F extends (...args: never[]) => unknown>(
       if (signal?.aborted) throw err
       throw new Unreachable()
     })
+    heard()
     // A non-JSON body means something other than the mount answered (a proxy, an error page), and
     // reporting "unexpected token <" from deep in a component is how that used to surface.
     const text = await res.text()
@@ -127,6 +141,7 @@ export async function openEvents(projectId: string, agentId?: string, from?: num
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        heard()
         buffer += decoder.decode(value, { stream: true })
         // SSE frames are separated by a blank line; a partial one waits for the rest.
         let split = buffer.indexOf('\n\n')

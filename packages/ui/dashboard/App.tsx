@@ -358,6 +358,16 @@ export function App() {
   /** The same, for the surfaces that start an agent inside the selected project. */
   const onAgentStarted = (intent: string, startedId: string, runsOn?: string, picks?: StartPicks) => agentStarted(projectId, intent, startedId, runsOn, picks)
 
+  // A message continued the ended run `id` of `inProject`: the same run goes live again, and the
+  // page stays where it is. Its answer can land after the person opened another session (a send
+  // waits seconds while OpenAgent is slow to answer): going to the run then put the page, its box
+  // included, on a session its address did not name, and their next messages went to that one.
+  const continued = (inProject: string, id: string, intent: string) => {
+    setAgentStart(prev => ({ tick: prev.tick, intent, id, projectId: inProject, at: Date.now() }))
+    reload()
+    reloadRecent()
+  }
+
   // One of the project's sessions, or with none its launcher.
   const selectAgent = (id: string | null) => {
     go({ projectId, agentId: id })
@@ -620,7 +630,8 @@ export function App() {
       replayed,
       startedWith: justStarted ? agentStart.intent : undefined,
       picks: justStarted ? agentStart.picks : undefined,
-      onAgentStarted,
+      // Bound to this page's session: a send's answer that lands once another session is shown speaks of this one.
+      onContinued: (intent: string) => continued(projectId, agentId, intent),
       contextSet,
       onBack: backFromSession,
     }

@@ -53,7 +53,7 @@ export function AgentComposer({
   live,
   asked = false,
   files,
-  onAgentStarted,
+  onContinued,
   onSending,
   onQueued,
   editInBox,
@@ -73,8 +73,8 @@ export function AgentComposer({
   /** It ended on a question its card asks: a message is the answer, in the person's own words. */
   asked?: boolean
   files: string[]
-  /** An ended run was continued: the shell follows the same run as it goes live again. */
-  onAgentStarted?: ((intent: string, agentId: string) => void) | undefined
+  /** The ended run this box was shown for was continued: it goes live again, under the same id. Never a move to it: the answer may land once another session is shown. */
+  onContinued?: ((intent: string) => void) | undefined
   /** A message is on its way to an ended run, with its images (`null`: it did not go through), so the feed shows it at once. */
   onSending?: ((text: string | null, images?: string[]) => void) | undefined
   /** A message went into a working run's inbox: until the agent reads it, the feed shows it
@@ -193,7 +193,7 @@ export function AgentComposer({
     }
     if (wasLive) onQueued?.({ id, text, later, ...(images.length > 0 ? { images } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
-    else onAgentStarted?.(text, agentId)
+    else onContinued?.(text)
     return true
   }
 
