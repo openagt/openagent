@@ -880,8 +880,10 @@ export interface AgentAccount {
   accountId?: string
   /** When it was added, ISO 8601. */
   added?: string
-  /** When a limit it hit frees, epoch milliseconds: until then no run picks it. */
+  /** When a limit it hit frees, epoch milliseconds: until then no run picks it, unless its agent says it has room again. */
   limitedUntil?: number
+  /** When that limit was hit, epoch milliseconds: a reading of how full it is from before then says nothing of it. */
+  limitedAt?: number
   /** Its windows as the last turn on it said them. */
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
@@ -989,8 +991,12 @@ export interface AgentLogins {
   isSignInCode(code: string): boolean
   /** Take what the agent keeps of an added account beside the list (a home folder of its own) off this computer, with the account. */
   forget(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<void>
-  /** How full the account is now, where the agent can read it now; none where it cannot: what its last turn said stands. */
-  usage(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<UsageWindow[] | undefined>
+  /**
+   * How full the account is now, where the agent can read it now; none where it cannot: what its
+   * last turn said stands. `since`, epoch milliseconds: a reading the agent kept from before then
+   * does not answer, it is read again (whether a limit hit then is still there).
+   */
+  usage(account: AgentAccount, env: NodeJS.ProcessEnv, since?: number): Promise<UsageWindow[] | undefined>
   /**
    * Whether an added account still has its login on this computer, for an agent whose added logins
    * can end (signed out at the service): none signed out is said, and runs skip it, until it is

@@ -154,19 +154,21 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       await logOutIn(folderEnv(folder, env)).catch(() => {})
       rmSync(folder, { recursive: true, force: true })
     },
-    async usage(account, env) {
+    async usage(account, env, since) {
+      // A reading kept from before `since` does not answer: it says nothing of what happened then.
+      const keptFor = since !== undefined ? Math.min(READING_KEPT_MS, now() - since) : READING_KEPT_MS
       if (account.login !== undefined) {
         if (!addedLoginThere(account, env)) return undefined
         const folder = accountFolder(account, env)
         // Read with Claude Code started there: the person's parts linked in first, as for a turn.
         linkShared(folder, personalClaudeDir(env))
         const keptIn = join(folder, USAGE_FILE)
-        const kept = keptClaudeReading(keptIn, now(), READING_KEPT_MS)
+        const kept = keptClaudeReading(keptIn, now(), keptFor)
         if (kept) return readingWindows(kept)
         const read = await quotaIn(folderEnv(folder, env), keptIn).catch(() => undefined)
         return read ? readingWindows(read) : undefined
       }
-      const kept = keptClaudeReading(claudeUsagePath(env), now(), READING_KEPT_MS)
+      const kept = keptClaudeReading(claudeUsagePath(env), now(), keptFor)
       if (kept) return readingWindows(kept)
       if (!ownLoginThere(env)) return undefined
       const read = await quota().catch(() => undefined)

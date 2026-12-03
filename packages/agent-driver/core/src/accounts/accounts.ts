@@ -167,9 +167,22 @@ export function pickAccount(accounts: AgentAccount[], now: number, prefer?: stri
   return preferred ?? accounts.find(a => !isLimited(a, now))
 }
 
-/** The accounts with `name` kept out until `until`, or for a few hours when the limit said no time. */
+/** The accounts with `name` kept out until `until`, or for a few hours when the limit said no time; hit `now`. */
 export function markLimited(name: string, until: number | undefined, now: number, path: string): AgentAccount[] {
-  return changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS } : a)), path)
+  return changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS, limitedAt: now } : a)), path)
+}
+
+/** The accounts with `name` no longer kept out: its agent says it has room again (a new plan, a limit lifted early). */
+export function markFree(name: string, path: string): AgentAccount[] {
+  return changeAccounts(
+    accounts =>
+      accounts.map(a => {
+        if (a.name !== name) return a
+        const { limitedUntil: _until, limitedAt: _at, ...free } = a
+        return free
+      }),
+    path,
+  )
 }
 
 /** The accounts with `name`'s windows as a turn just said them. */

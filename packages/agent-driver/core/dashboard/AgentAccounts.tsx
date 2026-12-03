@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Plus } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, Facts, cn, useModuleHost } from '@openagt/ui/module'
 import { AccountBar } from './account-bar.js'
 import { longest, runAccounts, useAccounts, type AccountRow, type AccountsView } from './accounts.js'
@@ -35,14 +35,28 @@ function usageWords(account: AccountRow): ReactNode {
 /**
  * An agent's accounts in its part of the agent menu, under its models: the one its runs take
  * first checked, how full each is, and adding one. A pick keeps the menu open, so the check is
- * seen to move.
+ * seen to move. The small press beside the heading asks the agent again, now, whether an account
+ * said limited still is: a limit can go before its time (a bigger plan). It turns while it asks.
  */
-export function AgentAccountItems({ view, onPick, onAdd }: { view: AccountsView; onPick: (account: string) => void; onAdd: () => void }) {
+export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: AccountsView; onPick: (account: string) => void; onAdd: () => void; onRecheck: () => Promise<void> }) {
+  const [checking, setChecking] = useState(false)
+  const recheck = (): void => {
+    if (checking) return
+    setChecking(true)
+    void onRecheck()
+      .catch(() => {})
+      .finally(() => setChecking(false))
+  }
   return (
     <>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuLabel>Accounts</DropdownMenuLabel>
+        <div className="flex items-center justify-between">
+          <DropdownMenuLabel>Accounts</DropdownMenuLabel>
+          <DropdownMenuItem closeOnClick={false} onClick={recheck} aria-label="Check the accounts again" title="Check the accounts again: whether a limit is still there" aria-busy={checking} className="mr-1 w-auto shrink-0 p-1.5">
+            <RefreshCw className={cn('h-3.5 w-3.5 opacity-70', checking && 'animate-spin')} aria-hidden />
+          </DropdownMenuItem>
+        </div>
         {runAccounts(view).map((account, i) => (
           <DropdownMenuItem key={account.id} closeOnClick={false} onClick={() => onPick(account.id)}>
             <span className="flex-1 truncate">{account.name}</span>

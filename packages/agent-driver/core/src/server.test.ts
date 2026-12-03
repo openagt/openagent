@@ -22,6 +22,7 @@ test('the server part reads with reads and changes with acts; the accounts chang
     usage: 'read',
     adding: 'read',
     quota: 'read',
+    recheck: 'act',
     states: 'read',
     install: 'act',
     updates: 'read',

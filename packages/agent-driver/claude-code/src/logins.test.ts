@@ -153,6 +153,17 @@ test('the reading kept on this computer (by whoever read it: the poller, a card,
     assert.equal(reads(), 1)
   }))
 
+test('a reading kept from before a limit was hit does not say whether it is still there: Claude Code is asked again', () =>
+  inDir(async env => {
+    keepClaudeReading(READING, claudeUsagePath(env), NOW - 60_000)
+    const { logins, reads } = counted()
+    const own = { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }
+    await logins.usage(OWN, own, NOW - 2 * 60_000)
+    assert.equal(reads(), 0, 'kept after the limit: it serves')
+    assert.equal((await logins.usage(OWN, own, NOW - 30_000))?.length, 2)
+    assert.equal(reads(), 1, 'kept before the limit: read again')
+  }))
+
 test('a failed reading is none, and so is one that throws, or a kept file that does not read', () =>
   inDir(async env => {
     const own = { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }

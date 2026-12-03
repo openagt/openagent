@@ -1,4 +1,5 @@
-import { accountsFor, accountsPath, freesIn, isLimited, markLimited, noteWindows, pickAccount, preferredAccount, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { firstFree, stillLimited } from './recheck.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn, TeamCaller } from '@openagt/hooks'
 
 // The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
@@ -43,6 +44,8 @@ export interface TurnOnAccounts extends RotatedTurn {
   ownThere?: boolean
   /** Whether an added account still has its login here: one signed out takes no turn. */
   addedThere?: (account: AgentAccount) => boolean
+  /** Whether an account a limit keeps out still is at it, asked of its agent: one with room again is freed on the list. Unsaid: it is, until the limit frees. */
+  stillLimited?: (account: AgentAccount) => Promise<boolean>
 }
 
 /** Why no account can take the turn: each is at its limit, and the first to free says when. */
@@ -56,8 +59,10 @@ function allLimited(accounts: AgentAccount[], agent: string, now: number): strin
  * A turn on the person's accounts: on the one the session is on, or the first free one. The
  * account's windows are kept as the turn says them; a turn its account's limit stops marks the
  * account limited until it frees, and the same conversation goes on with the next free account,
- * told to go on where it stopped. Every account at its limit ends the turn. One account is no
- * choice: the turn tries it, as one always did, whatever a limit said of it before.
+ * told to go on where it stopped. An account a limit keeps out is asked of its agent before it is
+ * passed over, as the limit may be gone (a bigger plan), but not one this turn's own limit just
+ * stopped. Every account at its limit ends the turn. One account is no choice: the turn tries it,
+ * as one always did, whatever a limit said of it before.
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
@@ -71,18 +76,22 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   if (first.length < 2) return ended(await on.run(first[0]!, on.text, on.opts))
   let said = on.text
   let sent = on.opts
+  // The accounts this turn's own limits stopped: what their agent says of them now is what it just said.
+  const hit = new Set<string>()
+  const stillOut = (account: AgentAccount): Promise<boolean> => (hit.has(account.name) || !on.stillLimited ? Promise.resolve(true) : on.stillLimited(account))
   for (;;) {
-    const all = usable(readAccounts(on.path))
-    const account = (on.current.account !== undefined ? all.find(a => a.name === on.current.account && !isLimited(a, now())) : undefined) ?? pickAccount(all, now(), prefer)
-    if (account === undefined) throw new UsageLimitError(allLimited(all, on.agent, now()))
+    // The one the session is on, else the one it prefers, else the list's order.
+    const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), prefer), on.current.account), stillOut, now())
+    if (account === undefined) throw new UsageLimitError(allLimited(usable(readAccounts(on.path)), on.agent, now()))
     on.current.account = account.name
     // Which of them it is on, for its record: the session's line says it beside the model.
     on.emit({ type: 'account', account: account.name })
     const result = await on.run(account, said, sent)
     if (result.windows) noteWindows(account.name, result.windows, now(), on.path)
     if (!result.limited || on.stopped()) return ended(result)
-    const after = usable(markLimited(account.name, result.resetsAt, now(), on.path))
-    const next = pickAccount(after, now())
+    hit.add(account.name)
+    const next = await firstFree(usable(markLimited(account.name, result.resetsAt, now(), on.path)), stillOut, now())
+    const after = usable(readAccounts(on.path))
     if (next === undefined) throw new UsageLimitError(allLimited(after, on.agent, now()))
     const frees = after.find(a => a.name === account.name)?.limitedUntil
     on.emit({ type: 'notice', message: `↻ Switched to ${next.name}'s ${on.agent}: ${account.name}'s hit its limit${frees !== undefined ? `, free again in ${freesIn(frees, now())}` : ''}.` })
@@ -97,13 +106,13 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
 }
 
 /** The accounts of an agent's list, as its driver is handed them: what its sessions run on. */
-export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | 'ownLoginThere' | 'addedLoginThere'>, option: AccountsOption = {}): AccountRotation {
+export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | 'ownLoginThere' | 'addedLoginThere' | 'usage'>, option: AccountsOption = {}): AccountRotation {
   const path = (env: NodeJS.ProcessEnv): string => option.path ?? accountsPath(logins.list, env)
   const ownThere = (env: NodeJS.ProcessEnv): boolean => (option.ownLoginThere ?? logins.ownLoginThere)(env)
   const addedThere = (env: NodeJS.ProcessEnv) => (account: AgentAccount): boolean => logins.addedLoginThere?.(account, env) !== false
   return {
     // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names.
     first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer ?? preferredAccount(path(env), option.caller)),
-    turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env) }),
+    turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
   }
 }

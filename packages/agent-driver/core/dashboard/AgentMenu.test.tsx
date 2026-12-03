@@ -282,11 +282,35 @@ describe('the control under the message box', () => {
     const account = await screen.findByRole('button', { name: 'Account' })
     await waitFor(() => expect(account.textContent).toBe('Ada·22%'))
     await openMenu(account)
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Ada22%', 'Dani61%', 'Add account…'])
+    expect(screen.getAllByRole('menuitem').map(item => item.getAttribute('aria-label') ?? item.textContent)).toEqual(['Check the accounts again', 'Ada22%', 'Dani61%', 'Add account…'])
     fireEvent.click(screen.getByRole('menuitem', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
     expect(host.openSettings).toHaveBeenCalledWith('permissions')
+  })
+
+  test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open", async () => {
+    let limited = true
+    const { host: base } = hostFor()
+    const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => {
+      if (name === 'list') return Promise.resolve({ ok: true, output: listed() })
+      // The person moved to a bigger plan: the agent says the account has room again.
+      if (name === 'recheck') return new Promise(resolve => setTimeout(() => ((limited = false), resolve({ ok: true, output: USED })), 20))
+      return base.callComputer(name, input)
+    })
+    renderWithHost(<Box box="launcher" />, { ...base, callComputer })
+    const account = await screen.findByRole('button', { name: 'Account' })
+    await waitFor(() => expect(account.textContent).toBe('Ada·limited'))
+    await openMenu(account)
+    expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Adalimited')
+    const press = screen.getByRole('menuitem', { name: 'Check the accounts again' })
+    fireEvent.click(press)
+    await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true'))
+    expect(callComputer).toHaveBeenCalledWith('recheck', {})
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Ada22%'))
+    expect(press.getAttribute('aria-busy')).toBe('false')
+    expect(account.textContent).toBe('Ada·22%')
   })
 
   test("the launcher's line names the account its run takes where there is more than one to take, and only there", async () => {

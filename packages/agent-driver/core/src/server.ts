@@ -86,6 +86,9 @@ export const list = read((host: RpcComputerHost, _input: object) => listing(wiri
 /** How full each account is, read now where it can be: `usage`. */
 export const usage = read((host: RpcComputerHost, _input: object) => readUsage(wiringFor(host)))
 
+/** Check again, now, whether each account a limit keeps out is still at it: one with room again is freed. How full each is, as `usage` says it: `recheck`. */
+export const recheck = act((host: RpcComputerHost, _input: object) => readUsage(wiringFor(host), true))
+
 /** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
   return loginWiring({ ...process.env, ...callerEnv(host.caller) })
