@@ -27,8 +27,6 @@ import {
   cn,
   effortLabel,
   segmentClass,
-  NO_PROJECT,
-  rpcClient,
   usePolled,
   useModuleHost,
   type UiComposerControlProps,
@@ -38,7 +36,7 @@ import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
-import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
+import { server, useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -249,10 +247,9 @@ const SESSION_ACCOUNT_EVERY_MS = 30_000
 function SessionAgent({ projectId, agentId, options, say }: UiComposerControlProps) {
   const host = useModuleHost()
   const agents = useAgentsOffered(host)
-  const server = rpcClient<typeof import('../src/server.js')>(host)
   // The launcher's line says the account its run takes; a session's said it nowhere (2026-12-03).
   const { value: account } = usePolled(
-    agentId !== undefined ? () => server.sessionAccount(projectId ?? NO_PROJECT, { agentId }).catch(() => null) : null,
+    agentId !== undefined ? () => server(host).sessionAccount({ ...(projectId !== undefined ? { projectId } : {}), agentId }).catch(() => null) : null,
     null,
     SESSION_ACCOUNT_EVERY_MS,
     [projectId, agentId],

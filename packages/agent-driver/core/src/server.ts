@@ -135,10 +135,11 @@ export const limitStop = read(async (host: RpcHost, input: { agentId: string }):
   return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
-/** The account of its coding agent's the run `agentId` is on, where it runs on two or more: `sessionAccount`. */
-export const sessionAccount = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => {
+/** The coding account a session is on, in a registered project or with no project. */
+export const sessionAccount = read(async (host: RpcComputerHost, input: { projectId?: string; agentId: string }): Promise<string | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  return (await runAccountOf(host.root, input.agentId)) ?? null
+  const root = input.projectId === undefined ? sessionsHome() : (await host.projects()).find(project => project.id === input.projectId)?.dir
+  return root === undefined ? null : (await runAccountOf(root, input.agentId)) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

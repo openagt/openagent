@@ -1,13 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { computerRpcHost } from '@openagt/hooks/testing'
+import { sessionAccount } from '../server.js'
+import { liveDir } from './live-card.js'
+import { logCardFile } from '../session-log.js'
+import { nodeGitRunner, worktreePath } from '@openagt/git-branches'
 import type { AnyDiaryLine } from '../record.js'
 import { writeRun } from '../record-store.js'
 import { testLogins } from './run-test-support.js'
-import { accountWithRoom, limitStopIn, limitStopOf, runAccountOf } from './limit-stop.js'
+import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
 
 // A session its coding agent's usage limit stopped: read from the end of its diary, with when the
 // limit resets and the account of the computer's with room now, so its page says so and offers to
@@ -88,17 +92,25 @@ test("a recorded run its limit stopped is read from its record's diary; another 
   }
 })
 
-test("the account a session is on is its record's, and none where it ran on one", async () => {
+test("the computer endpoint reads the live account first, then the saved account of a project session", async () => {
   const git = nodeGitRunner()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'run-account-repo-')))
   try {
     await git(['init', '-b', 'main'], root)
     await git(['config', 'user.email', 'dev@example.com'], root)
-    await writeRun(root, { id: ID, startedAt: '2026-12-03T02:38:28.716Z', status: 'done', driver: 'claude-code', account: 'Dani' }, [])
-    assert.equal(await runAccountOf(root, ID), 'Dani')
-    const alone = '2026-12-03T02-40-00-000Z'
-    await writeRun(root, { id: alone, startedAt: '2026-12-03T02:40:00.000Z', status: 'done', driver: 'claude-code' }, [])
-    assert.equal(await runAccountOf(root, alone), undefined)
+    const host = computerRpcHost({ projects: async () => [{ id: 'p', name: 'project', dir: root }] })
+    const input = { projectId: 'p', agentId: ID }
+    const card = { id: ID, startedAt: '2026-12-03T02:38:28.716Z', driver: 'claude-code' }
+    await writeRun(root, { ...card, status: 'done', account: 'Suleiman' }, [])
+    assert.equal(await sessionAccount(host, input), 'Suleiman')
+
+    const checkout = worktreePath(root, ID)
+    await mkdir(liveDir(checkout), { recursive: true })
+    await writeFile(join(liveDir(checkout), logCardFile(ID)), JSON.stringify({ ...card, status: 'running' }))
+    assert.equal(await sessionAccount(host, input), 'Suleiman', 'a starting card may not have named its account yet')
+    await writeFile(join(liveDir(checkout), logCardFile(ID)), JSON.stringify({ ...card, status: 'running', account: 'Rom' }))
+    assert.equal(await sessionAccount(host, input), 'Rom')
+    assert.equal(await sessionAccount(host, { ...input, projectId: 'unknown' }), null)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
