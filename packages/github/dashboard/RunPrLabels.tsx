@@ -2,14 +2,19 @@ import { GitPullRequest } from 'lucide-react'
 import { PR_MARKS, Tooltip, TooltipContent, TooltipTrigger, cn, prStateOf, useModuleHost, usePolled, type UiChatLabelsProps } from '@openagt/ui/module'
 import { server } from './calls.js'
 
-/** How often a run's requests are read again while its page shows: a merge on GitHub changes their marks. */
+/** How often a run's requests are read again at GitHub while its page shows: a merge there changes their marks. */
 const EVERY_MS = 15_000
 
-/** The run's pull requests, at the end of the row above its message box (`chat.labels`), read from its record and GitHub. */
-export function RunPrs({ projectId, agentId }: UiChatLabelsProps) {
+/**
+ * The run's pull requests, at the end of the row above its message box (`chat.labels`), each as the
+ * shell's list of runs marks it (`prs`): the state its row in the sidebar, its title bar and its
+ * Changes rows show, so a merge pressed here turns all four at once. While the page shows, its
+ * requests are read again at GitHub, its copies' too, which the list then marks them by.
+ */
+export function RunPrs({ projectId, agentId, prs }: UiChatLabelsProps) {
   const host = useModuleHost()
-  const { value } = usePolled(() => server(host).runPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId], { remember: `github:prs:${projectId}:${agentId}` })
-  return <RunPrLabels prs={value} />
+  usePolled(() => server(host).runPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId])
+  return <RunPrLabels prs={prs} />
 }
 
 /**

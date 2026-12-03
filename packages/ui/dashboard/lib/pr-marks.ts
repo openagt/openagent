@@ -25,3 +25,23 @@ export function prStateOf(hostState: string): PrState | undefined {
   const state = hostState.toLowerCase()
   return state === 'open' || state === 'draft' || state === 'merged' || state === 'closed' ? state : undefined
 }
+
+/** One of a run's pull requests, and how it stands when the git host said; no state for one not read. */
+export interface RunPr {
+  number: number
+  url: string
+  state?: PrState | undefined
+}
+
+/**
+ * A run's pull requests, the earlier ones first and each once: the ones it opened before, the one
+ * its record names now, then its copies' of other repositories, each with how it stands as the
+ * list of runs marks it. Every mark of a run's requests reads them here (its row in the sidebar,
+ * the labels above its message box), so a merge turns them all at once.
+ */
+export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'earlierPrs' | 'copyPrs'>): RunPr[] {
+  const own = agent.pr
+  const marked = ({ number, url, state }: { number: number; url: string; state?: PrState | undefined }): RunPr => ({ number, url, ...(state ? { state } : {}) })
+  const others = (prs: readonly { number: number; url: string; state?: PrState | undefined }[] | undefined): RunPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
+  return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState })] : []), ...others(agent.copyPrs)]
+}

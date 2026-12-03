@@ -42,7 +42,7 @@ describe('a session\'s row above the box', () => {
         </span>
       ),
     }
-    const run = { projectId: 'p1', agentId: '5', working: false }
+    const run = { projectId: 'p1', agentId: '5', working: false, prs: [] }
     const { container, rerender } = renderWithHost(<SessionRow {...facts} run={run} />, fakeHost('a-labels-module'), mountedOf({ views: { 'chat.labels': [labels] } }))
     const links = await screen.findAllByRole('link')
     const row = container.querySelector('[data-hover]')!.parentElement!.parentElement!

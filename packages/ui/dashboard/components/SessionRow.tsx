@@ -4,7 +4,7 @@ import { hostOf } from '../lib/run-hosts.js'
 import { HOST_ICON, RunOnWords } from './RunOnMenu.js'
 import { RowAboveBox, RowSaid } from './ui/row-item.js'
 import { ViewsAt } from './Places.js'
-import type { UiRunProps } from '../module/index.js'
+import type { UiChatLabelsProps } from '../module/index.js'
 
 /** The icon of where a session runs, as "Run on" has a host's. */
 function runsOnIcon(target: AgentMeta['target']): LucideIcon {
@@ -23,7 +23,7 @@ export function SessionRow({
   run,
 }: {
   /** The session, for the labels at the row's end (`chat.labels`). */
-  run?: UiRunProps | undefined
+  run?: UiChatLabelsProps | undefined
   /** Where the session runs, in a few words: this machine, another computer by its name, a host by its own. */
   runsOn: string
   target?: AgentMeta['target'] | undefined
