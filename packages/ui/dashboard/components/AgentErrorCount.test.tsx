@@ -33,6 +33,30 @@ describe('AgentErrorCount', () => {
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 
+  test("an error of a turn the run went on from is history: a run resumed after its limit that then ended well says none", () => {
+    // As the diary of a run stopped by the five-hour limit, resumed once it reset, reads.
+    const limit = "You've hit your 5-hour limit · resets 7am (Europe/Budapest)"
+    const failedTurn: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Fix the bugs' } },
+      { kind: 'driver', event: { type: 'error', message: limit } },
+      { kind: 'end', ok: false, detail: 'claude-code exited (1)' },
+    ]
+    const resumed: RunEvent[] = [...failedTurn, { kind: 'driver', event: { type: 'start', prompt: 'The limit has reset: continue.' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }]
+    const { container } = render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }]} />)
+    expect(container.textContent).toBe('')
+    cleanup()
+    // Nor while the turn after it is still going.
+    expect(render(<AgentErrorCount events={resumed} />).container.textContent).toBe('')
+    cleanup()
+    // The failed turn, the latest, says it.
+    render(<AgentErrorCount events={failedTurn} />)
+    expect(screen.getByText('1 error')).toBeTruthy()
+    cleanup()
+    // And an error of the latest turn counts, however well the turns before it ended.
+    render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }, { kind: 'driver', event: { type: 'start', prompt: 'And this?' } }, { kind: 'error', headline: 'gh is not logged in' }, { kind: 'end', ok: true }]} />)
+    expect(screen.getByText('1 error')).toBeTruthy()
+  })
+
   test('several errors read plural', () => {
     const events: RunEvent[] = [
       { kind: 'error', headline: 'first thing broke' },

@@ -124,7 +124,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   const landed = await run('/r', ['merge', '5'], { gh: gh({ state: 'OPEN', isDraft: true }) })
   assert.equal(landed.code, 0)
   assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'ready', 'merge'])
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'ready', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
 
   const closed = await run('/r', ['merge', '5'], { gh: gh({ state: 'MERGED' }) })
   assert.equal(closed.code, 1)

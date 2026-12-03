@@ -245,6 +245,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       watch,
     })
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
+    // Merged at once, its checks green already: the project's folder comes up to it, as for `merge`.
+    if (outcome.merge?.outcome === 'merged') await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
     return outcome
   }),
 

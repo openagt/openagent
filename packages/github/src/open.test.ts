@@ -36,6 +36,7 @@ function fakeGh(over: { merge?: (args: string[]) => Promise<string> } = {}): { g
       return `Creating pull request…\n${opened.url}\n`
     }
     if (args[0] === 'pr' && args[1] === 'merge') return over.merge ? over.merge(args) : ''
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ state: 'OPEN' })
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
   return { gh, calls }
@@ -143,10 +144,10 @@ test('merge: a draft is marked ready, then the merge is armed as --merge arms it
     return ''
   }
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: true }) }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'ready', '5'], ['pr', 'merge', '5', '--squash', '--auto']])
+  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'ready', '5'], ['pr', 'merge', '5', '--squash', '--auto'], ['pr', 'view', '5', '--json', 'state']])
   calls.length = 0
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: false }) }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'merge'])
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'merge', 'view'])
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'MERGED' }) }), { outcome: 'not-open', state: 'MERGED' })
   const failing: GhRunner = async () => {
     throw new Error('gh: not logged in')
