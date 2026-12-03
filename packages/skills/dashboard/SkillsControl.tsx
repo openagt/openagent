@@ -81,9 +81,9 @@ const choicesAgain: typeof pluginsAgain = read => {
   return () => (plugins(), picked())
 }
 
-/** What the line picks from, kept in this browser so it and its count land whole from the first frame. */
+/** What the line picks from, kept for the next visit once read from the session’s source. */
 function useSkillChoices(host: ModuleHost, projectId: string | undefined, input: { profile?: string; every?: boolean }): SkillChoices | undefined {
-  const key = `skill-choices:${projectId ?? ''}:${input.profile ?? ''}:${input.every === true}`
+  const key = `skill-choices-v2:${projectId ?? ''}:${input.profile ?? ''}:${input.every === true}`
   return usePolled<SkillChoices | undefined>(() => readSkillChoices(host, projectId, input), undefined, CHOICES_MS, [key], { remember: key, stored: true }, choicesAgain).value
 }
 

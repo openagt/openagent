@@ -1,5 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { nodeGitRunner } from '@openagt/git-branches'
+import { gitTree } from './git-tree.js'
 import { parse as parseYaml } from 'yaml'
 
 /** Where coding agents read a project's skills: Claude Code's folder, and the shared one Codex reads. */
@@ -35,17 +37,20 @@ const SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/
  * first readable copy decides, as with the coding agent: a later folder's copy of a skill already
  * read is not looked at. A project with no skills folder has none.
  */
-export async function readProjectSkills(root: string): Promise<ProjectSkill[]> {
+export async function readProjectSkills(root: string, ref?: string): Promise<ProjectSkill[]> {
+  const tree = ref === undefined ? {
+    list: (path: string) => readdir(join(root, path)).catch(() => []),
+    read: (path: string) => readFile(join(root, path), 'utf8').catch(() => undefined),
+  } : gitTree(root, ref, nodeGitRunner())
   const skills = new Map<string, ProjectSkill>()
   for (const dir of SKILLS_DIRS) {
-    const entries = await readdir(join(root, dir), { withFileTypes: true }).catch(() => [])
-    for (const entry of entries) {
-      if (skills.has(entry.name) || !SKILL_NAME.test(entry.name)) continue
-      const text = await readFile(join(root, dir, entry.name, 'SKILL.md'), 'utf8').catch(() => undefined)
+    for (const name of await tree.list(dir)) {
+      if (skills.has(name) || !SKILL_NAME.test(name)) continue
+      const text = await tree.read(`${dir}/${name}/SKILL.md`)
       if (text === undefined) continue
       const front = frontMatter(text)
       const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
-      skills.set(entry.name, { name: entry.name, ...(description ? { description } : {}), command: front['disable-model-invocation'] === true })
+      skills.set(name, { name, ...(description ? { description } : {}), command: front['disable-model-invocation'] === true })
     }
   }
   return [...skills.values()].sort((a, b) => a.name.localeCompare(b.name))

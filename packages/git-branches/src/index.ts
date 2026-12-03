@@ -50,7 +50,7 @@ export { commandDirs, pathWithCommands, type PackageLink } from './command-link.
 export { linkSkill, linkSkillsInFolder, skillLink, skillLinkPaths, HARNESS_SKILL_DIRS, SKILL_DIR, SKILL_NAME, OWN_SKILL, type SkillLink } from './skill-links.js'
 export { readHandoff, workAt, sessionCopies, type Handoff, type HandoffCommit, type HandoffFile, type WorkAt } from './handoff.js'
 export { originGit, type ReachRemote } from './origin-git.js'
-export { followMerge } from './folder-behind.js'
+export { followMerge, freshOriginMain } from './folder-behind.js'
 export { pushRefusalLine } from './cli.js'
 // The git every module runs: one runner with a timeout per subcommand, and the few facts about a
 // repository more than one module asks; what a project's repository hides from git; a
