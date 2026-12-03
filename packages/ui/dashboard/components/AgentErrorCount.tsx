@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import type { RunEvent } from '@openagt/hooks'
 import { agentErrors, type AgentError } from '../../src/client.js'
-import { agentOutcome } from '../lib/live-state.js'
+import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 
 // How many errors the agent reported, said in the session's header (#1500): the run page's action
@@ -31,14 +31,16 @@ export function AgentErrorCount({ events }: { events: RunEvent[] }) {
 }
 
 /**
- * The errors the count says: every error of the run but the one its failure already names. A run
- * that failed says why on its "failed" (in the feed's end line), and the error that ended it said
- * again as "1 error" was the same fact twice. An error the run went on from, or that its failure
- * does not name, still counts.
+ * The errors the count says: the latest turn's, but the one its failure already names. A turn the
+ * run went on from (a resume after a limit, the person's next message) is history: its errors stay
+ * in the log, and a run that has since ended well is not said as erring. A run that failed says why
+ * on its "failed" (in the feed's end line), and the error that ended it said again as "1 error" was
+ * the same fact twice. An error the turn went on from, or that its failure does not name, still counts.
  */
 function errorsToCount(events: readonly RunEvent[]): AgentError[] {
-  const errors = agentErrors(events)
-  const outcome = agentOutcome(events)
+  const turn = currentAgentEvents(events)
+  const errors = agentErrors(turn)
+  const outcome = agentOutcome(turn)
   const failure = outcome && !outcome.ok && !outcome.stopped && !outcome.waiting ? outcome.detail : undefined
   return failure ? errors.filter(error => !failure.includes(error.headline)) : errors
 }
