@@ -68,6 +68,16 @@ describe('the line above the message box', () => {
     expect(line().hidden).toBe(false)
   })
 
+  test('a step that goes is read and drawn in one go: no moment between, where a press would land on a line standing empty', async () => {
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    expect(line().hidden).toBe(false)
+    // The step taken away as a module's row takes it, outside React's own turn; then the observer's turn, and no other.
+    screen.getByRole('button', { name: 'Commit' }).removeAttribute('data-next-step')
+    await Promise.resolve()
+    expect(line().hidden).toBe(true)
+  })
+
   test('a step that comes after the line was drawn is read as it comes', async () => {
     steps = { 'oa-newuser': undefined }
     const { rerender } = render(draw())
