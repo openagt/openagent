@@ -939,6 +939,14 @@ describe('the row under the message box', () => {
     rerender(view({ live: true, events: [], card: { status: 'running', driver: 'codex', model: 'gpt-5.6-luna', contextTokens: 50_000 } }))
     expect(screen.queryByRole('img', { name: /of the context left/ })).toBeNull()
   })
+
+  test('a session that is not working has no ring under its box, which read as a spinner that never stopped: how full its context is stays in the Activity panel', async () => {
+    const card = { status: 'done' as const, driver: 'claude-code', model: 'opus', contextTokens: 50_000 }
+    const { rerender } = render(view({ live: true, events: [], card: { ...card, status: 'running' } }))
+    await waitFor(() => expect(screen.getByRole('img', { name: '50.0k of 200k used · 75% of the context left' })).toBeTruthy())
+    rerender(view({ live: false, events: [{ kind: 'end', ok: true }] as RunEvent[], card }))
+    await waitFor(() => expect(screen.queryByRole('img', { name: /of the context left/ })).toBeNull())
+  })
 })
 
 // A run just started writes its prompt line seconds later: the page shows it at once, and says it is starting.

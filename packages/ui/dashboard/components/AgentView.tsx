@@ -367,7 +367,9 @@ export function AgentView({
             editInBox={editInBox}
             giveBack={giveBack}
             focusBox={focusBox}
-            {...(contextWindow !== undefined ? { context: <ContextCircle used={card?.contextTokens ?? 0} size={contextWindow} /> } : {})}
+            // How full the context is, a ring at the right of the row under the box while the session works. On one
+            // that does not, a ring standing still there read as a spinner that never stopped: the Activity panel says it.
+            {...(going && contextWindow !== undefined ? { context: <ContextCircle used={card?.contextTokens ?? 0} size={contextWindow} /> } : {})}
             contextSet={contextSet}
             // A card with no level has none: a message may have taken it away.
             publish={card ? card.publish : picks?.publish}
