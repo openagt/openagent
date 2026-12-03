@@ -24,7 +24,17 @@ export interface AccountAccess {
   runAs?(dir: string | undefined, login?: string): Promise<RunAccount | { ok: false; error: string } | undefined>
   /** The people behind these commit emails of the repository at `dir`, as its host knows them; none for a repository the module does not answer for. */
   people?(dir: string, emails: readonly string[]): Promise<HostPerson[] | undefined>
+  /**
+   * Push `branch` of the repository at `dir`, as a person's press of the dashboard's pushes it, as
+   * the account this computer picked, where that account pushes: the project itself, or the
+   * account's fork, made ready, where the account cannot write to the project. None for a
+   * repository the module does not answer for.
+   */
+  push?(dir: string, branch: string): Promise<PushedAs | undefined>
 }
+
+/** A branch pushed as an account: with the fork it went to when not the project itself; or why not, in words for a person. */
+export type PushedAs = { ok: true; fork?: string } | { ok: false; error: string }
 
 /** The account a run works as at a git host: its login, and what the run's environment gets for it. */
 export interface RunAccount {
@@ -66,4 +76,6 @@ export interface GitAccounts {
   runAs(dir: string | undefined, login?: string): Promise<RunAccount | { ok: false; error: string } | undefined>
   /** The people behind these commit emails of the repository at `dir`, as the first module answering for it says; nobody where none does. */
   people(dir: string, emails: readonly string[]): Promise<HostPerson[]>
+  /** Push `branch` of the repository at `dir` as the first module answering for it does, its account's fork made ready where it pushes there; none where no module does. */
+  push(dir: string, branch: string): Promise<PushedAs | undefined>
 }

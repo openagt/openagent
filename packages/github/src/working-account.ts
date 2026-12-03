@@ -23,7 +23,20 @@ export async function workingGh({ gh, cwd, env }: { gh: GhRunner; cwd: string; e
   if (given !== undefined && isAccountDir(root, given)) return asAccount(gh, given)
   const login = runsAccount(await listedAccounts(root, cwd, gh), picksPath(env))
   if (login === undefined) throw noAccount()
-  const dir = accountDir(root, login)
+  return ghOf(login, { gh, cwd, env })
+}
+
+/**
+ * `gh` working as OpenAgent's account `login` and no other, with its token for git too: what acts
+ * on GitHub where whose account it is matters, such as a 👀 that says which agent saw a comment.
+ * Refused when OpenAgent has no such account, or no token GitHub says is its own.
+ */
+export async function ghAs(login: string, { gh, cwd, env }: { gh: GhRunner; cwd: string; env: NodeJS.ProcessEnv }): Promise<GhRunner> {
+  return ghOf((await accountNamed(login, cwd, gh, env)).login, { gh, cwd, env })
+}
+
+async function ghOf(login: string, { gh, cwd, env }: { gh: GhRunner; cwd: string; env: NodeJS.ProcessEnv }): Promise<GhRunner> {
+  const dir = accountDir(accountsRoot(env), login)
   const working = runEnv(await tokenOf(login, dir, cwd, gh), dir, readFacts(dir), env)
   return (args, at, more, input) => gh(args, at, { ...working, ...more }, input)
 }

@@ -71,14 +71,29 @@ export interface Comment {
   url: string
 }
 
-/** The gh command line of a new comment on issue or pull request `number`: the first line, the text, the mark. */
-export function commentArgs(number: number, body: string, first: string): string[] {
-  return ['api', `repos/{owner}/{repo}/issues/${number}/comments`, '-f', `body=${first}\n\n${body}\n\n${COMMENT_MARK}`, '--jq', '{id: .id, url: .html_url}']
+/**
+ * The gh command line of a new comment on issue or pull request `number`: the first line, the text,
+ * the mark. With `replyTo`, a line comment of pull request `number` by its id, a reply in that line
+ * comment's thread, where its reviewer reads it, instead of one in the conversation.
+ */
+export function commentArgs(number: number, body: string, first: string, replyTo?: number): string[] {
+  const where = replyTo !== undefined ? `pulls/${number}/comments/${replyTo}/replies` : `issues/${number}/comments`
+  return ['api', `repos/{owner}/{repo}/${where}`, '-f', `body=${first}\n\n${body}\n\n${COMMENT_MARK}`, '--jq', '{id: .id, url: .html_url}']
 }
 
-/** Post a comment on issue or pull request `number`, opened with `first`: the comment as GitHub answered. Throws when GitHub cannot answer, or answers no comment. */
-export async function writeComment(cwd: string, number: number, body: string, first: string, gh: GhRunner): Promise<Comment> {
-  const answer = JSON.parse(await gh(commentArgs(number, body, first), cwd)) as Partial<Comment> | null
+/**
+ * A line comment, by its id or its address as GitHub shows it (`…/pull/7#discussion_r123`, which
+ * a woken agent is told): its id; none for anything else.
+ */
+export function lineCommentId(said: string): number | undefined {
+  const id = /^(?:\d+|https:\/\/github\.com\/[^#\s]+\/pull\/\d+(?:\/files)?#(?:discussion_)?r(\d+))$/.exec(said.trim())
+  const number = id === null ? NaN : Number(id[1] ?? said.trim())
+  return Number.isSafeInteger(number) && number > 0 ? number : undefined
+}
+
+/** Post a comment on issue or pull request `number`, opened with `first`, or a reply to its line comment `replyTo`: the comment as GitHub answered. Throws when GitHub cannot answer, or answers no comment. */
+export async function writeComment(cwd: string, number: number, body: string, first: string, gh: GhRunner, replyTo?: number): Promise<Comment> {
+  const answer = JSON.parse(await gh(commentArgs(number, body, first, replyTo), cwd)) as Partial<Comment> | null
   if (typeof answer?.id !== 'number' || typeof answer.url !== 'string') throw new Error('GitHub answered no comment')
   return { id: answer.id, url: answer.url }
 }
