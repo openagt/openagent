@@ -1,4 +1,4 @@
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
 import { callerEnv, sessionsHome, NAME_RUNS, PICKED_AGENT, PICKED_PROFILE, PROFILES, profileOf, type AgentPick } from '@openagt/hooks'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
@@ -6,19 +6,21 @@ import { addingAll, listing } from './accounts/reads.js'
 import { readUsage } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
+import { LIMIT_GO_ON, limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsOf, type AgentModels } from './models.js'
+import { isRunId } from './record.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 import { quotaHere, type QuotaView } from './usage/quota.js'
 
 // agent-driver's server part (`@openagt/hooks/rpc`), called in no project, since what it reads is
-// this computer's: the coding agents with their models, the picks made for every next run, the
+// this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the picks made for every next run, the
 // accounts each agent's runs take (what the command's reads answer: the accounts card changes them
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; and the images a message box keeps for its message.
 
-export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, QuotaView }
+export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -126,3 +128,20 @@ export const keepImage = act(async (_host: RpcComputerHost, input: { type: strin
 })
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+/** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
+export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
+  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
+  return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
+})
+
+/** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
+export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+  try {
+    await host.say(input.agentId, { kind: 'message', text: LIMIT_GO_ON })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+})
