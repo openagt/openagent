@@ -407,6 +407,19 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         }
         return []
       },
+      async push(dir, branch) {
+        for (const module of await onModules(undefined, undefined, 'account.access')) {
+          try {
+            const answer = await module.hooks['account.access']?.push?.(dir, branch)
+            if (answer) return answer
+          } catch (error) {
+            // A module that answers for the repository and failed: said, never left to a push to the wrong place.
+            report(module.name, 'account.access', error)
+            return { ok: false, error: error instanceof Error ? error.message : String(error) }
+          }
+        }
+        return undefined
+      },
     },
     async attention(args) {
       // Asked about this computer, with no project: a plugin kept per project is asked where every

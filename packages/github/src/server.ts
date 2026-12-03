@@ -1,9 +1,9 @@
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type GitRunner, type RunFound, type PullRequestState } from '@openagt/hooks'
-import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, pushBranchByName, pushRefusalLine, workAt, type PushOutcome } from '@openagt/git-branches'
+import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type RunFound, type PullRequestState } from '@openagt/hooks'
+import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, workAt } from '@openagt/git-branches'
 import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
-import { homeUrlFor, pushFork } from './home.js'
-import { needsWorkflowScope } from './fork.js'
+import { homeUrlFor } from './home.js'
+import { pushAsAccount } from './publish.js'
 import { cachedPrStates, holdRequest, requestsRead } from './pulls.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
@@ -159,16 +159,6 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo }: { agent
   return offered.merge && offered.pr && watched.has(offered.pr.url) ? { pr: offered.pr, armed: true } : offered
 })
 
-/** Push `branch` of the repository at `cwd` to the fork `fork` by its address: pushed, or git's own line on why not. */
-async function pushToFork(cwd: string, branch: string, fork: string, git: GitRunner): Promise<PushOutcome> {
-  try {
-    await git(['push', '--quiet', `https://github.com/${fork}.git`, `refs/heads/${branch}:refs/heads/${branch}`], cwd)
-    return { ok: true, branch, pushed: true }
-  } catch (err) {
-    return { ok: false, reason: 'push-failed', branch, detail: err instanceof Error ? err.message : String(err) }
-  }
-}
-
 /**
  * Open a pull request for the run's branch, or a copy's: the branch pushed as an account of
  * OpenAgent's, then the request opened, into the branch the run's options name (`github.prBase`)
@@ -185,21 +175,15 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, host.gitAccess)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
-  // An account that cannot write to the project pushes to its fork, made ready now: a session's checkout pushes there from
-  // here on; from the project's folder, whose pushes are the person's, the branch is pushed there by its address.
-  const target = await cliAnswer(['fork'], cwd)
-  if (!target.ok) return { ok: false, error: `Could not push the branch: ${target.error}` }
-  const { fork, behind } = target.output as { fork?: unknown; behind?: unknown }
-  // Pushed to the fork by its address where the checkout does not push there itself: the project's folder, or one a push address another account set sends elsewhere.
-  const tried = typeof fork === 'string' && (await pushFork(cwd, git))?.toLowerCase() !== fork.toLowerCase() ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
-  // A fork GitHub would not bring up for want of the workflow scope: the push's refusal for that scope says so.
-  const pushed = !tried.ok && tried.reason === 'push-failed' && typeof fork === 'string' && typeof behind === 'string' && needsWorkflowScope(behind) ? { ...tried, forkBehind: fork } : tried
-  if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed, undefined)}` }
+  // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
+  const pushed = await pushAsAccount(cwd, branch, git)
+  if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushed.error}` }
+  const fork = pushed.fork
   const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined
   // Signed as the agent signs a request it opens itself: its logo, model and effort, as the session's last turn ran.
   const writer = ended.run?.record?.options?.['agent-driver']
-  const opened = await cliAnswer(['open', `--branch=${branch}`, ...(typeof fork === 'string' ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd, writer ? { writer } : {})
+  const opened = await cliAnswer(['open', `--branch=${branch}`, ...(fork !== undefined ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd, writer ? { writer } : {})
   forgetRequests(cwd, branch)
   if (!opened.ok) return { ok: false, error: `Could not open the pull request: ${opened.error}` }
   const request = (opened.output as { request?: { number?: unknown; url?: unknown } }).request
@@ -213,7 +197,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   return { ok: true, said: `Opened ${draft ? 'draft ' : ''}PR #${request.number}.`, number: request.number }
 })
 
-/** Push the commits the run's open request does not have yet: the branch to origin, as an account of OpenAgent's. */
+/** Push the commits the run's open request does not have yet: the branch, as an account of OpenAgent's, where Open PR pushed it. */
 export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
@@ -221,9 +205,10 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(read.at.cwd, host.gitAccess)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
-  const pushed = await pushBranchByName(read.at.cwd, read.at.branch, git)
+  // Where Open PR pushed: the account's fork where it cannot write to the project.
+  const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)
-  return pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(read.at.branch, pushed)}` }
+  return pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushed.error}` }
 })
 
 /**

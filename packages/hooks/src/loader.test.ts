@@ -322,6 +322,32 @@ test('the people behind commit emails are the first module answering for the rep
   assert.deepEqual(await hooks.gitAccounts.people('/repos/elsewhere', ['ada@x.dev']), [])
 })
 
+test('a branch is pushed as the first module answering for the repository pushes it; none where none does; one that answers and fails is said, never left to a push elsewhere', async () => {
+  const hooks = hooksOf(
+    [
+      { module: defineModule({ name: 'gitlab', hooks: { 'account.access': { push: async dir => (dir.includes('gitlab') ? { ok: true } : undefined) } } }) },
+      {
+        module: defineModule({
+          name: 'github',
+          hooks: {
+            'account.access': {
+              push: async (dir, branch) => {
+                if (dir.includes('broken')) throw new Error('GitHub not reached')
+                return dir.includes('github') ? { ok: true, fork: `agent/${branch}` } : undefined
+              },
+            },
+          },
+        }),
+      },
+    ],
+    [],
+  )
+  assert.deepEqual(await hooks.gitAccounts.push('/repos/github', 'b'), { ok: true, fork: 'agent/b' })
+  assert.deepEqual(await hooks.gitAccounts.push('/repos/gitlab', 'b'), { ok: true })
+  assert.equal(await hooks.gitAccounts.push('/repos/elsewhere', 'b'), undefined)
+  assert.deepEqual(await hooks.gitAccounts.push('/repos/broken', 'b'), { ok: false, error: 'GitHub not reached' })
+})
+
 test("the app's life: modules start where they are on, and stop the last first; a project added reaches the modules on in it, a removed one every module", async () => {
   const seen: string[] = []
   const errors: HandlerError[] = []

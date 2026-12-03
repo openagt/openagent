@@ -210,6 +210,7 @@ const NO_ACCOUNTS: GitAccounts = {
   mergeCommit: async () => ({ pending: false }),
   runAs: async () => undefined,
   people: async () => [],
+  push: async () => undefined,
 }
 
 /**

@@ -5,9 +5,10 @@ import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM } from '@openagt/hooks'
-import { rpcHost } from '@openagt/hooks/testing'
+import { computerRpcHost, rpcHost } from '@openagt/hooks/testing'
+import type { PushedAs } from '@openagt/hooks'
 import { agentBranchName } from './branch-names.js'
-import { checkout, commit, committing, discard, handoff, merge, pickStart, removeCheckout, startBranches, startedFrom, startPlaces, worktree } from './server.js'
+import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 import { addWorktree } from './worktree.js'
 
 // What the launcher's start menu reads and saves, against real repositories.
@@ -264,5 +265,39 @@ test("what a run's branch holds, off its record: its commits and files from wher
     assert.equal(await read({}), null, 'a run with neither a branch nor a landed commit')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
+test("Publish branch goes where the module answering for origin's git host pushes it, as its Open PR does (an account's fork), with its refusal; with none answering, to origin", async () => {
+  const dir = await folder('git-branches-push-')
+  const origin = await folder('git-branches-push-origin-')
+  try {
+    git(origin, 'init', '-q', '--bare', '-b', 'main')
+    git(dir, 'init', '-q', '-b', 'main')
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'first')
+    git(dir, 'remote', 'add', 'origin', origin)
+    git(dir, 'branch', 'agent-x')
+    const asked: string[] = []
+    const pressed = (answer: PushedAs | undefined) =>
+      push(
+        rpcHost({
+          root: dir,
+          run: async () => ({ record: { status: 'done', branch: 'agent-x' }, changedNothing: false }),
+          accounts: { ...computerRpcHost().accounts, push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) },
+        }),
+        { agentId: 'r1' },
+      )
+    const onOrigin = () => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').trim()
+    assert.deepEqual(await pressed({ ok: true, fork: 'brillout-agent/vike' }), { ok: true, said: 'Pushed to brillout-agent/vike.' })
+    assert.deepEqual(asked, [`${dir} agent-x`])
+    assert.equal(onOrigin(), '', 'pushed by the module, not to origin')
+    const refused = 'your GitHub account cannot write to vikejs/vike, and its fork could not be made ready: HTTP 403'
+    assert.deepEqual(await pressed({ ok: false, error: refused }), { ok: false, error: `Could not push the branch: ${refused}` })
+    assert.equal(onOrigin(), '')
+    assert.deepEqual(await pressed(undefined), { ok: true, said: 'Pushed.' })
+    assert.equal(onOrigin(), 'agent-x')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+    await rm(origin, { recursive: true, force: true })
   }
 })

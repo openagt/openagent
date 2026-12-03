@@ -16,6 +16,7 @@ import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
+import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
 /**
@@ -23,7 +24,8 @@ import { accountNamed, tokenOf } from './working-account.js'
  * pull request its branch has, read back once the branch is, into the run's facts
  * (`RunFacts.github`), which the run's record keeps; and its accounts outside a run
  * (`account.access`): the one git work goes as on GitHub (a push or a fetch a person's press
- * makes), whether a run could work as one before it starts, and the people GitHub knows behind a
+ * makes), where a person's push goes (its fork, for an account that cannot write to the project),
+ * whether a run could work as one before it starts, and the people GitHub knows behind a
  * project's commit emails. Its skill, with the command it teaches, is in
  * every run of a project on GitHub: its text says the project's pull requests are there, which is
  * wrong anywhere else.
@@ -45,7 +47,7 @@ export interface GithubDeps {
   workAs?: (dir: string, user: string | undefined, commitsIn: CommitsIn) => Promise<WorkingAs>
   /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
   reach?: () => Promise<GitAccess | undefined>
-  /** Where the session checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`). */
+  /** Where the checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`): a run's, and a person's Publish branch. */
   pushTarget?: (cwd: string, env: Record<string, string>) => Promise<PushTarget>
   /** OpenAgent's GitHub accounts and gh's own state, as the Permissions page lists them. */
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
@@ -88,6 +90,13 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
         runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
         people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
+        // A person's Publish branch: where Open PR pushes, the account's fork where it cannot write to the project (publish.ts).
+        push: async (dir, branch) => {
+          if (!(await onGithub(dir))) return undefined
+          const access = await reach()
+          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+          return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
+        },
       },
       'app.attention': async (args, app) => {
         // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.

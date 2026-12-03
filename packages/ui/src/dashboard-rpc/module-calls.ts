@@ -50,6 +50,7 @@ const COMPUTER: ComputerHostDeps = {
     mergeCommit: async (dir, branch, number) => (await distributionHooks()).gitAccounts.mergeCommit(dir, branch, number),
     runAs: async (dir, login) => (await distributionHooks()).gitAccounts.runAs(dir, login),
     people: async (dir, emails) => (await distributionHooks()).gitAccounts.people(dir, emails),
+    push: async (dir, branch) => (await distributionHooks()).gitAccounts.push(dir, branch),
   },
 }
 
