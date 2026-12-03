@@ -3,6 +3,7 @@ import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf,
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, pushBranchByName, pushRefusalLine, workAt, type PushOutcome } from '@openagt/git-branches'
 import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
 import { homeUrlFor, pushFork } from './home.js'
+import { needsWorkflowScope } from './fork.js'
 import { cachedPrStates, holdRequest, requestsRead } from './pulls.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
@@ -188,8 +189,10 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   // here on; from the project's folder, whose pushes are the person's, the branch is pushed there by its address.
   const target = await cliAnswer(['fork'], cwd)
   if (!target.ok) return { ok: false, error: `Could not push the branch: ${target.error}` }
-  const fork = (target.output as { fork?: unknown }).fork
-  const pushed = typeof fork === 'string' && (await pushFork(cwd, git)) === undefined ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
+  const { fork, behind } = target.output as { fork?: unknown; behind?: unknown }
+  const tried = typeof fork === 'string' && (await pushFork(cwd, git)) === undefined ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
+  // A fork GitHub would not bring up for want of the workflow scope: the push's refusal for that scope says so.
+  const pushed = !tried.ok && tried.reason === 'push-failed' && typeof fork === 'string' && typeof behind === 'string' && needsWorkflowScope(behind) ? { ...tried, forkBehind: fork } : tried
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed, undefined)}` }
   const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined

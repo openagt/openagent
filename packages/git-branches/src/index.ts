@@ -37,7 +37,7 @@ export { projectRoot } from './worktree.js'
 export { nameBranch, isSessionName, type NameBranchOutcome, type NameBranchRefusal } from './name.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
 export { liftSkillRules } from './cleanup.js'
-export { pushCheckout, pushBranchByName, type PushOutcome, type PushRefusal } from './push.js'
+export { pushCheckout, pushBranchByName, FORK_NEEDS_WORKFLOW_SCOPE, type PushOutcome, type PushRefusal } from './push.js'
 export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 export { folderName, isCopyName, nameRepos, type SessionRepo } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'
@@ -51,7 +51,7 @@ export { linkSkill, linkSkillsInFolder, skillLink, skillLinkPaths, HARNESS_SKILL
 export { readHandoff, workAt, sessionCopies, type Handoff, type HandoffCommit, type HandoffFile, type WorkAt } from './handoff.js'
 export { originGit, type ReachRemote } from './origin-git.js'
 export { followMerge, freshOriginMain } from './folder-behind.js'
-export { pushRefusalLine } from './cli.js'
+export { forkBehindLine, pushRefusalLine } from './cli.js'
 // The git every module runs: one runner with a timeout per subcommand, and the few facts about a
 // repository more than one module asks; what a project's repository hides from git; a
 // lock every process on this computer takes; git talking with origin as an account; where the sessions with no

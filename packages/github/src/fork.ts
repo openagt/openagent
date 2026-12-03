@@ -1,4 +1,4 @@
-import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { FORK_NEEDS_WORKFLOW_SCOPE, errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { homeUrlFromRemote, pushFork } from './home.js'
@@ -9,8 +9,17 @@ import { homeUrlFromRemote, pushFork } from './home.js'
 // session's checkout pushes there by itself (its own push address, `git config --worktree`), so
 // `branches push`, Open PR and `github open` need nothing more.
 
-/** Where a branch of the checkout is pushed: to origin itself, or to the account's fork, as `owner/repo`. */
-export type PushTarget = { ok: true; fork?: string } | { ok: false; error: string }
+/**
+ * Where a branch of the checkout is pushed: to origin itself, or to the account's fork, as
+ * `owner/repo`; with why the fork could not be brought up to the project, GitHub's line (`behind`),
+ * when it could not.
+ */
+export type PushTarget = { ok: true; fork?: string; behind?: string } | { ok: false; error: string }
+
+/** GitHub refused to bring a fork up to its project for want of the `workflow` scope: the project changed workflow files since. */
+export function needsWorkflowScope(behind: string | undefined): boolean {
+  return behind !== undefined && /`?workflow`? scope/i.test(behind)
+}
 
 /**
  * Where the checkout at `cwd` pushes as the account `gh` works as: nowhere new when it may write
@@ -32,13 +41,17 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
     if (push === 'true') return { ok: true }
     const fork = (await gh(['api', '-X', 'POST', `repos/${slug}/forks`, '--jq', '.full_name'], cwd, opts.env)).trim()
     if (!/^[^/\s]+\/[^/\s]+$/.test(fork)) return { ok: false, error: `GitHub named no fork of ${slug}` }
-    // Brought up to the project: a fork made long ago lacks what the branch is based on. One that cannot be is pushed to as it is.
-    if (main) await gh(['api', '-X', 'POST', `repos/${fork}/merge-upstream`, '-f', `branch=${main}`], cwd, opts.env).catch(() => undefined)
+    // Brought up to the project: a fork made long ago lacks what the branch is based on. One that cannot be is pushed to as
+    // it is, why kept: GitHub refuses it for want of the workflow scope where the project changed workflows since, and then
+    // refuses the push for the same scope, which the push's refusal must not blame on the branch.
+    const behind = main ? await gh(['api', '-X', 'POST', `repos/${fork}/merge-upstream`, '-f', `branch=${main}`], cwd, opts.env).then(() => undefined, (err: unknown) => errorMessage(err)) : undefined
     if (opts.point && (await isSessionCheckout(cwd, git))) {
       await git(['config', 'extensions.worktreeConfig', 'true'], cwd)
       await git(['config', '--worktree', 'remote.origin.pushurl', `https://github.com/${fork}.git`], cwd)
+      if (needsWorkflowScope(behind)) await git(['config', '--worktree', FORK_NEEDS_WORKFLOW_SCOPE, fork], cwd)
+      else await git(['config', '--worktree', '--unset-all', FORK_NEEDS_WORKFLOW_SCOPE], cwd).catch(() => undefined)
     }
-    return { ok: true, fork }
+    return { ok: true, fork, ...(behind !== undefined ? { behind } : {}) }
   } catch (err) {
     return { ok: false, error: `the fork of ${slug} could not be made ready: ${errorMessage(err)}` }
   }

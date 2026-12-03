@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { createCheckout } from './checkout.js'
-import { pushBranchByName, pushCheckout } from './push.js'
+import { FORK_NEEDS_WORKFLOW_SCOPE, pushBranchByName, pushCheckout } from './push.js'
 import { runCli } from './cli.js'
 
 // Pushing is the agent's last git step (#1820): the branch reaches origin, on a clean tree only.
@@ -122,6 +122,28 @@ test('the command line: a bare `push` acts on the checkout it runs in, `push --b
     const usage = io()
     assert.equal(await runCli(['push', '--branch', ''], { cwd: repo, ...usage.io }), 2)
     assert.equal(usage.out.length, 0)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("a refused push names the fork its checkout's own config says is behind the project for want of the workflow scope; another checkout's push names none", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'f1' })
+    const other = (await createCheckout(repo, { agentId: 'f2' })).path
+    await commitWork(path)
+    await commitWork(other)
+    await git(['config', 'extensions.worktreeConfig', 'true'], path)
+    await git(['config', '--worktree', FORK_NEEDS_WORKFLOW_SCOPE, 'brillout-agent/vike'], path)
+    // GitHub refuses it: here, an origin that declines every push.
+    const hook = join(repo, '..', 'origin.git', 'hooks', 'pre-receive')
+    await writeFile(hook, '#!/bin/sh\necho declined >&2\nexit 1\n', { mode: 0o755 })
+    const refused = await pushCheckout(path)
+    assert.equal(refused.ok, false)
+    assert.equal(!refused.ok && refused.reason === 'push-failed' ? refused.forkBehind : undefined, 'brillout-agent/vike')
+    const plain = await pushCheckout(other)
+    assert.equal(!plain.ok && plain.reason === 'push-failed' && 'forkBehind' in plain, false)
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }

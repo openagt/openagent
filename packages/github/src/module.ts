@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
-import { errorMessage, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
+import { errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, type OpenPr } from './pulls.js'
 
@@ -10,7 +10,7 @@ import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts
 import { loginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
-import { pushTarget, type PushTarget } from './fork.js'
+import { needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { githubSignIn } from './sign-in.js'
@@ -192,7 +192,11 @@ async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<bo
   const target = await forkFor(ctx.workspace, { ...ctx.env })
   // The agent is told, with its prompt: where its branch goes, or why it cannot go to a fork.
   if (!target.ok) ctx.context.push(`Your GitHub account cannot write to this project, and ${target.error}.`)
-  else if (target.fork !== undefined) ctx.context.push(`Your GitHub account cannot write to this project: your pushes go to its fork ${target.fork}, and your pull request goes from there into the project.`)
+  else if (target.fork !== undefined) {
+    ctx.context.push(`Your GitHub account cannot write to this project: your pushes go to its fork ${target.fork}, and your pull request goes from there into the project.`)
+    // A fork left behind: said with why, its push refused until it is brought up.
+    if (target.behind !== undefined) ctx.context.push(needsWorkflowScope(target.behind) ? `Your push to it will be refused: ${forkBehindLine(target.fork, ctx.env['GH_CONFIG_DIR'])}.` : `The fork could not be brought up to the project: ${target.behind}.`)
+  }
 }
 
 /**
