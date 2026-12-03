@@ -1,4 +1,4 @@
-import { nodeGitRunner, originDefaultBranch } from './git.js'
+import { gitReason, nodeGitRunner, originDefaultBranch } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 import { currentBranch } from './worktree.js'
 
@@ -90,14 +90,17 @@ async function syncFolder(cwd: string, deps: FolderBehindDeps): Promise<Blocked 
   const ref = `refs/remotes/origin/${behind.branch}`
   try {
     const own = (await git(['rev-list', '--count', `${ref}..HEAD`], cwd)).trim() !== '0'
-    const dirty = (await git(['status', '--porcelain', '--untracked-files=normal'], cwd)).trim() !== ''
+    const dirty = (await git(['status', '--porcelain', '--untracked-files=no'], cwd)).trim() !== ''
     const reasons = [dirty ? 'uncommitted changes' : undefined, own ? 'commits of its own' : undefined].filter(Boolean)
     if (reasons.length > 0) return { ...behind, reason: `The folder has ${reasons.join(' and ')}.` }
     if (await currentBranch(cwd, git) !== behind.branch) return undefined
     await git(['merge', '--ff-only', '--no-overwrite-ignore', '--quiet', ref], cwd)
     return undefined
-  } catch {
-    return { ...behind, reason: 'Git could not update the folder automatically.' }
+  } catch (error) {
+    const reason = /untracked working tree files? would be overwritten/i.test(gitReason(error))
+      ? 'The update would overwrite an untracked file.'
+      : 'Git could not update the folder automatically.'
+    return { ...behind, reason }
   }
 }
 
@@ -121,7 +124,7 @@ export async function updateFolder(cwd: string, deps: FolderBehindDeps = {}): Pr
 /**
  * A request merged into the remote's main branch, by the dashboard's Merge PR or a session's agent:
  * the folder is brought up to it as part of the merge, so it is never left a commit behind the work
- * it just took in. Only a folder on its main branch with nothing uncommitted, by a fast-forward:
+ * it just took in. Only a folder on its main branch with no uncommitted tracked changes, by a fast-forward:
  * a folder elsewhere, with changes, or whose main went its own way, stays, and its notice says so.
  * Answers whether the folder is up to date with the remote's main now.
  */
