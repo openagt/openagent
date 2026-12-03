@@ -2,21 +2,29 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { TeamContext, type TeamState } from '../lib/team.js'
 
-// Settings › Updates (#2452): the commit that runs, the owner's Update now, and the update's steps to its end.
+// Settings › Updates (#2452): the commit that runs, a look at origin's main as the page opens, the
+// owner's Update now once a newer main is out, and the update's steps to its end.
 
-const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn(), onKeepLatest: vi.fn(), setKeepLatest: vi.fn() }))
+const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), checkCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn(), onKeepLatest: vi.fn(), setKeepLatest: vi.fn() }))
 vi.mock('../rpc/update.js', () => update)
 const { UpdateSettings } = await import('./UpdateSettings.js')
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
+const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
+const available = { step: 'available', commit: NEXT, behind: 3, at: '2026-12-04T09:00:00Z' } as const
 
 // A machine that does not keep itself on main says so; a test that cares says otherwise.
-beforeEach(() => void update.onKeepLatest.mockResolvedValue(false))
+// The look as the page opens answers with what the read says, unless a test says otherwise.
+beforeEach(() => {
+  update.onKeepLatest.mockResolvedValue(false)
+  update.checkCheckoutUpdate.mockImplementation(() => update.onCheckoutUpdate())
+})
 
 afterEach(() => {
   cleanup()
   update.onCheckoutUpdate.mockReset()
+  update.checkCheckoutUpdate.mockReset()
   update.startCheckoutUpdate.mockReset()
   update.onKeepLatest.mockReset()
   update.setKeepLatest.mockReset()
@@ -30,11 +38,41 @@ function inTeam(team: TeamState) {
   )
 }
 
-test('a checkout says the commit it runs; Update now starts the update, and the page says its build', async () => {
-  update.onCheckoutUpdate.mockResolvedValueOnce({ commit: COMMIT, state: { step: 'idle' } }).mockResolvedValue({ commit: COMMIT, state: { step: 'building', commit: 'fedcba9876543210fedcba9876543210fedcba98', since: '2026-12-03T21:00:00Z' } })
-  update.startCheckoutUpdate.mockResolvedValue({ step: 'checking' })
+test('opened on the latest main, the page looks by itself and says it is up to date: no Update now, only Check again', async () => {
+  let looked = false
+  update.onCheckoutUpdate.mockImplementation(async () => ({ commit: COMMIT, state: looked ? { step: 'current', at: '2026-12-04T09:00:00Z' } : { step: 'idle' } }))
+  update.checkCheckoutUpdate.mockImplementation(async () => {
+    looked = true
+    return update.onCheckoutUpdate()
+  })
+  inTeam({ on: false })
+  expect(await screen.findByText(/^Up to date with origin’s main, as of /)).toBeTruthy()
+  expect(update.checkCheckoutUpdate).toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
+  const calls = update.checkCheckoutUpdate.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  await vi.waitFor(() => expect(update.checkCheckoutUpdate).toHaveBeenCalledTimes(calls + 1))
+})
+
+test('while the page looks, it says so and offers nothing', async () => {
+  update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'idle' } })
+  update.checkCheckoutUpdate.mockReturnValue(new Promise(() => {}))
+  inTeam({ on: false })
+  expect(await screen.findByText('Looking for a newer main on origin…')).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
+test('a checkout says the commit it runs; a newer main out is said, Update now starts the update, and the page says its build', async () => {
+  let pressed = false
+  update.onCheckoutUpdate.mockImplementation(async () => ({ commit: COMMIT, state: pressed ? { step: 'building', commit: NEXT, since: '2026-12-03T21:00:00Z' } : available }))
+  update.startCheckoutUpdate.mockImplementation(async () => {
+    pressed = true
+    return { step: 'checking' }
+  })
   inTeam({ on: false })
   expect(await screen.findByText('012345678')).toBeTruthy()
+  expect(await screen.findByText('A newer main is out: fedcba987, 3 commits past what runs.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Update now' }))
   expect(await screen.findByText(/Installing and building fedcba987… The running OpenAgent is not touched meanwhile\./)).toBeTruthy()
   expect(update.startCheckoutUpdate).toHaveBeenCalledTimes(1)
@@ -51,9 +89,10 @@ test('a failed build says why, with the end of its log, and that OpenAgent goes 
 })
 
 test('a teammate sees where it stands, and no press: only the owner updates', async () => {
-  update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'idle' } })
+  update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: available })
   inTeam({ on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } })
   expect(await screen.findByText('Only @dan updates OpenAgent.')).toBeTruthy()
+  expect(await screen.findByText('A newer main is out: fedcba987, 3 commits past what runs.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
 })
 

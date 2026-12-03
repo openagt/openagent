@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { CheckCircle2, LoaderCircle } from 'lucide-react'
-import { onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, type CheckoutUpdate, type UpdateStep } from '../rpc/update.js'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, CircleArrowUp, LoaderCircle } from 'lucide-react'
+import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, type CheckoutUpdate, type UpdateStep } from '../rpc/update.js'
 import { usePolled } from '../lib/use-async.js'
 import { useAction } from '../lib/use-action.js'
 import { useTeam } from '../lib/team.js'
@@ -11,11 +11,17 @@ import { SettingsSection, ToggleRow } from './SettingsRows.js'
 // Settings › Updates (#2452): an OpenAgent run from a git checkout says the commit it runs, and its
 // owner's press updates it to origin's main, built beside the running one; the page then follows
 // the build to its end, and its switch keeps the machine on origin's main by itself. An install from
-// npm says its installer updates it.
+// npm says its installer updates it. The page looks at origin's main as it opens, and offers the
+// update only once a newer main is out: up to date, it says so and offers to look again.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
 const EVERY_MS = 60_000
+
+/** Whether pressing builds something: a newer main is out, or the build of one failed and may be tried again. */
+function offered(state: UpdateStep): boolean {
+  return state.step === 'available' || (state.step === 'failed' && state.commit !== undefined)
+}
 
 /** Whether an update is under way. */
 function going(state: UpdateStep | undefined): boolean {
@@ -30,10 +36,19 @@ export function UpdateSettings() {
   if (going(update?.state) !== often) setOften(!often)
   const { value: keep, reload: reloadKeep } = usePolled<boolean | null | undefined>(onKeepLatest, undefined, null, [])
   const { busy, error, run } = useAction()
+  const looking = useAction()
+  const look = async (): Promise<void> => {
+    await looking.run(() => checkCheckoutUpdate(), 'Looking at origin’s main ended without a word.')
+    await reload()
+  }
+  // Look as the page opens, so it says at once whether a newer main is out.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void look(), [])
   if (update === undefined) return null
   if (update === null) return <SettingsSection description="OpenAgent is installed from npm on this machine: its installer updates it.">{null}</SettingsSection>
   const owner = !team.on || (team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase())
   const pressed = busy || going(update.state)
+  const searching = looking.busy && !pressed
   const press = async (): Promise<void> => {
     await run(() => startCheckoutUpdate(), 'It ended without a word.')
     await reload()
@@ -51,15 +66,19 @@ export function UpdateSettings() {
         </>
       }
       action={
-        owner ? (
+        searching ? undefined : owner && (pressed || offered(update.state)) ? (
           <Button size="sm" variant="outline" aria-disabled={pressed || undefined} className={cn(pressed && 'opacity-50')} onClick={() => void (pressed || press())}>
             {pressed ? 'Updating…' : 'Update now'}
+          </Button>
+        ) : !offered(update.state) && !pressed ? (
+          <Button size="sm" variant="outline" onClick={() => void look()}>
+            Check again
           </Button>
         ) : undefined
       }
     >
       {!owner && <p className="text-xs text-faint-foreground">{`Only @${team.on ? team.owner.login : ''} updates OpenAgent.`}</p>}
-      <UpdateLine state={update.state} />
+      {searching ? <Going words="Looking for a newer main on origin…" /> : <UpdateLine state={update.state} />}
       {typeof keep === 'boolean' && (
         <ToggleRow
           label="Keep this machine on the latest main"
@@ -69,9 +88,9 @@ export function UpdateSettings() {
           onChange={on => void keepOn(on)}
         />
       )}
-      {error && (
+      {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {error ?? looking.error}
         </p>
       )}
     </SettingsSection>
@@ -93,6 +112,13 @@ function UpdateLine({ state }: { state: UpdateStep }) {
       return <Done words={`Built ${state.commit.slice(0, 9)}. This OpenAgent was not started by its launcher: start it again to run the build.`} />
     case 'current':
       return <Done words={`Up to date with origin’s main, as of ${new Date(state.at).toLocaleTimeString()}.`} />
+    case 'available':
+      return (
+        <p role="status" className="flex items-center gap-2 text-sm">
+          <CircleArrowUp className="size-4 shrink-0 text-info" aria-hidden />
+          {`A newer main is out: ${state.commit.slice(0, 9)}, ${state.behind === 1 ? '1 commit' : `${state.behind} commits`} past what runs.`}
+        </p>
+      )
     case 'failed':
       return (
         <div role="alert" className="space-y-1 text-sm">

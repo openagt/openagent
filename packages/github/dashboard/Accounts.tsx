@@ -3,6 +3,7 @@ import { Loader2, MoreHorizontal, Plus } from 'lucide-react'
 import {
   HEADING_PRESS_CLASS,
   Button,
+  CopyButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -171,13 +172,25 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
 /**
  * An account signed in before OpenAgent asked for the `workflow` scope: its pushes that change
  * files under .github/workflows are refused, a fork brought up to a project that changed them among
- * them. Signing in again asks for it; so does the command, in a terminal.
+ * them. Nothing else is, so it is a quiet line, not a warning; how to add the scope (signing in
+ * again, or a command) is shown on a press, and the command is copied with another.
  */
 function WorkflowScopeMissing({ login, command }: { login: string; command: string }) {
+  const [shown, setShown] = useState(false)
   return (
-    <span role="note" aria-label={`@${login} lacks the workflow scope`} className="mt-1 block text-warning">
-      Cannot push changes to .github/workflows: its token lacks the <code>workflow</code> scope. Add it by signing in to @{login} again (Add), or run in a terminal:{' '}
-      <code className="break-all text-muted-foreground select-all">{command}</code>
+    <span role="note" aria-label={`@${login} lacks the workflow scope`} className="mt-1 block text-muted-foreground">
+      <span className="inline-flex flex-wrap items-center gap-x-1.5">
+        <span>No workflow scope: only pushes to .github/workflows need it.</span>
+        <button type="button" aria-expanded={shown} className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => setShown(!shown)}>
+          {shown ? 'Hide command' : 'Show command'}
+        </button>
+        <CopyButton text={command} label="Copy the command" />
+      </span>
+      {shown && (
+        <span className="mt-1 block">
+          Sign in to @{login} again to add it, or run: <code className="font-mono break-all select-all">{command}</code>
+        </span>
+      )}
     </span>
   )
 }

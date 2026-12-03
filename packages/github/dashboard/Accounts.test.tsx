@@ -72,7 +72,7 @@ describe('Git host accounts', () => {
     await waitFor(() => expect(pressed.useForRuns).toHaveBeenCalledWith({ login: 'octo-agent' }))
   })
 
-  test('an account whose token lacks the workflow scope says so, with the two ways to add it; the others say nothing of it', async () => {
+  test('an account whose token lacks the workflow scope says so in a quiet line, its command behind Show command and a copy press; the others say nothing of it', async () => {
     accounts = read({
       accounts: [
         { login: 'octo', runs: true, ok: true, avatar: '', addWorkflowScope: 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage' },
@@ -82,9 +82,18 @@ describe('Git host accounts', () => {
     draw()
     const card = await screen.findByRole('region', { name: 'GitHub' })
     const note = within(within(card).getByRole('listitem', { name: '@octo' })).getByRole('note', { name: '@octo lacks the workflow scope' })
-    expect(note.textContent).toContain('Cannot push changes to .github/workflows')
-    expect(note.textContent).toContain('signing in to @octo again')
-    expect(note.textContent).toContain('GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage')
+    const command = 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage'
+    expect(note.textContent).toBe('No workflow scope: only pushes to .github/workflows need it.Show command')
+    expect(note.className).not.toContain('text-warning')
+    expect(note.textContent).not.toContain(command)
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    fireEvent.click(within(note).getByRole('button', { name: 'Copy the command' }))
+    expect(writeText).toHaveBeenCalledWith(command)
+    fireEvent.click(within(note).getByRole('button', { name: 'Show command' }))
+    expect(note.textContent).toContain(`Sign in to @octo again to add it, or run: ${command}`)
+    fireEvent.click(within(note).getByRole('button', { name: 'Hide command' }))
+    expect(note.textContent).not.toContain(command)
     expect(within(within(card).getByRole('listitem', { name: '@octo-agent' })).queryByRole('note')).toBeNull()
   })
 

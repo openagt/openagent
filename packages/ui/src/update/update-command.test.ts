@@ -47,7 +47,7 @@ test('with no dashboard on the port, the checkout is built here, and the next st
     const homes: string[] = []
     const updater = async (home: string) => {
       homes.push(home)
-      return { read: async () => ({ commit: 'a', state: { step: 'idle' } as const }), update: async (): Promise<UpdateStep> => ({ step: 'built', commit: 'b'.repeat(40) }) }
+      return { read: async () => ({ commit: 'a', state: { step: 'idle' } as const }), check: async (): Promise<UpdateStep> => ({ step: 'idle' }), update: async (): Promise<UpdateStep> => ({ step: 'built', commit: 'b'.repeat(40) }) }
     }
     const { out, io } = said()
     // A port nothing listens on: one just freed.
