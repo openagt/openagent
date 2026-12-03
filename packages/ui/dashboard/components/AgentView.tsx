@@ -3,6 +3,7 @@ import type { AgentMeta } from '../../src/index.js'
 import type { RunEvent } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/live-state.js'
+import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
 import { SessionRow } from './SessionRow.js'
@@ -238,7 +239,7 @@ export function AgentView({
   // events say a question waits or how the last turn ended.
   const merged = pr?.state === 'merged' || card?.prState === 'merged'
   const status = ready
-    ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && pendingChoices(shown).length > 0, outcome, merged)
+    ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), card.prState === 'merged')
       : undefined

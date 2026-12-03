@@ -1,0 +1,46 @@
+import type { RunEvent } from '@openagt/hooks'
+
+// A run whose agent waits on the person while it looks at work (#2394): the agent ended its turn on
+// a message that asks the person for something (an approval, a code to enter, a login) and waits,
+// idle, on a command it left in the background, which watches for it. The run is running, and the
+// page said Working for 33 minutes while the person was the one awaited. Read off the run's events,
+// it waits on them as a question does.
+
+/** What a message asks of the person: an approval, a code, a login, their doing something first. */
+const ASKS = /\bfrom you\b|\bfor you to\b|\byou(?:'ll| will)? need to\b|\bneeds? (?:you|your)\b|\bplease (?:approve|enter|run|confirm|log ?in|sign ?in|authori[sz]e|grant|accept|add)\b|\benter (?:the |this )?code\b|github\.com\/login\/device|\bapprov(?:e|al)\b|\bwaiting (?:for|on) (?:you|your)\b|\bonce you\b/i
+
+/** The line a list says of what is needed: the message's first sentence, its markdown taken off, cut short. */
+function neededOf(text: string): string {
+  const first = text.trim().split(/\n\s*\n|\n/)[0] ?? ''
+  const plain = first.replace(/\*\*|__|`/g, '').replace(/^#+\s*/, '').trim()
+  const sentence = /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain
+  return sentence.length > 160 ? `${sentence.slice(0, 159).trimEnd()}…` : sentence
+}
+
+/**
+ * What the run's agent waits on the person for, when its turn ended on a message that asks them
+ * for something and it is idle on work in the background (its driver said what it waits on, and
+ * has said nothing since): the message's first sentence, and when it said it. Nothing for an agent
+ * at work, or one whose waiting asks nothing of the person.
+ */
+export function personAsked(events: readonly RunEvent[]): { needed: string; at?: string } | undefined {
+  let idle = false
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!
+    if (e.kind !== 'driver') continue
+    const driven = e.event
+    if (driven.type === 'start') return undefined
+    if (driven.type === 'background') {
+      if (driven.tasks.length === 0) return undefined
+      idle = true
+      continue
+    }
+    if (driven.type === 'text' && driven.subagent === undefined) {
+      if (!idle || !ASKS.test(driven.text)) return undefined
+      return { needed: neededOf(driven.text), ...(e.at !== undefined ? { at: e.at } : {}) }
+    }
+    // The agent did something since it went idle: it is at work, whatever it waits on.
+    if (!idle && (driven.type === 'action' || driven.type === 'thinking' || driven.type === 'output')) return undefined
+  }
+  return undefined
+}
