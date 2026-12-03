@@ -23,9 +23,22 @@ import type { Driver, ReadyPrompt } from '@openagt/hooks'
 // that never came is ended too. Neither is replaced: the next is started when the next Start is
 // near. A process kept waiting for whatever run came next was a `claude -p` the dashboard always
 // had, started anew each time the one before was ended — for a person who started nothing more.
+//
+// The launcher checks its picks again right after its own Start (it clears them), which read as
+// a Start near: a fresh session was started beside the run that had just been named, and waited
+// its five minutes for nobody. A check in the moments after a Start in the same project starts
+// none ({@link READY_NAMING_QUIET_MS}); and a Start that comes while its session is still being
+// started takes that one, rather than starting a second and leaving the first to wait.
 
 /** How long a naming session waits for its run before its process is ended: a person who opened the launcher starts within a few minutes. */
 export const READY_NAMING_MAX_WAIT_MS = 5 * 60_000
+
+/**
+ * How long after a Start in a project a check there starts no naming session: it is the
+ * launcher's own check after its Start, not a person about to start another. One who does is
+ * named all the same, by a session started then, a second slower.
+ */
+export const READY_NAMING_QUIET_MS = 30_000
 
 /** How often the waiting sessions are looked over: ended when old, or forgotten when their process ended. */
 const LOOK_OVER_EVERY_MS = 60_000
@@ -62,6 +75,7 @@ export interface ReadyNamingDeps {
   now?: () => number
   maxWaitMs?: number
   maxWaiting?: number
+  quietMs?: number
 }
 
 /** The naming sessions a long-lived process keeps waiting, one per setup ({@link namingSetup}). */
@@ -69,6 +83,8 @@ export class ReadyNaming {
   private readonly waiting = new Map<string, Waiting>()
   /** Sessions being started, by setup: one start per setup at a time. */
   private readonly starting = new Map<string, Promise<void>>()
+  /** When a run was last started in each project: a check soon after starts no session ({@link READY_NAMING_QUIET_MS}). */
+  private readonly startedAt = new Map<string, number>()
   private readonly timer: ReturnType<typeof setInterval>
   private closed = false
 
@@ -84,6 +100,8 @@ export class ReadyNaming {
 
   /** Have a naming session waiting for runs of `driver` in `repo`, unless one waits already. Never throws. */
   async prepare(repo: string, driver: string): Promise<void> {
+    const started = this.startedAt.get(repo)
+    if (started !== undefined && this.now() - started < (this.deps.quietMs ?? READY_NAMING_QUIET_MS)) return
     const setup = await this.setupOf(repo, driver)
     if (setup) await this.keep(setup)
   }
@@ -97,8 +115,11 @@ export class ReadyNaming {
    */
   async name(repo: string, prompt: string, driver: string, signal?: AbortSignal): Promise<string | undefined> {
     if (!this.names(prompt)) return undefined
+    this.startedAt.set(repo, this.now())
     const setup = await this.setupOf(repo, driver)
     if (!setup) return undefined
+    // A session still being started for this setup is the one waiting for this run: taken once it is.
+    await this.starting.get(setup.key)?.catch(() => {})
     const taken = this.take(setup.key) ?? (await this.start(setup))
     if (!taken) return undefined
     const stop = () => taken.ready.cancel()

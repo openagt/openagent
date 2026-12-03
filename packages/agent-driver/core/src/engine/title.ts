@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
+import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunRequest, Driver, DriverSession, ReadyPrompt } from '@openagt/hooks'
@@ -115,6 +116,55 @@ export interface NamingSession {
   close(): Promise<void>
 }
 
+/** The prefix of a naming session's folder, in the temp folder. */
+export const NAMING_DIR_PREFIX = 'openagent-naming-'
+
+/**
+ * How old a naming folder left in the temp folder may be before it is taken for one nobody
+ * removed: a naming session lives five minutes at most, waiting for its run, and one more answering.
+ */
+export const NAMING_DIR_STALE_MS = 60 * 60_000
+
+/** The naming folders of this process's sessions still open: removed on its way out, where no session's close ran. */
+const openDirs = new Set<string>()
+let swept = false
+
+/**
+ * A naming folder made: kept track of so the process's exit removes it too. The first one made in a
+ * process also removes those an earlier process left (a dashboard killed while a session waited),
+ * once they are older than any session could be.
+ */
+function madeNamingDir(dir: string): void {
+  if (!swept) {
+    swept = true
+    process.on('exit', () => {
+      for (const open of openDirs) {
+        try {
+          rmSync(open, { recursive: true, force: true })
+        } catch {
+          // Its exit goes on whatever is left.
+        }
+      }
+    })
+    void sweepNamingDirs()
+  }
+  openDirs.add(dir)
+}
+
+/** Remove the naming folders in `parent` older than `staleMs`: left by a process that ended before it could. Never throws. */
+export async function sweepNamingDirs(parent: string = tmpdir(), staleMs: number = NAMING_DIR_STALE_MS, now: number = Date.now()): Promise<void> {
+  const names = await readdir(parent).catch(() => [] as string[])
+  await Promise.all(
+    names
+      .filter(name => name.startsWith(NAMING_DIR_PREFIX))
+      .map(async name => {
+        const dir = join(parent, name)
+        const made = await stat(dir).catch(() => undefined)
+        if (made?.isDirectory() && now - made.mtimeMs > staleMs) await rm(dir, { recursive: true, force: true }).catch(() => {})
+      }),
+  )
+}
+
 /**
  * Start a naming session: the coding agent on its small model, with no tools, in an empty folder of
  * its own (the top of this file says why). Never inside the run's checkout either: an untracked
@@ -124,8 +174,12 @@ export interface NamingSession {
 export async function startNaming(driver: Driver, signal?: AbortSignal): Promise<NamingSession | undefined> {
   const model = driver.namingModel
   if (model === undefined) return undefined
-  const dir = await mkdtemp(join(tmpdir(), 'openagent-naming-'))
-  const removeDir = () => rm(dir, { recursive: true, force: true }).catch(() => {})
+  const dir = await mkdtemp(join(tmpdir(), NAMING_DIR_PREFIX))
+  madeNamingDir(dir)
+  const removeDir = () => {
+    openDirs.delete(dir)
+    return rm(dir, { recursive: true, force: true }).catch(() => {})
+  }
   try {
     const session = await driver.start({ cwd: dir, model, system: TITLE_SYSTEM, noTools: true, ...(signal ? { signal } : {}) })
     return {
