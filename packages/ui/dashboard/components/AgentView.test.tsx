@@ -728,6 +728,24 @@ describe('a message sent while the agent works', () => {
     }
   })
 
+  test('a message the agent took and answered never goes back to the box as not sent, though its turn began on words the page does not match it by', async () => {
+    vi.useFakeTimers()
+    try {
+      givenBack.length = 0
+      const { rerender } = render(view({ live: true, events: [start('go'), text] }))
+      fireEvent.click(screen.getByText('queue-one'))
+      // The run took it as its next turn, the words as the run read them, and answered it; then it ended, done.
+      const answered = [start('go'), text, { kind: 'end', ok: true }, start('and then this, with what was picked'), { kind: 'driver', event: { type: 'text', text: 'Done that too.' } }, { kind: 'end', ok: true }] as RunEvent[]
+      rerender(view({ live: false, events: answered }))
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(queuedBoxes()).toHaveLength(0)
+      expect(givenBack).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('an agent that stopped working without reading it shows it for five seconds more, then its words go back to the box', async () => {
     vi.useFakeTimers()
     try {
@@ -1017,6 +1035,24 @@ describe('AgentView: a message sent to continue an ended run', () => {
     rerender(view({ events: [...ended, start('add a logout button'), { kind: 'end', ok: true }] as RunEvent[], card: over }))
     await waitFor(() => expect(screen.getAllByText('add a logout button')).toHaveLength(1))
     expect(givenBack).toEqual([])
+  })
+
+  test('stays out of the box when a turn began after it, the feed showing its words otherwise', async () => {
+    onAgent.mockResolvedValue(ended)
+    givenBack.length = 0
+    const first = render(view({ events: ended }))
+    fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
+    first.unmount()
+    vi.useFakeTimers()
+    try {
+      const after = [...ended, start('add a logout button, please'), { kind: 'end', ok: true }] as RunEvent[]
+      render(view({ live: false, events: after, card: { status: 'done', endedAt: new Date(Date.now() + 1000).toISOString() } as never }))
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(givenBack).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('goes back to the box when the run ends after it without beginning on it, five seconds on', async () => {

@@ -486,11 +486,17 @@ function useMessagesOnTheirWay(
   unreadNow.current = queued
   // With the session open in two tabs, the words go to the one the person looks at.
   const onScreen = useSyncExternalStore(onVisibilityChange, () => document.visibilityState !== 'hidden', () => true)
+  // Only what the agent never took goes back: a run that was not stopped hands every message waiting
+  // for it to its agent before it lets a turn end, so one with a turn begun after it was sent was
+  // taken, by its words or not, and is never handed back as not sent: the person sent it once.
+  const promptsNow = useRef(prompts)
+  promptsNow.current = prompts
   useEffect(() => {
     if (queued.length === 0 || !ended || !onScreen) return
     const timer = setTimeout(
       () => {
-        giveBack.current?.(unreadNow.current.map(message => message.text).join('\n\n'), unreadNow.current.flatMap(message => message.images ?? []))
+        const lost = unreadNow.current.filter(message => stopped || promptsNow.current <= message.prompts)
+        if (lost.length > 0) giveBack.current?.(lost.map(message => message.text).join('\n\n'), lost.flatMap(message => message.images ?? []))
         setQueued(() => [])
       },
       stopped ? 0 : QUEUED_UNREAD_MS,
@@ -504,7 +510,8 @@ function useMessagesOnTheirWay(
   useEffect(() => {
     if (!sending || endedAt === undefined || endedAt === sending.endedAt || !ended || !onScreen) return
     const timer = setTimeout(() => {
-      giveBack.current?.(sending.text, sending.images)
+      // A turn begun since it was sent began on it: it went, whatever the feed matched it by.
+      if (promptsNow.current <= sending.prompts) giveBack.current?.(sending.text, sending.images)
       setSending(null)
     }, QUEUED_UNREAD_MS)
     return () => clearTimeout(timer)
