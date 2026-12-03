@@ -522,6 +522,27 @@ describe('useLiveEvents out of sight', () => {
     await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
   }, 10_000)
 
+  test('back in sight, its stream is asked for before the polls of the page read again: it never waits behind them', async () => {
+    const { usePolled } = await import('./use-async.js')
+    const asked: string[] = []
+    onEvents.mockImplementation(async () => {
+      asked.push('stream')
+      return closable().channel
+    })
+    const load = vi.fn(async () => void asked.push('poll'))
+    function Both() {
+      usePolled(load, undefined, 60_000, [])
+      return <FeedProbe agentId="run-a" />
+    }
+    render(<Both />)
+    await waitFor(() => expect(asked).toEqual(expect.arrayContaining(['stream', 'poll'])))
+    setHidden(true)
+    asked.length = 0
+    setHidden(false)
+    await waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked).toEqual(['stream', 'poll'])
+  })
+
   test('a tab out of sight from the start opens its stream only once in sight', async () => {
     visibility.mockReturnValue('hidden')
     onEvents.mockResolvedValue(closable().channel)

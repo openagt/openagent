@@ -188,11 +188,19 @@ function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefin
  */
 export type Again = (read: (change: number) => void) => () => void
 
-/** What each poll does when the tab is shown again: read at once. */
+/**
+ * What each poll does when the tab is shown again: read at once, once what the page streams has
+ * opened again. The browser sends six requests to an address at a time, and a run's live stream
+ * asked after a dozen reads waited behind them, then came in pieces after its deadline (#2472's
+ * tab back in sight: the chat in view cut, and drawn again, 22 s on).
+ */
 const onShown = new Set<() => void>()
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') for (const read of [...onShown]) read()
+    if (document.visibilityState !== 'visible') return
+    setTimeout(() => {
+      if (document.visibilityState === 'visible') for (const read of [...onShown]) read()
+    }, 0)
   })
 }
 const hidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden'
