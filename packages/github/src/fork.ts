@@ -13,7 +13,9 @@ import { homeUrlFromRemote, pushFork } from './home.js'
 /**
  * Where a branch of the checkout is pushed: to origin itself, or to the account's fork, as
  * `owner/repo`; with why the fork could not be brought up to the project, GitHub's line (`behind`),
- * when it could not.
+ * when it could not. Or what could not be done, as a clause: whether the account may write to the
+ * project could not be asked (GitHub not reached), its pushes could not be pointed at the project,
+ * or its fork could not be made ready; only the last says it cannot write there.
  */
 export type PushTarget = { ok: true; fork?: string; behind?: string } | { ok: false; error: string }
 
@@ -53,8 +55,11 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
     }
     return behind !== undefined ? { behind } : {}
   }
+  // Unread until GitHub answers: a GitHub not reached says nothing of what the account may do.
+  let push: string | undefined
   try {
-    const [push, main] = (await gh(['api', `repos/${slug}`, '--jq', '[(.permissions.push // false), .default_branch] | @tsv'], cwd, opts.env)).trim().split('\t')
+    const [may, main] = (await gh(['api', `repos/${slug}`, '--jq', '[(.permissions.push // false), .default_branch] | @tsv'], cwd, opts.env)).trim().split('\t')
+    push = may
     const already = await pushFork(cwd, git)
     if (already !== undefined) {
       // One GitHub does not show this account, or shows it may not write to, is not its own.
@@ -71,7 +76,10 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
     if (point) await pushTo(cwd, git, fork)
     return { ok: true, fork, ...(await bringUp(fork, main)) }
   } catch (err) {
-    return { ok: false, error: `the fork of ${slug} could not be made ready: ${errorMessage(err)}` }
+    const why = errorMessage(err)
+    if (push === undefined) return { ok: false, error: `whether your GitHub account can write to ${slug} could not be read from GitHub: ${why}` }
+    if (push === 'true') return { ok: false, error: `your pushes could not be pointed at ${slug}: ${why}` }
+    return { ok: false, error: `your GitHub account cannot write to ${slug}, and its fork could not be made ready: ${why}` }
   }
 }
 

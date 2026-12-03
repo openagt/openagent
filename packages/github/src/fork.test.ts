@@ -129,3 +129,23 @@ test("a push address another account's agent set in the project's shared config 
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('what could not be done is said as it is: a GitHub not reached says nothing of what the account may write, only a fork that cannot be made says it cannot write', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  try {
+    const { checkout } = project(root)
+    const timeout = 'Get "https://api.github.com/repos/vikejs/vike": dial tcp 140.82.121.5:443: i/o timeout'
+    const unreached: GhRunner = async () => {
+      throw new Error(timeout)
+    }
+    assert.deepEqual(await pushTarget(checkout, { gh: unreached, point: true }), { ok: false, error: `whether your GitHub account can write to vikejs/vike could not be read from GitHub: ${timeout}` })
+
+    const noFork: GhRunner = async args => {
+      if (args[1] === 'repos/vikejs/vike') return 'false\tmain\n'
+      throw new Error('HTTP 403: Resource not accessible by integration')
+    }
+    assert.deepEqual(await pushTarget(checkout, { gh: noFork, point: true }), { ok: false, error: 'your GitHub account cannot write to vikejs/vike, and its fork could not be made ready: HTTP 403: Resource not accessible by integration' })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
