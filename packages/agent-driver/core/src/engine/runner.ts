@@ -82,6 +82,8 @@ export interface SpawnedRun extends RunRequest {
   driver?: string
   /** The account it starts on, by name, among the ones its coding agent may use: put in its environment ({@link ACCOUNT_ENV}). */
   account?: string
+  /** The account at the git host it works as, by its login: put in its environment ({@link GIT_ACCOUNT_ENV}). */
+  gitAccount?: string
   /** What the run's process finds in its environment beside what this one has: the picks its command line does not carry. */
   env?: Readonly<Record<string, string>>
 }
@@ -130,7 +132,7 @@ export function resumeArgs(run: SpawnedResume): string[] {
 export async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
   await acquireRunLock(repo, run.id, { pid: process.pid, isAlive: isPidAlive })
   try {
-    const child = await spawnDetached(repo, run.id, runArgs(run), run.account, run.env)
+    const child = await spawnDetached(repo, run.id, runArgs(run), run.account, { ...run.env, ...(run.gitAccount !== undefined ? { [GIT_ACCOUNT_ENV]: run.gitAccount } : {}) })
     await handOverRunLock(repo, run.id, process.pid, child)
   } catch (err) {
     await releaseRunLock(repo, run.id, process.pid)

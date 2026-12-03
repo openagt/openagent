@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
-export type { TeamPerson } from '../../src/team/team-file.js'
+export type { TeamPerson } from '@openagt/hooks'
 
 // Team mode, as the page sees it (src/team/team-gate.ts): read once before the dashboard is drawn
 // (main.tsx), so a browser not signed in gets the sign-in and nothing else, and read again where

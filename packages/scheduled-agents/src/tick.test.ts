@@ -48,7 +48,7 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; publish?: string; attached?: string; branch?: string; for?: string; account?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; publish?: string; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
@@ -869,7 +869,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   const odd = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: the check printed no list'])
   const half = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" only beside "for"'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for"'])
   const quiet = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -920,6 +920,19 @@ test('a row with each starts a run for each new thing its check names: on the ro
     [
       { prompt: '/reply', attached: `${FOUND_OPENING}\n@rom: /agent add a README`, branch: undefined, for: 'https://x/issues/5', publish: 'pr' },
       { prompt: '/reply', attached: `${FOUND_OPENING}\n@rom: /agent fix it`, branch: 'dark-mode', for: 'https://x/pull/6', publish: 'pr' },
+    ],
+  )
+})
+
+test('a new run a check names an account at the git host for works as it: the person who called, on a machine shared by a team', async () => {
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: '@brillout: /agent go', gitAccount: 'brillout-agent' }, { for: 'https://x/issues/6', text: 'a' }]), stderr: '' })
+  const { deps: d, seen } = deps({ commands: [replyRow({ cap: 3 })], check })
+  await tick(d)
+  assert.deepEqual(
+    seen.spawned.map(run => [run.for, run.gitAccount]),
+    [
+      ['https://x/issues/5', 'brillout-agent'],
+      ['https://x/issues/6', undefined],
     ],
   )
 })

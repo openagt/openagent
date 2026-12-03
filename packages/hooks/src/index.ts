@@ -56,6 +56,7 @@ export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWor
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
 export { sessionsHome } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, noreplyEmail, ownedFor, ownerOf, ownsIt, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
+export { TEAM_FILE, mayEnter, readTeam, teamPath, teammateOf, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
 export { originUrl, projectNameOf, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {

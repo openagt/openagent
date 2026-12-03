@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/hooks'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount, useForRuns } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, loginsFor, mayForget, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
+import { accountsFor, addingFor, calledAs, loginsFor, mayForget, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's runs on their own pick.
@@ -108,3 +108,31 @@ test('what has no person behind it works as no teammate’s own account: the own
   shareAs(DANI, 'dani-bot', false, path)
   assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))
+
+test('a run someone called for on GitHub works as the agent account they added, their runs’ pick among several; someone on no team, or with no account of their own, gets why; off, none is named', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
+  try {
+    const root = join(dir, 'accounts')
+    for (const login of ['nitedani-agent', 'brillout-agent', 'brillout-agent-2', 'shared-agent']) {
+      mkdirSync(join(root, login), { recursive: true })
+      writeFileSync(join(root, login, 'hosts.yml'), 'github.com:\n')
+    }
+    const picks = join(dir, 'openagent-github.json')
+    writeFileSync(picks, JSON.stringify({ runs: {}, team: { owners: { 'nitedani-agent': 'nitedani', 'brillout-agent': 'brillout', 'brillout-agent-2': 'brillout', 'shared-agent': 'nitedani' }, shared: ['shared-agent'], runsFor: { brillout: 'brillout-agent-2' } } }))
+    const team = join(dir, 'openagent-team.json')
+    const where = { team, root, picks }
+    // Team mode off: the run works as the account runs use.
+    assert.equal(await calledAs('brillout', where), undefined)
+    writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
+    assert.deepEqual(await calledAs('Brillout', where), { ok: true, login: 'brillout-agent-2' }, 'the one picked for their runs')
+    assert.deepEqual(await calledAs('nitedani', where), { ok: true, login: 'nitedani-agent' })
+    // Rom is on the team with no account of his: one shared with the team is not his to answer as.
+    const rom = await calledAs('rom', where)
+    assert.equal(rom?.ok, false)
+    assert.match(rom && !rom.ok ? rom.why : '', /@rom has no GitHub account for their agents on this OpenAgent: no run was started\. Add one in Permissions/)
+    const stranger = await calledAs('passer-by', where)
+    assert.match(stranger && !stranger.ok ? stranger.why : '', /@passer-by is not on the team of this OpenAgent/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

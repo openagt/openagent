@@ -1,9 +1,9 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ownedFor, ownerOf, ownsIt, sameLogin, type TeamCaller } from '@openagt/hooks'
+import { ownedFor, ownerOf, ownsIt, readTeam, sameLogin, teammateOf, teamPath, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
-import { changeTeamPicks, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
+import { accountLogins, accountsRoot, changeTeamPicks, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
@@ -44,6 +44,29 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
     return found
   }
   return runsLoginFor(caller, logins, path)
+}
+
+/** What a run someone called for on GitHub works as: an account of theirs here, or why no run starts. */
+export type CalledAs = { ok: true; login: string } | { ok: false; why: string }
+
+/**
+ * The account a run works as that `writer`, a GitHub user, called for on a thread (`/agent`), on a
+ * machine shared by a team: the agent account they added in Permissions, the one they picked for
+ * their runs when they added several. Why no run starts for someone not on the team, or with no
+ * account of their own here. None while Team mode is off: the run works as the account runs use.
+ */
+export async function calledAs(writer: string, where: { team?: string; root?: string; picks?: string } = {}): Promise<CalledAs | undefined> {
+  const team = await readTeam(where.team ?? teamPath(process.env))
+  if (!team.on) return undefined
+  const caller = teammateOf(team, writer)
+  if (!caller) return { ok: false, why: `@${writer} is not on the team of this OpenAgent, so it has no GitHub account of theirs to work as: no run was started.` }
+  const picks = readTeamPicks(where.picks ?? picksPath())
+  // Theirs alone: an account someone else shares with the team is not the caller's to answer as.
+  const own = accountLogins(where.root ?? accountsRoot()).filter(login => ownsIt(caller, owned(picks, login)))
+  const picked = picks.runsFor[caller.login.toLowerCase()]
+  const login = (picked !== undefined ? own.find(one => sameLogin(one, picked)) : undefined) ?? own[0]
+  if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Permissions, then write /agent again.` }
+  return { ok: true, login }
 }
 
 /** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on their own runs' one. */
