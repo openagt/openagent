@@ -354,6 +354,26 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no comment' })
 })
 
+test("comment --reply-to: a reply in a line comment's thread, the line comment named by its id or the address a woken agent is told; anything else is a usage error", async () => {
+  const asked: string[][] = []
+  const gh: GhRunner = async args => {
+    asked.push(args)
+    return JSON.stringify({ id: 124, url: 'https://github.com/o/r/pull/7#discussion_r124' })
+  }
+  const posted = await run('/r', ['comment', '7', '--reply-to', 'https://github.com/o/r/pull/7#discussion_r123', '--body', 'A better type does not help here: the map may miss it.'], { gh, env: {} })
+  assert.equal(posted.code, 0)
+  assert.deepEqual(posted.out, { ok: true, id: 124, url: 'https://github.com/o/r/pull/7#discussion_r124' })
+  assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', 'body=🤖 *automated*\n\nA better type does not help here: the map may miss it.\n\n<!-- openagent -->'], 'opened and marked as any comment')
+  await run('/r', ['comment', '7', '--reply-to', '123', '--body', 'Done.'], { gh, env: {} })
+  await run('/r', ['comment', '7', '--reply-to', 'https://github.com/o/r/pull/7/files#r123', '--body', 'Done.'], { gh, env: {} })
+  assert.deepEqual(asked.slice(1).map(a => a[1]), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', 'repos/{owner}/{repo}/pulls/7/comments/123/replies'])
+
+  for (const wrong of ['abc', '0', 'https://github.com/o/r/pull/7#issuecomment-9', 'https://example.com/o/r/pull/7#discussion_r1']) {
+    assert.equal((await run('/r', ['comment', '7', '--reply-to', wrong, '--body', 'x'], { gh })).code, 2, wrong)
+  }
+  assert.equal(asked.length, 3, 'a usage error asks GitHub nothing')
+})
+
 test("a comment's first line: Codex's logo, light and dark, with its model as Codex names it; the model alone with no effort on the record; the 🤖 line for a coding agent with no logo, a record that cannot be read, or no log at all", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {

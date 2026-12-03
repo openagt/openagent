@@ -36,16 +36,19 @@ import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, t
  * is found again at every look while no run is on the thread. A run continued for a thread goes on
  * as the account it worked as. Off, a run works as the account runs use.
  *
- * What counts:
- * - an issue's or a pull request's text, a comment, a review or a line comment of a maintainer, a
- *   person who can write to the repository: GitHub's owner, member or collaborator, that calls the
- *   agent: `/agent`, a word of its own anywhere in it, when written or last edited. Other words
- *   are people talking, on the agent's own pull request too. One that carries the 🤖 line, or the
- *   hidden mark of a comment `comment` wrote, is an agent's, posted with a person's account, and
- *   never counts;
- * - on the agent's own pull request only, one whose branch its run made: a check that turned red,
- *   with no word, nobody writes one; a conflict with the base branch, once the base branch moved.
- *   A person's pull request an agent was called on is the person's: only a call counts there.
+ * What counts, of a maintainer's words only: a person who can write to the repository, GitHub's
+ * owner, member or collaborator, when written or last edited. One that carries the 🤖 line, or the
+ * hidden mark of a comment `comment` wrote, is an agent's, posted with a person's account, and
+ * never counts; nor does anyone else's.
+ * - on an issue, and on a pull request that is not the agent's own (a person's, an outside
+ *   contributor's, one an agent was called on): its text, a comment, a review or a line comment
+ *   that calls the agent: `/agent`, a word of its own anywhere in it. Other words are people talking;
+ * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
+ *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
+ *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
+ *   agent's own. Also a check that turned red, with no word, nobody writes one; and a conflict with
+ *   the base branch, once the base branch moved.
+ * All that came since the run ended is handed to it in one wake.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
@@ -146,6 +149,8 @@ export interface Thread {
   fork?: true
   /** The maintainers' words that call the agent. */
   calls: Came[]
+  /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review. */
+  talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
   /** When a comment last said why a call here started no run ({@link NO_RUN_MARK}). */
@@ -175,25 +180,31 @@ const writtenAt = (node: Node, written: string): string | undefined => {
 /** A comment's or a review's id, for its 👀. */
 const seen = (node: Node): { seen?: string } => (text(node['id']) !== undefined ? { seen: text(node['id'])! } : {})
 
-/** A maintainer's words that call the agent and are no agent's: what counts of a thread's text, a comment or a review. */
-function maintainers(node: Node): string | undefined {
+/** A maintainer's words that are no agent's, and whether they call the agent: what counts of a thread's text, a comment or a review. */
+function maintainers(node: Node): { body: string; call: boolean } | undefined {
   const body = text(node['body'])?.trim()
-  if (!body || !MENTION.test(body) || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
-  return body
+  if (!body || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
+  return { body, call: MENTION.test(body) }
 }
 
-/** The calls in a thread's own text and in its conversation's comments. */
-function threadCalls(thread: Node): Came[] {
-  const came: Came[] = []
-  const body = maintainers(thread)
-  const opened = writtenAt(thread, 'createdAt')
-  if (body && opened) came.push({ at: opened, line: `@${login(thread)} opened it (${thread['url']}):\n${body}`, ...seen(thread), ...by(thread) })
-  for (const comment of nodes(thread['comments'])) {
-    const words = maintainers(comment)
-    const at = writtenAt(comment, 'createdAt')
-    if (words && at) came.push({ at, line: `@${login(comment)} commented (${comment['url']}):\n${words}`, ...seen(comment), ...by(comment) })
-  }
-  return came
+/** A thread's maintainers' words, by whether they call the agent. */
+interface Said {
+  calls: Came[]
+  talk: Came[]
+}
+
+/** Add `node`'s words, written at `at` and said as `line` before them, to what a thread's maintainers said: none of anyone else's, or with no time. */
+function hear(said: Said, node: Node, at: string | undefined, line: string): void {
+  const words = maintainers(node)
+  if (words && at) said[words.call ? 'calls' : 'talk'].push({ at, line: `${line}:\n${words.body}`, ...seen(node), ...by(node) })
+}
+
+/** A thread's maintainers' words: its own text when it calls the agent (without a call it is no comment, and on the agent's own pull request the agent's), and its conversation's comments. */
+function threadWords(thread: Node): Said {
+  const said: Said = { calls: [], talk: [] }
+  if (maintainers(thread)?.call) hear(said, thread, writtenAt(thread, 'createdAt'), `@${login(thread)} opened it (${thread['url']})`)
+  for (const comment of nodes(thread['comments'])) hear(said, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} commented (${comment['url']})`)
+  return said
 }
 
 /** When the last comment that said why a call started no run was written, among a thread's comments. */
@@ -211,21 +222,17 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
   const threads: Thread[] = []
   const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
   for (const issue of nodes(repository?.['issues'])) {
-    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', calls: threadCalls(issue), broken: [], ...noRunAt(issue) })
+    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue), broken: [], ...noRunAt(issue) })
   }
   for (const pr of nodes(repository?.['pullRequests'])) {
     if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') continue
-    const calls = threadCalls(pr)
+    const said = threadWords(pr)
     for (const review of nodes(pr['reviews'])) {
-      const at = writtenAt(review, 'submittedAt')
-      const body = maintainers(review)
-      // A review's comments count one by one, each by its own word.
-      if (at && body) calls.push({ at, line: `@${login(review)} ${review['state'] === 'CHANGES_REQUESTED' ? 'requested changes' : 'reviewed'} (${review['url']}):\n${body}`, ...seen(review), ...by(review) })
+      hear(said, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${review['state'] === 'CHANGES_REQUESTED' ? 'requested changes' : 'reviewed'} (${review['url']})`)
+      // A review's line comments count one by one, each by its own words: a reply in a line comment's thread is one too.
       for (const comment of nodes(review['comments'])) {
-        const words = maintainers(comment)
-        const when = writtenAt(comment, 'createdAt')
         const where = `${comment['path']}${typeof comment['line'] === 'number' ? ` line ${comment['line']}` : ''}`
-        if (words && when) calls.push({ at: when, line: `@${login(comment)} on ${where} (${comment['url']}):\n${words}`, ...seen(comment), ...by(comment) })
+        hear(said, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`)
       }
     }
     const broken: Came[] = []
@@ -241,7 +248,7 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
     if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.` })
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), calls, broken, ...noRunAt(pr) })
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), ...said, broken, ...noRunAt(pr) })
   }
   return threads
 }
@@ -299,9 +306,10 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
       continue
     }
     if (last.host !== host) continue
-    // The agent's own pull request: its run made the branch, and no run was started for the request.
+    // The agent's own pull request: its run made the branch, and no run was started for the request. Every word of a
+    // maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
     const own = thread.kind === 'pull request' && !its.some(r => r.for === thread.url)
-    const came = cameAfter([...thread.calls, ...(own ? thread.broken : [])], last.endedAt!)
+    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], last.endedAt!)
     if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came) })
   }
   return answers

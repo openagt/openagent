@@ -33,6 +33,12 @@ github comment <number> --body "<text>"
 
 It posts a new comment, opened with what you run on, so what you post is told apart from what people write. Always comment this way, never with `gh`.
 
+To answer a line comment of a pull request (a reviewer's comment on a file and a line) in its own thread, where the reviewer reads it:
+
+```
+github comment <pull request number> --reply-to <the line comment's url, …#discussion_r<id>, or its id> --body "<text>"
+```
+
 ## Reading pull requests and issues
 
 ```
