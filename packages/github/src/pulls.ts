@@ -128,6 +128,8 @@ export interface OpenPr {
   /** The branch the PR is from, so a session's own PR can be recognised as ours (#1102). */
   headRefName?: string
   createdAt?: string
+  /** Who opened it, by GitHub login: a request of no run waits on the person only when it is one of theirs. */
+  author?: string
 }
 
 /**
@@ -169,6 +171,7 @@ export function openPrOf(request: GitHostRequest): OpenPr {
     isDraft: request.draft,
     ...(request.branch ? { headRefName: request.branch } : {}),
     ...(request.createdAt ? { createdAt: request.createdAt } : {}),
+    ...(request.author ? { author: request.author } : {}),
   }
 }
 

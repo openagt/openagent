@@ -18,6 +18,8 @@ export interface Request {
   /** The head commit's sha. */
   head: string
   createdAt: string
+  /** Who opened it, by GitHub login; none when gh did not say (an account since deleted). */
+  author?: string
   mergedAt?: string
   /** The commit a merged request landed as on the base branch. */
   mergeCommit?: string
@@ -37,7 +39,7 @@ export interface RequestsQuery {
 /** The most requests one read answers. */
 export const REQUESTS_LIMIT = 50
 
-const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,mergedAt,mergeCommit,autoMergeRequest'
+const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,author,mergedAt,mergeCommit,autoMergeRequest'
 
 /** The gh command line for a query: what the test checks, and what runs. */
 export function requestsArgs(query: RequestsQuery): string[] {
@@ -53,6 +55,7 @@ interface GhRequest {
   headRefName?: unknown
   headRefOid?: unknown
   createdAt?: unknown
+  author?: { login?: unknown } | null
   mergedAt?: unknown
   mergeCommit?: { oid?: unknown } | null
   autoMergeRequest?: unknown
@@ -78,6 +81,7 @@ export function parseRequests(output: unknown): Request[] {
       branch: typeof row.headRefName === 'string' ? row.headRefName : '',
       head: typeof row.headRefOid === 'string' ? row.headRefOid : '',
       createdAt: typeof row.createdAt === 'string' ? row.createdAt : '',
+      ...(typeof row.author?.login === 'string' && row.author.login ? { author: row.author.login } : {}),
       ...(typeof row.mergedAt === 'string' && row.mergedAt ? { mergedAt: row.mergedAt } : {}),
       ...(typeof row.mergeCommit?.oid === 'string' && row.mergeCommit.oid ? { mergeCommit: row.mergeCommit.oid } : {}),
       ...(row.autoMergeRequest && typeof row.autoMergeRequest === 'object' ? { armed: true as const } : {}),

@@ -2,12 +2,12 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, noreplyEmail, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { callerNow, noreplyEmail, sameLogin, PERSON_INFO, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
-import { loginsFor, teamLogin } from './team.js'
+import { loginsFor, ownLoginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
@@ -53,6 +53,8 @@ export interface GithubDeps {
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
   openRequests?: (dir: string) => Promise<OpenPr[]>
+  /** The GitHub logins that are the person's own, theirs and OpenAgent's accounts they added: a request of no run waits on them only when one of these opened it. */
+  ownLogins?: (app: AppContext) => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
@@ -80,6 +82,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const accounts = deps.accounts ?? githubAccounts
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
+  const ownLogins = deps.ownLogins ?? personsLogins
   return defineModule({
     name: 'github',
     hooks: {
@@ -107,12 +110,13 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         if (!(await onGithub(args.project.dir))) return []
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
-        const [open, runs] = await Promise.all([
+        const [open, runs, own] = await Promise.all([
           (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
           app.runs(args.project).catch(() => []),
+          ownLogins(app).catch((): string[] => []),
           (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
         ])
-        const items = [...requestsWaiting(open, runs), ...copyRequestsWaiting(runs, requestsRead())]
+        const items = [...requestsWaiting(open, runs, own), ...copyRequestsWaiting(runs, requestsRead())]
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
@@ -271,18 +275,32 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
 }
 
 /**
- * The project's open pull requests, each waiting on the person to merge it: a run's, by the request
+ * The GitHub logins that are the person's own: on a machine shared by a team, the one they signed
+ * in as and OpenAgent's accounts they added (not the ones someone else shares); on a machine of one
+ * person, the login their profile was copied from and every account OpenAgent has here.
+ */
+async function personsLogins(app: AppContext): Promise<string[]> {
+  const caller = callerNow()
+  const accounts = ownLoginsFor(caller, accountLogins(accountsRoot(process.env)))
+  const login = caller?.login ?? (await app.settings.get(PERSON_INFO).catch(() => undefined))?.login
+  return login !== undefined ? [login, ...accounts] : accounts
+}
+
+/**
+ * The project's open pull requests waiting on the person to merge them: a run's, by the request
  * its record names, else by the branch a run worked on (the newest run on it: a branch name reused
  * by a later run, or a run continued on it, is that run's now), where a press of its row goes to the
- * run; one opened by hand opens on GitHub. A draft opened by hand is not asking for review, so it is
- * left out; a draft on a run's branch is not: the agent opened it as a draft so it does not ask
+ * run; and one of no run that one of the person's own logins (`own`) opened, which opens on GitHub.
+ * The project's other open requests, someone else's or another agent's, are not the person's to
+ * merge: they are left out, and out of the count. A draft of no run is not asking for review, so it
+ * is left out; a draft on a run's branch is not: the agent opened it as a draft so it does not ask
  * reviewers, and nothing else would say the work is there.
  */
-export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[]): AttentionItem[] {
+export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], own: readonly string[]): AttentionItem[] {
   const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   return open.flatMap((pr): AttentionItem[] => {
     const run = newest.find(one => one.pr?.url === pr.url) ?? (pr.headRefName !== undefined ? newest.find(one => one.branch === pr.headRefName) : undefined)
-    if (pr.isDraft && !run) return []
+    if (!run && (pr.isDraft || pr.author === undefined || !own.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
       {
         kind: 'waiting',

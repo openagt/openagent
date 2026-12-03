@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/hooks'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount, useForRuns } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, calledAs, loginsFor, mayForget, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
+import { accountsFor, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's runs on their own pick.
@@ -39,6 +39,13 @@ test('a person works as their accounts, then the shared ones; never another’s'
   assert.throws(() => shareAs(SULEIMAN, 'dani-bot', false, path), /someone else’s/)
   assert.equal(mayForget(SULEIMAN, 'dani-bot', path), false)
   assert.equal(mayForget(DANI, 'old-bot', path), true)
+}))
+
+test('a person’s own accounts are the ones they added, never one someone else shares with them; with no team, every one', withPicks(path => {
+  shareAs(DANI, 'dani-bot', true, path)
+  assert.deepEqual(ownLoginsFor(SULEIMAN, LOGINS, path), ['suleiman-bot'])
+  assert.deepEqual(ownLoginsFor(DANI, LOGINS, path), ['dani-bot', 'old-bot'])
+  assert.deepEqual(ownLoginsFor(undefined, LOGINS, path), LOGINS)
 }))
 
 test('each person picks the account their runs use; the machine’s own pick is untouched', withPicks(path => {

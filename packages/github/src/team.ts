@@ -24,6 +24,12 @@ export function loginsFor(caller: TeamCaller, logins: readonly string[], path: s
   return [...theirs, ...shared]
 }
 
+/** The logins of `logins` that are `caller`'s own: the ones they added, not the ones someone else shares with the team. Every one with no caller. */
+export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly string[], path: string = picksPath()): string[] {
+  const team = readTeamPicks(path)
+  return logins.filter(login => ownsIt(caller, owned(team, login)))
+}
+
 /** The account `caller`'s runs use: their pick while they may still use it, else their first, else a shared one; none when there is none. */
 export function runsLoginFor(caller: TeamCaller, logins: readonly string[], path: string = picksPath()): string | undefined {
   const usable = loginsFor(caller, logins, path)
@@ -62,7 +68,7 @@ export async function calledAs(writer: string, where: { team?: string; root?: st
   if (!caller) return { ok: false, why: `@${writer} is not on the team of this OpenAgent, so it has no GitHub account of theirs to work as: no run was started.` }
   const picks = readTeamPicks(where.picks ?? picksPath())
   // Theirs alone: an account someone else shares with the team is not the caller's to answer as.
-  const own = accountLogins(where.root ?? accountsRoot()).filter(login => ownsIt(caller, owned(picks, login)))
+  const own = ownLoginsFor(caller, accountLogins(where.root ?? accountsRoot()), where.picks ?? picksPath())
   const picked = picks.runsFor[caller.login.toLowerCase()]
   const login = (picked !== undefined ? own.find(one => sameLogin(one, picked)) : undefined) ?? own[0]
   if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Permissions, then write /agent again.` }

@@ -66,15 +66,16 @@ function summaryOf(meta: AgentMeta): RunSummary {
 
 /**
  * The modules of `base`, with github's on, its projects all on GitHub, their open pull requests
- * `prs`'s: what waits on a pull request is its to say. The project's runs are a host's, as the
- * app lists them to a module (`AppContext.runs`): the test's, by the project's folder.
+ * `prs`'s, each opened by the person's own login `me` unless it says another: what waits on a pull
+ * request is its to say. The project's runs are a host's, as the app lists them to a module
+ * (`AppContext.runs`): the test's, by the project's folder.
  */
 const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<Hooks> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<Hooks> =>
   createHooks(
     [
       // A plugin of `base` stays on; github is a core module, on with no row.
       ...(await base()).modules.map(module => (module.plugin ? { module, on: true } : { module })),
-      { module: githubModule({ onGithub: async () => true, openRequests: prs, requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
+      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), ownLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
       { module: defineModule({ name: 'runs', hooks: { 'run.host': [{ ...fakeHost({ id: 'here' }), list: async project => (await runs(project?.dir)).map(summaryOf) }] } }) },
     ],
     { onError: () => {} },
@@ -119,6 +120,17 @@ test('build rolls up open non-draft PRs across projects, newest first', async ()
   )
   // Each is github's, about its project (no run here opened it): it needs merging, and its page on the git host fixes it.
   assert.deepEqual(items[0], { kind: 'waiting', module: 'github', scope: 'project', id: 'u3', words: 'Needs merge', title: 'fix login', detail: '#3', mark: 'pull-request', since: '2026-07-15T00:00:00Z', fix: { label: 'Open PR #3', href: 'u3' }, projectId: 'b', projectName: 'b' })
+})
+
+test("an open request no run of the person's opened and none of their logins did is not waiting on them, nor counted: it is someone else's to merge", async () => {
+  const prs = async (): Promise<OpenPr[]> => [
+    { number: 3813, title: 'fix: hydration', url: 'u3813', isDraft: false, author: 'nitedani-agent' },
+    { number: 3257, title: 'docs: typo', url: 'u3257', isDraft: false, author: 'a-contributor' },
+    { number: 12, title: 'mine', url: 'u12', isDraft: false },
+  ]
+  const { items, whole } = await build([project('vike', '/vike')], { prs, liveAgents: noAgents })
+  assert.deepEqual(items.map(i => i.detail), ['#12'])
+  assert.deepEqual(whole, ['vike'])
 })
 
 test('build skips a project whose PR lookup throws, and does not call it read (#1623)', async () => {
