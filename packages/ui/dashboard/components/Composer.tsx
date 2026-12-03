@@ -1,4 +1,4 @@
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, Loader2, X } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
@@ -403,6 +403,22 @@ export const Composer = forwardRef<ComposerHandle, {
     </div>
   )
 
+  // A press on the box around its text (the padding under its one line, the gaps beside the buttons)
+  // gives the text the keyboard. Left to the browser, it goes to the nearest focusable thing, the
+  // scroll area's viewport, where what is typed next goes nowhere: as when the box is clicked to
+  // shut Session setup. A press on a control, on the text itself, or in a menu drawn from the box
+  // (a portal: inside it for React, not in the page) is the browser's.
+  const onBoxPress = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const target = event.target
+    if (event.button !== 0 || !(target instanceof Element) || !event.currentTarget.contains(target)) return
+    if (target.closest('[contenteditable], button, a, input, textarea, select, label, [role="button"], [data-slot="scroll-area-scrollbar"]')) return
+    const text = event.currentTarget.querySelector('[contenteditable="true"]')
+    if (!text) return
+    event.preventDefault()
+    // Already there, the caret stays where it was; else it goes after what is typed.
+    if (document.activeElement !== text) editorRef.current?.focus()
+  }
+
   return (
     <>
       <div className="relative">
@@ -423,6 +439,7 @@ export const Composer = forwardRef<ComposerHandle, {
           onDragOverCapture={onDragOver}
           onDragLeave={onDragLeave}
           onDropCapture={onDrop}
+          onMouseDown={onBoxPress}
         >
           <ImageTiles tiles={images.images.map(image => ({ key: image.key, src: image.src, going: image.name === undefined && image.error === undefined, error: image.error }))} onRemove={images.remove} className="px-2 pt-2" />
           {/* The files that go with it, a chip each, as the images do: seen without opening a menu. */}
