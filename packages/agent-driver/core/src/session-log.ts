@@ -107,6 +107,11 @@ export class FileSessionLog implements SessionLog {
       if (event.effort !== undefined) this.card.effort = event.effort
       return this.queue(() => this.writeCard())
     }
+    // How full the conversation is now, said while the turn goes on: the card's reading, for a page to see it fill up.
+    if (event.type === 'context') {
+      this.card.contextTokens = event.tokens
+      return this.queue(() => this.writeCard())
+    }
     if (event.type === 'partial') return this.writePartial(event.text)
     // The whole message replaces its pieces: a write of them still queued is dropped.
     if (event.type === 'text') this.partial = undefined

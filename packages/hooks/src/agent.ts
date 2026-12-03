@@ -663,6 +663,12 @@ export type DriverEvent =
   | { type: 'subagent'; id: string; call?: string; status: 'working' | 'ended' | 'failed' | 'stopped'; task?: string; name?: string; role?: string; model?: string; prompt?: string; tokens?: number; toolUses?: number }
   /** How many tokens the turn has gone through so far, its subagents' too, when its CLI says. */
   | { type: 'tokens'; tokens: number }
+  /**
+   * How much of the model's context the agent's conversation fills now, its subagents' apart: said
+   * after each of its model calls, while the turn goes on ({@link DriverUsage.contextTokens} is
+   * the turn's last). Like the model, a fact of the run, kept on its record and not in its diary.
+   */
+  | { type: 'context'; tokens: number }
   /** The agent began to think: until what it thinks comes to a message or a call, it is thinking. */
   | { type: 'thinking' }
   /** What the agent thought before it acted, as its CLI summarizes it. */
@@ -786,7 +792,7 @@ export interface LogCard {
   account?: string
   branch?: string
   pr?: { number: number; url: string }
-  /** How much of the model's context the conversation filled at the last turn ({@link DriverUsage.contextTokens}). */
+  /** How much of the model's context the conversation fills, as of its agent's newest model call (a `context` event, else {@link DriverUsage.contextTokens}). */
   contextTokens?: number
   /** How much the model's context holds, as its CLI said at the last turn ({@link DriverUsage.contextWindow}). */
   contextWindow?: number

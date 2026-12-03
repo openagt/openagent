@@ -170,12 +170,14 @@ test('a Codex turn streams its messages word by word, what each tool call did, a
     { type: 'partial', text: 'I’ll create it.' },
     { type: 'text', text: 'I’ll create it.' },
     { type: 'action', label: 'commandExecution', detail: "printf 'hi' > hello.txt", id: 'exec-1' },
+    { type: 'context', tokens: 13_663 },
     { type: 'thought', text: '**Checking the file**' },
     { type: 'action', label: 'fileChange', detail: '/tmp/cx/hello.txt', id: 'fc_1' },
     // A new message starts from nothing.
     { type: 'partial', text: 'Created' },
     { type: 'partial', text: 'Created hello.txt' },
     { type: 'text', text: 'Created hello.txt' },
+    { type: 'context', tokens: 13_711 },
   ])
   assert.ok(events.at(-1)?.type === 'result')
 })
@@ -194,6 +196,15 @@ test('a Codex turn reports its tokens, summed over its model calls, but never a 
   })
   // The tokens are real and reported; `costUsd: 0` would read as free, so it is absent.
   assert.equal('costUsd' in usage!, false)
+})
+
+test('a Codex turn says how full the conversation is after each model call, before it ends', async () => {
+  const events: DriverEvent[] = []
+  const session = await new CodexDriver({ spawn: fakeAppServer() }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go')
+  // Each reading as it came, the turn's two calls, each before the next of the turn's steps.
+  assert.deepEqual(events.filter(e => e.type === 'context'), [{ type: 'context', tokens: 13_536 + 127 }, { type: 'context', tokens: 13_686 + 25 }])
+  assert.ok(events.findIndex(e => e.type === 'context') < events.findIndex(e => e.type === 'text' && e.text === 'Created hello.txt'))
 })
 
 test('a resumed Codex conversation counts only its new turn\'s tokens', async () => {

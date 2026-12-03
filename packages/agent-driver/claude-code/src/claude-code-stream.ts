@@ -541,8 +541,10 @@ export class StreamJsonParser {
     // of them says how full the conversation is now. The `result` line's usage is the turn's total
     // over every call it made, which is a different number and a much bigger one.
     const context = within === undefined ? contextOf((message as Record<string, unknown>)['usage']) : undefined
-    if (context !== undefined) this.context = context
     const events: DriverEvent[] = within !== undefined ? this.subagentModel(within, (message as Record<string, unknown>)['model']) : []
+    // Said as it changes, for the run's context to fill up while the turn goes on: a call's blocks each repeat its usage.
+    if (context !== undefined && context !== this.context) events.push({ type: 'context', tokens: context })
+    if (context !== undefined) this.context = context
     events.push(...this.turnTokens(message as Record<string, unknown>))
     const content = (message as Record<string, unknown>)['content']
     if (!Array.isArray(content)) return events

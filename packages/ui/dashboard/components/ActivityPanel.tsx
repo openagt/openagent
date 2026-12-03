@@ -64,7 +64,7 @@ export function ActivityPanel({
   project?: { name: string; address?: string | undefined } | undefined
   /** The branch the session works on. */
   branch?: string | undefined
-  /** How full the session's context is, as its last turn left it; none when nobody can measure it. */
+  /** How full the session's context is, as of its agent's newest model call, while it works too; none when nobody can measure it. */
   context?: { used: number; size: number } | undefined
   /** The account's quota as the newest reading of the session says it: what the chat says once, when it changes. */
   quota?: { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined
@@ -109,8 +109,8 @@ export function ActivityPanel({
           <div className="mt-1.5 mb-1 h-1 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${Math.round(part * 100)}% of the context used`}>
             <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
-          {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. */}
-          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : 'As of the last turn.'}</p>
+          {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. While it works, the reading follows it. */}
+          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : work.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
         </Part>
       )}
       {quota && (quota.status !== 'allowed' || quota.percentUsed !== undefined) && (

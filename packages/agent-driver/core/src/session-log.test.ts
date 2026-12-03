@@ -118,6 +118,26 @@ test('the card says how full the conversation is now, the newest reading replaci
   }
 })
 
+test('while a turn goes on, each reading of how full the conversation is goes on the card at once; the diary has no line of it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-live-context-'))
+  try {
+    const log = new FileSessionLog(dir, { id: 'r1' })
+    await log.open()
+    await log.record({ type: 'start', prompt: 'go' })
+    await log.record({ type: 'context', tokens: 30_000 })
+    await log.settled()
+    // No turn has ended: the card already says it, for a page polling it to see the context fill up.
+    assert.equal(JSON.parse(await readFile(log.cardPath, 'utf8')).contextTokens, 30_000)
+    await log.record({ type: 'context', tokens: 120_000 })
+    await log.settled()
+    assert.equal(JSON.parse(await readFile(log.cardPath, 'utf8')).contextTokens, 120_000)
+    const lines = (await readFile(log.diaryPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+    assert.deepEqual(lines.map(line => line.kind), ['start'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('the account a turn runs on goes on the card, the newest replacing the one before; the diary has no line of it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-account-'))
   try {

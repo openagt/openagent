@@ -343,7 +343,7 @@ export interface RunSummary {
   person?: string
   /** What it cost so far, in US dollars. */
   cost?: number
-  /** How much of the model's context the conversation filled at its last turn. */
+  /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the run's last turn. */
   contextWindow?: number
