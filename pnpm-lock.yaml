@@ -464,7 +464,13 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/tickets':
+        specifier: workspace:*
+        version: link:../tickets
     devDependencies:
+      '@openagt/store-filesystem':
+        specifier: workspace:*
+        version: link:../store-filesystem
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -1239,9 +1245,6 @@ importers:
 
   packages/tickets:
     dependencies:
-      '@openagt/agent-driver':
-        specifier: workspace:*
-        version: link:../agent-driver/core
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches

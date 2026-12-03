@@ -16,6 +16,7 @@ import { DIARY_ENV, byline, bylineOf, writeComment, type Writer } from './commen
 import { readFileSync } from 'node:fs'
 import { HOST, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
+import { closeMergedTickets } from '@openagt/tickets'
 import { accountNamed, tokenOf, workingGh } from './working-account.js'
 
 /**
@@ -140,6 +141,21 @@ function asOpenAgent(command: Command<[Context]>): Command<[Context]> {
   return async (args, ctx) => command(args, { ...ctx, gh: await workingGh(ctx) })
 }
 
+/**
+ * A request merged: the project's folder comes up to it, and the project's tickets it closes are
+ * closed (the ones whose `PR:` line links it, or its body names `Closes tickets/<file>`) right
+ * then, not at the next update from the tracker. Neither stops the merge's answer. Answers the
+ * tickets closed.
+ */
+async function landed(cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<string[]> {
+  await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
+  const view = await gh(['pr', 'view', String(number), '--json', 'url,body'], cwd)
+    .then(out => JSON.parse(out) as { url?: unknown; body?: unknown })
+    .catch(() => undefined)
+  if (typeof view?.url !== 'string') return []
+  return closeMergedTickets(cwd, { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) }, git).catch(() => [])
+}
+
 /** What GitHub answers `ask`; when it cannot, a `git-host-failed` refusal whose line says what could not be done, and why. */
 async function gitHostAnswer<T>(what: string, ask: () => Promise<T>): Promise<T> {
   try {
@@ -255,8 +271,11 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       watch,
     })
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
-    // Merged at once, its checks green already: the project's folder comes up to it, as for `merge`.
-    if (outcome.merge?.outcome === 'merged') await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
+    // Merged at once, its checks green already: the project's folder comes up to it, and its tickets close, as for `merge`.
+    if (outcome.merge?.outcome === 'merged') {
+      const closed = await landed(cwd, outcome.request.number, gh, git)
+      if (closed.length > 0) return { ...outcome, closedTickets: closed }
+    }
     return outcome
   }),
 
@@ -272,9 +291,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const outcome = await mergeRequest(cwd, number, { gh, watch })
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
-    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can.
-    if (outcome.outcome === 'merged') await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
-    return { ok: true, number, outcome: outcome.outcome }
+    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the tickets it closes close.
+    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
+    return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
   }),
 
   close: asOpenAgent(async (args, { cwd, gh }) => {

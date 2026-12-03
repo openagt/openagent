@@ -1,9 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
+import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
@@ -162,7 +163,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   assert.match(stuck.err, /could not be landed: Pull request is not mergeable/)
 })
 
-test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind", async () => {
+test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and closes the tickets it closes", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-merge-folder-')))
   const git = nodeGitRunner()
   try {
@@ -183,9 +184,14 @@ test("merge: a request merged at once brings the project's folder, clean and on 
     await clone(folder)
     const checkout = join(folder, '.branches', 'agent-x')
     await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
+    // The ticket the request is for, in review: the agent that opened it wrote its PR: line (ticket-platform's PR #11, 2026-12-03).
+    const tickets = join(await projectDataDir(folder), 'tickets')
+    const url = 'https://github.com/o/r/pull/5'
+    await writeFileWhole(join(tickets, '2026-12-03_clean-event-urls.md'), `PR: [#5](${url})\n\n# Clean event URLs\n`)
+    await writeFileWhole(join(tickets, '2026-12-03_other.md'), '# Other\n')
     // GitHub merges the request: main has its squashed commit.
     const gh: GhRunner = async args => {
-      if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
+      if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false, url, body: 'The fix.' })
       if (args[1] === 'merge' && args.includes('--auto')) throw new Error('Pull request is in clean status')
       if (args[1] === 'merge') {
         await writeFile(join(github, 'fix.md'), 'fixed\n')
@@ -196,8 +202,10 @@ test("merge: a request merged at once brings the project's folder, clean and on 
       return ''
     }
     const landed = await run(checkout, ['merge', '5'], { gh })
-    assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged' })
+    assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closedTickets: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
+    // Closed by the merge, not at the next update from the tracker: the Tickets page lists it no more.
+    assert.deepEqual(await readdir(tickets), ['2026-12-03_other.md'])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

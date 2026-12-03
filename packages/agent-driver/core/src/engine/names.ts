@@ -14,13 +14,8 @@ export const DASHBOARD_DIR = OPENAGENT_DIR
 /** Under the tool's directory: this machine's settings for the tool, the `personal:` parts. */
 export const RUNNER_CONFIG = 'config.yml'
 
-/**
- * The environment variable that names a running agent by its run's id, set by whoever starts the
- * run (the runner) for the agent's whole life: a ticket's claim names the agent by it, and a main
- * agent's subagents are found by it. Unlike its branch, which is renamed once the agent names its
- * session, the id does not change.
- */
-export const AGENT_ID_ENV = 'AGENT_ID'
+/** The environment variable that names a running agent by its run's id: `@openagt/hooks`', which the modules that read it share. */
+export { AGENT_ID_ENV } from '@openagt/hooks'
 
 /**
  * The environment variable that names the profile a run is on, by its id (the catalog's
