@@ -245,7 +245,8 @@ export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: fa
       return `${outcome.branch} has uncommitted work; commit or delete it, then push`
     case 'push-failed':
       // GitHub's refusal of a push that changes workflow files, as a token without that scope makes it: said so, with the one command that adds it.
-      if (WORKFLOW_SCOPE.test(outcome.detail ?? '')) return `${outcome.branch} could not be pushed: ${workflowScopeLine(ghConfigDir)}`
+      // Pushed to a fork left behind the project for want of that scope: the commits it lacks are the project's, not the branch's own.
+      if (WORKFLOW_SCOPE.test(outcome.detail ?? '')) return `${outcome.branch} could not be pushed: ${outcome.forkBehind !== undefined ? forkBehindLine(outcome.forkBehind, ghConfigDir) : workflowScopeLine(ghConfigDir)}`
       return `${outcome.branch} could not be pushed: ${outcome.detail ?? 'the push did not land'}`
   }
 }
@@ -253,10 +254,26 @@ export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: fa
 /** A push GitHub refused for a token without the `workflow` scope, which a push changing `.github/workflows` needs. */
 const WORKFLOW_SCOPE = /without `?workflow`? scope/i
 
-/** What such a push says: why, and the one command that adds the scope, as the account in `ghConfigDir` when known. */
+/**
+ * What such a push says: why, and the one command that adds the scope, as the account in
+ * `ghConfigDir` when known, its token kept in that folder as OpenAgent's sign-in keeps it.
+ */
 function workflowScopeLine(ghConfigDir: string | undefined): string {
-  const as = ghConfigDir ? `GH_CONFIG_DIR=${ghConfigDir} ` : ''
-  return `GitHub refused it: the account's token lacks the \`workflow\` scope, which a push that changes files under .github/workflows needs. Add it once with: ${as}gh auth refresh -h github.com -s workflow`
+  return `GitHub refused it: the account's token lacks the \`workflow\` scope, which a push that changes files under .github/workflows needs. Add it once with: ${workflowScopeCommand(ghConfigDir)}`
+}
+
+/**
+ * Why a fork stays behind its project, and a push to it is refused for the `workflow` scope: the
+ * project changed files under .github/workflows since the fork was last brought up, and bringing it
+ * up needs that scope; with the two ways out.
+ */
+export function forkBehindLine(fork: string, ghConfigDir: string | undefined): string {
+  return `GitHub refused it: the fork ${fork} is behind the project, which changed files under .github/workflows since, and bringing the fork up to it needs the \`workflow\` scope, which the account's token lacks. Add the scope once with: ${workflowScopeCommand(ghConfigDir)}, or press Sync fork on https://github.com/${fork}; then push again`
+}
+
+/** The command that adds the `workflow` scope to the account in `ghConfigDir`, else to gh's own. */
+function workflowScopeCommand(ghConfigDir: string | undefined): string {
+  return ghConfigDir ? `GH_CONFIG_DIR=${ghConfigDir} gh auth refresh -h github.com -s workflow --insecure-storage` : 'gh auth refresh -h github.com -s workflow'
 }
 
 const NAME_REFUSALS: Record<NameBranchRefusal, (name: string, checkout: string) => string> = {

@@ -24,6 +24,27 @@ export interface GhAccount {
   login: string
   /** Whether GitHub still takes its login: false for one that was revoked or expired. */
   ok: boolean
+  /**
+   * False when its token lacks the `workflow` scope, which a push that changes files under
+   * .github/workflows needs (a fork brought up to its project that changed them among them): an
+   * account signed in before OpenAgent asked for it. Absent when it has it, or gh said no scopes.
+   */
+  workflow?: false
+}
+
+/** The scope OpenAgent's sign-in asks for beyond gh's own: a push that changes files under .github/workflows needs it. */
+export const WORKFLOW_SCOPE = 'workflow'
+
+/** Whether the token `gh auth status` describes has the `workflow` scope: false only when it names its scopes without it. */
+export function hasWorkflowScope(status: string): boolean {
+  const scopes = /Token scopes:\s*(.*)/.exec(status)?.[1]
+  if (scopes === undefined) return true
+  return scopes.split(',').some(scope => scope.trim().replace(/^['"]|['"]$/g, '') === WORKFLOW_SCOPE)
+}
+
+/** The command that adds the `workflow` scope to the account in `dir`, its token kept in its folder as its sign-in keeps it. */
+export function workflowScopeCommand(dir: string): string {
+  return `GH_CONFIG_DIR=${dir} gh auth refresh -h ${HOST} -s ${WORKFLOW_SCOPE} --insecure-storage`
 }
 
 /** Whether `gh` is on this computer at all, and OpenAgent's accounts. */
@@ -213,11 +234,11 @@ export async function ghState(root: string, cwd: string, gh: GhRunner): Promise<
   }
   const accounts: GhAccount[] = []
   for (const login of accountLogins(root)) {
-    const ok = await asAccount(gh, join(root, login))(['auth', 'status', '--hostname', HOST], cwd).then(
-      () => true,
-      () => false,
+    const status = await asAccount(gh, join(root, login))(['auth', 'status', '--hostname', HOST], cwd).then(
+      said => ({ ok: true, workflow: hasWorkflowScope(said) }),
+      () => ({ ok: false, workflow: true }),
     )
-    accounts.push({ login, ok })
+    accounts.push({ login, ok: status.ok, ...(status.workflow ? {} : { workflow: false as const }) })
   }
   return { installed: true, accounts }
 }
@@ -336,7 +357,8 @@ export function loginUnderWay(files = jobFiles('login')): LoggingIn | undefined 
 
 /**
  * Log an account in, in the browser: GitHub's device login, whose code the person types at
- * github.com/login/device, wherever they are. The login goes into a folder of its own, its token
+ * github.com/login/device, wherever they are. It asks for the `workflow` scope beside gh's own,
+ * so its pushes may carry changes to .github/workflows. The login goes into a folder of its own, its token
  * kept there and not in the keychain the person's `gh` uses, so the person's own logins stay as
  * they are. Answers once `gh` showed the code; `gh` waits on, in a process of its own, for the
  * yes; {@link settleAdded} then names the folder by the account.
@@ -356,7 +378,7 @@ export async function loginInto(root: string, adding: string, files: JobFiles, w
   // HOME: a home of its own for the login has none. It goes once the login ended.
   const home = join(adding, '.home')
   mkdirSync(home, { mode: 0o700 })
-  await startJob(files, `env -u GH_TOKEN -u GITHUB_TOKEN HOME="$2" GH_CONFIG_DIR="$1" gh auth login --hostname ${HOST} --web --insecure-storage --skip-ssh-key; ended=$?; rm -rf "$2"; exit $ended`, [adding, home])
+  await startJob(files, `env -u GH_TOKEN -u GITHUB_TOKEN HOME="$2" GH_CONFIG_DIR="$1" gh auth login --hostname ${HOST} --web --scopes ${WORKFLOW_SCOPE} --insecure-storage --skip-ssh-key; ended=$?; rm -rf "$2"; exit $ended`, [adding, home])
   const until = Date.now() + waitMs
   for (;;) {
     const state = jobState(files)

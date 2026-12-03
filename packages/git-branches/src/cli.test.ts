@@ -492,7 +492,19 @@ test("a push GitHub refused for a token without the workflow scope says exactly 
   const refused = { ok: false as const, reason: 'push-failed' as const, branch: 'agent-fix', detail: "! [remote rejected] agent-fix -> agent-fix (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)" }
   assert.equal(
     pushRefusalLine('/w', refused, '/home/a/.config/openagent-github/brillout-agent'),
-    'agent-fix could not be pushed: GitHub refused it: the account\'s token lacks the `workflow` scope, which a push that changes files under .github/workflows needs. Add it once with: GH_CONFIG_DIR=/home/a/.config/openagent-github/brillout-agent gh auth refresh -h github.com -s workflow',
+    'agent-fix could not be pushed: GitHub refused it: the account\'s token lacks the `workflow` scope, which a push that changes files under .github/workflows needs. Add it once with: GH_CONFIG_DIR=/home/a/.config/openagent-github/brillout-agent gh auth refresh -h github.com -s workflow --insecure-storage',
   )
   assert.equal(pushRefusalLine('/w', { ...refused, detail: 'Permission to vikejs/vike.git denied to brillout-agent.' }, undefined), 'agent-fix could not be pushed: Permission to vikejs/vike.git denied to brillout-agent.')
+})
+
+test('a push refused for the workflow scope to a fork GitHub would not bring up for that scope blames the fork being behind, not the branch, with the two ways out', () => {
+  const refused = { ok: false as const, reason: 'push-failed' as const, branch: 'agent-fix', forkBehind: 'brillout-agent/vike', detail: '! [remote rejected] agent-fix -> agent-fix (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)' }
+  const line = pushRefusalLine('/w', refused, '/home/a/.openagent-github/brillout-agent')
+  assert.equal(
+    line,
+    'agent-fix could not be pushed: GitHub refused it: the fork brillout-agent/vike is behind the project, which changed files under .github/workflows since, and bringing the fork up to it needs the `workflow` scope, which the account\'s token lacks. Add the scope once with: GH_CONFIG_DIR=/home/a/.openagent-github/brillout-agent gh auth refresh -h github.com -s workflow --insecure-storage, or press Sync fork on https://github.com/brillout-agent/vike; then push again',
+  )
+  assert.doesNotMatch(line, /the branch changes/)
+  // Refused for another reason: the fork is not blamed.
+  assert.equal(pushRefusalLine('/w', { ...refused, detail: 'Permission to brillout-agent/vike.git denied to octo.' }, undefined), 'agent-fix could not be pushed: Permission to brillout-agent/vike.git denied to octo.')
 })

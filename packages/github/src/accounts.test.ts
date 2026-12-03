@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { GhRunner } from './gh.js'
-import { VERIFIED_MS, accountLogins, ghState, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, useForRuns, verifiedToken } from './accounts.js'
+import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, useForRuns, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
 import { gitDirsOf } from './module.js'
 import { sessionFolder } from '@openagt/git-branches'
@@ -21,12 +21,12 @@ import { runCli, type CliDeps } from './cli.js'
  * account's unless `whose` says another. `revoked` accounts GitHub no longer takes.
  */
 const ghWith =
-  (asked: { args: string[]; env?: Record<string, string>; input?: string }[] = [], opts: { whose?: Record<string, string>; revoked?: string[] } = {}): GhRunner =>
+  (asked: { args: string[]; env?: Record<string, string>; input?: string }[] = [], opts: { whose?: Record<string, string>; revoked?: string[]; scopes?: Record<string, string> } = {}): GhRunner =>
   async (args, _cwd, env, input) => {
     asked.push({ args, ...(env ? { env } : {}), ...(input !== undefined ? { input } : {}) })
     const folder = env?.['GH_CONFIG_DIR'] ? basename(env['GH_CONFIG_DIR']) : ''
     if (args[0] === '--version') return 'gh version 2.93.0\n'
-    if (args[0] === 'auth' && args[1] === 'status') return opts.revoked?.includes(folder) ? Promise.reject(new Error('token is invalid')) : ''
+    if (args[0] === 'auth' && args[1] === 'status') return opts.revoked?.includes(folder) ? Promise.reject(new Error('token is invalid')) : opts.scopes?.[folder] !== undefined ? `github.com\n  ✓ Logged in to github.com account ${folder}\n  - Token scopes: ${opts.scopes[folder]}\n` : ''
     if (args[0] === 'auth' && args[1] === 'token') return `tok-${folder}\n`
     if (args[0] === 'auth' && args[1] === 'login') {
       writeFileSync(join(env!['GH_CONFIG_DIR']!, 'hosts.yml'), 'github.com: {}\n')
@@ -204,6 +204,35 @@ test(
     // No facts kept, or nowhere given: git signs as it would.
     assert.equal(runEnv('tok', account, undefined, gitEnv, session)['GIT_CONFIG_COUNT'], '4')
     assert.equal(runEnv('tok', account, facts, gitEnv)['GIT_CONFIG_COUNT'], '4')
+  }),
+)
+
+test(
+  'an account signed in without the workflow scope says so, with the command that adds it as that account; one with it, or whose scopes gh does not name, says nothing',
+  withDir(async dir => {
+    const env = { XDG_CONFIG_HOME: dir }
+    const root = join(dir, 'openagent-github')
+    account(root, 'octo')
+    account(root, 'octo-agent')
+    account(root, 'octo-app')
+    const gh = ghWith([], { scopes: { octo: "'gist', 'read:org', 'repo'", 'octo-agent': "'gist', 'read:org', 'repo', 'workflow'" } })
+    assert.deepEqual((await ghState(root, '/r', gh)) as unknown, {
+      installed: true,
+      accounts: [
+        { login: 'octo', ok: true, workflow: false },
+        { login: 'octo-agent', ok: true },
+        { login: 'octo-app', ok: true },
+      ],
+    })
+    const said = await run(['accounts'], { gh, env, hasBrew: async () => true, installing: () => undefined, underWay: () => undefined })
+    assert.deepEqual(said.out['accounts'], [
+      { login: 'octo', ok: true, runs: true, avatar: 'https://github.com/octo.png?size=64', addWorkflowScope: `GH_CONFIG_DIR=${join(root, 'octo')} gh auth refresh -h github.com -s workflow --insecure-storage` },
+      { login: 'octo-agent', ok: true, runs: false, avatar: 'https://github.com/octo-agent.png?size=64' },
+      { login: 'octo-app', ok: true, runs: false, avatar: 'https://github.com/octo-app.png?size=64' },
+    ])
+    assert.equal(hasWorkflowScope("  - Token scopes: 'repo', 'workflow'"), true)
+    assert.equal(hasWorkflowScope("  - Token scopes: 'repo', 'workflows:read'"), false)
+    assert.equal(hasWorkflowScope('  - Token: github_pat_****'), true, 'a token with no scopes named is not said to lack one')
   }),
 )
 
@@ -494,7 +523,7 @@ test('a browser login goes into a folder of its own, with no token from the envi
     // A home with no keychain in it, gone once the login ended.
     assert.equal(home, join(root, '.adding', '.home'))
     assert.ok(!existsSync(join(root, 'octo', '.home')))
-    assert.equal(asked[0], `GH_CONFIG_DIR=${join(root, '.adding')} GH_TOKEN=unset auth login --hostname github.com --web --insecure-storage --skip-ssh-key`)
+    assert.equal(asked[0], `GH_CONFIG_DIR=${join(root, '.adding')} GH_TOKEN=unset auth login --hostname github.com --web --scopes workflow --insecure-storage --skip-ssh-key`)
     assert.deepEqual(accountLogins(root), ['octo'])
     assert.deepEqual(JSON.parse(readFileSync(join(root, 'octo', 'account.json'), 'utf8')), { login: 'octo', id: 42, name: 'Octo Cat' })
     assert.ok(!existsSync(join(root, '.adding')))

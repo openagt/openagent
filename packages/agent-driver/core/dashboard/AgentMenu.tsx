@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bot, ChevronDown, Gauge, Sparkles, UserRound, Users } from 'lucide-react'
 import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
 import {
@@ -344,6 +344,20 @@ function ModelRow({ models, model, busy, onModel }: { models: AgentOption['model
   )
 }
 
+/** How long the launcher waits for the accounts before it draws the agent, model and effort without them. */
+export const ACCOUNTS_WAIT_MS = 2_000
+
+/** Whether `ms` passed while `waiting`: true from then on. */
+function useLater(ms: number, waiting: boolean): boolean {
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    if (!waiting || past) return
+    const timer = setTimeout(() => setPast(true), ms)
+    return () => clearTimeout(timer)
+  }, [ms, waiting, past])
+  return past
+}
+
 /** In the launcher and in a profile's editor: the menu, and in a profile its accounts. */
 function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiComposerControlProps) {
   const host = useModuleHost()
@@ -366,7 +380,9 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const current = agents.find(one => one.value === agent?.id)
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
   // The launcher's line says the model and the account its run takes in one step: once the accounts are read, so the account is not added to a line already drawn.
-  const ready = box !== 'launcher' || ((slice.driver !== undefined || picked !== undefined) && accountsKnown)
+  // A read of them that fails, or has not answered in a moment, waits no longer: the agent, model and effort are drawn, the account added once it comes.
+  const waitedLong = useLater(ACCOUNTS_WAIT_MS, box === 'launcher' && !accountsKnown)
+  const ready = box !== 'launcher' || ((slice.driver !== undefined || picked !== undefined) && (accountsKnown || waitedLong))
   const said = ready && agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.

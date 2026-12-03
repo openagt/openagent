@@ -1,6 +1,6 @@
 import { nodeGitRunner, pushBranch } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
-import { checkoutOn, currentBranch, isWorktreeRoot, projectRoot, worktreeClean } from './worktree.js'
+import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
 
 /**
  * Pushing a branch to origin (#1820): the last git step of an agent's work, and the step before
@@ -31,7 +31,17 @@ export type PushOutcome =
   | { ok: true; branch: string; pushed: boolean }
   | { ok: false; reason: 'not-a-worktree' }
   | { ok: false; reason: 'no-branch'; branch?: string }
-  | { ok: false; reason: 'dirty' | 'push-failed'; branch: string; detail?: string }
+  | { ok: false; reason: 'dirty'; branch: string; detail?: string }
+  /** `forkBehind`: the fork pushes go to, left behind the project for want of the `workflow` scope ({@link FORK_NEEDS_WORKFLOW_SCOPE}). */
+  | { ok: false; reason: 'push-failed'; branch: string; detail?: string; forkBehind?: string }
+
+/**
+ * The git setting a git host's package leaves in a checkout's own config when the fork its pushes
+ * go to could not be brought up to the project for want of the `workflow` scope (the project changed
+ * files under .github/workflows since): its value is the fork, as `owner/repo`. A push it then
+ * refuses for that scope is refused for the fork's state, not for the branch's own changes.
+ */
+export const FORK_NEEDS_WORKFLOW_SCOPE = 'openagent.forkNeedsWorkflowScope'
 
 /** Push the branch the checkout at `path` is on, once the checkout is clean. */
 export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner()): Promise<PushOutcome> {
@@ -39,7 +49,8 @@ export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner(
   const branch = await currentBranch(path, git)
   if (!branch) return { ok: false, reason: 'no-branch' }
   if (!(await worktreeClean(path, git).catch(() => false))) return { ok: false, reason: 'dirty', branch }
-  return push(await projectRoot(path, git), branch, git)
+  // From the checkout itself: its own config may send its pushes elsewhere than the project's folder's (a fork of the account's).
+  return push(path, branch, git)
 }
 
 /**
@@ -59,8 +70,10 @@ export async function pushBranchByName(repo: string, branch: string, git: GitRun
   return { ok: true, branch, pushed: false }
 }
 
-/** Push `branch` to origin, from `repo`: pushed, or git's own line on why not. */
+/** Push `branch` to origin, from `repo`: pushed, or git's own line on why not, with the fork its config says is behind. */
 async function push(repo: string, branch: string, git: GitRunner): Promise<PushOutcome> {
   const pushed = await pushBranch(repo, branch, git)
-  return pushed.ok ? { ok: true, branch, pushed: true } : { ok: false, reason: 'push-failed', branch, detail: pushed.error }
+  if (pushed.ok) return { ok: true, branch, pushed: true }
+  const behind = (await git(['config', '--get', FORK_NEEDS_WORKFLOW_SCOPE], repo).catch(() => '')).trim()
+  return { ok: false, reason: 'push-failed', branch, detail: pushed.error, ...(behind ? { forkBehind: behind } : {}) }
 }

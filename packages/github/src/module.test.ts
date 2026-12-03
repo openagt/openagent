@@ -294,3 +294,17 @@ test("a run told to publish whose account cannot write to the project has its ch
   assert.deepEqual(asked, ['/projects/shop/.branches/agent-x'])
   assert.match(publishing.context.join('\n'), /your pushes go to its fork brillout-agent\/vike, and your pull request goes from there into the project/)
 })
+
+test("a run whose fork GitHub would not bring up to the project for want of the workflow scope has its agent told why its push will be refused, and the two ways out", async () => {
+  const behind = 'gh: Upstream commits contain workflow changes, which require the `workflow` scope or `workflows` permission to merge. (HTTP 422)'
+  const step = stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind }) })
+  const run = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x', options: { publish: 'pr' } })
+  run.env['GH_CONFIG_DIR'] = '/home/a/.openagent-github/brillout-agent'
+  await step.run(run)
+  const told = run.context.join('\n')
+  assert.match(told, /Your push to it will be refused: GitHub refused it: the fork brillout-agent\/vike is behind the project, which changed files under \.github\/workflows since/)
+  assert.match(told, /GH_CONFIG_DIR=\/home\/a\/\.openagent-github\/brillout-agent gh auth refresh -h github\.com -s workflow --insecure-storage, or press Sync fork on https:\/\/github\.com\/brillout-agent\/vike/)
+  const other = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x', options: { publish: 'pr' } })
+  await stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) }).run(other)
+  assert.match(other.context.join('\n'), /The fork could not be brought up to the project: gh: There are merge conflicts \(HTTP 409\)\./)
+})

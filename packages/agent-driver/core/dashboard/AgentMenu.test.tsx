@@ -301,6 +301,34 @@ describe('the control under the message box', () => {
     expect((await screen.findByRole('button', { name: 'Account' })).textContent).toBe('Ada')
   })
 
+  test("the launcher's accounts read hanging does not keep the agent from being picked: after a moment it draws the agent, model and effort without the account, and adds the account once it comes", async () => {
+    const { host: base } = hostFor()
+    // The list of accounts does not answer until let go.
+    let answer: (result: ModuleCallResult) => void = () => {}
+    const slow = new Promise<ModuleCallResult>(resolve => (answer = resolve))
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'list' ? slow : base.callComputer(name, input)))
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(screen.queryByRole('radiogroup', { name: 'Coding agent' })).toBeNull()
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' }), { timeout: 4_000 })
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
+    // Claude Code and Codex can be picked while the accounts are still out.
+    expect(within(segments('Coding agent')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Claude Code', 'Codex'])
+    answer({ ok: true, output: LISTED })
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: 'Opus 5.5 Low · Ada' }))
+    expect((await screen.findByRole('button', { name: 'Account' })).textContent).toMatch(/^Ada/)
+  })
+
+  test("the launcher's accounts read failing draws the agent, model and effort without the account", async () => {
+    const { host: base } = hostFor()
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'list' ? Promise.resolve({ ok: false, error: 'the accounts could not be read' }) : base.callComputer(name, input)))
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' }), { timeout: 1_500 })
+    expect(screen.getByRole('radiogroup', { name: 'Coding agent' })).toBeTruthy()
+  })
+
   test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {
     const { host } = hostFor({ agents: [OFFERED[0], { ...OFFERED[1], models: { models: [], error: '`codex` not found', missing: true } }], list: { claude: [], codex: [{ name: 'This computer', who: 'Ada L', own: true }], notInstalled: ['codex'] } })
     renderWithHost(<Box box="launcher" />, host)

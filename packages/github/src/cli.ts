@@ -14,7 +14,7 @@ import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
 import { DIARY_ENV, byline, bylineOf, writeComment, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
-import { HOST, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { closeMergedTickets } from '@openagt/tickets'
 import { accountNamed, tokenOf, workingGh } from './working-account.js'
@@ -39,7 +39,7 @@ ${helpRows([
   ['requests [--branch <b>] [--state open|merged|all] [--since <iso>]', `the project's pull requests, newest first: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
   ['comment <number> --body <text>', `post a comment on issue or pull request <number>: its id and url. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green. An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not`],
-  ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address; {} when it pushes to the project itself`],
+  ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
   ['merge <number>', 'land pull request <number>: a draft is marked ready, then the merge is armed as --merge arms it'],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass; what --merge starts where the repository has no auto-merge`],
@@ -47,7 +47,7 @@ ${helpRows([
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
   ['people <email>...', `the GitHub accounts behind the project's commit emails: [{ email, login, avatar }], one per email a commit of the repository's is signed with by an account, or that is GitHub's own address for one (at most 20 asked at once); any other email is left out`],
-  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar }], loggingIn? }; a host other than github.com is refused (not-mine)`],
+  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
   ['use <login>', `OpenAgent's runs use <login> from now on, one of its accounts`],
   ['login', 'add an account to OpenAgent, logged in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
   ['stop-login', `give up the login under way: its gh stops waiting, nothing of it is kept. The account is OpenAgent's own: the person's gh, git and keychain stay as they are`],
@@ -176,6 +176,8 @@ export interface GithubAccount {
   runs: boolean
   /** Whether GitHub still takes its login. */
   ok: boolean
+  /** Its token lacks the `workflow` scope (signed in before OpenAgent asked for it): the command that adds it, beside signing in again. */
+  addWorkflowScope?: string
   /** Its public picture: an https address. */
   avatar: string
   /** On a machine shared by a team: whose it is (a GitHub username), whether it is the caller's, and whether its owner shares it. */
@@ -227,7 +229,13 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
     installed: state.installed,
     ...(installWith !== undefined ? { install: installWith } : {}),
     // Each one's public picture, so a page shows whose it is with no login asked.
-    accounts: accounts.map(a => ({ ...a, runs: a.login === runs, avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64` })),
+    // One whose token lacks the workflow scope says how to add it.
+    accounts: accounts.map(({ workflow, ...a }) => ({
+      ...a,
+      runs: a.login === runs,
+      avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64`,
+      ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
+    })),
     ...(loggingIn ? { loggingIn } : {}),
     // The install a press started: going on, or why it failed while gh is still not here.
     ...(install?.running ? { installing: true } : !state.installed && install?.failed !== undefined ? { installFailed: install.failed } : {}),
@@ -283,7 +291,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     parseCommandArgs(args, {}, 0)
     const target = await pushTarget(cwd, { gh, git, point: true })
     if (!target.ok) throw new Refused({ ok: false, reason: 'fork-failed', detail: target.error }, target.error)
-    return { ok: true, ...(target.fork !== undefined ? { fork: target.fork } : {}) }
+    return { ok: true, ...(target.fork !== undefined ? { fork: target.fork } : {}), ...(target.behind !== undefined ? { behind: target.behind } : {}) }
   }),
 
   merge: asOpenAgent(async (args, { cwd, gh, git, watch }) => {
