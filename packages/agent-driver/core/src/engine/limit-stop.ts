@@ -97,7 +97,7 @@ export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginTher
 export async function runAccountOf(root: string, id: string): Promise<string | undefined> {
   const folder = await folderOf(root, id).catch(() => undefined)
   const live = folder ? await liveCard(folder.path, id).catch(() => undefined) : undefined
-  return (live ?? (await findRun(root, id).catch(() => undefined)))?.account
+  return live?.account ?? (await findRun(root, id).catch(() => undefined))?.account
 }
 
 /** What {@link limitStopOf} reads with: swapped in tests. */

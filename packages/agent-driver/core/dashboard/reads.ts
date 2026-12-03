@@ -26,7 +26,7 @@ export function useAgentsOffered(host: ModuleHost): AgentOffered[] | undefined {
  * saved. Read again at once when a profile is picked for every next run.
  */
 export function usePicked(host: ModuleHost): { picked: AgentPick | undefined; pick: (next: AgentPick) => Promise<void> } {
-  const { value, reload } = usePolled<AgentPick | undefined>(() => server(host).picked({}), undefined, SELDOM_MS, [], { remember: 'agent-driver:picked', stored: true }, nextRunAgain)
+  const { value, reload } = usePolled<AgentPick | undefined>(() => server(host).picked({}), undefined, SELDOM_MS, [], { remember: 'agent-driver:picked' }, nextRunAgain)
   return {
     picked: value,
     pick: async next => {

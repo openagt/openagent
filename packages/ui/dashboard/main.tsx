@@ -27,11 +27,11 @@ const root = document.getElementById('root')
 if (!root) throw new Error('no #root in index.html')
 
 // Team mode first (lib/team.ts): on a shared machine a browser not signed in gets the sign-in and
-// nothing of the dashboard. One small read of this computer's own server, before the first frame.
+// nothing of the dashboard. The document's loading frame stays in place while this read is out.
 void readTeamState().then(team => {
   const signedOut = team.on && team.person === undefined
   setDrawnSignedIn(!signedOut)
-  // Rendered at once once that is read: the first frame has the sidebar, so the switch from the
+  // Rendered at once once that is read: the app has the sidebar as soon as it mounts, so the switch from the
   // website's landing page has the logo and toggle to keep still.
   const reactRoot = createRoot(root)
   flushSync(() =>

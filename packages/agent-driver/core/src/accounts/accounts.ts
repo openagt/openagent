@@ -106,10 +106,36 @@ export function nameOwnAccount(name: string, path: string): AgentAccount[] {
 
 /** The account named `name` first: the one runs try first from now on. */
 export function useFirst(name: string, path: string): AgentAccount[] {
-  return changeAccounts(accounts => {
-    const picked = accounts.find(a => a.name === name)
-    return picked ? [picked, ...accounts.filter(a => a !== picked)] : accounts
-  }, path)
+  return changeAccounts(accounts => preferredFirst(accounts, name), path)
+}
+
+/** On a team, each person's preferred account is saved beside the list, by their GitHub login. */
+function preferencePath(path: string, caller: TeamCaller): string {
+  return `${path}.first-${encodeURIComponent(caller.login.toLowerCase())}`
+}
+
+export function preferredAccount(path: string, caller: TeamCaller | undefined): string | undefined {
+  if (!caller) return undefined
+  try {
+    return readFileSync(preferencePath(path, caller), 'utf8') || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Move a preferred account to the front of a list without changing the others' order. */
+export function preferredFirst<T extends { name: string }>(accounts: T[], prefer: string | undefined): T[] {
+  const preferred = accounts.find(account => account.name === prefer)
+  return preferred ? [preferred, ...accounts.filter(account => account !== preferred)] : accounts
+}
+
+/** Choose the first account for this person, or the machine's order when Team mode is off. */
+export function chooseFirst(name: string, path: string, caller: TeamCaller | undefined): AgentAccount[] | undefined {
+  const available = accountsFor(readAccounts(path), caller)
+  if (!available.some(account => account.name === name)) return undefined
+  if (!caller) return useFirst(name, path)
+  writePrivate(preferencePath(path, caller), name)
+  return preferredFirst(available, name)
 }
 
 /** Whether a limit keeps the account out now. */

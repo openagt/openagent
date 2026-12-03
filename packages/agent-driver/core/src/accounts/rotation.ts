@@ -1,4 +1,4 @@
-import { accountsFor, accountsPath, freesIn, isLimited, markLimited, noteWindows, pickAccount, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { accountsFor, accountsPath, freesIn, isLimited, markLimited, noteWindows, pickAccount, preferredAccount, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn, TeamCaller } from '@openagt/hooks'
 
 // The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
@@ -66,13 +66,14 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     if (result.turn === undefined) throw result.failure
     return result.turn
   }
+  const prefer = on.option.prefer ?? preferredAccount(on.path, on.option.caller)
   const first = usable(readAccounts(on.path))
   if (first.length < 2) return ended(await on.run(first[0]!, on.text, on.opts))
   let said = on.text
   let sent = on.opts
   for (;;) {
     const all = usable(readAccounts(on.path))
-    const account = (on.current.account !== undefined ? all.find(a => a.name === on.current.account && !isLimited(a, now())) : undefined) ?? pickAccount(all, now(), on.option.prefer)
+    const account = (on.current.account !== undefined ? all.find(a => a.name === on.current.account && !isLimited(a, now())) : undefined) ?? pickAccount(all, now(), prefer)
     if (account === undefined) throw new UsageLimitError(allLimited(all, on.agent, now()))
     on.current.account = account.name
     // Which of them it is on, for its record: the session's line says it beside the model.
@@ -102,7 +103,7 @@ export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | '
   const addedThere = (env: NodeJS.ProcessEnv) => (account: AgentAccount): boolean => logins.addedLoginThere?.(account, env) !== false
   return {
     // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names.
-    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer),
+    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer ?? preferredAccount(path(env), option.caller)),
     turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env) }),
   }
 }

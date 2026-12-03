@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -57,6 +57,7 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     await skill(root, 'style', false)
     await git(root, 'add', '-A')
     await git(root, 'commit', '-q', '-m', 'skills')
+    await git(root, 'push', '-q', 'origin', 'main')
     const asked: unknown[] = []
     const host = rpcHost({ root, modulesOn: async opts => (asked.push(opts), MODULES) })
     const choices = await skillChoices(host, {})
@@ -86,18 +87,47 @@ test('what the profile in force has of the skills: the one named, else the one p
   assert.deepEqual((await skillChoices(host, { profile: 'gone' })).profile, {}, 'a profile not here is Default')
 })
 
-test("the box's commands are the project's command skills, each waiting while it is not on the branch runs start from; none with no project", async () => {
+test("the launcher fetches origin's main and reads its skills and command text while the project folder is on another branch", async () => {
   const { root, done } = await repository()
   try {
+    await skill(root, 'old', true)
+    await git(root, 'add', '-A')
+    await git(root, 'commit', '-q', '-m', 'old skills')
+    await git(root, 'push', '-q', 'origin', 'main')
+    const other = join(root, '..', 'other')
+    await git(root, 'clone', '-q', join(root, '..', 'origin.git'), other)
+    await rm(join(other, '.agents', 'skills', 'old'), { recursive: true })
+    await skill(other, 'plan', true)
+    await skill(other, 'style', false)
+    await mkdir(join(other, '.claude', 'skills'), { recursive: true })
+    await symlink('../../.agents/skills/plan', join(other, '.claude', 'skills', 'alias'))
+    await git(other, 'add', '-A')
+    await git(other, 'commit', '-q', '-m', 'new skills')
+    await git(other, 'push', '-q', 'origin', 'main')
+    await git(root, 'checkout', '-q', '-b', 'my-work')
+    await skill(root, 'local', true)
+    const host = rpcHost({ root })
+    const [choices, listed] = await Promise.all([skillChoices(host, {}), commands(host, {})])
+    assert.deepEqual(choices.project.sort(), ['alias', 'plan', 'style'])
+    assert.deepEqual(listed, [{ name: 'alias', description: 'plan it.' }, { name: 'plan', description: 'plan it.' }])
+    assert.equal((await git(root, 'branch', '--show-current')).trim(), 'my-work')
+  } finally {
+    await done()
+  }
+})
+
+test('the launcher still reads skills and commands from the folder when there is no remote', async () => {
+  const { root, done } = await repository()
+  try {
+    await git(root, 'remote', 'remove', 'origin')
     await skill(root, 'plan', true)
     await skill(root, 'style', false)
     await git(root, 'add', '-A')
     await git(root, 'commit', '-q', '-m', 'skills')
-    await git(root, 'push', '-q', 'origin', 'main')
-    await git(root, 'fetch', '-q', 'origin')
-    await skill(root, 'ship', true)
+    await writeFile(join(root, '.agents/skills/plan/SKILL.md'), '---\ndescription: Updated in the folder.\ndisable-model-invocation: true\n---\n')
     const host = rpcHost({ root })
-    assert.deepEqual(await commands(host, {}), [{ name: 'plan', description: 'plan it.' }, { name: 'ship', description: 'ship it.', waiting: 'main' }])
+    assert.deepEqual((await skillChoices(host, {})).project, ['plan', 'style'])
+    assert.deepEqual(await commands(host, {}), [{ name: 'plan', description: 'Updated in the folder.' }])
     assert.deepEqual(await commands(rpcHost({ root, project: async () => undefined }), {}), [])
   } finally {
     await done()

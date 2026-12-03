@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
+import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
 
@@ -36,5 +37,22 @@ test('only fingerprinted assets are immutable, the host modules among them; inde
   } finally {
     server.close()
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a session deep link has its loading frame in the HTML before the app starts', async () => {
+  const built = fileURLToPath(new URL('../../dist/dashboard-bundle', import.meta.url))
+  const server = createServer((req, res) => void serveClientBundle(req, res, built))
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const page = await fetch(`${base}/project/2026-12-03T16-41-27-724Z`)
+    assert.equal(page.status, 200)
+    const html = await page.text()
+    assert.match(html, /<div id="root">\s*<div class="boot-frame">/)
+    assert.match(html, /<aside class="boot-sidebar"/)
+    assert.match(html, /<main class="boot-page"><span role="status">Loading OpenAgent…<\/span><\/main>/)
+  } finally {
+    server.close()
   }
 })

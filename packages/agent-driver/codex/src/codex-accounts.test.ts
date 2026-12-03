@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { PassThrough, Readable } from 'node:stream'
 import type { SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
+import { askCodex } from './codex-ask.js'
 import { accountHome, codexAccountsDir, codexWho, codexWindows, loginCodex, readCodexUsage } from './codex-accounts.js'
 
 async function inDir(body: (dir: string) => Promise<void>): Promise<void> {
@@ -137,6 +138,25 @@ test('Codex\'s rate-limit windows are named by how long they last, full ones cap
     ],
   )
   assert.deepEqual(codexWindows(null), [])
+})
+
+test('a Codex probe that closes stdin before answering fails without crashing its caller', async () => {
+  const spawn: SpawnLike = () => {
+    const stdin = new PassThrough()
+    const child: SpawnedProcess = {
+      stdin,
+      stdout: null,
+      stderr: Readable.from(['Codex is unavailable.']),
+      on(event, listener) {
+        if (event === 'close') stdin.once('close', () => (listener as (code: number) => void)(1))
+        return child
+      },
+      kill: () => undefined,
+    }
+    stdin.on('data', () => stdin.destroy(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })))
+    return child
+  }
+  await assert.rejects(askCodex({ home: '/accounts/test', spawn }), /Codex ended before it answered: Codex is unavailable/)
 })
 
 test('how full an account is, read now from its own home', async () => {

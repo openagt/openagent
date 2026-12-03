@@ -2,11 +2,6 @@ import { nodeGitRunner, originDefaultBranch } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 import { currentBranch } from './worktree.js'
 
-// A project's folder behind its remote (#2421). An agent's checkout starts from the remote's main
-// branch, fetched first, but the folder itself is updated by nothing: after pull requests merge it
-// stays where it was, and what the dashboard reads from it (the skills, the commands, the files)
-// stays old with it. This says by how much, and brings the folder up on the person's press.
-
 /** The folder's branch, and how many of the remote's commits it lacks. */
 export interface FolderBehind {
   /** The main branch, by its short name (`main`). */
@@ -18,7 +13,7 @@ export interface FolderBehind {
 const FRESH_MS = 60_000
 /** How long a read waits for the fetch that freshens it; the fetch itself goes on. */
 const FETCH_WAIT_MS = 5_000
-const fetched = new Map<string, number>()
+const fetched = new Map<string, { at: number; done: Promise<boolean> }>()
 
 export interface FolderBehindDeps {
   /** Local git. */
@@ -36,22 +31,74 @@ async function mainOf(cwd: string, git: GitRunner): Promise<{ ref: string; branc
   return (await currentBranch(cwd, git)) === branch ? { ref, branch } : undefined
 }
 
-/**
- * How far the project's folder is behind its remote's main branch; nothing when it is not: up to
- * date, on another branch, or with no remote. The remote is fetched first, at most once a minute
- * per folder, so a pull request merged a moment ago counts.
- */
+function fetchMain(cwd: string, ref: string, origin: GitRunner, force = false): Promise<boolean> {
+  const key = `${cwd}\0${ref}`
+  const previous = fetched.get(key)
+  if (!force && previous && Date.now() - previous.at < FRESH_MS) return previous.done
+  const done = origin(['fetch', '--quiet', '--no-write-fetch-head', 'origin', `+refs/heads/${ref.slice('origin/'.length)}:refs/remotes/${ref}`], cwd)
+    .then(() => true, () => false)
+  fetched.set(key, { at: Date.now(), done })
+  return done
+}
+
+/** Origin's default branch, after a best-effort refresh shared by reads of this clone. */
+export async function freshOriginMain(cwd: string, deps: FolderBehindDeps = {}): Promise<string | undefined> {
+  const ref = await originDefaultBranch(cwd, deps.git)
+  if (!ref || !deps.origin) return ref
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      fetchMain(cwd, ref, deps.origin),
+      new Promise(resolve => { timer = setTimeout(resolve, FETCH_WAIT_MS).unref() }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+  return ref
+}
+
+/** How far the project's main checkout is behind its remote's main branch. */
 export async function readFolderBehind(cwd: string, deps: FolderBehindDeps = {}): Promise<FolderBehind | undefined> {
   const git = deps.git ?? nodeGitRunner()
   const main = await mainOf(cwd, git)
   if (!main) return undefined
-  if (deps.origin && Date.now() - (fetched.get(cwd) ?? 0) > FRESH_MS) {
-    fetched.set(cwd, Date.now())
-    const fetch = deps.origin(['fetch', '--quiet', 'origin', `+refs/heads/${main.branch}:refs/remotes/${main.ref}`], cwd).catch(() => undefined)
-    await Promise.race([fetch, new Promise(resolve => setTimeout(resolve, FETCH_WAIT_MS).unref())])
-  }
+  await freshOriginMain(cwd, deps)
   const behind = Number((await git(['rev-list', '--count', `HEAD..refs/remotes/${main.ref}`], cwd).catch(() => '0')).trim())
   return behind > 0 ? { branch: main.branch, behind } : undefined
+}
+
+type Blocked = FolderBehind & { reason: string }
+const updating = new Map<string, Promise<Blocked | undefined>>()
+
+/** Keep concurrent launcher reads and starts from racing to update the same checkout. */
+export async function syncProjectFolder(cwd: string, deps: FolderBehindDeps = {}): Promise<Blocked | undefined> {
+  const active = updating.get(cwd)
+  if (active) return active
+  const sync = syncFolder(cwd, deps)
+  updating.set(cwd, sync)
+  try {
+    return await sync
+  } finally {
+    updating.delete(cwd)
+  }
+}
+
+async function syncFolder(cwd: string, deps: FolderBehindDeps): Promise<Blocked | undefined> {
+  const git = deps.git ?? nodeGitRunner()
+  const behind = await readFolderBehind(cwd, deps)
+  if (!behind) return undefined
+  const ref = `refs/remotes/origin/${behind.branch}`
+  try {
+    const own = (await git(['rev-list', '--count', `${ref}..HEAD`], cwd)).trim() !== '0'
+    const dirty = (await git(['status', '--porcelain', '--untracked-files=normal'], cwd)).trim() !== ''
+    const reasons = [dirty ? 'uncommitted changes' : undefined, own ? 'commits of its own' : undefined].filter(Boolean)
+    if (reasons.length > 0) return { ...behind, reason: `The folder has ${reasons.join(' and ')}.` }
+    if (await currentBranch(cwd, git) !== behind.branch) return undefined
+    await git(['merge', '--ff-only', '--no-overwrite-ignore', '--quiet', ref], cwd)
+    return undefined
+  } catch {
+    return { ...behind, reason: 'Git could not update the folder automatically.' }
+  }
 }
 
 /**
@@ -82,20 +129,8 @@ export async function followMerge(cwd: string, deps: FolderBehindDeps = {}): Pro
   const git = deps.git ?? nodeGitRunner()
   const main = await mainOf(cwd, git).catch(() => undefined)
   if (!main) return false
-  if (deps.origin) {
-    fetched.set(cwd, Date.now())
-    const got = await deps.origin(['fetch', '--quiet', 'origin', `+refs/heads/${main.branch}:refs/remotes/${main.ref}`], cwd).then(
-      () => true,
-      () => false,
-    )
-    if (!got) return false
-  }
-  const changes = await git(['status', '--porcelain', '--untracked-files=no'], cwd).catch(() => undefined)
-  if (changes === undefined || changes.trim() !== '') return false
-  try {
-    await git(['merge', '--ff-only', '--quiet', `refs/remotes/${main.ref}`], cwd)
-    return true
-  } catch {
-    return false
-  }
+  if (deps.origin && !(await fetchMain(cwd, main.ref, deps.origin, true))) return false
+  if (await syncProjectFolder(cwd, { git }).catch(() => true)) return false
+  const same = await git(['rev-list', '--count', `HEAD...refs/remotes/${main.ref}`], cwd).catch(() => '')
+  return same.trim() === '0' && await currentBranch(cwd, git) === main.branch
 }

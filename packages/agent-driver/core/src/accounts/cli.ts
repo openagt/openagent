@@ -1,4 +1,4 @@
-import { readAccounts, shareAccount, shownAccounts, useFirst } from './accounts.js'
+import { readAccounts, shareAccount, shownAccounts, chooseFirst } from './accounts.js'
 import { callerFromEnv, ownsIt } from '@openagt/hooks'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { logOut, removeAdded } from './login.js'
@@ -120,8 +120,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     return 0
   }
   if (command === 'use-first') {
-    if (!readAccounts(wiring.path(list)).some(a => a.name === name)) return refuse(`There is no ${list} account named ${name}.`)
-    return answer(shownAccounts(useFirst(name, wiring.path(list)), caller))
+    const picked = chooseFirst(name, wiring.path(list), caller)
+    return picked ? answer(shownAccounts(picked, caller)) : refuse(`There is no ${list} account named ${name}.`)
   }
   if (command === 'remove') {
     if (!theirs(name)) return notTheirs(name)

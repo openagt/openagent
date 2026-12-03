@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { callerFromEnv, type AgentLogins } from '@openagt/hooks'
-import { OWN_NAME, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
+import { OWN_NAME, preferredAccount, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
 import { addingNow, type AddingNow } from './adding.js'
 import type { LoginWiring } from './wiring.js'
 
@@ -16,13 +16,15 @@ export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; com
  * of theirs: runs skip it then. Commands still take its `name`.
  */
 export async function listed(logins: AgentLogins, wiring: LoginWiring): Promise<ListedAccount[]> {
-  const accounts = shownAccounts(readAccounts(wiring.path(logins.list)), callerFromEnv(wiring.env))
+  const path = wiring.path(logins.list)
+  const caller = callerFromEnv(wiring.env)
+  const added = readAccounts(path)
+  const accounts = preferredFirst(shownAccounts(added, caller), preferredAccount(path, caller))
   const there = logins.ownLoginThere(wiring.env)
   const unnamed = (a: ShownAccount): boolean => a.name === OWN_NAME
   const who = accounts.some(a => a.own && unnamed(a)) ? await logins.ownName(wiring.env) : undefined
   const computer = hostname().replace(/\.local$/i, '')
   // An added one whose login is gone from this computer is signed out too: signed in to again under its name.
-  const added = readAccounts(wiring.path(logins.list))
   const outOfAdded = (a: ShownAccount): boolean => {
     const account = added.find(one => one.name === a.name && one.login !== undefined)
     return account !== undefined && logins.addedLoginThere?.(account, wiring.env) === false

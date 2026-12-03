@@ -118,6 +118,8 @@ export function ChatShape() {
           <ComposerShape />
         </div>
       }
-    />
+    >
+      <ChatNote><span role="status">Loading session…</span></ChatNote>
+    </ChatPane>
   )
 }

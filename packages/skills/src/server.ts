@@ -1,3 +1,4 @@
+import { freshOriginMain, originGit } from '@openagt/git-branches'
 import { PICKED_PROFILE, PROFILES, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
 import { read, type RpcHost } from '@openagt/hooks/rpc'
 import type { UiCommand } from '@openagt/hooks/ui'
@@ -52,6 +53,13 @@ export interface SkillChoices {
   profile: { without?: string[]; project?: SkillsOptions['project'] }
 }
 
+/** The ref a new session gets, using the same refresh as the project's folder notice. */
+async function launcherMain(host: RpcHost): Promise<string | undefined> {
+  const origin = await originGit(host.root, remote => host.gitAccess(remote))
+  const ref = await freshOriginMain(host.root, { origin })
+  return ref === undefined ? undefined : `refs/remotes/${ref}`
+}
+
 /**
  * What a session in the project picks from in the Skills line: the plugins on there that give its
  * runs something, the core modules' skills, and the project's own skills; with no project (a
@@ -62,7 +70,7 @@ export interface SkillChoices {
  */
 export const skillChoices = read(async (host: RpcHost, input: { profile?: string; every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
-  const [modules, own, saved, picked] = await Promise.all([host.modulesOn({ every: input.every === true }), project ? projectSkillNames(host.root) : [], host.settings.get(PROFILES).catch((): Profile[] => []), host.settings.get(PICKED_PROFILE).catch(() => undefined)])
+  const [modules, own, saved, picked] = await Promise.all([host.modulesOn({ every: input.every === true }), project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [], host.settings.get(PROFILES).catch((): Profile[] => []), host.settings.get(PICKED_PROFILE).catch(() => undefined)])
   const options = profileOf(saved, typeof input.profile === 'string' ? input.profile : picked).options
   const without: PluginsOptions['without'] = options.plugins?.without
   const projectPick = options.skills?.project
@@ -74,17 +82,15 @@ export const skillChoices = read(async (host: RpcHost, input: { profile?: string
   }
 })
 
-/**
- * The commands the message box offers in the project: its own skills written to be run by a person
- * (a skill's `command`), typed after the slash, each said waiting while it is not on the branch
- * runs start from. OpenAgent ships no prompt text: what a project can be asked to do is what its own
- * command skills say. None with no project.
- */
+/** The command skills available to a new session, read from origin's main when there is one. */
 export const commands = read(async (host: RpcHost, _input: object): Promise<UiCommand[]> => {
   if (!(await host.project())) return []
-  const [skills, start] = await Promise.all([readProjectSkills(host.root), startBranch(host.root)])
+  const ref = await launcherMain(host)
+  const skills = await readProjectSkills(host.root, ref)
   const listed = skills.filter(skill => skill.command).map(({ name, description }): UiCommand => ({ name, ...(description !== undefined ? { description } : {}) }))
-  if (!start || listed.length === 0) return listed
+  if (ref !== undefined || listed.length === 0) return listed
+  const start = await startBranch(host.root)
+  if (!start) return listed
   const on = await skillsOn(host.root, start.ref)
   return listed.map(command => (on.has(command.name) ? command : { ...command, waiting: start.name }))
 })

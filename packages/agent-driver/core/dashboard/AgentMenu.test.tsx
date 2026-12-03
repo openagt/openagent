@@ -293,12 +293,12 @@ describe('the control under the message box', () => {
 
   test('in a session on one of two or more accounts it says that account beside the model, as the launcher does', async () => {
     const { host: base } = hostFor()
-    const call = vi.fn(async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> => (name === 'sessionAccount' ? { ok: true, output: 'Dani' } : { ok: false, error: `no ${name}` }))
-    const host = { ...base, call }
+    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => name === 'sessionAccount' ? { ok: true, output: 'Dani' } : base.callComputer(name, input))
+    const host = { ...base, callComputer }
     const say = vi.fn()
     renderWithHost(<Box box="session" agentId="2026-12-03T15-32-47-862Z" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
     expect(await screen.findByText('Dani')).toBeTruthy()
-    expect(call).toHaveBeenCalledWith('p', 'sessionAccount', { agentId: '2026-12-03T15-32-47-862Z' })
+    expect(callComputer).toHaveBeenCalledWith('sessionAccount', { projectId: 'p', agentId: '2026-12-03T15-32-47-862Z' })
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: 'Opus 5.5 High · Dani' })
   })
 

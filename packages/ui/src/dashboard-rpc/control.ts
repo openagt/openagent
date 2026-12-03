@@ -82,9 +82,8 @@ export async function withdrawMessage(projectId: string, agentId: string, id: st
 }
 
 /**
- * Send now: the messages a working run has not read yet reach its agent at once, what it is running
- * going on in the background, as Claude Code's Send now does. With `messageId`, that message, queued
- * for after the turn, is handed over too: the send-now of its row in the queued messages' bar.
+ * With `messageId`, send that queued message at the agent's next step. With no id, hurry messages
+ * already handed over by letting the agent's current work continue in the background.
  */
 export async function sendNow(projectId: string, agentId: string, messageId?: string): Promise<SteerResult> {
   if (messageId !== undefined && (typeof messageId !== 'string' || messageId === '')) return { ok: false, error: 'unknown message' }

@@ -4,7 +4,8 @@ import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../in
 import { deleteRun, findRun, patchRun } from '../record-store.js'
 import { isRunId, type RunCard, type RunPatch } from '../record.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_AGENT, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
+import { pickedAgent } from '../agent-picks.js'
+import { callerEnv, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
 import { sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, runEvents, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, runProfile } from './profile.js'
@@ -463,8 +464,7 @@ async function withPicks(options: RunOptions, settings: () => Promise<Settings>)
   const profiled = pickedProfile === undefined ? options : { ...options, profiles: { ...options.profiles, profile: pickedProfile } }
   const asked = options['agent-driver'] ?? {}
   if (asked.driver !== undefined || read === undefined) return profiled
-  const profile = (await runProfile(pickedProfile, read).catch(() => undefined))?.options['agent-driver'] ?? {}
-  const picked: AgentPick = profile.driver !== undefined ? profile : await read.get(PICKED_AGENT).catch(() => ({}))
+  const picked: AgentPick = await pickedAgent(read, pickedProfile).catch(() => ({}))
   const agent = { ...(picked.driver !== undefined ? { driver: picked.driver } : {}), ...(picked.model !== undefined ? { model: picked.model } : {}), ...(picked.effort !== undefined ? { effort: picked.effort } : {}) }
   return Object.keys(agent).length === 0 ? profiled : { ...profiled, 'agent-driver': { ...asked, ...agent } }
 }

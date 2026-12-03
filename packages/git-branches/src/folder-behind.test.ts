@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
+import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { gitBranchesModule } from './module.js'
 import { followMerge, readFolderBehind, updateFolder } from './folder-behind.js'
 
 // A project's folder behind its remote (#2421), on real repositories: a remote, the project's
@@ -136,6 +138,53 @@ test('a merge just made brings a clean folder on main up to it; one with changes
     // On another branch: not touched.
     await git(['checkout', '--quiet', '-b', 'work'], folder)
     assert.equal(await followMerge(folder, { origin: git }), false)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('opening a project automatically fast-forwards its clean folder and leaves no notice', async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await merge(1)
+    const hooks = gitBranchesModule({ git }).hooks
+    const project = { id: 'p', name: 'project', dir: folder }
+    await Promise.all([hooks['app.attention']!({ project }, fakeApp()), hooks['app.attention']!({ project }, fakeApp())]).then(items => assert.deepEqual(items, [[], []]))
+    assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('opening a project explains why automatic pull was skipped and still offers Pull', async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await merge(1)
+    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const args = { project: { id: 'p', name: 'project', dir: folder } }
+    await writeFile(join(folder, 'mine.md'), 'untracked\n')
+    const [dirty] = await attention(args, fakeApp())
+    assert.equal(dirty?.detail, 'The folder has uncommitted changes.')
+    assert.deepEqual(dirty?.fix, { label: 'Pull', action: 'update-folder' })
+    assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
+    await commit(folder, 'mine.md', 'committed\n')
+    const [diverged] = await attention(args, fakeApp())
+    assert.equal(diverged?.detail, 'The folder has commits of its own.')
+    assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('starting a session fetches main and fast-forwards the project folder too', async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await merge(1)
+    const [checkout] = gitBranchesModule({ git }).hooks['run.step']!
+    const run = fakeRun({ id: 'run1', project: { id: 'p', name: 'project', dir: folder } })
+    await checkout!.run(run)
+    assert.equal(await readFile(join(run.workspace!, 'merged-1.md'), 'utf8'), 'merged\n')
+    assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
   } finally {
     await cleanup()
   }

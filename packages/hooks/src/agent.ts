@@ -746,9 +746,8 @@ export type InboxLine =
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
   | { kind: 'cancel'; id: string }
   /**
-   * Hand the waiting messages to the agent now: what it is running goes on in the background, as
-   * Claude Code's Send now does. With `id`, the message `id` queued for after the turn (`later`) is
-   * handed over too, read at the agent's next step: the send-now of its row in the queued messages' bar.
+   * With `id`, promote that queued message to delivery at the agent's next step. Without an id,
+   * hurry messages already handed over by moving the agent's current work into the background.
    */
   | { kind: 'now'; id?: string }
   /**

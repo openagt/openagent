@@ -46,6 +46,9 @@ export async function askCodex(opts: AskOptions): Promise<CodexAsk> {
     child.on('error', (err: Error) => end(new Error(`\`${bin}\` could not start: ${err.message}`)))
     child.on('close', () => end(new Error(`Codex ended before it answered${said ? `: ${oneLine(said)}` : ''}`)))
   })
+  // A probe can lose its stdin when Codex exits before reading initialize. The child's
+  // close event rejects the request with its stderr, and the dashboard stays available.
+  child.stdin?.on('error', () => {})
   child.stderr?.on('data', (chunk: Buffer | string) => {
     said = (said + String(chunk)).slice(-2000)
   })

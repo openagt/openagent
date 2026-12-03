@@ -192,7 +192,7 @@ export type AgentPick = Pick<AgentDriverOptions, 'driver' | 'model' | 'effort'>
  * every next run on this computer, which a run started here is on where its options name none. A
  * part that is not valid reads as unset, and the rest stays.
  */
-export const PICKED_AGENT = defineSetting<AgentPick>({
+export const PICKED_AGENT = defineSetting<AgentPick & { profile?: string }>({
   key: 'agent-driver.picked',
   scope: 'computer',
   perPerson: true,
@@ -203,7 +203,8 @@ export const PICKED_AGENT = defineSetting<AgentPick>({
     const driver = word(value['driver'])
     const model = word(value['model'])
     const effort = word(value['effort'])
-    return { ...(driver !== undefined ? { driver } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
+    const profile = value['profile']
+    return { ...(driver !== undefined ? { driver } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(isProfileId(profile) ? { profile } : {}) }
   },
 })
 

@@ -1,5 +1,6 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
-import { callerEnv, sessionsHome, NAME_RUNS, PICKED_AGENT, PICKED_PROFILE, PROFILES, profileOf, type AgentPick } from '@openagt/hooks'
+import { callerEnv, sessionsHome, NAME_RUNS, type AgentPick } from '@openagt/hooks'
+import { pickedAgent, saveAgentPick } from './agent-picks.js'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
@@ -52,12 +53,9 @@ export const agents = read(async (_host: RpcComputerHost, _input: object): Promi
  * else the one picked for every next run) where that names an agent, else the one picked for every
  * next run here: `picked`.
  */
-export const picked = read(async (host: RpcComputerHost, input: { profile?: string }): Promise<AgentPick> => {
-  const id = typeof input?.profile === 'string' ? input.profile : await host.settings.get(PICKED_PROFILE)
-  const { driver, model, effort } = profileOf(await host.settings.get(PROFILES), id).options['agent-driver'] ?? {}
-  if (driver === undefined) return host.settings.get(PICKED_AGENT)
-  return { driver, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
-})
+export const picked = read((host: RpcComputerHost, input: { profile?: string }): Promise<AgentPick> =>
+  pickedAgent(host.settings, typeof input?.profile === 'string' ? input.profile : undefined),
+)
 
 /**
  * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
@@ -71,11 +69,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
 })
 
 /** Pick the coding agent, model and effort every next run on this computer is on: `pick`. */
-export const pick = act(async (host: RpcComputerHost, input: AgentPick): Promise<AgentPick> => {
-  const parsed = PICKED_AGENT.parse(input) ?? {}
-  await host.settings.set(PICKED_AGENT, parsed)
-  return parsed
-})
+export const pick = act((host: RpcComputerHost, input: AgentPick): Promise<AgentPick> => saveAgentPick(host.settings, input))
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
@@ -135,10 +129,11 @@ export const limitStop = read(async (host: RpcHost, input: { agentId: string }):
   return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
-/** The account of its coding agent's the run `agentId` is on, where it runs on two or more: `sessionAccount`. */
-export const sessionAccount = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => {
+/** The coding account a session is on, in a registered project or with no project. */
+export const sessionAccount = read(async (host: RpcComputerHost, input: { projectId?: string; agentId: string }): Promise<string | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  return (await runAccountOf(host.root, input.agentId)) ?? null
+  const root = input.projectId === undefined ? sessionsHome() : (await host.projects()).find(project => project.id === input.projectId)?.dir
+  return root === undefined ? null : (await runAccountOf(root, input.agentId)) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

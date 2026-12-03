@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
@@ -184,6 +184,7 @@ test("merge: a request merged at once brings the project's folder, clean and on 
     await clone(folder)
     const checkout = join(folder, '.branches', 'agent-x')
     await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
+    await excludeFromGit(folder, '/.branches', undefined, git)
     // The ticket the request is for, in review: the agent that opened it wrote its PR: line (ticket-platform's PR #11, 2026-12-03).
     const tickets = join(await projectDataDir(folder), 'tickets')
     const url = 'https://github.com/o/r/pull/5'

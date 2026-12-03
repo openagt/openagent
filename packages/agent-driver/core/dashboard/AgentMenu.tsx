@@ -27,8 +27,6 @@ import {
   cn,
   effortLabel,
   segmentClass,
-  NO_PROJECT,
-  rpcClient,
   usePolled,
   useModuleHost,
   type UiComposerControlProps,
@@ -38,7 +36,7 @@ import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
-import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
+import { server, useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -218,7 +216,7 @@ export function AgentMenu({
 /** The menu's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
 function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
   const host = useModuleHost()
-  const { views, pick } = useAllAccounts(host, on)
+  const { views, pick } = useAllAccounts(host, on, true)
   return agents.map(agent => {
     const view = agent.list !== undefined ? views?.[agent.list] : undefined
     if (!view || view.accounts.length === 0 || agent.missing) return agent
@@ -249,10 +247,9 @@ const SESSION_ACCOUNT_EVERY_MS = 30_000
 function SessionAgent({ projectId, agentId, options, say }: UiComposerControlProps) {
   const host = useModuleHost()
   const agents = useAgentsOffered(host)
-  const server = rpcClient<typeof import('../src/server.js')>(host)
   // The launcher's line says the account its run takes; a session's said it nowhere (2026-12-03).
   const { value: account } = usePolled(
-    agentId !== undefined ? () => server.sessionAccount(projectId ?? NO_PROJECT, { agentId }).catch(() => null) : null,
+    agentId !== undefined ? () => server(host).sessionAccount({ ...(projectId !== undefined ? { projectId } : {}), agentId }).catch(() => null) : null,
     null,
     SESSION_ACCOUNT_EVERY_MS,
     [projectId, agentId],
@@ -376,7 +373,8 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const levels = modelEfforts(agent, on.model)
   const current = agents.find(one => one.value === agent?.id)
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
-  const said = agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
+  const ready = box !== 'launcher' || slice.driver !== undefined || picked !== undefined
+  const said = ready && agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.
   const menuAgent = withAccounts.find(one => one.value === agent?.id)
@@ -391,7 +389,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
     // The launcher's pick is also every next run's on this computer, as the menu always was.
     if (box === 'launcher') void pick(Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)))
   }
-  if (agents.length === 0) return null
+  if (!ready || agents.length === 0) return null
   if (box === 'launcher')
     return (
       <AgentRows
