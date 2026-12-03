@@ -342,7 +342,7 @@ test('StreamJsonParser pulls token + cost usage off the result line (#322)', () 
   assert.deepEqual(p.result(), {
     text: 'done',
     sessionId: 's',
-    usage: { costUsd: 0.1234, inputTokens: 100, outputTokens: 40, cacheReadTokens: 900, cacheCreationTokens: 50 },
+    usage: { costUsd: 0.1234, costSoFar: true, inputTokens: 100, outputTokens: 40, cacheReadTokens: 900, cacheCreationTokens: 50 },
   })
 })
 

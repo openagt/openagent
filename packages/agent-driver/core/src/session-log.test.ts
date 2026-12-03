@@ -117,3 +117,30 @@ test('the card says how full the conversation is now, the newest reading replaci
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the run's legs too", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-cost-'))
+  try {
+    const usage = (costUsd: number) => ({ costUsd, costSoFar: true as const, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 })
+    // The vike session of 12-03: three turns of one Claude session, said 15.67, 32.47, 50.22.
+    const first = new FileSessionLog(dir, { id: 'r1' })
+    await first.open()
+    await first.record({ type: 'result', text: 'one', sessionId: 's1', usage: usage(15.67) })
+    await first.record({ type: 'result', text: 'two', sessionId: 's1', usage: usage(32.47) })
+    await first.settled()
+    // The next leg goes on from the card as the record kept it.
+    const second = new FileSessionLog(dir, first.card, true)
+    await second.open()
+    await second.record({ type: 'result', text: 'three', sessionId: 's1', usage: usage(50.22) })
+    await second.settled()
+    assert.equal(Math.round(second.card.cost! * 100) / 100, 50.22)
+    const costs = (await readFile(second.diaryPath, 'utf8')).trim().split('\n').map(line => JSON.parse(line)).filter(line => line.kind === 'cost').map(line => Math.round(line.usd * 100) / 100)
+    assert.deepEqual(costs, [15.67, 16.8, 17.75])
+    // A conversation counted afresh (a new session, or a total lower than the last): its total is its own.
+    await second.record({ type: 'result', text: 'afresh', sessionId: 's2', usage: usage(3) })
+    await second.settled()
+    assert.equal(Math.round(second.card.cost! * 100) / 100, 53.22)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

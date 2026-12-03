@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DISTRIBUTION_ENV } from '@openagt/hooks'
@@ -30,6 +30,22 @@ test("the plugins' skills are read off the distribution handed down, as a run's 
     assert.deepEqual(broken.skills, [])
     assert.equal(broken.unreadable[0]?.skill, "the plugins' skills")
     assert.match(broken.unreadable[0]!.reason, /default-exports no distribution/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a plugin's skill that names its command is read with the folder of that command: its row's check runs it by name", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-command-')))
+  try {
+    const pkg = join(dir, 'replies')
+    await mkdir(join(pkg, 'bin'), { recursive: true })
+    await writeFile(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/replies', bin: { replies: 'bin/replies' } }))
+    await writeFile(join(pkg, 'bin', 'replies'), '#!/bin/sh\necho []\n')
+    const file = join(dir, 'distribution.mjs')
+    await writeFile(file, `export default [{ module: { name: 'replies', hooks: { 'run.skills': () => [{ name: 'reply', dir: ${JSON.stringify(pkg)}, command: 'replies' }] } } }]\n`)
+    const read = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: file })
+    assert.deepEqual(read.skills, [{ name: 'reply', dir: pkg, plugin: 'replies', commands: [join(pkg, 'bin')] }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -561,6 +561,30 @@ export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | un
 }
 
 /**
+ * How many of the commands the agent ran in the background in the turn going on have finished (they ended, or their ■
+ * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
+ * more. None once the agent is awake again: the set is said only while it waits.
+ */
+export function backgroundFinished(told: readonly RunEvent[]): number {
+  const seen = new Set<string>()
+  let last: Set<string> | undefined
+  for (let at = told.length - 1; at >= 0; at--) {
+    const e = told[at]!
+    if (isTurnBoundary(e)) break
+    if (e.kind !== 'driver' || e.event.type !== 'background') continue
+    const ids = e.event.tasks.map(task => task.id)
+    if (last === undefined) {
+      // The agent woke after it: what it waits on is not known.
+      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && after.event.type !== 'notice' && after.event.type !== 'background')) return 0
+      last = new Set(ids)
+    }
+    for (const id of ids) seen.add(id)
+  }
+  const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+  return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
+}
+
+/**
  * How far the turn going on has got, what the live line says beside its seconds: the tokens it went
  * through, said once it has answered something, as Claude Code on the web says them; before that,
  * the line is the dots and the seconds.
@@ -695,6 +719,36 @@ function shownAsRow(e: RunEvent): boolean {
   if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true
+}
+
+/**
+ * The quota readings worth a row: the ones that say a change, a window running low or used up where the reading before
+ * said otherwise. The agent reports one after almost every step, and said as a row each time, "The seven-day quota is
+ * running low" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
+ * panel's ({@link quotaNow}).
+ */
+export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {
+  const shown = new Set<RunEvent>()
+  let last: string | undefined
+  for (const e of events) {
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const state = `${e.event.limit.status} ${e.event.limit.window}`
+    if (state !== last && e.event.limit.status !== 'allowed') shown.add(e)
+    last = state
+  }
+  return shown
+}
+
+/** The quota as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
+export function quotaNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const { limit } = e.event
+    const own = limit.windows?.find(window => window.window === limit.window)
+    return { window: limit.window, status: limit.status, ...(own?.percentUsed !== undefined ? { percentUsed: own.percentUsed } : {}), resetsAt: limit.resetsAt }
+  }
+  return undefined
 }
 
 // The room the log's scroller keeps for a scroll bar on its right, written on it as `--log-gutter`:
@@ -856,13 +910,20 @@ function usePlaceKept(viewport: RefObject<HTMLDivElement | null>, from: number):
   }, [viewport, from])
 }
 
-/** How near the first line shown the reader is, in pixels, when the lines before it are read: before the top is reached, so they are there by then. */
-const NEAR_TOP_PX = 600
+/**
+ * How near the first line shown the reader is, in screens of the chat, when the lines before it are read: a few
+ * screens ahead, so a batch (2,000 to 3,500px, read in under half a second) has landed above the reader before a
+ * scroll up gets there. At 600px a wheel turned on reached the top, stopped dead, and waited for it, at every batch.
+ */
+const SCREENS_AHEAD = 3
+/** The same, in pixels, at the least: a chat in a short pane still reads ahead. */
+const NEAR_TOP_MIN_PX = 2000
 
 /**
- * Reads the lines before the first one shown as the reader nears it: on a scroll, and once the chat
- * stands where it opens or a batch has landed, so a chat shorter than its view, with no top to
- * scroll to, fills up. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
+ * Reads the lines before the first one shown as the reader nears it, a few screens ahead: on a scroll, and once the
+ * chat stands where it opens or a batch has landed, so a scroll up that goes on reads the next batch as the last one
+ * lands, and a chat shorter than its view, with no top to scroll to, fills up. With the log's first line shown there
+ * is nothing before it, and nothing is read. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
  */
 function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<HTMLDivElement | null>; from: number; loading: boolean; onOlder: () => void }) {
   const ask = useRef(onOlder)
@@ -871,7 +932,7 @@ function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<
     const view = viewport.current
     if (!view || loading) return
     const near = () => {
-      if (view.scrollTop <= NEAR_TOP_PX) ask.current()
+      if (view.scrollTop <= Math.max(NEAR_TOP_MIN_PX, view.clientHeight * SCREENS_AHEAD)) ask.current()
     }
     view.addEventListener('scroll', near, { passive: true })
     // Two frames on: the scroller has put the chat at its place, or the rows that landed under the reader's.
@@ -1039,7 +1100,8 @@ export function EventList({
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
   // Every row and every passed end, in their turns; `shown` is the rows alone.
-  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  const quotaRows = useMemo(() => quotaChanges(events), [events])
+  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
   // Every event and the message just sent: what the turn going on is read off.
   const told = sent === undefined ? events : [...events, sent]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.

@@ -24,6 +24,8 @@ vi.mock('./lib/rpc.js', () => ({
     return answer ? answer(...args) : null
   },
   openEvents: () => new Promise(() => {}),
+  heard: () => {},
+  heardSoFar: () => 0,
 }))
 
 // Settings and a project's launcher read a dozen things of their own; these tests are about the
@@ -1312,27 +1314,37 @@ describe('the project select (#1513)', () => {
   })
 })
 
-describe('the Context of a session continued from its box', () => {
+describe('a session continued from its box', () => {
   // The session's page as the shell drives it: it picks into the shell's Context as `#` does, and says a message
-  // landed as its box does, for the session shown (a continuation) or for another run (a launch).
-  function SessionPage({ agentId, contextSet, onAgentStarted }: { agentId: string; contextSet: { context: Set<string>; add: (path: string) => void }; onAgentStarted: (intent: string, id: string) => void }) {
+  // continued it as its box does, once the send is answered.
+  const continuations = new Map<string, (intent: string) => void>()
+  function SessionPage({ agentId, contextSet, onContinued }: { agentId: string; contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) {
+    continuations.set(agentId, onContinued)
     return createElement(
       'div',
       null,
+      createElement('p', null, `Session ${agentId}`),
       createElement('p', null, `Context: ${[...contextSet.context].join(', ')}`),
       createElement('button', { onClick: () => contextSet.add('README.md') }, 'pick README.md'),
-      createElement('button', { onClick: () => onAgentStarted('go on', agentId) }, 'the continuation lands'),
-      createElement('button', { onClick: () => onAgentStarted('another', '8-n') }, 'a new run starts'),
+      createElement('button', { onClick: () => onContinued('go on') }, 'the continuation lands'),
     )
   }
 
-  test('a file picked while an ended run\'s continuation went keeps its Context once it lands; a new run starts with none', async () => {
+  function twoSessions(): void {
+    continuations.clear()
     agentView.standIn = props => createElement(SessionPage, props as unknown as Parameters<typeof SessionPage>[0])
     answerShell([])
     answers.set('onDocs', () => [])
     answers.set('onProjectFiles', () => [])
     answers.set('onAgentChanges', () => [])
-    answers.set('onAgents', () => [{ id: '7-e', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'app ran' }])
+    answers.set('onAgents', () => [
+      { id: '7-e', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'app ran' },
+      { id: '8-n', status: 'done', startedAt: '2026-07-19T17:05:44.756Z', updatedAt: '2026-07-19T17:06:21.000Z', intent: 'app ran again' },
+    ])
+  }
+
+  test("a file picked while an ended run's continuation went keeps its Context once it lands", async () => {
+    twoSessions()
     window.history.replaceState(null, '', '/app/7-e')
     render(<App />)
     // The session is known: the shell's own fresh start for it is behind.
@@ -1342,10 +1354,25 @@ describe('the Context of a session continued from its box', () => {
     fireEvent.click(screen.getByRole('button', { name: 'the continuation lands' }))
     expect(window.location.pathname).toBe('/app/7-e')
     expect(screen.getByText('Context: README.md')).toBeTruthy()
-    // A launch: the picked Context went with that run (#948).
-    fireEvent.click(screen.getByRole('button', { name: 'a new run starts' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/app/8-n'))
-    await waitFor(() => expect(screen.getByText(/^Context:/).textContent).toBe('Context: '))
+  })
+
+  test('a continuation answered once another session is open leaves the page on the session its address names', async () => {
+    twoSessions()
+    window.history.replaceState(null, '', '/app/7-e')
+    render(<App />)
+    expect(await screen.findByText('Session 7-e')).toBeTruthy()
+    // Its send is on its way, slow; the person opens the other session meanwhile.
+    const landsLate = continuations.get('7-e')!
+    act(() => {
+      window.history.pushState(null, '', '/app/8-n')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(await screen.findByText('Session 8-n')).toBeTruthy()
+    act(() => landsLate('go on'))
+    // The page, its box with it, stays on the session in its address: nothing typed there goes to the other one.
+    expect(window.location.pathname).toBe('/app/8-n')
+    expect(screen.getByText('Session 8-n')).toBeTruthy()
+    expect(screen.queryByText('Session 7-e')).toBeNull()
   })
 })
 

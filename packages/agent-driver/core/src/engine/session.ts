@@ -1,6 +1,7 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { appendInbox, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { waitingPath } from './run-lock.js'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
@@ -151,7 +152,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}) }]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}) }, ...(leg.queued ?? []).map(queued)]
     let resume = continued
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
@@ -219,7 +220,15 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // hook, which waits for this process. What is in the inbox was written before: this
       // process's to send. A stopped run was stopped on purpose; what reached it is dropped.
       if (end.status === 'stopped' || stopped.aborted) break
-      queue = promptLines(await takeInbox(inbox)).map(queued)
+      // Then what was said to the run once its card said ended ({@link waitingPath}): after the inbox, which came first.
+      const waiting = waitingPath(leg.repo, leg.id)
+      let lines = [...promptLines(await takeInbox(inbox)), ...promptLines(await takeInbox(waiting))]
+      // A message queued for later answers no question: while only those wait, they wait on for the answer.
+      if (end.status === 'waiting' && lines.every(line => line.kind === 'message' && line.later)) {
+        for (const line of lines) await appendInbox(waiting, line)
+        lines = []
+      }
+      queue = lines.map(queued)
       if (queue.length === 0) break
       await live.reopen()
     }

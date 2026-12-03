@@ -310,6 +310,11 @@ export interface DriverPromptOptions {
    */
   inbox?: string
   /**
+   * `false`: the inbox is read while the turn runs, and is not drained when it ends. A prompt the
+   * drain sends goes so: the drain sends what waits in the order it came, the next once this one ends.
+   */
+  drain?: false
+  /**
    * What a line taken from the inbox changes for the prompts from it on, the caller's to say: it
    * is handed each line before the line is sent, with the options the line would go with, and
    * answers the ones it goes with instead (the sentence after it, say, when the line gives the run
@@ -386,6 +391,11 @@ export interface DriverUsage {
    * carries and a spending limit (#519) gates on.
    */
   costUsd?: number
+  /**
+   * `costUsd` is the conversation's whole cost so far, not this turn's: Claude Code says so of a session it resumed,
+   * which every turn after a session's first is. The turn's own is what it grew by since the last one said.
+   */
+  costSoFar?: true
   /** Non-cached input tokens. */
   inputTokens: number
   /** Output tokens. */

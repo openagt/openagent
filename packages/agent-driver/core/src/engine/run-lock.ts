@@ -33,6 +33,15 @@ export function runLockPath(repo: string, id: string): string {
 }
 
 /** Where a spawned run's stderr lands, so a run that dies before writing anything leaves a trace. */
+/**
+ * Where the lines said to a run while no process of it works wait, in the order they came, for the one resume that
+ * sends them all (`run --resume --inbox`) or for the run's process that ends its turn as they come: beside its
+ * stderr, as a run that ended may have no checkout to keep an inbox in.
+ */
+export function waitingPath(repo: string, id: string): string {
+  return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.waiting.jsonl`)
+}
+
 export function runStderrPath(repo: string, id: string): string {
   return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.stderr`)
 }

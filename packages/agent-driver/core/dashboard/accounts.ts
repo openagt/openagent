@@ -107,7 +107,8 @@ export function useAllAccounts(host: ModuleHost, on = true): { views: Record<str
     undefined,
     SELDOM_MS,
     [on],
-    { remember: 'agent-driver:accounts' },
+    // Kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
+    { remember: 'agent-driver:accounts', stored: true },
   )
   return {
     views: value,

@@ -3,6 +3,7 @@ import type { AgentMeta } from '../../src/index.js'
 import type { RunEvent } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/live-state.js'
+import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
 import { SessionRow } from './SessionRow.js'
@@ -11,7 +12,7 @@ import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer, type QueuedMessage } from './AgentComposer.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { onRunCheckout } from '../rpc/reads.js'
-import { backgroundWait, type WaitingMessage } from './EventList.js'
+import { backgroundFinished, backgroundWait, quotaNow, type WaitingMessage } from './EventList.js'
 import { ViewsAt, useOptionsAt } from './Places.js'
 import { useAction } from '../lib/use-action.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '../lib/draft-handoff.js'
@@ -75,7 +76,7 @@ export function AgentView({
   writing = '',
   replayed = true,
   startedWith,
-  onAgentStarted,
+  onContinued,
   contextSet,
   onDeleted,
   onBack,
@@ -118,8 +119,8 @@ export function AgentView({
   replayed?: boolean
   /** The prompt this page just started the agent with: shown until the agent's own prompt line arrives. */
   startedWith?: string | undefined
-  /** Jump to the agent a continuation started (#959). */
-  onAgentStarted?: ((intent: string, agentId: string) => void) | undefined
+  /** A message continued this ended session (#959): it goes live again, on this page if it is still the one shown. */
+  onContinued?: ((intent: string) => void) | undefined
   /** The shell's Context, for the message box to send with the next message. */
   contextSet?: ContextSet | undefined
   /** Leave this session after it is deleted (#1032) — back to the project home. */
@@ -238,7 +239,7 @@ export function AgentView({
   // events say a question waits or how the last turn ended.
   const merged = pr?.state === 'merged' || card?.prState === 'merged'
   const status = ready
-    ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && pendingChoices(shown).length > 0, outcome, merged)
+    ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), card.prState === 'merged')
       : undefined
@@ -253,6 +254,9 @@ export function AgentView({
   // background, and its changes, a row per repo with its next step.
   const listedProject = useProjects().find(one => one.id === projectId)
   const background = useMemo(() => (feedLive ? (backgroundWait(shown) ?? []) : []), [feedLive, shown])
+  const finished = useMemo(() => (feedLive ? backgroundFinished(shown) : 0), [feedLive, shown])
+  // The quota as it stands: the chat says it once, as it changes, and the panel keeps the figure.
+  const quota = useMemo(() => quotaNow(whole), [whole])
   const subagents = useMemo(
     () =>
       callSubagents(shown)
@@ -269,7 +273,9 @@ export function AgentView({
       project={projectName ? { name: projectName, address: listedProject?.remote } : undefined}
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
+      quota={quota}
       background={background}
+      finished={finished}
       subagents={subagents}
       onOpenSubagent={onOpenSubagent}
       work={work}
@@ -341,10 +347,14 @@ export function AgentView({
           <AgentComposer
             projectId={projectId}
             agentId={agentId}
-            live={feedLive}
+            // Working from the moment a message continues it, before its feed or the list of runs says so: a ⌘Enter
+            // then queues, as it does while it works, and is never sent as a message that answers its question.
+            live={going}
+            // Only commands in the background go on: no turn to stop, and each has its ■ in the Activity panel.
+            stoppable={background.length === 0}
             asked={outcome?.waiting === true}
             files={files}
-            onAgentStarted={onAgentStarted}
+            onContinued={onContinued}
             onSending={onSending}
             onQueued={onQueued}
             editInBox={editInBox}

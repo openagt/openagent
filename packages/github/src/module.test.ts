@@ -39,6 +39,7 @@ test("it works as the run's account first of all, and reads the pull request bac
     (githubModule().hooks['run.step'] ?? []).map(step => [step.order, step.name]),
     [
       [RunOrder.ACCOUNTS, "work as the run's account"],
+      [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project"],
       [RunOrder.RECORD - 10, 'read the pull request back'],
     ],
   )
@@ -280,4 +281,16 @@ test('on a machine shared by a team, a run works as its person’s account or a 
     else process.env['XDG_CONFIG_HOME'] = before
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("a run told to publish whose account cannot write to the project has its checkout's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
+  const asked: string[] = []
+  const step = stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) })
+  const quiet = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x' })
+  await step.run(quiet)
+  assert.deepEqual(asked, [], 'no publish level: no fork')
+  const publishing = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x', options: { publish: 'pr' } })
+  await step.run(publishing)
+  assert.deepEqual(asked, ['/projects/shop/.branches/agent-x'])
+  assert.match(publishing.context.join('\n'), /your pushes go to its fork brillout-agent\/vike, and your pull request goes from there into the project/)
 })

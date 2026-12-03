@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { sessionsHomeOf } from '@openagt/git-branches'
-import { localHost, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
+import { appendInbox, localHost, promptLines, takeInbox, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import type { DriverModel, ModuleDefinition, RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 
@@ -50,7 +50,16 @@ async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
   detach(repo, ['run', run.id], { ...run.env, PROMPT: run.prompt, DRIVER: run.driver, MODEL: run.model, PUBLISH: run.publish, IMAGES: run.images?.join(',') })
 }
 
-async function spawnResume(repo: string, run: SpawnedResume): Promise<void> {
+async function spawnResume(repo: string, given: SpawnedResume): Promise<void> {
+  // One that goes on with what waits for it, as `run --resume --inbox` does: the first line is what it goes on with, the rest wait on.
+  let run = given
+  if (given.inbox) {
+    const path = waitingPath(repo, given.id)
+    const [first, ...rest] = promptLines(await takeInbox(path))
+    if (first === undefined) return
+    for (const line of rest) await appendInbox(path, line)
+    run = { id: given.id, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...(first.publish !== undefined ? { publish: first.publish as NonNullable<SpawnedResume['publish']> } : {}), ...(first.images?.length ? { images: first.images } : {}) }) }
+  }
   record({ call: 'resume', id: run.id, ...pick(run, ['text', 'answer', 'publish']), ...(run.images ? { images: run.images } : {}) })
   detach(repo, ['continue', run.id], { TEXT: run.text, ANSWER: run.answer, PUBLISH: run.publish, IMAGES: run.images?.join(',') })
 }

@@ -274,9 +274,10 @@ export function isBranchName(value: unknown): value is string {
 
 /**
  * Where a project's runs start their own branch, when it is not origin's default branch: the
- * branch the project's folder is on, whatever that is by then, or one of origin's branches, by name.
+ * branch the project's folder is on, whatever that is by then, one of origin's branches, by name,
+ * or one of the folder's own branches, as committed there (never pushed, perhaps), by name.
  */
-export type StartFrom = { kind: 'local' } | { kind: 'published'; branch: string }
+export type StartFrom = { kind: 'local' } | { kind: 'published'; branch: string } | { kind: 'branch'; branch: string }
 
 /** The cap on the projects {@link START_FROM} keeps, so a hand-edited file cannot bloat. */
 const START_FROM_LIMIT = 200
@@ -297,7 +298,8 @@ export const START_FROM = defineSetting<Record<string, StartFrom>>({
     const picks = Object.entries(value).flatMap(([id, pick]): [string, StartFrom][] => {
       if (id === '' || !isMap(pick)) return []
       if (pick['kind'] === 'local') return [[id, { kind: 'local' }]]
-      return pick['kind'] === 'published' && isBranchName(pick['branch']) ? [[id, { kind: 'published', branch: pick['branch'] }]] : []
+      if ((pick['kind'] === 'published' || pick['kind'] === 'branch') && isBranchName(pick['branch'])) return [[id, { kind: pick['kind'], branch: pick['branch'] }]]
+      return []
     })
     return Object.fromEntries(picks.slice(0, START_FROM_LIMIT))
   },

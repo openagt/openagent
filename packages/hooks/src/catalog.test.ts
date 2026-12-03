@@ -67,6 +67,7 @@ test('where every next run of a project starts, by its id: the local branch or a
   assert.deepEqual(START_FROM.parse({ 'app-1a2b': published, 'web-3c4d': local }), { 'app-1a2b': published, 'web-3c4d': local }, 'a branch literally named local is no local pick')
   assert.deepEqual(START_FROM.parse({ 'app-1a2b': 'local' }), {}, 'a bare word is no pick')
   assert.deepEqual(START_FROM.parse({ a: { kind: 'published' }, b: { kind: 'published', branch: '--upload-pack=x' }, c: { kind: 'published', branch: 'a b' }, d: { kind: 'main' } }), {}, 'a pick names a branch')
+  assert.deepEqual(START_FROM.parse({ e: { kind: 'branch', branch: 'spike' }, f: { kind: 'branch', branch: 'a b' } }), { e: { kind: 'branch', branch: 'spike' } }, "one of the folder's own branches, by its name")
   assert.equal(START_FROM.parse(['app-1a2b']), undefined)
   assert.equal(START_FROM.parse('local'), undefined)
   const many = Object.fromEntries(Array.from({ length: 250 }, (_, i) => [`p-${i}`, local]))

@@ -235,7 +235,7 @@ export function bringRefusalLine(outcome: BringOutcome & { ok: false }): string 
 }
 
 /** Why a branch was not pushed, as one line for a person. */
-export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: false }): string {
+export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: false }, ghConfigDir: string | undefined = process.env['GH_CONFIG_DIR']): string {
   switch (outcome.reason) {
     case 'not-a-worktree':
       return `${subject} is not a git worktree`
@@ -244,8 +244,19 @@ export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: fa
     case 'dirty':
       return `${outcome.branch} has uncommitted work; commit or delete it, then push`
     case 'push-failed':
+      // GitHub's refusal of a push that changes workflow files, as a token without that scope makes it: said so, with the one command that adds it.
+      if (WORKFLOW_SCOPE.test(outcome.detail ?? '')) return `${outcome.branch} could not be pushed: ${workflowScopeLine(ghConfigDir)}`
       return `${outcome.branch} could not be pushed: ${outcome.detail ?? 'the push did not land'}`
   }
+}
+
+/** A push GitHub refused for a token without the `workflow` scope, which a push changing `.github/workflows` needs. */
+const WORKFLOW_SCOPE = /without `?workflow`? scope/i
+
+/** What such a push says: why, and the one command that adds the scope, as the account in `ghConfigDir` when known. */
+function workflowScopeLine(ghConfigDir: string | undefined): string {
+  const as = ghConfigDir ? `GH_CONFIG_DIR=${ghConfigDir} ` : ''
+  return `GitHub refused it: the account's token lacks the \`workflow\` scope, which a push that changes files under .github/workflows needs. Add it once with: ${as}gh auth refresh -h github.com -s workflow`
 }
 
 const NAME_REFUSALS: Record<NameBranchRefusal, (name: string, checkout: string) => string> = {

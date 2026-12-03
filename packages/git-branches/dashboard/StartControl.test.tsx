@@ -141,6 +141,20 @@ describe("the launcher's start", () => {
     await waitFor(() => expect(picks).toHaveBeenLastCalledWith({ pick: published('local') }))
   })
 
+  test("the folder's own branches that origin lacks, one never pushed among them, are rows of their own: found by a search, picked, and read on the chip", async () => {
+    onStartBranches.mockResolvedValue({ branches: ['feature/x'], local: ['spike'] })
+    await renderMenu()
+    await openMenu(trigger())
+    await screen.findByRole('option', { name: 'spike (local)' })
+    expect(names()).toEqual(['main', 'My local branch my/work', 'spike (local)', 'feature/x'])
+    fireEvent.change(search(), { target: { value: 'spike' } })
+    await waitFor(() => expect(names()).toEqual(['spike (local)']))
+    places = { main: 'main', local: 'my/work', pick: { kind: 'branch', branch: 'spike' } }
+    fireEvent.click(screen.getByRole('option', { name: 'spike (local)' }))
+    await waitFor(() => expect(picks).toHaveBeenLastCalledWith({ pick: { kind: 'branch', branch: 'spike' } }))
+    await waitFor(() => expect(trigger().textContent).toBe('spike (local)'))
+  })
+
   test('the search narrows the rows, and says when none is left', async () => {
     await renderMenu()
     await openMenu(trigger())

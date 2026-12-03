@@ -175,29 +175,43 @@ export function forgetRequests(cwd: string, branch: string | undefined): void {
   if (branch !== undefined) forgetBranchPrs(cwd, branch)
 }
 
+/** A title longer than this is cut at a word, as GitHub's list of requests shows one line of it. */
+const TITLE_MAX = 72
+
 /**
  * The title and body of a request a person opens for a run, saying what the request does rather
  * than what the run was asked: a scheduled run is asked `/work-queue`, which a reviewer cannot read
- * anything from. One commit is the request, as GitHub fills one in itself: its subject the title,
- * the rest of its message the body, which carries the `Closes …` lines the agent wrote. Several are
- * listed, oldest first, under the name the branch was given. A message git cannot read leaves the
- * subject alone.
+ * anything from. Its title is the session's name, as the lists of runs show it, else the name its
+ * branch was given (never the run's id, which an unnamed branch carries), else its one commit's
+ * subject or its branch, cut short. Its body says what changed, one commit or several: their
+ * subjects, oldest first, what one commit's message says past its subject (the `Closes …` lines the
+ * agent wrote), and how many files changed by how much. A message git cannot read says nothing more.
  */
-export async function requestText(cwd: string, agentId: string, handoff: Handoff, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
+export async function requestText(cwd: string, agentId: string, handoff: Handoff, session: { title?: string | undefined } = {}, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
   const footer = `Opened from OpenAgent session \`${agentId}\`.`
-  const only = handoff.commits.length === 1 ? handoff.commits[0]! : undefined
-  if (!only) {
-    const listed = [...handoff.commits].reverse().map(commit => `- ${commit.subject}`)
-    // The name the branch was given before the branch itself, which OpenAgent never cuts a prefix off.
-    return { title: handoff.name ?? handoff.branch, body: [...listed, '', footer].join('\n') }
-  }
-  const message = await git(['log', '-1', '--format=%B', only.sha], cwd).catch(() => '')
+  const commits = [...handoff.commits].reverse()
+  const only = commits.length === 1 ? commits[0]! : undefined
   // Past the subject, less the co-author lines: the request names its author itself.
+  const message = only ? await git(['log', '-1', '--format=%B', only.sha], cwd).catch(() => '') : ''
   const rest = message
     .split('\n')
     .slice(1)
     .filter(line => !/^co-authored-by:/i.test(line))
     .join('\n')
     .trim()
-  return { title: only.subject, body: [...(rest ? [rest, ''] : []), footer].join('\n') }
+  const named = handoff.name !== undefined && handoff.name !== agentId ? handoff.name : undefined
+  const title = shortTitle(session.title?.trim() || named || only?.subject || handoff.branch)
+  const files = handoff.files.length
+  const changed = files > 0 ? `${files} file${files === 1 ? '' : 's'} changed, +${handoff.insertions} −${handoff.deletions}.` : undefined
+  const body = [...commits.map(commit => `- ${commit.subject}`), ...(rest ? ['', rest] : []), ...(changed ? ['', changed] : []), '', footer]
+  return { title, body: body.join('\n') }
+}
+
+/** `text` on one line, cut at a word to {@link TITLE_MAX} characters. */
+function shortTitle(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (line.length <= TITLE_MAX) return line
+  const cut = line.slice(0, TITLE_MAX - 1)
+  const word = cut.lastIndexOf(' ')
+  return `${(word > TITLE_MAX / 2 ? cut.slice(0, word) : cut).replace(/[\s,.;:–-]+$/, '')}…`
 }

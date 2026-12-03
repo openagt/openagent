@@ -34,7 +34,7 @@ test('a turn dispatches, polls, and returns the run transcript as a turn (#610)'
 
   assert.equal(turn.text, 'Added the --verbose flag.')
   assert.equal(turn.sessionId, 'sess-abc')
-  assert.deepEqual(turn.usage, { costUsd: 0.42, inputTokens: 120, outputTokens: 30, cacheReadTokens: 900, cacheCreationTokens: 40 })
+  assert.deepEqual(turn.usage, { costUsd: 0.42, costSoFar: true, inputTokens: 120, outputTokens: 30, cacheReadTokens: 900, cacheCreationTokens: 40 })
   // It kept polling while the run was queued and in progress, rather than reading it early.
   assert.equal(calls.filter(c => c.url.includes('/actions/runs?')).length, 3)
 })

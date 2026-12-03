@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { appendFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,6 +63,47 @@ test('a turn ending on a question is reported as one event; the inbox is drained
     assert.equal(question.question.title, 'Ship it?')
     assert.equal(question.question.recommended, 'opt:0')
     assert.deepEqual(await takeInbox(inbox), [], 'nothing left, and nothing waited')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('what waits when a turn ends goes in the order it came, one prompt at a time; one taken back while another runs is not sent', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const line = (value: unknown) => appendFileSync(inbox, JSON.stringify(value) + '\n')
+    // While B runs, the person queues E and takes C back to edit it: the run's reading of the inbox puts the line
+    // that takes it back where the drain reads it, as the CLI session does.
+    const driver = new FakeDriver({
+      respond: text => {
+        if (text === 'B') {
+          line({ kind: 'message', text: 'E', id: 'e', later: true })
+          line({ kind: 'cancel', id: 'c' })
+        }
+        return { text: `did ${text}` }
+      },
+    })
+    const session = await driver.start({ cwd: dir, onEvent: () => {} })
+    for (const text of ['B', 'C', 'D']) line({ kind: 'message', text, id: text.toLowerCase(), later: true })
+    const turn = await session.prompt('go', { inbox })
+    assert.deepEqual(session.prompts, ['go', 'B', 'D', 'E'])
+    assert.equal(turn.text, 'did E')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a turn that asks sends none of the messages queued for later while only those wait: they wait on for its answer', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const session = await new FakeDriver({ turns: [{ text: QUESTION }] }).start({ cwd: dir, onEvent: () => {} })
+    await appendInbox(inbox, { kind: 'message', text: 'and the docs', id: 'm1', later: true })
+    const turn = await session.prompt('/plan', { inbox, questionIn })
+    assert.equal(turn.text, QUESTION)
+    assert.deepEqual(session.prompts, ['/plan'])
+    assert.deepEqual(await takeInbox(inbox), [{ kind: 'message', text: 'and the docs', id: 'm1', later: true }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

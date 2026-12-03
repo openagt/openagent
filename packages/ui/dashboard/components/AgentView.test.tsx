@@ -1016,6 +1016,14 @@ describe('AgentView: a message sent to continue an ended run', () => {
   const start = (prompt: string) => ({ kind: 'driver', event: { type: 'start', prompt } }) as RunEvent
   const ended = [start('Add a page'), { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[]
 
+  test('makes the box a working run\'s at once: a ⌘Enter straight after queues, before its feed or the list of runs says it works', async () => {
+    onAgent.mockResolvedValue(ended)
+    render(view({ events: ended }))
+    await waitFor(() => expect(screen.getByTestId('composer-live').textContent).toBe('false'))
+    fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
+    expect(screen.getByTestId('composer-live').textContent).toBe('true')
+  })
+
   test('is still shown after a reload, until the run writes it as its prompt', async () => {
     onAgent.mockResolvedValue(ended)
     const first = render(view({ events: ended }))

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from './git.js'
-import { CLI_BIN_DIR, reconcileBranchLinks, runCli, worktreePath } from './index.js'
+import { CLI_BIN_DIR, pushRefusalLine, reconcileBranchLinks, runCli, worktreePath } from './index.js'
 
 // #1725: the command line is the package's functions for an agent in a shell, so every command
 // is checked against real git the way the functions are — and the contract on top of them: JSON
@@ -486,4 +486,13 @@ test('remove --discard: a dirty checkout goes whatever it holds, nothing is push
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
+})
+
+test("a push GitHub refused for a token without the workflow scope says exactly that, with the one command that adds it, as the run's account", () => {
+  const refused = { ok: false as const, reason: 'push-failed' as const, branch: 'agent-fix', detail: "! [remote rejected] agent-fix -> agent-fix (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)" }
+  assert.equal(
+    pushRefusalLine('/w', refused, '/home/a/.config/openagent-github/brillout-agent'),
+    'agent-fix could not be pushed: GitHub refused it: the account\'s token lacks the `workflow` scope, which a push that changes files under .github/workflows needs. Add it once with: GH_CONFIG_DIR=/home/a/.config/openagent-github/brillout-agent gh auth refresh -h github.com -s workflow',
+  )
+  assert.equal(pushRefusalLine('/w', { ...refused, detail: 'Permission to vikejs/vike.git denied to brillout-agent.' }, undefined), 'agent-fix could not be pushed: Permission to vikejs/vike.git denied to brillout-agent.')
 })

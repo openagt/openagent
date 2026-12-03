@@ -120,10 +120,11 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0)
     assert.equal(await page.getByText('answer 3', { exact: true }).count(), 0)
 
-    // Scroll up: the turn before lands above, and the row the reader was at stays where it was.
-    await wheelUpTo(page, 300)
-    await page.getByRole('status', { name: 'Loading earlier messages' }).waitFor()
-    await page.waitForTimeout(300)
+    // The turn before is read a few screens ahead of the top, as the chat opens there or on the way up, and lands above,
+    // the row the reader was at staying where it was.
+    const loading = page.getByRole('status', { name: 'Loading earlier messages' })
+    if (!(await loading.isVisible())) await wheelUpTo(page, 300)
+    await loading.waitFor()
     const before = await chat(page)
     const reading = before.inSight
     assert.ok(reading, 'a row is in sight')

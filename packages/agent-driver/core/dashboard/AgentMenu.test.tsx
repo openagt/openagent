@@ -208,12 +208,14 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
-    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low', short: 'Opus 5.5 Low' })
-    // The model's own levels, each real; a level picked goes with the run's options, and leaves the model as it is.
+    // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
+    expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' })
+    // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
+    // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', effort: 'high' } })
-    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', effort: 'high' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
+    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high' }))
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: 'Opus 5.5 High' }))
   })
 

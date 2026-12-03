@@ -6,7 +6,7 @@ import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
 import { accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts.js'
-import { checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, type CheckResult, type StartItem } from './check.js'
+import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
 import type { StartPoint } from './start-point.js'
 import { agentInForce, capInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
@@ -187,7 +187,7 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
   // When the command was switched on here: a check that starts runs for what is new leaves what came before.
   const on = lastRunValue(switchedOn ?? neverStartedSince(now))
   const checked = await deps.check(command.when, since, on).catch((err): CheckResult => ({ ok: false, stdout: '', stderr: String(err) }))
-  if (!checked.ok) return { outcome: `check failed: ${checked.stderr.trim().split('\n').at(-1) ?? ''}` }
+  if (!checked.ok) return { outcome: `check failed: ${checkFailure(checked.stderr)}` }
   if (!isDue(checked.stdout)) return { outcome: 'not due' }
   return { now, found: { stdout: checked.stdout, lastRun: since } }
 }

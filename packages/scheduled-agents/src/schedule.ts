@@ -98,6 +98,8 @@ export interface ScheduledCommand {
   description?: string
   /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each run's checkout, and no checkout needs to hold them. */
   plugin?: string
+  /** The folders of the commands the plugin's skill names: its check runs them by name, as its runs' agents do. */
+  commandDirs?: string[]
   /** Whether the row's check prints one item per run: a run it continues, on that run's own coding agent, model and publish level, or what a new run is for. */
   each?: true
   /**
@@ -242,7 +244,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * under it, so the two cannot be told apart.
  */
 export async function readSchedule(repo: string, plugins: (repo: string) => Promise<PluginSkills> = pluginSkills): Promise<Schedule> {
-  const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string }>()
+  const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string; commands?: string[] }>()
   for (const dir of [RUN_SKILLS_DIR, ...HARNESS_SKILL_DIRS.filter(d => d !== RUN_SKILLS_DIR)]) {
     const entries = await readdir(join(repo, dir)).catch(() => [])
     for (const skill of entries) {
@@ -259,15 +261,15 @@ export async function readSchedule(repo: string, plugins: (repo: string) => Prom
   for (const skill of given.skills) {
     if (files.has(skill.name) || !SKILL.test(skill.name)) continue
     const md = await readFile(join(skill.dir, SKILL_FILE), 'utf8').catch(() => undefined)
-    if (md !== undefined) files.set(skill.name, { md, dir: RUN_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin })
+    if (md !== undefined) files.set(skill.name, { md, dir: RUN_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, ...(skill.commands ? { commands: skill.commands } : {}) })
   }
   const schedule: Schedule = { commands: [], unreadable: [] }
   for (const skill of [...files.keys()].sort()) {
-    const { md, dir, dirs, plugin } = files.get(skill)!
+    const { md, dir, dirs, plugin, commands } = files.get(skill)!
     const read = skillSchedule(skill, md, dir)
     // A shared automation is a skill the tool wrote: its file reads as the tool writes one, alone in its folder where the tool saves them, a folder that is no link.
     const editable = plugin === undefined && automationOf(skill, md) !== undefined && (await standsAlone(repo, skill))
-    schedule.commands.push(...read.commands.map(command => ({ ...command, dirs, ...(plugin !== undefined ? { plugin } : {}), ...(editable ? { editable: true as const } : {}) })))
+    schedule.commands.push(...read.commands.map(command => ({ ...command, dirs, ...(plugin !== undefined ? { plugin } : {}), ...(commands ? { commandDirs: commands } : {}), ...(editable ? { editable: true as const } : {}) })))
     schedule.unreadable.push(...read.unreadable)
   }
   schedule.unreadable.push(...given.unreadable)

@@ -549,3 +549,19 @@ test("a module's app lists the runs of a project, or of no project, as every hos
   assert.deepEqual((await app.runs(P1)).map(run => `${run.host}: ${run.prompt}`), ['here: one', 'there: two'])
   assert.deepEqual((await app.runs()).map(run => run.prompt), ['none'])
 })
+
+test('a plugin switched on brings the plugins it needs on with it, where it is, and the modules on there are told it came on', async () => {
+  const told: string[] = []
+  const hooks = hooksOf([
+    { module: defineModule({ name: 'scheduled-agents', plugin: { scope: 'project' }, hooks: { 'app.lifecycle': { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
+    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] }, hooks: {} }) },
+  ])
+  await hooks.setEnabled('github-auto-reply', true, P1)
+  assert.equal(await hooks.enabled('github-auto-reply', P1), true)
+  assert.equal(await hooks.enabled('scheduled-agents', P1), true, 'one switch is enough: what it works through came on with it')
+  assert.equal(await hooks.enabled('scheduled-agents', P2), false, 'where it is alone')
+  assert.deepEqual(told, ['github-auto-reply in p1'])
+  // Switched off, what it needed stays as it is: other plugins may need it too.
+  await hooks.setEnabled('github-auto-reply', false, P1)
+  assert.equal(await hooks.enabled('scheduled-agents', P1), true)
+})

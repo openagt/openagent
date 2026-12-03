@@ -1,6 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { isSafeAgentId } from './branch-names.js'
+import { isAgentBranch, isSafeAgentId } from './branch-names.js'
 import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch } from './git.js'
 import { type GitRunner, START_FROM, isBranchName, type StartFrom, type RunFound } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
@@ -250,12 +250,29 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
  * origin each time the menu opens: all of origin's but its main branch, which the menu lists
  * first. `branches` is absent where origin could not be read.
  */
-export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[] }> => {
+export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[]; local?: string[] }> => {
   const git = await originGit(host.root, host.gitAccess)
-  const [listed, main] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root)])
-  if (!listed) return {}
-  return { branches: listed.filter(branch => `origin/${branch}` !== main) }
+  const [listed, main, own] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root), localBranches(host.root)])
+  const branches = listed?.filter(branch => `origin/${branch}` !== main)
+  // The folder's own branches that origin lacks: one never pushed is one to start from too.
+  const local = own.filter(branch => !listed?.includes(branch))
+  return { ...(branches ? { branches } : {}), ...(local.length > 0 ? { local } : {}) }
 })
+
+/**
+ * The branches of the project's folder that hold commits its main branch lacks, newest first, but the one the folder
+ * is on (its own row in the menu) and the sessions' own (`agent-…`): read locally, never fetched.
+ */
+async function localBranches(dir: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
+  const [listed, main, on] = await Promise.all([
+    git(['for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads/'], dir).catch(() => ''),
+    originDefaultBranch(dir).catch(() => undefined),
+    currentBranch(dir).catch(() => undefined),
+  ])
+  const names = listed.split('\n').map(name => name.trim()).filter(name => name !== '' && name !== on && name !== main?.slice('origin/'.length) && !isAgentBranch(name))
+  const ahead = await Promise.all(names.map(async name => (main === undefined ? true : Number((await git(['rev-list', '--count', `refs/remotes/${main}..refs/heads/${name}`], dir).catch(() => '0')).trim()) > 0)))
+  return names.filter((_, at) => ahead[at])
+}
 
 /**
  * The branches a copy of the repo in `folder` can start from, read live from its origin as an
@@ -276,9 +293,9 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
 export const pickStart = act(async (host: RpcHost, { pick }: { pick?: StartFrom }): Promise<Pressed> => {
   const project = await host.project()
   if (!project) return { ok: false, error: 'A session with no project starts from no branch.' }
-  if (pick !== undefined && !(pick.kind === 'local' || (pick.kind === 'published' && isBranchName(pick.branch)))) return { ok: false, error: 'That is no branch to start from.' }
+  if (pick !== undefined && !(pick.kind === 'local' || ((pick.kind === 'published' || pick.kind === 'branch') && isBranchName(pick.branch)))) return { ok: false, error: 'That is no branch to start from.' }
   const { [project.id]: _was, ...others } = await host.settings.get(START_FROM)
-  await host.settings.set(START_FROM, pick ? { ...others, [project.id]: pick.kind === 'local' ? { kind: 'local' } : { kind: 'published', branch: pick.branch } } : others)
+  await host.settings.set(START_FROM, pick ? { ...others, [project.id]: pick.kind === 'local' ? { kind: 'local' } : { kind: pick.kind, branch: pick.branch } } : others)
   return { ok: true }
 })
 
@@ -293,7 +310,7 @@ export const startedFrom = read(async (host: RpcHost, { agentId }: { agentId: st
   if (!isRunId(agentId)) return {}
   const record = (await host.run(agentId))?.record
   const on = record?.branch !== undefined ? { on: record.branch } : {}
-  if (record?.base !== undefined) return { from: record.base.replace(/^(refs\/remotes\/)?origin\//, ''), ...on }
+  if (record?.base !== undefined) return { from: record.base.replace(/^(refs\/remotes\/)?origin\//, '').replace(/^refs\/heads\//, ''), ...on }
   if (record?.baseCommit === undefined) return on
   const main = (await originDefaultBranch(host.root).catch(() => undefined))?.slice('origin/'.length)
   return { ...(main !== undefined ? { from: main } : {}), ...on }

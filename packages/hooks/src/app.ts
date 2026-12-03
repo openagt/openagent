@@ -86,6 +86,11 @@ export interface AppLifecycle {
   started?(app: AppContext): void | Promise<void>
   /** The app is stopping, or the plugin was switched off: called for the modules that were started, the last started first. */
   stopping?(): void | Promise<void>
+  /**
+   * The plugin `name` was switched on, in `project`, else in every project or for everyone: called for the modules on
+   * there after it, so one it works through takes it up at once (its scheduled rows switched on, its scheduler started).
+   */
+  pluginSwitchedOn?(name: string, project: ProjectRef | undefined, app: AppContext): void | Promise<void>
   /** A project was added: called for the modules that are on in it. */
   projectAdded?(project: ProjectRef, app: AppContext): void | Promise<void>
   /**

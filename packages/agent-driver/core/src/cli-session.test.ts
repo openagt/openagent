@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { AgentExitError, runCliSession, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './cli-session.js'
@@ -290,17 +290,44 @@ test('a stop the agent can be asked for ends the turn as stopped, not failed, an
   assert.deepEqual(agent.killed, [], 'nothing was killed')
 })
 
-test('a stop the idle agent would not hear ends its process at once, and the turn as stopped, not failed', async () => {
+test('a stop the agent heard, its turn ended and its work in the background going on, is never ended by force', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    const agent = drivenProcess()
+    let landed = false
+    const parser: AgentCliParser = {
+      push: line => {
+        if (line === 'interrupted') landed = true
+        return []
+      },
+      result: () => ({ text: '' }),
+      stop: () => true,
+      stopLanded: () => landed,
+    }
+    const stop = new AbortController()
+    const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
+    stop.abort()
+    agent.say('interrupted')
+    for (let turns = 0; turns < 5; turns++) await new Promise(resolve => setImmediate(resolve))
+    mock.timers.tick(60_000)
+    assert.deepEqual(agent.killed, [], 'its process, and the commands it runs, go on')
+    agent.exit(0)
+    assert.deepEqual(await turn, { text: '' })
+  } finally {
+    mock.timers.reset()
+  }
+})
+
+test('a stop with no turn going (the agent idle on its work in the background) ends nothing: that work goes on', async () => {
   const agent = drivenProcess()
-  const parser: AgentCliParser = { push: () => [], result: () => ({ text: '', stopped: true as const }), stop: () => 'idle' }
+  const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'Waiting on it.' }), stop: () => 'kept' }
   const stop = new AbortController()
-  const errors: unknown[] = []
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: event => void (event.type === 'error' && errors.push(event)), signals: [], driver: 'agent', parser, stop: stop.signal })
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, stop: stop.signal })
   stop.abort()
-  assert.deepEqual(agent.killed, ['SIGTERM'], 'ended at once, with no wait')
-  agent.exit(null)
-  assert.deepEqual(await turn, { text: '', stopped: true })
-  assert.deepEqual(errors, [])
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.deepEqual(agent.killed, [], 'nothing was killed')
+  agent.exit(0)
+  assert.deepEqual(await turn, { text: 'Waiting on it.' })
 })
 
 test('a stop the agent cannot be asked for ends its process instead', async () => {

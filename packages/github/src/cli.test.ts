@@ -136,6 +136,47 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   assert.match(stuck.err, /could not be landed: Pull request is not mergeable/)
 })
 
+test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-merge-folder-')))
+  const git = nodeGitRunner()
+  try {
+    const bare = join(root, 'remote.git')
+    await git(['init', '-q', '--bare', '-b', 'main', bare], root)
+    const clone = async (dir: string) => {
+      await git(['clone', '-q', bare, dir], root)
+      await git(['config', 'user.email', 't@t'], dir)
+      await git(['config', 'user.name', 't'], dir)
+    }
+    const github = join(root, 'github')
+    await clone(github)
+    await writeFile(join(github, 'README.md'), '# r\n')
+    await git(['add', '-A'], github)
+    await git(['commit', '-q', '-m', 'first'], github)
+    await git(['push', '-q', 'origin', 'HEAD:main'], github)
+    const folder = join(root, 'project')
+    await clone(folder)
+    const checkout = join(folder, '.branches', 'agent-x')
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
+    // GitHub merges the request: main has its squashed commit.
+    const gh: GhRunner = async args => {
+      if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
+      if (args[1] === 'merge' && args.includes('--auto')) throw new Error('Pull request is in clean status')
+      if (args[1] === 'merge') {
+        await writeFile(join(github, 'fix.md'), 'fixed\n')
+        await git(['add', '-A'], github)
+        await git(['commit', '-q', '-m', 'The fix (#5)'], github)
+        await git(['push', '-q', 'origin', 'HEAD:main'], github)
+      }
+      return ''
+    }
+    const landed = await run(checkout, ['merge', '5'], { gh })
+    assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged' })
+    assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('close: a number, closed when open; not-open and close-failed are refusals with their detail', async () => {
   const calls: string[][] = []
   const gh = (view: unknown, close: () => Promise<string> = async () => ''): GhRunner => async args => {

@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent } from './session-support.js'
-import { imagesOf, takeInbox } from './inbox.js'
+import { appendInbox, imagesOf, takeInbox } from './inbox.js'
 import type { DriverEvent, DriverTurn, InboxLine, PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
@@ -77,10 +77,12 @@ export interface AgentCliParser {
   stopTask?(task: string): void
   /**
    * Ask the agent to end its turn where it is; its turn's result then says `stopped`. False when
-   * it cannot be asked, and its process is ended instead. `'idle'` when asking would not reach it
-   * (it waits on work in the background): its turn is stopped, and its process ended at once.
+   * it cannot be asked, and its process is ended instead. `'kept'` when no turn is going (the agent
+   * waits on work in the background): nothing is asked, and that work goes on, each task stopped by its own ■.
    */
-  stop?(): boolean | 'idle'
+  stop?(): boolean | 'kept'
+  /** The agent heard the stop asked of it ({@link stop}) and ended its turn, its work in the background going on: the process is not ended for it. */
+  stopLanded?(): boolean
   /** The turn is settled, however it ended (an answer, an exit, a kill): let go of what the parser holds, a timer of its own. */
   over?(): void
 }
@@ -233,7 +235,8 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     const onStop = () => {
       if (settled) return
       const asked = parser.stop?.()
-      if (asked === 'idle') return terminate()
+      // Nothing going to stop: what the agent runs in the background goes on.
+      if (asked === 'kept') return
       if (asked) {
         stopTimer = setTimeout(terminate, STOP_GRACE_MS)
         stopTimer.unref?.()
@@ -257,6 +260,11 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
         for (const event of parser.push(line)) {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
           opts.emit(event)
+        }
+        // The agent ended its turn on the stop and waits on its work in the background: nothing is left to end by force.
+        if (stopTimer !== undefined && parser.stopLanded?.()) {
+          clearTimeout(stopTimer)
+          stopTimer = undefined
         }
       })
     }
@@ -374,6 +382,9 @@ function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionO
       over = true
       clearInterval(timer)
       await reading
+      // A message taken back that this turn never took waits in the drain of the turn before: it is told there.
+      const known = new Set(taken.flatMap(line => (line.kind === 'message' && line.id !== undefined ? [line.id] : [])))
+      for (const id of cancelled) if (!known.has(id)) await appendInbox(path, { kind: 'cancel', id }).catch(() => {})
       return taken.filter(line => line.kind === 'answer' || line.id === undefined || (!landed.has(line.id) && !cancelled.has(line.id)))
     },
   }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { QUOTA_KEPT_MS } from './names.js'
-import { keepQuota, startScheduler } from './scheduler.js'
+import { checkPath, keepQuota, startScheduler } from './scheduler.js'
 import { readState } from './state.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import type { DriverQuota } from '@openagt/hooks'
@@ -43,4 +43,10 @@ test('a stop ends the scheduler after the tick in flight: ticks that outlasted t
   } finally {
     await removeRepo(repo)
   }
+})
+
+test("a check runs with the folders of the commands the plugins' skills name first on its PATH, each once: it runs them by name, as their runs' agents do", () => {
+  const schedule = { commands: [{ name: 'reply', cap: 1, dir: '.claude/skills', dirs: [], commandDirs: ['/opt/replies/bin'] }, { name: 'triage', cap: 1, dir: '.claude/skills', dirs: [] }] }
+  assert.equal(checkPath(schedule, '/usr/bin:/opt/replies/bin:/bin'), '/opt/replies/bin:/usr/bin:/bin')
+  assert.equal(checkPath({ commands: [] }, '/usr/bin'), '/usr/bin')
 })

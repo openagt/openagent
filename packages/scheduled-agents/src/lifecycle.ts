@@ -1,4 +1,7 @@
-import type { AppContext, AppLifecycle } from '@openagt/hooks'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { AppContext, AppLifecycle, ProjectRef } from '@openagt/hooks'
 import { cleanup } from './cleanup.js'
 
 /** How often the projects the plugin is on in are looked at again: one it was switched on in starts its scheduler, one it was switched off in stops it. */
@@ -12,6 +15,8 @@ export interface SchedulersDeps {
   log: (line: string) => void
   /** How often the projects are looked at again. */
   everyMs: number
+  /** Switch on, at `now`, the scheduled rows of the plugin `plugin`'s skills in `project`; answers their names. */
+  switchOnRows: (project: ProjectRef, plugin: string, now: Date, app: AppContext) => Promise<string[]>
 }
 
 /**
@@ -28,6 +33,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
   const start = deps.start ?? (async repo => (await import('./scheduler.js')).startScheduler(repo))
   const stop = deps.stop ?? (async (repo, opts) => (await import('./scheduler.js')).stopScheduler(repo, opts))
   const log = deps.log ?? (line => console.log(line))
+  const switchOnRows = deps.switchOnRows ?? switchOnPluginRows
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
   /** The projects whose scheduler this OpenAgent started, by folder: the only ones it stops. */
   const started = new Set<string>()
@@ -69,6 +75,21 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     async projectAdded(project) {
       await startIn(project.dir)
     },
+    // A plugin whose skills have scheduled rows (GitHub replies' /reply) was switched on: its rows come on, and the
+    // project's scheduler is started now, not at the next look, so its checks run. One switch is enough.
+    async pluginSwitchedOn(name, project, app) {
+      for (const one of project ? [project] : await app.projects()) {
+        const repo = one.dir
+        const rows = await switchOnRows(one, name, new Date(), app).catch((err: unknown) => {
+          log(`[scheduler] could not switch on the rows of ${name} in ${repo}: ${said(err)}`)
+          return []
+        })
+        if (rows.length === 0) continue
+        started.add(repo)
+        // `start` leaves one that runs as it is: also one a person stopped, which this switch asks to run.
+        await start(repo).catch((err: unknown) => log(`[scheduler] could not start the scheduler of ${repo}: ${said(err)}`))
+      }
+    },
     async projectRemoved(project, _app, { files }) {
       await stopIn(project.dir, { unlessKeepAlive: true })
       if (!files) return undefined
@@ -78,4 +99,16 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
       return { removed: outcome.removed, kept: outcome.kept }
     },
   }
+}
+
+/** Switch on the scheduled rows of the plugin `plugin`'s skills in `project`, each as a person's switch does; answers their names. */
+async function switchOnPluginRows(project: ProjectRef, plugin: string, now: Date, app: AppContext): Promise<string[]> {
+  const [{ skillSchedule }, { updateState, withSwitchedOn }, { RUN_SKILLS_DIR }] = await Promise.all([import('./schedule.js'), import('./state.js'), import('./names.js')])
+  const names: string[] = []
+  for (const skill of (await app.skills({ project, options: {} })).filter(one => one.module === plugin)) {
+    const md = await readFile(join(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir), 'SKILL.md'), 'utf8').catch(() => undefined)
+    if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.map(command => command.name))
+  }
+  if (names.length > 0) await updateState(project.dir, state => names.reduce((next, name) => withSwitchedOn(next, name, now), state))
+  return names
 }

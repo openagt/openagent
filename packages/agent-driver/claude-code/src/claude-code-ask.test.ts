@@ -66,7 +66,7 @@ test('the agent’s AskUserQuestion is the turn’s question: the call is no ste
   assert.deepEqual(io.lines, [{ type: 'control_request', request_id: 'stop-req-1', request: { subtype: 'interrupt' } }])
   assert.equal(io.ended, true)
   assert.equal(parser.answered, true)
-  assert.deepEqual(parser.result(), { text: 'One thing first.', sessionId: 's1', usage: { costUsd: 0.01, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
+  assert.deepEqual(parser.result(), { text: 'One thing first.', sessionId: 's1', usage: { costUsd: 0.01, costSoFar: true, inputTokens: 2, outputTokens: 3, cacheReadTokens: 0, cacheCreationTokens: 0 }, question })
 })
 
 test('any other tool the CLI asks about is refused, as `claude -p` refuses what nobody can approve', () => {

@@ -1,6 +1,6 @@
 import { createContext, useEffect, useState } from 'react'
 import type * as impl from '../../src/dashboard-rpc/projects.js'
-import { rpc } from './rpc.js'
+import { heardSoFar, rpc } from './rpc.js'
 
 /** How often the liveness probe asks, healthy or not. */
 const PROBE_MS = 5000
@@ -47,8 +47,12 @@ export function useDaemonHealth(): Daemon {
         clearTimeout(timer)
         timer = setTimeout(probe, ASK_AGAIN_MS)
       }
+      const heardBefore = heardSoFar()
+      // Not answered in time, while OpenAgent answered the page's other calls or streams meanwhile: the probe
+      // waited in the browser's own line, which holds six requests to an address at a time, its streams among
+      // them (a restart has every tab ask everything again at once). OpenAgent answers; nothing is blocked for it.
       timer = setTimeout(() => {
-        settle('silent')
+        settle(heardSoFar() > heardBefore ? 'answering' : 'silent')
         ask.abort()
       }, LONGER_THAN_A_WAITING_READ_MS)
       // Refused at once, by a computer that is online: nothing serves the page's address.

@@ -501,9 +501,11 @@ export function Usage({ projects }: UiCardProps) {
   const line = useViewsAt('usage.line', undefined)[0]
   const lineProjects = line ? projects.filter(project => line.computer || line.projects.includes(project.id)) : []
   // Why the own login has no reading says nothing while runs use other accounts with readings of their own: a server's runs use the person's own computer's.
-  const others = (useAccounts(host, 'claude').view?.accounts ?? []).filter(account => !account.own)
+  const accounts = useAccounts(host, 'claude').view
+  const others = (accounts?.accounts ?? []).filter(account => !account.own)
   const claude = useAgentStates(host).states?.find(state => state.list === 'claude')
-  const note = view && !(view.windows.length === 0 && others.length > 0) ? unavailableNote(view, claude !== undefined && loggedOut(claude)) : undefined
+  // Not before the accounts are read: an added account's reading stands for the own login's, and said first, the note went again.
+  const note = view && accounts !== undefined && !(view.windows.length === 0 && others.length > 0) ? unavailableNote(view, claude !== undefined && loggedOut(claude)) : undefined
   // When the newest attempt failed but earlier numbers are still on screen, say how old they are.
   // A retained reading can now outlive several failures (#960), and an undated bar claims to be now.
   const staleAt = view?.unavailable !== undefined && view.windows.length > 0 ? view.readAt : undefined

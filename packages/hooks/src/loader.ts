@@ -184,6 +184,23 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     }
     return undefined
   }
+  /** Whether the plugin `name` is on in `project`, else as every project or everyone has it. */
+  const isOnWhere = async (name: string, project?: ProjectRef): Promise<boolean> => {
+    const module = byName.get(name)
+    return module !== undefined && isOn(module, settingsIn(readingOnce(store)), project, undefined)
+  }
+  /** The modules on where the plugin `name` was switched on are told. */
+  const switchedOn = async (name: string, project?: ProjectRef): Promise<void> => {
+    for (const module of await onModules(project, undefined, 'app.lifecycle')) {
+      const lifecycle = module.hooks['app.lifecycle']
+      if (!lifecycle?.pluginSwitchedOn || module.name === name) continue
+      try {
+        await lifecycle.pluginSwitchedOn(name, project, appContext(module))
+      } catch (error) {
+        report(module.name, 'app.lifecycle.pluginSwitchedOn', error)
+      }
+    }
+  }
   const projectAdded = async (project: ProjectRef): Promise<void> => {
     for (const module of await onModules(project, undefined, 'app.lifecycle')) {
       const lifecycle = module.hooks['app.lifecycle']
@@ -301,15 +318,19 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       const module = byName.get(name)
       const setting = switches.get(name)
       if (!module || !setting) throw new Error(module ? `${name} is a core module, always on` : `No module is named ${name}`)
+      // Switched on, what it works through comes on with it, where it is: one switch is enough.
+      if (on) for (const need of module.plugin?.needs ?? []) if (switches.has(need) && !(await isOnWhere(need, project))) await hooks.setEnabled(need, true, project)
       if (module.plugin?.scope === 'project' && project !== undefined) {
         await settings.set(ownEnabledSetting(name), on === (await settings.get(setting)) ? undefined : on, project)
-        return
+      } else {
+        await settings.set(setting, on)
+        // Once the app started, one kept per person or per computer starts or stops with its switch.
+        if (app && !app.signal.aborted && module.plugin?.scope !== 'project') {
+          if (on && !live.has(module)) await startOne(module, app)
+          if (!on) await stopOne(module)
+        }
       }
-      await settings.set(setting, on)
-      // Once the app started, one kept per person or per computer starts or stops with its switch.
-      if (!app || app.signal.aborted || module.plugin?.scope === 'project') return
-      if (on && !live.has(module)) await startOne(module, app)
-      if (!on) await stopOne(module)
+      if (on) await switchedOn(name, project)
     },
     steps,
     run: async ctx => runPipeline(await steps({ ...(ctx.project ? { project: ctx.project } : {}), options: ctx.options }), ctx),

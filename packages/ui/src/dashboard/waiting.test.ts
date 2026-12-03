@@ -219,6 +219,23 @@ test("a run waiting on the question it ended on is ask's to say, given the proje
   assert.deepEqual((await build([project('a', '/a')], { prs: noPrs, liveAgents, events })).items, [])
 })
 
+test("a running run whose agent ended its turn asking the person for something, idle on a command that watches for it, waits on them: ask says what it needs", async () => {
+  const asked: RunEvent[] = [
+    { kind: 'driver', event: { type: 'start', prompt: 'Use a vike fork to open the PR' } },
+    { kind: 'driver', event: { type: 'text', text: "**The PR isn't open yet: the fork needs one approval from you.** GitHub refuses the push to it.\n\nLogged in as `brillout-agent`, do one thing." }, at: '2026-12-03T10:42:00.000Z' },
+    { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b4y04i1lk', since: '2026-12-03T10:41:48.508Z', description: 'Wait until the fork can receive the branch' }] } },
+  ]
+  const liveAgents = async (cwd: string): Promise<AgentMeta[]> => (cwd === '/a' ? [live(runningAgentMeta({ title: 'Review vike pull request 3814' }))] : [])
+  const events = async () => asked
+  const { items } = await build([project('a', '/a')], { prs: noPrs, liveAgents, events, hooks: withAsk })
+  assert.deepEqual(items.map(item => [item.run, item.words, item.title, item.detail, item.since]), [['r1', 'Needs answer', 'Review vike pull request 3814', "The PR isn't open yet: the fork needs one approval from you.", '2026-12-03T10:42:00.000Z']])
+  // At work again, or waiting on nothing the person must do: it is the agent's, under Working.
+  const working = async () => [...asked, { kind: 'driver', event: { type: 'background', tasks: [] } } as RunEvent, { kind: 'driver', event: { type: 'action', label: 'Bash' } } as RunEvent]
+  assert.deepEqual((await build([project('a', '/a')], { prs: noPrs, liveAgents, events: working, hooks: withAsk })).items, [])
+  const quiet = async () => [asked[0]!, { kind: 'driver', event: { type: 'text', text: 'The tests run; I will report when they finish.' } } as RunEvent, asked[2]!]
+  assert.deepEqual((await build([project('a', '/a')], { prs: noPrs, liveAgents, events: quiet, hooks: withAsk })).items, [])
+})
+
 test('a session with no project that waits on its question is in the list too, and its sessions are read whole', async () => {
   const liveAgents = async (cwd: string): Promise<AgentMeta[]> => (cwd === '/sessions' ? [live(runningAgentMeta({ id: 's1', status: 'waiting', title: 'Greeting exchange' }))] : [])
   const events = async () => waitingOn('gate-1', 'What would you like to do?')

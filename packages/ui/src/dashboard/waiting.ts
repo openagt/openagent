@@ -8,6 +8,7 @@ import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
 import { waitingKey } from './keys.js'
 import { runName } from '../run-name.js'
+import { personAsked } from '../asks-person.js'
 import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
@@ -109,9 +110,11 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
   const inProject = { projectId: project.id, projectName: project.name }
   // The project's runs, read once for every source that asks.
   const runsRead = (deps.agents ?? contextRuns)(project).catch(() => undefined)
-  const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, events))])
+  // The running ones whose agent waits on the person: they wait, though they run.
+  const asking = new Set<string>()
+  const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, events, undefined, asking))])
   if (!modules.whole) unread()
-  const items: Waiting[] = stillWorking(modules.items, recorded).map(item => ({ ...item, ...inProject }))
+  const items: Waiting[] = stillWorking(modules.items, recorded, asking).map(item => ({ ...item, ...inProject }))
   if (recorded === undefined) unread()
   return { id: project.id, items, whole: sawEverything }
 }
@@ -124,13 +127,14 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
 async function sessionsWaiting(home: string, projects: readonly ProjectSummary[], deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
   const live = (deps.agents ?? contextRuns)(undefined).catch(() => undefined)
   const sessions = { id: SESSIONS_ID, name: 'the sessions with no project', path: home }
-  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.events ?? hostEvents, sessions.name))
+  const asking = new Set<string>()
+  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.events ?? hostEvents, sessions.name, asking))
   // A session that has a copy of a project waits in that project's list too.
   const runs = (await live) ?? []
   const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
   return {
     id: SESSIONS_ID,
-    items: stillWorking(modules.items, runs).map(item => {
+    items: stillWorking(modules.items, runs, asking).map(item => {
       const under = underOf(item.run)
       return { ...item, projectId: SESSIONS_ID, projectName: '', ...(under.length > 0 ? { under } : {}) }
     }),
@@ -144,8 +148,8 @@ async function sessionsWaiting(home: string, projects: readonly ProjectSummary[]
  * mid-turn and goes on is the agent's still, and is listed under Working; what it left is said
  * once it ends.
  */
-function stillWorking<T extends Attention>(items: readonly T[], runs: readonly AgentMeta[] | undefined): T[] {
-  const working = new Set((runs ?? []).flatMap(run => (run.status === 'running' ? [run.id] : [])))
+function stillWorking<T extends Attention>(items: readonly T[], runs: readonly AgentMeta[] | undefined, asking: ReadonlySet<string> = new Set()): T[] {
+  const working = new Set((runs ?? []).flatMap(run => (run.status === 'running' && !asking.has(run.id) ? [run.id] : [])))
   return items.filter(item => item.scope !== 'run' || item.run === undefined || !working.has(item.run))
 }
 
@@ -171,16 +175,30 @@ async function hostEvents(project: ProjectSummary | undefined, agentId: string):
  * read off its events by the rule the run page uses (#636). A run whose events cannot be read waits
  * on no question it can be asked. Throws when the runs could not be read at all.
  */
-async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, events: NonNullable<WaitingDeps['events']>, name: string = project?.name ?? ''): Promise<WaitingRun[]> {
+async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, events: NonNullable<WaitingDeps['events']>, name: string = project?.name ?? '', asking?: Set<string>): Promise<WaitingRun[]> {
   const runs = await read
   if (runs === undefined) throw new Error(`the runs of ${name} could not be read`)
   const waiting = runs.filter(meta => meta.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-  return Promise.all(
+  // A running run whose agent ended its turn asking the person for something, and waits on a command in the background
+  // that watches for it: it waits on them, with what it needs said as its question.
+  const running = runs.filter(meta => meta.status === 'running')
+  const asked = (
+    await Promise.all(
+      running.map(async (meta): Promise<WaitingRun | undefined> => {
+        const needs = personAsked((await events(project, meta.id).catch(() => undefined)) ?? [])
+        if (needs === undefined) return undefined
+        asking?.add(meta.id)
+        const name = runName(meta)
+        return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(needs.at !== undefined ? { endedAt: needs.at } : {}), questions: [{ id: `asks:${needs.at ?? meta.id}`, title: needs.needed, options: [] }] }
+      }),
+    )
+  ).filter((run): run is WaitingRun => run !== undefined)
+  return [...asked, ...(await Promise.all(
     waiting.map(async (meta): Promise<WaitingRun> => {
       const questions = pendingChoices((await events(project, meta.id).catch(() => undefined)) ?? [])
       const name = runName(meta)
       const endedAt = meta.endedAt ?? meta.updatedAt
       return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(runQuestion) }
     }),
-  )
+  ))]
 }

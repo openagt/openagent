@@ -496,6 +496,53 @@ describe('useLiveEvents out of sight', () => {
     await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
   }, 10_000)
 
+  test('back in sight after a long absence, a replay that begins only after the deadline and comes in pieces never cuts the chat in view: it swaps once it holds what is on screen', async () => {
+    const first = closable()
+    const second = closable()
+    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
+    render(<FeedProbe agentId="run-a" />)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    const history = Array.from({ length: 40 }, (_, at) => `e${at}`)
+    act(() => {
+      history.forEach(m => first.push(log(m)))
+      first.push({ kind: 'stream-sync' })
+    })
+    const whole = `${history.join(',')} live`
+    setHidden(true)
+    setHidden(false)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2))
+    // Nothing by the deadline: the stream waits behind the reads of a tab back in sight.
+    await new Promise(resolve => setTimeout(resolve, 1700))
+    expect(feed()).toBe(whole)
+    // Then the replay's first piece, and nothing more for longer than a deadline.
+    act(() => history.slice(0, 5).forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1700))
+    expect(feed()).toBe(whole)
+    act(() => [...history.slice(5), 'new'].forEach(m => second.push(log(m))))
+    await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
+  }, 10_000)
+
+  test('back in sight, its stream is asked for before the polls of the page read again: it never waits behind them', async () => {
+    const { usePolled } = await import('./use-async.js')
+    const asked: string[] = []
+    onEvents.mockImplementation(async () => {
+      asked.push('stream')
+      return closable().channel
+    })
+    const load = vi.fn(async () => void asked.push('poll'))
+    function Both() {
+      usePolled(load, undefined, 60_000, [])
+      return <FeedProbe agentId="run-a" />
+    }
+    render(<Both />)
+    await waitFor(() => expect(asked).toEqual(expect.arrayContaining(['stream', 'poll'])))
+    setHidden(true)
+    asked.length = 0
+    setHidden(false)
+    await waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked).toEqual(['stream', 'poll'])
+  })
+
   test('a tab out of sight from the start opens its stream only once in sight', async () => {
     visibility.mockReturnValue('hidden')
     onEvents.mockResolvedValue(closable().channel)

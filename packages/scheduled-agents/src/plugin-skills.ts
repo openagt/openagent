@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
 import { type GitRunner, createHooks, loadHandedDown } from '@openagt/hooks'
 import { projectOf } from '@openagt/agent-driver'
 import type { Unlisted } from './schedule.js'
@@ -10,6 +10,8 @@ export interface PluginSkill {
   /** Its folder, `SKILL.md` and the files beside it. */
   dir: string
   plugin: string
+  /** The folders of the commands it names, which its row's check runs by name, as a run's agent does: on the check's PATH. */
+  commands?: string[]
 }
 
 /** The plugins' skills, and what could not be read of them. */
@@ -33,7 +35,14 @@ export async function pluginSkills(repo: string, git: GitRunner = nodeGitRunner(
     const hooks = createHooks(modules, { onError: ({ module, error }) => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) }) })
     const project = await projectOf(repo, git)
     const skills = await hooks.skills({ ...(project ? { project } : {}), options: {} })
-    return { skills: skills.map(skill => ({ name: skill.name, dir: skill.dir instanceof URL ? fileURLToPath(skill.dir) : skill.dir, plugin: skill.module })), unreadable }
+    const listed = await Promise.all(
+      skills.map(async (skill): Promise<PluginSkill> => {
+        const link = await skillLink(skill).catch(() => undefined)
+        const commands = link?.package ? commandDirs([link.package]) : []
+        return { name: skill.name, dir: skill.dir instanceof URL ? fileURLToPath(skill.dir) : skill.dir, plugin: skill.module, ...(commands.length > 0 ? { commands } : {}) }
+      }),
+    )
+    return { skills: listed, unreadable }
   } catch (err) {
     return { skills: [], unreadable: [...unreadable, { skill: "the plugins' skills", reason: said(err) }] }
   }

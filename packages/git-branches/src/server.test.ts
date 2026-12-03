@@ -30,13 +30,17 @@ test("the menu lists what origin has now, by asking origin: not the main branch,
     git(dir, 'fetch', '-q', 'origin')
     git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main')
     git(origin, 'update-ref', '-d', 'refs/heads/old')
-    // A branch only this clone has is no published one.
+    // A branch only this clone has is no published one; holding commits main lacks, it is one of the folder's own to start from.
     git(dir, 'branch', 'mine')
+    git(dir, 'checkout', '-q', '-b', 'never-pushed')
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'mine alone')
+    git(dir, 'checkout', '-q', 'main')
     const host = rpcHost({ root: dir })
-    assert.deepEqual(await startBranches(host, {}), { branches: ['agent-fix-it', 'feature/x'] })
+    assert.deepEqual(await startBranches(host, {}), { branches: ['agent-fix-it', 'feature/x'], local: ['never-pushed'] })
 
+    // Origin unread, the folder's own are still offered.
     git(dir, 'remote', 'set-url', 'origin', join(origin, 'nowhere'))
-    assert.deepEqual(await startBranches(host, {}), {})
+    assert.deepEqual(await startBranches(host, {}), { local: ['never-pushed'] })
   } finally {
     await rm(dir, { recursive: true, force: true })
     await rm(origin, { recursive: true, force: true })
@@ -80,6 +84,10 @@ test("a pick is saved for the project on this computer, the main branch by savin
   assert.deepEqual(await pickStart(host, {}), { ok: true })
   assert.deepEqual(await host.settings.get(START_FROM), { other: { kind: 'local' } })
   assert.deepEqual(await pickStart(host, { pick: { kind: 'published', branch: '--upload-pack=x' } }), { ok: false, error: 'That is no branch to start from.' })
+  // One of the folder's own branches, never pushed: kept by its name, as a branch of the folder's.
+  assert.deepEqual(await pickStart(host, { pick: { kind: 'branch', branch: 'spike' } }), { ok: true })
+  assert.deepEqual((await host.settings.get(START_FROM))['project'], { kind: 'branch', branch: 'spike' })
+  assert.deepEqual(await pickStart(host, { pick: { kind: 'branch', branch: '--upload-pack=x' } }), { ok: false, error: 'That is no branch to start from.' })
   assert.deepEqual(await pickStart(rpcHost({ project: async () => undefined }), {}), { ok: false, error: 'A session with no project starts from no branch.' })
 })
 

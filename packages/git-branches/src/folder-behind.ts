@@ -70,3 +70,32 @@ export async function updateFolder(cwd: string, deps: FolderBehindDeps = {}): Pr
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+/**
+ * A request merged into the remote's main branch, by the dashboard's Merge PR or a session's agent:
+ * the folder is brought up to it as part of the merge, so it is never left a commit behind the work
+ * it just took in. Only a folder on its main branch with nothing uncommitted, by a fast-forward:
+ * a folder elsewhere, with changes, or whose main went its own way, stays, and its notice says so.
+ * Answers whether the folder is up to date with the remote's main now.
+ */
+export async function followMerge(cwd: string, deps: FolderBehindDeps = {}): Promise<boolean> {
+  const git = deps.git ?? nodeGitRunner()
+  const main = await mainOf(cwd, git).catch(() => undefined)
+  if (!main) return false
+  if (deps.origin) {
+    fetched.set(cwd, Date.now())
+    const got = await deps.origin(['fetch', '--quiet', 'origin', `+refs/heads/${main.branch}:refs/remotes/${main.ref}`], cwd).then(
+      () => true,
+      () => false,
+    )
+    if (!got) return false
+  }
+  const changes = await git(['status', '--porcelain', '--untracked-files=no'], cwd).catch(() => undefined)
+  if (changes === undefined || changes.trim() !== '') return false
+  try {
+    await git(['merge', '--ff-only', '--quiet', `refs/remotes/${main.ref}`], cwd)
+    return true
+  } catch {
+    return false
+  }
+}

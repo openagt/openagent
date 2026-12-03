@@ -10,9 +10,11 @@ import { forgetLooks } from './replies.js'
  */
 export default defineModule({
   name: 'github-auto-reply',
-  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.' },
+  // Its skill's row is the scheduler's: switched on, Automations comes on with it, which switches the row on and starts the scheduler.
+  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.', needs: ['scheduled-agents'] },
   hooks: {
-    'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url) }],
+    // Its command is the check's, by name: on the PATH of the check and of the run.
+    'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
   },
 })

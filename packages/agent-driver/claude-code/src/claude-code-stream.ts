@@ -176,6 +176,8 @@ export class StreamJsonParser {
   private readonly askCalls = new Set<string>()
   /** The person asked for the turn to end ({@link stop}): an end that is not a success is that stop. */
   private stopping = false
+  /** The turn the person stopped went on waiting on its work in the background: it ends stopped unless the agent, woken, finishes it. */
+  private stoppedTurn = false
   /** The turn's `result` said it succeeded. */
   private succeeded = false
   /** The messages handed over while the turn runs and not read yet, by the uuid each went with. */
@@ -245,17 +247,22 @@ export class StreamJsonParser {
   }
 
   /**
-   * The person's Stop, as Esc in Claude Code: the turn is interrupted where it is, and is over. An
-   * agent idle on work in the background does not hear the interrupt: its turn is stopped all the
-   * same, and its process ended at once (`'idle'`), with the work.
+   * The person's Stop, as Esc in Claude Code on the web: the turn is interrupted where it is, and the
+   * commands the agent runs in the background go on, each with its own ■; the turn ends there when none
+   * runs. An agent idle on that work has no turn going to stop (`'kept'`): nothing is asked, and its work goes on.
    */
-  stop(): boolean | 'idle' {
+  stop(): boolean | 'kept' {
     if (!this.io || this.answered) return false
+    if (this.idle) return 'kept'
     this.stopping = true
     this.clearWait()
-    if (this.idle) return 'idle'
     this.control(`stop-${randomUUID()}`, { subtype: 'interrupt' })
     return true
+  }
+
+  /** The agent heard the person's Stop and ended its turn, the work it runs in the background going on. */
+  stopLanded(): boolean {
+    return this.stoppedTurn
   }
 
   /**
@@ -316,7 +323,7 @@ export class StreamJsonParser {
       this.waitTimer = undefined
       if (!this.idle || this.answered || this.stopping) return
       this.succeeded = this.idleSucceeded
-      this.answered = this.succeeded
+      this.answered = this.succeeded || this.stoppedTurn
       this.io?.end()
     }, this.stoppedWakeMs)
   }
@@ -345,7 +352,7 @@ export class StreamJsonParser {
       const tasks = [...this.background.values()]
       // Settled before a word goes out: the CLI's lines about it may be read at once.
       this.succeeded = this.idleSucceeded
-      this.answered = this.succeeded
+      this.answered = this.succeeded || this.stoppedTurn
       this.pending.push({ type: 'notice', message: backgroundStopped(tasks, this.backgroundWaitMs) })
       for (const task of tasks) this.control(`stop-${task.id}`, { subtype: 'stop_task', task_id: task.id })
       this.io?.end()
@@ -466,7 +473,7 @@ export class StreamJsonParser {
       const gone = this.backgroundTasks(obj['tasks'])
       // What the person's ■ stopped is said where the agent's words are: it may never say so itself.
       const stopped = gone.filter(task => this.stoppedTasks.has(task.id))
-      if (stopped.length > 0) announced.push({ type: 'notice', message: `Stopped ${stopped.map(task => `\`${task.command ?? task.description ?? task.id}\``).join(', ')}.` })
+      for (const task of stopped) announced.push({ type: 'notice', message: `Background task stopped · ${task.description ?? task.command ?? task.id}` })
       // Idle, the agent is woken by no task the person stopped: what it waits on is said as it goes.
       if (this.idle) {
         if (this.background.size === 0 && stopped.length > 0) this.stoppedAll()
@@ -483,7 +490,10 @@ export class StreamJsonParser {
       // agent is idle, and the work's end wakes it for another. The turn goes on, and a message
       // sent meanwhile still reaches it. Such a result is not the turn's success: a Stop while it
       // waits is a stop.
-      if (this.background.size > 0 && this.asked === undefined && !this.stopping) {
+      // So is the result of a turn the person stopped: the work in the background goes on, and the agent with it.
+      if (this.background.size > 0 && this.asked === undefined) {
+        if (this.stopping) this.stoppedTurn = true
+        this.stopping = false
         this.idle = true
         this.idleSucceeded = obj['subtype'] === 'success' && obj['is_error'] !== true
         this.waitOn()
@@ -668,7 +678,7 @@ export class StreamJsonParser {
       ...(this.sessionId ? { sessionId: this.sessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.asked ? { question: this.asked } : {}),
-      ...(this.stopping && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),
+      ...((this.stopping || this.stoppedTurn) && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),
     }
   }
 
@@ -810,7 +820,8 @@ function parseUsage(obj: Record<string, unknown>): DriverUsage | undefined {
   // Omit costUsd when there is no price, never 0: a spending limit reads 0 as "free"
   // and undefined as "unknown" (#540), and Codex reports tokens without a price.
   return {
-    ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost } : {}),
+    // Claude Code's `total_cost_usd` is the session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
+    ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost, costSoFar: true as const } : {}),
     inputTokens: num(usage['input_tokens']),
     outputTokens: num(usage['output_tokens']),
     cacheReadTokens: num(usage['cache_read_input_tokens']),

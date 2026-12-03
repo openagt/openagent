@@ -10,20 +10,20 @@ import { handDownTestDistribution } from '../test-distribution.js'
 handDownTestDistribution()
 
 
-/** What a resume in a test is written down as, one line per resume in the project's {@link RESUMED_FILE}: the run, its text and its answer. */
+/** What a resume in a test is written down as, one line per resume in the project's {@link RESUMED_FILE}: the run, its text and its answer, and `inbox` for one that goes on with what waits for it. */
 export const RESUMED_FILE = 'resumed.txt'
 
 /**
  * This computer's host as a test has it: agent-driver's own, the runs' processes stood in for. A
  * start is refused, as no coding agent may start in a test; a resume is written down in the
- * project's {@link RESUMED_FILE}, `<id>|<text>|<answer>`, once the host found the run's record.
+ * project's {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the host found the run's record.
  */
 export function testHost(): RunHost {
   return localHost({
     spawnRun: async () => {
       throw new Error('not wired in this test')
     },
-    spawnResume: async (repo, run) => appendFile(join(repo, RESUMED_FILE), `${run.id}|${run.text ?? ''}|${run.answer ?? ''}\n`),
+    spawnResume: async (repo, run) => appendFile(join(repo, RESUMED_FILE), `${run.id}|${run.text ?? ''}|${run.answer ?? ''}|${run.inbox ? 'inbox' : ''}\n`),
     ready: async () => ({ problems: [], warnings: [] }),
     loginFor: async () => undefined,
   })
