@@ -206,7 +206,8 @@ describe('the control under the message box', () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Codex · Model: GPT-5.6', short: 'GPT-5.6' })
     // An agent picked alone runs on the model it has where none is picked, at its level: both lit, and no pick of its own.
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } })
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } }))
+    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
@@ -218,6 +219,29 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high' }))
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: 'Opus 5.5 High · Ada' }))
+  })
+
+  test('switching back restores the model and effort into the next session options', async () => {
+    const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
+    const codex = { driver: 'codex', model: 'gpt-5.6', effort: 'high' }
+    const { host: base } = hostFor({ picked: opus })
+    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
+      if (name !== 'pick') return base.callComputer(name, input)
+      return { ok: true, output: (input as { driver: string }).driver === 'codex' ? codex : opus }
+    })
+    const seen = vi.fn()
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" seen={seen} say={say} />, { ...base, callComputer })
+    await waitFor(() => expect(pickedIn('Effort')).toBe('High'))
+
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': codex }))
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': opus }))
+    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
+    expect(pickedIn('Model')).toBe('Opus 5.5')
+    expect(pickedIn('Effort')).toBe('High')
+    expect(say).toHaveBeenLastCalledWith(expect.objectContaining({ short: 'Opus 5.5 High · Ada' }))
   })
 
   test('the models not in view are under More, whose press says the one picked of them; a pick there is as any', async () => {

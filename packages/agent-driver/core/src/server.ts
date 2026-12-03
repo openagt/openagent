@@ -1,6 +1,6 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
 import { callerEnv, sessionsHome, NAME_RUNS, type AgentPick } from '@openagt/hooks'
-import { pickedAgent, saveAgentPick } from './agent-picks.js'
+import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.js'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
@@ -21,7 +21,7 @@ import { quotaHere, type QuotaView } from './usage/quota.js'
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; and the images a message box keeps for its message.
 
-export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
+export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -69,7 +69,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
 })
 
 /** Pick the coding agent, model and effort every next run on this computer is on: `pick`. */
-export const pick = act((host: RpcComputerHost, input: AgentPick): Promise<AgentPick> => saveAgentPick(host.settings, input))
+export const pick = act((host: RpcComputerHost, input: AgentPickInput): Promise<AgentPick> => saveAgentPick(host.settings, input))
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
