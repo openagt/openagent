@@ -13,7 +13,13 @@ import type { GithubAccounts } from './cli.js'
 test('the accounts are read again at most once a minute, and at once after a press changed them', async () => {
   const real = accountsWiring.read
   let reads = 0
-  accountsWiring.read = async () => (reads++, { accounts: [{ login: 'octo', ok: true, runs: true }] } as unknown as GithubAccounts)
+  // A read takes a while, as gh's asks of GitHub do: the answer's age is counted from the ask, on
+  // the ask's clock, never from when it landed (which once made a minute-old answer look fresh).
+  accountsWiring.read = async () => {
+    reads++
+    await new Promise(resolve => setTimeout(resolve, 20))
+    return { accounts: [{ login: 'octo', ok: true, runs: true }] } as unknown as GithubAccounts
+  }
   try {
     accountsChanged()
     const now = Date.now()
@@ -21,7 +27,6 @@ test('the accounts are read again at most once a minute, and at once after a pre
     for (let n = 0; n < 5; n++) await githubAccounts(now + 1_000 * n)
     assert.equal(reads, 1, 'a fresh answer is the answer')
     await githubAccounts(now + ACCOUNTS_FRESH_MS + 1)
-    await new Promise(resolve => setImmediate(resolve))
     assert.equal(reads, 2, 'a minute old, it is read again behind the answer')
     accountsChanged()
     await githubAccounts(now + ACCOUNTS_FRESH_MS + 2)
