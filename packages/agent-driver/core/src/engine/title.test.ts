@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import { FakeDriver } from '../fake.js'
 import { readyPrompt } from '../ready-prompt.js'
 import type { Driver, DriverStartOptions } from '@openagt/hooks'
-import { readdir } from 'node:fs/promises'
-import { MAX_TITLE, isBareCommand, nameRun, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
+import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
 
 // A run's short name: what the small model is asked, what is taken from its answer, and that the
 // asking is a session of its own that never touches the run's record.
@@ -118,4 +120,19 @@ test('the process that named the run is ended once it answered, never left to ex
   }
   assert.equal(await nameRun(lingering, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(ended, true)
+})
+
+test('naming folders a process left behind are removed once older than any naming session lives, and no other folder', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'naming-sweep-'))
+  try {
+    const now = Date.now()
+    const old = new Date(now - NAMING_DIR_STALE_MS - 60_000)
+    for (const name of [`${NAMING_DIR_PREFIX}left`, `${NAMING_DIR_PREFIX}live`, 'someone-else']) await mkdir(join(parent, name))
+    await utimes(join(parent, `${NAMING_DIR_PREFIX}left`), old, old)
+    await utimes(join(parent, 'someone-else'), old, old)
+    await sweepNamingDirs(parent, NAMING_DIR_STALE_MS, now)
+    assert.deepEqual((await readdir(parent)).sort(), [`${NAMING_DIR_PREFIX}live`, 'someone-else'])
+  } finally {
+    await rm(parent, { recursive: true, force: true })
+  }
 })

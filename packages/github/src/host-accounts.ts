@@ -45,21 +45,26 @@ export const ACCOUNTS_FRESH_MS = 60_000
 /** OpenAgent's GitHub accounts: the last answer when there is one, the accounts read again behind it once it is a minute old. */
 export async function githubAccounts(now: number = Date.now()): Promise<GithubAccounts> {
   if (last !== undefined && now - lastAt < ACCOUNTS_FRESH_MS) return last
-  const read = reading ?? readAgain()
+  const read = reading ?? readAgain(now)
   if (last === undefined) return read
   // Its answer is for the next ask; a read that failed leaves the last answer standing.
   read.catch(() => undefined)
   return last
 }
 
-/** Read the accounts. Its answer is the last one only if it is still the read under way when it lands: no press came since. */
-function readAgain(): Promise<GithubAccounts> {
+/**
+ * Read the accounts, an ask at `now` having found the last answer too old. Its answer is the last
+ * one only if it is still the read under way when it lands: no press came since. Its age is counted
+ * from the ask, on the clock the ask is on: the answer says what the accounts were then at the
+ * latest, and a clock read again when it lands made it younger than the asks that followed.
+ */
+function readAgain(now: number): Promise<GithubAccounts> {
   const read: Promise<GithubAccounts> = accountsWiring
     .read()
     .then(answer => {
       if (reading === read) {
         last = answer
-        lastAt = Date.now()
+        lastAt = now
       }
       return answer
     })

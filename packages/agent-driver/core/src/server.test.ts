@@ -22,6 +22,9 @@ test('the server part reads with reads and changes with acts; the accounts chang
     updates: 'read',
     update: 'act',
     keepImage: 'act',
+    limitStop: 'read',
+    sessionAccount: 'read',
+    goOn: 'act',
   })
 })
 

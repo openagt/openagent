@@ -339,13 +339,15 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 /**
  * The inbox read while a turn runs: every few hundred milliseconds what waits there is taken, and
  * each message handed to the agent unless it is for later; a line that takes one back, hurries
- * the ones handed over, or stops a task, goes to the agent too. What was taken and never reached the agent is held,
+ * the ones handed over (and hands over the one for later it names: Send now on a queued message), or stops a task, goes to the agent too. What was taken and never reached the agent is held,
  * in the order it came, for the prompts after the turn.
  */
 function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionOptions['steered']) {
   const taken: PromptLine[] = []
   const landed = new Set<string>()
   const cancelled = new Set<string>()
+  /** The messages for later that a Send now of theirs handed to the agent before the turn's end. */
+  const handed = new Set<string>()
   let reading = Promise.resolve()
   let over = false
   const read = async (): Promise<void> => {
@@ -356,6 +358,13 @@ function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionO
         continue
       }
       if (line.kind === 'now') {
+        // Send now on one message queued for after the turn: it is handed over, read at the agent's next step, as the others are.
+        const held = line.id === undefined ? undefined : taken.find(one => one.kind === 'message' && one.later && one.id === line.id)
+        if (held?.kind === 'message' && !handed.has(held.id!) && !cancelled.has(held.id!) && !over) {
+          handed.add(held.id!)
+          const words = steered ? await steered(held) : held.text
+          if (!over && !cancelled.has(held.id!)) parser.steer!({ id: held.id!, text: held.text, words, ...imagesOf(held) })
+        }
         parser.hurry?.()
         continue
       }

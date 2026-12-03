@@ -3,7 +3,7 @@ import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronRight, Copy, ImageIcon, PencilLine } from 'lucide-react'
+import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
@@ -16,7 +16,7 @@ import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/u
 import { Markdown } from './Markdown.js'
 import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
-import { turnChanges, type ChangedFile } from '../lib/turn-changes.js'
+import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
 import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
@@ -403,61 +403,49 @@ function TurnFiles({ files, onOpen, footer }: { files: readonly ChangedFile[]; o
   )
 }
 
-// A message the working agent has not read yet, as one line under the live one: its text cut to a
-// line in a small box, which opens to the whole of it on a press, and on the same line when the
-// agent reads it and Send now, or "Queued", and on hover the copy and Cancel and edit. Drawn as a
-// whole bubble, each pushed what the agent is doing out of view: with five waiting, none of it showed.
+// A message sent while the agent works that it has not read yet, as Claude Code on the web keeps
+// one: a bubble as a sent message's, and under it, at its right, in the place and the look of a
+// sent message's line of its time and copy, when the agent reads it, a small Send now, and on hover
+// the copy and Cancel and edit. Nothing is drawn to the left of the bubble (2026-12-03). A message
+// queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
+// (`QueuedBar.tsx`).
 function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
   const [open, setOpen] = useState(false)
   const down = useContext(DaemonDown)
   const store = useImageStore()
+  const tall = isTall(text)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
-      {open && store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div className="flex max-w-full min-w-0 items-center justify-end gap-1 text-muted-foreground">
+      {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
+      <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
+        <div className={tall && !open ? PROMPT_CUT : ''}>
+          <Markdown text={text} />
+        </div>
+        {tall && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+            {open ? 'Show less' : 'Show more'}
+          </button>
+        )}
+      </div>
+      {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
+      <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
+        <span className="shrink-0 px-1 text-xs leading-6">Read at the agent's next step</span>
+        {waiting.onSendNow && (
+          <button
+            type="button"
+            onClick={waiting.onSendNow}
+            disabled={down || waiting.sendingNow}
+            title="The agent reads the messages waiting now; what it runs goes on in the background"
+            className="shrink-0 rounded-md px-1.5 text-xs leading-6 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+          >
+            {waiting.sendingNow ? 'Sending…' : 'Send now'}
+          </button>
+        )}
         <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
           <CopyMessage text={text} />
           {waiting.onEdit && (
             <button type="button" aria-label="Cancel and edit message" title="Cancel and edit message" onClick={waiting.onEdit} disabled={down} className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground disabled:opacity-50">
               <PencilLine className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          )}
-        </div>
-        {waiting.later ? (
-          <span className="shrink-0 pr-1 text-xs leading-6">Queued</span>
-        ) : (
-          <>
-            <span className="shrink-0 pl-1 text-xs leading-6 max-sm:hidden">Read at the agent's next step</span>
-            {waiting.onSendNow && (
-              <button
-                type="button"
-                onClick={waiting.onSendNow}
-                disabled={down || waiting.sendingNow}
-                title="The agent reads the messages waiting now; what it runs goes on in the background"
-                className="shrink-0 rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-              >
-                {waiting.sendingNow ? 'Sending…' : 'Send now'}
-              </button>
-            )}
-          </>
-        )}
-        <div role="group" aria-label="Your message, waiting" className={`min-w-0 rounded-lg rounded-br-sm bg-card text-foreground shadow-sm ring-1 ring-hairline ${open ? 'max-w-[80%] px-4 py-2' : 'max-w-[60%] px-3'}`}>
-          {open ? (
-            <>
-              <Markdown text={text} />
-              <button type="button" onClick={() => setOpen(false)} aria-expanded className="mt-1 text-xs text-muted-foreground hover:text-foreground">
-                Show less
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setOpen(true)} aria-expanded={false} title={text} className="flex max-w-full items-center gap-1.5 text-left text-sm leading-7">
-              {images !== undefined && images.length > 0 && (
-                <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground" aria-label={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}>
-                  <ImageIcon className="size-3.5" aria-hidden />
-                  {images.length > 1 ? images.length : null}
-                </span>
-              )}
-              <span className="min-w-0 truncate">{text.replace(/\s+/g, ' ').trim()}</span>
             </button>
           )}
         </div>
@@ -505,10 +493,8 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
   )
 }
 
-/** A message the working agent has not read yet, and what can be done with it. */
+/** A message the working agent has not read yet, read at its next step, and what can be done with it. */
 export interface Waiting {
-  /** Sent for after the turn (⌘Enter): "Queued", no Send now. */
-  later: boolean
   /** Send now: the agent reads it, and every message waiting with it, at once. */
   onSendNow?: (() => void) | undefined
   /** Send now is on its way. */
@@ -1073,6 +1059,8 @@ export function EventList({
   const earlier = before?.earlier
   const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output')) : []), [cut, earlier])
   const changes = useMemo(() => turnChanges(cutTurn.length > 0 ? [...cutTurn, ...events] : events, workspace), [cutTurn, events, workspace])
+  // The last turn's files are its closing card: drawn once the log says that turn ended, never while it goes on.
+  const lastEnded = useMemo(() => lastTurnEnded(events), [events])
   // A prompt is known by its turn, so the message being sent is the row its own line becomes; any
   // other row by its line's place in the whole log, so it stays the same row when the lines before it are read.
   const turnsBefore = before?.turns ?? 0
@@ -1254,8 +1242,8 @@ export function EventList({
     } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
   }
   if (last && !working && sending === undefined) {
-    if (changes.last.length > 0) filesFooters.set(null, { text: last.text, at: last.row.at })
-    else footers.set(last.row, last.text)
+    if (changes.last.length === 0) footers.set(last.row, last.text)
+    else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
   // The open question the keys answer: the newest.
   const asking = [...shown].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
@@ -1327,7 +1315,7 @@ export function EventList({
                 )}
                 {/* A message just sent ends the last turn as its own prompt line will: the turn's
                     files stay above it, where they were, and do not go and come back. */}
-                {e === sent && changes.last.length > 0 && (
+                {e === sent && lastEnded && changes.last.length > 0 && (
                   <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                     <TurnFiles files={changes.last} onOpen={onOpenChange} />
                   </MessageScrollerItem>
@@ -1397,9 +1385,9 @@ export function EventList({
                 <Writing text={written} />
               </MessageScrollerItem>
             )}
-            {/* The last turn's files, once it has ended: while the agent works the list still grows.
-                With a message just sent they are above that message, in the rows. */}
-            {!working && sending === undefined && changes.last.length > 0 && (
+            {/* The last turn's files, once it has ended: while the agent works the list still grows,
+                and the Changes pane shows it. With a message just sent they are above that message, in the rows. */}
+            {!working && sending === undefined && lastEnded && changes.last.length > 0 && (
               <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                 <TurnFiles files={changes.last} onOpen={onOpenChange} footer={filesFooters.get(null)} />
               </MessageScrollerItem>

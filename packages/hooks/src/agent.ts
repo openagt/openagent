@@ -585,6 +585,12 @@ export type DriverEvent =
    */
   | { type: 'model'; model: string; effort?: string }
   /**
+   * The account of the agent's the turn runs on, by its name on this computer's list, where the
+   * session runs on two or more ({@link AccountRotation}): said as each turn takes one, and again
+   * when a limit moves the session on to another. Like the model, a fact of the run, kept on its record.
+   */
+  | { type: 'account'; account: string }
+  /**
    * An assistant text chunk streamed out. `subagent`, here and on `action`, `output` and `thought`,
    * is the id of the {@link DriverEvent subagent} the CLI says wrote it, when it was not the agent
    * itself: a reader shows those events as that subagent's own, and never as the agent's.
@@ -739,8 +745,12 @@ export type InboxLine =
   | { kind: 'answer'; question: string; answer: string }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
   | { kind: 'cancel'; id: string }
-  /** Hand the waiting messages to the agent now: what it is running goes on in the background, as Claude Code's Send now does. */
-  | { kind: 'now' }
+  /**
+   * Hand the waiting messages to the agent now: what it is running goes on in the background, as
+   * Claude Code's Send now does. With `id`, the message `id` queued for after the turn (`later`) is
+   * handed over too, read at the agent's next step: the send-now of its row in the queued messages' bar.
+   */
+  | { kind: 'now'; id?: string }
   /**
    * Stop one task the agent runs while it goes on: a command it left in the background, or a
    * subagent, by the id its driver said it by (a {@link BackgroundTask}'s `id`, a subagent's
@@ -767,6 +777,8 @@ export interface LogCard {
   model?: string
   /** How hard the model thinks, by its agent's names: the one picked, or the one in force when the driver can tell. */
   effort?: string
+  /** The account of the agent's the session runs on, where it runs on two or more (the `account` event). */
+  account?: string
   branch?: string
   pr?: { number: number; url: string }
   /** How much of the model's context the conversation filled at the last turn ({@link DriverUsage.contextTokens}). */

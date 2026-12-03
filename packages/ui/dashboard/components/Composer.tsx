@@ -128,6 +128,8 @@ export const Composer = forwardRef<ComposerHandle, {
   inAgent?: boolean | undefined
   /** Inside a session: the row above the box, which says what the launcher's row picks. */
   sessionRow?: ReactNode
+  /** What stands right on the box, under the session's row: the messages queued for after the turn (`QueuedBar.tsx`). */
+  overBox?: ReactNode
   /** Occupies the submit slot while the box is empty (#1455): the session page's Stop while the
    *  run is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
    *  like Claude Code's composer. Typing swaps it for the arrow (a live send still queues), and
@@ -143,7 +145,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** The box takes the caret when it opens. */
   autoFocus?: boolean | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, idleControl, notes, notesUnder = false, draftKey, autoFocus = false },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -424,6 +426,7 @@ export const Composer = forwardRef<ComposerHandle, {
       <div className="relative">
         {/* Above the box, in a session: where it runs and its labels. What the launcher's picks are is the button under the box. */}
         {inAgent && sessionRow}
+        {overBox}
 
         {/* The box, as Claude Code's: the raised surface, the commands menu (+) at its left, the text,
             and the send at its right (the launcher's "Start agent"), the two kept at the last line. One

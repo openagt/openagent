@@ -319,7 +319,7 @@ export const startedFrom = read(async (host: RpcHost, { agentId }: { agentId: st
 /** Bring the project's folder up to its remote's main branch: a fast-forward, or git's refusal in its words. */
 export const updateProjectFolder = act(async (host: RpcHost, _input: object): Promise<Pressed> => {
   const updated = await updateFolder(host.root)
-  return updated.ok ? { ok: true, said: 'The folder is up to date.' } : { ok: false, error: `The folder could not be updated. git said: ${updated.error}` }
+  return updated.ok ? { ok: true, said: 'Pulled: the folder is up to date.' } : { ok: false, error: `Could not pull. git said: ${updated.error}` }
 })
 
 /** How far the project's folder is behind its remote's main branch, fetched first as an account of OpenAgent's; nothing when it is not. */

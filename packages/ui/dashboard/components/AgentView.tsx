@@ -10,6 +10,7 @@ import { SessionRow } from './SessionRow.js'
 import type { StartPicks } from '../lib/started-from.js'
 import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer, type QueuedMessage } from './AgentComposer.js'
+import { QueuedBar, type QueuedRow } from './QueuedBar.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { onRunCheckout } from '../rpc/reads.js'
 import { backgroundFinished, backgroundWait, quotaNow, type WaitingMessage } from './EventList.js'
@@ -170,7 +171,7 @@ export function AgentView({
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the run with is on its way only until the run has ended.
-  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
+  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
   // A run writes its prompt line once its coding agent begins. Until then its prompt, off its card,
@@ -365,6 +366,8 @@ export function AgentView({
             // A card with no level has none: a message may have taken it away.
             publish={card ? card.publish : picks?.publish}
             row={row}
+            // The messages queued for after the turn, right on the box: under the pull request's bar, as Claude Code on the web keeps them.
+            overBox={<QueuedBar messages={queuedRows} busy={queuedBusy} refused={queuedRefused} />}
             // The options as the record keeps them; the launcher's until it is there.
             options={card ? card.options : picks?.options}
           />
@@ -467,6 +470,10 @@ function useMessagesOnTheirWay(
   sentAt: string | undefined
   onSending: (text: string | null, images?: string[]) => void
   waiting: WaitingMessage[]
+  /** The messages queued for after the turn, as the bar over the box shows them; a send now of one is on its way; why the run refused it. */
+  queuedRows: QueuedRow[]
+  queuedBusy: boolean
+  queuedRefused: string | undefined
   onQueued: (message: QueuedMessage) => void
   /** Set by the composer to what puts a text back in its box: Cancel and edit on a waiting message. */
   editInBox: MutableRefObject<((text: string, images?: string[]) => void) | null>
@@ -554,18 +561,39 @@ function useMessagesOnTheirWay(
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
   const editInBox = useRef<((text: string, images?: string[]) => void) | null>(null)
-  // Send now asks the run to read every message it has not yet: one press, under the last of them, which says how it went, in that run.
+  // Take a message back from the run; edited, it goes back into the box.
+  const takeBack = (message: Queued, edit: boolean) => {
+    setQueued(was => was.filter(other => other.id !== message.id))
+    void withdrawMessage(projectId, agentId, message.id)
+    if (edit) editInBox.current?.(message.text, message.images)
+  }
+  // The messages sent with Enter are in the chat. Send now has the run read every one it has not yet at
+  // once: one press, under the last of them, which says how it went, in that run.
   const now = useAction(agentId)
-  const sendsNow = [...unread].reverse().find(message => !message.later)?.id
-  const waiting: WaitingMessage[] = unread.map(({ prompts: _prompts, ...message }) => ({
-    ...message,
-    ...(message.id === sendsNow ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), 'Could not send it now.'), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
-    onEdit: () => {
-      setQueued(was => was.filter(other => other.id !== message.id))
-      void withdrawMessage(projectId, agentId, message.id)
-      editInBox.current?.(message.text, message.images)
-    },
+  const inChat = unread.filter(message => !message.later)
+  const last = inChat.at(-1)?.id
+  const waiting: WaitingMessage[] = inChat.map(message => ({
+    id: message.id,
+    text: message.text,
+    ...(message.images !== undefined ? { images: message.images } : {}),
+    ...(message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), 'Could not send it now.'), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
+    onEdit: () => takeBack(message, true),
   }))
+  // The ones queued with ⌘Enter are in the bar over the box (`QueuedBar.tsx`); a send now of one has the
+  // run hand it to the agent at its next step, and it waits in the chat as the others do until it is read.
+  const queuedNow = useAction(`${agentId}:queued`)
+  const queuedRows: QueuedRow[] = unread
+    .filter(message => message.later)
+    .map(message => ({
+      id: message.id,
+      text: message.text,
+      onSendNow: () =>
+        void queuedNow.run(() => sendNow(projectId, agentId, message.id), 'Could not send it now.').then(done => {
+          if (done.ok) setQueued(was => was.map(other => (other.id === message.id ? { ...other, later: false } : other)))
+        }),
+      onEdit: () => takeBack(message, true),
+      onRemove: () => takeBack(message, false),
+    }))
   return {
     // A run just started writes its prompt line only once its record is saved and its checkout made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
@@ -575,6 +603,9 @@ function useMessagesOnTheirWay(
     sentAt: sending && prompts <= sending.prompts ? sending.at : undefined,
     onSending,
     waiting,
+    queuedRows,
+    queuedBusy: queuedNow.busy,
+    queuedRefused: queuedNow.error ?? undefined,
     onQueued,
     editInBox,
     giveBack,

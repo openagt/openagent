@@ -169,11 +169,12 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, seen, say = () => {} }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say'] }) {
+function Box({ box, start = {}, seen, say = () => {}, agentId }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; agentId?: string }) {
   const [options, setOptions] = useState<RunOptions>(start)
   const control = (
     <AgentControl
       in={box}
+      {...(agentId !== undefined ? { projectId: 'p', agentId } : {})}
       options={options}
       onChange={next => {
         setOptions(next)
@@ -288,6 +289,17 @@ describe('the control under the message box', () => {
     renderWithHost(<Box box="session" />, host)
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(container.textContent).toBe('')
+  })
+
+  test('in a session on one of two or more accounts it says that account beside the model, as the launcher does', async () => {
+    const { host: base } = hostFor()
+    const call = vi.fn(async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> => (name === 'sessionAccount' ? { ok: true, output: 'Dani' } : { ok: false, error: `no ${name}` }))
+    const host = { ...base, call }
+    const say = vi.fn()
+    renderWithHost(<Box box="session" agentId="2026-12-03T15-32-47-862Z" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    expect(await screen.findByText('Dani')).toBeTruthy()
+    expect(call).toHaveBeenCalledWith('p', 'sessionAccount', { agentId: '2026-12-03T15-32-47-862Z' })
+    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: 'Opus 5.5 High · Dani' })
   })
 
   test('in a profile it picks the profile\'s agent and its accounts: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks', async () => {

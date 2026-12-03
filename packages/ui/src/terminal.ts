@@ -64,6 +64,8 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  session ${event.sessionId}`
     case 'model':
       return `  model ${event.model}`
+    case 'account':
+      return `  account ${event.account}`
     case 'tokens':
       return `  ${event.tokens} tokens so far`
     case 'thinking':

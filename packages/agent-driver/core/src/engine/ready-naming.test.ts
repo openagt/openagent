@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readyPrompt } from '../ready-prompt.js'
 import type { Driver, DriverSession, DriverStartOptions } from '@openagt/hooks'
-import { ReadyNaming, type NamingSetup } from './ready-naming.js'
+import { READY_NAMING_QUIET_MS, ReadyNaming, type NamingSetup } from './ready-naming.js'
 import { askName, givenName, NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 
 // A run's name, from a naming session started before the run was: the session waiting is taken
@@ -103,6 +103,47 @@ test('a session that waited too long for a Start is ended, and none is started i
   await settle()
   assert.equal(agent.alive(), 0, 'its process is ended')
   assert.equal(agent.starts.length, 1, 'none replaces it: the next Start near starts one')
+  await pool.close()
+})
+
+test('the launcher checking again right after its Start starts no naming session: none waits for nobody', async () => {
+  const agent = namingAgent()
+  let now = 0
+  const pool = new ReadyNaming({ setup: setupOf(agent.driver), now: () => now })
+  await pool.prepare('/repo', 'claude-code')
+  assert.equal(await pool.name('/repo', 'fix the login test', 'claude-code'), 'Fix flaky login test')
+  // The launcher clears its picks after its Start, and checks them again: that is no Start near.
+  // It was a `claude -p` in an openagent-naming- folder that waited five minutes after every Start.
+  now += 1_000
+  await pool.prepare('/repo', 'claude-code')
+  await settle()
+  assert.equal(agent.starts.length, 1, 'no session is started for the check after the Start')
+  assert.equal(agent.alive(), 0, 'no naming process is left once the run is named')
+  // The launcher opened again later is a Start near, as ever.
+  now += READY_NAMING_QUIET_MS
+  await pool.prepare('/repo', 'claude-code')
+  assert.equal(agent.starts.length, 2)
+  await pool.close()
+})
+
+test('a Start while its naming session is still being started takes that one, and leaves none waiting', async () => {
+  const agent = namingAgent()
+  let open: () => void = () => {}
+  const gate = new Promise<void>(resolve => {
+    open = resolve
+  })
+  const slow: Driver = { ...agent.driver, start: async opts => (await gate, agent.driver.start(opts)) }
+  const pool = new ReadyNaming({ setup: setupOf(slow) })
+  const preparing = pool.prepare('/repo', 'claude-code')
+  await settle()
+  const named = pool.name('/repo', 'fix the login test', 'claude-code')
+  await settle()
+  open()
+  await preparing
+  assert.equal(await named, 'Fix flaky login test')
+  await settle()
+  assert.equal(agent.starts.length, 1, 'the session being started was the one asked')
+  assert.equal(agent.alive(), 0, 'none is left waiting for a Start that already came')
   await pool.close()
 })
 

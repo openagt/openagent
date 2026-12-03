@@ -56,7 +56,7 @@ function isInboxLine(value: unknown): value is InboxLine {
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
   if (v['kind'] === 'stop-task') return typeof v['task'] === 'string' && v['task'] !== ''
-  return v['kind'] === 'now'
+  return v['kind'] === 'now' && (v['id'] === undefined || typeof v['id'] === 'string')
 }
 
 /**

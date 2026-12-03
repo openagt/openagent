@@ -17,11 +17,11 @@ afterEach(() => {
   attention.onAttention.mockReset()
 })
 
-const BEHIND: Attention = { module: 'tools', kind: 'setup', scope: 'project', id: 'behind', words: 'The folder is 2 commits behind main.', fix: { label: 'Update folder', action: 'update' } }
+const BEHIND: Attention = { module: 'tools', kind: 'setup', scope: 'project', id: 'behind', words: 'The folder is 2 commits behind main.', fix: { label: 'Pull', action: 'update' } }
 
 /** The page, with the module `tools` bringing the action `update`, answering `run`. */
 function page(run: () => Promise<{ ok: true; said?: string } | { ok: false; error: string }>) {
-  const update: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'update', label: 'Update folder', run, package: '@me/tools', module: 'tools', projects: ['p1'] }
+  const update: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'update', label: 'Pull', run, package: '@me/tools', module: 'tools', projects: ['p1'] }
   return render(
     <ModulesContext.Provider value={mountedOf({ actions: { 'attention.fix': [update] } })}>
       <ProjectItemsLine projectId="p1" />
@@ -42,7 +42,7 @@ test('its fix runs the module’s action, and the line goes once the item is gon
   attention.onAttention.mockResolvedValueOnce({ items: [BEHIND], whole: true }).mockResolvedValue({ items: [], whole: true })
   const run = vi.fn(async () => ({ ok: true as const }))
   page(run)
-  fireEvent.click(await screen.findByRole('button', { name: 'Update folder' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Pull' }))
   await waitFor(() => expect(screen.queryByText('The folder is 2 commits behind main.')).toBeNull())
   expect(run).toHaveBeenCalled()
 })
@@ -50,7 +50,7 @@ test('its fix runs the module’s action, and the line goes once the item is gon
 test('a fix done says what it did where its item was: the line does not just go', async () => {
   attention.onAttention.mockResolvedValueOnce({ items: [BEHIND], whole: true }).mockResolvedValue({ items: [], whole: true })
   page(async () => ({ ok: true, said: 'The folder is up to date.' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Update folder' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Pull' }))
   await waitFor(() => expect(screen.queryByText('The folder is 2 commits behind main.')).toBeNull())
   expect(screen.getByRole('status').textContent).toBe('The folder is up to date.')
 })
@@ -58,7 +58,7 @@ test('a fix done says what it did where its item was: the line does not just go'
 test('a fix that fails says its words, and the line stays', async () => {
   attention.onAttention.mockResolvedValue({ items: [BEHIND], whole: true })
   page(async () => ({ ok: false, error: 'fatal: Not possible to fast-forward, aborting.' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Update folder' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Pull' }))
   expect((await screen.findByRole('alert')).textContent).toContain('fatal: Not possible to fast-forward, aborting.')
   expect(screen.getByText('The folder is 2 commits behind main.')).toBeTruthy()
 })
