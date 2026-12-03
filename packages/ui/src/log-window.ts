@@ -1,0 +1,150 @@
+import type { RunEvent } from '@openagt/hooks'
+
+// The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
+// it, from its first line, before it showed anything waited longer the longer the run was: 1,800
+// lines and 1.2 MB for a session of two hours, most of it what its commands printed, behind rows
+// nobody had opened. So the page is sent the log's end (its last turn or so), the lines before
+// that a batch at a time as the person scrolls up to them, and what a call was given and printed
+// when its row is opened. Pure, and shared by the daemon, which cuts the windows, and the page,
+// which joins them.
+
+/**
+ * A run of a log's lines, by their places in the whole log, with what the page reads of the lines
+ * before it without drawing them.
+ */
+export interface LogWindow {
+  /** The place of the first of `events` in the whole log: 0 when nothing is before them. */
+  from: number
+  /** How many prompts the log holds before `from`: the turns before the window. */
+  turns: number
+  /**
+   * Of the lines before `from`, the ones a page counts or reads and draws no row for: the session's
+   * boundaries and ids, what each turn cost, its errors, each turn's end (without its text); and,
+   * of the turn `from` cuts through, its prompt and the files its edits changed (without what the
+   * calls printed). Whatever else was before is asked for with {@link olderFrom}.
+   */
+  earlier: RunEvent[]
+  events: RunEvent[]
+}
+
+/** What opens a stream of a run's events: where the window it replays starts. Its events follow. */
+export type LogWindowStart = Omit<LogWindow, 'events'> & { kind: 'stream-window' }
+
+/** A page is sent at least this many lines of a log's end: about two screens of a chat. */
+const WINDOW_MIN = 120
+/** A turn longer than this is cut: no page waits for a turn of a thousand steps to see its end. */
+const WINDOW_MAX = 400
+/** Fewer lines than this before a window are sent with it: no batch of their own. */
+const WINDOW_REST = 40
+
+const isPrompt = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'start'
+/** A place a turn can be cut at with no step parted from its run of steps: a message of the agent's own. */
+const isSaid = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined
+
+/**
+ * Where the batch of lines before `before` starts: at a prompt, so a batch is whole turns, with at
+ * least {@link WINDOW_MIN} lines in it; a turn longer than {@link WINDOW_MAX} is cut at a message
+ * of the agent's, or where that many lines end. With `before` the log's length, it is where the log's end, as a page opens on
+ * it, starts.
+ */
+export function olderFrom(events: readonly RunEvent[], before: number = events.length): number {
+  const end = Math.max(0, Math.min(before, events.length))
+  const want = end - WINDOW_MIN
+  const floor = Math.max(0, end - WINDOW_MAX)
+  if (want <= WINDOW_REST) return 0
+  let from = want
+  while (from > floor && !isPrompt(events[from])) from--
+  if (!isPrompt(events[from])) {
+    // A long turn: cut it at its last message in reach, else where the reach ends.
+    from = want
+    while (from > floor && !isSaid(events[from])) from--
+  }
+  return from <= WINDOW_REST ? 0 : from
+}
+
+/**
+ * An event as a page is sent it: a call without the whole of what it was given, its output
+ * without what it printed, each marked `held`. The page asks for them when the call's row is
+ * opened ({@link callDetail}). A call with no id cannot be asked for, and keeps what it has.
+ */
+export function withoutLongTexts(event: RunEvent): RunEvent {
+  if (event.kind !== 'driver') return event
+  const driven = event.event
+  if (driven.type === 'output' && driven.text !== '') return { ...event, event: { ...driven, text: '', held: true } }
+  if (driven.type === 'action' && driven.whole !== undefined && driven.id !== undefined) {
+    const { whole: _whole, ...call } = driven
+    return { ...event, event: { ...call, held: true } }
+  }
+  return event
+}
+
+/** What a line before a window says that the page still reads: see {@link LogWindow.earlier}. `inTurn`: the line is of the turn the window cuts through. */
+function readEarlier(event: RunEvent, inTurn: boolean): RunEvent | undefined {
+  if (event.kind === 'session' || event.kind === 'session-update' || event.kind === 'usage' || event.kind === 'error') return event
+  if (event.kind !== 'driver') return undefined
+  const driven = event.event
+  if (driven.type === 'error') return event
+  if (driven.type === 'result') return driven.text === '' ? event : { ...event, event: { ...driven, text: '' } }
+  if (!inTurn) return undefined
+  if (driven.type === 'start') return event
+  if (driven.type === 'output' && driven.changed !== undefined && driven.changed.length > 0) return withoutLongTexts(event)
+  return undefined
+}
+
+/** The lines of a log from `from` on, as a page is sent them. */
+export function windowOf(events: readonly RunEvent[], from: number = olderFrom(events)): LogWindow {
+  const start = Math.max(0, Math.min(Math.trunc(from) || 0, events.length))
+  let turns = 0
+  let turnAt = -1
+  for (let at = 0; at < start; at++) {
+    if (!isPrompt(events[at])) continue
+    turns++
+    turnAt = at
+  }
+  // A window that starts at a prompt cuts through no turn.
+  const cut = isPrompt(events[start]) ? -1 : turnAt
+  const earlier: RunEvent[] = []
+  for (let at = 0; at < start; at++) {
+    const read = readEarlier(events[at]!, cut >= 0 && at >= cut)
+    if (read) earlier.push(read)
+  }
+  return { from: start, turns, earlier, events: events.slice(start).map(withoutLongTexts) }
+}
+
+/** The batch of lines before `before`, as a page is sent it when its reader scrolls up to them: up to `upTo`, where the lines the page holds start. */
+export function windowBefore(events: readonly RunEvent[], before: number, upTo: number = before): LogWindow {
+  const window = windowOf(events, olderFrom(events, before))
+  const end = Math.max(before, Math.min(upTo, events.length))
+  return { ...window, events: window.events.slice(0, Math.max(0, end - window.from)) }
+}
+
+/** A window that holds nothing: a run with no line, or none read yet. */
+export const NO_WINDOW: LogWindow = { from: 0, turns: 0, earlier: [], events: [] }
+
+/**
+ * `window` with the lines `other` holds before it: one log's lines by their places, so two windows
+ * that meet or overlap are one. `window`'s own lines are kept as they are; a window that starts
+ * no later, or that `other` does not reach, is given back as it is.
+ */
+export function reachingBack(window: LogWindow, other: LogWindow | null | undefined): LogWindow {
+  if (!other || other.events.length === 0 || other.from >= window.from || other.from + other.events.length < window.from) return window
+  return { from: other.from, turns: other.turns, earlier: other.earlier, events: [...other.events.slice(0, window.from - other.from), ...window.events] }
+}
+
+/** What a call was given, whole, and what it printed: what a page holds back until the call's row is opened. */
+export interface CallDetail {
+  whole?: string
+  output?: string
+}
+
+/** What the call `id` of a log was given and gave back; nothing of a call the log does not hold. */
+export function callDetail(events: readonly RunEvent[], id: string): CallDetail {
+  const detail: CallDetail = {}
+  for (const event of events) {
+    if (event.kind !== 'driver') continue
+    const driven = event.event
+    if (driven.type === 'action' && driven.id === id && driven.whole !== undefined) detail.whole = driven.whole
+    else if (driven.type === 'output' && driven.id === id) detail.output = driven.text
+  }
+  return detail
+}

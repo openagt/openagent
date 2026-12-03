@@ -1,6 +1,6 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
-import { foldScreenRows, formatRunEvent } from '../../src/client.js'
+import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, ImageIcon, PencilLine } from 'lucide-react'
@@ -19,7 +19,7 @@ import { ChangedFiles } from './ChangedFiles.js'
 import { turnChanges, type ChangedFile } from '../lib/turn-changes.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
-import { BackgroundLine, Caret, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
+import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ImageTiles } from './ImageTiles.js'
 import { useImageStore } from '../lib/box-images.js'
@@ -128,10 +128,12 @@ function rowBox(e: RunEvent): string {
  * The log in its turns, each opened by its prompt (#1170): what a run writes before its first
  * prompt is the first turn's, under it, so the log reads as "what I asked, then everything that
  * followed". A later turn stays where it happened. A message being sent is its turn's prompt
- * already, where its own line will stand: first in a run with no prompt yet, else last.
+ * already, where its own line will stand: first in a run with no prompt yet, else last. `cut`: the
+ * events are not the log from its first line (`EventList`'s `before`).
  */
-function inTurns(events: RunEvent[], sent: RunEvent | undefined): RunEvent[] {
-  const at = events.findIndex(isTurnBoundary)
+function inTurns(events: RunEvent[], sent: RunEvent | undefined, cut = false): RunEvent[] {
+  // Lines that start after the log's first are no run's opening: what stands before their first prompt is the end of the turn before it.
+  const at = cut ? 0 : events.findIndex(isTurnBoundary)
   if (at < 0) return sent === undefined ? events : [sent, ...events]
   const turns = at === 0 ? events : [events[at]!, ...events.slice(0, at), ...events.slice(at + 1)]
   return sent === undefined ? turns : [...turns, sent]
@@ -611,7 +613,7 @@ function foldSteps(
     const output = outputOf(e)
     if (output) {
       const call = calls.get(output.id)
-      if (call) call.output = { text: output.text, ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}) }
+      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}) }
       continue
     }
     const step = stepOf(e)
@@ -811,6 +813,65 @@ function KeepFollowing({ viewport, stick, keyed }: { viewport: RefObject<HTMLDiv
   return null
 }
 
+/**
+ * Rows that land above the ones shown (the lines before them, read on a scroll up) leave the
+ * reader's place as it is: the first row in sight is where it was. Read off that row before the
+ * rows land and after, whatever else moved the chat meanwhile: a browser that anchors its scroll
+ * has already kept the place, another has not, and the scroller's own keeping glided there while
+ * the agent worked (the chat scrolls smoothly then), the next batch read on the way.
+ */
+function usePlaceKept(viewport: RefObject<HTMLDivElement | null>, from: number): void {
+  const kept = useRef<{ from: number; row?: Element; top?: number }>({ from })
+  // Drawn again for lines that start earlier: the page is still as it was before them.
+  if (kept.current.from !== from) {
+    const view = viewport.current
+    const edge = view?.getBoundingClientRect().top ?? 0
+    const rows = [...(view?.querySelectorAll('[data-message-id]') ?? [])]
+    const row = rows.find(each => each.getBoundingClientRect().bottom > edge) ?? rows[0]
+    if (row) kept.current = { from: kept.current.from, row, top: row.getBoundingClientRect().top }
+  }
+  useLayoutEffect(() => {
+    const { row, top } = kept.current
+    kept.current = { from }
+    const view = viewport.current
+    if (!view || !row || top === undefined || !row.isConnected) return
+    const moved = row.getBoundingClientRect().top - top
+    if (Math.abs(moved) < 1) return
+    const behavior = view.style.scrollBehavior
+    view.style.scrollBehavior = 'auto'
+    view.scrollTop += moved
+    view.style.scrollBehavior = behavior
+  }, [viewport, from])
+}
+
+/** How near the first line shown the reader is, in pixels, when the lines before it are read: before the top is reached, so they are there by then. */
+const NEAR_TOP_PX = 600
+
+/**
+ * Reads the lines before the first one shown as the reader nears it: on a scroll, and once the chat
+ * stands where it opens or a batch has landed, so a chat shorter than its view, with no top to
+ * scroll to, fills up. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
+ */
+function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<HTMLDivElement | null>; from: number; loading: boolean; onOlder: () => void }) {
+  const ask = useRef(onOlder)
+  ask.current = onOlder
+  useEffect(() => {
+    const view = viewport.current
+    if (!view || loading) return
+    const near = () => {
+      if (view.scrollTop <= NEAR_TOP_PX) ask.current()
+    }
+    view.addEventListener('scroll', near, { passive: true })
+    // Two frames on: the scroller has put the chat at its place, or the rows that landed under the reader's.
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(near)))
+    return () => {
+      view.removeEventListener('scroll', near)
+      cancelAnimationFrame(frame)
+    }
+  }, [viewport, from, loading])
+  return null
+}
+
 function FollowSent({ sent }: { sent: number }) {
   const { scrollToEnd } = useMessageScroller()
   const was = useRef(sent)
@@ -856,8 +917,19 @@ export function EventList({
   onOpenSubagent,
   onOpenChange,
   onOpenScreen,
+  before,
+  onOlder,
+  loadingOlder = false,
 }: {
   events: RunEvent[]
+  /** `events` are the end of a longer log (`src/log-window.ts`): where they start in it, how many
+   *  prompts are before them, and what is read of the lines before them (the prompt and the edits
+   *  of the turn they start in). The rows keep their ids as the lines before them are read. */
+  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier'> | undefined
+  /** Read the lines before `events`: called as the reader nears the first row. */
+  onOlder?: (() => void) | undefined
+  /** Those lines are being read: a small moving mark stands over the first row. */
+  loadingOlder?: boolean
   /** The message the agent is writing, as far as it has got: the agent's row after the last, drawn
    *  as a finished reply is. Never an event: its whole message's row replaces it. */
   writing?: string
@@ -920,12 +992,20 @@ export function EventList({
   const passed = useMemo(() => quietEnds(events), [events])
   // The files each turn's edits changed: a row for each at the end of the turn, once it has ended.
   const workspace = setup?.workspace
-  const changes = useMemo(() => turnChanges(events, workspace), [events, workspace])
-  // A prompt is known by its turn, so the message being sent is the row its own line becomes.
+  // The lines start after the log's first: they open no run, and their first turn may have begun before them.
+  const from = before?.from ?? 0
+  const cut = from > 0
+  // Of the turn they start in: its prompt and the files its edits changed before them.
+  const earlier = before?.earlier
+  const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output')) : []), [cut, earlier])
+  const changes = useMemo(() => turnChanges(cutTurn.length > 0 ? [...cutTurn, ...events] : events, workspace), [cutTurn, events, workspace])
+  // A prompt is known by its turn, so the message being sent is the row its own line becomes; any
+  // other row by its line's place in the whole log, so it stays the same row when the lines before it are read.
+  const turnsBefore = before?.turns ?? 0
   const { rowIds, turns } = useMemo(() => {
-    let turns = 0
-    return { rowIds: new Map(events.map((e, at) => [e, isTurnBoundary(e) ? `turn:${++turns}` : String(at)])), turns }
-  }, [events])
+    let turns = turnsBefore
+    return { rowIds: new Map(events.map((e, at) => [e, isTurnBoundary(e) ? `turn:${++turns}` : String(from + at)])), turns }
+  }, [events, from, turnsBefore])
   const asked = useMemo(() => askedReplies(events), [events])
   // While the agent works, what it writes next glides the page up rather than moving it in one jump
   // (the scroller follows with the viewport's own scroll behavior): from its second frame on, so
@@ -946,7 +1026,7 @@ export function EventList({
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
   // Every row and every passed end, in their turns; `shown` is the rows alone.
-  const kept = inTurns(events, answeredInPlace ? undefined : sent).filter(e => shownAsRow(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
   // Every event and the message just sent: what the turn going on is read off.
   const told = sent === undefined ? events : [...events, sent]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -991,7 +1071,7 @@ export function EventList({
   if (sentAt !== undefined) lastSent.current = sentAt
   const turnBoundary = [...unfolded].reverse().find(isTurnBoundary)
   const sentTurn = lastSent.current !== undefined && turnBoundary !== undefined && turnBoundary !== sent && told.find(e => isTurnBoundary(e) && e !== sent && e.at !== undefined && e.at > lastSent.current!) === turnBoundary
-  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sent !== undefined && turnBoundary === sent) ? lastSent.current : turnBoundary?.at) ?? startedAt ?? unfolded[unfolded.length - 1]?.at
+  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sent !== undefined && turnBoundary === sent) ? lastSent.current : turnBoundary?.at) ?? cutTurn.find(isTurnBoundary)?.at ?? startedAt ?? unfolded[unfolded.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
   // stops being shown (an end the run went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
@@ -1005,7 +1085,7 @@ export function EventList({
   const tokens = turnTokens(told)
   const background = working ? backgroundWait(told) : undefined
   // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
-  const begun = events.some(e => e.kind === 'session-update')
+  const begun = cut || events.some(e => e.kind === 'session-update')
   // The call going on now is its steps row's, as Claude Code on the web's is: the row it continues,
   // or a row of its own when it starts one. The row stays the same row once the call is done, so
   // its words change in place to the steps it took.
@@ -1028,15 +1108,16 @@ export function EventList({
   // The "Initialized session" line: under the first prompt, which opens the log; above everything when
   // the log has no prompt. It breaks the run of rows like a subagent's row: the row after it
   // shows its badge.
-  const setupAt = setup === undefined ? -1 : shown.length > 0 && isTurnBoundary(shown[0]!) ? 1 : 0
+  // Lines that start after the log's first have no such line: it is under the first prompt, before them.
+  const setupAt = setup === undefined || cut ? -1 : shown.length > 0 && isTurnBoundary(shown[0]!) ? 1 : 0
   // The session is being set up: the agent works and its first prompt is all there is. The line
   // then names the step going on now, and is the one moving line: the "Starting…" line under it
   // is not drawn.
-  const settingUp = setup !== undefined && working && !written && starting && !begun && unfolded.filter(isTurnBoundary).length === 1
+  const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfolded.filter(isTurnBoundary).length === 1
   // What the run adds after each message is the same for all of them: read off the first.
   const firstPrompt = events.find(isTurnBoundary)
   const added = firstPrompt?.kind === 'driver' && firstPrompt.event.type === 'start' ? firstPrompt.event.added : undefined
-  const setupLine = setup !== undefined && <SessionLine setup={setup} working={working} added={added} {...(settingUp ? { live: { since: turnStart } } : {})} />
+  const setupLine = setup !== undefined && !cut && <SessionLine setup={setup} working={working} added={added} {...(settingUp ? { live: { since: turnStart } } : {})} />
   const setupLead = setup !== undefined && <SessionLine setup={setup} working={working} added={added} nested />
   // Once set up, the line is the first row of the first turn's work, when that turn has some, as
   // Claude Code on the web opens its first "Ran 2 commands" with "Initialized session".
@@ -1067,6 +1148,7 @@ export function EventList({
   const scrollKeyed = useRef<(() => void) | null>(null)
   const endRoom = useRef<HTMLDivElement>(null)
   useEndKept(viewport, endRoom)
+  usePlaceKept(viewport, from)
   useGutterRead(viewport, evenEdges)
   // The last row of each turn the agent finished, with what its footer copies: everything the
   // agent said since the person's last message, its messages one paragraph apart, as Claude Code on
@@ -1113,9 +1195,10 @@ export function EventList({
       <Glide working={working} onGlide={setGlide} />
       <KeepFollowing viewport={viewport} stick={stick} keyed={scrollKeyed} />
       <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
+      {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
       {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
       <MessageScroller className="isolate flex-1">
-        <MessageScrollerViewport ref={viewport} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
+        <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
           {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
           {/* The chat's column: 16 in on a phone, 32 on a desktop, where the painted blocks are pulled
               out by 16 to stand 16 in with the message box, their words on the column. */}
@@ -1130,6 +1213,12 @@ export function EventList({
                 where it was, as Claude Code's does, not pushed up by the room held still. */}
             {/* As tall as the message box and "Jump to latest" over it, with a gap: at the end, the last line is above the arrow, never under it. */}
             <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+4rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
+            {/* Over the first row while lines are before it: its place is kept, and it moves while they are read. */}
+            {cut && (
+              <div data-testid="older-lines" {...(loadingOlder ? { role: 'status', 'aria-label': 'Loading earlier messages' } : { 'aria-hidden': true })} className="flex h-5 shrink-0 items-center justify-center text-muted-foreground [overflow-anchor:none]">
+                {loadingOlder && <Dots />}
+              </div>
+            )}
             {head && (
               <MessageScrollerItem messageId="head" className="-mx-1.5 rounded-sm px-1.5">
                 {head}

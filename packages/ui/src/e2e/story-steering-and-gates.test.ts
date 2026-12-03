@@ -51,7 +51,7 @@ test('answer a waiting run’s question from the Human Queue; the answer resumes
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, answer: 'Right' })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const replay = await rpc(onAgent)(project.id, agentId)
+    const { events: replay } = await rpc(onAgent)(project.id, agentId)
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('The user chose: Right')), 'the resumed turn carried the answer')
 
     // Answered means gone from the Human Queue, and the question no longer open to a second answer.
@@ -77,14 +77,14 @@ test('say something to a working run: the message is its next turn; said to an e
     await release(project, agentId)
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const first = await rpc(onAgent)(project.id, agentId)
+    const { events: first } = await rpc(onAgent)(project.id, agentId)
     assert.ok(first.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('Also add a logout button')), 'the message became a turn')
 
     // Said once the run has ended: the host resumes the same run with the text.
     assert.deepEqual(await rpc(sendMessage)(project.id, 'One more thing', agentId), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'One more thing' })
     await waitFor(async () => {
-      const events = await rpc(onAgent)(project.id, agentId)
+      const { events } = await rpc(onAgent)(project.id, agentId)
       return events.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('One more thing')) ? true : undefined
     }, 'the resumed turn to reach the run\'s diary')
     // With the session's "Auto" changed, the new level goes with the words to the resume.

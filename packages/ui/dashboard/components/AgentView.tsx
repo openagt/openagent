@@ -34,6 +34,8 @@ import { NextStepLine } from './NextStepLine.js'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
+import { CallDetailsOf } from '../lib/call-details.js'
+import { NO_WINDOW, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
 
 // One session's view, whether it is running or finished (#1026).
@@ -57,6 +59,9 @@ export function AgentView({
   projectId,
   agentId,
   events,
+  before = NO_WINDOW,
+  onOlder,
+  loadingOlder = false,
   live,
   card,
   picks,
@@ -80,6 +85,12 @@ export function AgentView({
   agentId: string
   /** The live channel's events for this agent — all there is while it runs. */
   events: RunEvent[]
+  /** Those events are the end of the run's log (`src/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
+  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier'> | undefined
+  /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
+  onOlder?: ((before: number) => void) | undefined
+  /** That batch is being read. */
+  loadingOlder?: boolean
   /** Whether the agent is still running; `null` while the daemon's list of agents has not been read, so it is not known yet. */
   live: boolean | null
   /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
@@ -117,7 +128,12 @@ export function AgentView({
   onBack?: (() => void) | undefined
 }) {
   // The log on screen: the live channel's while the agent works, its archive once it has ended.
-  const { archived, shown, feedLive } = useAgentFeed(projectId, agentId, live, events, replayed)
+  const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, events }), [before.from, before.turns, before.earlier, events])
+  const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
+  // What is read off the whole run and not off its rows (what it spent, its errors, its session):
+  // the lines shown, after what the page was sent of the lines before them.
+  const whole = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
+  const older = useMemo(() => (onOlder && window.from > 0 ? () => onOlder(window.from) : undefined), [onOlder, window.from])
   // Where `#12` in an answer leads: the page the first module that links the project's references
   // gives it (`chat.references`), by the project's repository address. With none, `#12` stays text.
   const issueLinks = useIssueLinks(projectId)
@@ -153,7 +169,7 @@ export function AgentView({
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the run with is on its way only until the run has ended.
-  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
+  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
   // A run writes its prompt line once its coding agent begins. Until then its prompt, off its card,
@@ -162,7 +178,8 @@ export function AgentView({
   // chat of a run just starting ("Starting <its coding agent> 12m 36s"), for the moment the replay took.
   const replaying = working && !replayed
   const standIn = card?.intent ?? startedWith
-  const standsIn = standIn !== undefined && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(e => e.kind === 'driver' && e.event.type === 'start')
+  // Nor over lines that start after the log's first: the prompt is before them.
+  const standsIn = standIn !== undefined && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(e => e.kind === 'driver' && e.event.type === 'start')
   const startedAt = card?.startedAt
   const chat = useMemo<RunEvent[]>(
     () => (standsIn ? [{ kind: 'driver', event: { type: 'start', prompt: standIn }, ...(startedAt !== undefined ? { at: startedAt } : {}) }, ...shown] : shown),
@@ -278,7 +295,7 @@ export function AgentView({
           <AgentActionBar
             projectId={projectId}
             agentId={agentId}
-            events={shown}
+            events={whole}
             live={feedLive}
             label={label}
             naming={naming}
@@ -294,7 +311,7 @@ export function AgentView({
           />
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
-          {open && <AgentDetails events={shown} card={card} {...(pr ? { pr } : {})} />}
+          {open && <AgentDetails events={whole} card={card} {...(pr ? { pr } : {})} />}
           {notices.map(({ View: Notice, id, package: pkg }) => (
             <ModuleSlot key={`${pkg}/${id}`} package={pkg} label="run notice">
               <Notice projectId={projectId} agentId={agentId} working={working} {...(host !== undefined ? { host } : {})} />
@@ -367,9 +384,13 @@ export function AgentView({
         <IssueLinks.Provider value={issueLinks}>
         <OpenFile.Provider value={onOpenFile}>
         <RunCalls.Provider value={ranOn?.calls}>
+        <CallDetailsOf projectId={projectId} agentId={agentId}>
         <AgentFeed
           key={agentId}
           events={chat}
+          before={window}
+          onOlder={older}
+          loadingOlder={loadingOlder}
           projectId={projectId}
           agentId={agentId}
           onSaid={onSending}
@@ -388,6 +409,7 @@ export function AgentView({
           onOpenChange={onOpenChange}
           onOpenScreen={onOpenScreen}
         />
+        </CallDetailsOf>
         </RunCalls.Provider>
         </OpenFile.Provider>
         </IssueLinks.Provider>
@@ -416,6 +438,8 @@ function useMessagesOnTheirWay(
   projectId: string,
   agentId: string,
   shown: readonly RunEvent[],
+  /** How many prompts the run's log holds before the lines shown. */
+  turnsBefore: number,
   /** The run is known to have ended: the list of runs says so and its feed is in. */
   ended: boolean,
   /** Its record says it was stopped: what it had not read, it never will. A failed leg's process still sends its inbox as the next turn. */
@@ -448,7 +472,8 @@ function useMessagesOnTheirWay(
   useEffect(() => {
     if (sent.run === agentId) keepSending(agentId, sent.message)
   }, [sent, agentId])
-  const prompts = shown.filter(e => e.kind === 'driver' && e.event.type === 'start').length
+  // Counted in the whole log: the lines shown are its end, and more of it is shown on a scroll up.
+  const prompts = turnsBefore + shown.filter(e => e.kind === 'driver' && e.event.type === 'start').length
   useEffect(() => {
     if (sending && prompts > sending.prompts) setSending(null)
   }, [sending, prompts, setSending])
@@ -475,8 +500,8 @@ function useMessagesOnTheirWay(
   const isRead = useMemo(() => {
     const steered = new Set(shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'steered' && e.event.id !== undefined ? [e.event.id] : [])))
     const starts = shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [e.event.prompt] : []))
-    return (message: Queued) => steered.has(message.id) || starts.slice(message.prompts).includes(message.text)
-  }, [shown])
+    return (message: Queued) => steered.has(message.id) || starts.slice(Math.max(0, message.prompts - turnsBefore)).includes(message.text)
+  }, [shown, turnsBefore])
   const unread = queued.filter(message => !isRead(message))
   useEffect(() => {
     if (unread.length !== queued.length) setQueued(() => unread)

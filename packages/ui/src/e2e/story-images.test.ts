@@ -40,7 +40,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: agentId, prompt: 'What word is in this screenshot?', model: 'opus', publish: 'commit', images: [kept.name] })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const starts = async () => (await rpc(onAgent)(project.id, agentId)).flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))
+    const starts = async () => (await rpc(onAgent)(project.id, agentId)).events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))
     assert.deepEqual(await starts(), [['What word is in this screenshot?', [kept.name]]], 'the record names the image with its prompt')
 
     // Said to the ended run, the message resumes it with its own image.

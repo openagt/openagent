@@ -17,7 +17,18 @@ vi.mock('../rpc/agents.js', () => ({
   onCodingAgents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
   onNamesRuns: () => Promise.resolve(true),
 }))
-vi.mock('../rpc/reads.js', () => ({ onAgent, onBridgeQuestion, onBridgeEvents, onBridgeAnswer, onRunCheckout }))
+// The read answers the end of the run's log by its place in it (`src/log-window.ts`): a log the
+// stub gives as its lines is one that starts at its first.
+vi.mock('../rpc/reads.js', () => ({
+  onAgent: async (...args: unknown[]) => {
+    const log = await (onAgent as (...args: unknown[]) => Promise<unknown>)(...args)
+    return Array.isArray(log) ? { from: 0, turns: 0, earlier: [], events: log } : log
+  },
+  onBridgeQuestion,
+  onBridgeEvents,
+  onBridgeAnswer,
+  onRunCheckout,
+}))
 const sendMessage = vi.fn(async () => ({ ok: true }) as unknown)
 const withdrawMessage = vi.fn(async () => ({ ok: true }) as unknown)
 const sendNow = vi.fn(async () => ({ ok: true }) as unknown)
