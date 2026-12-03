@@ -30,6 +30,8 @@ export interface QuotaView {
    * know", not "nothing is allowed".
    */
   boundary?: QuotaBoundary
+  /** Nothing was read yet since OpenAgent started: the last reading a page shows stands until one is. */
+  reading?: true
 }
 
 /** Where a dashboard reads the quota from. */
@@ -58,6 +60,7 @@ export function pollerQuotaSource(poller: QuotaPoller, now: () => number = () =>
         ...(boundary ? { boundary } : {}),
         ...(envelope.lastGoodAt !== undefined ? { readAt: envelope.lastGoodAt } : {}),
         ...(envelope.latest && !envelope.latest.available ? { unavailable: envelope.latest.reason } : {}),
+        ...(envelope.latest === undefined ? { reading: true as const } : {}),
       }
       return view
     },

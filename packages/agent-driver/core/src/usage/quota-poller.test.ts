@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { DEFAULT_POLL_MS, MAX_POLL_MS, QuotaPoller } from './quota-poller.js'
+import { DEFAULT_POLL_MS, MAX_POLL_MS, NO_SUBSCRIPTION_SAID, QuotaPoller } from './quota-poller.js'
 import type { DriverQuota } from '@openagt/hooks'
 
 const T0 = 1_800_000_000_000
@@ -68,16 +68,24 @@ test('QuotaPoller returns to the normal gap once the fetch works again (#525)', 
   assert.equal(poller.intervalMs, DEFAULT_POLL_MS)
 })
 
-test('QuotaPoller drops the reading on an authoritative failure and heals on the next good one', async () => {
+test('QuotaPoller keeps the reading through a readout that says no subscription once: a read that did not finish says so too', async () => {
   const { poller } = pollerOf([goodAt(10), { available: false, reason: 'no-subscription' }, goodAt(12)])
   await poller.poll()
   await poller.poll()
+  assert.equal(poller.current().lastGood?.available, true, 'the reading stays')
+  assert.deepEqual(poller.current().latest, { available: false, reason: 'fetch-failed' })
+  await poller.poll()
+  assert.equal(poller.intervalMs, DEFAULT_POLL_MS)
+})
+
+test('QuotaPoller drops the reading once the account says it has no subscription again and again, and heals on the next good one', async () => {
+  const none = { available: false as const, reason: 'no-subscription' as const }
+  const { poller } = pollerOf([goodAt(10), none, none, none, goodAt(12)])
+  for (let i = 0; i < 1 + NO_SUBSCRIPTION_SAID; i++) await poller.poll()
   // The retained reading would misrepresent an account with no subscription.
   assert.equal(poller.current().lastGood, undefined)
   assert.equal(poller.current().lastGoodAt, undefined)
-  // It keeps asking, slower: a login, or an update swapping the CLI, changes the answer.
   assert.equal(poller.isStopped, false)
-  assert.equal(poller.intervalMs, DEFAULT_POLL_MS * 2)
   await poller.poll()
   assert.equal(poller.current().lastGood?.available, true)
   assert.equal(poller.intervalMs, DEFAULT_POLL_MS)

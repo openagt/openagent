@@ -42,6 +42,9 @@ export interface QuotaPollerOptions {
   now?: () => number
 }
 
+/** How many readings in a row must say an account that had a reading has no subscription before the reading is let go. */
+export const NO_SUBSCRIPTION_SAID = 3
+
 /**
  * Keeps a recent quota reading on hand (#525).
  *
@@ -52,6 +55,8 @@ export interface QuotaPollerOptions {
  */
 export class QuotaPoller {
   private envelope: QuotaEnvelope = { latest: undefined, lastGood: undefined, lastGoodAt: undefined, lastFailureAt: undefined }
+  /** How many readings in a row said the account has no subscription since a good one. */
+  private noSubscription = 0
   private timer: ReturnType<typeof setTimeout> | undefined
   private running = false
   private currentIntervalMs: number
@@ -91,6 +96,12 @@ export class QuotaPoller {
       // fetch: this attempt told us nothing, and it may work next time.
       quota = { available: false, reason: 'fetch-failed' }
     }
+    // An account with a reading does not lose its subscription between two reads: Claude Code says
+    // its cost line alone when its own read of the usage did not finish, which read as "no
+    // subscription" and wiped the reading the card showed. Only said again and again is it so.
+    const none = !quota.available && quota.reason === 'no-subscription'
+    this.noSubscription = none ? this.noSubscription + 1 : 0
+    if (none && this.envelope.lastGood !== undefined && this.noSubscription < NO_SUBSCRIPTION_SAID) quota = { available: false, reason: 'fetch-failed' }
     this.envelope = { ...this.envelope, latest: quota }
     if (quota.available) {
       this.onGood(quota)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { computerRpcClient, nextRunAgain, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { AgentPick } from '@openagt/hooks'
 import type { AgentDefaults, AgentOffered, AgentState, QuotaView } from '../src/server.js'
@@ -58,5 +58,18 @@ const QUOTA_EVERY_MS = 60_000
 
 /** Where the account's quota stands against its boundary; `undefined` until first read. Kept in this browser, so the card draws it from its first frame. */
 export function useQuota(host: ModuleHost): QuotaView | undefined {
-  return usePolled<QuotaView | undefined>(() => server(host).quota({}), undefined, QUOTA_EVERY_MS, [], { remember: 'agent-driver:quota', stored: true }).value
+  // The last reading shown, which an answer that read nothing yet (OpenAgent just started) leaves on the card, and in this browser.
+  const last = useRef<QuotaView | undefined>(undefined)
+  const { value } = usePolled<QuotaView | undefined>(
+    async () => {
+      const view = await server(host).quota({})
+      return view.reading && last.current !== undefined ? last.current : view
+    },
+    undefined,
+    QUOTA_EVERY_MS,
+    [],
+    { remember: 'agent-driver:quota', stored: true },
+  )
+  if (value !== undefined && !value.reading) last.current = value
+  return value
 }
