@@ -856,13 +856,20 @@ function usePlaceKept(viewport: RefObject<HTMLDivElement | null>, from: number):
   }, [viewport, from])
 }
 
-/** How near the first line shown the reader is, in pixels, when the lines before it are read: before the top is reached, so they are there by then. */
-const NEAR_TOP_PX = 600
+/**
+ * How near the first line shown the reader is, in screens of the chat, when the lines before it are read: a few
+ * screens ahead, so a batch (2,000 to 3,500px, read in under half a second) has landed above the reader before a
+ * scroll up gets there. At 600px a wheel turned on reached the top, stopped dead, and waited for it, at every batch.
+ */
+const SCREENS_AHEAD = 3
+/** The same, in pixels, at the least: a chat in a short pane still reads ahead. */
+const NEAR_TOP_MIN_PX = 2000
 
 /**
- * Reads the lines before the first one shown as the reader nears it: on a scroll, and once the chat
- * stands where it opens or a batch has landed, so a chat shorter than its view, with no top to
- * scroll to, fills up. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
+ * Reads the lines before the first one shown as the reader nears it, a few screens ahead: on a scroll, and once the
+ * chat stands where it opens or a batch has landed, so a scroll up that goes on reads the next batch as the last one
+ * lands, and a chat shorter than its view, with no top to scroll to, fills up. With the log's first line shown there
+ * is nothing before it, and nothing is read. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
  */
 function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<HTMLDivElement | null>; from: number; loading: boolean; onOlder: () => void }) {
   const ask = useRef(onOlder)
@@ -871,7 +878,7 @@ function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<
     const view = viewport.current
     if (!view || loading) return
     const near = () => {
-      if (view.scrollTop <= NEAR_TOP_PX) ask.current()
+      if (view.scrollTop <= Math.max(NEAR_TOP_MIN_PX, view.clientHeight * SCREENS_AHEAD)) ask.current()
     }
     view.addEventListener('scroll', near, { passive: true })
     // Two frames on: the scroller has put the chat at its place, or the rows that landed under the reader's.
