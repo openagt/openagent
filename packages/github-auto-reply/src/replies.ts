@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { listRuns, type RunCard } from '@openagt/agent-driver'
 import { errorMessage } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
-import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042): the
@@ -14,6 +14,10 @@ import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, t
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
  * gets 👀 at once, so who wrote sees the agent saw it; the agent's answer comes later, a comment of
  * its own.
+ *
+ * OpenAgent acts on GitHub only as an agent's account, never as a person's: a 👀 is put as the
+ * account of the run the thread is handed to, the one its record names, and for a new run the
+ * account it will work as. Only reading may be done as any of OpenAgent's accounts (`gh`).
  *
  * A thread's run is the run that last worked on it: one started for it, or, on a pull request, one
  * whose branch is the request's, as the run's record keeps it, whoever opened the request, the
@@ -32,9 +36,9 @@ import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, t
  * On a machine shared by a team (Team mode), a run started for a thread works as the agent account
  * of the person who called the agent (the last call's writer): the one they added in Permissions,
  * the one they picked for their runs when they added several. Someone not on the team, or with no
- * account of their own here, starts no run: one comment on the thread says why, once a call, as it
- * is found again at every look while no run is on the thread. A run continued for a thread goes on
- * as the account it worked as. Off, a run works as the account runs use.
+ * account of their own here, starts no run, and nothing is put on the thread: there is no agent
+ * account of theirs to say it with. A run continued for a thread goes on as the account it worked
+ * as. Off, a run works as the account runs use.
  *
  * What counts, of a maintainer's words only: a person who can write to the repository, GitHub's
  * owner, member or collaborator, when written or last edited. One that carries the 🤖 line, or the
@@ -82,9 +86,6 @@ const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 /** What an agent puts on what it posts. */
 const AGENT_MARK = '🤖'
-
-/** The hidden line of the comment that says why a call started no run: a call before it is answered. */
-export const NO_RUN_MARK = '<!-- openagent:no-run -->'
 
 /** The word that calls the agent: `/agent` with nothing of a word or a path on either side. */
 export const MENTION = /(?<![\w/])\/agent(?![\w/-])/
@@ -153,8 +154,6 @@ export interface Thread {
   talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
-  /** When a comment last said why a call here started no run ({@link NO_RUN_MARK}). */
-  noRunAt?: string
 }
 
 type Node = Record<string, unknown>
@@ -207,22 +206,13 @@ function threadWords(thread: Node): Said {
   return said
 }
 
-/** When the last comment that said why a call started no run was written, among a thread's comments. */
-function noRunAt(thread: Node): { noRunAt?: string } {
-  const at = nodes(thread['comments'])
-    .filter(comment => text(comment['body'])?.includes(NO_RUN_MARK))
-    .flatMap(comment => (text(comment['createdAt']) !== undefined ? [text(comment['createdAt'])!] : []))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0]
-  return at !== undefined ? { noRunAt: at } : {}
-}
-
 /** The open issues and pull requests GitHub answered, each with what came on it; one it answered in a shape not known is left out. `fork` is the repository this machine pushes to, when not the project's own. */
 export function parseThreads(output: unknown, fork?: string): Thread[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const threads: Thread[] = []
   const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
   for (const issue of nodes(repository?.['issues'])) {
-    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue), broken: [], ...noRunAt(issue) })
+    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue), broken: [] })
   }
   for (const pr of nodes(repository?.['pullRequests'])) {
     if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') continue
@@ -248,7 +238,7 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
     if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.` })
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), ...said, broken, ...noRunAt(pr) })
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), ...said, broken })
   }
   return threads
 }
@@ -259,10 +249,13 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
  */
 export type Told = { run: string; text: string } | { for: string; branch?: string; gitAccount?: string; text: string }
 
-/** The same, and the words among it, by GitHub's ids, for their 👀: a red check or a conflict is none. A new run's, its thread's number and who called last. */
-export type Answer = Told & { seen: string[]; number?: number; by?: string }
+/**
+ * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
+ * none), with the account that puts it: a continued run's own. A new run's, who called last.
+ */
+export type Answer = Told & { seen: string[]; by?: string; as?: string }
 
-/** A run as a thread's: its branch, what it was started for, whether it still works, when it ended, its machine. */
+/** A run as a thread's: its branch, what it was started for, whether it still works, when it ended, its machine, the GitHub account it worked as. */
 interface Ran {
   id: string
   branch?: string
@@ -270,12 +263,22 @@ interface Ran {
   running: boolean
   endedAt?: string
   host?: string
+  as?: string
 }
 
 function ran(card: RunCard): Ran {
   const started = card.caller?.['for']
   const host = card.caller?.['host']
-  return { id: card.id, ...(card.branch !== undefined ? { branch: card.branch } : {}), ...(typeof started === 'string' ? { for: started } : {}), running: card.status === 'running', ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}), ...(typeof host === 'string' ? { host } : {}) }
+  const as = card.caller?.['gitAccount']
+  return {
+    id: card.id,
+    ...(card.branch !== undefined ? { branch: card.branch } : {}),
+    ...(typeof started === 'string' ? { for: started } : {}),
+    running: card.status === 'running',
+    ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
+    ...(typeof host === 'string' ? { host } : {}),
+    ...(typeof as === 'string' ? { as } : {}),
+  }
 }
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
@@ -297,12 +300,10 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
     const last = its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
     const name = `${thread.kind} #${thread.number} (${thread.url})`
     if (last === undefined) {
-      // A call a comment already said started no run is answered: only one after it counts.
-      const after = since !== undefined && thread.noRunAt !== undefined && Date.parse(thread.noRunAt) > Date.parse(since) ? thread.noRunAt : since
-      const came = after !== undefined ? cameAfter(thread.calls, after) : []
+      const came = since !== undefined ? cameAfter(thread.calls, since) : []
       const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
       const writer = came.at(-1)?.by
-      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...told(`You are called on ${name}, "${thread.title}"${on}:`, came), number: thread.number, ...(writer !== undefined ? { by: writer } : {}) })
+      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...told(`You are called on ${name}, "${thread.title}"${on}:`, came), ...(writer !== undefined ? { by: writer } : {}) })
       continue
     }
     if (last.host !== host) continue
@@ -310,7 +311,7 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
     // maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
     const own = thread.kind === 'pull request' && !its.some(r => r.for === thread.url)
     const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], last.endedAt!)
-    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came) })
+    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came), ...(last.as !== undefined ? { as: last.as } : {}) })
   }
   return answers
 }
@@ -362,20 +363,41 @@ export function seenArgs(ids: string[]): string[] {
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
 }
 
+/** Put 👀 on the words of `ids`, as the account `as` acts (none: the account runs use), in one call; one that cannot be put is left. */
+async function markSeen(repo: string, ids: string[], as: string | undefined, actAs: (login: string | undefined) => Promise<GhRunner>): Promise<void> {
+  if (ids.length === 0) return
+  await actAs(as)
+    .then(gh => gh(seenArgs(ids), repo))
+    .catch(() => undefined)
+}
+
 /**
  * What came on the project's open issues and pull requests for this machine's agents, as a
- * scheduler's row reads it, each call among it given 👀; with `since`, the threads no run is on
- * where someone called the agent since then too. Throws when GitHub cannot answer.
+ * scheduler's row reads it, each call among it given 👀 as the account of the run it is handed to
+ * (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs use); with
+ * `since`, the threads no run is on where someone called the agent since then too. Throws when
+ * GitHub cannot answer.
  */
 export async function listReplies(
   repo: string,
-  deps: { gh?: GhRunner; git?: GitRunner; host?: string; runs?: () => Promise<RunCard[]>; now?: () => number; cache?: string; since?: string; calledAs?: (writer: string) => Promise<CalledAs | undefined> } = {},
+  deps: {
+    gh?: GhRunner
+    actAs?: (login: string | undefined) => Promise<GhRunner>
+    git?: GitRunner
+    host?: string
+    runs?: () => Promise<RunCard[]>
+    now?: () => number
+    cache?: string
+    since?: string
+    calledAs?: (writer: string) => Promise<CalledAs | undefined>
+  } = {},
 ): Promise<Told[]> {
   const cards = await (deps.runs ?? (() => listRuns(repo)))()
   const host = deps.host ?? hostname()
   // Nothing to resume and no thread to start for asks GitHub nothing.
   if (deps.since === undefined && !cards.some(card => card.caller?.['host'] === host && card.endedAt !== undefined)) return []
   const gh = deps.gh ?? nodeGhRunner()
+  const actAs = deps.actAs ?? (async () => gh)
   const now = (deps.now ?? Date.now)()
   const cache = deps.cache ?? (await lookedPath(repo))
   const looked = await readLooked(cache)
@@ -389,21 +411,20 @@ export async function listReplies(
   if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) return []
   const answered = await gh(repliesArgs(), repo)
   const found = answersFor(parseThreads(JSON.parse(answered) as unknown, await pushFork(repo, deps.git)), cards, host, deps.since)
-  const answers = await asCallers(repo, gh, found, deps.calledAs ?? (writer => calledAs(writer)))
+  const answers = await asCallers(found, deps.calledAs ?? (writer => calledAs(writer)))
   // GitHub keeps one 👀 a person: one put again, at a look that finds the same comment while its
   // run cannot start yet, is no second. One that could not be put leaves the answer to come.
-  const ids = answers.flatMap(a => a.seen)
-  if (ids.length > 0) await gh(seenArgs(ids), repo).catch(() => undefined)
+  for (const as of new Set(answers.map(a => a.as))) await markSeen(repo, answers.filter(a => a.as === as).flatMap(a => a.seen), as, actAs)
   await writeLooked(cache, { etags, wholeAt: now })
-  return answers.map(({ seen: _seen, number: _number, by: _by, ...answer }) => answer)
+  return answers.map(({ seen: _seen, by: _by, as: _as, ...answer }) => answer)
 }
 
 /**
- * Each new run as the account of the person who called, on a machine shared by a team; a call
- * that can start none is left out, and its thread told why in one comment. One that could not be
- * posted is tried again at the next look, which finds the call again.
+ * Each new run as the account of the person who called, on a machine shared by a team, its 👀 put
+ * as that account; a call that can start none is left out, and nothing is put on its thread:
+ * the caller has no agent account here to say it with, and OpenAgent never acts as a person's.
  */
-async function asCallers(repo: string, gh: GhRunner, answers: Answer[], as: (writer: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {
+async function asCallers(answers: Answer[], as: (writer: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {
   const kept: Answer[] = []
   for (const answer of answers) {
     if (!('for' in answer)) {
@@ -413,8 +434,7 @@ async function asCallers(repo: string, gh: GhRunner, answers: Answer[], as: (wri
     // A writer GitHub no longer names is its deleted user's, "ghost": on no team.
     const called = await as(answer.by ?? 'ghost')
     if (called === undefined) kept.push(answer)
-    else if (called.ok) kept.push({ ...answer, gitAccount: called.login })
-    else if (answer.number !== undefined) await writeComment(repo, answer.number, `${called.why}\n\n${NO_RUN_MARK}`, await byline(undefined), gh).catch(() => undefined)
+    else if (called.ok) kept.push({ ...answer, gitAccount: called.login, as: called.login })
   }
   return kept
 }

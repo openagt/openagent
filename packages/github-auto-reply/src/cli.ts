@@ -1,19 +1,20 @@
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage } from '@openagt/git-branches'
-import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
+import { ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { listReplies } from './replies.js'
 
 /**
  * The command the plugin's scheduler row checks GitHub with (#2394): what came for this machine's
  * agents on the project's open issues and pull requests. It answers as every OpenAgent command
- * does (`runCommandLine`), and works as one of OpenAgent's own GitHub accounts, as `github`'s
- * commands do, never as the person's `gh`.
+ * does (`runCommandLine`), and reads as one of OpenAgent's own GitHub accounts, as `github`'s
+ * commands do, never as the person's `gh`. What it puts on a thread (a 👀) it puts as the account of
+ * the run the thread goes to: OpenAgent acts on GitHub only as an agent's account.
  */
 
 export const USAGE = `usage: github-auto-reply <command>
 
 ${helpRows([
-  ['replies [--since <iso>]', `what came on the open issues and pull requests this machine's agents worked on, since each agent ended: maintainers' words that call the agent with /agent; on an agent's own pull request (one whose branch a run of this machine made) every maintainer's comment, review and line comment, /agent or not, checks that turned red and a conflict once the base branch moved; never an agent's own words, nor anyone's but a maintainer's; [{ run, text }], one per run, read from the project's run records; with --since, also [{ for, text, branch?, gitAccount? }] for each open issue or pull request no run was on, where a maintainer called the agent since then: the check of the plugin's scheduler row. On a machine shared by a team, such a run works as the GitHub account the last caller added in Permissions (gitAccount); a caller on no team or with no account starts none, and the thread is told why in one comment. An account that cannot write to the project pushes to its fork (git remote set-url --push origin <fork>): that fork's pull requests are then this machine's`],
+  ['replies [--since <iso>]', `what came on the open issues and pull requests this machine's agents worked on, since each agent ended: maintainers' words that call the agent with /agent; on an agent's own pull request (one whose branch a run of this machine made) every maintainer's comment, review and line comment, /agent or not, checks that turned red and a conflict once the base branch moved; never an agent's own words, nor anyone's but a maintainer's; [{ run, text }], one per run, read from the project's run records; with --since, also [{ for, text, branch?, gitAccount? }] for each open issue or pull request no run was on, where a maintainer called the agent since then: the check of the plugin's scheduler row. On a machine shared by a team, such a run works as the GitHub account the last caller added in Permissions (gitAccount); a caller on no team or with no account starts none, and nothing is put on the thread. Each comment and review handed gets 👀, put as the GitHub account of the run it goes to, never a person's. An account that cannot write to the project pushes to its fork (git remote set-url --push origin <fork>): that fork's pull requests are then this machine's`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
@@ -46,7 +47,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (values.since !== undefined && Number.isNaN(Date.parse(values.since))) throw new UsageError(`--since is a time, like 2026-10-09T10:00:00Z, not "${values.since}"`)
     const working = await workingGh({ gh, cwd, env })
     try {
-      return await listReplies(cwd, { gh: working, ...(values.since !== undefined ? { since: values.since } : {}) })
+      // A run with no account of its own worked as the account runs use: its 👀 too.
+      const actAs = async (login: string | undefined) => (login === undefined ? working : ghAs(login, { gh, cwd, env }))
+      return await listReplies(cwd, { gh: working, actAs, ...(values.since !== undefined ? { since: values.since } : {}) })
     } catch (err) {
       const detail = errorMessage(err)
       throw new Refused({ ok: false, reason: 'git-host-failed', detail }, `the pull requests could not be read: ${detail}`)
