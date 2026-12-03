@@ -2530,6 +2530,16 @@ describe('a row with each', () => {
     expect(disabled(within(row('/reply')).getByRole('button', { name: 'Run /reply now' }))).toBe(false)
   })
 
+  test('its line says how many at once and that it counts across what it answers, one agent each; its panel says so beside the number', async () => {
+    const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], agents: 4 }] })
+    show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    expect(within(row('/reply')).getByText('Up to 4 at once, one per thing it answers')).toBeTruthy()
+    const many = part(await edit('/reply'), 'How many at once')
+    expect(many.textContent).toContain('As the skill says(up to 4 at once, one per thing it answers)')
+    expect(many.textContent).toContain('Each thing it answers, an issue or a pull request say, gets one agent at a time, never two; different ones go on side by side, up to this many at once.')
+  })
+
   test('its panel picks an agent, a model and a publish level, for the runs it starts, and says a run it continues keeps its own', async () => {
     const { host, runCommand } = each()
     show(host)

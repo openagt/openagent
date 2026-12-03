@@ -1,4 +1,5 @@
 import { cn } from '../lib/utils.js'
+import { splitAtAddresses } from '../lib/web-address.js'
 import { Button } from './ui/button.js'
 import { CopyButton } from './ui/copy-button.js'
 
@@ -58,7 +59,7 @@ export function FixAction({ label, busy, busyWords, command, failed, onPress, si
 
 /** A program's words, each address in them a link: a sign-in page it names is opened from here. */
 export function Linked({ text }: { text: string }) {
-  return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, at) =>
+  return splitAtAddresses(text).map((part, at) =>
     at % 2 === 1 ? (
       <a key={at} href={part} target="_blank" rel="noreferrer" className="underline underline-offset-2">
         {part}

@@ -4,6 +4,7 @@ description: "Answer where a maintainer calls you with /agent, on an issue or a 
 disable-model-invocation: true
 schedule:
   each: true
+  agents: 4
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
   waits-for: when a maintainer wrote /agent on an issue or a pull request, or commented on or reviewed a pull request an agent of this machine opened, or that pull request has a red check or a conflict

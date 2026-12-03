@@ -6,6 +6,17 @@ import { Markdown } from './Markdown.js'
 
 afterEach(cleanup)
 
+describe('a bare web address in the text', () => {
+  test("is linked as GitHub links it: the full stop that ends the sentence, and a parenthesis it did not open, stay out of the link", () => {
+    const said = 'Pushed to the same pull request: https://github.com/openagt/openagent/pull/2484. See also (https://en.wikipedia.org/wiki/Set_(mathematics)).'
+    const { container } = render(<Markdown text={said} />)
+    const links = screen.getAllByRole('link')
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['https://github.com/openagt/openagent/pull/2484', 'https://en.wikipedia.org/wiki/Set_(mathematics)'])
+    expect(links.map(a => a.textContent)).toEqual(['https://github.com/openagt/openagent/pull/2484', 'https://en.wikipedia.org/wiki/Set_(mathematics)'])
+    expect(container.textContent).toBe(said)
+  })
+})
+
 // #869 + #948: the dependency-free renderer grew pipe tables and links without giving up
 // the no-injected-HTML property.
 describe('Markdown tables (#869)', () => {
@@ -77,7 +88,8 @@ describe('Markdown inline', () => {
       </p>,
     )
     expect(container.querySelector('p > code')?.textContent).toBe('pnpm install')
-    expect(screen.getByRole('link', { name: 'https://example.com/setup.' }).getAttribute('href')).toBe('https://example.com/setup.')
+    expect(screen.getByRole('link', { name: 'https://example.com/setup' }).getAttribute('href')).toBe('https://example.com/setup')
+    expect(container.textContent).toBe('Run pnpm install first, see https://example.com/setup.')
     expect(container.querySelector('[data-markdown]')).toBeNull()
   })
 })

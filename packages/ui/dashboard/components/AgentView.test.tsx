@@ -86,10 +86,16 @@ vi.mock('./SessionRow.js', async () => {
 let queuedIds = 0
 const edited: string[] = []
 const givenBack: string[] = []
+/** Why each of those was given back, as the box says it. */
+const givenWhy: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, row, overBox, publish }: { publish?: string; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, row, overBox, publish }: { publish?: string; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, images: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
-    if (giveBack) giveBack.current = text => void givenBack.push(text)
+    if (giveBack)
+      giveBack.current = (text, _images, why) => {
+        givenBack.push(text)
+        givenWhy.push(why)
+      }
     return (
       <>
         {row}
@@ -813,16 +819,44 @@ describe('a message sent while the agent works', () => {
     }
   })
 
-  test('an agent that stopped working without reading it shows it for five seconds more, then its words go back to the box', async () => {
+  test('a turn that ended without reading it never hands it back: it waits shown, as the prompt the run goes on with, however long the run takes to go on, and is read there', async () => {
     vi.useFakeTimers()
     try {
       givenBack.length = 0
       const { rerender } = render(view({ live: true, events: [start('go'), text] }))
       fireEvent.click(screen.getByText('queue-one'))
-      fireEvent.click(screen.getByText('queue-one'))
-      const ended = [start('go'), text, { kind: 'end', ok: false, stopped: true }] as RunEvent[]
+      fireEvent.click(screen.getByText('queue-later'))
+      // The turn ended as it was sent; the run's end, its record and its publishing, holds it a minute and more.
+      const ended = [start('go'), text, { kind: 'end', ok: true }] as RunEvent[]
       rerender(view({ live: false, events: ended }))
-      // The ended run's feed is read.
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(90_000))
+      expect(givenBack).toEqual([])
+      expect(queuedBoxes().map(n => n.textContent)).toEqual(['and then this'])
+      const row = within(screen.getByRole('group', { name: 'Waiting message' }))
+      expect(row.getByText('Starts the next turn')).toBeTruthy()
+      expect(row.queryByRole('button', { name: 'Send now' })).toBeNull()
+      expect(screen.getByRole('region', { name: 'Queued messages' }).textContent).toContain('after the turn')
+      // The run goes on with them, in the order they were sent.
+      rerender(view({ live: true, events: [...ended, start('and then this'), start('after the turn')] }))
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(queuedBoxes()).toHaveLength(0)
+      expect(givenBack).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('a run that went on and ended again without it, or could not go on, gives its words back five seconds on, and says why', async () => {
+    vi.useFakeTimers()
+    try {
+      givenBack.length = 0
+      givenWhy.length = 0
+      const { rerender } = render(view({ live: true, events: [start('go'), text] }))
+      fireEvent.click(screen.getByText('queue-one'))
+      fireEvent.click(screen.getByText('queue-one'))
+      const twice = [start('go'), text, { kind: 'end', ok: true }, { kind: 'end', ok: false }] as RunEvent[]
+      rerender(view({ live: false, events: twice }))
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(4_000))
       expect(queuedBoxes()).toHaveLength(2)
@@ -830,6 +864,7 @@ describe('a message sent while the agent works', () => {
       act(() => void vi.advanceTimersByTime(1_500))
       expect(queuedBoxes()).toHaveLength(0)
       expect(givenBack).toEqual(['and then this\n\nand then this'])
+      expect(givenWhy).toEqual(['failed'])
     } finally {
       vi.useRealTimers()
     }

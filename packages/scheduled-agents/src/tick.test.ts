@@ -861,6 +861,13 @@ test("a row with each is held by its cap: the runs it resumed that are still run
   assert.deepEqual((await tick(two.deps)).decisions.map(x => x.outcome), ['resumed r1', 'resumed r2', 'run r3 not resumed: cap reached (2 in flight: r1, r2)'])
 })
 
+test("a row with each and a cap of 4 (GitHub replies') continues one thread's run while another thread's run of the row works for an hour: one busy thread holds up no other (vikejs/vike#3820, held by #3816)", async () => {
+  const busy: RunCard = { ...ended('r3816'), status: 'running', caller: { runner: { host: 'this-box', resumed: { by: 'reply', at: '2026-09-16T13:00:00.000Z' } } } }
+  const { deps: d, seen } = deps({ commands: [replyRow({ cap: 4 })], ...printing(['r3820', 'Rom commented on a line.']), ...records(ended('r3820')), inFlight: async command => (command === 'reply' ? [busy] : []) })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r3820'])
+  assert.deepEqual(seen.resumed.map(r => r.id), ['r3820'])
+})
+
 test('a row with each: a run named twice is resumed once with both its words; a check that prints no such list says why; one that prints nothing is not due', async () => {
   const twice = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1","text":"first"},{"run":"r1","text":"second"}]', stderr: '' }), ...records(ended('r1')) })
   await tick(twice.deps)

@@ -583,7 +583,7 @@ function Stands({ host, project, scheduled, stopped, picks }: { host: ModuleHost
           </span>
         ),
         picks && pace(scheduled),
-        picks && saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled)),
+        picks && saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
         picks && publishes(scheduled),
       ]}
     />

@@ -429,7 +429,7 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
       </div>
       {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
       <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
-        <span className="shrink-0 px-1 text-xs leading-6">Read at the agent's next step</span>
+        <span className="shrink-0 px-1 text-xs leading-6">{waiting.next ? 'Starts the next turn' : "Read at the agent's next step"}</span>
         {waiting.onSendNow && (
           <button
             type="button"
@@ -503,6 +503,8 @@ export interface Waiting {
   refused?: string | undefined
   /** Cancel and edit: it goes back into the box. */
   onEdit?: (() => void) | undefined
+  /** The turn ended before the agent read it: it is the prompt the run goes on with, as one queued for after the turn is. */
+  next?: boolean | undefined
 }
 
 /** A waiting message, as the feed is given it. */
