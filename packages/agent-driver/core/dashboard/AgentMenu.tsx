@@ -33,7 +33,7 @@ import {
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
-import { firstAccount, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
+import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
@@ -89,6 +89,8 @@ export function ModelWords({ logo, name, effort }: { logo?: string | undefined; 
 export interface MenuAgent extends AgentOption {
   /** The account its runs take first on this computer, said on its row: a name and how full it is ("16%"). */
   account?: { name: string; percent: string | undefined } | undefined
+  /** Whether its runs have more than one account to take, so which one is worth saying on the box's line. */
+  severalAccounts?: boolean
   /** Its accounts, under its models in its part: which one is first, and adding one. */
   accounts?: ReactNode
 }
@@ -220,6 +222,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
     return {
       ...agent,
       account: firstAccount(view),
+      severalAccounts: runAccounts(view).length > 1,
       accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} />,
     }
   })
@@ -359,8 +362,12 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
   const said = agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
-  const short = name !== undefined ? shortOf(name, level) : undefined
-  useEffect(() => say(said !== undefined ? { words: said, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [said, short, say, box])
+  // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.
+  const menuAgent = withAccounts.find(one => one.value === agent?.id)
+  const account = box === 'launcher' && menuAgent?.severalAccounts ? menuAgent.account?.name : undefined
+  const words = said !== undefined && account !== undefined ? `${said} · Account: ${account}` : said
+  const short = name !== undefined ? [shortOf(name, level), account].filter(Boolean).join(' · ') : account
+  useEffect(() => say(words !== undefined ? { words, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [words, short, say, box])
   const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort'>): void => {
     const was = { driver: shown.driver, model: shown.model, effort: shown.effort }
     const merged = { ...was, ...next }
@@ -373,7 +380,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
     return (
       <AgentRows
         agents={withAccounts}
-        current={withAccounts.find(one => one.value === agent?.id)}
+        current={menuAgent}
         model={on.model}
         // The level is of the model shown: its agent goes with it, and the model when one is picked.
         // The model in force is picked with it: a pick of a level alone left the model to the agent's default, which a
