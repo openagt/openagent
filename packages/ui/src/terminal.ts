@@ -68,6 +68,8 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  account ${event.account}`
     case 'tokens':
       return `  ${event.tokens} tokens so far`
+    case 'context':
+      return `  ${event.tokens} tokens of context`
     case 'thinking':
       return `  thinking`
     // A message being written reads as the text it has so far; a diary never holds one.

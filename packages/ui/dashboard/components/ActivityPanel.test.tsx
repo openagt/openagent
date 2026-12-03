@@ -53,6 +53,15 @@ describe("a session's Activity panel", () => {
     expect(screen.queryByRole('region', { name: 'Context' })).toBeNull()
   })
 
+  test('while the agent works, its context fills up as it goes: each new reading shows without waiting for the turn to end', () => {
+    const working = { ...work, working: true, ended: false }
+    const { rerender } = render(<ActivityPanel {...base} work={working} context={{ used: 0, size: 1_000_000 }} />)
+    expect(part('Context').textContent).toBe('Context0% used0 / 1.0MUpdates as the agent works.')
+    rerender(<ActivityPanel {...base} work={working} context={{ used: 310_000, size: 1_000_000 }} />)
+    expect(part('Context').textContent).toBe('Context31% used310k / 1.0MUpdates as the agent works.')
+    expect(within(part('Context')).getByRole('img', { name: '31% of the context used' })).toBeTruthy()
+  })
+
   test('never more than all of it, and nearly full it says what happens next: the agent summarizes and carries on', () => {
     render(<ActivityPanel {...base} context={{ used: 224_000, size: 200_000 }} />)
     expect(part('Context').textContent).toBe('Context100% used200k / 200kNearly full: the agent will summarize the older part of the conversation and carry on.')

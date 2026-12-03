@@ -78,7 +78,7 @@ export interface AgentMeta {
   effort?: string
   /** The account its coding agent is on, as the run card last recorded it. */
   codingAccount?: string
-  /** How much of the model's context the conversation filled at the last turn; absent when the agent reports no reading. */
+  /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too; absent when the agent reports no reading. */
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the last turn; absent where it said nothing. */
   contextWindow?: number

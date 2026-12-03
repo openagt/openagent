@@ -370,11 +370,10 @@ export class CodexAppServerParser implements AgentCliParser {
         // the conversation is, though, is that one call's prompt and answer — the newest reading
         // wins rather than being added, or a long turn would read as a window many times over.
         const last = parseCodexUsage(field(params['tokenUsage'], 'last'))
-        if (last) {
-          this.usage = addUsage(this.usage, last)
-          this.context = last.inputTokens + last.cacheReadTokens + last.cacheCreationTokens + last.outputTokens
-        }
-        return []
+        if (!last) return []
+        this.usage = addUsage(this.usage, last)
+        this.context = last.inputTokens + last.cacheReadTokens + last.cacheCreationTokens + last.outputTokens
+        return [{ type: 'context', tokens: this.context }]
       }
       case 'account/rateLimits/updated': {
         const windows = codexWindows(params['rateLimits'])

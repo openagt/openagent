@@ -359,6 +359,18 @@ test('how full the conversation is comes from the last model call, not from the 
   assert.equal(p.result().usage?.cacheReadTokens, 60_000)
 })
 
+test('how full the conversation is, said after each model call while the turn goes on; a subagent\'s calls and a call said again say nothing', () => {
+  const p = new StreamJsonParser()
+  const call = (id: string, cacheRead: number, parent: string | null = null) =>
+    JSON.stringify({ type: 'assistant', parent_tool_use_id: parent, message: { id, content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 100, cache_read_input_tokens: cacheRead, output_tokens: 300 } } })
+  const context = (line: string) => p.push(line).filter(e => e.type === 'context')
+  assert.deepEqual(context(call('m1', 20_000)), [{ type: 'context', tokens: 20_400 }])
+  // A call's next block repeats its usage: nothing new to say.
+  assert.deepEqual(context(call('m1', 20_000)), [])
+  assert.deepEqual(context(call('s1', 90_000, 'toolu_a')), [])
+  assert.deepEqual(context(call('m2', 40_000)), [{ type: 'context', tokens: 40_400 }])
+})
+
 test('StreamJsonParser leaves usage off when the result line reports none (#322)', () => {
   const p = new StreamJsonParser()
   p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'done', session_id: 's' }))
