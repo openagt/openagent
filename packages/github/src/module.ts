@@ -10,6 +10,7 @@ import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts
 import { loginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
+import { pushTarget, type PushTarget } from './fork.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { githubSignIn } from './sign-in.js'
@@ -45,6 +46,8 @@ export interface GithubDeps {
   workAs?: (dir: string, user: string | undefined, commitsIn: CommitsIn) => Promise<WorkingAs>
   /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
   reach?: () => Promise<GitAccess | undefined>
+  /** Where the session checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`). */
+  pushTarget?: (cwd: string, env: Record<string, string>) => Promise<PushTarget>
   /** OpenAgent's GitHub accounts and gh's own state, as the Permissions page lists them. */
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
@@ -71,6 +74,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const requestOfBranch = deps.requestOfBranch ?? branchRequest
   const onGithub = deps.onGithub ?? (async (dir: string) => (await homeUrlFor(dir).catch(() => undefined)) !== undefined)
   const workAs = deps.workAs ?? openagentAccount
+  const forkFor = deps.pushTarget ?? ((cwd: string, env: Record<string, string>) => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true }))
   const reach = deps.reach ?? runsAccountAccess
   const accounts = deps.accounts ?? githubAccounts
   const runAs = deps.runAs ?? accountEnv
@@ -108,6 +112,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
       'run.skills': async ({ project }) => (project && (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
       'run.step': [
         { order: RunOrder.ACCOUNTS, name: "work as the run's account", run: ctx => workAsAccount(ctx, onGithub, workAs) },
+        { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch) },
       ],
     },
@@ -172,6 +177,22 @@ function realPath(path: string): string {
     const parent = dirname(path)
     return parent === path ? path : join(realPath(parent), basename(path))
   }
+}
+
+/**
+ * A run told to publish (its Auto level is a branch, a pull request or a merge) whose account cannot write to the project
+ * pushes to the account's fork, made ready now: the session of vikejs/vike as brillout-agent pushed to the project, was
+ * refused, and ended with no pull request. Its checkout pushes there from here on, and its pull request goes from there.
+ * A fork that cannot be made ready is said in the run's log; its push then says why.
+ */
+async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<boolean>, forkFor: (cwd: string, env: Record<string, string>) => Promise<PushTarget>): Promise<void> {
+  const publish = ctx.options.publish
+  if (publish !== 'branch' && publish !== 'pr' && publish !== 'merge') return
+  if (!ctx.project || !ctx.workspace || !(await onGithub(ctx.project.dir))) return
+  const target = await forkFor(ctx.workspace, { ...ctx.env })
+  // The agent is told, with its prompt: where its branch goes, or why it cannot go to a fork.
+  if (!target.ok) ctx.context.push(`Your GitHub account cannot write to this project, and ${target.error}.`)
+  else if (target.fork !== undefined) ctx.context.push(`Your GitHub account cannot write to this project: your pushes go to its fork ${target.fork}, and your pull request goes from there into the project.`)
 }
 
 /**

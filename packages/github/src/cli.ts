@@ -3,6 +3,7 @@ import { errorMessage, followMerge, nodeGitRunner, projectRoot } from '@openagt/
 import type { GitRunner } from '@openagt/hooks'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
+import { pushTarget } from './fork.js'
 import { openRequest, type OpenOutcome } from './open.js'
 import { closeRequest, mergeRequest, type WatchStarter } from './merge.js'
 import { spawnMergeWatch, watchAndMerge } from './merge-watch.js'
@@ -36,7 +37,8 @@ export const USAGE = `usage: github <command>
 ${helpRows([
   ['requests [--branch <b>] [--state open|merged|all] [--since <iso>]', `the project's pull requests, newest first: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
   ['comment <number> --body <text>', `post a comment on issue or pull request <number>: its id and url. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
-  ['open [--branch <b>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green. An account that cannot write to the project pushes to its fork: git remote set-url --push origin <fork>; open, and github-auto-reply, then take that fork's pull requests as this machine's`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green. An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not`],
+  ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address; {} when it pushes to the project itself`],
   ['merge <number>', 'land pull request <number>: a draft is marked ready, then the merge is armed as --merge arms it'],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass; what --merge starts where the repository has no auto-merge`],
@@ -224,12 +226,14 @@ const COMMANDS: Record<string, Command<[Context]>> = {
   }),
 
   open: asOpenAgent(async (args, { cwd, gh, git, watch, env }) => {
-    const { values } = parseCommandArgs(args, { branch: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
+    const { values } = parseCommandArgs(args, { branch: { type: 'string' }, fork: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
+    if (values.fork !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.fork)) throw new UsageError('--fork names a repository as owner/repo')
     if (!values.title?.trim()) throw new UsageError('--title is required: one line naming what the change does')
     if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch names a branch')
     if (values.base !== undefined && !values.base.trim()) throw new UsageError('--base names a branch')
     const outcome = await openRequest(cwd, {
       ...(values.branch ? { branch: values.branch } : {}),
+      ...(values.fork ? { fork: values.fork } : {}),
       title: values.title.trim(),
       // Opened with what wrote it, as a comment is: the request is posted with a person's account.
       body: [await byline(env[DIARY_ENV]), values.body?.trim()].filter(Boolean).join('\n\n'),
@@ -242,6 +246,13 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     })
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
     return outcome
+  }),
+
+  fork: asOpenAgent(async (args, { cwd, gh, git }) => {
+    parseCommandArgs(args, {}, 0)
+    const target = await pushTarget(cwd, { gh, git, point: true })
+    if (!target.ok) throw new Refused({ ok: false, reason: 'fork-failed', detail: target.error }, target.error)
+    return { ok: true, ...(target.fork !== undefined ? { fork: target.fork } : {}) }
   }),
 
   merge: asOpenAgent(async (args, { cwd, gh, git, watch }) => {

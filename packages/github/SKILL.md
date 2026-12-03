@@ -21,6 +21,8 @@ github open --title "<one line naming what the change does>" --body "<what chang
 
 It opens the pull request for the branch you are on, its body opened with what you run on as a comment is, and prints it in `request` (`number`, `url`). A branch that already has an open pull request gets no second one: that one is answered, with `existing` true. Add `--base <branch>` when you were told which branch the pull request goes into; without it, it goes into the project's default branch. Add `--merge` when the work may land on its own: the pull request then merges once its checks pass, also where the repository does not allow auto-merge (`merge` in the answer says `auto-armed`, `merged` or `watching`). Add `--draft` instead for a pull request a person should look at first; with `--merge` too, `--draft` is dropped.
 
+An account that cannot write to the project pushes to its own fork, and its pull request goes from there into the project: a session told to publish has its pushes pointed there as it starts. When your push is refused for want of permission ("Permission to … denied"), run `github fork`: it makes the account's fork, or brings the one it has up to the project's default branch, and points your pushes at it (`fork` in the answer names it); push again, then open. A push refused for a token without the `workflow` scope says the one command that adds it: show it to the person, who runs it, and wait.
+
 A pull request whose body has a line `Closes #<number>` closes that issue when it merges.
 
 ## Commenting on an issue or a pull request

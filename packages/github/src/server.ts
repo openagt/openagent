@@ -1,8 +1,8 @@
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type RunFound, type PullRequestState } from '@openagt/hooks'
-import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, pushBranchByName, pushRefusalLine, workAt } from '@openagt/git-branches'
+import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type GitRunner, type RunFound, type PullRequestState } from '@openagt/hooks'
+import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, pushBranchByName, pushRefusalLine, workAt, type PushOutcome } from '@openagt/git-branches'
 import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
-import { homeUrlFor } from './home.js'
+import { homeUrlFor, pushFork } from './home.js'
 import { cachedPrStates, holdRequest, requestsRead } from './pulls.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
@@ -158,6 +158,16 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo }: { agent
   return offered.merge && offered.pr && watched.has(offered.pr.url) ? { pr: offered.pr, armed: true } : offered
 })
 
+/** Push `branch` of the repository at `cwd` to the fork `fork` by its address: pushed, or git's own line on why not. */
+async function pushToFork(cwd: string, branch: string, fork: string, git: GitRunner): Promise<PushOutcome> {
+  try {
+    await git(['push', '--quiet', `https://github.com/${fork}.git`, `refs/heads/${branch}:refs/heads/${branch}`], cwd)
+    return { ok: true, branch, pushed: true }
+  } catch (err) {
+    return { ok: false, reason: 'push-failed', branch, detail: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 /**
  * Open a pull request for the run's branch, or a copy's: the branch pushed as an account of
  * OpenAgent's, then the request opened, into the branch the run's options name (`github.prBase`)
@@ -174,11 +184,16 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, host.gitAccess)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
-  const pushed = await pushBranchByName(cwd, branch, git)
-  if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed)}` }
+  // An account that cannot write to the project pushes to its fork, made ready now: a session's checkout pushes there from
+  // here on; from the project's folder, whose pushes are the person's, the branch is pushed there by its address.
+  const target = await cliAnswer(['fork'], cwd)
+  if (!target.ok) return { ok: false, error: `Could not push the branch: ${target.error}` }
+  const fork = (target.output as { fork?: unknown }).fork
+  const pushed = typeof fork === 'string' && (await pushFork(cwd, git)) === undefined ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
+  if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed, undefined)}` }
   const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined
-  const opened = await cliAnswer(['open', `--branch=${branch}`, `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd)
+  const opened = await cliAnswer(['open', `--branch=${branch}`, ...(typeof fork === 'string' ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd)
   forgetRequests(cwd, branch)
   if (!opened.ok) return { ok: false, error: `Could not open the pull request: ${opened.error}` }
   const request = (opened.output as { request?: { number?: unknown; url?: unknown } }).request

@@ -16,6 +16,8 @@ import { pushFork } from './home.js'
 export interface OpenOptions {
   /** The branch; the working directory's current branch when absent. */
   branch?: string
+  /** The fork the branch was pushed to, as `owner/repo`, where the checkout's push address does not say it. */
+  fork?: string
   /** One line naming what the change does. */
   title: string
   /** What changed, and why. */
@@ -67,7 +69,7 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
   if (!request) {
     existing = false
     try {
-      const fork = await pushFork(cwd, git)
+      const fork = opts.fork ?? (await pushFork(cwd, git))
       const args = ['pr', 'create', '--head', fork !== undefined ? `${fork.split('/')[0]}:${branch}` : branch, '--title', opts.title, '--body', opts.body ?? '']
       if (opts.base !== undefined) args.push('--base', opts.base)
       if (opts.draft && !opts.merge) args.push('--draft')
