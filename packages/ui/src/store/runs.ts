@@ -76,6 +76,8 @@ export interface AgentMeta {
   model?: string
   /** How hard that model was told to think, by the coding agent's own names; absent, it thinks as it does by default. */
   effort?: string
+  /** The account its coding agent is on, as the run card last recorded it. */
+  codingAccount?: string
   /** How much of the model's context the conversation filled at the last turn; absent when the agent reports no reading. */
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the last turn; absent where it said nothing. */
@@ -107,6 +109,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.agent !== undefined ? { driver: run.agent.id } : {}),
     ...(run.agent?.model !== undefined ? { model: run.agent.model } : {}),
     ...(run.agent?.effort !== undefined ? { effort: run.agent.effort } : {}),
+    ...(run.agent?.account !== undefined ? { codingAccount: run.agent.account } : {}),
     ...(run.contextTokens !== undefined ? { contextTokens: run.contextTokens } : {}),
     ...(run.contextWindow !== undefined ? { contextWindow: run.contextWindow } : {}),
     ...(run.branch !== undefined ? { branch: run.branch } : {}),

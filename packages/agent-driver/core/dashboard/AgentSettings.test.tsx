@@ -60,8 +60,8 @@ describe('Settings › Coding agent', () => {
     await pick(select('Model'), 'Not picked')
     await waitFor(() => expect(showing(select('Model'))).toBe('Not picked'))
     expect(saves()).toEqual([
-      ['pick', { model: 'opus' }],
-      ['pick', {}],
+      ['pick', { driver: 'claude-code', model: 'opus' }],
+      ['pick', { driver: 'claude-code' }],
     ])
   })
 
@@ -84,14 +84,14 @@ describe('Settings › Coding agent', () => {
     ])
   })
 
-  test("picking another agent leaves the model unpinned: a model is one agent's own", async () => {
+  test("picking an agent with no saved model leaves it unpinned", async () => {
     const { saves } = open({ picked: { driver: 'claude-code', model: 'opus' } })
     await waitFor(() => expect(showing(select('Model'))).toBe('Opus 5.5'))
     expect(await choices(select('Coding agent'))).toEqual(['Claude Code', 'Codex'])
     await pick(select('Coding agent'), 'Codex')
     await waitFor(() => expect(showing(select('Coding agent'))).toBe('Codex'))
     expect(showing(select('Model'))).toBe('Not picked')
-    expect(saves()).toEqual([['pick', { driver: 'codex' }]])
+    expect(saves()).toEqual([['pick', { driver: 'codex', restore: true }]])
   })
 
   test('"Name each run" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {

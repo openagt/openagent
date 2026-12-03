@@ -321,8 +321,8 @@ export interface RunSummary {
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the run's last turn. */
   contextWindow?: number
-  /** The coding agent it is on (`RunAgent.id`), with the model and effort it was started with. */
-  agent?: { id: string; model?: string; effort?: string }
+  /** The coding agent, its model and effort, and its latest recorded account. */
+  agent?: { id: string; model?: string; effort?: string; account?: string }
   /** Its options, one slice per module, as its record keeps them: what its box's controls say. */
   options?: RunOptions
   /** The branch its work is on, as its record last said: the one its checkout was made on, then the one the agent left it on. None for a run on no branch. */

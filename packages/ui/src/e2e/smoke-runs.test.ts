@@ -1,17 +1,41 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { join } from 'node:path'
+import { writeRun } from '@openagt/agent-driver'
 import { needsChrome, smoke } from './smoke.js'
 
 // The runs, in a real browser (smoke.ts): started from the launcher, answered, told more, stopped,
 // and refused.
 
-const { flow, start, runs, runIn } = smoke()
+const { demo, flow, start, runs, runIn } = smoke()
 
 test('a run started from the launcher shows its answer as it comes, and ends done', needsChrome, async () => {
   await flow('start', async page => {
     await start(page, 'add a footer')
     await page.getByText(/done: .*add a footer/).waitFor()
     await runIn('add a footer', ['done'])
+  })
+})
+
+test("a finished session's composer reads its coding account from the saved card", needsChrome, async () => {
+  const { home, project, url } = demo()
+  const id = '2026-12-03T16-41-27-724Z'
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = join(home, '.config')
+  try {
+    assert.equal((await writeRun(project.cwd, {
+      id, status: 'done', startedAt: '2026-12-03T16:41:27.724Z',
+      driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', account: 'Suleiman',
+    }, [])).ok, true)
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+  }
+
+  await flow('finished-account', async page => {
+    await page.route('**/_rpc/**/sessionAccount', route => route.abort())
+    await page.goto(`${url}/${project.id}/${id}`)
+    await page.getByRole('button', { name: 'Session setup: shop · Opus 5.5 High · Suleiman' }).waitFor()
   })
 })
 

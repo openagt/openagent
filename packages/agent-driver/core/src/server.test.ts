@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import filesystem from '@openagt/store-filesystem/module'
 import { rpcKind } from '@openagt/hooks/rpc'
 import { computerRpcHost } from '@openagt/hooks/testing'
-import { callerFromEnv, chainStore, PICKED_PROFILE, PROFILES, readCallersWith, settingsIn, type TeamCaller } from '@openagt/hooks'
+import { callerFromEnv, chainStore, PICKED_AGENT, PICKED_PROFILE, PROFILES, readCallersWith, settingsIn, type TeamCaller } from '@openagt/hooks'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts; the accounts change through the command', () => {
@@ -28,7 +28,6 @@ test('the server part reads with reads and changes with acts; the accounts chang
     update: 'act',
     keepImage: 'act',
     limitStop: 'read',
-    sessionAccount: 'read',
     goOn: 'act',
   })
 })
@@ -46,6 +45,14 @@ test('the pick for every next run is saved as the setting reads it, a part that 
   assert.equal(await server.naming(host, {}), true)
   await server.setNaming(host, { on: false })
   assert.equal(await server.naming(host, {}), false)
+})
+
+test("the first switch keeps the active agent's picks made before per-agent settings existed", async () => {
+  const host = computerRpcHost()
+  const opus = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }
+  await host.settings.set(PICKED_AGENT, opus)
+  assert.deepEqual(await server.pick(host, { driver: 'codex', restore: true }), { driver: 'codex' })
+  assert.deepEqual(await server.pick(host, { driver: 'claude-code', restore: true }), opus)
 })
 
 test("each teammate's launcher keeps their model and effort across a restart, including an override of the active profile", async () => {
@@ -68,10 +75,20 @@ test("each teammate's launcher keeps their model and effort across a restart, in
       callers.run(rom, () => server.pick(before, fable)),
     ])
 
+    const sol = { driver: 'codex', model: 'gpt-6.2-sol', effort: 'high' }
+    await callers.run(suleiman, () => server.pick(before, sol))
+    await callers.run(rom, () => server.pick(before, { driver: 'codex', model: 'gpt-6.2-sol', effort: 'medium' }))
+
     const after = host()
-    assert.deepEqual(await callers.run(rom, () => server.picked(after, {})), fable)
+    assert.deepEqual(await callers.run(rom, () => server.pick(after, { driver: 'claude-code', restore: true })), fable)
+    assert.deepEqual(await callers.run(suleiman, () => server.pick(after, { driver: 'claude-code', restore: true })), opus)
     assert.deepEqual(await callers.run(suleiman, () => server.picked(after, {})), opus)
     assert.deepEqual(await callers.run(rom, () => server.picked(after, { profile: 'review' })), fable)
+    assert.deepEqual(await callers.run(suleiman, () => server.pick(after, { driver: 'codex', restore: true })), sol)
+
+    await callers.run(suleiman, () => server.pick(after, { driver: 'codex' }))
+    await callers.run(suleiman, () => server.pick(after, { driver: 'claude-code', restore: true }))
+    assert.deepEqual(await callers.run(suleiman, () => server.pick(after, { driver: 'codex', restore: true })), { driver: 'codex' }, 'clearing a model also clears it from the agent’s saved pick')
   } finally {
     readCallersWith(callerFromEnv)
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME

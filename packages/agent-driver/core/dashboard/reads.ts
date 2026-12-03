@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { computerRpcClient, nextRunAgain, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { AgentPick } from '@openagt/hooks'
-import type { AgentDefaults, AgentOffered, AgentState, QuotaView } from '../src/server.js'
+import type { AgentDefaults, AgentOffered, AgentPickInput, AgentState, QuotaView } from '../src/server.js'
 
 // The package's server part, which every piece here reads through: what it reads is this
 // computer's (the coding agents, their accounts, the picks for every next run), so it is called in
@@ -25,13 +25,15 @@ export function useAgentsOffered(host: ModuleHost): AgentOffered[] | undefined {
  * else the one picked for every next run on this computer), and how a new pick for every next run is
  * saved. Read again at once when a profile is picked for every next run.
  */
-export function usePicked(host: ModuleHost): { picked: AgentPick | undefined; pick: (next: AgentPick) => Promise<void> } {
+export function usePicked(host: ModuleHost): { picked: AgentPick | undefined; pick: (next: AgentPickInput) => Promise<AgentPick> } {
   const { value, reload } = usePolled<AgentPick | undefined>(() => server(host).picked({}), undefined, SELDOM_MS, [], { remember: 'agent-driver:picked' }, nextRunAgain)
+  const saving = useRef(Promise.resolve())
   return {
     picked: value,
-    pick: async next => {
-      await server(host).pick(next)
-      await reload()
+    pick: next => {
+      const saved = saving.current.then(() => server(host).pick(next))
+      saving.current = saved.then(() => { void reload() }, () => {})
+      return saved
     },
   }
 }

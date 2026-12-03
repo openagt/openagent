@@ -169,12 +169,12 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, seen, say = () => {}, agentId }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; agentId?: string }) {
+function Box({ box, start = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
   const [options, setOptions] = useState<RunOptions>(start)
   const control = (
     <AgentControl
       in={box}
-      {...(agentId !== undefined ? { projectId: 'p', agentId } : {})}
+      {...(codingAccount !== undefined ? { codingAccount } : {})}
       options={options}
       onChange={next => {
         setOptions(next)
@@ -206,7 +206,8 @@ describe('the control under the message box', () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Codex · Model: GPT-5.6', short: 'GPT-5.6' })
     // An agent picked alone runs on the model it has where none is picked, at its level: both lit, and no pick of its own.
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } })
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } }))
+    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
@@ -218,6 +219,29 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high' }))
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: 'Opus 5.5 High · Ada' }))
+  })
+
+  test('switching back restores the model and effort into the next session options', async () => {
+    const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
+    const codex = { driver: 'codex', model: 'gpt-5.6', effort: 'high' }
+    const { host: base } = hostFor({ picked: opus })
+    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
+      if (name !== 'pick') return base.callComputer(name, input)
+      return { ok: true, output: (input as { driver: string }).driver === 'codex' ? codex : opus }
+    })
+    const seen = vi.fn()
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" seen={seen} say={say} />, { ...base, callComputer })
+    await waitFor(() => expect(pickedIn('Effort')).toBe('High'))
+
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': codex }))
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': opus }))
+    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
+    expect(pickedIn('Model')).toBe('Opus 5.5')
+    expect(pickedIn('Effort')).toBe('High')
+    expect(say).toHaveBeenLastCalledWith(expect.objectContaining({ short: 'Opus 5.5 High · Ada' }))
   })
 
   test('the models not in view are under More, whose press says the one picked of them; a pick there is as any', async () => {
@@ -291,15 +315,15 @@ describe('the control under the message box', () => {
     expect(container.textContent).toBe('')
   })
 
-  test('in a session on one of two or more accounts it says that account beside the model, as the launcher does', async () => {
-    const { host: base } = hostFor()
-    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => name === 'sessionAccount' ? { ok: true, output: 'Dani' } : base.callComputer(name, input))
-    const host = { ...base, callComputer }
+  test('a finished session says the account with the first rendering of its recorded model', async () => {
+    const { host, callComputer } = hostFor()
     const say = vi.fn()
-    renderWithHost(<Box box="session" agentId="2026-12-03T15-32-47-862Z" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
-    expect(await screen.findByText('Dani')).toBeTruthy()
-    expect(callComputer).toHaveBeenCalledWith('sessionAccount', { projectId: 'p', agentId: '2026-12-03T15-32-47-862Z' })
-    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: 'Opus 5.5 High · Dani' })
+    renderWithHost(<Box box="session" codingAccount="Suleiman" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    expect(await screen.findByText('Suleiman')).toBeTruthy()
+    expect(say.mock.calls.map(([value]) => value).filter(Boolean)).toEqual([
+      { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Suleiman', short: 'Opus 5.5 High · Suleiman' },
+    ])
+    expect(callComputer.mock.calls.map(([name]) => name)).toEqual(['agents'])
   })
 
   test('in a profile it picks the profile\'s agent and its accounts: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks', async () => {

@@ -1,13 +1,13 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
 import { callerEnv, sessionsHome, NAME_RUNS, type AgentPick } from '@openagt/hooks'
-import { pickedAgent, saveAgentPick } from './agent-picks.js'
+import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.js'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
 import { readUsage } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
-import { LIMIT_GO_ON, limitStopOf, runAccountOf, type LimitStop } from './engine/limit-stop.js'
+import { LIMIT_GO_ON, limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsOf, type AgentModels } from './models.js'
 import { isRunId } from './record.js'
@@ -21,7 +21,7 @@ import { quotaHere, type QuotaView } from './usage/quota.js'
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; and the images a message box keeps for its message.
 
-export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
+export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -69,7 +69,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
 })
 
 /** Pick the coding agent, model and effort every next run on this computer is on: `pick`. */
-export const pick = act((host: RpcComputerHost, input: AgentPick): Promise<AgentPick> => saveAgentPick(host.settings, input))
+export const pick = act((host: RpcComputerHost, input: AgentPickInput): Promise<AgentPick> => saveAgentPick(host.settings, input))
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
@@ -127,13 +127,6 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
   return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
-})
-
-/** The coding account a session is on, in a registered project or with no project. */
-export const sessionAccount = read(async (host: RpcComputerHost, input: { projectId?: string; agentId: string }): Promise<string | null> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  const root = input.projectId === undefined ? sessionsHome() : (await host.projects()).find(project => project.id === input.projectId)?.dir
-  return root === undefined ? null : (await runAccountOf(root, input.agentId)) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

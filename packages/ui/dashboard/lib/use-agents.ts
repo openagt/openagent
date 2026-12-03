@@ -47,13 +47,13 @@ const NO_AGENTS: AgentMeta[] = []
  */
 export function useAgents(projectId: string | null, starting: string | null = null, everyMs = 2000): { agents: AgentMeta[]; reload: () => void; state: ReadState } {
   const [pace, waitFor] = useStartPace(STARTING_EVERY_MS, useRunsPace(everyMs))
-  // Kept for the next visit: the rail shows the project's last list at once, while it is read again.
+  // Kept for the next visit: the rail and composer can show the last list, with its coding accounts, while it is read again.
   const { value: agents, reload, state } = usePolled<AgentMeta[]>(
     projectId ? () => onAgents(projectId) : null,
     NO_AGENTS,
     pace,
     [projectId],
-    projectId ? { remember: `agents:${projectId}`, stored: true } : undefined,
+    projectId ? { remember: `agents-v2:${projectId}`, stored: true } : undefined,
     runsAgain(projectId ?? undefined),
   )
   const naming = useNamesRuns()
@@ -80,7 +80,7 @@ const NO_RECENTS: RecentAgent[] = []
  */
 export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }): { recentAgents: RecentAgent[]; reload: () => Promise<void>; state: ReadState } {
   const [pace, waitFor] = useStartPace(1000, useRunsPace(10_000))
-  const { value: recentAgents, reload, state } = usePolled<RecentAgent[]>(shown ? onRecentAgents : null, NO_RECENTS, pace, [shown], { remember: 'recent-agents', stored: true }, runsAgain(undefined))
+  const { value: recentAgents, reload, state } = usePolled<RecentAgent[]>(shown ? onRecentAgents : null, NO_RECENTS, pace, [shown], { remember: 'recent-agents-v2', stored: true }, runsAgain(undefined))
   const naming = useNamesRuns()
   const row = started.id === null ? undefined : recentAgents.find(recent => recent.agent.id === started.id && recent.projectId === started.projectId)
   const waited = shown && started.id !== null && Date.now() - started.at < STARTING_AT_MOST_MS && (row === undefined || awaitingName(row.agent, naming))

@@ -233,6 +233,8 @@ export interface UiComposerControlProps {
   projectId?: string
   /** The session whose box it is, in a session's box. */
   agentId?: string
+  /** The coding account recorded for that session. */
+  codingAccount?: string
   /**
    * The options picked: the next run's in the launcher (the ones picked for that run alone: a pick
    * made for every run is its module's setting, which its step reads where the run's options say

@@ -57,15 +57,14 @@ export function AgentSettings() {
         }
         value={driver}
         options={agents}
-        // A model is always one agent's own (the menu's rule), so a new agent starts unpinned.
-        onChange={value => void pick({ driver: value })}
+        onChange={value => void pick({ driver: value, restore: true })}
       />
       <SettingsSelectRow
         label="Model"
         description="The models the coding agent lists. With none picked, the one its settings name, else the one it recommends."
         value={model}
         options={modelOptions(agent, model, defaults?.[driver]?.model)}
-        onChange={value => void pick({ ...(picked?.driver !== undefined ? { driver: picked.driver } : {}), ...(value ? { model: value } : {}) })}
+        onChange={value => void pick({ ...(driver ? { driver } : {}), ...(value ? { model: value } : {}) })}
       />
       <ToggleRow
         label="Name each run"

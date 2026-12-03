@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Bot, ChevronDown, Gauge, Sparkles, UserRound, Users } from 'lucide-react'
 import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
 import {
@@ -27,8 +27,8 @@ import {
   cn,
   effortLabel,
   segmentClass,
-  usePolled,
   useModuleHost,
+  useAction,
   type UiComposerControlProps,
   PERMISSIONS_SETTINGS,
 } from '@openagt/ui/module'
@@ -36,7 +36,7 @@ import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
-import { server, useAgentsOffered, useDefaults, usePicked } from './reads.js'
+import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -240,25 +240,13 @@ function shortOf(name: string, level: string | undefined): string {
   return level !== undefined ? `${name} ${level}` : name
 }
 
-/** How often a session's box reads again which account it is on: a limit moves a session on to another. */
-const SESSION_ACCOUNT_EVERY_MS = 30_000
-
-/** In a session: the agent and model its record keeps, said, not offered; and the account it is on, where it has two or more to be on. */
-function SessionAgent({ projectId, agentId, options, say }: UiComposerControlProps) {
-  const host = useModuleHost()
-  const agents = useAgentsOffered(host)
-  // The launcher's line says the account its run takes; a session's said it nowhere (2026-12-03).
-  const { value: account } = usePolled(
-    agentId !== undefined ? () => server(host).sessionAccount({ ...(projectId !== undefined ? { projectId } : {}), agentId }).catch(() => null) : null,
-    null,
-    SESSION_ACCOUNT_EVERY_MS,
-    [projectId, agentId],
-  )
+/** In a session, say the agent, model, effort and coding account from its record. */
+function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProps) {
+  const agents = useAgentsOffered(useModuleHost())
   const { driver, model, effort } = sliceOf(options)
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  const on = account ?? undefined
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${on}` : ''}` : undefined
   const short = agent !== undefined && name !== undefined ? [shortOf(name, level), on].filter(Boolean).join(' · ') : undefined
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
@@ -363,6 +351,9 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   // Who runs it is picked where what runs is, in the launcher: a profile's accounts are its own ticks.
   const withAccounts = useMenuAgents(agents, box === 'launcher')
   const { picked, pick } = usePicked(host)
+  const switching = useAction()
+  const currentOptions = useRef(options)
+  currentOptions.current = options
   const defaults = useDefaults(host, projectId)
   const slice = sliceOf(options)
   // The launcher's run names its own agent once one is picked for it; else it runs on its profile's, or on the one picked for every next run.
@@ -389,23 +380,29 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
     // The launcher's pick is also every next run's on this computer, as the menu always was.
     if (box === 'launcher') void pick(Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)))
   }
+  const switchAgent = async (driver: string) => {
+    const saved = await switching.run(() => pick({ driver, restore: true }), 'Could not switch coding agents.')
+    if (saved.ok) {
+      const current = currentOptions.current
+      onChange(withSlice(current, { ...sliceOf(current), driver, model: saved.value.model, effort: saved.value.effort }))
+    }
+  }
   if (!ready || agents.length === 0) return null
   if (box === 'launcher')
     return (
-      <AgentRows
-        agents={withAccounts}
-        current={menuAgent}
-        model={on.model}
-        // The level is of the model shown: its agent goes with it, and the model when one is picked.
-        // The model in force is picked with it: a pick of a level alone left the model to the agent's default, which a
-        // new version of the agent changed (Opus 5.5 Medium read Fable 5.2 Medium after an update, nobody picking it).
-        effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, model: on.model, effort }) }}
-        busy={busy}
-        // An agent picked alone runs on the model it has where none is picked; a model is always one agent's own, so the effort goes with the model it was picked for.
-        onAgent={driver => change({ driver, model: undefined, effort: undefined })}
-        // The level picked goes on with the next model where that model has it.
-        onModel={model => change({ driver: agent?.id, model, effort: on.effort !== undefined && modelEfforts(agent, model).includes(on.effort) ? on.effort : undefined })}
-      />
+      <>
+        <AgentRows
+          agents={withAccounts}
+          current={menuAgent}
+          model={on.model}
+          // Keep the model in force when explicitly picking its effort.
+          effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, model: on.model, effort }) }}
+          busy={busy || switching.busy}
+          onAgent={driver => void switchAgent(driver)}
+          onModel={model => change({ driver: agent?.id, model, effort: on.effort !== undefined && modelEfforts(agent, model).includes(on.effort) ? on.effort : undefined })}
+        />
+        {switching.error && <p role="alert" className="text-xs text-danger">{switching.error}</p>}
+      </>
     )
   const menu = (
     <AgentMenu
