@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { listRuns, type RunCard } from '@openagt/agent-driver'
 import { errorMessage } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
-import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042): the
@@ -12,8 +12,18 @@ import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, t
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
- * gets 👀 at once, so who wrote sees the agent saw it; the agent's answer comes later, a comment of
- * its own.
+ * gets 👀 once that run really goes on with it, so who wrote sees the agent saw it; the agent's
+ * answer comes later, a comment of its own.
+ *
+ * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
+ * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
+ * not ready. So the 👀 is put at a later look, the first that finds the run working on it (or
+ * ended since), or a run started for the thread; and while something handed is not taken, every
+ * look reads GitHub whole, and hands it again, until it is.
+ *
+ * OpenAgent acts on GitHub only as an agent's account, never as a person's: a 👀 is put as the
+ * account of the run the thread is handed to, the one its record names, and for a new run the
+ * account it will work as. Only reading may be done as any of OpenAgent's accounts (`gh`).
  *
  * A thread's run is the run that last worked on it: one started for it, or, on a pull request, one
  * whose branch is the request's, as the run's record keeps it, whoever opened the request, the
@@ -32,27 +42,31 @@ import { COMMENT_MARK, byline, calledAs, nodeGhRunner, pushFork, writeComment, t
  * On a machine shared by a team (Team mode), a run started for a thread works as the agent account
  * of the person who called the agent (the last call's writer): the one they added in Permissions,
  * the one they picked for their runs when they added several. Someone not on the team, or with no
- * account of their own here, starts no run: one comment on the thread says why, once a call, as it
- * is found again at every look while no run is on the thread. A run continued for a thread goes on
- * as the account it worked as. Off, a run works as the account runs use.
+ * account of their own here, starts no run, and nothing is put on the thread: there is no agent
+ * account of theirs to say it with. A run continued for a thread goes on as the account it worked
+ * as. Off, a run works as the account runs use.
  *
- * What counts:
- * - an issue's or a pull request's text, a comment, a review or a line comment of a maintainer, a
- *   person who can write to the repository: GitHub's owner, member or collaborator, that calls the
- *   agent: `/agent`, a word of its own anywhere in it, when written or last edited. Other words
- *   are people talking, on the agent's own pull request too. One that carries the 🤖 line, or the
- *   hidden mark of a comment `comment` wrote, is an agent's, posted with a person's account, and
- *   never counts;
- * - on the agent's own pull request only, one whose branch its run made: a check that turned red,
- *   with no word, nobody writes one; a conflict with the base branch, once the base branch moved.
- *   A person's pull request an agent was called on is the person's: only a call counts there.
+ * What counts, of a maintainer's words only: a person who can write to the repository, GitHub's
+ * owner, member or collaborator, when written or last edited. One that carries the 🤖 line, or the
+ * hidden mark of a comment `comment` wrote, is an agent's, posted with a person's account, and
+ * never counts; nor does anyone else's.
+ * - on an issue, and on a pull request that is not the agent's own (a person's, an outside
+ *   contributor's, one an agent was called on): its text, a comment, a review or a line comment
+ *   that calls the agent: `/agent`, a word of its own anywhere in it. Other words are people talking;
+ * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
+ *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
+ *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
+ *   agent's own. Also a check that turned red, with no word, nobody writes one; and a conflict with
+ *   the base branch, once the base branch moved.
+ * All that came since the run ended is handed to it in one wake.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
  * by the answer it last had (its ETag): "not modified" is free, and then nothing is read. Reviews
  * with no line comments, red checks and conflicts have no such question, so the whole read is made
- * at least once a minute anyway. What the questions last answered and when the last whole read was
- * are a cache in the clone's own `.git` folder, never what decides what is new.
+ * at least once a minute anyway, and at every look while something handed is not taken. What the
+ * questions last answered, when the last whole read was and what was handed are a cache in the
+ * clone's own `.git` folder, never what decides what is new.
  */
 
 /** How long a whole read holds when nothing changed: reviews, checks and conflicts are seen at least this often. */
@@ -65,10 +79,24 @@ const CHANGED = {
   lineComments: 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1',
 } as const
 
-/** What the cheap questions last answered, by their ETags, and when the last whole read was. */
+/** What the cheap questions last answered, by their ETags, when the last whole read was, and what it handed. */
 interface Looked {
   etags: Partial<Record<keyof typeof CHANGED, string>>
   wholeAt?: number
+  handed?: Handed[]
+}
+
+/**
+ * What a look handed for a run to go on with, and when: the run, or what a new run is for; the words
+ * among it, by GitHub's ids, that get 👀 once it is taken, and the account that puts them (none: the
+ * account runs use, as a run with no account of its own works as).
+ */
+interface Handed {
+  run?: string
+  for?: string
+  seen: string[]
+  as?: string
+  at: number
 }
 
 /** The open issues, and the open pull requests, one GitHub call reads, newest change first. */
@@ -79,9 +107,6 @@ const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 /** What an agent puts on what it posts. */
 const AGENT_MARK = '🤖'
-
-/** The hidden line of the comment that says why a call started no run: a call before it is answered. */
-export const NO_RUN_MARK = '<!-- openagent:no-run -->'
 
 /** The word that calls the agent: `/agent` with nothing of a word or a path on either side. */
 export const MENTION = /(?<![\w/])\/agent(?![\w/-])/
@@ -146,10 +171,10 @@ export interface Thread {
   fork?: true
   /** The maintainers' words that call the agent. */
   calls: Came[]
+  /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review. */
+  talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
-  /** When a comment last said why a call here started no run ({@link NO_RUN_MARK}). */
-  noRunAt?: string
 }
 
 type Node = Record<string, unknown>
@@ -175,34 +200,31 @@ const writtenAt = (node: Node, written: string): string | undefined => {
 /** A comment's or a review's id, for its 👀. */
 const seen = (node: Node): { seen?: string } => (text(node['id']) !== undefined ? { seen: text(node['id'])! } : {})
 
-/** A maintainer's words that call the agent and are no agent's: what counts of a thread's text, a comment or a review. */
-function maintainers(node: Node): string | undefined {
+/** A maintainer's words that are no agent's, and whether they call the agent: what counts of a thread's text, a comment or a review. */
+function maintainers(node: Node): { body: string; call: boolean } | undefined {
   const body = text(node['body'])?.trim()
-  if (!body || !MENTION.test(body) || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
-  return body
+  if (!body || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
+  return { body, call: MENTION.test(body) }
 }
 
-/** The calls in a thread's own text and in its conversation's comments. */
-function threadCalls(thread: Node): Came[] {
-  const came: Came[] = []
-  const body = maintainers(thread)
-  const opened = writtenAt(thread, 'createdAt')
-  if (body && opened) came.push({ at: opened, line: `@${login(thread)} opened it (${thread['url']}):\n${body}`, ...seen(thread), ...by(thread) })
-  for (const comment of nodes(thread['comments'])) {
-    const words = maintainers(comment)
-    const at = writtenAt(comment, 'createdAt')
-    if (words && at) came.push({ at, line: `@${login(comment)} commented (${comment['url']}):\n${words}`, ...seen(comment), ...by(comment) })
-  }
-  return came
+/** A thread's maintainers' words, by whether they call the agent. */
+interface Said {
+  calls: Came[]
+  talk: Came[]
 }
 
-/** When the last comment that said why a call started no run was written, among a thread's comments. */
-function noRunAt(thread: Node): { noRunAt?: string } {
-  const at = nodes(thread['comments'])
-    .filter(comment => text(comment['body'])?.includes(NO_RUN_MARK))
-    .flatMap(comment => (text(comment['createdAt']) !== undefined ? [text(comment['createdAt'])!] : []))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0]
-  return at !== undefined ? { noRunAt: at } : {}
+/** Add `node`'s words, written at `at` and said as `line` before them, to what a thread's maintainers said: none of anyone else's, or with no time. */
+function hear(said: Said, node: Node, at: string | undefined, line: string): void {
+  const words = maintainers(node)
+  if (words && at) said[words.call ? 'calls' : 'talk'].push({ at, line: `${line}:\n${words.body}`, ...seen(node), ...by(node) })
+}
+
+/** A thread's maintainers' words: its own text when it calls the agent (without a call it is no comment, and on the agent's own pull request the agent's), and its conversation's comments. */
+function threadWords(thread: Node): Said {
+  const said: Said = { calls: [], talk: [] }
+  if (maintainers(thread)?.call) hear(said, thread, writtenAt(thread, 'createdAt'), `@${login(thread)} opened it (${thread['url']})`)
+  for (const comment of nodes(thread['comments'])) hear(said, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} commented (${comment['url']})`)
+  return said
 }
 
 /** The open issues and pull requests GitHub answered, each with what came on it; one it answered in a shape not known is left out. `fork` is the repository this machine pushes to, when not the project's own. */
@@ -211,21 +233,17 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
   const threads: Thread[] = []
   const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
   for (const issue of nodes(repository?.['issues'])) {
-    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', calls: threadCalls(issue), broken: [], ...noRunAt(issue) })
+    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue), broken: [] })
   }
   for (const pr of nodes(repository?.['pullRequests'])) {
     if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') continue
-    const calls = threadCalls(pr)
+    const said = threadWords(pr)
     for (const review of nodes(pr['reviews'])) {
-      const at = writtenAt(review, 'submittedAt')
-      const body = maintainers(review)
-      // A review's comments count one by one, each by its own word.
-      if (at && body) calls.push({ at, line: `@${login(review)} ${review['state'] === 'CHANGES_REQUESTED' ? 'requested changes' : 'reviewed'} (${review['url']}):\n${body}`, ...seen(review), ...by(review) })
+      hear(said, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${review['state'] === 'CHANGES_REQUESTED' ? 'requested changes' : 'reviewed'} (${review['url']})`)
+      // A review's line comments count one by one, each by its own words: a reply in a line comment's thread is one too.
       for (const comment of nodes(review['comments'])) {
-        const words = maintainers(comment)
-        const when = writtenAt(comment, 'createdAt')
         const where = `${comment['path']}${typeof comment['line'] === 'number' ? ` line ${comment['line']}` : ''}`
-        if (words && when) calls.push({ at: when, line: `@${login(comment)} on ${where} (${comment['url']}):\n${words}`, ...seen(comment), ...by(comment) })
+        hear(said, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`)
       }
     }
     const broken: Came[] = []
@@ -241,7 +259,7 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
     if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.` })
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), calls, broken, ...noRunAt(pr) })
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), ...said, broken })
   }
   return threads
 }
@@ -252,10 +270,13 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
  */
 export type Told = { run: string; text: string } | { for: string; branch?: string; gitAccount?: string; text: string }
 
-/** The same, and the words among it, by GitHub's ids, for their 👀: a red check or a conflict is none. A new run's, its thread's number and who called last. */
-export type Answer = Told & { seen: string[]; number?: number; by?: string }
+/**
+ * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
+ * none), with the account that puts it: a continued run's own. A new run's, who called last.
+ */
+export type Answer = Told & { seen: string[]; by?: string; as?: string }
 
-/** A run as a thread's: its branch, what it was started for, whether it still works, when it ended, its machine. */
+/** A run as a thread's: its branch, what it was started for, whether it still works, when it ended, its machine, the GitHub account it worked as. */
 interface Ran {
   id: string
   branch?: string
@@ -263,12 +284,22 @@ interface Ran {
   running: boolean
   endedAt?: string
   host?: string
+  as?: string
 }
 
 function ran(card: RunCard): Ran {
   const started = card.caller?.['for']
   const host = card.caller?.['host']
-  return { id: card.id, ...(card.branch !== undefined ? { branch: card.branch } : {}), ...(typeof started === 'string' ? { for: started } : {}), running: card.status === 'running', ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}), ...(typeof host === 'string' ? { host } : {}) }
+  const as = card.caller?.['gitAccount']
+  return {
+    id: card.id,
+    ...(card.branch !== undefined ? { branch: card.branch } : {}),
+    ...(typeof started === 'string' ? { for: started } : {}),
+    running: card.status === 'running',
+    ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
+    ...(typeof host === 'string' ? { host } : {}),
+    ...(typeof as === 'string' ? { as } : {}),
+  }
 }
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
@@ -290,19 +321,18 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
     const last = its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
     const name = `${thread.kind} #${thread.number} (${thread.url})`
     if (last === undefined) {
-      // A call a comment already said started no run is answered: only one after it counts.
-      const after = since !== undefined && thread.noRunAt !== undefined && Date.parse(thread.noRunAt) > Date.parse(since) ? thread.noRunAt : since
-      const came = after !== undefined ? cameAfter(thread.calls, after) : []
+      const came = since !== undefined ? cameAfter(thread.calls, since) : []
       const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
       const writer = came.at(-1)?.by
-      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...told(`You are called on ${name}, "${thread.title}"${on}:`, came), number: thread.number, ...(writer !== undefined ? { by: writer } : {}) })
+      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...told(`You are called on ${name}, "${thread.title}"${on}:`, came), ...(writer !== undefined ? { by: writer } : {}) })
       continue
     }
     if (last.host !== host) continue
-    // The agent's own pull request: its run made the branch, and no run was started for the request.
+    // The agent's own pull request: its run made the branch, and no run was started for the request. Every word of a
+    // maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
     const own = thread.kind === 'pull request' && !its.some(r => r.for === thread.url)
-    const came = cameAfter([...thread.calls, ...(own ? thread.broken : [])], last.endedAt!)
-    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came) })
+    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], last.endedAt!)
+    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came), ...(last.as !== undefined ? { as: last.as } : {}) })
   }
   return answers
 }
@@ -331,7 +361,15 @@ async function lookedPath(repo: string): Promise<string | undefined> {
 async function readLooked(path: string | undefined): Promise<Looked> {
   if (path === undefined) return { etags: {} }
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Looked>, () => ({}) as Partial<Looked>)
-  return { etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {}, ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}) }
+  const handed = Array.isArray(read.handed) ? read.handed.filter(isHanded) : []
+  return { etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {}, ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}), ...(handed.length > 0 ? { handed } : {}) }
+}
+
+function isHanded(value: unknown): value is Handed {
+  const h = value as Partial<Handed> | null
+  return (
+    typeof h === 'object' && h !== null && (typeof h.run === 'string' || typeof h.for === 'string') && Array.isArray(h.seen) && h.seen.every(id => typeof id === 'string') && typeof h.at === 'number' && (h.as === undefined || typeof h.as === 'string')
+  )
 }
 
 async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
@@ -355,22 +393,62 @@ export function seenArgs(ids: string[]): string[] {
 }
 
 /**
+ * Whether what a look handed was taken: the run it named goes on with it, or went on and ended since;
+ * or a run was started for the thread it named.
+ */
+function taken(handed: Handed, cards: RunCard[]): boolean {
+  if (handed.for !== undefined) return cards.some(card => card.caller?.['for'] === handed.for)
+  const card = cards.find(one => one.id === handed.run)
+  return card !== undefined && (card.status === 'running' || (card.endedAt !== undefined && Date.parse(card.endedAt) > handed.at))
+}
+
+/** Put 👀 on the words of `ids`, as the account `as` acts (none: the account runs use), in one call; one that cannot be put is left. */
+async function markSeen(repo: string, ids: string[], as: string | undefined, actAs: (login: string | undefined) => Promise<GhRunner>): Promise<void> {
+  if (ids.length === 0) return
+  await actAs(as)
+    .then(gh => gh(seenArgs(ids), repo))
+    .catch(() => undefined)
+}
+
+/**
  * What came on the project's open issues and pull requests for this machine's agents, as a
- * scheduler's row reads it, each call among it given 👀; with `since`, the threads no run is on
- * where someone called the agent since then too. Throws when GitHub cannot answer.
+ * scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
+ * since then too. What an earlier look handed and a run has taken since gets its 👀 first, each as
+ * its run's account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs
+ * use). Throws when GitHub cannot answer.
  */
 export async function listReplies(
   repo: string,
-  deps: { gh?: GhRunner; git?: GitRunner; host?: string; runs?: () => Promise<RunCard[]>; now?: () => number; cache?: string; since?: string; calledAs?: (writer: string) => Promise<CalledAs | undefined> } = {},
+  deps: {
+    gh?: GhRunner
+    actAs?: (login: string | undefined) => Promise<GhRunner>
+    git?: GitRunner
+    host?: string
+    runs?: () => Promise<RunCard[]>
+    now?: () => number
+    cache?: string
+    since?: string
+    calledAs?: (writer: string) => Promise<CalledAs | undefined>
+  } = {},
 ): Promise<Told[]> {
   const cards = await (deps.runs ?? (() => listRuns(repo)))()
   const host = deps.host ?? hostname()
-  // Nothing to resume and no thread to start for asks GitHub nothing.
-  if (deps.since === undefined && !cards.some(card => card.caller?.['host'] === host && card.endedAt !== undefined)) return []
   const gh = deps.gh ?? nodeGhRunner()
+  const actAs = deps.actAs ?? (async () => gh)
   const now = (deps.now ?? Date.now)()
   const cache = deps.cache ?? (await lookedPath(repo))
   const looked = await readLooked(cache)
+  // What was handed and is taken now gets its 👀; what is not taken yet is read again below, and handed again.
+  const waiting: Handed[] = []
+  for (const handed of looked.handed ?? []) {
+    if (taken(handed, cards)) await markSeen(repo, handed.seen, handed.as, actAs)
+    else waiting.push(handed)
+  }
+  // Nothing to resume, no thread to start for and nothing waiting asks GitHub nothing.
+  if (deps.since === undefined && waiting.length === 0 && !cards.some(card => card.caller?.['host'] === host && card.endedAt !== undefined)) {
+    if (looked.handed !== undefined) await writeLooked(cache, { etags: looked.etags, ...(looked.wholeAt !== undefined ? { wholeAt: looked.wholeAt } : {}) })
+    return []
+  }
   const etags: Looked['etags'] = {}
   let changed = false
   for (const what of Object.keys(CHANGED) as (keyof typeof CHANGED)[]) {
@@ -378,24 +456,24 @@ export async function listReplies(
     if (asked.etag !== undefined) etags[what] = asked.etag
     changed ||= asked.changed
   }
-  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) return []
+  if (!changed && waiting.length === 0 && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) {
+    if (looked.handed !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt })
+    return []
+  }
   const answered = await gh(repliesArgs(), repo)
   const found = answersFor(parseThreads(JSON.parse(answered) as unknown, await pushFork(repo, deps.git)), cards, host, deps.since)
-  const answers = await asCallers(repo, gh, found, deps.calledAs ?? (writer => calledAs(writer)))
-  // GitHub keeps one 👀 a person: one put again, at a look that finds the same comment while its
-  // run cannot start yet, is no second. One that could not be put leaves the answer to come.
-  const ids = answers.flatMap(a => a.seen)
-  if (ids.length > 0) await gh(seenArgs(ids), repo).catch(() => undefined)
-  await writeLooked(cache, { etags, wholeAt: now })
-  return answers.map(({ seen: _seen, number: _number, by: _by, ...answer }) => answer)
+  const answers = await asCallers(found, deps.calledAs ?? (writer => calledAs(writer)))
+  const handed = answers.map((a): Handed => ({ ...('run' in a ? { run: a.run } : { for: a.for }), seen: a.seen, ...(a.as !== undefined ? { as: a.as } : {}), at: now }))
+  await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}) })
+  return answers.map(({ seen: _seen, by: _by, as: _as, ...answer }) => answer)
 }
 
 /**
- * Each new run as the account of the person who called, on a machine shared by a team; a call
- * that can start none is left out, and its thread told why in one comment. One that could not be
- * posted is tried again at the next look, which finds the call again.
+ * Each new run as the account of the person who called, on a machine shared by a team, its 👀 put
+ * as that account too; a call that can start none is left out, and nothing is put on its thread:
+ * the caller has no agent account here to say it with, and OpenAgent never acts as a person's.
  */
-async function asCallers(repo: string, gh: GhRunner, answers: Answer[], as: (writer: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {
+async function asCallers(answers: Answer[], as: (writer: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {
   const kept: Answer[] = []
   for (const answer of answers) {
     if (!('for' in answer)) {
@@ -405,8 +483,7 @@ async function asCallers(repo: string, gh: GhRunner, answers: Answer[], as: (wri
     // A writer GitHub no longer names is its deleted user's, "ghost": on no team.
     const called = await as(answer.by ?? 'ghost')
     if (called === undefined) kept.push(answer)
-    else if (called.ok) kept.push({ ...answer, gitAccount: called.login })
-    else if (answer.number !== undefined) await writeComment(repo, answer.number, `${called.why}\n\n${NO_RUN_MARK}`, await byline(undefined), gh).catch(() => undefined)
+    else if (called.ok) kept.push({ ...answer, gitAccount: called.login, as: called.login })
   }
   return kept
 }

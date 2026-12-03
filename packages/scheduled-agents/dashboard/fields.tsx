@@ -6,7 +6,7 @@ import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, type
 import { MAX_COUNT, PACE_UNITS, takesTimeOfDay, type PaceUnit } from '../src/pace.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { PRINTS_SOMETHING, UNIT_WORDS, modelLabel, notAsked, publishChoices, stopped, publishLabel, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, UNIT_WORDS, modelLabel, notAsked, publishChoices, stopped, publishLabel, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
@@ -379,9 +379,10 @@ function unitWord(unit: PaceUnit, count: string): string {
 /**
  * "How many at once": how many agents may work on a row at the same time. A row that follows its
  * skill has that as its first choice (`asSaid`), beside a number the person types; a row a person
- * made has the number alone. A new agent still starts only when the row is due.
+ * made has the number alone. A new agent still starts only when the row is due. A row with `each`
+ * says the number counts across the things it answers, one agent each.
  */
-export function AgentsFields({ name, draft, asSaid, start, where, disabled, onChange }: { name: string; draft: AgentsDraft; asSaid?: { label: string; says: string } | undefined; start: number; where: string; disabled: boolean; onChange: (next: AgentsDraft) => void }) {
+export function AgentsFields({ name, draft, asSaid, start, where, each = false, disabled, onChange }: { name: string; draft: AgentsDraft; asSaid?: { label: string; says: string } | undefined; start: number; where: string; each?: boolean; disabled: boolean; onChange: (next: AgentsDraft) => void }) {
   const typed = draft.kind === 'own' ? draft : { kind: 'own' as const, count: String(start) }
   const count = (
     <div className={cn('flex flex-wrap items-center gap-2 text-sm', draft.kind !== 'own' && 'opacity-60')}>
@@ -406,6 +407,7 @@ export function AgentsFields({ name, draft, asSaid, start, where, disabled, onCh
       ) : (
         count
       )}
+      {each && <p className={hint}>{EACH_AT_ONCE}.</p>}
       <p className={hint}>A new one starts only when the row is due, and only while fewer than this are working {where}.</p>
     </fieldset>
   )

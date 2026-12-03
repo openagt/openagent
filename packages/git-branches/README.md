@@ -17,7 +17,8 @@ What it brings:
   merged or closed, or work landed. A row per copy of a repo the session holds work in follows it.
 - **The next steps there** (`chat.handoff`), each offered from what the branch holds: Commit, which
   asks the agent to commit what it left uncommitted, the bar saying "Committing…" while it does; Discard changes, asked first; Publish branch, a
-  push as one of OpenAgent's accounts; Merge, for a project with no remote, on this machine; and a
+  push as one of OpenAgent's accounts, where the git host module pushes it (an account that cannot
+  write to the project, to its fork); Merge, for a project with no remote, on this machine; and a
   copy's work brought back to the folder it was copied from. A pull request is the git host module's.
 - **Remove worktree** in the session's menu (`chat.menu`), with the checkout's size on disk beside
   it.

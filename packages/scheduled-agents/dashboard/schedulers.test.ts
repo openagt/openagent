@@ -288,6 +288,8 @@ describe('in words', () => {
     expect(atOnce({ ...base, skillAgents: 2, agents: 1 })).toBe(1)
     expect(atOnce({ ...base, agents: 3 })).toBe(3)
     expect([atOnceWords(1), atOnceWords(2), atOnceWords(10)]).toEqual(['One at a time', 'Up to 2 at once', 'Up to 10 at once'])
+    // A row with each counts across what it answers, one agent each.
+    expect([atOnceWords(1, true), atOnceWords(4, true)]).toEqual(['One at a time, whatever it answers', 'Up to 4 at once, one per thing it answers'])
     // Worth saying when it is more than one, or a person set it, even to one.
     expect([saysAtOnce(base), saysAtOnce({ ...base, skillAgents: 2 }), saysAtOnce({ ...base, agents: 1 }), saysAtOnce({ ...base, skillAgents: 2, agents: 1 })]).toEqual([false, true, true, true])
 

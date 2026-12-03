@@ -450,10 +450,19 @@ export function saysAtOnce(command: SchedulerCommand): boolean {
   return atOnce(command) > 1 || command.agents !== undefined
 }
 
-/** A number of agents at once, as a sentence: "One at a time", "Up to 3 at once". */
-export function atOnceWords(count: number): string {
+/**
+ * A number of agents at once, as a sentence: "One at a time", "Up to 3 at once". A row with `each`
+ * counts it across what its check names (an issue or a pull request, say): each thing gets one
+ * agent at a time, and different ones go on side by side up to that number.
+ */
+export function atOnceWords(count: number, each?: boolean): string {
+  if (each) return count === 1 ? 'One at a time, whatever it answers' : `Up to ${count} at once, one per thing it answers`
   return count === 1 ? 'One at a time' : `Up to ${count} at once`
 }
+
+/** What a row with `each`'s number at once means, said beside where it is set. */
+export const EACH_AT_ONCE = 'Each thing it answers, an issue or a pull request say, gets one agent at a time, never two; different ones go on side by side, up to this many at once'
+
 
 /** A number of agents at once as the Edit box holds it while a person picks: the skill's own, or a count as typed. */
 export type AgentsDraft = { kind: 'skill' } | { kind: 'own'; count: string }

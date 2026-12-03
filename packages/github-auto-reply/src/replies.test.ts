@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { NO_RUN_MARK, WHOLE_READ_EVERY_MS, answersFor, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { WHOLE_READ_EVERY_MS, answersFor, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -83,7 +83,7 @@ test("a pull request from the fork this machine pushes to is the run's whose bra
   assert.deepEqual(answersFor(parseThreads(answer(prs)), cards, 'this-box'), [], 'no fork pushed to: both are another fork')
 })
 
-test("what counts on a pull request: its text, a maintainer's comment, review and line comment that call the agent with /agent, when written or edited; a red check, a conflict; not words without it, not someone else's, not an agent's, not a green check", () => {
+test("what counts on a pull request: its text, a maintainer's comment, review and line comment that call the agent with /agent, when written or edited, and apart the maintainer's other words; a red check, a conflict; not someone else's, not an agent's, not a green check", () => {
   const [read] = parseThreads(
     answer([
       pr(1, {
@@ -126,6 +126,16 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
       [AFTER, '@dani reviewed (u-r4):\nLooks fine. /agent, one question.'],
     ],
   )
+  assert.deepEqual(
+    read!.talk.map(c => c.line),
+    [
+      '@rom commented (https://github.com/o/r/pull/1#c-rom):\nNice name, though.',
+      '@rom commented (https://github.com/o/r/pull/1#c-rom):\nSee src/agent and the /agents folder, or foo/agent.',
+      '@rom on src/a.ts line 14 (https://github.com/o/r/pull/1#c-rom):\nNit.',
+      '@dani reviewed (u-r3):\nLooks fine, one question.',
+    ],
+    "a maintainer's words without a call, apart: none of a passer-by's, an agent's, or a review with no words",
+  )
   assert.deepEqual(read!.broken.map(c => c.line), ['The check "test" failed (u-test).', 'The check "ci/old" failed (u-old).', 'It conflicts with main, which moved since.'])
   assert.deepEqual(parseThreads({ errors: [{ message: 'no' }] }), [])
 })
@@ -141,6 +151,7 @@ test("what counts on an issue: its text and its maintainers' comments that call 
       { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: 'I_5', by: 'rom' },
       { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', seen: 'C-rom', by: 'rom' },
     ],
+    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', seen: 'C-rom', by: 'rom' }],
     broken: [],
   })
 })
@@ -161,18 +172,18 @@ test('a run is told only what came after it ended, oldest first, under its threa
   ])
 })
 
-test("a run started for a thread is that thread's: an issue's call continues it, and so does its own pull request's red check; on a person's pull request it was called on, only a call does", () => {
+test("a run started for a thread is that thread's: an issue's call continues it, and so do its own pull request's red check and a maintainer's words there; on an issue and on a person's pull request it was called on, only a call does", () => {
   const issueUrl = 'https://github.com/o/r/issues/5'
   const threads = parseThreads(
     answer(
       [
         // The issue's run opened this one from its own branch: the agent's own.
-        pr(31, { headRefName: 'agent-ri', ...RED_CHECK }),
+        pr(31, { headRefName: 'agent-ri', ...RED_CHECK, comments: { nodes: [comment('rom', 'Why a new file?', SINCE)] } }),
         // Dani's, which an agent was called on: its run works on Dani's branch.
-        pr(30, { headRefName: 'dark-mode', ...RED_CHECK, mergeable: 'CONFLICTING', baseRef: { name: 'main', target: { committedDate: AFTER } } }),
-        pr(32, { headRefName: 'light-mode', ...RED_CHECK, comments: { nodes: [comment('rom', '/agent fix the test', AFTER)] } }),
+        pr(30, { headRefName: 'dark-mode', ...RED_CHECK, mergeable: 'CONFLICTING', baseRef: { name: 'main', target: { committedDate: AFTER } }, comments: { nodes: [comment('rom', 'Looks good to me.', AFTER)] } }),
+        pr(32, { headRefName: 'light-mode', ...RED_CHECK, comments: { nodes: [comment('rom', '/agent fix the test', AFTER), comment('dani', 'And the docs?', AFTER, 'COLLABORATOR')] } }),
       ],
-      [issue(5, { comments: { nodes: [comment('rom', '/agent in English please.', AFTER)] } })],
+      [issue(5, { comments: { nodes: [comment('rom', '/agent in English please.', AFTER), comment('dani', 'Agreed.', AFTER, 'COLLABORATOR')] } })],
     ),
   )
   const cards = [forThread('ri', issueUrl), forThread('rp', 'https://github.com/o/r/pull/30', { branch: 'dark-mode' }), forThread('rq', 'https://github.com/o/r/pull/32', { branch: 'light-mode' })]
@@ -184,7 +195,8 @@ test("a run started for a thread is that thread's: an issue's call continues it,
       ['rq', 'On pull request #32 (https://github.com/o/r/pull/32), since you ended:'],
     ],
   )
-  assert.deepEqual(answersFor(threads, cards, 'this-box').find(a => 'run' in a && a.run === 'rq')?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', '/agent fix the test'], "a person's red check is none of the agent's")
+  assert.deepEqual(answersFor(threads, cards, 'this-box').find(a => 'run' in a && a.run === 'rq')?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', '/agent fix the test'], "a person's red check, and words there with no call, are none of the agent's")
+  assert.deepEqual(answersFor(threads, cards, 'this-box')[1]?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', 'Why a new file?', '- The check "test" failed (u-test).'], 'on its own, a word with no call wakes it, with the red check')
 })
 
 test("a thread no run was ever on, where a maintainer called the agent since the row was switched on: a new run for it, on a pull request's branch; a fork's is worked on from no branch; nothing before then, nothing without a time", () => {
@@ -203,9 +215,9 @@ test("a thread no run was ever on, where a maintainer called the agent since the
   const cards = [(({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const }))(forThread('r6', 'https://github.com/o/r/issues/6', {}, 'other-box'))]
   const answers = answersFor(threads, cards, 'this-box', SINCE)
   assert.deepEqual(answers, [
-    { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: ['I_5'], number: 5, by: 'rom' },
-    { for: 'https://github.com/o/r/pull/30', branch: 'dark-mode', text: 'You are called on pull request #30 (https://github.com/o/r/pull/30), "Request 30", on its branch dark-mode:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent the button is unreadable', seen: ['C-rom'], number: 30, by: 'rom' },
-    { for: 'https://github.com/o/r/pull/40', text: 'You are called on pull request #40 (https://github.com/o/r/pull/40), "Request 40", from a fork: you are not on its branch, and cannot push to it:\n- @rom opened it (https://github.com/o/r/pull/40):\n/agent please review', seen: ['PR_40'], number: 40, by: 'rom' },
+    { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: ['I_5'], by: 'rom' },
+    { for: 'https://github.com/o/r/pull/30', branch: 'dark-mode', text: 'You are called on pull request #30 (https://github.com/o/r/pull/30), "Request 30", on its branch dark-mode:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent the button is unreadable', seen: ['C-rom'], by: 'rom' },
+    { for: 'https://github.com/o/r/pull/40', text: 'You are called on pull request #40 (https://github.com/o/r/pull/40), "Request 40", from a fork: you are not on its branch, and cannot push to it:\n- @rom opened it (https://github.com/o/r/pull/40):\n/agent please review', seen: ['PR_40'], by: 'rom' },
   ])
   assert.deepEqual(answersFor(threads, cards, 'this-box'), [], 'no time: no new run')
 })
@@ -233,7 +245,7 @@ test('the words a run is told, by their ids, for their 👀: a thread\'s text, a
   assert.deepEqual(seenArgs(['IC_1', 'PRR_1']), ['api', 'graphql', '-f', 'query=mutation { r0: addReaction(input: { subjectId: "IC_1", content: EYES }) { clientMutationId } r1: addReaction(input: { subjectId: "PRR_1", content: EYES }) { clientMutationId } }'])
 })
 
-test('a look asks first whether anything changed, then reads every issue and pull request in one GitHub call, in the repository the working directory is in, and gives what it hands a run 👀 in one more; nothing to continue and no time asks GitHub nothing; GitHub that cannot answer throws', async () => {
+test('a look asks first whether anything changed, then reads every issue and pull request in one GitHub call, in the repository the working directory is in, and puts no 👀 yet; nothing to continue and no time asks GitHub nothing; GitHub that cannot answer throws', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-cache-'))
   try {
     const cache = join(dir, 'replies.json')
@@ -250,21 +262,67 @@ test('a look asks first whether anything changed, then reads every issue and pul
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1'],
       repliesArgs().slice(0, 3),
-      seenArgs(['C-rom']).slice(0, 3),
     ])
-    assert.deepEqual(calls[4], seenArgs(['C-rom']))
-
-    // A 👀 that could not be put leaves the answer to come.
-    const noReaction: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? Promise.reject(new Error('gh: Forbidden')) : gh(args, '/repo'))
-    assert.deepEqual(who(await listReplies('/repo', { gh: noReaction, host: 'this-box', runs: async () => [card('r1', 1)], cache: join(dir, 'other.json') })), ['r1'])
     assert.deepEqual(repliesArgs().slice(0, 6), ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}'])
 
     calls.length = 0
-    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache }), [])
+    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
     assert.deepEqual(calls, [])
     // With a time, a look is made with no run at all: a thread may call the agent.
     assert.deepEqual(who(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
     await assert.rejects(listReplies('/repo', { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', runs: async () => [card('r1', 1)], cache }), /not logged in/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a 👀 is put only once its run really goes on, as that run's account, never the account that reads; a continue the scheduler could not start (its row's cap held by another run) is handed again at the next look, though nothing changed on GitHub (vikejs/vike#3820)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-handed-'))
+  try {
+    const cache = join(dir, 'replies.json')
+    const read: string[][] = []
+    const gh: GhRunner = async args => {
+      read.push(args)
+      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'rom' }, authorAssociation: 'MEMBER', body: '', state: 'COMMENTED', submittedAt: AFTER, url: 'u-r', comments: { nodes: [{ ...comment('rom', '/agent Could a better type drop the `!`?', AFTER, 'MEMBER', 'PRRC_1'), path: 'a.ts', line: 3 }] } }] } })]))
+      // Nothing changes on GitHub after the first look.
+      if (args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+      return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+    }
+    const reacted: { as: string | undefined; args: string[] }[] = []
+    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
+    const ended = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
+    let runs = [ended]
+    let now = Date.parse('2026-10-19T12:00:00Z')
+    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
+
+    assert.deepEqual(who(await look()), ['r1'])
+    assert.deepEqual(reacted, [], 'handed, not taken yet: no 👀')
+    // The scheduler could not go on with it: another run holds the row's cap. The next look, 15 seconds on, hands it again.
+    now += 15_000
+    read.length = 0
+    assert.deepEqual(who(await look()), ['r1'])
+    assert.equal(read.at(-1)?.[1], 'graphql', 'read whole again, though GitHub said nothing changed')
+    assert.deepEqual(reacted, [])
+    // Now it goes on: the next look puts the 👀, as the run's account, and hands nothing.
+    now += 15_000
+    runs = [{ ...ended, status: 'running' }]
+    assert.deepEqual(await look(), [])
+    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_1']) }])
+    assert.ok(read.every(args => !args[3]?.startsWith('query=mutation')), 'the account that reads puts nothing')
+    // Once only.
+    now += 15_000
+    assert.deepEqual(await look(), [])
+    assert.equal(reacted.length, 1)
+
+    // A run that went on and ended before the next look took it too; one with no account of its own puts it as the account runs use.
+    const quick = join(dir, 'quick.json')
+    reacted.length = 0
+    runs = [card('r1', 1)]
+    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    runs = [card('r1', 1, { endedAt: new Date(now + 5_000).toISOString() })]
+    now += 15_000
+    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    assert.deepEqual(reacted, [{ as: undefined, args: seenArgs(['PRRC_1']) }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -282,46 +340,39 @@ test("a look takes the fork this machine pushes to from origin's push address", 
   }
 })
 
-test("on a machine shared by a team, a new run works as the agent account of whoever called last; a writer on no team, or with no account, starts none, and their thread is told why once a call", async () => {
+test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account once the run started; a writer on no team, or with no account, starts none, and nothing is put on their thread", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
   try {
-    // The notice a look posted, as GitHub then lists it among the thread's comments.
-    let notice: Record<string, unknown> | undefined
-    const posted: { args: string[] }[] = []
     const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
+    const written: string[][] = []
     const gh: GhRunner = async args => {
-      if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return '{}'
-      if (args[1] === 'graphql') return JSON.stringify(answer([], [issue(5, { comments: { nodes: calls } }), issue(6, { comments: { nodes: [comment('jo', '/agent help', AFTER, 'COLLABORATOR', 'C-3'), ...(notice ? [notice] : [])] } })]))
-      if (args[1]?.endsWith('/comments') && args.includes('-f')) {
-        posted.push({ args })
-        return JSON.stringify({ id: 1, url: 'https://github.com/o/r/issues/6#c-notice' })
-      }
+      if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return (written.push(args), '{}')
+      if (args[1] === 'graphql') return JSON.stringify(answer([], [issue(5, { comments: { nodes: calls } }), issue(6, { comments: { nodes: [comment('jo', '/agent help', AFTER, 'COLLABORATOR', 'C-3')] } })]))
+      if (args.includes('-f')) written.push(args)
       return 'HTTP/2.0 200 OK\n\n[]'
     }
+    const reacted: { as: string | undefined; args: string[] }[] = []
+    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
     const accounts: Record<string, CalledAs> = {
       brillout: { ok: true, login: 'brillout-agent' },
       jo: { ok: false, why: '@jo has no GitHub account for their agents on this OpenAgent: no run was started.' },
     }
     const asked: string[] = []
-    const look = (n: number) =>
-      listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, `look-${n}.json`), since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
-    const first = await look(1)
+    let runs: RunCard[] = []
+    const cache = join(dir, 'look.json')
+    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const first = await look()
     assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
-    assert.equal(posted.length, 1)
-    assert.equal(posted[0]!.args[1], 'repos/{owner}/{repo}/issues/6/comments')
-    const body = posted[0]!.args.find(arg => arg.startsWith('body='))!
-    assert.match(body, /@jo has no GitHub account for their agents on this OpenAgent/)
-    assert.ok(body.includes(NO_RUN_MARK))
-    // The next look finds the notice after the call: it says nothing again, and starts nothing.
-    notice = { ...comment('suleimansh', body.slice('body='.length), '2026-10-19T11:06:00Z', 'COLLABORATOR', 'C-notice'), url: 'https://github.com/o/r/issues/6#c-notice' }
-    assert.deepEqual(who(await look(2)), ['new: https://github.com/o/r/issues/5'])
-    assert.equal(posted.length, 1, 'told once')
-    // A call after the notice is a new one: once jo added an account, it starts a run as it.
-    calls.length = 0
-    notice['createdAt'] = '2026-10-19T10:45:00Z'
+    assert.deepEqual([written, reacted], [[], []], "nothing on jo's thread, and no 👀 before the run started")
+    // The scheduler started the run for #5: its 👀 comes, as the account it works as.
+    runs = [forThread('r5', 'https://github.com/o/r/issues/5', { status: 'running' })]
+    await look()
+    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }])
+    assert.deepEqual(written, [])
+    // Once jo added an account, their call starts a run as it.
     accounts['jo'] = { ok: true, login: 'jo-agent' }
-    assert.deepEqual((await look(3)).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/6', 'jo-agent']])
+    assert.deepEqual((await look()).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/6', 'jo-agent']])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -347,13 +398,15 @@ test('when nothing changed, a look reads nothing more, but for the whole read on
     const calls: string[][] = []
     const gh: GhRunner = async args => {
       calls.push(args)
-      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })]))
+      // Nothing new for the run: nothing handed, which a look would read again.
+      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', BEFORE)] } })]))
       if (!changed && args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
     const look = () => listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
-    assert.equal((await look()).length, 1, 'the first look reads it all')
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'the first look reads it all')
     changed = false
     calls.length = 0
     now += 15_000
@@ -362,8 +415,8 @@ test('when nothing changed, a look reads nothing more, but for the whole read on
     assert.ok(calls.every(c => c.includes('If-None-Match: W/"e1"')))
     now += WHOLE_READ_EVERY_MS
     calls.length = 0
-    assert.equal((await look()).length, 1, 'a minute on: the whole read, for reviews, checks and conflicts')
-    assert.equal(calls.at(-1)?.[1], 'graphql')
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'a minute on: the whole read, for reviews, checks and conflicts')
     changed = true
     now += 5_000
     calls.length = 0
@@ -391,4 +444,54 @@ test("a removed project's looks are forgotten: the cache in its clone's .git, an
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("on the agent's own pull request, every maintainer's comment, review and line comment since its run ended wakes it with no /agent, all in one wake, oldest first; never a passer-by's, an agent's, its own text, or what came before it ended", () => {
+  const threads = parseThreads(
+    answer([
+      pr(3820, {
+        author: { login: 'brillout-agent' },
+        authorAssociation: 'MEMBER',
+        body: 'Adds the option. Edited after it ended.',
+        lastEditedAt: AFTER,
+        comments: {
+          nodes: [
+            comment('rom', 'Seen before it ended.', BEFORE, 'MEMBER', 'IC_0'),
+            comment('passer-by', 'Nice!', AFTER, 'NONE', 'IC_1'),
+            comment('brillout-agent', '<logo> opus-5-5\n\nDone.\n\n<!-- openagent -->', AFTER, 'MEMBER', 'IC_2'),
+            comment('rom', '🤖 *automated*\nPosted by an agent.', AFTER, 'MEMBER', 'IC_3'),
+            comment('rom', 'Thanks, one more thing below.', '2026-10-19T12:00:00Z', 'MEMBER', 'IC_4'),
+          ],
+        },
+        reviews: {
+          nodes: [
+            {
+              id: 'PRR_1',
+              author: { login: 'rom' },
+              authorAssociation: 'MEMBER',
+              body: 'Mostly good.',
+              state: 'COMMENTED',
+              submittedAt: AFTER,
+              url: 'u-review',
+              comments: { nodes: [{ ...comment('rom', 'Suggestion: use `satisfies` here.', AFTER, 'MEMBER', 'PRRC_1'), path: 'src/a.ts', line: 7, url: 'https://github.com/o/r/pull/3820#discussion_r1' }] },
+            },
+          ],
+        },
+      }),
+    ]),
+  )
+  assert.deepEqual(answersFor(threads, [card('r1', 3820)], 'this-box'), [
+    {
+      run: 'r1',
+      text: [
+        'On your pull request #3820 (https://github.com/o/r/pull/3820), since you ended:',
+        '- @rom reviewed (u-review):\nMostly good.',
+        '- @rom on src/a.ts line 7 (https://github.com/o/r/pull/3820#discussion_r1):\nSuggestion: use `satisfies` here.',
+        '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks, one more thing below.',
+      ].join('\n'),
+      seen: ['PRR_1', 'PRRC_1', 'IC_4'],
+    },
+  ])
+  assert.deepEqual(answersFor(threads, [card('r1', 3820)], 'this-box', SINCE).length, 1, 'with a time too, it continues the run, starts none')
+  assert.deepEqual(answersFor(threads, [], 'this-box', SINCE), [], 'no run made its branch: no call, no new run')
 })

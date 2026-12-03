@@ -56,6 +56,7 @@ vi.mock('./Composer.js', async () => {
 })
 
 const { AgentComposer } = await import('./AgentComposer.js')
+import type { GiveBack } from './AgentComposer.js'
 const { keepDraft, keptDraft } = await import('../lib/draft-handoff.js')
 const { ConfirmDialog } = await import('./ui/confirm-dialog.js')
 
@@ -399,16 +400,18 @@ describe('AgentComposer, another session picked', () => {
   })
 })
 
-describe('AgentComposer, given back what the run never read', () => {
-  test('says the words were not sent, until the next message goes', async () => {
-    const giveBack: { current: ((text: string) => void) | null } = { current: null }
+describe('AgentComposer, given back what the run never sent', () => {
+  test('says the words were not sent and why, until the next message goes', async () => {
+    const giveBack: { current: GiveBack | null } = { current: null }
     sendMessage.mockResolvedValue({ ok: true })
     renderComposer({ live: false, giveBack })
-    expect(screen.queryByText('Not sent: the session stopped first.')).toBeNull()
-    act(() => giveBack.current!('and add a test'))
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => giveBack.current!('and add a test', undefined, 'stopped'))
     expect(screen.getByRole('status').textContent).toBe('Not sent: the session stopped first.')
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(screen.queryByText('Not sent: the session stopped first.')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    act(() => giveBack.current!('and add a test', undefined, 'failed'))
+    expect(screen.getByRole('status').textContent).toBe('Not sent: the session could not go on with it. Send it again to try once more.')
   })
 })
 

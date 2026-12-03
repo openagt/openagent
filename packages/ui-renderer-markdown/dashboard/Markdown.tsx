@@ -1,6 +1,6 @@
 import { Children, cloneElement, Fragment, isValidElement, useContext, useRef, type ReactElement, type ReactNode } from 'react'
 import { ImageIcon } from 'lucide-react'
-import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, cn, languageOfFence, useHighlightedIn, wordShownAt, type UiMarkdownProps } from '@openagt/ui/module'
+import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, wordShownAt, type UiMarkdownProps } from '@openagt/ui/module'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -693,7 +693,7 @@ function link(href: string, label: string, key: number): ReactNode {
 
 function inline(text: string): ReactNode {
   const parts: ReactNode[] = []
-  const re = /(`[^`]+`|\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)|!\[[^\]]*\]\([^\s)]+\)|<img\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>|\[[^\]]+\]\((?:https?:\/\/)?[^\s):]+\)|\*\*(?!\s)[^*]+(?<!\s)\*\*|\*(?!\s)[^*]+(?<!\s)\*|https?:\/\/[^\s<>)\]]+|(?<![\w/&#])#\d+\b)/g
+  const re = /(`[^`]+`|\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)|!\[[^\]]*\]\([^\s)]+\)|<img\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>|\[[^\]]+\]\((?:https?:\/\/)?[^\s):]+\)|\*\*(?!\s)[^*]+(?<!\s)\*\*|\*(?!\s)[^*]+(?<!\s)\*|https?:\/\/[^\s<>\]]+|(?<![\w/&#])#\d+\b)/g
   let last = 0
   let m: RegExpExecArray | null
   let key = 0
@@ -721,7 +721,14 @@ function inline(text: string): ReactNode {
     } else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2))}</strong>)
     else if (token.startsWith('*')) parts.push(<em key={key++}>{inline(token.slice(1, -1))}</em>)
     else if (token.startsWith('#')) parts.push(<IssueRef key={key++} number={token.slice(1)} />)
-    else parts.push(link(token, token, key++))
+    else {
+      // A bare address, as GitHub links it: the punctuation that ends the sentence, and a `)` it did not open, are the words after it.
+      const address = addressIn(token)
+      parts.push(link(address, address, key++))
+      re.lastIndex = m.index + address.length
+      last = re.lastIndex
+      continue
+    }
     last = m.index + token.length
   }
   if (last < text.length) parts.push(<Fragment key={key++}>{text.slice(last)}</Fragment>)

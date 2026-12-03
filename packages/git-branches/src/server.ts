@@ -127,7 +127,9 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
 
 /**
  * Publish the run's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
- * what is committed), as an account of OpenAgent's. A branch only origin has is already there.
+ * what is committed), as an account of OpenAgent's. A branch only origin has is already there. The
+ * module answering for origin's git host pushes it where its account pushes (`account.access`'s
+ * `push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
 export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
@@ -136,6 +138,8 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(at.cwd, host.gitAccess)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+  const byHost = await host.accounts.push(at.cwd, at.branch)
+  if (byHost !== undefined) return byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` }
   const pushed = await pushBranchByName(at.cwd, at.branch, git)
   return pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` }
 })
