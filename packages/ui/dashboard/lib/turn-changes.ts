@@ -73,6 +73,29 @@ export function sumEdits(edits: readonly FileEdit[], workspace?: string | undefi
   return [...files.values()].map(file => (file.created ? { ...file, added: Math.max(0, file.added - file.removed), removed: 0 } : file))
 }
 
+/** The events that tell nothing of whether the agent is still at its turn: bookkeeping beside it. */
+const ASIDE = new Set(['tokens', 'thinking', 'rate-limit', 'model', 'account', 'session', 'notice'])
+
+/**
+ * Whether the log's last turn has ended, by the log itself: the last thing the agent did after its
+ * prompt is settling its turn (`result`), or the run's end. The card of a turn's files closes the
+ * turn, so it waits for this, whatever else says the agent stopped (a list of runs read late, a
+ * message on its way that the run already took): drawn before, it stood at the chat's end with the
+ * agent's new lines coming in above it (2026-12-03), while the Changes pane lists the files live.
+ */
+export function lastTurnEnded(events: readonly RunEvent[]): boolean {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind === 'end') return true
+    if (e.kind !== 'driver') continue
+    if (e.event.type === 'result') return true
+    if (ASIDE.has(e.event.type)) continue
+    // The prompt with nothing after it, a line, a call, a wait on work in the background: the turn goes on.
+    return false
+  }
+  return false
+}
+
 /**
  * The files each turn's edits changed (see {@link sumEdits}): `ended` under the prompt that ended
  * the turn, `last` for the turn no prompt has ended yet. A turn that changed no file has no entry.

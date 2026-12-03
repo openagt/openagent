@@ -230,7 +230,7 @@ describe('the chat of a long run', () => {
 
   test('lines cut out of a turn are that turn: nothing moves under a later prompt, and its files count the edits before the cut', () => {
     const edit = (id: string, path: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text: '', held: true, changed: [{ path: `/repo/${path}`, added: 1, removed: 0 }] } })
-    const events = [said('half way'), { kind: 'driver', event: { type: 'action', label: 'Edit', detail: '/repo/b.ts', id: 'e2' } } as RunEvent, edit('e2', 'b.ts'), said('all done')]
+    const events = [said('half way'), { kind: 'driver', event: { type: 'action', label: 'Edit', detail: '/repo/b.ts', id: 'e2' } } as RunEvent, edit('e2', 'b.ts'), said('all done'), { kind: 'driver', event: { type: 'result', text: 'all done' } } as RunEvent]
     render(<EventList events={events} before={window(40, 1, [], [prompt('the long one'), edit('e1', 'a.ts')])} setup={SETUP} stick={false} />)
     // In the order written: with no prompt among them, nothing is the "first turn" to gather under.
     expect(rowIds().slice(0, 1)).toEqual(['40'])

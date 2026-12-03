@@ -16,7 +16,7 @@ import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/u
 import { Markdown } from './Markdown.js'
 import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
-import { turnChanges, type ChangedFile } from '../lib/turn-changes.js'
+import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
 import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
@@ -1073,6 +1073,8 @@ export function EventList({
   const earlier = before?.earlier
   const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output')) : []), [cut, earlier])
   const changes = useMemo(() => turnChanges(cutTurn.length > 0 ? [...cutTurn, ...events] : events, workspace), [cutTurn, events, workspace])
+  // The last turn's files are its closing card: drawn once the log says that turn ended, never while it goes on.
+  const lastEnded = useMemo(() => lastTurnEnded(events), [events])
   // A prompt is known by its turn, so the message being sent is the row its own line becomes; any
   // other row by its line's place in the whole log, so it stays the same row when the lines before it are read.
   const turnsBefore = before?.turns ?? 0
@@ -1254,8 +1256,8 @@ export function EventList({
     } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
   }
   if (last && !working && sending === undefined) {
-    if (changes.last.length > 0) filesFooters.set(null, { text: last.text, at: last.row.at })
-    else footers.set(last.row, last.text)
+    if (changes.last.length === 0) footers.set(last.row, last.text)
+    else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
   // The open question the keys answer: the newest.
   const asking = [...shown].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
@@ -1327,7 +1329,7 @@ export function EventList({
                 )}
                 {/* A message just sent ends the last turn as its own prompt line will: the turn's
                     files stay above it, where they were, and do not go and come back. */}
-                {e === sent && changes.last.length > 0 && (
+                {e === sent && lastEnded && changes.last.length > 0 && (
                   <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                     <TurnFiles files={changes.last} onOpen={onOpenChange} />
                   </MessageScrollerItem>
@@ -1397,9 +1399,9 @@ export function EventList({
                 <Writing text={written} />
               </MessageScrollerItem>
             )}
-            {/* The last turn's files, once it has ended: while the agent works the list still grows.
-                With a message just sent they are above that message, in the rows. */}
-            {!working && sending === undefined && changes.last.length > 0 && (
+            {/* The last turn's files, once it has ended: while the agent works the list still grows,
+                and the Changes pane shows it. With a message just sent they are above that message, in the rows. */}
+            {!working && sending === undefined && lastEnded && changes.last.length > 0 && (
               <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                 <TurnFiles files={changes.last} onOpen={onOpenChange} footer={filesFooters.get(null)} />
               </MessageScrollerItem>
