@@ -216,7 +216,7 @@ export function AgentMenu({
 /** The menu's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
 function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
   const host = useModuleHost()
-  const { views, pick } = useAllAccounts(host, on)
+  const { views, pick } = useAllAccounts(host, on, true)
   return agents.map(agent => {
     const view = agent.list !== undefined ? views?.[agent.list] : undefined
     if (!view || view.accounts.length === 0 || agent.missing) return agent
@@ -373,7 +373,8 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const levels = modelEfforts(agent, on.model)
   const current = agents.find(one => one.value === agent?.id)
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
-  const said = agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
+  const ready = box !== 'launcher' || slice.driver !== undefined || picked !== undefined
+  const said = ready && agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.
   const menuAgent = withAccounts.find(one => one.value === agent?.id)
@@ -388,7 +389,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
     // The launcher's pick is also every next run's on this computer, as the menu always was.
     if (box === 'launcher') void pick(Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)))
   }
-  if (agents.length === 0) return null
+  if (!ready || agents.length === 0) return null
   if (box === 'launcher')
     return (
       <AgentRows

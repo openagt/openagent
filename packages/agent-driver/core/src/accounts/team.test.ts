@@ -95,6 +95,30 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     )
   }))
 
+test("teammates' preferred accounts survive fresh reads without reordering the shared list", () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    shareAccount('This computer', true, DANI, path)
+    shareAccount('Suleiman', true, SULEIMAN, path)
+    const logins = testLogins('claude')
+    const run = async (caller: TeamCaller, ...args: string[]) => {
+      const out: string[] = []
+      const asThem = { ...env, ...callerEnv(caller) }
+      const code = await runCli(args, { stdout: line => out.push(line), stderr: () => {}, env: asThem, wiring: { ...loginWiring(asThem), logins: async () => [logins] } })
+      return { code, out }
+    }
+    assert.equal((await run(SULEIMAN, 'use-first', 'claude', 'Suleiman')).code, 0)
+    assert.equal((await run(DANI, 'use-first', 'claude', 'Dani 2')).code, 0)
+    assert.equal((await run(SULEIMAN, 'use-first', 'claude', 'Dani 2')).code, 1, 'a private account is unavailable')
+    for (const [caller, first] of [[DANI, 'Dani 2'], [SULEIMAN, 'Suleiman']] as const) {
+      const { out } = await run(caller, 'list')
+      assert.equal(JSON.parse(out[0]!).claude[0].name, first)
+      assert.equal(accountRotation(logins, { path, caller }).first(env)?.name, first)
+    }
+    assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
+  }))
+
 test('a run keeps whom it was started for on its record, and hands it to every step', () => {
   const mark = lasting({ startedFor: SULEIMAN, profile: 'default' })
   assert.deepEqual(mark.startedFor, SULEIMAN)

@@ -1,8 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import filesystem from '@openagt/store-filesystem/module'
 import { rpcKind } from '@openagt/hooks/rpc'
 import { computerRpcHost } from '@openagt/hooks/testing'
-import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
+import { callerFromEnv, chainStore, PICKED_PROFILE, PROFILES, readCallersWith, settingsIn, type TeamCaller } from '@openagt/hooks'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts; the accounts change through the command', () => {
@@ -41,4 +46,36 @@ test('the pick for every next run is saved as the setting reads it, a part that 
   assert.equal(await server.naming(host, {}), true)
   await server.setNaming(host, { on: false })
   assert.equal(await server.naming(host, {}), false)
+})
+
+test("each teammate's launcher keeps their model and effort across a restart, including an override of the active profile", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'openagent-agent-picks-'))
+  const callers = new AsyncLocalStorage<TeamCaller>()
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = root
+  readCallersWith(() => callers.getStore())
+  try {
+    const host = () => computerRpcHost({ settings: settingsIn(chainStore([filesystem.hooks['store.backend']!])) })
+    const before = host()
+    const rom = { login: 'rom', owner: true, teamOwner: 'rom' }
+    const suleiman = { login: 'suleimansh', owner: false, teamOwner: 'rom' }
+    const fable = { driver: 'claude-code', model: 'fable', effort: 'medium' }
+    const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
+    await before.settings.set(PROFILES, [{ id: 'review', name: 'Review', options: { 'agent-driver': fable } }])
+    await callers.run(suleiman, () => before.settings.set(PICKED_PROFILE, 'review'))
+    await Promise.all([
+      callers.run(suleiman, () => server.pick(before, opus)),
+      callers.run(rom, () => server.pick(before, fable)),
+    ])
+
+    const after = host()
+    assert.deepEqual(await callers.run(rom, () => server.picked(after, {})), fable)
+    assert.deepEqual(await callers.run(suleiman, () => server.picked(after, {})), opus)
+    assert.deepEqual(await callers.run(rom, () => server.picked(after, { profile: 'review' })), fable)
+  } finally {
+    readCallersWith(callerFromEnv)
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+    await rm(root, { recursive: true, force: true })
+  }
 })

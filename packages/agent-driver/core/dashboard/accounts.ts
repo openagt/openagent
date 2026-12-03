@@ -94,7 +94,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
  * Every list's accounts (`claude`, `codex`), none asked while `on` is off, and how one is made the
  * first its list's runs take, as the accounts card does: the next run goes with it.
  */
-export function useAllAccounts(host: ModuleHost, on = true): { views: Record<string, AccountsView> | undefined; pick: (list: string, account: string) => Promise<void> } {
+export function useAllAccounts(host: ModuleHost, on = true, launcher = false): { views: Record<string, AccountsView> | undefined; pick: (list: string, account: string) => Promise<void> } {
   const { value, reload } = usePolled<Record<string, AccountsView> | undefined>(
     on
       ? async () => {
@@ -108,7 +108,7 @@ export function useAllAccounts(host: ModuleHost, on = true): { views: Record<str
     SELDOM_MS,
     [on],
     // Kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
-    { remember: 'agent-driver:accounts', stored: true },
+    launcher ? { remember: 'agent-driver:launcher-accounts' } : { remember: 'agent-driver:accounts', stored: true },
   )
   return {
     views: value,
