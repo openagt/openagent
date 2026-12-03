@@ -13,6 +13,7 @@ import { crawlRepoFiles } from '../project.js'
 import { contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
 import type { RunEvent, ProjectRef, RunRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
+import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
 
 // The read model behind the dashboard (#405): the agent history, an agent's replay, and the
 // surfaced PLAN/TODO docs — each keyed by project id and backed by
@@ -80,8 +81,32 @@ export async function onRunCheckout(projectId: string, agentId: string): Promise
   return checkout !== undefined && (await stat(checkout).then(() => true, () => false)) ? checkout : null
 }
 
-/** One run's events for replay, as its host says them (or `[]` when the run or project is gone). */
-export async function onAgent(projectId: string, agentId: string): Promise<RunEvent[]> {
+/**
+ * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so, as its
+ * host says them, each call without what it was given whole and what it printed. An empty window
+ * when the run or project is gone.
+ */
+export async function onAgent(projectId: string, agentId: string): Promise<LogWindow> {
+  return windowOf(await runEventsOf(projectId, agentId))
+}
+
+/**
+ * The batch of a run's events before the place `before` in its log, for a page whose reader
+ * scrolled up to the first line it holds: whole turns, up to `upTo` when the lines the page's
+ * stream holds start later than `before`.
+ */
+export async function onAgentBefore(projectId: string, agentId: string, before: number, upTo?: number): Promise<LogWindow> {
+  if (!Number.isInteger(before) || before < 0 || (upTo !== undefined && !Number.isInteger(upTo))) return NO_WINDOW
+  return windowBefore(await runEventsOf(projectId, agentId), before, upTo)
+}
+
+/** What one call of a run was given, whole, and what it printed: a page is sent neither until the call's row is opened. */
+export async function onCallDetail(projectId: string, agentId: string, callId: string): Promise<CallDetail> {
+  return callDetail(await runEventsOf(projectId, agentId), String(callId))
+}
+
+/** Every event of a run, as its host has them now; none for a run that is not there. */
+async function runEventsOf(projectId: string, agentId: string): Promise<RunEvent[]> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return []
   return (await readRunEvents(await runHostOf(run), run).catch(() => undefined)) ?? []

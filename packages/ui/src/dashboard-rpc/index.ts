@@ -15,7 +15,7 @@ import * as people from './people.js'
 
 import * as plugins from './plugins.js'
 import * as attention from './attention.js'
-import { streamAgentEvents } from './events.js'
+import { streamAgentWindow } from './events.js'
 
 /** One RPC: called with whatever the browser sent, answering with whatever JSON.stringify keeps. */
 export type RpcHandler = (...args: never[]) => unknown
@@ -42,4 +42,4 @@ export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
 )
 
 /** The live event stream, which is a subscription rather than a call — see `rpc-serve.ts`. */
-export const RPC_EVENT_STREAM = streamAgentEvents
+export const RPC_EVENT_STREAM = streamAgentWindow

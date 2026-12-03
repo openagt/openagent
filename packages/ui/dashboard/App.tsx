@@ -33,6 +33,7 @@ import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { startPicks } from './lib/use-start-agent.js'
 import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
+import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
@@ -456,7 +457,7 @@ export function App() {
   // shared event stream.
   // The agent whose feed and controls are in play is simply the one in the URL; with none there is
   // no feed.
-  const { events, lost, writing, replayed } = useLiveEvents(projectId, agentId)
+  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, replayed } = useLiveEvents(projectId, agentId)
   // The run's feed says it ended before the runs poll does: read the runs now, so its page stops
   // reading as running (and its handoff is read) without waiting up to a poll for it.
   const ends = events.filter(e => e.kind === 'end').length
@@ -609,6 +610,9 @@ export function App() {
       projectId,
       agentId,
       events,
+      before: eventsWindow,
+      onOlder: loadOlder,
+      loadingOlder,
       projectName,
       files,
       lost: lost && healthy,
@@ -814,7 +818,9 @@ export function App() {
                 subagents={
                   hasSubagents ? (
                     <RunCalls.Provider value={runCalls}>
-                      <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={selectedAgent?.status === 'running'} />
+                      <CallDetailsOf projectId={projectId} agentId={agentId}>
+                        <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={selectedAgent?.status === 'running'} />
+                      </CallDetailsOf>
                     </RunCalls.Provider>
                   ) : undefined
                 }

@@ -15,6 +15,10 @@ itself:
 - **Live event stream** — Server-Sent Events at `GET /_rpc/events` (`rpc/events.ts`) relaying
   the selected run's events as its host streams them (`RunHost.events`); each event becomes one SSE
   frame.
+- **A run's page holds the end of its log**, not the whole of it (`../src/log-window.ts`): the read
+  and the stream both answer the last turn or so, the turns before are read a batch at a time as the
+  reader scrolls up to them (`onAgentBefore`), and what a call was given and printed is read when
+  its row is opened (`onCallDetail`).
 
 The `rpc/` modules are typed stubs: each is declared against the implementation's own signature in
 `../src/dashboard-rpc/`, so a renamed or re-shaped RPC is a type error here rather than a 404 in

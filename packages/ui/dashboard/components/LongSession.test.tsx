@@ -1,0 +1,254 @@
+import type { RunEvent } from '@openagt/hooks'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render as rendered, renderHook, screen, waitFor } from '@testing-library/react'
+import type { LogWindow } from '../../src/client.js'
+import { ModulesContext, mountedOf } from '../lib/use-modules.js'
+import { SAMPLE_CALLS } from '../test-utils.js'
+
+// A long session's page (`src/log-window.ts`): it holds the end of the run's log, reads the lines
+// before as the reader scrolls up to them, keeps each row the same row as they land, and reads what
+// a command printed when its row is opened.
+
+const onEvents = vi.hoisted(() => vi.fn())
+const onAgent = vi.hoisted(() => vi.fn())
+const onAgentBefore = vi.hoisted(() => vi.fn())
+const onCallDetail = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/events.js', () => ({ onEvents }))
+vi.mock('../rpc/reads.js', () => ({ onAgent, onAgentBefore, onCallDetail }))
+vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], onNamesRuns: async () => true }))
+
+const { useLiveEvents } = await import('../lib/use-live-events.js')
+const { useAgentFeed } = await import('../lib/use-agent-feed.js')
+const { EventList } = await import('./EventList.js')
+const { RunCalls, ToolCalls } = await import('./ToolCalls.js')
+const { CallDetails } = await import('../lib/call-details.js')
+
+afterEach(() => {
+  cleanup()
+  for (const mock of [onEvents, onAgent, onAgentBefore, onCallDetail]) mock.mockReset()
+})
+
+const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+const said = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
+const window = (from: number, turns: number, events: RunEvent[], earlier: RunEvent[] = []): LogWindow => ({ from, turns, earlier, events })
+
+/** A stream stub: what the page listens with, to push frames at. */
+function fakeChannel() {
+  const listeners: Array<(event: unknown) => void> = []
+  return {
+    channel: { listen: (cb: (event: unknown) => void) => listeners.push(cb), close: () => {}, onClose: () => {} },
+    push: (...events: unknown[]) => act(() => events.forEach(event => listeners.forEach(cb => cb(event)))),
+  }
+}
+
+/** The tab goes out of sight, or comes back. */
+function sight(state: 'hidden' | 'visible') {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+}
+
+describe('the feed of a long run', () => {
+  test('holds the end of the log, by its place in it, and follows from there', async () => {
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalledWith('p1', 'run-a'))
+    ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [{ kind: 'usage', costUsd: 2 }] }, prompt('nine'), said('answer nine'), { kind: 'stream-sync' })
+    expect(result.current.window).toMatchObject({ from: 800, turns: 8, earlier: [{ kind: 'usage', costUsd: 2 }] })
+    expect(result.current.events).toEqual([prompt('nine'), said('answer nine')])
+    ch.push(said('and more'))
+    expect(result.current.window.from).toBe(800)
+    expect(result.current.events).toHaveLength(3)
+  })
+
+  test('lines that do not meet the ones held are not put before them: a hole in the log is never shown as none', async () => {
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    onAgentBefore.mockResolvedValue(window(600, 6, [prompt('seven')]))
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
+    await act(async () => result.current.loadOlder(800))
+    expect(result.current.window.from).toBe(800)
+    expect(result.current.events).toEqual([prompt('nine')])
+  })
+
+  test('reads the batch before the first line shown, and puts it before the lines held', async () => {
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    let land!: (batch: LogWindow) => void
+    onAgentBefore.mockReturnValue(new Promise<LogWindow>(resolve => (land = resolve)))
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
+    const held = result.current.events[0]
+
+    act(() => result.current.loadOlder(800))
+    expect(onAgentBefore).toHaveBeenCalledWith('p1', 'run-a', 800, undefined)
+    expect(result.current.loadingOlder).toBe(true)
+    // Asked once: the reader is still at the top while it is on its way.
+    act(() => result.current.loadOlder(800))
+    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+
+    await act(async () => land(window(797, 6, [prompt('seven'), said('answer seven'), prompt('eight')])))
+    expect(result.current.loadingOlder).toBe(false)
+    expect(result.current.window).toMatchObject({ from: 797, turns: 6 })
+    expect(result.current.events).toEqual([prompt('seven'), said('answer seven'), prompt('eight'), prompt('nine')])
+    expect(result.current.events[3]).toBe(held)
+    // What the run writes next still lands at the end.
+    ch.push(said('answer nine'))
+    expect(result.current.events.at(-1)).toEqual(said('answer nine'))
+    expect(result.current.window.from).toBe(797)
+  })
+
+  test('a stream opened again replays from the first line held, so the lines read on a scroll up stay', async () => {
+    const first = fakeChannel()
+    const second = fakeChannel()
+    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
+    onAgentBefore.mockResolvedValue(window(798, 6, [prompt('seven'), prompt('eight')]))
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    first.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
+    await act(async () => result.current.loadOlder(800))
+    expect(result.current.window.from).toBe(798)
+
+    try {
+      sight('hidden')
+      sight('visible')
+      await waitFor(() => expect(onEvents).toHaveBeenLastCalledWith('p1', 'run-a', 798))
+      second.push({ kind: 'stream-window', from: 798, turns: 6, earlier: [] }, prompt('seven'), prompt('eight'), prompt('nine'), said('answer nine'), { kind: 'stream-sync' })
+      expect(result.current.window.from).toBe(798)
+      expect(result.current.events).toEqual([prompt('seven'), prompt('eight'), prompt('nine'), said('answer nine')])
+    } finally {
+      sight('visible')
+    }
+  })
+
+  test("an ended run's record and its stream are compared by where they end, and the one shown reaches as far back as either", async () => {
+    // The record: the last turn. The stream: the same turn, and the turn before it, read on a scroll up.
+    const last = [prompt('nine'), said('answer nine'), { kind: 'end', ok: true } as RunEvent]
+    onAgent.mockResolvedValue(window(800, 8, last))
+    const channel = window(798, 6, [prompt('seven'), prompt('eight'), ...last])
+    const { result, rerender } = renderHook(({ feed }: { feed: LogWindow }) => useAgentFeed('p1', 'run-a', false, feed, true), { initialProps: { feed: channel } })
+    await waitFor(() => expect(result.current.archived).not.toBeNull())
+    // The stream holds more lines and ends at the same one: it is not ahead of the record.
+    expect(result.current.feedLive).toBe(false)
+    expect(result.current.window).toMatchObject({ from: 798, turns: 6 })
+    expect(result.current.shown).toHaveLength(5)
+    // A line past the record's end is.
+    rerender({ feed: { ...channel, events: [...channel.events, prompt('ten')] } })
+    expect(result.current.shown.at(-1)).toEqual(prompt('ten'))
+    expect(result.current.feedLive).toBe(true)
+  })
+})
+
+const render = (ui: ReactElement, read?: (id: string, answered: boolean) => Promise<{ whole?: string; output?: string }>) =>
+  rendered(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ModulesContext.Provider value={mountedOf({})}>
+        <RunCalls.Provider value={SAMPLE_CALLS}>
+          <CallDetails.Provider value={read}>{children}</CallDetails.Provider>
+        </RunCalls.Provider>
+      </ModulesContext.Provider>
+    ),
+  })
+
+const rowIds = () => [...screen.getByLabelText('Agent output').querySelectorAll('[data-message-id]')].map(row => row.getAttribute('data-message-id'))
+/** Two animation frames, after which the chat asks for the lines before it when the reader is at its top. */
+const twoFrames = () => act(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+
+describe('the chat of a long run', () => {
+  const SETUP = { workspace: '/repo', branch: 'agent-x', base: 'main', driver: 'claude-code', model: 'opus', elsewhere: false }
+  const tail = [prompt('nine'), said('answer nine')]
+
+  test('asks for the lines before its first row as the reader nears it, with a mark that moves while they are read', async () => {
+    const onOlder = vi.fn()
+    const { rerender } = render(<EventList events={tail} before={window(800, 8, [])} onOlder={onOlder} stick={false} />)
+    expect(screen.getByTestId('older-lines')).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Loading earlier messages' })).toBeNull()
+    // jsdom's chat is at its top: there is nothing above to scroll to, so it is asked for at once.
+    await twoFrames()
+    expect(onOlder).toHaveBeenCalledTimes(1)
+
+    rerender(<EventList events={tail} before={window(800, 8, [])} onOlder={onOlder} loadingOlder stick={false} />)
+    expect(screen.getByRole('status', { name: 'Loading earlier messages' })).toBeTruthy()
+    // Not asked again while the batch is on its way, whatever the reader scrolls.
+    fireEvent.scroll(screen.getByLabelText('Agent output'))
+    await twoFrames()
+    expect(onOlder).toHaveBeenCalledTimes(1)
+
+    // The batch landed and the reader is still near the top: the one before it is asked for.
+    rerender(<EventList events={[prompt('eight'), said('answer eight'), ...tail]} before={window(600, 7, [])} onOlder={onOlder} stick={false} />)
+    await twoFrames()
+    expect(onOlder).toHaveBeenCalledTimes(2)
+  })
+
+  test('a log shown from its first line has no such mark and asks for nothing', async () => {
+    const onOlder = vi.fn()
+    render(<EventList events={tail} before={window(0, 0, [])} onOlder={onOlder} stick={false} />)
+    await twoFrames()
+    expect(screen.queryByTestId('older-lines')).toBeNull()
+    expect(onOlder).not.toHaveBeenCalled()
+  })
+
+  test('a row is the same row once the lines before it are read: known by its place in the whole log', () => {
+    const { rerender } = render(<EventList events={tail} before={window(800, 8, [])} stick={false} />)
+    expect(rowIds()).toEqual(['turn:9', '801'])
+    const reply = screen.getByText('answer nine')
+    rerender(<EventList events={[prompt('eight'), said('answer eight'), ...tail]} before={window(798, 7, [])} stick={false} />)
+    expect(rowIds()).toEqual(['turn:8', '799', 'turn:9', '801'])
+    expect(screen.getByText('answer nine')).toBe(reply)
+  })
+
+  test('lines that start after the first open no session: no "Initialized session" line under their first prompt', () => {
+    const { rerender } = render(<EventList events={tail} before={window(0, 0, [])} setup={SETUP} stick={false} />)
+    expect(screen.getByText(/Initialized session/)).toBeTruthy()
+    rerender(<EventList events={tail} before={window(800, 8, [])} setup={SETUP} stick={false} />)
+    expect(screen.queryByText(/Initialized session/)).toBeNull()
+  })
+
+  test('lines cut out of a turn are that turn: nothing moves under a later prompt, and its files count the edits before the cut', () => {
+    const edit = (id: string, path: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text: '', held: true, changed: [{ path: `/repo/${path}`, added: 1, removed: 0 }] } })
+    const events = [said('half way'), { kind: 'driver', event: { type: 'action', label: 'Edit', detail: '/repo/b.ts', id: 'e2' } } as RunEvent, edit('e2', 'b.ts'), said('all done')]
+    render(<EventList events={events} before={window(40, 1, [], [prompt('the long one'), edit('e1', 'a.ts')])} setup={SETUP} stick={false} />)
+    // In the order written: with no prompt among them, nothing is the "first turn" to gather under.
+    expect(rowIds().slice(0, 1)).toEqual(['40'])
+    // Both files of the turn, the one edited before the cut too.
+    expect(screen.getByText('a.ts')).toBeTruthy()
+    expect(screen.getAllByText('b.ts').length).toBeGreaterThan(0)
+  })
+})
+
+describe('a command of a long run', () => {
+  const held = { type: 'action' as const, label: 'Bash', detail: 'pnpm test', id: 't1', held: true as const, output: { text: '', held: true as const } }
+
+  test('what it printed is read when its row is opened, not before', async () => {
+    const read = vi.fn(async () => ({ whole: 'pnpm test\n  --run', output: '12 passed' }))
+    render(<ToolCalls steps={[held]} />, read)
+    expect(read).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
+    // Its one line shows at once, and a mark while the rest is read.
+    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+    expect(screen.getByRole('status', { name: 'Loading the output' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByLabelText('Output').textContent).toBe('12 passed'))
+    expect(read).toHaveBeenCalledWith('t1', true)
+    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test\n  --run')
+    expect(screen.queryByRole('status', { name: 'Loading the output' })).toBeNull()
+  })
+
+  test('a read that failed says so, and the row keeps its one line', async () => {
+    render(<ToolCalls steps={[held]} />, async () => Promise.reject(new Error('gone')))
+    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
+    await waitFor(() => expect(screen.getByText('Could not load what it printed.')).toBeTruthy())
+    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+  })
+
+  test('a call sent whole is shown as it is, and nothing is read', () => {
+    const read = vi.fn(async () => ({}))
+    render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'ls', id: 't2', output: { text: 'a.ts' } }]} />, read)
+    fireEvent.click(screen.getByRole('button', { name: 'Ran ls' }))
+    expect(screen.getByLabelText('Output').textContent).toBe('a.ts')
+    expect(read).not.toHaveBeenCalled()
+  })
+})

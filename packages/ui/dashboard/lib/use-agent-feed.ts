@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
+import { reachingBack, type LogWindow } from '../../src/client.js'
 import { onAgent } from '../rpc/reads.js'
 import { agentLogKey } from './agent-log.js'
 import { agentOutcome, isAgentActive } from './live-state.js'
@@ -8,9 +9,14 @@ import { useLoaded } from './use-async.js'
 // The log an agent's page shows (#1026), whether the agent is running or finished: while it is live
 // the log arrives over the channel, and once it ends the archived copy is read and swapped in
 // behind the events already on screen.
+//
+// Both are the end of the run's log, not the whole of it (`src/log-window.ts`), each by its place
+// in the log: they are compared by where they end, and the one shown reaches as far back as
+// either does, so the lines read on a scroll up (they are put before the channel's) stay shown
+// whichever of the two the page shows.
 
 /**
- * The log to show for one agent, given its live channel's `events`, whether the channel's replay of
+ * The log to show for one agent, given its live channel's lines (`channel`), whether the channel's replay of
  * the lines already written is in (`replayed`), and whether it is still running (`live`; `null`
  * while the list of agents has not been read).
  */
@@ -18,13 +24,15 @@ export function useAgentFeed(
   projectId: string,
   agentId: string,
   live: boolean | null,
-  events: RunEvent[],
+  channel: LogWindow,
   replayed: boolean,
 ): {
   /** The archived log, once read: `null` while the agent works, and until the read has answered. */
   archived: RunEvent[] | null
   /** The events the page shows. */
   shown: RunEvent[]
+  /** Those events by their place in the run's log, with what the page reads of the ones before them. */
+  window: LogWindow
   /** The shown log's current leg has not ended. */
   active: boolean
   /** Live as the feed knows it, which can be before the list of agents does. */
@@ -37,13 +45,18 @@ export function useAgentFeed(
   // line written as a clean run is recorded only ever lands in the archive — its worktree journal is
   // torn down with the worktree — so without this the PR line waited for a manual refresh.
   const [archiveBehind, setArchiveBehind] = useState(0)
-  const archived = useLoaded<RunEvent[] | null>(
+  const events = channel.events
+  const record = useLoaded<LogWindow | null>(
     live === false ? () => onAgent(projectId, agentId) : null,
     null,
     [projectId, agentId, live, archiveBehind],
     // Going back to an ended run shows its log at once, as last read, while it is read again.
     { remember: agentLogKey(projectId, agentId) },
   )
+  const archived = record?.events ?? null
+  // Where each ends in the run's log: the two start where they were cut, not at the same line.
+  const channelEnd = channel.from + events.length
+  const recordEnd = record ? record.from + record.events.length : 0
   // The page is mounted un-keyed, so switching agents only swaps props: a stale `archiveBehind`
   // can swallow the catch-up re-read on an equal-length collision.
   useEffect(() => setArchiveBehind(0), [agentId])
@@ -66,14 +79,19 @@ export function useAgentFeed(
   // reset for it, its events are the agent before's — a longer foreign feed must never beat the
   // agent's archive. The archive is the agent's own record, so its opening event is the
   // fingerprint the channel has to match; an unloaded or empty archive can't be checked and keeps
-  // the pre-existing show-the-feed fallback.
+  // the pre-existing show-the-feed fallback. The two are cut where the log's last turns were when
+  // each was read: only two that start at the same line can be checked by it.
   const sameJournal =
-    !archived?.length || events.length === 0 || JSON.stringify(events[0]) === JSON.stringify(archived[0])
-  const feedAhead = sameJournal && events.length > (archived?.length ?? 0)
-  const shown = working ? events : archived?.length && !feedAhead ? archived : events
+    !record?.events.length || events.length === 0 || record.from !== channel.from || JSON.stringify(events[0]) === JSON.stringify(record.events[0])
+  const feedAhead = sameJournal && events.length > 0 && channelEnd > recordEnd
+  const fromRecord = !working && record !== null && record.events.length > 0 && !feedAhead
+  // The one shown reaches back as far as the other does: the lines read on a scroll up are the
+  // channel's, and an ended run's record is cut at its last turn.
+  const window = useMemo(() => (fromRecord ? reachingBack(record, sameJournal ? channel : null) : working ? channel : reachingBack(channel, sameJournal ? record : null)), [fromRecord, working, record, channel, sameJournal])
+  const shown = window.events
   useEffect(() => {
-    if (live === false && archived !== null && feedAhead) setArchiveBehind(events.length)
-  }, [live, archived, feedAhead, events.length])
+    if (live === false && archived !== null && feedAhead) setArchiveBehind(channelEnd)
+  }, [live, archived, feedAhead, channelEnd])
 
   // Live as the FEED knows it (#1460): the agents poll takes up to 2s to notice a resumed session,
   // but its events are already streaming. The feed's own verdict drives the scroll contract and
@@ -93,8 +111,8 @@ export function useAgentFeed(
   // clock, and this browser's may be another device's.
   const [workingFrom, setWorkingFrom] = useState<{ agentId: string; lines: number } | null>(null)
   if (!working && workingFrom !== null) setWorkingFrom(null)
-  else if (working && replayed && workingFrom?.agentId !== agentId) setWorkingFrom({ agentId, lines: shown.length })
-  const endedSince = workingFrom?.agentId === agentId && shown.slice(workingFrom.lines).some(event => event.kind === 'end')
+  else if (working && replayed && workingFrom?.agentId !== agentId) setWorkingFrom({ agentId, lines: window.from + shown.length })
+  const endedSince = workingFrom?.agentId === agentId && shown.slice(Math.max(0, workingFrom.lines - window.from)).some(event => event.kind === 'end')
   // The feed's own end line ends it at once, with the "Stopped" it draws: the list of runs says so up to a poll later.
   const feedLive = (working && (agentOutcome(shown) === undefined || !endedSince)) || (active && (feedAhead || resumedFor === agentId))
   useEffect(() => {
@@ -102,5 +120,5 @@ export function useAgentFeed(
     else if (!active) setResumedFor(null)
   }, [active, feedAhead, archived, agentId])
 
-  return { archived, shown, active, feedLive }
+  return { archived, shown, window, active, feedLive }
 }

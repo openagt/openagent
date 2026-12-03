@@ -63,7 +63,7 @@ test("start a run on this computer's host, watch it live, and read the recorded 
 
     // The recorded run replays the story the live tail told, and the cross-project surfaces list it.
     const replay = await waitFor(async () => {
-      const events = await rpc(onAgent)(project.id, agentId)
+      const { events } = await rpc(onAgent)(project.id, agentId)
       return events.some(e => e.kind === 'end') ? events : undefined
     }, 'the recorded replay to carry the whole diary')
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text'))

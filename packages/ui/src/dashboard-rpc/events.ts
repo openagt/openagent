@@ -1,4 +1,5 @@
-import type { RunFeedEvent, RunRef } from '@openagt/hooks'
+import type { RunEvent, RunFeedEvent, RunRef } from '@openagt/hooks'
+import { windowOf, withoutLongTexts, type LogWindowStart } from '../log-window.js'
 import { contextProject, runHostOf } from './context.js'
 
 // The live event stream behind the dashboard (#405): the selected run's events, as its host
@@ -25,4 +26,30 @@ export async function streamAgentEvents(projectId: string, agentId: string | und
     for await (const event of events) send(event)
   })().catch(() => {})
   return () => stop.abort()
+}
+
+/** What the page's stream of a run carries: where the window it replays starts, then what the host's stream does. */
+export type PageFeedEvent = RunFeedEvent | LogWindowStart
+
+/**
+ * Follow one run's events as its page does (`log-window.ts`): of the lines the run already has,
+ * the last turn or so, or the ones from `from` on for a page that holds lines from there; then
+ * every line after, as it is written. First comes where that window starts, before its lines; the
+ * end-of-replay marker follows them. Every call comes without what it was given whole and what it
+ * printed, which the page asks for when its row is opened (`onCallDetail`).
+ */
+export async function streamAgentWindow(projectId: string, agentId: string | undefined, send: (value: PageFeedEvent) => void, from?: number): Promise<(() => void) | undefined> {
+  // The lines the run already has, until the host says they are all in.
+  let replay: RunEvent[] | undefined = []
+  return streamAgentEvents(projectId, agentId, event => {
+    if (event.kind === 'partial') return send(event)
+    if (event.kind !== 'stream-sync') return replay ? void replay.push(event) : send(withoutLongTexts(event))
+    if (replay) {
+      const { events, ...start } = windowOf(replay, from)
+      replay = undefined
+      send({ kind: 'stream-window', ...start })
+      for (const each of events) send(each)
+    }
+    send(event)
+  })
 }

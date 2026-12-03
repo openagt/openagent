@@ -152,9 +152,16 @@ async function serveEventStream(req: IncomingMessage, res: ServerResponse, url: 
   }
   req.on('close', finish)
   req.on('error', finish)
-  stop = await RPC_EVENT_STREAM(projectId, agentId, value => {
-    res.write(`data: ${JSON.stringify(value)}\n\n`)
-  })
+  // A page that holds lines of the run says from where: it is sent the ones from there on.
+  const from = Number(url.searchParams.get('from') ?? Number.NaN)
+  stop = await RPC_EVENT_STREAM(
+    projectId,
+    agentId,
+    value => {
+      res.write(`data: ${JSON.stringify(value)}\n\n`)
+    },
+    Number.isInteger(from) && from >= 0 ? from : undefined,
+  )
   if (!stop) {
     // Nothing to stream (unknown project): end cleanly, which the client reads as "done", not
     // "lost" — the same distinction the Channel's clean-vs-errored close carried.

@@ -1,4 +1,5 @@
 import type { RunFeedEvent } from '@openagt/hooks'
+import type { LogWindowStart } from '../../src/client.js'
 import { signedOutByServer } from './team.js'
 
 // The dashboard's whole transport (F3): `POST /_rpc/<name>` for calls, `GET /_rpc/events` for the
@@ -72,6 +73,9 @@ export function rpc<F extends (...args: never[]) => unknown>(
   return call as (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>
 }
 
+/** What the feed carries: where the window of the run's log it replays starts (`log-window.ts`), then the run's events. */
+export type PageFeedEvent = RunFeedEvent | LogWindowStart
+
 /**
  * A live feed of one agent's events.
  *
@@ -81,7 +85,7 @@ export function rpc<F extends (...args: never[]) => unknown>(
  * reason the feed can say "the daemon is not answering" instead of looking like a quiet agent.
  */
 export interface EventChannel {
-  listen(onEvent: (event: RunFeedEvent) => void): void
+  listen(onEvent: (event: PageFeedEvent) => void): void
   onClose(onClosed: (err?: Error) => void): void
   close(): void
 }
@@ -93,17 +97,20 @@ export interface EventChannel {
  * Read with `fetch` rather than `EventSource` because `EventSource` reconnects on its own
  * schedule, which would fight the caller's backoff and erase the clean-vs-dropped distinction —
  * it reports every end as an error and retries even the ones that meant "done".
+ *
+ * `from`: the place in the run's log of the first line the page holds; the feed replays the lines
+ * from there on. Without it, the log's end: its last turn or so.
  */
-export async function openEvents(projectId: string, agentId?: string): Promise<EventChannel> {
-  const params = new URLSearchParams({ projectId, ...(agentId ? { agentId } : {}) })
+export async function openEvents(projectId: string, agentId?: string, from?: number): Promise<EventChannel> {
+  const params = new URLSearchParams({ projectId, ...(agentId ? { agentId } : {}), ...(from !== undefined ? { from: String(from) } : {}) })
   const controller = new AbortController()
   const res = await fetch(`${RPC_PREFIX}/events?${params.toString()}`, { signal: controller.signal })
   if (!res.ok || !res.body) throw new Error(`could not subscribe to events (${res.status})`)
 
-  let onEvent: ((event: RunFeedEvent) => void) | undefined
+  let onEvent: ((event: PageFeedEvent) => void) | undefined
   // What comes before anyone listens: the stream is read from the moment it opens, and a server
   // that has the run's first lines already sends them at once. Dropped, the prompt went missing.
-  const held: RunFeedEvent[] = []
+  const held: PageFeedEvent[] = []
   let onClosed: ((err?: Error) => void) | undefined
   let closed = false
   const finish = (err?: Error): void => {
@@ -133,7 +140,7 @@ export async function openEvents(projectId: string, agentId?: string): Promise<E
             .join('')
           if (!data) continue
           try {
-            const event = JSON.parse(data) as RunFeedEvent
+            const event = JSON.parse(data) as PageFeedEvent
             if (onEvent) onEvent(event)
             else held.push(event)
           } catch {

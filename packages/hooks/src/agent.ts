@@ -593,17 +593,18 @@ export type DriverEvent =
    * is not all of it (a command of several lines, or a long one); it is cut too, to the size limit
    * of an output. `id` is the call's own id in its CLI, the one its `output` event names.
    * `summary` is the coding agent's own few words for what the call does ("List project files"),
-   * when it gave some beside the detail.
+   * when it gave some beside the detail. `held` is no driver's to set: a reader that hands the
+   * event on without its `whole` (a page that asks for it when the call is opened) says so with it.
    */
-  | { type: 'action'; label: string; detail?: string; whole?: string; summary?: string; id?: string; subagent?: string }
+  | { type: 'action'; label: string; detail?: string; whole?: string; summary?: string; id?: string; subagent?: string; held?: true }
   /**
    * What a tool call gave back once it was over: `id` is its `action`'s, `text` is what it printed,
    * cut to a size limit (`cutOutput`). `failed` says the call failed; `exitCode` is the command's
    * exit code, for a CLI that reports one. `changed` is the files the call changed, as its CLI
    * reports them: an edit, a write, a patch. A call that gave nothing back and changed no file has
-   * no `output`.
+   * no `output`. `held`, as on its `action`: the event was handed on without its `text`.
    */
-  | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string }
+  | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string; held?: true }
   /**
    * A **subagent the wrapped CLI started inside its own session**: a second agent in the same
    * process, on the same checkout, which the parent handed a task of its own. Nothing to do with

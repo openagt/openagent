@@ -1,4 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask } from '@openagt/hooks'
 import { callsSummary, doingOf, doneOf, summaryWords, toolCall, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
@@ -27,6 +28,8 @@ export const RunCalls = createContext<AgentCalls | undefined>(undefined)
 /** What a tool call gave back: what it printed, cut by the driver, whether it failed, and the files it changed. */
 export interface CallOutput {
   text: string
+  /** The page was sent the output without what it printed: the opened row reads it (`call-details.ts`). */
+  held?: true
   failed?: true
   exitCode?: number
   changed?: readonly FileEdit[]
@@ -43,6 +46,8 @@ export interface Call {
   summary?: string
   id?: string
   output?: CallOutput
+  /** The page was sent the call without `whole`: the opened row reads it. */
+  held?: true
 }
 
 /** One step of the coding agent between two messages: a tool call, or what it thought. */
@@ -141,7 +146,7 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
  * with the lines its edits changed; going on (`live`) in the present ("Running", "Finding all
  * markdown files"), and shimmering, else in the past. `opens` when there is more to see on a click.
  */
-function callWords({ label, detail, whole, summary, output }: Call, live: boolean, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean } {
+function callWords({ label, detail, whole, summary, output, held }: Call, live: boolean, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean } {
   const call = toolCall(calls, label, detail, output?.changed)
   // What the agent wrote about the call: a command's description, a subagent's task. While it goes
   // on, said as going on ("Finding all markdown files", "Summarizing README"), as Claude Code on the
@@ -171,7 +176,7 @@ function callWords({ label, detail, whole, summary, output }: Call, live: boolea
     </>
   )
   const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
-  return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined }
+  return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true }
 }
 
 /**
@@ -181,11 +186,48 @@ function callWords({ label, detail, whole, summary, output }: Call, live: boolea
  * with "$" in front, in the chat's code colours, with a button to copy it), and under it what the
  * call printed, grey and with no box; a call that failed says its exit code when it has one.
  */
-function CallDetail({ label, detail, whole, output, card = false }: Call & { card?: boolean }) {
+function CallDetail({ card = false, ...sent }: Call & { card?: boolean }) {
+  const { call: { label, detail, whole, output }, reading, failed } = useWholeCall(sent)
   const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
-  const read = call.kind === 'read' && call.path !== undefined && output !== undefined ? fileLines(output.text) : undefined
+  const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
-  return <GivenDetail label={label} call={call} whole={whole} output={output} card={card} />
+  return (
+    <GivenDetail label={label} call={call} whole={whole} output={output} card={card}>
+      {reading && (
+        <div role="status" aria-label="Loading the output" className="flex h-5 items-center">
+          <Dots />
+        </div>
+      )}
+      {failed && <div className="text-xs text-danger">Could not load what it printed.</div>}
+    </GivenDetail>
+  )
+}
+
+/**
+ * A call with what the page was not sent of it (what it was given, whole, and what it printed),
+ * read now that its row is open; `reading` until it is in. A call still going on is read again
+ * when its output comes.
+ */
+function useWholeCall(call: Call): { call: Call; reading: boolean; failed: boolean } {
+  const read = useContext(CallDetails)
+  const { id } = call
+  const answered = call.output !== undefined
+  const held = id !== undefined && read !== undefined && (call.held === true || call.output?.held === true)
+  const [got, setGot] = useState<{ id: string; answered: boolean; whole?: string; output?: string; failed?: true }>()
+  useEffect(() => {
+    if (!held || id === undefined || read === undefined) return
+    let gone = false
+    read(id, answered).then(
+      detail => void (gone || setGot({ id, answered, ...detail })),
+      () => void (gone || setGot({ id, answered, failed: true })),
+    )
+    return () => void (gone = true)
+  }, [held, read, id, answered])
+  if (!held) return { call, reading: false, failed: false }
+  const mine = got?.id === id && got.answered === answered ? got : undefined
+  const whole = call.whole ?? mine?.whole
+  const output = call.output && (call.output.held ? { ...call.output, text: mine?.output ?? '' } : call.output)
+  return { call: { ...call, ...(whole !== undefined ? { whole } : {}), ...(output ? { output } : {}) }, reading: mine === undefined, failed: mine?.failed === true }
 }
 
 /** A file's lines as a read gave them back, each after its number ("12\t…"), and what came after them. */
@@ -253,7 +295,7 @@ function ColouredLine({ pieces }: { pieces: Piece[] }) {
 }
 
 /** What any other call was given, and what it printed. */
-function GivenDetail({ label, call, whole, output, card }: { label: string; call: ToolCall; whole: string | undefined; output: CallOutput | undefined; card: boolean }) {
+function GivenDetail({ label, call, whole, output, card, children }: { label: string; call: ToolCall; whole: string | undefined; output: CallOutput | undefined; card: boolean; children?: ReactNode }) {
   const given = whole ?? call.detail
   const command = call.kind === 'command' && given !== undefined
   const coloured = useHighlightedIn(command ? given : '', command ? 'shellscript' : undefined)
@@ -274,6 +316,7 @@ function GivenDetail({ label, call, whole, output, card }: { label: string; call
           {output.text}
         </pre>
       )}
+      {children}
       {/* That it failed is on its row; here, the exit code when it has one. */}
       {output?.failed && output.exitCode !== undefined && <div className="text-xs text-danger">Exit code {output.exitCode}</div>}
     </div>

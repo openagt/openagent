@@ -1,0 +1,172 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { join } from 'node:path'
+import { writeRun } from '@openagt/agent-driver'
+import type { Page } from 'playwright-core'
+import type { Demo } from './demo.js'
+import { needsChrome, smoke } from './smoke.js'
+
+// A long session, in a real browser (smoke.ts): its page opens on its last turn, at the end, reads
+// the turns before as the reader scrolls up to them and keeps the reader's place as they land, and
+// reads what a command printed when its row is opened. Laid out and scrolled, which jsdom does not do.
+
+const { demo, flow } = smoke()
+
+const RUN = '2026-07-19T10-00-00-000Z'
+const TURNS = 12
+const STEPS = 40
+
+/** A turn of the run's diary: its prompt, forty commands, each with what it printed and a word of the agent after it, and the answer. 123 lines. */
+function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
+  const steps = Array.from({ length: STEPS }, (_, at) => [
+    { kind: 'action', label: 'Bash', detail: `echo ${n}.${at}`, whole: `echo ${n}.${at}`, id: `t${n}c${at}` },
+    { kind: 'output', id: `t${n}c${at}`, text: `printed ${n}.${at}` },
+    { kind: 'said', text: `step ${n}.${at} is done` },
+  ]).flat()
+  return [{ kind: 'start', prompt: `prompt ${n}` }, ...steps, { kind: 'said', text: `answer ${n}` }, { kind: 'result', text: `answer ${n}` }]
+}
+
+/** Record a run of twelve such turns, ended, in the demo's project: 1,476 lines. */
+async function recordLongRun(to: Demo): Promise<void> {
+  const home = process.env.XDG_CONFIG_HOME
+  // Where the demo's dashboard keeps its records: its own home's.
+  process.env.XDG_CONFIG_HOME = join(to.home, '.config')
+  try {
+    const diary = [...Array.from({ length: TURNS }, (_, n) => turn(n + 1)).flat(), { kind: 'ended', status: 'done' }]
+    const card = { id: RUN, startedAt: '2026-07-19T10:00:00.000Z', endedAt: '2026-07-19T12:00:00.000Z', status: 'done', intent: 'prompt 1', title: 'A long session' }
+    const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], diary)
+    assert.ok(written.ok, 'the long run is recorded')
+  } finally {
+    if (home === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = home
+  }
+}
+
+const CHAT = '[aria-label="Agent output"]'
+
+/** The chat's scroll box, as the page has it now: where it stands, its rows, and the first row wholly in sight with its place under the chat's top edge. */
+interface Chat {
+  top: number
+  toEnd: number
+  rows: number
+  /** The mark over the first row that lines are before it. */
+  older: boolean
+  inSight?: { id: string; at: number }
+}
+
+// Run in the page, so written as the page's own script (this package's tests are not compiled against the DOM).
+const chat = (page: Page): Promise<Chat> =>
+  page.evaluate(`(() => {
+    const view = document.querySelector('${CHAT}')
+    const edge = view.getBoundingClientRect().top
+    const rows = [...view.querySelectorAll('[data-message-id]')]
+    const row = rows.find(each => each.getBoundingClientRect().top - edge >= 40)
+    return {
+      top: view.scrollTop,
+      toEnd: view.scrollHeight - view.scrollTop - view.clientHeight,
+      rows: rows.length,
+      older: view.querySelector('[data-testid="older-lines"]') !== null,
+      ...(row ? { inSight: { id: row.dataset.messageId, at: Math.round(row.getBoundingClientRect().top - edge) } } : {}),
+    }
+  })()`)
+
+/** Where the row `id` stands under the chat's top edge, in pixels. */
+const placeOf = (page: Page, id: string): Promise<number | null> =>
+  page.evaluate(`(() => {
+    const view = document.querySelector('${CHAT}')
+    const row = [...view.querySelectorAll('[data-message-id]')].find(each => each.dataset.messageId === ${JSON.stringify(id)})
+    return row ? Math.round(row.getBoundingClientRect().top - view.getBoundingClientRect().top) : null
+  })()`)
+
+/** Wait until the chat holds more rows than `rows`. */
+const moreRowsThan = (page: Page, rows: number) => page.waitForFunction(`document.querySelector('${CHAT}').querySelectorAll('[data-message-id]').length > ${rows}`)
+
+/** Turn the wheel up over the chat, as a reader does, until it is `px` from its top or nearer. */
+async function wheelUpTo(page: Page, px: number): Promise<void> {
+  const box = (await page.locator(CHAT).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let turns = 0; turns < 300; turns++) {
+    const { top } = await chat(page)
+    if (top <= px) return
+    await page.mouse.wheel(0, -Math.min(500, top - px + 50))
+    await page.waitForTimeout(80)
+  }
+  throw new Error('the chat did not scroll up')
+}
+
+test("a long session opens on its last turn, reads the turns before on a scroll up with the reader's place kept, and a command's output when its row is opened", needsChrome, async () => {
+  await recordLongRun(demo())
+  await flow('long-session', async page => {
+    // What the page is sent of the run before anything is opened or scrolled.
+    const sent: string[] = []
+    page.on('response', response => {
+      if (/\/_rpc\/(onAgent|events|onAgentBefore)\b/.test(response.url()) && response.url().includes(RUN) === response.url().includes('events')) void response.text().then(body => sent.push(body), () => {})
+    })
+    // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands.
+    await page.route('**/_rpc/onAgentBefore', async route => {
+      await new Promise(resolve => setTimeout(resolve, 700))
+      await route.continue()
+    })
+    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+
+    // Open: the last answer is there, the chat stands at its end, and the first turns are not on the page.
+    await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
+    await page.waitForTimeout(500)
+    const opened = await chat(page)
+    assert.ok(opened.toEnd <= 2, `the chat opens at its end (${opened.toEnd}px from it)`)
+    assert.ok(opened.top > 600, 'with more than a screen above')
+    assert.ok(opened.older, 'and a mark that lines are before its first row')
+    assert.ok(opened.rows < 200, `the last turn or so (${opened.rows} rows), not all ${TURNS} turns`)
+    assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0)
+    assert.equal(await page.getByText('answer 3', { exact: true }).count(), 0)
+
+    // Scroll up: the turn before lands above, and the row the reader was at stays where it was.
+    await wheelUpTo(page, 300)
+    await page.getByRole('status', { name: 'Loading earlier messages' }).waitFor()
+    await page.waitForTimeout(300)
+    const before = await chat(page)
+    const reading = before.inSight
+    assert.ok(reading, 'a row is in sight')
+    await moreRowsThan(page, before.rows)
+    await page.waitForTimeout(300)
+    const after = await chat(page)
+    assert.ok(after.top > before.top + 500, 'the lines before landed above the reader')
+    const now = await placeOf(page, reading.id)
+    assert.ok(now !== null && Math.abs(now - reading.at) <= 2, `the row in sight stays where it was: ${reading.at}px under the top, then ${now}px`)
+
+    // And so on, a batch at a time, up to the first prompt, where the mark goes.
+    for (let batches = 0; batches < 2 * TURNS && (await chat(page)).older; batches++) {
+      const { rows } = await chat(page)
+      await wheelUpTo(page, 300)
+      await moreRowsThan(page, rows)
+    }
+    assert.equal((await chat(page)).older, false)
+    await wheelUpTo(page, 0)
+    await page.getByText('prompt 1', { exact: true }).waitFor()
+    // What was read is on the page, for the browser's own search.
+    assert.equal(await page.getByText('step 5.20 is done', { exact: true }).count(), 1)
+
+    // No command's output was sent with any of it.
+    assert.ok(sent.length > 0)
+    assert.ok(!sent.join('').includes('printed '), 'what the commands printed was not sent')
+    // It is read when its row is opened.
+    const step = page.getByRole('button', { name: 'Bash echo 1.5', exact: true })
+    await step.click()
+    await page.getByLabel('Output').getByText('printed 1.5', { exact: true }).waitFor()
+  })
+})
+
+test('a long session whose page draws its messages late, the plugins that draw them slow to come, still stands at its end once they are drawn', needsChrome, async () => {
+  await flow('long-session-slow-plugins', async page => {
+    // The rows come up with no words a second after the page asked, then grow by them.
+    await page.route('**/_rpc/onModules', async route => {
+      await new Promise(resolve => setTimeout(resolve, 2500))
+      await route.continue()
+    })
+    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
+    await page.waitForTimeout(500)
+    const opened = await chat(page)
+    assert.ok(opened.toEnd <= 2, `the chat is at its end (${opened.toEnd}px from it)`)
+  })
+})
