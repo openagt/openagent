@@ -216,7 +216,7 @@ export function AgentMenu({
 /** The menu's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
 function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[]; known: boolean } {
   const host = useModuleHost()
-  const { views, known, pick } = useAllAccounts(host, on, true)
+  const { views, known, pick, recheck } = useAllAccounts(host, on, true)
   const menuAgents = agents.map(agent => {
     const view = agent.list !== undefined ? views?.[agent.list] : undefined
     if (!view || view.accounts.length === 0 || agent.missing) return agent
@@ -224,7 +224,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[
       ...agent,
       account: firstAccount(view),
       severalAccounts: runAccounts(view).length > 1,
-      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} />,
+      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} onRecheck={recheck} />,
     }
   })
   return { agents: menuAgents, known }

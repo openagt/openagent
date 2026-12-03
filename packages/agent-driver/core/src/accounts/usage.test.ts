@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentLogins } from '@openagt/hooks'
-import { accountsPath, addAccount, noteWindows } from './accounts.js'
+import { accountsPath, addAccount, markLimited, noteWindows, readAccounts } from './accounts.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
+import { readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
 // How full each account is: what its agent reads now (`RunAgent.accounts`, tested in each adapter),
@@ -69,4 +70,46 @@ test('a reading that throws is the same as none: what the last run saw, or nothi
     const said = await usage(env, testLogins('claude', { usage: () => Promise.reject(new Error('claude is not installed')) }), testLogins('codex', { usage: () => Promise.reject(new Error('no Codex here')) }))
     assert.deepEqual(said['claude'], [{ name: 'This computer', windows: [{ window: 'seven_day', percentUsed: 30, resetsAt: NOW + HOUR }], at: NOW - HOUR }])
     assert.deepEqual(said['codex'], [{ name: 'This computer', windows: [] }])
+  }))
+
+test('an account a limit keeps out is read since its limit, and freed when its agent says it has room again (a bigger plan); one still used up stays out', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    addAccount('Dani', 'd', path)
+    addAccount('Rom', 'r', path)
+    markLimited('This computer', NOW + 2 * HOUR, NOW - HOUR, path)
+    markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
+    const asked: [string, number | undefined][] = []
+    const claude = testLogins('claude', {
+      usage: (account, _env, since) => {
+        asked.push([account.name, since])
+        return Promise.resolve(account.name === 'Dani' ? [{ window: 'five_hour', percentUsed: 100, resetsAt: NOW + 3 * HOUR }] : [{ window: 'five_hour', percentUsed: 5 }])
+      },
+    })
+    await usage(env, claude)
+    assert.deepEqual(asked, [
+      ['This computer', NOW - HOUR],
+      ['Dani', NOW - HOUR],
+      ['Rom', undefined],
+    ])
+    assert.deepEqual(readAccounts(path).map(account => [account.name, account.limitedUntil]), [
+      ['This computer', undefined],
+      ['Dani', NOW + 3 * HOUR],
+      ['Rom', undefined],
+    ])
+  }))
+
+test('checked again by hand, an account a limit keeps out is read anew, no reading kept from before now answering; the others as always', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    addAccount('Dani', 'd', path)
+    markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
+    const asked: [string, number | undefined][] = []
+    const claude = testLogins('claude', { usage: (account, _env, since) => (asked.push([account.name, since]), Promise.resolve(undefined)) })
+    await readUsage({ ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
+    assert.deepEqual(asked, [
+      ['This computer', undefined],
+      ['Dani', NOW],
+    ])
+    assert.equal(readAccounts(path)[1]!.limitedUntil, NOW + 3 * HOUR, 'no reading: the limit stands')
   }))

@@ -100,7 +100,11 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
  * Elsewhere the rows wait for both, so a bar is never drawn empty. `known`: the list answered, or
  * could not be read.
  */
-export function useAllAccounts(host: ModuleHost, on = true, launcher = false): { views: Record<string, AccountsView> | undefined; known: boolean; pick: (list: string, account: string) => Promise<void> } {
+export function useAllAccounts(
+  host: ModuleHost,
+  on = true,
+  launcher = false,
+): { views: Record<string, AccountsView> | undefined; known: boolean; pick: (list: string, account: string) => Promise<void>; recheck: () => Promise<void> } {
   // The launcher's are this page's alone (#2478: each teammate's own picks); elsewhere kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
   const keep = (read: string) => (launcher ? { remember: `agent-driver:launcher-${read}` } : { remember: `agent-driver:${read}`, stored: true as const })
   const listed = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).list({}) : null, undefined, SELDOM_MS, [on], keep('accounts'))
@@ -116,6 +120,11 @@ export function useAllAccounts(host: ModuleHost, on = true, launcher = false): {
     known: listed.value !== undefined || listed.failing,
     pick: async (list, account) => {
       await host.runComputerCommand(['use-first', list, account], COMMAND)
+      await Promise.all([listed.reload(), used.reload()])
+    },
+    // Each account a limit keeps out asked again now: the list says the ones it freed.
+    recheck: async () => {
+      await server(host).recheck({})
       await Promise.all([listed.reload(), used.reload()])
     },
   }
