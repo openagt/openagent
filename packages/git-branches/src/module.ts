@@ -5,7 +5,7 @@ import { publishedBase, agentBranchName } from './branch-names.js'
 import { readBranchesAhead } from './branch-ahead.js'
 import { attachCheckout, createCheckout } from './checkout.js'
 import { cleanup } from './cleanup.js'
-import { readFolderBehind } from './folder-behind.js'
+import { syncProjectFolder } from './folder-behind.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
 import { reclaimWorktree } from './reclaim.js'
@@ -37,7 +37,7 @@ export function gitBranchesModule(deps: GitBranchesDeps = {}): ModuleDefinition 
     name: 'git-branches',
     hooks: {
       'run.step': [
-        { order: RunOrder.WORKSPACE, name: 'make the checkout', run: ctx => makeCheckout(ctx, git) },
+        { order: RunOrder.WORKSPACE, name: 'make the checkout', run: ctx => makeCheckout(ctx, deps.git ?? nodeGitRunner(ctx.env)) },
         { order: RunOrder.CONTEXT, name: 'tell the agent its projects', run: ctx => tellProjects(ctx, git) },
         { order: RunOrder.RECORD - 20, name: 'read the branch back', run: ctx => readBranch(ctx, git) },
         { order: RunOrder.CLEANUP, name: 'reclaim the checkout', run: ctx => reclaim(ctx, git) },
@@ -92,6 +92,9 @@ async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
       options.branch !== undefined
         ? await attachCheckout(dir, { agentId: ctx.id, branch: options.branch }, git)
         : await createCheckout(dir, { agentId: ctx.id, ...(base !== undefined ? { base } : {}) }, git)
+    // A default checkout just fetched main. An explicitly picked branch may not have.
+    const origin = base !== undefined || options.branch !== undefined ? git : undefined
+    await syncProjectFolder(dir, { git, origin }).catch(() => undefined)
     ctx.workspace = checkout.path
     ctx.facts['git-branches'] = { branch: checkout.branch, ...(options.branch === undefined ? await startCommit(checkout.path, git) : {}) }
   }
@@ -216,13 +219,14 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
   if (!project) return workLeft(undefined, app, git)
   const [origin, unpublished] = await Promise.all([originGit(project.dir, remote => app.gitAccess(remote), git).catch(() => undefined), workLeft(project, app, git)])
   const items: AttentionItem[] = [...unpublished]
-  const behind = await readFolderBehind(project.dir, { git, origin }).catch(() => undefined)
+  const behind = await syncProjectFolder(project.dir, { git, origin }).catch(() => undefined)
   if (behind) {
     items.push({
       kind: 'setup',
       scope: 'project',
       id: 'folder-behind',
       words: `This project’s folder is ${counted(behind.behind)} behind ${behind.branch}.`,
+      detail: behind.reason,
       fix: { label: 'Pull', action: 'update-folder' },
     })
   }

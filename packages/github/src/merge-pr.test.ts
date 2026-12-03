@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import type { RunFound } from '@openagt/hooks'
 import { rpcHost } from '@openagt/hooks/testing'
 import type { GhRunner } from './gh.js'
@@ -48,6 +48,7 @@ test("Merge PR on a request that is green already merges it, and the project's f
     // The session's work, on its branch in its checkout; the folder stays on main, clean.
     const checkout = join(folder, '.branches', `agent-${RUN}`)
     await plain(['worktree', 'add', '-q', '-b', 'agent-footer', checkout], folder)
+    await excludeFromGit(folder, '/.branches', undefined, plain)
     await writeFile(join(checkout, 'footer.md'), 'footer\n')
     await plain(['add', '-A'], checkout)
     await plain(['commit', '-q', '-m', 'Add a footer'], checkout)
@@ -74,7 +75,7 @@ test("Merge PR on a request that is green already merges it, and the project's f
 
     assert.deepEqual(await mergePr(host, { agentId: RUN }), { ok: true, said: 'Merged PR #8.' })
     assert.equal((await plain(['rev-parse', 'HEAD'], folder)).trim(), (await plain(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    assert.equal(await plain(['status', '--porcelain', '--untracked-files=no'], folder), '', 'and nothing else changed in it')
+    assert.equal(await plain(['status', '--porcelain'], folder), '', 'and nothing else changed in it')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
