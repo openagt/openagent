@@ -104,6 +104,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 ]}
                 under={
                   <>
+                    {account.ok && account.addWorkflowScope !== undefined && <WorkflowScopeMissing login={account.login} command={account.addWorkflowScope} />}
                     {removing === account.login && (
                       <span role="group" aria-label={`Remove @${account.login}`} className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="min-w-0 grow basis-60 text-muted-foreground">
@@ -164,6 +165,20 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
         </p>
       )}
     </FocusHome>
+  )
+}
+
+/**
+ * An account signed in before OpenAgent asked for the `workflow` scope: its pushes that change
+ * files under .github/workflows are refused, a fork brought up to a project that changed them among
+ * them. Signing in again asks for it; so does the command, in a terminal.
+ */
+function WorkflowScopeMissing({ login, command }: { login: string; command: string }) {
+  return (
+    <span role="note" aria-label={`@${login} lacks the workflow scope`} className="mt-1 block text-warning">
+      Cannot push changes to .github/workflows: its token lacks the <code>workflow</code> scope. Add it by signing in to @{login} again (Add), or run in a terminal:{' '}
+      <code className="break-all text-muted-foreground select-all">{command}</code>
+    </span>
   )
 }
 

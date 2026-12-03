@@ -14,7 +14,7 @@ import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
 import { DIARY_ENV, byline, bylineOf, writeComment, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
-import { HOST, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { closeMergedTickets } from '@openagt/tickets'
 import { accountNamed, tokenOf, workingGh } from './working-account.js'
@@ -47,7 +47,7 @@ ${helpRows([
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
   ['people <email>...', `the GitHub accounts behind the project's commit emails: [{ email, login, avatar }], one per email a commit of the repository's is signed with by an account, or that is GitHub's own address for one (at most 20 asked at once); any other email is left out`],
-  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar }], loggingIn? }; a host other than github.com is refused (not-mine)`],
+  ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
   ['use <login>', `OpenAgent's runs use <login> from now on, one of its accounts`],
   ['login', 'add an account to OpenAgent, logged in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
   ['stop-login', `give up the login under way: its gh stops waiting, nothing of it is kept. The account is OpenAgent's own: the person's gh, git and keychain stay as they are`],
@@ -176,6 +176,8 @@ export interface GithubAccount {
   runs: boolean
   /** Whether GitHub still takes its login. */
   ok: boolean
+  /** Its token lacks the `workflow` scope (signed in before OpenAgent asked for it): the command that adds it, beside signing in again. */
+  addWorkflowScope?: string
   /** Its public picture: an https address. */
   avatar: string
   /** On a machine shared by a team: whose it is (a GitHub username), whether it is the caller's, and whether its owner shares it. */
@@ -227,7 +229,13 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
     installed: state.installed,
     ...(installWith !== undefined ? { install: installWith } : {}),
     // Each one's public picture, so a page shows whose it is with no login asked.
-    accounts: accounts.map(a => ({ ...a, runs: a.login === runs, avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64` })),
+    // One whose token lacks the workflow scope says how to add it.
+    accounts: accounts.map(({ workflow, ...a }) => ({
+      ...a,
+      runs: a.login === runs,
+      avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64`,
+      ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
+    })),
     ...(loggingIn ? { loggingIn } : {}),
     // The install a press started: going on, or why it failed while gh is still not here.
     ...(install?.running ? { installing: true } : !state.installed && install?.failed !== undefined ? { installFailed: install.failed } : {}),

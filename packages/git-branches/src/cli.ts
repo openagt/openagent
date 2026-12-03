@@ -253,10 +253,17 @@ export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: fa
 /** A push GitHub refused for a token without the `workflow` scope, which a push changing `.github/workflows` needs. */
 const WORKFLOW_SCOPE = /without `?workflow`? scope/i
 
-/** What such a push says: why, and the one command that adds the scope, as the account in `ghConfigDir` when known. */
+/**
+ * What such a push says: why, and the one command that adds the scope, as the account in
+ * `ghConfigDir` when known, its token kept in that folder as OpenAgent's sign-in keeps it.
+ */
 function workflowScopeLine(ghConfigDir: string | undefined): string {
-  const as = ghConfigDir ? `GH_CONFIG_DIR=${ghConfigDir} ` : ''
-  return `GitHub refused it: the account's token lacks the \`workflow\` scope, which a push that changes files under .github/workflows needs. Add it once with: ${as}gh auth refresh -h github.com -s workflow`
+  return `GitHub refused it: the account's token lacks the \`workflow\` scope, which a push that changes files under .github/workflows needs. Add it once with: ${workflowScopeCommand(ghConfigDir)}`
+}
+
+/** The command that adds the `workflow` scope to the account in `ghConfigDir`, else to gh's own. */
+function workflowScopeCommand(ghConfigDir: string | undefined): string {
+  return ghConfigDir ? `GH_CONFIG_DIR=${ghConfigDir} gh auth refresh -h github.com -s workflow --insecure-storage` : 'gh auth refresh -h github.com -s workflow'
 }
 
 const NAME_REFUSALS: Record<NameBranchRefusal, (name: string, checkout: string) => string> = {

@@ -72,6 +72,22 @@ describe('Git host accounts', () => {
     await waitFor(() => expect(pressed.useForRuns).toHaveBeenCalledWith({ login: 'octo-agent' }))
   })
 
+  test('an account whose token lacks the workflow scope says so, with the two ways to add it; the others say nothing of it', async () => {
+    accounts = read({
+      accounts: [
+        { login: 'octo', runs: true, ok: true, avatar: '', addWorkflowScope: 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage' },
+        { login: 'octo-agent', runs: false, ok: true, avatar: '' },
+      ],
+    })
+    draw()
+    const card = await screen.findByRole('region', { name: 'GitHub' })
+    const note = within(within(card).getByRole('listitem', { name: '@octo' })).getByRole('note', { name: '@octo lacks the workflow scope' })
+    expect(note.textContent).toContain('Cannot push changes to .github/workflows')
+    expect(note.textContent).toContain('signing in to @octo again')
+    expect(note.textContent).toContain('GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage')
+    expect(within(within(card).getByRole('listitem', { name: '@octo-agent' })).queryByRole('note')).toBeNull()
+  })
+
   test('each account has its picture on GitHub, as gh said it; its first letter with none', async () => {
     accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: 'https://github.com/octo.png?size=64' }, { login: 'octo-agent', runs: false, ok: true, avatar: '' }] })
     draw()
