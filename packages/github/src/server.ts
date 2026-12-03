@@ -190,7 +190,8 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const target = await cliAnswer(['fork'], cwd)
   if (!target.ok) return { ok: false, error: `Could not push the branch: ${target.error}` }
   const { fork, behind } = target.output as { fork?: unknown; behind?: unknown }
-  const tried = typeof fork === 'string' && (await pushFork(cwd, git)) === undefined ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
+  // Pushed to the fork by its address where the checkout does not push there itself: the project's folder, or one a push address another account set sends elsewhere.
+  const tried = typeof fork === 'string' && (await pushFork(cwd, git))?.toLowerCase() !== fork.toLowerCase() ? await pushToFork(cwd, branch, fork, git) : await pushBranchByName(cwd, branch, git)
   // A fork GitHub would not bring up for want of the workflow scope: the push's refusal for that scope says so.
   const pushed = !tried.ok && tried.reason === 'push-failed' && typeof fork === 'string' && typeof behind === 'string' && needsWorkflowScope(behind) ? { ...tried, forkBehind: fork } : tried
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed, undefined)}` }

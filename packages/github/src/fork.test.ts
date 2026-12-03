@@ -17,6 +17,9 @@ function github(canPush: boolean, merge?: string) {
   const gh: GhRunner = async args => {
     asked.push(args.slice(0, 3).join(' '))
     if (args[1] === 'repos/vikejs/vike') return `${canPush}\tmain\n`
+    // The account's own fork it may write to; another account's it may not.
+    if (args[1] === 'repos/brillout-agent/vike') return 'true\tvikejs/vike\n'
+    if (args[1] === 'repos/someone-agent/vike') return 'false\tvikejs/vike\n'
     if (args.includes('repos/vikejs/vike/forks')) return 'brillout-agent/vike\n'
     if (merge !== undefined && args.includes('repos/brillout-agent/vike/merge-upstream')) throw new Error(merge)
     return ''
@@ -62,10 +65,10 @@ test("a session checkout whose account cannot write to the project pushes to the
     assert.deepEqual(refused.asked, ['api repos/vikejs/vike --jq', 'api -X POST', 'api -X POST'])
     assert.equal(git(checkout, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/brillout-agent/vike.git')
     assert.equal(git(folder, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/vikejs/vike.git', "the person's own pushes are not moved")
-    // Pointed there already: nothing is asked again.
+    // Pointed there already: the account may write to it, so it is kept, and brought up to the project again.
     const again = github(false)
     assert.deepEqual(await pushTarget(checkout, { gh: again.gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
-    assert.deepEqual(again.asked, [])
+    assert.deepEqual(again.asked, ['api repos/vikejs/vike --jq', 'api repos/brillout-agent/vike --jq', 'api -X POST'])
     // The project's folder itself is never pointed at the fork: the fork is answered, the push address stays.
     assert.deepEqual(await pushTarget(folder, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
     assert.equal(git(folder, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/vikejs/vike.git')
@@ -85,16 +88,43 @@ test("a fork GitHub would not bring up to the project for want of the workflow s
     assert.equal(behindMark(folder), '', "the project's folder is not marked")
     // Another reason is answered, and marks nothing.
     const conflict = 'gh: There are merge conflicts (HTTP 409)'
-    git(checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl')
     assert.deepEqual(await pushTarget(checkout, { gh: github(false, conflict).gh, point: true }), { ok: true, fork: 'brillout-agent/vike', behind: conflict })
     assert.ok(!needsWorkflowScope(conflict))
     assert.equal(behindMark(checkout), '')
     // Marked again, then brought up: the mark goes.
-    git(checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl')
     await pushTarget(checkout, { gh: github(false, refusal).gh, point: true })
-    git(checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl')
     assert.deepEqual(await pushTarget(checkout, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
     assert.equal(behindMark(checkout), '')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("a push address another account's agent set in the project's shared config is not trusted: the session checkout pushes to its own account's fork, or to the project it may write to, by its own config; the shared value stays", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  try {
+    const { folder, checkout } = project(root)
+    git(folder, 'config', 'remote.origin.pushurl', 'https://github.com/someone-agent/vike.git')
+    const pushesOf = (cwd: string) => git(cwd, 'remote', 'get-url', '--push', '--all', 'origin').trim().split('\n')
+
+    const refused = github(false)
+    assert.deepEqual(await pushTarget(checkout, { gh: refused.gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.deepEqual(refused.asked, ['api repos/vikejs/vike --jq', 'api repos/someone-agent/vike --jq', 'api -X POST', 'api -X POST'])
+    assert.deepEqual(pushesOf(checkout), ['https://github.com/brillout-agent/vike.git'], 'the shared address is set aside: git pushes to every one it reads')
+    assert.deepEqual(pushesOf(folder), ['https://github.com/someone-agent/vike.git'], 'the shared config is not written')
+
+    // An account that may write to the project pushes there, the other account's fork set aside.
+    const other = join(folder, '.branches', 'agent-y')
+    git(folder, 'worktree', 'add', '-q', '-b', 'agent-y', other)
+    assert.deepEqual(await pushTarget(other, { gh: github(true).gh, point: true }), { ok: true })
+    assert.deepEqual(pushesOf(other), ['https://github.com/vikejs/vike.git'])
+
+    // The account's own fork in the shared config is kept, nothing written for it.
+    git(folder, 'config', 'remote.origin.pushurl', 'https://github.com/brillout-agent/vike.git')
+    const third = join(folder, '.branches', 'agent-z')
+    git(folder, 'worktree', 'add', '-q', '-b', 'agent-z', third)
+    assert.deepEqual(await pushTarget(third, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.throws(() => git(third, 'config', '--worktree', '--get-all', 'remote.origin.pushurl'), 'none of its own')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

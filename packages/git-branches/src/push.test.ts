@@ -148,3 +148,20 @@ test("a refused push names the fork its checkout's own config says is behind the
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test("a checkout's push goes where its own config sends it, not where the project's folder's does: a session's fork", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'p1' })
+    await commitWork(path)
+    const fork = join(repo, '..', 'fork.git')
+    await git(['init', '-q', '--bare', fork], repo)
+    await git(['config', 'extensions.worktreeConfig', 'true'], path)
+    await git(['config', '--worktree', 'remote.origin.pushurl', fork], path)
+    assert.deepEqual(await pushCheckout(path), { ok: true, branch: 'agent-p1', pushed: true })
+    assert.equal((await git(['rev-parse', 'refs/heads/agent-p1'], fork)).trim(), (await git(['rev-parse', 'HEAD'], path)).trim())
+    assert.equal(await git(['rev-parse', '--verify', '--quiet', 'refs/heads/agent-p1'], join(repo, '..', 'origin.git')).catch(() => ''), '', 'not pushed to origin')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
