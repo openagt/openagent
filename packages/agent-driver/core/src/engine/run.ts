@@ -1,6 +1,6 @@
 import { errorMessage, moreRepos, sessionsHomeOf, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { projectNameOf, repositoryAddress, sessionsHome, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
+import { contextCapOf, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
@@ -66,6 +66,8 @@ export interface RunRequest {
   model?: string
   /** How hard that model may think (`run --effort`); the coding agent's own default when absent. */
   effort?: string
+  /** How much conversation the session holds before its agent compacts it (`run --context`), kept on its mark for every leg; the default cap when absent. */
+  context?: ContextPick
   /** How far the agent publishes when it finishes (`run --publish`); absent, only what the prompt itself asks. */
   publish?: Publish
   /** A text handed to the agent with the prompt, after it (`run --attach`), such as what a scheduler's check found: the record keeps it apart from the prompt, which stays the run's name. */
@@ -170,6 +172,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         driver: opts.driver,
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
+        ...capOf(mark.context),
         prompt: opts.prompt,
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}),
@@ -301,6 +304,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         driver: opts.driver,
         ...(model !== undefined ? { model } : {}),
         ...(effort !== undefined ? { effort } : {}),
+        ...capOf(mark.context),
         prompt,
         ...(queued.length > 0 ? { queued } : {}),
         ...(resume.images !== undefined ? { images: resume.images } : {}),
@@ -311,6 +315,12 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       { modules: opts.modules, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
+}
+
+/** The cap a leg's session holds, as its mark keeps the run's pick: none for the model's full window. */
+function capOf(context: ContextPick | undefined): { contextCap?: number } {
+  const cap = contextCapOf(context)
+  return cap !== undefined ? { contextCap: cap } : {}
 }
 
 /** A distribution with no agent-driver has nothing to run a run's agent: refused before anything is written. */

@@ -27,7 +27,7 @@ import { ModuleSlot } from './ModulePageView.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
 import { usePaneOpeners } from '../lib/reveal-change.js'
-import { agentOf, modelContextWindow, useAgents } from '../lib/agents.js'
+import { agentOf, cappedWindow, modelContextWindow, useAgents } from '../lib/agents.js'
 import { ContextCircle } from './ContextCircle.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { HOST_ICON, THIS_MACHINE } from './RunOnMenu.js'
@@ -155,8 +155,9 @@ export function AgentView({
   // context is: the run's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
   const ranOn = agentOf(useAgents(), driver)
-  // The window its CLI said at the run's last turn, else what its agent says of the model.
-  const contextWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
+  // The window its CLI said at the run's last turn, else what its agent says of the model; its
+  // session's cap where that is less, which is where its agent compacts it.
+  const contextWindow = cappedWindow(card?.contextWindow ?? modelContextWindow(ranOn, model), card?.contextCap)
   // Where the agent runs, for the row above the message box: a host by its own name. A run another
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)

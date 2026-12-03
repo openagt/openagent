@@ -210,6 +210,12 @@ export interface DriverStartOptions {
    */
   noTools?: boolean
   /**
+   * The most tokens of conversation the session holds: its agent compacts it there, as its CLI
+   * allows (`AgentDriverOptions.context`). Absent: the model's full window. A driver whose agent
+   * has no such setting ignores it.
+   */
+  contextCap?: number
+  /**
    * Variables this session's agent gets on top of the driver's own environment: the run's
    * (`RunContext.env` in `@openagt/hooks`), such as the account it works as at its git host.
    */

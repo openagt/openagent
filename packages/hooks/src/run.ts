@@ -5,6 +5,30 @@ import type { ProjectRef } from './project.js'
 import type { Settings } from './settings.js'
 import type { Store } from './store.js'
 
+/**
+ * How much conversation a session holds (Dani's ask, 2026-12-03): a cap in tokens, under which its
+ * agent compacts it (less usage, better answers, faster), or `full`, the model's whole window.
+ */
+export type ContextPick = number | 'full'
+
+/** The cap a session holds when none is picked. */
+export const DEFAULT_CONTEXT_CAP = 500_000
+
+/** The least a cap may be: Claude Code takes no smaller window to compact at. */
+export const LEAST_CONTEXT_CAP = 100_000
+
+/** A context pick as a setting, a record or a command line keeps one, as far as it is one: `full`, or a whole number of tokens of at least {@link LEAST_CONTEXT_CAP}. */
+export function contextPickOf(value: unknown): ContextPick | undefined {
+  if (value === 'full') return 'full'
+  const tokens = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  return typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= LEAST_CONTEXT_CAP ? tokens : undefined
+}
+
+/** The cap in tokens a pick puts on a session: none for the model's full window, {@link DEFAULT_CONTEXT_CAP} where nothing is picked. */
+export function contextCapOf(pick: ContextPick | undefined): number | undefined {
+  return pick === 'full' ? undefined : (pick ?? DEFAULT_CONTEXT_CAP)
+}
+
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
 export const PUBLISH_LEVELS = ['commit', 'branch', 'pr', 'merge'] as const
 export type Publish = (typeof PUBLISH_LEVELS)[number]
@@ -29,12 +53,14 @@ export interface RunOptions {
   caller?: TeamCaller
 }
 
-/** agent-driver's slice: the coding agent, its model and effort, and the accounts its turns take. */
+/** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
 export interface AgentDriverOptions {
   /** The coding agent, by the name a person picks it by (`claude`, `codex`). */
   driver?: string
   model?: string
   effort?: string
+  /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
+  context?: ContextPick
   /** The Claude accounts the run's turns take, in order, as the Permissions page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
@@ -321,6 +347,8 @@ export interface RunSummary {
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the run's last turn. */
   contextWindow?: number
+  /** The most tokens of conversation its session holds before its agent compacts it ({@link contextCapOf}); none for the model's full window. */
+  contextCap?: number
   /** The coding agent, its model and effort, and its latest recorded account. */
   agent?: { id: string; model?: string; effort?: string; account?: string }
   /** Its options, one slice per module, as its record keeps them: what its box's controls say. */

@@ -136,6 +136,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       env,
       ...modelOf(leg.model),
       ...effortOf(leg.effort),
+      ...(leg.contextCap !== undefined ? { contextCap: leg.contextCap } : {}),
       signal: leg.killed,
       stop: stopped,
       ...(resumeSessionId !== undefined ? { resumeSessionId } : {}),

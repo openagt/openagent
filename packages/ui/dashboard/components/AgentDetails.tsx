@@ -24,7 +24,7 @@ function spend(events: RunEvent[]): { costUsd?: number; turns: number } {
 }
 
 /** What the strip reads off the run's card: the agent that ran it, the model it ran and when it started. */
-export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt'>>
+export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt' | 'contextCap'>>
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (

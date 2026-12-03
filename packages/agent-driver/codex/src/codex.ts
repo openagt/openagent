@@ -283,10 +283,11 @@ export class CodexSession implements DriverSession {
     const resumeId = parser.resumeId
     // Resolved every turn, not at start: the agent may `git init` in turn 1.
     const gitDir = await gitCommonDir(this.cwd)
+    const cap = await this.capInForce()
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'codex',
-        args: this.buildArgs(gitDir),
+        args: this.buildArgs(gitDir, cap),
         cwd: this.cwd,
         env: agentEnv(env, this.log),
         prompt: text,
@@ -336,7 +337,20 @@ export class CodexSession implements DriverSession {
     return Promise.resolve()
   }
 
-  private buildArgs(gitDir: string | undefined): string[] {
+  /**
+   * The session's context cap where it is under its model's window: a model that holds less is
+   * left to compact by its own default, which is sooner. A model Codex does not list, or a list it
+   * cannot give, takes the cap as it is.
+   */
+  private async capInForce(): Promise<number | undefined> {
+    const cap = this.startOpts.contextCap
+    if (cap === undefined || !this.models) return cap
+    const listed = await (this.listed ??= this.models()).catch((): DriverModel[] => [])
+    const model = this.startOpts.model !== undefined ? listed.find(one => one.id === this.startOpts.model) : (listed.find(one => one.recommended) ?? listed[0])
+    return model?.contextWindow !== undefined && model.contextWindow <= cap ? undefined : cap
+  }
+
+  private buildArgs(gitDir: string | undefined, cap: number | undefined): string[] {
     const args = ['app-server']
     // `workspace-write` keeps a `.git/` directory at the workspace root read-only,
     // so in a plain checkout (not a worktree) the agent's commit fails on
@@ -347,6 +361,9 @@ export class CodexSession implements DriverSession {
     // How hard the model may think: Codex takes it as a config override, by the names its own
     // model list gives ({@link DriverModel.efforts}). Its own default when none is asked for.
     if (this.startOpts.effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(this.startOpts.effort)}`)
+    // How much conversation the session holds: Codex compacts its history once it fills this many
+    // tokens (`model_auto_compact_token_limit`, "token threshold that triggers automatic history compaction").
+    if (cap !== undefined) args.push('-c', `model_auto_compact_token_limit=${cap}`)
     // Nothing to do in the folder, so none of what a session is given to do it with ({@link
     // DriverStartOptions.noTools}). Codex has no one switch for it, as Claude Code's `--tools ""`
     // is: its tools and the rest ride on its feature flags, so they go off one by one.

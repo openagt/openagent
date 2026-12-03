@@ -82,6 +82,8 @@ export interface AgentMeta {
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the last turn; absent where it said nothing. */
   contextWindow?: number
+  /** The most tokens of conversation the session holds before its agent compacts it: the Context card's total where the model holds more. */
+  contextCap?: number
 }
 
 /** The origin's name a published branch it started from is kept under, which a page names the branch without. */
@@ -112,6 +114,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.agent?.account !== undefined ? { codingAccount: run.agent.account } : {}),
     ...(run.contextTokens !== undefined ? { contextTokens: run.contextTokens } : {}),
     ...(run.contextWindow !== undefined ? { contextWindow: run.contextWindow } : {}),
+    ...(run.contextCap !== undefined ? { contextCap: run.contextCap } : {}),
     ...(run.branch !== undefined ? { branch: run.branch } : {}),
     ...(run.pr ? { pr: run.pr } : {}),
     ...(run.earlierPrs ? { earlierPrs: run.earlierPrs } : {}),

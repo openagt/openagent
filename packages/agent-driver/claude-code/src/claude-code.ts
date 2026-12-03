@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readClaudeQuota } from './claude-code-quota.js'
-import { readClaudeModels } from './claude-code-models.js'
+import { contextWindowOf, readClaudeModels } from './claude-code-models.js'
 import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
@@ -318,6 +318,12 @@ export class ClaudeCodeSession implements DriverSession {
     if (this.startOpts.model) args.push('--model', this.startOpts.model)
     // How hard the model may think (`claude --effort <level>`); the one its settings name, else its own, when none is given.
     if (this.startOpts.effort) args.push('--effort', this.startOpts.effort)
+    // How much conversation the session holds before Claude Code compacts it: its auto-compact
+    // window (`claude --autocompact <tokens>`, at least 100k), each prompt's process told again. A
+    // model known to hold no more than that is left to its own window.
+    const cap = this.startOpts.contextCap
+    const window = this.startOpts.model !== undefined ? contextWindowOf(this.startOpts.model) : undefined
+    if (cap !== undefined && !(window !== undefined && window <= cap)) args.push('--autocompact', String(cap))
     // Nothing to do in the folder, so nothing to do it with: the CLI's built-in tools and the MCP
     // servers it would otherwise load are most of what such a turn sends, and a model with no tool
     // cannot go looking for the files the words it is naming happen to mention.

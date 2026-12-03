@@ -4,9 +4,11 @@ import { defineSetting, PICKED_AGENT, PICKED_PROFILE, PROFILES, profileOf, type 
 export async function pickedAgent(settings: Settings, id?: string): Promise<AgentPick> {
   const profile = profileOf(await settings.get(PROFILES).catch((): Profile[] => []), id ?? await settings.get(PICKED_PROFILE))
   const { profile: pickedFor, ...pick } = await settings.get(PICKED_AGENT)
-  const { driver, model, effort } = profile.options['agent-driver'] ?? {}
+  const { driver, model, effort, context } = profile.options['agent-driver'] ?? {}
   if (driver === undefined || pickedFor === profile.id) return pick
-  return { driver, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
+  // The context cap is no agent's own: the profile's, else the one picked for every next run.
+  const cap = context ?? pick.context
+  return { driver, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(cap !== undefined ? { context: cap } : {}) }
 }
 
 /** Restore the agent's saved model and effort when selecting a different coding agent. */
@@ -46,7 +48,9 @@ export async function saveAgentPick(settings: Settings, input: AgentPickInput): 
         const previousKey = modelSetting(previous.driver)
         if (await settings.get(previousKey) === undefined) await settings.set(previousKey, modelPick(previous))
       }
-      chosen = { driver: parsed.driver, ...(await settings.get(key)) }
+      // The context cap is no agent's own: it stays as picked.
+      const context = parsed.context ?? previous.context
+      chosen = { driver: parsed.driver, ...(await settings.get(key)), ...(context !== undefined ? { context } : {}) }
     } else {
       await settings.set(key, modelPick(parsed))
     }

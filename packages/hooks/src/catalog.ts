@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import type { AgentDriverOptions, RunOptions } from './run.js'
+import { contextPickOf, type AgentDriverOptions, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -171,6 +171,7 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
   if (module === 'github') keep('account', text)
   if (module === 'agent-driver') {
     for (const field of ['driver', 'model', 'effort']) keep(field, text)
+    keep('context', contextPickOf)
     keep('claude', names)
     keep('codex', names)
   }
@@ -184,11 +185,11 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
   return kept
 }
 
-/** What is picked for every next run of a coding agent's: the agent, its model and how hard it thinks. */
-export type AgentPick = Pick<AgentDriverOptions, 'driver' | 'model' | 'effort'>
+/** What is picked for every next run of a coding agent's: the agent, its model, how hard it thinks and how much conversation it holds. */
+export type AgentPick = Pick<AgentDriverOptions, 'driver' | 'model' | 'effort' | 'context'>
 
 /**
- * agent-driver's: the coding agent, the model and the effort picked under the message box for
+ * agent-driver's: the coding agent, the model, the effort and the context cap picked under the message box for
  * every next run on this computer, which a run started here is on where its options name none. A
  * part that is not valid reads as unset, and the rest stays.
  */
@@ -203,8 +204,9 @@ export const PICKED_AGENT = defineSetting<AgentPick & { profile?: string }>({
     const driver = word(value['driver'])
     const model = word(value['model'])
     const effort = word(value['effort'])
+    const context = contextPickOf(value['context'])
     const profile = value['profile']
-    return { ...(driver !== undefined ? { driver } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(isProfileId(profile) ? { profile } : {}) }
+    return { ...(driver !== undefined ? { driver } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(context !== undefined ? { context } : {}), ...(isProfileId(profile) ? { profile } : {}) }
   },
 })
 

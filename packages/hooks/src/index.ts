@@ -61,6 +61,11 @@ export { originUrl, projectNameOf, repositoryAddress, repositorySpelling, type G
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {
   PUBLISH_LEVELS,
+  DEFAULT_CONTEXT_CAP,
+  LEAST_CONTEXT_CAP,
+  contextCapOf,
+  contextPickOf,
+  type ContextPick,
   type Publish,
   type RunOptions,
   type AgentDriverOptions,

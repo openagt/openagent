@@ -692,3 +692,28 @@ test('a resume waits while another process of the run holds its lock, then reads
     await removeRepo(repo)
   }
 })
+
+test("a session's context cap reaches its agent's start, its mark keeps the pick, and a resume goes on with it; none picked is the default cap, full is none", async () => {
+  const repo = await testRepo()
+  try {
+    const caps: (number | undefined)[] = []
+    const driver: Driver = {
+      id: 'fake',
+      start: opts => {
+        caps.push(opts.contextCap)
+        return new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
+      },
+    }
+    const full = await runCommand(repo, { prompt: 'read it all', context: 'full', driver, now: () => NOW, modules: testModules() })
+    assert.equal(full.status, 'done')
+    assert.equal(runnerMark((await findRun(repo, full.id))!)?.context, 'full')
+    const capped = await runCommand(repo, { prompt: 'read some', driver, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
+    assert.deepEqual(caps, [undefined, 500_000])
+    caps.length = 0
+    await resumeRun(repo, { id: full.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: capped.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
+    assert.deepEqual(caps, [undefined, 500_000])
+  } finally {
+    await removeRepo(repo)
+  }
+})

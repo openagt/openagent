@@ -1,6 +1,6 @@
 import { isSkillName } from './names.js'
 import type { DataWrite } from '@openagt/store-filesystem'
-import { isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
+import { contextPickOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
@@ -65,6 +65,8 @@ export interface Lasting {
   baseCommit?: string
   /** What the run was started for, as whoever started it names it (`run --for`): a thread on the git host, its address, so the next call there finds this run. */
   for?: string
+  /** How much conversation its session holds (`run --context`): a cap in tokens, or the model's full window; the default cap when absent. */
+  context?: ContextPick
   /** The repos a session has as context (`run --repos`), each a copy in its folder. */
   repos?: SessionRepo[]
   /** The person's projects the session may bring in itself (`run --projects`), by name and folder. */
@@ -125,6 +127,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
   const pluginsWithout = pluginsOf(mark.pluginsWithout)
   const projectSkills = mark.projectSkills === 'all' || mark.projectSkills === 'none' ? mark.projectSkills : namesOf(mark.projectSkills, isSkillName)
   const startedFor = teamCallerOf(mark.startedFor)
+  const context = contextPickOf(mark.context)
   return {
     ...(isPublish(mark.publish) ? { publish: mark.publish } : {}),
     ...(typeof mark.base === 'string' ? { base: mark.base } : {}),
@@ -132,6 +135,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(typeof mark.gitAccount === 'string' ? { gitAccount: mark.gitAccount } : {}),
     ...(typeof mark.baseCommit === 'string' ? { baseCommit: mark.baseCommit } : {}),
     ...(typeof mark.for === 'string' ? { for: mark.for } : {}),
+    ...(context !== undefined ? { context } : {}),
     ...(repos !== undefined && repos.length > 0 ? { repos } : {}),
     ...(projects !== undefined && projects.length > 0 ? { projects } : {}),
     ...(isProfileId(mark.profile) ? { profile: mark.profile } : {}),

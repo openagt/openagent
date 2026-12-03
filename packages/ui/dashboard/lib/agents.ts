@@ -52,6 +52,15 @@ export function modelContextWindow(agent: AgentSaid | undefined, id: string | un
   return id === undefined ? undefined : listed(agent, id)?.contextWindow
 }
 
+/**
+ * The Context card's total: the model's window, or the session's cap where that is less, as its
+ * agent compacts the conversation there. A window nobody said stays unsaid: the cap alone may be
+ * more than the model holds.
+ */
+export function cappedWindow(window: number | undefined, cap: number | undefined): number | undefined {
+  return window !== undefined && cap !== undefined ? Math.min(window, cap) : window
+}
+
 /** A coding agent as a module offers it for a pick: its id (`value`), its name, its models by their names, and why it lists none. */
 export interface CodingAgent {
   value: string

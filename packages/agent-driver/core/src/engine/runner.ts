@@ -55,6 +55,7 @@ export function runArgs(run: SpawnedRun): string[] {
   if (run.mark) args.push('--mark')
   if (run.model !== undefined) args.push('--model', run.model)
   if (run.effort !== undefined) args.push('--effort', run.effort)
+  if (run.context !== undefined) args.push('--context', String(run.context))
   if (run.driver !== undefined) args.push('--driver', run.driver)
   if (run.publish !== undefined) args.push('--publish', run.publish)
   // One argument, flag and text: a text that opens with a dash would read as a flag of its own.
