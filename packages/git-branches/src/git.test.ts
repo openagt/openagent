@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, pushBranch, GitTimeoutError, isGitTimeout } from './git.js'
+import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, pushBranch, pushReason, GitTimeoutError, isGitTimeout } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 
 /**
@@ -132,4 +132,28 @@ test("a push failure shows git's reason, not the command echoed back", () => {
   const err = new Error("Command failed: git push origin b\nfatal: 'origin' does not appear to be a git repository\n")
   assert.equal(gitReason(err), "fatal: 'origin' does not appear to be a git repository")
   assert.equal(gitReason(new Error('something odd')), 'something odd')
+})
+
+test("a refused push says why, from git's rejected line, not its last one; GitHub's workflow refusal in plain words, with what to do", async () => {
+  // What git wrote when GitHub refused a branch that changes a workflow (2026-12-02).
+  const workflow = [
+    'Command failed: git push origin agent-ticket-types-checkout',
+    'To https://github.com/suleimansh/ticket-platform.git',
+    ' ! [remote rejected] agent-ticket-types-checkout -> agent-ticket-types-checkout (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)',
+    "error: failed to push some refs to 'https://github.com/suleimansh/ticket-platform.git'",
+  ].join('\n')
+  const git: GitRunner = async () => {
+    throw new Error(workflow)
+  }
+  const pushed = await pushBranch('/repo', 'agent-ticket-types-checkout', git)
+  assert.equal(pushed.ok, false)
+  const said = pushed.ok === false ? pushed.error : ''
+  assert.doesNotMatch(said, /failed to push some refs/)
+  assert.match(said, /^GitHub refused it: the branch changes the workflow file \.github\/workflows\/ci\.yml/)
+  assert.match(said, /gh auth refresh -s workflow/)
+  // Any other rejection: its reason, as git gives it.
+  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), 'fetch first')
+  // A host that says why on its own lines.
+  assert.equal(pushReason(new Error('remote: \nremote: error: GH006: Protected branch update failed for refs/heads/main.\nerror: failed to push some refs to \'x\'')), 'error: GH006: Protected branch update failed for refs/heads/main.')
+  assert.equal(pushReason(new Error('fatal: could not read Username')), 'fatal: could not read Username')
 })

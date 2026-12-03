@@ -121,3 +121,41 @@ describe('the line after a press', () => {
     await waitFor(() => expect(line().hidden).toBe(true))
   })
 })
+
+describe('the line after a refused press', () => {
+  test("why it was refused is said whole under the line, and stays as the step is read again, until it is dismissed or the press says otherwise", async () => {
+    const reason = 'Could not push the branch: GitHub refused it: the branch changes the workflow file .github/workflows/ci.yml, and the GitHub login OpenAgent pushes with may not change workflows. Give that login the workflow permission (`gh auth refresh -s workflow` in a terminal) and press again, or take the change to .github/workflows/ci.yml out of the branch.'
+    let answer: { ok: true } | { ok: false; error: string } = { ok: false, error: reason }
+    const run = vi.fn(async () => answer)
+    let reads = 0
+    const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
+    const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
+    const modules = mountedOf({ views: { 'chat.work': [row] }, actions: { 'chat.handoff': [open] } })
+    const page = (props: UiWorkProps) => (
+      <ModulesContext.Provider value={modules}>
+        <NextStepLine work={props} />
+      </ModulesContext.Provider>
+    )
+    const session = { ...work, agentId: 'r9' }
+    const { rerender } = render(page(session))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open PR' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(reason)
+    expect(alert.querySelector('p')!.className).not.toContain('truncate')
+    // The step is read again (the branch moved): the reason stays, said once, the press beside it.
+    const before = reads
+    rerender(page({ ...session, saving: true }))
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
+    expect(screen.getAllByRole('alert').map(each => each.textContent)).toEqual([reason])
+    expect(screen.getByRole('button', { name: 'Open PR' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Refused again, then pressed once more and done: what it says now takes the reason's place.
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await screen.findByRole('alert')
+    answer = { ok: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})

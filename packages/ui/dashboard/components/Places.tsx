@@ -339,7 +339,9 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
   const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}) }), [projectId, agentId, repo])
   const { offers, reask } = useOffers('chat.handoff', on, projectId, again)
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
-  useEffect(() => setSaid(null), [again, agentId, repo])
+  useEffect(() => setSaid(null), [agentId, repo])
+  // What a press did is said until the work moves on; why it was refused, until the person dismisses it or presses again.
+  useEffect(() => setSaid(was => (was?.error ? was : null)), [again])
   // Every place showing this repo's step asks again after a press in any of them.
   const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}`
   useEffect(() => {
@@ -368,7 +370,8 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
   })
   const pending = running ?? settling
   const down = useContext(DaemonDown)
-  const inPanel = useContext(WorkRowPlace) === 'activity'
+  const place = useContext(WorkRowPlace)
+  const inPanel = place === 'activity'
   const offered = offers ?? []
   const notes = offered.filter(each => each.offer.note !== undefined)
   const [first, ...more] = offered.filter(each => !each.offer.noteOnly)
@@ -380,8 +383,9 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
   const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
   return (
     <>
-      {said && (
-        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 truncate text-xs', said.error ? 'text-danger' : 'text-muted-foreground')}>
+      {/* Why a press was refused, whole: in the line above the message box it is said under the line instead (`NextStepLine`). */}
+      {said && !(said.error && place === 'line') && (
+        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 text-xs', said.error ? 'break-words whitespace-pre-line text-danger' : 'truncate text-muted-foreground')}>
           {said.text}
         </span>
       )}

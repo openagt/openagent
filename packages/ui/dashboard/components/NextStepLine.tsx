@@ -75,12 +75,15 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
     if (prSeen.current !== prState) forget()
     prSeen.current = prState
   }, [prState, forget])
-  const saying = now.count === 0 && said !== undefined
-  const shown = (now.count > 0 && hidden !== now.step) || saying
+  // Why a press was refused is said whole, under the line, until it is dismissed or a press says otherwise.
+  const refused = said?.error === true ? said.text : undefined
+  const saying = now.count === 0 && said !== undefined && refused === undefined
+  const stepShown = (now.count > 0 && hidden !== now.step) || saying
+  const shown = stepShown || refused !== undefined
   const more = now.count - 1
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pt-2" hidden={!shown}>
-      <div role="group" aria-label="Next step" className="flex min-h-10 items-center gap-1 rounded-lg border border-border bg-card py-1 pr-1 pl-3 shadow-xs">
+      <div role="group" aria-label="Next step" className={cn('flex min-h-10 items-center gap-1 rounded-lg border border-border bg-card py-1 pr-1 pl-3 shadow-xs', !stepShown && 'hidden')}>
         {saying && (
           <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 flex-1 truncate text-sm', said.error ? 'text-danger' : 'text-muted-foreground')}>
             {said.text}
@@ -117,6 +120,14 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
           <TooltipContent>Hide until the next step</TooltipContent>
         </Tooltip>
       </div>
+      {refused !== undefined && (
+        <div role="alert" className="mt-1 flex items-start gap-2 rounded-lg border border-danger/30 py-2 pr-1 pl-3 text-sm text-danger">
+          <p className="min-w-0 flex-1 break-words whitespace-pre-line">{refused}</p>
+          <button type="button" aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" onClick={forget}>
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
