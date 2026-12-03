@@ -3,7 +3,7 @@ import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronRight, Copy, ImageIcon, PencilLine } from 'lucide-react'
+import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
@@ -403,50 +403,40 @@ function TurnFiles({ files, onOpen, footer }: { files: readonly ChangedFile[]; o
   )
 }
 
-// A message the working agent has not read yet, as one line under the live one: its text cut to a
-// line in a small box, which opens to the whole of it on a press. Under the box, at its right, in
-// the place and the look of a sent message's line of its time and copy: when the agent reads it
-// ("Queued" for after the turn, else at its next step), Send now, and on hover the copy and Cancel
-// and edit. They stood to the left of the box, at the middle of its height, far from the eye on a
-// long message and unlike a sent one (2026-12-03). Drawn as a whole bubble, each pushed what the
-// agent is doing out of view: with five waiting, none of it showed.
+// A message sent while the agent works that it has not read yet, as Claude Code on the web keeps
+// one: a bubble as a sent message's, and under it, at its right, in the place and the look of a
+// sent message's line of its time and copy, when the agent reads it, a small Send now, and on hover
+// the copy and Cancel and edit. Nothing is drawn to the left of the bubble (2026-12-03). A message
+// queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
+// (`QueuedBar.tsx`).
 function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
   const [open, setOpen] = useState(false)
   const down = useContext(DaemonDown)
   const store = useImageStore()
+  const tall = isTall(text)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
-      {open && store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label="Your message, waiting" className={`min-w-0 rounded-lg rounded-br-sm bg-card text-foreground shadow-sm ring-1 ring-hairline ${open ? 'max-w-[80%] px-4 py-2' : 'max-w-[60%] px-3'}`}>
-        {open ? (
-          <>
-            <Markdown text={text} />
-            <button type="button" onClick={() => setOpen(false)} aria-expanded className="mt-1 text-xs text-muted-foreground hover:text-foreground">
-              Show less
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setOpen(true)} aria-expanded={false} title={text} className="flex max-w-full items-center gap-1.5 text-left text-sm leading-7">
-            {images !== undefined && images.length > 0 && (
-              <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground" aria-label={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}>
-                <ImageIcon className="size-3.5" aria-hidden />
-                {images.length > 1 ? images.length : null}
-              </span>
-            )}
-            <span className="min-w-0 truncate">{text.replace(/\s+/g, ' ').trim()}</span>
+      {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
+      <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
+        <div className={tall && !open ? PROMPT_CUT : ''}>
+          <Markdown text={text} />
+        </div>
+        {tall && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+            {open ? 'Show less' : 'Show more'}
           </button>
         )}
       </div>
-      {/* Its line, under the box as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
+      {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
       <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
-        <span className="shrink-0 px-1 text-xs leading-6">{waiting.later ? 'Queued' : "Read at the agent's next step"}</span>
+        <span className="shrink-0 px-1 text-xs leading-6">Read at the agent's next step</span>
         {waiting.onSendNow && (
           <button
             type="button"
             onClick={waiting.onSendNow}
             disabled={down || waiting.sendingNow}
-            title="The agent reads the messages waiting at its next step; what it runs goes on in the background"
-            className="shrink-0 rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+            title="The agent reads the messages waiting now; what it runs goes on in the background"
+            className="shrink-0 rounded-md px-1.5 text-xs leading-6 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
           >
             {waiting.sendingNow ? 'Sending…' : 'Send now'}
           </button>
@@ -503,11 +493,9 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
   )
 }
 
-/** A message the working agent has not read yet, and what can be done with it. */
+/** A message the working agent has not read yet, read at its next step, and what can be done with it. */
 export interface Waiting {
-  /** Sent for after the turn (⌘Enter): "Queued"; Send now has the agent read it at its next step all the same. */
-  later: boolean
-  /** Send now: the agent reads it, and every message waiting with it, at its next step, a queued one too. */
+  /** Send now: the agent reads it, and every message waiting with it, at once. */
   onSendNow?: (() => void) | undefined
   /** Send now is on its way. */
   sendingNow?: boolean | undefined

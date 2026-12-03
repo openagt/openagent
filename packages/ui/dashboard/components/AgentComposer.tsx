@@ -64,6 +64,7 @@ export function AgentComposer({
   contextSet,
   publish,
   row,
+  overBox,
   options,
 }: {
   projectId: string
@@ -97,6 +98,8 @@ export function AgentComposer({
   publish?: string | undefined
   /** The row above the box: where the session started. */
   row?: ReactNode
+  /** What stands right on the box, under that row: the messages queued for after the turn. */
+  overBox?: ReactNode
   /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
   options?: RunOptions | undefined
 }) {
@@ -304,6 +307,7 @@ export function AgentComposer({
         submitBusyLabel={live ? 'Sending…' : 'Continuing…'}
         inAgent
         sessionRow={row}
+        overBox={overBox}
         sessionContext={context}
         {...(contextSet ? { addContext: contextSet.add, removeContext: contextSet.remove } : {})}
         // The launcher's menu, the project fixed: the modules' rows, as the session's record keeps its

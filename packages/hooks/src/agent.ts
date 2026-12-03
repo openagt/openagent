@@ -745,8 +745,12 @@ export type InboxLine =
   | { kind: 'answer'; question: string; answer: string }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
   | { kind: 'cancel'; id: string }
-  /** Hand the waiting messages to the agent now: what it is running goes on in the background, as Claude Code's Send now does. */
-  | { kind: 'now' }
+  /**
+   * Hand the waiting messages to the agent now: what it is running goes on in the background, as
+   * Claude Code's Send now does. With `id`, the message `id` queued for after the turn (`later`) is
+   * handed over too, read at the agent's next step: the send-now of its row in the queued messages' bar.
+   */
+  | { kind: 'now'; id?: string }
   /**
    * Stop one task the agent runs while it goes on: a command it left in the background, or a
    * subagent, by the id its driver said it by (a {@link BackgroundTask}'s `id`, a subagent's

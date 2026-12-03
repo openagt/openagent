@@ -604,10 +604,8 @@ describe('EventList session line', () => {
       { kind: 'driver', event: { type: 'steered', text: 'And this one?', id: 'm1', images: [other] } },
     ]
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
-    render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', later: false, images: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    // One still waiting is one line, saying how many images it goes with; opened, they stand over it.
-    expect(screen.getAllByRole('list', { name: 'Images' })).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: /And a third/ }))
+    render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', images: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    // One still waiting is a bubble as a sent one is: its images stand over it too.
     const rows = screen.getAllByRole('list', { name: 'Images' })
     expect(rows.map(row => [...row.querySelectorAll('img')].map(img => img.getAttribute('src')))).toEqual([[`/_images/${shot}`], [`/_images/${other}`], [`/_images/${shot}`]])
     // In the chat a tile has no X: what was sent stays sent.
@@ -1296,7 +1294,7 @@ describe('EventList queued messages', () => {
   test('a message the working agent has not read yet is the last row: my box, with Send now under it, and on hover Cancel and edit', () => {
     const onSendNow = vi.fn()
     const onEdit = vi.fn()
-    render(<EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', later: false, onSendNow, onEdit }]} stick={false} />)
+    render(<EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', onSendNow, onEdit }]} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', 'queued-m1'])
     const box = screen.getByLabelText('Your message, waiting')
     expect(box.textContent).toBe('and then this')
@@ -1313,41 +1311,44 @@ describe('EventList queued messages', () => {
     const { DaemonDown } = await import('../lib/use-daemon-health.js')
     render(
       <DaemonDown.Provider value>
-        <EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', later: false, onSendNow: vi.fn(), onEdit: vi.fn() }]} stick={false} />
+        <EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', onSendNow: vi.fn(), onEdit: vi.fn() }]} stick={false} />
       </DaemonDown.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Send now' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Cancel and edit message' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  test('one sent for after the turn says "Queued", with no Send now', () => {
-    render(<EventList events={[prompt]} working queued={[{ id: 'm1', text: 'later on', later: true, onEdit: () => {} }]} stick={false} />)
-    expect(screen.getByText('Queued')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
+  test("its line is under the bubble, at its right, as a sent message's time and copy are: when it is read, Send now, the copy, Cancel and edit; nothing to the bubble's left", () => {
+    render(<EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', onSendNow: vi.fn(), onEdit: vi.fn() }]} stick={false} />)
+    const box = screen.getByLabelText('Your message, waiting')
+    const line = screen.getByRole('group', { name: 'Waiting message' })
+    expect(box.parentElement).toBe(line.parentElement)
+    expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(box.previousElementSibling).toBeNull()
+    expect(line.className).toContain('justify-end')
+    const parts = Array.from(line.querySelectorAll('span, button')).filter(el => el.tagName === 'BUTTON' || el.children.length === 0)
+    expect(parts.map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual(["Read at the agent's next step", 'Send now', 'Copy this message', 'Cancel and edit message'])
   })
 
   test('several waiting messages are each a row, in the order sent; none waiting, none drawn', () => {
-    const { rerender } = render(<EventList events={[prompt]} working queued={[{ id: 'a', text: 'one', later: false }, { id: 'b', text: 'two', later: true }]} stick={false} />)
+    const { rerender } = render(<EventList events={[prompt]} working queued={[{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }]} stick={false} />)
     expect(screen.getAllByLabelText('Your message, waiting').map(n => n.textContent)).toEqual(['one', 'two'])
     rerender(<EventList events={[prompt]} working stick={false} />)
     expect(screen.queryByLabelText('Your message, waiting')).toBeNull()
   })
 
-  test('a waiting message is one line under the live one, whatever its length, and opens to the whole of it on a press', () => {
-    const long = 'Also make the seat map work on a phone:\n\n- pinch to zoom\n- tap a seat to pick it'
-    render(<EventList events={[prompt, said]} working queued={['a', 'b', 'c', 'd', 'e'].map(id => ({ id, text: `${id}: ${long}`, later: true }))} stick={false} />)
-    const boxes = screen.getAllByLabelText('Your message, waiting')
-    expect(boxes.map(box => within(box).getByRole('button', { expanded: false }).querySelector('.truncate')!.textContent)).toEqual(
-      ['a', 'b', 'c', 'd', 'e'].map(id => `${id}: Also make the seat map work on a phone: - pinch to zoom - tap a seat to pick it`),
-    )
+  test('a waiting message is a bubble as a sent one is, under the live line; a long one is cut, and opens to the whole of it on a press', () => {
+    const long = Array.from({ length: 12 }, (_, at) => `- step ${at + 1} of the seat map on a phone`).join('\n')
+    render(<EventList events={[prompt, said]} working queued={[{ id: 'a', text: 'Also:\n\n- pinch to zoom' }, { id: 'b', text: long }]} stick={false} />)
+    const [short, tall] = screen.getAllByLabelText('Your message, waiting')
+    expect(short!.textContent).toContain('pinch to zoom')
+    expect(within(short!).queryByRole('button', { name: 'Show more' })).toBeNull()
     // The live line comes before them all.
     const order = [...document.querySelectorAll('[data-testid="live-line"], [aria-label="Your message, waiting"]')]
     expect(order[0]!.getAttribute('data-testid')).toBe('live-line')
-    fireEvent.click(within(boxes[0]!).getByRole('button', { expanded: false }))
-    const opened = screen.getAllByLabelText('Your message, waiting')[0]!
-    expect(within(opened).queryByRole('button', { expanded: false })).toBeNull()
-    expect(opened.textContent).toContain('pinch to zoom')
-    expect(within(opened).getByRole('button', { name: 'Show less' })).toBeTruthy()
+    fireEvent.click(within(tall!).getByRole('button', { name: 'Show more' }))
+    expect(within(tall!).getByRole('button', { name: 'Show less' })).toBeTruthy()
+    expect(tall!.textContent).toContain('step 12')
   })
 
   test('while the agent works, its next output glides the chat up, from the frame after it opened at its place; an ended chat does not glide', async () => {

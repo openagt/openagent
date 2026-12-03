@@ -87,12 +87,13 @@ let queuedIds = 0
 const edited: string[] = []
 const givenBack: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, row, publish }: { publish?: string; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, row, overBox, publish }: { publish?: string; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack) giveBack.current = text => void givenBack.push(text)
     return (
       <>
         {row}
+        {overBox}
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'and then this', later: false })}>queue-one</button>
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'after the turn', later: true })}>queue-later</button>
         <button type="button" onClick={() => onSending?.('add a logout button')}>continue-it</button>
@@ -529,14 +530,45 @@ describe('a message sent while the agent works', () => {
     expect(Array.from(line.querySelectorAll('span, button')).filter(el => el.children.length === 0 || el.tagName === 'BUTTON').map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual(["Read at the agent's next step", 'Send now', 'Copy this message', 'Cancel and edit message'])
   })
 
-  test('one queued with ⌘Enter says Queued and has Send now too: the run is asked to read it at its next step', () => {
+  test('one queued with ⌘Enter is not in the chat: the bar over the box says it, with its send now, edit and remove', async () => {
     sendNow.mockClear()
+    withdrawMessage.mockClear()
+    edited.length = 0
     render(view({ live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-later'))
-    const line = screen.getByRole('group', { name: 'Waiting message' })
-    expect(within(line).getByText('Queued')).toBeTruthy()
-    fireEvent.click(within(line).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1')
+    fireEvent.click(screen.getByText('queue-later'))
+    const [first, second] = [`m${queuedIds - 1}`, `m${queuedIds}`]
+    expect(queuedBoxes()).toHaveLength(0)
+    const bar = screen.getByRole('region', { name: 'Queued messages' })
+    expect(within(bar).getByText('2 messages queued')).toBeTruthy()
+    expect(within(bar).getAllByRole('listitem').map(row => row.textContent)).toEqual(['after the turn', 'after the turn'])
+    // Right on the box, under the session's row: after the line of the session's next step (the pull request's), before the box.
+    const composer = screen.getByText('queue-one')
+    expect(bar.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Send now: the run hands it to the agent at its next step, and it waits in the chat as the others do.
+    fireEvent.click(within(within(bar).getAllByRole('listitem')[0]!).getByRole('button', { name: 'Send now' }))
+    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1', first)
+    await waitFor(() => expect(queuedBoxes().map(box => box.textContent)).toEqual(['after the turn']))
+    expect(within(screen.getByRole('region', { name: 'Queued messages' })).getByText('1 message queued')).toBeTruthy()
+    // Edit takes it back into the box; remove takes it back, and that is all.
+    fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Edit' }))
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', second)
+    expect(edited).toEqual(['after the turn'])
+    expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
+    fireEvent.click(screen.getByText('queue-later'))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Remove' }))
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', `m${queuedIds}`)
+    expect(edited).toEqual(['after the turn'])
+    expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
+  })
+
+  test('a queued message the agent read is in the chat where it landed, and the bar has it no more', () => {
+    const { rerender } = render(view({ live: true, events: [start('go'), text] }))
+    fireEvent.click(screen.getByText('queue-later'))
+    expect(screen.getByRole('region', { name: 'Queued messages' })).toBeTruthy()
+    rerender(view({ live: true, events: [start('go'), text, { kind: 'driver', event: { type: 'result', text: 'Hi.' } } as RunEvent, start('after the turn')] }))
+    expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
+    expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go', 'after the turn'])
   })
 
   test('Send now, which sends every waiting message, is under the last of them, says it is on its way and says why the run refused it', async () => {

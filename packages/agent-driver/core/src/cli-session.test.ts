@@ -399,7 +399,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   assert.ok(events.some(e => e.type === 'steered' && e.id === 'a'), 'the landing is said')
 })
 
-test('Send now on a message queued for after the turn hands it to the agent at its next step, as the others; one taken back stays back', async () => {
+test('Send now on a message queued for after the turn hands that one to the agent at its next step; another queued, or one taken back, stays back', async () => {
   const { mkdtemp } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
@@ -420,20 +420,25 @@ test('Send now on a message queued for after the turn hands it to the agent at i
   }
   const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, steered: async line => `${line.text} (steered)` })
   await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
+  await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Not this one.', id: 'x', later: true })
   await appendInbox(inbox, { kind: 'cancel', id: 'x' })
   await tick(400)
-  assert.deepEqual(steered, [], 'queued: it waits for the turn to end')
-  await appendInbox(inbox, { kind: 'now' })
+  assert.deepEqual(steered, [], 'queued: they wait for the turn to end')
   await appendInbox(inbox, { kind: 'now' })
   await tick(400)
-  assert.deepEqual(steered, [{ id: 'q', words: 'After the turn. (steered)' }], 'Send now hands it over, once, with what goes with a message read mid-turn')
-  assert.equal(hurried, 2)
+  assert.deepEqual(steered, [], 'a Send now of the others hands no queued one over')
+  await appendInbox(inbox, { kind: 'now', id: 'q' })
+  await appendInbox(inbox, { kind: 'now', id: 'q' })
+  await appendInbox(inbox, { kind: 'now', id: 'x' })
+  await tick(400)
+  assert.deepEqual(steered, [{ id: 'q', words: 'After the turn. (steered)' }], 'its own Send now hands it over, once, with what goes with a message read mid-turn')
+  assert.equal(hurried, 4)
   agent.say('read q')
   await tick()
   agent.exit(0)
   const done = await turn
-  assert.deepEqual(done.held ?? [], [], 'read: nothing is held for after the turn')
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['r'], 'the other queued one is the prompt after the turn')
 })
 
 test('the parser is told the turn is over however it ends, so nothing it holds keeps the process alive', async () => {
