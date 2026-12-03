@@ -111,7 +111,7 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
   const [fixed, setFixed] = useState(0)
   const items = (useAttention(projectId, undefined, fixed) ?? []).filter(item => item.kind === 'setup' && item.scope === 'project')
   const [failed, setFailed] = useState<string | null>(null)
-  // What a fix said it did ("The folder is up to date."), said where its item was once the item is gone.
+  // What a fix said it did ("Pulled: the folder is up to date."), said where its item was once the item is gone.
   const [done, setDone] = useState<string | null>(null)
   const { fixOf, pending, overlay } = useAttentionFixes(projectId, result => {
     setFailed(result.ok ? null : result.error)

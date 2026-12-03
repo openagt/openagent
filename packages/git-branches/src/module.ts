@@ -223,7 +223,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
       scope: 'project',
       id: 'folder-behind',
       words: `This project’s folder is ${counted(behind.behind)} behind ${behind.branch}.`,
-      fix: { label: 'Update folder', action: 'update-folder' },
+      fix: { label: 'Pull', action: 'update-folder' },
     })
   }
   const options = args.options?.['git-branches']

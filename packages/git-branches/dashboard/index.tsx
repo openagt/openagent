@@ -44,13 +44,13 @@ const removeWorktree: UiActionAt<'chat.menu'> = {
   run: (host, on) => server(host).removeCheckout(on.projectId, { agentId: on.agentId }),
 }
 
-/** Bring the project's folder up to its remote's main branch: the fix of the item that says it is behind. */
+/** Pull: bring the project's folder up to its remote's main branch, the fix of the item that says it is behind. "Update folder" did not say what it does. */
 const updateFolder: UiActionAt<'attention.fix'> = {
   place: 'attention.fix',
   id: 'update-folder',
-  label: 'Update folder',
-  busyLabel: 'Updating…',
-  run: async (host, on) => (on.projectId === undefined ? { ok: false, error: 'No project to update.' } : server(host).updateProjectFolder(on.projectId, {})),
+  label: 'Pull',
+  busyLabel: 'Pulling…',
+  run: async (host, on) => (on.projectId === undefined ? { ok: false, error: 'No project to pull.' } : server(host).updateProjectFolder(on.projectId, {})),
 }
 
 export default defineUiModule({

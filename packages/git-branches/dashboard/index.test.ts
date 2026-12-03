@@ -28,12 +28,13 @@ describe("the session's menu: Remove worktree", () => {
   })
 })
 
-test("the fix of a project's folder behind its remote updates the folder; with no project there is none to update", async () => {
+test("the fix of a project's folder behind its remote is Pull, which brings the folder up; with no project there is none to pull", async () => {
   const call = vi.fn(async (): Promise<ModuleCallResult> => ({ ok: true, output: { ok: true } }))
   const host = fakeHost('@openagt/git-branches', { call })
   expect(await action('attention.fix', 'update-folder').run!(host, { projectId: 'p1' })).toEqual({ ok: true })
   expect(call).toHaveBeenCalledWith('p1', 'updateProjectFolder', {})
-  expect(await action('attention.fix', 'update-folder').run!(host, {})).toEqual({ ok: false, error: 'No project to update.' })
+  expect(await action('attention.fix', 'update-folder').run!(host, {})).toEqual({ ok: false, error: 'No project to pull.' })
+  expect([action('attention.fix', 'update-folder').label, action('attention.fix', 'update-folder').busyLabel]).toEqual(['Pull', 'Pulling…'])
 })
 
 test("the Auto menu's levels: Commit everywhere, Publish branch where the work can be pushed", () => {
