@@ -759,14 +759,26 @@ const AT_END_PX = 8
  * growth of the chat while it follows brings its end back into view (gliding, while the agent works).
  * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows.
  */
-function KeepFollowing({ viewport, stick, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
+function KeepFollowing({ viewport, stick, settling = false, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
   // A chat that opens following its end follows it, and so does one whose agent goes again; one
   // opened elsewhere (an ended run's last reply) waits for the person to reach the end. The page's
   // state of the run going quiet for a moment, mid-answer, stops nothing: only the person does.
-  const following = useRef(stick)
+  const following = useRef(stick || settling)
   useEffect(() => {
     if (stick) following.current = true
   }, [stick])
+  // An ended run's chat opens at its end, and on a slow page before the plugins that draw its
+  // messages are in: the rows come up with no words, then grow by them, and the chat, which follows
+  // nothing, was left short of its end by what they grew. Until they are drawn it stays at its end,
+  // unless the person scrolled away; then it follows nothing again.
+  const settled = useRef(!settling)
+  useLayoutEffect(() => {
+    if (settling || settled.current) return
+    settled.current = true
+    const view = viewport.current
+    if (view && following.current) view.scrollTop = view.scrollHeight
+    if (!stick) following.current = false
+  }, [settling, stick, viewport])
   useEffect(() => {
     const view = viewport.current
     if (!view || typeof ResizeObserver === 'undefined') return
@@ -986,7 +998,8 @@ export function EventList({
   onOpenScreen?: (() => void) | undefined
 }) {
   // The fenced blocks a module shows elsewhere: ask's question block, which its card asks.
-  const elsewhere = blocksShownElsewhere(useMountedModules())
+  const texts = useMountedModules()
+  const elsewhere = blocksShownElsewhere(texts)
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
@@ -1193,7 +1206,7 @@ export function EventList({
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
       <Glide working={working} onGlide={setGlide} />
-      <KeepFollowing viewport={viewport} stick={stick} keyed={scrollKeyed} />
+      <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} keyed={scrollKeyed} />
       <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
       {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
       {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}

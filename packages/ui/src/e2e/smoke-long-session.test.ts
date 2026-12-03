@@ -155,3 +155,18 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     await page.getByLabel('Output').getByText('printed 1.5', { exact: true }).waitFor()
   })
 })
+
+test('a long session whose page draws its messages late, the plugins that draw them slow to come, still stands at its end once they are drawn', needsChrome, async () => {
+  await flow('long-session-slow-plugins', async page => {
+    // The rows come up with no words a second after the page asked, then grow by them.
+    await page.route('**/_rpc/onModules', async route => {
+      await new Promise(resolve => setTimeout(resolve, 2500))
+      await route.continue()
+    })
+    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
+    await page.waitForTimeout(500)
+    const opened = await chat(page)
+    assert.ok(opened.toEnd <= 2, `the chat is at its end (${opened.toEnd}px from it)`)
+  })
+})
