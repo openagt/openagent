@@ -7,43 +7,43 @@ description: Where the project's tickets live, how to read and change them, how 
 
 The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository; your checkout does not contain them.
 
-Read and change them with the `tickets` command, always run by its full name: `npx @openagt/tickets@0.1`. Never pass `--force`: it is a person's.
+Read and change them with the `tickets` command, which is on your PATH: run it as `tickets`, never through `npx`, which would look for it on npm, where it is not. Never pass `--force`: it is a person's.
 
 Every command prints one JSON document; a refusal is `{"ok":false,"reason":…}` with why on stderr, exit 1; a wrong command line prints what was wrong and a pointer to `--help` on stderr, nothing on stdout, exit 2. Every `<file>` below is a ticket's filename (`2042-01-01_some-ticket.md`) or the `tickets/…` path a queue entry links to; `put` also takes the ticket's `.plan.md` and `meta.json`.
 
 ## Read
 
 ```
-npx @openagt/tickets@0.1 list                 every open ticket, as one JSON array; a row: file, title, summary, date,
+tickets list                 every open ticket, as one JSON array; a row: file, title, summary, date,
                                                     planned, and when set priority, topics, issue, pr (set: the ticket is in
                                                     review), waiting (what it waits on), effort, uncertainty, outdated (the
                                                     plan says so), locked, lockedBy
-npx @openagt/tickets@0.1 show <file>          one ticket: its text, its plan, who holds it
-npx @openagt/tickets@0.1 meta                 when the tickets last caught up with the issue tracker:
+tickets show <file>          one ticket: its text, its plan, who holds it
+tickets meta                 when the tickets last caught up with the issue tracker:
                                                     {"lastImportedAt": <ISO 8601>}, or {} when no import was recorded
 ```
 
 ## Change
 
 ```
-npx @openagt/tickets@0.1 put <file>           write one whole file under tickets/ from stdin, creating it if new
-                                                    (npx @openagt/tickets@0.1 put <file> < draft.md): a ticket, its plan, or meta.json
+tickets put <file>           write one whole file under tickets/ from stdin, creating it if new
+                                                    (tickets put <file> < draft.md): a ticket, its plan, or meta.json
                                                     holding the object meta shows
-npx @openagt/tickets@0.1 close <file>         when the ticket is not wanted, when its work is done with no pull
+tickets close <file>         when the ticket is not wanted, when its work is done with no pull
                                                     request to merge, or for the tracker update once its pull request merged:
                                                     remove the ticket with its plan and claim; refused while someone else
-                                                    holds it; its queue entry, if any, stays: `npx @openagt/queue@0.1 done` it
+                                                    holds it; its queue entry, if any, stays: `queue done` it
 ```
 
 ## Claim before you plan or work a ticket
 
 ```
-npx @openagt/tickets@0.1 claim <file>         {"ok":true,"file":…,"holder":…,"earlier":[…]}: the ticket is yours;
+tickets claim <file>         {"ok":true,"file":…,"holder":…,"earlier":[…]}: the ticket is yours;
                                                     earlier: who claimed it before you, newest first, each a run's id or
                                                     a branch; read what they did before you start
                                                     {"ok":false,"reason":"claimed","holder":…}: someone else's: pick another,
                                                     and never remove or overwrite their claim
-npx @openagt/tickets@0.1 release <file>       lift your own claim when the plan or the work is done, and before you
+tickets release <file>       lift your own claim when the plan or the work is done, and before you
                                                     stop unless you closed the ticket: nothing lifts a claim on a timeout
                                                     {"ok":true,"file":…,"holder":…}: your claim is lifted
                                                     {"ok":false,"reason":"no-lock"}: nobody holds it: nothing to lift
@@ -58,12 +58,12 @@ npx @openagt/tickets@0.1 release <file>       lift your own claim when the plan 
 When the repository has the `queue` skill, a ticket goes on the agent queue as a link, its title as the label, at the ticket's own `Priority:` (5 when it has none):
 
 ```
-npx @openagt/queue@0.1 add '[<title>](tickets/<file>)' --priority <N>
+queue add '[<title>](tickets/<file>)' --priority <N>
 ```
 
-A plan is asked for on the queue as the sentence `Create tickets/<name>.plan.md`. Once you wrote a ticket's plan, however you were asked to: `npx @openagt/queue@0.1 done` that entry when the queue holds it, and release your claim.
+A plan is asked for on the queue as the sentence `Create tickets/<name>.plan.md`. Once you wrote a ticket's plan, however you were asked to: `queue done` that entry when the queue holds it, and release your claim.
 
-Once the work is committed and its pull request is open: `npx @openagt/queue@0.1 done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes tickets/<file>` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
+Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes tickets/<file>` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
 
 ## Formats
 

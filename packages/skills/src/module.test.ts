@@ -1,15 +1,18 @@
 import { strict as assert } from 'node:assert'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { test } from 'node:test'
-import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
+import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
 import { fakeRun } from '@openagt/hooks/testing'
 import { skillsModule } from './module.js'
 
 const git = nodeGitRunner()
+const run = promisify(execFile)
 const commit = (repo: string, message: string) => git(['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message], repo)
 
 /** A package with a skill's text and the command the text teaches. */
@@ -42,10 +45,39 @@ test("a run's skills are linked into its checkout for every coding agent, with t
     await step.run(ctx)
 
     for (const dir of HARNESS_SKILL_DIRS) assert.match(await readFile(join(checkout, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir} has the module's skill`)
-    assert.equal(await realpath(join(checkout, 'node_modules', '.bin', 'queue')), join(queue, 'bin', 'queue'), 'with its command')
+    // With its command on the agent's PATH, from its package's folder, the branches skill's too; nothing of it in the checkout.
+    const path = ctx.env['PATH']!.split(delimiter)
+    assert.deepEqual(path.slice(0, 3), [CLI_BIN_DIR.replace(/[\\/]$/, ''), join(queue, 'bin'), join(tickets, 'bin')])
+    assert.equal(await lstat(join(checkout, 'node_modules')).then(() => true, () => false), false, 'nothing in the checkout a package manager rewrites')
     assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
     assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the run leaves out is out of its checkout')
     assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test("a run's commands still run after the project installs its packages: they are on its agent's PATH, not in the checkout's node_modules", async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-path-')))
+  const repo = join(base, 'repo')
+  try {
+    await mkdir(repo)
+    await git(['init', '-q', '-b', 'main'], repo)
+    await writeFile(join(repo, 'package.json'), '{"name":"shop","private":true}\n')
+    await git(['add', '-A'], repo)
+    await commit(repo, 'init')
+    const tickets = await skillPackage(base, 'tickets')
+    await writeFile(join(tickets, 'bin', 'tickets'), '#!/bin/sh\necho "the tickets of $PWD"\n')
+    await chmod(join(tickets, 'bin', 'tickets'), 0o755)
+    const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
+    const ctx = fakeRun({ project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, skills: [{ name: 'tickets', dir: tickets, command: 'tickets' }] })
+    await skillsModule().hooks['run.step']![0]!.run(ctx)
+    // What `pnpm install` (or npm, yarn, bun) does to the folder: written anew, nothing of ours kept.
+    await rm(join(checkout, 'node_modules'), { recursive: true, force: true })
+    await mkdir(join(checkout, 'node_modules', '.bin'), { recursive: true })
+    const env = { ...process.env, ...ctx.env }
+    const ran = await run('sh', ['-c', 'tickets && command -v branches'], { cwd: checkout, env })
+    assert.equal(ran.stdout, `the tickets of ${checkout}\n${join(CLI_BIN_DIR, 'branches')}\n`)
   } finally {
     await rm(base, { recursive: true, force: true })
   }

@@ -323,13 +323,12 @@ test("a fresh session with no project is told the names of the projects it may b
   const fresh: RunContext = fakeRun({ id: 'run11', options: given, workspace: folder })
   await projects.run(fresh)
   assert.deepEqual(fresh.context, [projectsLine(['shop'])])
-  // Its command is linked where the agent starts: `npx @openagt/git-branches@0.1` runs this copy, with nothing asked of npm.
-  assert.equal(await exists(join(folder, 'node_modules', '.bin', 'branches')), true)
-  assert.equal(await exists(join(folder, 'node_modules', '@openagt', 'git-branches', 'package.json')), true)
+  // Nothing is linked in its folder: its agent has the `branches` command on its PATH (the skills module's step).
+  assert.equal(await exists(join(folder, 'node_modules')), false)
   await rm(folder, { recursive: true, force: true })
   assert.equal(
     projectsLine(['shop', 'blog']),
-    "Projects you can work on: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `npx @openagt/git-branches@0.1 add <name>`: it copies the project into this session's folder and prints where.",
+    "Projects you can work on: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add <name>`: it copies the project into this session's folder and prints where.",
   )
   const resumed: RunContext = fakeRun({ id: 'run11', options: given, resume: { text: 'go on' } })
   await projects.run(resumed)

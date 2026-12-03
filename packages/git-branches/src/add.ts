@@ -69,5 +69,5 @@ export function addRefusalLine(outcome: Extract<AddOutcome, { ok: false }>): str
 
 /** What a session that may bring in the person's projects is told of them with its first prompt (Auto). */
 export function projectsLine(names: readonly string[]): string {
-  return `Projects you can work on: ${names.join(', ')}. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run \`npx @openagt/git-branches@0.1 add <name>\`: it copies the project into this session's folder and prints where.`
+  return `Projects you can work on: ${names.join(', ')}. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run \`branches add <name>\`: it copies the project into this session's folder and prints where.`
 }

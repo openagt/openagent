@@ -15,8 +15,6 @@ import { unpublishedItems, unpublishedRuns, withCopies, type Unpublished } from 
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreePath, type AddedWorktree } from './worktree.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV, type SessionProject } from './add.js'
-import { linkPackage } from './command-link.js'
-import { OWN_SKILL } from './skill-links.js'
 
 /**
  * git-branches, the module (#2394): where a run works, made before anything is linked into it;
@@ -124,9 +122,8 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
  * Injected names, not a command that lists them (Rom, 11-24: cheaper). A project the session has a
  * copy of already is not offered; a resume was told them when it began.
  *
- * The command is this package's, run by its full name (`npx @openagt/git-branches@0.1`): a checkout
- * of a project has it linked with this package's skill, and a session's own folder, which gets no
- * such skill, has it linked here, so the agent runs this copy and npm is never asked.
+ * The command is this package's, `branches`, which every run's agent has on its PATH (the skills
+ * module's step), a session with no project's too.
  */
 async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   const options = ctx.options['git-branches'] ?? {}
@@ -136,7 +133,6 @@ async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   if (projects.length === 0) return
   ctx.env[PROJECTS_ENV] = JSON.stringify(projects)
   ctx.env[SESSION_ENV] = ctx.id
-  if (!ctx.project && ctx.workspace !== undefined) await linkPackage(ctx.workspace, ctx.workspace, OWN_SKILL.package!, git).catch(() => {})
   if (ctx.project || ctx.resume) return
   const offered = projects.filter(project => !(options.repos ?? []).some(repo => repo.from === project.dir))
   if (offered.length > 0) ctx.context.push(projectsLine(offered.map(project => project.name)))

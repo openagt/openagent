@@ -58,13 +58,12 @@ export async function relinkCheckout(repo: string, path: string, opts: CheckoutS
  * directory at the root, `.branches/` would ride any sweeping `git add -A` onto a code branch —
  * through the repository's own exclude file, so no tracked file changes; `node_modules` is
  * gitignored, so a fresh checkout has none and a link that cannot be made is a worse run, not a
- * failed one; the package and its command are linked into a checkout that has neither, so the skill's
- * `npx @openagt/git-branches@0.1` runs this copy and downloads nothing (`command-link.ts`); a link under `.branches/` is a view, and the next reconcile pass makes it.
+ * failed one; a link under `.branches/` is a view, and the next reconcile pass makes it. The skills'
+ * commands are not in the checkout: the agent has them on its PATH (`command-link.ts`).
  */
 async function settle(repo: string, path: string, git: GitRunner, skills: readonly SkillLink[] = []): Promise<void> {
   await excludeFromGit(repo, `/${BRANCHES_DIR}`, undefined, git).catch(() => {})
   await linkDependencies(repo, path).catch(() => [])
-  // After the project's own tools: a project that installed this package keeps its copy of the command.
   await linkSkill(repo, path, skills, git)
   await reconcileBranchLinks(repo, { git }).catch(() => {})
 }

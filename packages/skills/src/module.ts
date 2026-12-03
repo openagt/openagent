@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, relinkCheckout, sessionCopies, sessionFolder, skillLink, type SkillLink } from '@openagt/git-branches'
+import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
 import { type GitRunner, defineModule, RunOrder, sessionsHome, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { leavingOut } from './left-out.js'
 
@@ -14,6 +14,10 @@ import { leavingOut } from './left-out.js'
  * from an earlier leg was made by whatever version ran then: its links are brought to what a new
  * one gets. A project's own skill of a name takes the place of the module's: an entry already in
  * the checkout is left as it is.
+ *
+ * Their commands (a skill's `command`, and the branches skill's own) are on the agent's PATH, from
+ * the folders of the packages that ship them: never in the checkout, whose `node_modules/.bin` the
+ * project's package manager rewrites on every install (`command-link.ts`).
  *
  * Then the skills of the run's copies of other repositories (their own `.claude/skills` and
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
@@ -33,12 +37,18 @@ async function linkSkills(ctx: RunContext, git: GitRunner): Promise<void> {
   const workspace = ctx.workspace
   if (workspace === undefined) return
   const links = await Promise.all(ctx.skills.map(skillLink))
+  ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...links]), ctx.env['PATH'] ?? process.env['PATH'])
   if (!ctx.project) await linkSkillsInFolder(workspace, links, git)
   else await relinkCheckout(ctx.project.dir, workspace, { skills: links, without: leavingOut(ctx.options.skills?.project, git) }, git)
   const fromCopies = await copySkills(ctx.id, sessionsHome())
   if (fromCopies.length === 0) return
   if (!ctx.project) await linkSkillsInFolder(workspace, fromCopies, git)
   else await linkSkill(ctx.project.dir, workspace, fromCopies, git)
+}
+
+/** The packages whose commands `skills` teach. */
+function commandsOf(skills: readonly SkillLink[]): PackageLink[] {
+  return skills.flatMap(skill => (skill.package ? [skill.package] : []))
 }
 
 /**

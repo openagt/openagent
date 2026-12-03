@@ -6,7 +6,7 @@ import type { GitRunner, RunSkill } from '@openagt/hooks'
 import { packageBins, readManifest } from './package-bins.js'
 import { excludeFromGit } from './git-exclude.js'
 import { nodeLinkFs } from './worktree-deps.js'
-import { entryExists, linkPackage, packageLinkPaths, type PackageLink } from './command-link.js'
+import { entryExists, type PackageLink } from './command-link.js'
 import { CLI_BIN_DIR } from './bin-dir.js'
 
 /**
@@ -42,14 +42,14 @@ export const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 export interface SkillLink {
   name: string
   dir: string
-  /** The package the skill's text calls by its full name, when the skill has a command: linked with its commands (`command-link.ts`). */
+  /** The package whose command the skill's text runs, when it teaches one: put on the agent's PATH (`command-link.ts`). */
   package?: PackageLink
 }
 
 /**
  * A module's skill (`run.skills`), as it is linked: its folder, and, for one that teaches a
- * command, its package with that command, so the text's `npx <package>` runs the copy linked in
- * the checkout, with nothing downloaded. One whose package has no such command is linked without it.
+ * command, its package with that command, which the agent is given on its PATH (`command-link.ts`).
+ * One whose package has no such command is linked without it.
  */
 export async function skillLink(skill: RunSkill): Promise<SkillLink> {
   const given = resolve(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir))
@@ -63,7 +63,7 @@ export async function skillLink(skill: RunSkill): Promise<SkillLink> {
 
 /**
  * This package's own skill, as a {@link SkillLink}, with its command: the skill's text runs
- * `npx @openagt/git-branches@0.1`, which finds this copy linked in the checkout (`command-link.ts`).
+ * `branches`, this copy, which every run's agent has on its PATH (`command-link.ts`).
  */
 export const OWN_SKILL: SkillLink = { name: SKILL_NAME, dir: SKILL_DIR, package: { name: '@openagt/git-branches', dir: SKILL_DIR, bins: { branches: join(CLI_BIN_DIR, 'branches') } } }
 
@@ -88,7 +88,7 @@ export async function linkSkillsInFolder(folder: string, skills: readonly SkillL
   await linkSkills(folder, folder, skills, git)
 }
 
-/** Each of `skills` linked under `root` for every harness, each link hidden by `hide` when there is one, then the skill's package. */
+/** Each of `skills` linked under `root` for every harness, each link hidden by `hide` when there is one. */
 async function linkSkills(repo: string, root: string, skills: readonly SkillLink[], git: GitRunner, hide?: (dir: string, name: string) => Promise<void>): Promise<void> {
   const fs = nodeLinkFs()
   for (const skill of skills) {
@@ -104,13 +104,12 @@ async function linkSkills(repo: string, root: string, skills: readonly SkillLink
         // A filesystem that refuses the link: the agent still starts, without the skill.
       }
     }
-    if (skill.package) await linkPackage(repo, root, skill.package, git)
   }
 }
 
-/** The paths of a skill's links, relative to a checkout: its text for every harness, and its package's links when it has one. */
+/** The paths of a skill's links, relative to a checkout: its text, for every harness. */
 export function skillLinkPaths(skill: SkillLink): string[] {
-  return [...HARNESS_SKILL_DIRS.map(dir => `${dir}/${skill.name}`), ...(skill.package ? packageLinkPaths(skill.package) : [])]
+  return HARNESS_SKILL_DIRS.map(dir => `${dir}/${skill.name}`)
 }
 
 /** The file a skill's link is hidden by, in the folder the link is in. */

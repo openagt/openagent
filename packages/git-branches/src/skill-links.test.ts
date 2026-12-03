@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { nodeGitRunner } from './git.js'
@@ -9,9 +9,6 @@ import { createCheckout, relinkCheckout } from './checkout.js'
 import { HARNESS_SKILL_DIRS, linkSkill, SKILL_DIR, SKILL_NAME, skillLink, skillLinkPaths } from './skill-links.js'
 
 const git = nodeGitRunner()
-
-/** The links that carry this package's command into a checkout: the command, and the package `npx` finds by its full name. */
-const COMMAND_LINKS = ['node_modules/.bin/branches', 'node_modules/@openagt/git-branches']
 
 async function repoWithOneCommit(): Promise<string> {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'skill-links-')))
@@ -73,7 +70,7 @@ test('a caller-named skill is linked beside the package\'s own, under its own na
   }
 })
 
-test('a caller-named skill that has a command gets its package and its command linked too, hidden from git', async () => {
+test('a caller-named skill that has a command is linked as its text alone: its command is on the agent\'s PATH, never in the checkout', async () => {
   const repo = await repoWithOneCommit()
   const other = await realpath(await mkdtemp(join(tmpdir(), 'other-skill-')))
   try {
@@ -81,13 +78,11 @@ test('a caller-named skill that has a command gets its package and its command l
     await writeFile(join(other, 'package.json'), '{"name":"@acme/skill-other","version":"0.1.0"}\n')
     await writeFile(join(other, 'other-cli'), '#!/bin/sh\necho other ran\n', { mode: 0o755 })
     const skill = { name: 'other', dir: other, package: { name: '@acme/skill-other', dir: other, bins: { other: join(other, 'other-cli') } } }
-    assert.deepEqual(skillLinkPaths(skill), ['.claude/skills/other', '.agents/skills/other', 'node_modules/.bin/other', 'node_modules/@acme/skill-other'])
+    assert.deepEqual(skillLinkPaths(skill), ['.claude/skills/other', '.agents/skills/other'])
     const { path } = await createCheckout(repo, { agentId: 'a3', skills: [skill] })
-    for (const link of skillLinkPaths(skill)) assert.equal(await realpath(join(path, link)), link.endsWith('.bin/other') ? join(other, 'other-cli') : other, link)
+    for (const link of skillLinkPaths(skill)) assert.equal(await realpath(join(path, link)), other, link)
+    assert.equal(await lstat(join(path, 'node_modules')).then(() => true, () => false), false, 'nothing in node_modules, which the project\'s package manager rewrites')
     assert.equal((await git(['status', '--porcelain'], path)).trim(), '')
-    // The package's links by the repository's exclude file; the skill's, by the checkout's own (the next test).
-    const hidden = (await readFile(join(repo, '.git', 'info', 'exclude'), 'utf8')).split('\n')
-    for (const link of skillLinkPaths(skill)) assert.equal(hidden.includes(`/${link}`), link.startsWith('node_modules/'), `/${link}`)
   } finally {
     await rm(repo, { recursive: true, force: true })
     await rm(other, { recursive: true, force: true })
@@ -140,14 +135,12 @@ test('a checkout that stayed is brought to what a new one gets: links that are m
     await writeFile(join(other, 'SKILL.md'), '---\nname: other\n---\n# Other\n')
     // A checkout made before the caller had a skill to link, and before this package linked itself.
     const { path } = await createCheckout(repo, { agentId: 'a4' })
-    await rm(join(path, 'node_modules'), { recursive: true, force: true })
     await unlink(join(path, HARNESS_SKILL_DIRS[1], SKILL_NAME))
     await relinkCheckout(repo, path, { skills: [{ name: 'other', dir: other }] })
     for (const dir of HARNESS_SKILL_DIRS) {
       assert.equal(await realpath(join(path, dir, SKILL_NAME)), await realpath(SKILL_DIR))
       assert.equal(await realpath(join(path, dir, 'other')), other)
     }
-    for (const link of COMMAND_LINKS) assert.ok(await realpath(join(path, link)), `${link} is back`)
     assert.equal((await git(['status', '--porcelain'], path)).trim(), '')
   } finally {
     await rm(repo, { recursive: true, force: true })
@@ -161,17 +154,13 @@ test('a link of the package\'s that points at an install that is gone is made ag
   try {
     const { path } = await createCheckout(repo, { agentId: 'a5' })
     const ours = join(path, HARNESS_SKILL_DIRS[0], SKILL_NAME)
-    const command = join(path, COMMAND_LINKS[0]!)
-    for (const link of [ours, command]) {
-      await unlink(link)
-      await symlink(gone, link)
-    }
+    await unlink(ours)
+    await symlink(gone, ours)
     const theirs = join(path, HARNESS_SKILL_DIRS[1], SKILL_NAME)
     await unlink(theirs)
     await symlink('../nowhere', theirs)
     await relinkCheckout(repo, path)
     assert.equal(await realpath(ours), await realpath(SKILL_DIR))
-    assert.ok(await realpath(command), 'the command link works again')
     assert.equal(await readlink(theirs), '../nowhere')
   } finally {
     await rm(repo, { recursive: true, force: true })
