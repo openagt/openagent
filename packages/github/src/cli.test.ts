@@ -113,6 +113,32 @@ test('open: on the current branch or --branch, with the words given; --merge arm
   }
 })
 
+test("open, pressed in the dashboard for a session: the body is signed with the session's agent, as the agent signs a request it opens itself, over any run record", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  const git = nodeGitRunner()
+  try {
+    await git(['init', '-q', '-b', 'agent-fix'], dir)
+    await git(['config', 'user.email', 't@t'], dir)
+    await git(['config', 'user.name', 't'], dir)
+    await writeFile(join(dir, 'a'), 'a')
+    await git(['add', '-A'], dir)
+    await git(['commit', '-q', '-m', 'init'], dir)
+    await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'codex', model: 'gpt-5.6' }))
+    const created: string[][] = []
+    const gh: GhRunner = async args => {
+      if (args[1] === 'list') return '[]'
+      if (args[1] === 'create') return (created.push(args), 'https://github.com/o/r/pull/42\n')
+      throw new Error(`unexpected ${args.join(' ')}`)
+    }
+    const body = '- Fix it\n\nOpened from OpenAgent session `r1`.'
+    const opened = await run(dir, ['open', '--title=Fix it', `--body=${body}`], { gh, env: { AGENT_DIARY: join(dir, 'r1.jsonl') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' } })
+    assert.equal(opened.code, 0)
+    assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort\n\n${body}`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('merge: a number, a draft marked ready first, then armed; not-open and merge-failed are refusals with their detail', async () => {
   const calls: string[][] = []
   const gh = (view: unknown, merge: () => Promise<string> = async () => ''): GhRunner => async args => {
