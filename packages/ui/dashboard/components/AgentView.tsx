@@ -36,6 +36,7 @@ import { NextStepLine } from './NextStepLine.js'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
+import { runPrs } from '../lib/pr-marks.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
@@ -285,12 +286,17 @@ export function AgentView({
   )
   const { column } = useActivityPlace()
   // Where the session runs, right above the message box. It is there whatever stands in the box's place.
+  // Its pull requests, as its row in the sidebar marks them: the labels above the box turn with it.
+  const prs = useMemo(
+    () => runPrs({ ...(card?.pr ? { pr: card.pr } : {}), ...(card?.prState ? { prState: card.prState } : {}), ...(card?.earlierPrs ? { earlierPrs: card.earlierPrs } : {}), ...(card?.copyPrs ? { copyPrs: card.copyPrs } : {}) }),
+    [card?.pr, card?.prState, card?.earlierPrs, card?.copyPrs],
+  )
   const row = (
     <SessionRow
       runsOn={runsOn}
       target={target}
       elsewhere={elsewhere || card?.otherHost === true}
-      run={{ projectId, agentId, working }}
+      run={{ projectId, agentId, working, prs }}
     />
   )
 
@@ -361,7 +367,9 @@ export function AgentView({
             editInBox={editInBox}
             giveBack={giveBack}
             focusBox={focusBox}
-            {...(contextWindow !== undefined ? { context: <ContextCircle used={card?.contextTokens ?? 0} size={contextWindow} /> } : {})}
+            // How full the context is, a ring at the right of the row under the box while the session works. On one
+            // that does not, a ring standing still there read as a spinner that never stopped: the Activity panel says it.
+            {...(going && contextWindow !== undefined ? { context: <ContextCircle used={card?.contextTokens ?? 0} size={contextWindow} /> } : {})}
             contextSet={contextSet}
             // A card with no level has none: a message may have taken it away.
             publish={card ? card.publish : picks?.publish}

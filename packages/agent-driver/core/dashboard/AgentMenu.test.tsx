@@ -289,6 +289,18 @@ describe('the control under the message box', () => {
     expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' })
   })
 
+  test("the launcher's line comes in whole: the account with the model from the first word, not added seconds later while how full each account is still being read", async () => {
+    const { host: base } = hostFor()
+    // How full each account is takes seconds to read, each account's quota asked: here it never answers.
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'usage' ? new Promise(() => {}) : base.callComputer(name, input)))
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: 'Opus 5.5 Low · Ada' }))
+    expect(say.mock.calls.flatMap(([said]) => (said ? [said.short] : []))).toEqual(['Opus 5.5 Low · Ada'])
+    // Its menu names the account, and says how full it is once that is read.
+    expect((await screen.findByRole('button', { name: 'Account' })).textContent).toBe('Ada')
+  })
+
   test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {
     const { host } = hostFor({ agents: [OFFERED[0], { ...OFFERED[1], models: { models: [], error: '`codex` not found', missing: true } }], list: { claude: [], codex: [{ name: 'This computer', who: 'Ada L', own: true }], notInstalled: ['codex'] } })
     renderWithHost(<Box box="launcher" />, host)

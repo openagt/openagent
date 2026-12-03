@@ -25,7 +25,7 @@ import { RunMark } from './RunMark.js'
 import { waitingTone } from './WaitingList.js'
 import { agentOf, modelName, useAgents, useNamesRuns } from '../lib/agents.js'
 import { PackageLogo } from './Logins.js'
-import { PR_MARKS, type PrState } from '../lib/pr-marks.js'
+import { PR_MARKS, runPrs, type RunPr } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -923,17 +923,6 @@ const AGE_WORD = 'shrink-0 text-[11px] leading-4 text-muted-foreground tabular-n
 
 /** What a row shows beside its name and its age, by the person's picks: whose run it is, and which coding agent ran it. */
 type Showing = { person: boolean; agent: boolean }
-
-/** One of a run's pull requests, and how it stands when the git host said. */
-type RunPr = { number: number; state?: PrState | undefined }
-
-/** A run's pull requests, the earlier ones first and each once: the ones it opened before, then the one it has now. */
-function runPrs(agent: AgentMeta): RunPr[] {
-  const now = agent.pr ? [{ number: agent.pr.number, ...(agent.prState ? { state: agent.prState } : {}) }] : []
-  // A session's copies of other repositories have requests of their own: the row counts them with the project's.
-  const copies = (agent.copyPrs ?? []).map(({ number, state }) => ({ number, ...(state ? { state } : {}) }))
-  return [...(agent.earlierPrs ?? []).filter(earlier => !now.some(pr => pr.number === earlier.number)).map(({ number, state }) => ({ number, ...(state ? { state } : {}) })), ...now, ...copies]
-}
 
 /**
  * A run's pull requests as marks: one glyph per state they stand in, in the git host's colours, and

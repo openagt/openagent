@@ -214,10 +214,10 @@ export function AgentMenu({
 }
 
 /** The menu's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
-function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
+function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[]; known: boolean } {
   const host = useModuleHost()
-  const { views, pick } = useAllAccounts(host, on, true)
-  return agents.map(agent => {
+  const { views, known, pick } = useAllAccounts(host, on, true)
+  const menuAgents = agents.map(agent => {
     const view = agent.list !== undefined ? views?.[agent.list] : undefined
     if (!view || view.accounts.length === 0 || agent.missing) return agent
     return {
@@ -227,6 +227,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): MenuAgent[] {
       accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} />,
     }
   })
+  return { agents: menuAgents, known }
 }
 
 /** The control under the message box: the launcher's pick, the session's said, the profile's. */
@@ -349,7 +350,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const offered = useAgentsOffered(host)
   const agents = agentOptions(offered)
   // Who runs it is picked where what runs is, in the launcher: a profile's accounts are its own ticks.
-  const withAccounts = useMenuAgents(agents, box === 'launcher')
+  const { agents: withAccounts, known: accountsKnown } = useMenuAgents(agents, box === 'launcher')
   const { picked, pick } = usePicked(host)
   const switching = useAction()
   const currentOptions = useRef(options)
@@ -364,7 +365,8 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const levels = modelEfforts(agent, on.model)
   const current = agents.find(one => one.value === agent?.id)
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
-  const ready = box !== 'launcher' || slice.driver !== undefined || picked !== undefined
+  // The launcher's line says the model and the account its run takes in one step: once the accounts are read, so the account is not added to a line already drawn.
+  const ready = box !== 'launcher' || ((slice.driver !== undefined || picked !== undefined) && accountsKnown)
   const said = ready && agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.

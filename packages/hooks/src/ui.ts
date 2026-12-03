@@ -253,8 +253,15 @@ export interface UiComposerControlProps {
   say(said: UiControlSaid | undefined): void
 }
 
-/** What the labels at the end of the row above a session's message box are given: the run, and whether its agent is working. */
-export type UiChatLabelsProps = UiRunProps
+/** What the labels at the end of the row above a session's message box are given: the run, whether its agent is working, and its pull requests. */
+export interface UiChatLabelsProps extends UiRunProps {
+  /**
+   * The run's pull requests, oldest first (the ones it opened before, the one its record names, its
+   * copies'), each with how it stands as the list of runs marks it: the state its row in the
+   * sidebar, its title bar and its Changes rows show, so a label turns with them.
+   */
+  prs: readonly (PullRequest & { state?: PullRequestState | undefined })[]
+}
 
 /**
  * The view places, by name: what an entry says of itself there (`entry`), and what its
