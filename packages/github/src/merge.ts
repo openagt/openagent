@@ -27,7 +27,9 @@ const ALREADY_GREEN = /clean status/i
 export async function armMerge(repo: string, number: number, gh: GhRunner, watch: WatchStarter = spawnMergeWatch): Promise<MergeArming> {
   try {
     await gh(['pr', 'merge', String(number), '--squash', '--auto'], repo)
-    return { outcome: 'auto-armed' }
+    // gh merges a request that is green already at once, `--auto` or not, and says so in no way
+    // its exit tells: GitHub is asked. A request it cannot say of counts as armed, as gh's answer said.
+    return (await stateOf(repo, number, gh).catch(() => undefined)) === 'MERGED' ? { outcome: 'merged' } : { outcome: 'auto-armed' }
   } catch (err) {
     const refusal = errorMessage(err)
     try {
@@ -44,6 +46,11 @@ export async function armMerge(repo: string, number: number, gh: GhRunner, watch
     }
     return { outcome: 'failed', error: refusal }
   }
+}
+
+/** The request's state on GitHub: `OPEN`, `MERGED` or `CLOSED`. */
+async function stateOf(repo: string, number: number, gh: GhRunner): Promise<unknown> {
+  return (JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state'], repo)) as { state?: unknown }).state
 }
 
 /** What landing a request did: armed as `open --merge` arms, or why not. */

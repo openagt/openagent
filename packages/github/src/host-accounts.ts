@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { callerNow, type HostAccounts } from '@openagt/hooks'
 import { HOST } from './accounts.js'
-import { readAccounts, runCli, type GithubAccounts } from './cli.js'
+import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.js'
 import { accountsFor } from './team.js'
 
 // OpenAgent's GitHub accounts as the dashboard and the other modules ask for them outside a run:
@@ -12,11 +12,14 @@ import { accountsFor } from './team.js'
 /** What one of the package's commands answered, run in this process: its JSON, or the line it refused with. */
 export type CliAnswer = { ok: true; output: unknown } | { ok: false; error: string }
 
+/** What a press's command runs with instead of the real services (a scripted gh); swapped in tests. */
+export const cliWiring: { deps: CliDeps } = { deps: {} }
+
 /** Run one of the package's commands in this process, in `cwd` (the person's home folder when unsaid), as a press of the dashboard's does. */
 export async function cliAnswer(args: string[], cwd: string = homedir()): Promise<CliAnswer> {
   const out: string[] = []
   const err: string[] = []
-  const code = await runCli(args, { cwd, stdout: line => out.push(line), stderr: line => err.push(line) })
+  const code = await runCli(args, { cwd, stdout: line => out.push(line), stderr: line => err.push(line) }, cliWiring.deps)
   if (code !== 0) return { ok: false, error: err.at(-1)?.trim() || `github ${args[0] ?? ''} failed` }
   try {
     return { ok: true, output: JSON.parse(out.join('\n')) as unknown }
