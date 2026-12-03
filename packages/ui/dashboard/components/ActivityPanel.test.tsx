@@ -90,3 +90,13 @@ describe("a session's Activity panel", () => {
     expect(within(part('Changes')).getByText('p1 r1 true')).toBeTruthy()
   })
 })
+
+describe("a session's quota in its Activity panel", () => {
+  test('the figure as the newest reading says it, and when it resets: the chat says it only as it changes', () => {
+    render(<ActivityPanel {...base} quota={{ window: 'seven_day', status: 'allowed_warning', percentUsed: 61, resetsAt: Date.UTC(2026, 11, 8, 17) }} />)
+    expect(part('Quota').textContent).toMatch(/^QuotaThe seven-day quota is running low: 61% used\.Resets /)
+    cleanup()
+    render(<ActivityPanel {...base} />)
+    expect(screen.queryByRole('region', { name: 'Quota' })).toBeNull()
+  })
+})

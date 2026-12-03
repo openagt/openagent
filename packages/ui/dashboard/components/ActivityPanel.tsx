@@ -5,6 +5,7 @@ import { EnvironmentRow, repoPath } from './EnvironmentRow.js'
 import { lasted, useNow } from './BackgroundTasksPane.js'
 import { StopTask } from './StopTask.js'
 import type { UiWorkProps } from '../module/index.js'
+import { formatResetMoment } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
 import { ViewsAt } from './Places.js'
@@ -48,6 +49,7 @@ export function ActivityPanel({
   project,
   branch,
   context,
+  quota,
   background,
   finished = 0,
   subagents,
@@ -64,6 +66,8 @@ export function ActivityPanel({
   branch?: string | undefined
   /** How full the session's context is, as its last turn left it; none when nobody can measure it. */
   context?: { used: number; size: number } | undefined
+  /** The account's quota as the newest reading of the session says it: what the chat says once, when it changes. */
+  quota?: { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined
   /** What the agent waits on in the background now. */
   background: readonly BackgroundTask[]
   /** How many of the commands it ran in the background have finished meanwhile. */
@@ -107,6 +111,12 @@ export function ActivityPanel({
           </div>
           {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. */}
           <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : 'As of the last turn.'}</p>
+        </Part>
+      )}
+      {quota && (quota.status !== 'allowed' || quota.percentUsed !== undefined) && (
+        <Part name="Quota">
+          <p className={cn(quota.status === 'rejected' && 'text-danger')}>{quotaWords(quota)}</p>
+          <p className="text-xs text-muted-foreground">{`Resets ${formatResetMoment(quota.resetsAt)}.`}</p>
         </Part>
       )}
       {(background.length > 0 || subagents.length > 0 || finished > 0) && (
@@ -238,4 +248,13 @@ export function ActivityButton({ children }: { children: ReactNode }) {
       </PopoverContent>
     </Popover>
   )
+}
+
+/** The quota as it stands, in a line: its window, how full, and that it runs low or is used up. */
+function quotaWords(quota: { window: string; status: string; percentUsed?: number }): string {
+  const window = quota.window.replace(/_/g, '-')
+  const used = quota.percentUsed !== undefined ? `${Math.round(quota.percentUsed)}% used` : undefined
+  if (quota.status === 'allowed') return `The ${window} quota: ${used ?? 'room left'}.`
+  const state = quota.status === 'rejected' ? 'used up' : 'running low'
+  return `The ${window} quota is ${state}${used ? `: ${used}` : ''}.`
 }

@@ -721,6 +721,36 @@ function shownAsRow(e: RunEvent): boolean {
   return true
 }
 
+/**
+ * The quota readings worth a row: the ones that say a change, a window running low or used up where the reading before
+ * said otherwise. The agent reports one after almost every step, and said as a row each time, "The seven-day quota is
+ * running low" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
+ * panel's ({@link quotaNow}).
+ */
+export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {
+  const shown = new Set<RunEvent>()
+  let last: string | undefined
+  for (const e of events) {
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const state = `${e.event.limit.status} ${e.event.limit.window}`
+    if (state !== last && e.event.limit.status !== 'allowed') shown.add(e)
+    last = state
+  }
+  return shown
+}
+
+/** The quota as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
+export function quotaNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const { limit } = e.event
+    const own = limit.windows?.find(window => window.window === limit.window)
+    return { window: limit.window, status: limit.status, ...(own?.percentUsed !== undefined ? { percentUsed: own.percentUsed } : {}), resetsAt: limit.resetsAt }
+  }
+  return undefined
+}
+
 // The room the log's scroller keeps for a scroll bar on its right, written on it as `--log-gutter`:
 // none where the scroll bar lies over the content (a phone's, a Mac's), its width where it takes
 // room of its own, shown or not. Read again as the scroller changes its size.
@@ -1070,7 +1100,8 @@ export function EventList({
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
   // Every row and every passed end, in their turns; `shown` is the rows alone.
-  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  const quotaRows = useMemo(() => quotaChanges(events), [events])
+  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
   // Every event and the message just sent: what the turn going on is read off.
   const told = sent === undefined ? events : [...events, sent]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.

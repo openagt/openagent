@@ -18,7 +18,7 @@ const shownText = (el: Element): string | null => {
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
-const { EventList, askedReplies, backgroundFinished, backgroundWait, quietEnds, replyBeforeEnd } = await import('./EventList.js')
+const { EventList, askedReplies, backgroundFinished, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('./EventList.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
@@ -1566,5 +1566,21 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(backgroundFinished([prompt, two, none, { kind: 'driver', event: { type: 'text', text: 'They ended.' } }])).toBe(0)
     // A new turn counts its own.
     expect(backgroundFinished([prompt, two, one, prompt])).toBe(0)
+  })
+})
+
+describe('the quota readings in the chat', () => {
+  const reading = (status: string, percentUsed: number, window = 'seven_day'): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window, resetsAt: Date.UTC(2026, 11, 8, 17), windows: [{ window, percentUsed, resetsAt: Date.UTC(2026, 11, 8, 17) }] } } })
+  test('a reading is a row only where it says a change: one "running low" for a run of them, again once it was allowed between, and when it is used up', () => {
+    const steps: RunEvent[] = [reading('allowed', 59), reading('allowed_warning', 60), reading('allowed_warning', 61), reading('allowed_warning', 61), reading('rejected', 100), reading('allowed', 10), reading('allowed_warning', 70)]
+    const shown = quotaChanges(steps)
+    expect(steps.map(step => shown.has(step))).toEqual([false, true, false, false, true, false, true])
+    expect(quotaNow(steps)).toEqual({ window: 'seven_day', status: 'allowed_warning', percentUsed: 70, resetsAt: Date.UTC(2026, 11, 8, 17) })
+  })
+
+  test('the chat says "running low" once between the steps of a turn, not after each', () => {
+    const step = (label: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label } })
+    render(<EventList events={[reading('allowed_warning', 60), step('Read a.ts'), reading('allowed_warning', 61), step('Read b.ts'), reading('allowed_warning', 61)]} stick={false} />)
+    expect(screen.getAllByText(/quota is running low/)).toHaveLength(1)
   })
 })

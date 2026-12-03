@@ -12,7 +12,7 @@ import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer, type QueuedMessage } from './AgentComposer.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { onRunCheckout } from '../rpc/reads.js'
-import { backgroundFinished, backgroundWait, type WaitingMessage } from './EventList.js'
+import { backgroundFinished, backgroundWait, quotaNow, type WaitingMessage } from './EventList.js'
 import { ViewsAt, useOptionsAt } from './Places.js'
 import { useAction } from '../lib/use-action.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '../lib/draft-handoff.js'
@@ -255,6 +255,8 @@ export function AgentView({
   const listedProject = useProjects().find(one => one.id === projectId)
   const background = useMemo(() => (feedLive ? (backgroundWait(shown) ?? []) : []), [feedLive, shown])
   const finished = useMemo(() => (feedLive ? backgroundFinished(shown) : 0), [feedLive, shown])
+  // The quota as it stands: the chat says it once, as it changes, and the panel keeps the figure.
+  const quota = useMemo(() => quotaNow(whole), [whole])
   const subagents = useMemo(
     () =>
       callSubagents(shown)
@@ -271,6 +273,7 @@ export function AgentView({
       project={projectName ? { name: projectName, address: listedProject?.remote } : undefined}
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
+      quota={quota}
       background={background}
       finished={finished}
       subagents={subagents}
