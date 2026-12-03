@@ -1,6 +1,6 @@
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type RunFound, type PullRequestState } from '@openagt/hooks'
-import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, originGit, pushBranchByName, pushRefusalLine, workAt } from '@openagt/git-branches'
+import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, pushBranchByName, pushRefusalLine, workAt } from '@openagt/git-branches'
 import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { cachedPrStates, holdRequest, requestsRead } from './pulls.js'
@@ -223,6 +223,8 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo }: { agentId: s
   const outcome = (merged.output as { outcome?: unknown }).outcome
   if (outcome === 'watching') watched.add(pr.url)
   if (outcome === 'merged' && read.at.branch !== undefined) holdRequest(read.at.cwd, read.at.branch, { ...pr, state: 'MERGED' })
+  // Merged into the project's main branch: its folder comes up to it with the merge, where it can.
+  if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, host.gitAccess) }).catch(() => false)
   return { ok: true, said: outcome === 'merged' ? `Merged PR #${pr.number}.` : `PR #${pr.number} merges when its checks pass.` }
 })
 

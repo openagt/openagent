@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
-import { readFolderBehind, updateFolder } from './folder-behind.js'
+import { followMerge, readFolderBehind, updateFolder } from './folder-behind.js'
 
 // A project's folder behind its remote (#2421), on real repositories: a remote, the project's
 // folder cloned from it, and another clone that pushes what "merged" since.
@@ -114,5 +114,29 @@ test('a folder with no remote is not behind', async () => {
     assert.equal(await readFolderBehind(repo, { origin: git }), undefined)
   } finally {
     await rm(repo, RETRIED_RM)
+  }
+})
+
+test('a merge just made brings a clean folder on main up to it; one with changes, elsewhere, or with commits of its own stays, and is said behind', async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await merge(1)
+    assert.equal(await followMerge(folder, { origin: git }), true)
+    assert.equal(await readFolderBehind(folder, { origin: git }), undefined, 'nothing behind: no notice')
+    // Uncommitted changes: the folder is the person's, left as it is.
+    await merge(1)
+    await writeFile(join(folder, 'README.md'), '# mine\n')
+    assert.equal(await followMerge(folder, { origin: git }), false)
+    assert.equal(await readFile(join(folder, 'README.md'), 'utf8'), '# mine\n')
+    await git(['checkout', '--quiet', '--', 'README.md'], folder)
+    // A commit of its own: main went another way, and is not moved.
+    await commit(folder, 'mine.md', 'mine\n')
+    assert.equal(await followMerge(folder, { origin: git }), false)
+    assert.equal((await readFolderBehind(folder, { origin: git }))?.behind, 1)
+    // On another branch: not touched.
+    await git(['checkout', '--quiet', '-b', 'work'], folder)
+    assert.equal(await followMerge(folder, { origin: git }), false)
+  } finally {
+    await cleanup()
   }
 })

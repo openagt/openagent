@@ -1,5 +1,5 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
-import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { errorMessage, followMerge, nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
@@ -244,11 +244,13 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return outcome
   }),
 
-  merge: asOpenAgent(async (args, { cwd, gh, watch }) => {
+  merge: asOpenAgent(async (args, { cwd, gh, git, watch }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     const outcome = await mergeRequest(cwd, number, { gh, watch })
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
+    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can.
+    if (outcome.outcome === 'merged') await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
     return { ok: true, number, outcome: outcome.outcome }
   }),
 
