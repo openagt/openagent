@@ -2,7 +2,7 @@
 // Tickets, at `/tickets`: every project's backlog, one ticket's own page, and a ticket's plan; the
 // names of its files, for the pages of other packages that show one (a queue entry reads as the
 // ticket's title, not as a file path); one Overview card, Hot tickets: what agents hold and what is
-// flagged high priority; and "Update tickets", which fixes the onboarding's "Populate the tickets". It
+// flagged high priority; each ticket by its title in the jump (⌘K); and "Update tickets", which fixes the onboarding's "Populate the tickets". It
 // reads the tickets through its server part, exactly what an agent reads with
 // `npx @openagt/tickets@0.1 list`, and changes them through the command in each project, lifting a
 // claim with the same `npx @openagt/tickets@0.1 release`. What the page composes with other skills — a run started, a claim's
@@ -32,6 +32,20 @@ export default defineUiModule({
         },
       },
       { place: 'overview.card', id: 'hot', label: 'Hot tickets', order: 7, width: '1/3', minWidth: '1/4', View: HotTicketsCard },
+    ],
+    'ui.option': [
+      {
+        // The jump finds a ticket by its title, and by its file's name: each opens its own page.
+        place: 'jump.places',
+        id: 'tickets',
+        label: 'Tickets',
+        list: async (host, projectIds) => {
+          const read = await Promise.all(projectIds.map(async projectId => ({ projectId, listed: await listTickets(host, projectId).catch(() => ({ error: 'unread' })) })))
+          return read.flatMap(({ projectId, listed }) =>
+            'error' in listed ? [] : listed.tickets.map(ticket => ({ id: ticket.file, name: ticket.title, also: [ticket.file], projectId, page: 'tickets', path: [ticket.file] })),
+          )
+        },
+      },
     ],
     'ui.action': [
       {
