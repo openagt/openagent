@@ -5,7 +5,7 @@ import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '.
 import { codingAgent } from '../agents.js'
 import { parseDiary, type AnyDiaryLine } from '../record.js'
 import { findRun, runFiles } from '../record-store.js'
-import { folderOf } from '../reads/run-reads.js'
+import { folderOf, liveCard } from '../reads/run-reads.js'
 import { logDiaryFile } from '../session-log.js'
 import { liveDir } from './live-card.js'
 
@@ -88,6 +88,16 @@ export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginTher
   const accounts = withLogin(accountsFor(readAccounts(accountsPath(logins.list, env)), caller), logins.ownLoginThere(env), account => logins.addedLoginThere?.(account, env) !== false)
   if (accounts.length < 2) return undefined
   return accounts.find(account => hasRoom(account, now))?.name
+}
+
+/**
+ * The account of its agent's the run `id` is on, by name, where it runs on two or more: its live
+ * card's while it has its checkout (a turn moved on by a limit says it there at once), else its record's.
+ */
+export async function runAccountOf(root: string, id: string): Promise<string | undefined> {
+  const folder = await folderOf(root, id).catch(() => undefined)
+  const live = folder ? await liveCard(folder.path, id).catch(() => undefined) : undefined
+  return (live ?? (await findRun(root, id).catch(() => undefined)))?.account
 }
 
 /** What {@link limitStopOf} reads with: swapped in tests. */

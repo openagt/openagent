@@ -7,7 +7,7 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import type { AnyDiaryLine } from '../record.js'
 import { writeRun } from '../record-store.js'
 import { testLogins } from './run-test-support.js'
-import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
+import { accountWithRoom, limitStopIn, limitStopOf, runAccountOf } from './limit-stop.js'
 
 // A session its coding agent's usage limit stopped: read from the end of its diary, with when the
 // limit resets and the account of the computer's with room now, so its page says so and offers to
@@ -85,5 +85,21 @@ test("a recorded run its limit stopped is read from its record's diary; another 
   } finally {
     await rm(root, { recursive: true, force: true })
     await rm(accounts.dir, { recursive: true, force: true })
+  }
+})
+
+test("the account a session is on is its record's, and none where it ran on one", async () => {
+  const git = nodeGitRunner()
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'run-account-repo-')))
+  try {
+    await git(['init', '-b', 'main'], root)
+    await git(['config', 'user.email', 'dev@example.com'], root)
+    await writeRun(root, { id: ID, startedAt: '2026-12-03T02:38:28.716Z', status: 'done', driver: 'claude-code', account: 'Dani' }, [])
+    assert.equal(await runAccountOf(root, ID), 'Dani')
+    const alone = '2026-12-03T02-40-00-000Z'
+    await writeRun(root, { id: alone, startedAt: '2026-12-03T02:40:00.000Z', status: 'done', driver: 'claude-code' }, [])
+    assert.equal(await runAccountOf(root, alone), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

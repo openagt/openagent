@@ -98,6 +98,10 @@ export class FileSessionLog implements SessionLog {
    * The model is a fact about the run, not something that happened in it: it goes on the card only.
    */
   record(event: DriverEvent): Promise<void> {
+    if (event.type === 'account') {
+      this.card.account = event.account
+      return this.queue(() => this.writeCard())
+    }
     if (event.type === 'model') {
       this.card.model = event.model
       if (event.effort !== undefined) this.card.effort = event.effort

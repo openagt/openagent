@@ -118,6 +118,21 @@ test('the card says how full the conversation is now, the newest reading replaci
   }
 })
 
+test('the account a turn runs on goes on the card, the newest replacing the one before; the diary has no line of it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-account-'))
+  try {
+    const log = new FileSessionLog(dir, { id: 'r1' })
+    await log.open()
+    await log.record({ type: 'account', account: 'Rom' })
+    await log.record({ type: 'account', account: 'Dani' })
+    await log.settled()
+    assert.equal(JSON.parse(await readFile(log.cardPath, 'utf8')).account, 'Dani')
+    assert.deepEqual(await kinds(log), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the run's legs too", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-cost-'))
   try {

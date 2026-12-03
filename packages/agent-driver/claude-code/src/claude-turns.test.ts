@@ -117,6 +117,8 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
   // The session stays on Dani's: the next turn does not try Rom's again.
   await session.prompt('and the test').catch(() => undefined)
   assert.equal(on(seen[2]!), DANI)
+  // Which account each turn takes is said, for the session's record: its line says it beside the model.
+  assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani'])
 }))
 
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {

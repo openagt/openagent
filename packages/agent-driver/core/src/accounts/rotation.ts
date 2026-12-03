@@ -75,6 +75,8 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     const account = (on.current.account !== undefined ? all.find(a => a.name === on.current.account && !isLimited(a, now())) : undefined) ?? pickAccount(all, now(), on.option.prefer)
     if (account === undefined) throw new UsageLimitError(allLimited(all, on.agent, now()))
     on.current.account = account.name
+    // Which of them it is on, for its record: the session's line says it beside the model.
+    on.emit({ type: 'account', account: account.name })
     const result = await on.run(account, said, sent)
     if (result.windows) noteWindows(account.name, result.windows, now(), on.path)
     if (!result.limited || on.stopped()) return ended(result)

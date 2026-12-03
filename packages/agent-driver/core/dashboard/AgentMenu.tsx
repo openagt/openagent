@@ -27,6 +27,9 @@ import {
   cn,
   effortLabel,
   segmentClass,
+  NO_PROJECT,
+  rpcClient,
+  usePolled,
   useModuleHost,
   type UiComposerControlProps,
   PERMISSIONS_SETTINGS,
@@ -239,16 +242,28 @@ function shortOf(name: string, level: string | undefined): string {
   return level !== undefined ? `${name} ${level}` : name
 }
 
-/** In a session: the agent and model its record keeps, said, not offered. */
-function SessionAgent({ options, say }: UiComposerControlProps) {
+/** How often a session's box reads again which account it is on: a limit moves a session on to another. */
+const SESSION_ACCOUNT_EVERY_MS = 30_000
+
+/** In a session: the agent and model its record keeps, said, not offered; and the account it is on, where it has two or more to be on. */
+function SessionAgent({ projectId, agentId, options, say }: UiComposerControlProps) {
   const host = useModuleHost()
   const agents = useAgentsOffered(host)
+  const server = rpcClient<typeof import('../src/server.js')>(host)
+  // The launcher's line says the account its run takes; a session's said it nowhere (2026-12-03).
+  const { value: account } = usePolled(
+    agentId !== undefined ? () => server.sessionAccount(projectId ?? NO_PROJECT, { agentId }).catch(() => null) : null,
+    null,
+    SESSION_ACCOUNT_EVERY_MS,
+    [projectId, agentId],
+  )
   const { driver, model, effort } = sliceOf(options)
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}` : undefined
-  const short = agent !== undefined && name !== undefined ? shortOf(name, level) : undefined
+  const on = account ?? undefined
+  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${on}` : ''}` : undefined
+  const short = agent !== undefined && name !== undefined ? [shortOf(name, level), on].filter(Boolean).join(' · ') : undefined
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) return null
@@ -257,6 +272,7 @@ function SessionAgent({ options, say }: UiComposerControlProps) {
     <>
       <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
       {name !== undefined && <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />}
+      {on !== undefined && <SetupSaid icon={<UserRound aria-hidden />} label="Account" value={on} tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room" />}
     </>
   )
 }
