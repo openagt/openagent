@@ -3,6 +3,7 @@ import type { AppRoute } from '@openagt/hooks'
 import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
+import { BUILD_HEADER, buildOf } from './build-id.js'
 import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost, isSecureAddressRequest } from './rpc-serve.js'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { handleViewRequest, keepView, serveWebsite, VIEW_PREFIX } from './website.js'
@@ -98,6 +99,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   }
 
   const screenOf = opts.screen ? kept(opts.screen) : undefined
+  const build = await buildOf(clientBundleDir)
   const team = opts.team
 
   const handle = (req: IncomingMessage, res: ServerResponse): void => {
@@ -138,6 +140,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       return
     }
     if (pathname === RPC_PREFIX || pathname.startsWith(`${RPC_PREFIX}/`)) {
+      if (build) res.setHeader(BUILD_HEADER, build)
       signedIn(() => void rpcMount(req, res))
       return
     }
