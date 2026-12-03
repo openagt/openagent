@@ -605,6 +605,9 @@ describe('EventList session line', () => {
     ]
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
     render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', later: false, images: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    // One still waiting is one line, saying how many images it goes with; opened, they stand over it.
+    expect(screen.getAllByRole('list', { name: 'Images' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: /And a third/ }))
     const rows = screen.getAllByRole('list', { name: 'Images' })
     expect(rows.map(row => [...row.querySelectorAll('img')].map(img => img.getAttribute('src')))).toEqual([[`/_images/${shot}`], [`/_images/${other}`], [`/_images/${shot}`]])
     // In the chat a tile has no X: what was sent stays sent.
@@ -1328,6 +1331,33 @@ describe('EventList queued messages', () => {
     expect(screen.getAllByLabelText('Your message, waiting').map(n => n.textContent)).toEqual(['one', 'two'])
     rerender(<EventList events={[prompt]} working stick={false} />)
     expect(screen.queryByLabelText('Your message, waiting')).toBeNull()
+  })
+
+  test('a waiting message is one line under the live one, whatever its length, and opens to the whole of it on a press', () => {
+    const long = 'Also make the seat map work on a phone:\n\n- pinch to zoom\n- tap a seat to pick it'
+    render(<EventList events={[prompt, said]} working queued={['a', 'b', 'c', 'd', 'e'].map(id => ({ id, text: `${id}: ${long}`, later: true }))} stick={false} />)
+    const boxes = screen.getAllByLabelText('Your message, waiting')
+    expect(boxes.map(box => within(box).getByRole('button', { expanded: false }).querySelector('.truncate')!.textContent)).toEqual(
+      ['a', 'b', 'c', 'd', 'e'].map(id => `${id}: Also make the seat map work on a phone: - pinch to zoom - tap a seat to pick it`),
+    )
+    // The live line comes before them all.
+    const order = [...document.querySelectorAll('[data-testid="live-line"], [aria-label="Your message, waiting"]')]
+    expect(order[0]!.getAttribute('data-testid')).toBe('live-line')
+    fireEvent.click(within(boxes[0]!).getByRole('button', { expanded: false }))
+    const opened = screen.getAllByLabelText('Your message, waiting')[0]!
+    expect(within(opened).queryByRole('button', { expanded: false })).toBeNull()
+    expect(opened.textContent).toContain('pinch to zoom')
+    expect(within(opened).getByRole('button', { name: 'Show less' })).toBeTruthy()
+  })
+
+  test('while the agent works, its next output glides the chat up, from the frame after it opened at its place; an ended chat does not glide', async () => {
+    const { rerender } = render(<EventList events={[prompt, said]} working stick />)
+    const viewport = () => screen.getByRole('region', { name: 'Agent output' })
+    // Opened at its place at once: no glide through the history.
+    expect(viewport().className.split(' ')).not.toContain('scroll-smooth')
+    await waitFor(() => expect(viewport().className.split(' ')).toContain('scroll-smooth'))
+    rerender(<EventList events={[prompt, said, { kind: 'end', ok: true }]} stick />)
+    await waitFor(() => expect(viewport().className.split(' ')).not.toContain('scroll-smooth'))
   })
 
   test('a message the agent read as it worked is my message where it landed, between its steps', () => {

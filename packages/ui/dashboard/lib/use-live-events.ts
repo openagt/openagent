@@ -84,8 +84,9 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     let channel: EventChannel | undefined
     let cancelled = false
     let attempt = 0
-    // Whether a feed of this run is on screen: a run seen before has its last one there.
+    // Whether a feed of this run is on screen, and how many events it shows: a run seen before has its last one there.
     let onScreen = kept.length > 0
+    let shownCount = kept.length
     let timer: ReturnType<typeof setTimeout> | undefined
     let graceTimer: ReturnType<typeof setTimeout> | undefined
     // Out of sight, the feed is closed; each opening counts, so a stream that comes after the tab
@@ -135,13 +136,19 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           const replay = buffer
           buffer = undefined
           if (replay.length > 0) onScreen = true
+          shownCount = replay.length
           setEvents(replay)
         }
-        // The deadline swaps what the replay has brought. With nothing brought yet there is nothing
-        // to swap in: the feed on screen stays, and the deadline runs again from the first event.
+        // The deadline swaps what the replay has brought, once it has brought at least what is on
+        // screen. With nothing brought yet the feed on screen stays, and the deadline runs again from
+        // the first event; with less, it stays and the deadline runs again: swapped in short, a slow
+        // replay emptied the chat in view (a tab back in sight: 18,400px tall, then 1,650) and
+        // filled it again event by event.
         let graceSpent = false
         const atGrace = () => {
-          if (buffer !== undefined && buffer.length === 0) graceSpent = true
+          if (buffer === undefined) return
+          if (buffer.length === 0) graceSpent = true
+          else if (buffer.length < shownCount) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
           else swap()
         }
         if (showing) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
@@ -180,6 +187,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
             }
           } else {
             onScreen = true
+            shownCount++
             setEvents(prev => [...prev, event])
           }
         })

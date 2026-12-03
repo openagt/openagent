@@ -468,6 +468,34 @@ describe('useLiveEvents out of sight', () => {
     expect(feed()).toBe('a,b,c live')
   })
 
+  test('back in sight, a replay slower than the deadline never empties the chat in view: what is on screen stays until the replay has caught up, then is swapped once', async () => {
+    const first = closable()
+    const second = closable()
+    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
+    render(<FeedProbe agentId="run-a" />)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    const history = Array.from({ length: 40 }, (_, at) => `e${at}`)
+    act(() => {
+      history.forEach(m => first.push(log(m)))
+      first.push({ kind: 'stream-sync' })
+    })
+    const whole = `${history.join(',')} live`
+    expect(feed()).toBe(whole)
+    setHidden(true)
+    setHidden(false)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2))
+    // The replay is slow: a few events by the deadline, and more after it, never what was shown.
+    act(() => history.slice(0, 4).forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1700))
+    expect(feed()).toBe(whole)
+    act(() => history.slice(4, 30).forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1600))
+    expect(feed()).toBe(whole)
+    // Caught up, and past it: swapped in whole, once.
+    act(() => [...history.slice(30), 'new'].forEach(m => second.push(log(m))))
+    await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
+  }, 10_000)
+
   test('a tab out of sight from the start opens its stream only once in sight', async () => {
     visibility.mockReturnValue('hidden')
     onEvents.mockResolvedValue(closable().channel)

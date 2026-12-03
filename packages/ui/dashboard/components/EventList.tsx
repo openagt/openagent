@@ -3,7 +3,7 @@ import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
+import { Check, ChevronRight, Copy, ImageIcon, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
@@ -378,6 +378,16 @@ function Answer({ question, answer, next = [] }: QuestionAnswered & { next?: Que
   )
 }
 
+/** Says when the chat may glide: while the agent works, from the frame after the chat opened at its place. */
+function Glide({ working, onGlide }: { working: boolean; onGlide: (glide: boolean) => void }) {
+  useEffect(() => {
+    if (!working) return onGlide(false)
+    const frame = requestAnimationFrame(() => onGlide(true))
+    return () => cancelAnimationFrame(frame)
+  }, [working, onGlide])
+  return null
+}
+
 // The row of a turn's files: 20px under what the agent said, as Claude Code puts its card of them.
 const FILES_ROW = 'group/row -mx-1.5 mt-2 flex items-start gap-2 rounded-sm px-1.5'
 
@@ -391,29 +401,88 @@ function TurnFiles({ files, onOpen, footer }: { files: readonly ChangedFile[]; o
   )
 }
 
+// A message the working agent has not read yet, as one line under the live one: its text cut to a
+// line in a small box, which opens to the whole of it on a press, and on the same line when the
+// agent reads it and Send now, or "Queued", and on hover the copy and Cancel and edit. Drawn as a
+// whole bubble, each pushed what the agent is doing out of view: with five waiting, none of it showed.
+function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
+  const [open, setOpen] = useState(false)
+  const down = useContext(DaemonDown)
+  const store = useImageStore()
+  return (
+    <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
+      {open && store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
+      <div className="flex max-w-full min-w-0 items-center justify-end gap-1 text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+          <CopyMessage text={text} />
+          {waiting.onEdit && (
+            <button type="button" aria-label="Cancel and edit message" title="Cancel and edit message" onClick={waiting.onEdit} disabled={down} className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground disabled:opacity-50">
+              <PencilLine className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          )}
+        </div>
+        {waiting.later ? (
+          <span className="shrink-0 pr-1 text-xs leading-6">Queued</span>
+        ) : (
+          <>
+            <span className="shrink-0 pl-1 text-xs leading-6 max-sm:hidden">Read at the agent's next step</span>
+            {waiting.onSendNow && (
+              <button
+                type="button"
+                onClick={waiting.onSendNow}
+                disabled={down || waiting.sendingNow}
+                title="The agent reads the messages waiting now; what it runs goes on in the background"
+                className="shrink-0 rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+              >
+                {waiting.sendingNow ? 'Sending…' : 'Send now'}
+              </button>
+            )}
+          </>
+        )}
+        <div role="group" aria-label="Your message, waiting" className={`min-w-0 rounded-lg rounded-br-sm bg-card text-foreground shadow-sm ring-1 ring-hairline ${open ? 'max-w-[80%] px-4 py-2' : 'max-w-[60%] px-3'}`}>
+          {open ? (
+            <>
+              <Markdown text={text} />
+              <button type="button" onClick={() => setOpen(false)} aria-expanded className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+                Show less
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setOpen(true)} aria-expanded={false} title={text} className="flex max-w-full items-center gap-1.5 text-left text-sm leading-7">
+              {images !== undefined && images.length > 0 && (
+                <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground" aria-label={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}>
+                  <ImageIcon className="size-3.5" aria-hidden />
+                  {images.length > 1 ? images.length : null}
+                </span>
+              )}
+              <span className="min-w-0 truncate">{text.replace(/\s+/g, ' ').trim()}</span>
+            </button>
+          )}
+        </div>
+      </div>
+      {waiting.refused && <p role="alert" className="text-xs text-danger">{waiting.refused}</p>}
+    </div>
+  )
+}
+
 // The user's own message: a soft box on the right, as Markdown in the page's font. No label says
 // whose it is; the place and the box do. A long one is cut short with "Show more" under it. The
 // time it was sent and its copy sit under the box and show while the pointer is on the message;
 // their line is always there, so nothing moves when they show.
-// `waiting`: a message the working agent has not read yet, as Claude Code on the web shows one:
-// under it, when the agent reads it and Send now, or "Queued" for one sent for after the turn, and
-// on hover the copy and Cancel and edit, which takes it back into the box.
 // `attached`: what the run handed the agent with this message, folded under the box.
 // `images`: the images it went with, by their names, as tiles in a row over the box, at its right;
 // shown from the module that keeps them; one this computer no longer keeps (a record from another
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
-function Prompt({ text, at, waiting, attached, images, fresh = false }: { text: string; at?: string | undefined; waiting?: Waiting | undefined; attached?: string | undefined; images?: string[] | undefined; fresh?: boolean }) {
+function Prompt({ text, at, attached, images, fresh = false }: { text: string; at?: string | undefined; attached?: string | undefined; images?: string[] | undefined; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
-  // OpenAgent is not answering: a waiting message can be neither sent now nor taken back.
-  const down = useContext(DaemonDown)
   // Where the images are shown from: the module that keeps them.
   const store = useImageStore()
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label={waiting ? 'Your message, waiting' : 'Your message'} className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
+      <div role="group" aria-label="Your message" className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
           <Markdown text={text} />
         </div>
@@ -425,44 +494,11 @@ function Prompt({ text, at, waiting, attached, images, fresh = false }: { text: 
       </div>
       {attached !== undefined && <Attached text={attached} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
-          message, and always to a finger. A waiting one says so under the box instead. */}
-      {!waiting && (
-        <div className="mt-1.5 flex h-6 items-center gap-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
-          {at !== undefined && <Age at={at} />}
-          <CopyMessage text={text} />
-        </div>
-      )}
-      {waiting && (
-        <div className="mt-1 flex h-6 items-center gap-1 text-muted-foreground">
-          <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
-            <CopyMessage text={text} />
-            {waiting.onEdit && (
-              <button type="button" aria-label="Cancel and edit message" title="Cancel and edit message" onClick={waiting.onEdit} disabled={down} className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground disabled:opacity-50">
-                <PencilLine className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            )}
-          </div>
-          {waiting.later ? (
-            <span className="pr-1 text-xs leading-6">Queued</span>
-          ) : (
-            <>
-              <span className="pl-1 text-xs leading-6">Read at the agent's next step</span>
-              {waiting.onSendNow && (
-                <button
-                  type="button"
-                  onClick={waiting.onSendNow}
-                  disabled={down || waiting.sendingNow}
-                  title="The agent reads the messages waiting now; what it runs goes on in the background"
-                  className="rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-                >
-                  {waiting.sendingNow ? 'Sending…' : 'Send now'}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      {waiting?.refused && <p role="alert" className="text-xs text-danger">{waiting.refused}</p>}
+          message, and always to a finger. */}
+      <div className="mt-1.5 flex h-6 items-center gap-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+        {at !== undefined && <Age at={at} />}
+        <CopyMessage text={text} />
+      </div>
     </div>
   )
 }
@@ -821,6 +857,10 @@ export function EventList({
     return { rowIds: new Map(events.map((e, at) => [e, isTurnBoundary(e) ? `turn:${++turns}` : String(at)])), turns }
   }, [events])
   const asked = useMemo(() => askedReplies(events), [events])
+  // While the agent works, what it writes next glides the page up rather than moving it in one jump
+  // (the scroller follows with the viewport's own scroll behavior): from its second frame on, so
+  // the chat opens at its place at once and never glides through its whole history.
+  const [glide, setGlide] = useState(false)
   // The coding agent's own subagents, and what of the log their rows say instead.
   const calls = useMemo(() => callSubagents(events), [events])
   const theirs = useMemo(() => subagentEvents(events), [events])
@@ -998,10 +1038,11 @@ export function EventList({
 
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
+      <Glide working={working} onGlide={setGlide} />
       <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
       {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
       <MessageScroller className="isolate flex-1">
-        <MessageScrollerViewport ref={viewport} aria-label="Agent output" className="scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)">
+        <MessageScrollerViewport ref={viewport} aria-label="Agent output" className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
           {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
           {/* The chat's column: 16 in on a phone, 32 on a desktop, where the painted blocks are pulled
               out by 16 to stand 16 in with the message box, their words on the column. */}
@@ -1014,7 +1055,8 @@ export function EventList({
             {/* First in the page, so never the row the browser keeps in place when a row above
                 it grows: a steps line opened at the log's end opens under the line, the line
                 where it was, as Claude Code's does, not pushed up by the room held still. */}
-            <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+0.5rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
+            {/* As tall as the message box and "Jump to latest" over it, with a gap: at the end, the last line is above the arrow, never under it. */}
+            <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+4rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
             {head && (
               <MessageScrollerItem messageId="head" className="-mx-1.5 rounded-sm px-1.5">
                 {head}
@@ -1137,7 +1179,7 @@ export function EventList({
             )}
             {queued.map(({ id, text, images, ...waiting }) => (
               <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
-                <Prompt text={text} images={images} waiting={waiting} fresh />
+                <WaitingPrompt text={text} images={images} waiting={waiting} />
               </MessageScrollerItem>
             ))}
             {tail}
