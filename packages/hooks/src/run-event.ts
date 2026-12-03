@@ -43,6 +43,8 @@ export interface ChoiceRequest {
   multi?: boolean
   /** The markdown file under approval (e.g. `PLAN_<slug>.agent.md`); the doc sidebar renders it. */
   file?: string
+  /** The questions the agent asked with this one, after it ({@link Question.next}): the card asks them one after the other. */
+  next?: readonly Omit<ChoiceRequest, 'id' | 'next'>[]
 }
 
 /** Who resolved a {@link ChoiceRequest}: a human, or a headless auto-accept. */
@@ -204,10 +206,45 @@ export function skipPrompt(question: string): string {
   return `You paused to ask: "${question}". The user skipped it. Continue without an answer.`
 }
 
-/** The question and the answer a prompt that answers one carries (no answer: it was skipped), or undefined for any other prompt. */
-export function answeredQuestion(prompt: string): { question: string; answer?: string } | undefined {
+/** A question the person answered, and what they said to it: no answer, they skipped it. */
+export interface QuestionAnswered {
+  question: string
+  answer?: string
+}
+
+/**
+ * What resumes the agent once the person answered every question it asked at once (Claude Code's
+ * AskUserQuestion asks up to four): one line per question, in the order asked. A single answer is
+ * said as {@link continuationPrompt} or {@link skipPrompt} say it.
+ */
+export function answersPrompt(answers: readonly QuestionAnswered[]): string {
+  if (answers.length === 1) {
+    const [{ question, answer }] = answers as [QuestionAnswered]
+    return answer === undefined ? skipPrompt(question) : continuationPrompt(question, answer)
+  }
+  const lines = answers.map(({ question, answer }) => `"${question}": ${answer === undefined ? 'the user skipped it' : `the user chose: ${answer}`}.`)
+  return [`You paused to ask ${answers.length} questions.`, ...lines, 'Continue with those answers.'].join('\n')
+}
+
+/**
+ * The question and the answer a prompt that answers one carries (no answer: it was skipped), or
+ * undefined for any other prompt. A prompt that answers several at once carries the first, and
+ * the others in `next`.
+ */
+export function answeredQuestion(prompt: string): (QuestionAnswered & { next?: QuestionAnswered[] }) | undefined {
   const chose = /^You paused to ask: "([\s\S]*)"\. The user chose: ([\s\S]*)\. Continue with that decision\.$/.exec(prompt)
   if (chose) return { question: chose[1]!, answer: chose[2]! }
   const skipped = /^You paused to ask: "([\s\S]*)"\. The user skipped it\. Continue without an answer\.$/.exec(prompt)
-  return skipped ? { question: skipped[1]! } : undefined
+  if (skipped) return { question: skipped[1]! }
+  const lines = prompt.split('\n')
+  const count = /^You paused to ask (\d+) questions\.$/.exec(lines[0] ?? '')
+  if (!count || lines.length !== Number(count[1]) + 2 || lines.at(-1) !== 'Continue with those answers.') return undefined
+  const answers: QuestionAnswered[] = []
+  for (const line of lines.slice(1, -1)) {
+    const one = /^"([\s\S]*)": the user (?:chose: ([\s\S]*)|skipped it)\.$/.exec(line)
+    if (!one) return undefined
+    answers.push({ question: one[1]!, ...(one[2] !== undefined ? { answer: one[2] } : {}) })
+  }
+  const [first, ...next] = answers as [QuestionAnswered, ...QuestionAnswered[]]
+  return { ...first, next }
 }

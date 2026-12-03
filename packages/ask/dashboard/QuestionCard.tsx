@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
-import { cn, isMobileScreen, MOD_KEY, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestionProps } from '@openagt/ui/module'
-import { sendAnswer, type Answer } from './calls.js'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { cn, isMobileScreen, MOD_KEY, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
+import { sendAnswer, type Answer, type Answers } from './calls.js'
 
 /** The pick that is no option: the person's own words, typed in the "Other" row. */
 const OTHER = Symbol('other')
@@ -18,6 +18,41 @@ function Mark({ on, multi }: { on: boolean; multi: boolean | undefined }) {
       {on && <span className="size-2.5 rounded-full bg-background" />}
     </span>
   )
+}
+
+/** One question of the card: the one it was given, or one asked with it. */
+type Asked = Omit<UiQuestion, 'id' | 'next'>
+
+/** What is picked and typed in one question of the card, and whether it was skipped. */
+interface Draft {
+  picked: string | typeof OTHER | undefined
+  /** Ticked where several may be picked. */
+  checked: Set<string>
+  /** The words of the "Other" row. */
+  other: string
+  /** "Other" ticked beside options where several may be picked: its words go with them. */
+  otherOn: boolean
+  skipped: boolean
+}
+
+/**
+ * A question as it opens: its recommended option picked, or its first; where several may be
+ * picked, the options checked by default ticked.
+ */
+const draftOf = (question: Asked): Draft => ({
+  picked: question.multi ? undefined : (question.recommended ?? question.options[0]?.id),
+  checked: new Set(question.multi ? question.options.filter(o => o.default).map(o => o.id) : []),
+  other: '',
+  otherOn: false,
+  skipped: false,
+})
+
+/** What a question's draft answers it. */
+function answerOf(question: Asked, draft: Draft): Answer {
+  const words = draft.other.trim()
+  if (draft.skipped) return { skip: true }
+  if (question.multi) return draft.otherOn ? { picked: [...draft.checked], words } : { picked: [...draft.checked] }
+  return draft.picked === OTHER ? { words } : { picked: draft.picked ?? '' }
 }
 
 // A question's rows. One pick is a radio group, as WAI-ARIA's: one Tab stop, the arrow keys move
@@ -59,6 +94,9 @@ function Choice({ multi, value, on, disabled, onPick, hoverOutside, children }: 
 // later, once it is going again. A caller whose agent is not reached that way (a cloud session)
 // gives `send`: the pick goes through it, and the card offers the options only. The chat mounts
 // it with a key of the question's, so a question asked again starts fresh. `active` binds the keys.
+// The questions the agent asked with it (`next`) are asked in the same card, one at a time, as
+// Claude Code on the web asks them: a pager "< 1 of 4 >" goes back and forth, keeping what is
+// picked, Next goes on, and Submit on the last sends every answer at once.
 export function QuestionCard({ projectId, agentId, question: choice, active = false, focused = false, onSaid, focusNext, send }: UiQuestionProps) {
   const host = useModuleHost()
   const { busy, error, run } = useAction()
@@ -67,11 +105,19 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
   // Sent and accepted by the daemon: the card goes, and the chat shows the answer. A refusal is
   // shown in the daemon's own words, and the controls come back.
   const [sent, setSent] = useState(false)
-  const [picked, setPicked] = useState<string | typeof OTHER | undefined>(() => (choice.multi ? undefined : (choice.recommended ?? choice.options[0]?.id)))
-  const [checked, setChecked] = useState<Set<string>>(() => new Set(choice.multi ? choice.options.filter(o => o.default).map(o => o.id) : []))
-  const [other, setOther] = useState('')
-  // "Other" ticked beside options where several may be picked: its words go with them.
-  const [otherOn, setOtherOn] = useState(false)
+  // Every question of the call, the one shown, and what is picked and typed in each: kept when
+  // the pager goes back and forth, and sent only once Submit is pressed on the last.
+  const asked: Asked[] = [choice, ...(choice.next ?? [])]
+  const several = asked.length > 1
+  const [at, setAt] = useState(0)
+  const [drafts, setDrafts] = useState<Draft[]>(() => asked.map(draftOf))
+  const current = asked[at] ?? choice
+  const draft = drafts[at] ?? draftOf(current)
+  const { picked, checked, other, otherOn } = draft
+  // What is picked or typed in the question shown; changing it takes back a skip of it.
+  const change = (patch: Partial<Draft>) => setDrafts(all => all.map((each, i) => (i === at ? { ...each, ...patch, skipped: false } : each)))
+  const setPicked = (value: string | typeof OTHER | undefined) => change({ picked: value })
+  const setOther = (value: string) => change({ other: value })
   const otherInput = useRef<HTMLInputElement>(null)
   const card = useRef<HTMLElement>(null)
   const titleId = useId()
@@ -89,15 +135,31 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
       if (handOn) focusNext?.()
     })
   }
-  const say = (answer: Answer) => deliver(() => sendAnswer(host, projectId, agentId, choice.id, answer))
+  const say = (answer: Answers) => deliver(() => sendAnswer(host, projectId, agentId, choice.id, answer))
   const answer = (pick: string | string[]) => (send ? deliver(() => send(pick)) : say({ picked: pick }))
 
-  // "Other" picked needs its words; everything else can always be sent.
-  const otherPicked = choice.multi ? otherOn : picked === OTHER
-  const ready = !otherPicked || words !== ''
+  // "Other" picked needs its words; everything else can always be sent. Of several questions, one
+  // where several may be picked needs one ticked, or a skip, as Claude Code's card does.
+  const otherPicked = current.multi ? otherOn : picked === OTHER
+  const ready = (i: number): boolean => {
+    const each = drafts[i]!
+    if (each.skipped) return true
+    const otherOf = asked[i]!.multi ? each.otherOn : each.picked === OTHER
+    if (otherOf && each.other.trim() === '') return false
+    return !several || !asked[i]!.multi || each.checked.size > 0 || each.otherOn
+  }
+  const last = at === asked.length - 1
+  // Every question's answer, sent at once; one not ready yet is shown instead.
+  const sendAll = (all: Draft[]) => {
+    const unready = all.findIndex((_, i) => i !== at && !ready(i))
+    if (unready !== -1) return setAt(unready)
+    const [first, ...rest] = all.map((each, i) => answerOf(asked[i]!, each))
+    say({ ...first!, next: rest })
+  }
   const submit = () => {
-    if (busy || down || !ready) return
-    if (choice.multi) {
+    if (busy || down || !ready(at)) return
+    if (several) return last ? sendAll(drafts) : setAt(at + 1)
+    if (current.multi) {
       // Words in "Other" go with the checked options, as one answer: the agent reads both.
       if (otherOn) return say({ picked: [...checked], words })
       return answer([...checked])
@@ -105,19 +167,26 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
     if (picked === OTHER) return say({ words })
     if (picked !== undefined) answer(picked)
   }
+  // Skip passes the question shown by; the last one's sends every answer.
+  const skip = () => {
+    if (busy || down) return
+    if (!several) return say({ skip: true })
+    const all = drafts.map((each, i) => (i === at ? { ...each, skipped: true } : each))
+    setDrafts(all)
+    if (last) sendAll(all)
+    else setAt(at + 1)
+  }
   const pickOther = () => {
     if (busy) return
-    if (choice.multi) setOtherOn(on => !on)
+    if (current.multi) change({ otherOn: !otherOn })
     else setPicked(OTHER)
   }
   const pick = (id: string) => {
     if (busy) return
-    if (!choice.multi) return setPicked(id)
-    setChecked(prev => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
-      return next
-    })
+    if (!current.multi) return setPicked(id)
+    const next = new Set(checked)
+    next.has(id) ? next.delete(id) : next.add(id)
+    change({ checked: next })
   }
 
   // The latest of everything the key handler reads, so the handler is wired up once.
@@ -139,15 +208,15 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
       }
       if (!pressed(e, 'pick')) return
       const n = Number(e.key)
-      const option = choice.options[n - 1]
+      const option = current.options[n - 1]
       if (option) keys.current.pick(option.id)
-      else if (!send && n === choice.options.length + 1) keys.current.pickOther()
+      else if (!send && n === current.options.length + 1) keys.current.pickOther()
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, sent, choice.options, send])
+  }, [active, sent, current.options, send])
 
   // The focus is in a text field outside the card, which takes Ctrl+Enter for itself: the card's is dimmed then.
   const [keysElsewhere, setKeysElsewhere] = useState(false)
@@ -167,6 +236,11 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
     if (focused && !isMobileScreen()) card.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], [role="checkbox"]')?.focus({ preventScroll: true, focusVisible: false })
   }, [focused])
 
+  // On to the next question: the keys go on in the card, on its pick.
+  useEffect(() => {
+    if (at > 0 && !isMobileScreen()) card.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], [role="checkbox"]')?.focus({ preventScroll: true, focusVisible: false })
+  }, [at])
+
   // "Other" picked: its field takes the keys at once, as Claude Code's does.
   useEffect(() => {
     if (otherPicked) otherInput.current?.focus()
@@ -175,20 +249,36 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
   if (sent) return null
   return (
     // Lined up with the chat's text on the left, and no wider than 560: a card in the conversation, not a panel across it.
-    <section ref={card} role="region" aria-label={choice.title} className="flex w-full max-w-140 flex-col overflow-clip rounded-lg font-sans text-sm ring-1 ring-border">
-      <h2 id={titleId} className="bg-foreground/5 px-4 py-3 font-normal">{choice.title}</h2>
-      <Choices multi={choice.multi} labelledBy={titleId} picked={picked} onPick={setPicked} disabled={busy}>
-        {choice.options.map(o => {
-          const on = choice.multi ? checked.has(o.id) : picked === o.id
+    <section ref={card} role="region" aria-label={current.title} className="flex w-full max-w-140 flex-col overflow-clip rounded-lg font-sans text-sm ring-1 ring-border">
+      <div className="flex items-center gap-4 bg-foreground/5 px-4 py-3">
+        <h2 id={titleId} className="min-w-0 flex-1 font-normal">{current.title}</h2>
+        {/* Of several questions, the pager: back and forth between them, what is picked kept. */}
+        {several && (
+          <nav aria-label="Questions" className="flex shrink-0 items-center gap-1 text-muted-foreground">
+            <button type="button" aria-label="Previous question" disabled={at === 0 || busy} onClick={() => setAt(at - 1)} className="rounded-sm p-0.5 enabled:hover:text-foreground disabled:opacity-40">
+              <ChevronLeft className="size-4" />
+            </button>
+            <span>
+              {at + 1} of {asked.length}
+            </span>
+            <button type="button" aria-label="Next question" disabled={last || busy} onClick={() => setAt(at + 1)} className="rounded-sm p-0.5 enabled:hover:text-foreground disabled:opacity-40">
+              <ChevronRight className="size-4" />
+            </button>
+          </nav>
+        )}
+      </div>
+      <Choices multi={current.multi} labelledBy={titleId} picked={picked} onPick={setPicked} disabled={busy}>
+        {current.options.map(o => {
+          const on = current.multi ? checked.has(o.id) : picked === o.id
           return (
             <li key={o.id} className="border-t border-foreground/5 first:border-t-0">
-              <Choice multi={choice.multi} value={o.id} on={on} disabled={busy} onPick={() => pick(o.id)}>
-                <Mark on={on} multi={choice.multi} />
+              <Choice multi={current.multi} value={o.id} on={on} disabled={busy} onPick={() => pick(o.id)}>
+                <Mark on={on} multi={current.multi} />
                 <span className="flex min-w-0 flex-1 flex-col gap-2">
                   <span>
                     {o.label}
                     {/* A box of its own, which a screen reader reads as a word apart from the label. */}
-                    {o.id === choice.recommended && <span className="ml-2 inline-block text-muted-foreground">Recommended</span>}
+                    {o.id === current.recommended && <span className="ml-2 inline-block text-muted-foreground">Recommended</span>}
                   </span>
                   {o.detail && <span className="text-muted-foreground">{o.detail}</span>}
                 </span>
@@ -198,8 +288,8 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
         })}
         {!send && (
           <li className={cn('flex flex-col border-t border-foreground/5', otherPicked && !busy && 'hover:bg-foreground/[0.03] dark:hover:bg-foreground/[0.07]')}>
-            <Choice multi={choice.multi} value={OTHER} on={otherPicked} disabled={busy} onPick={pickOther} hoverOutside={otherPicked}>
-              <Mark on={otherPicked} multi={choice.multi} />
+            <Choice multi={current.multi} value={OTHER} on={otherPicked} disabled={busy} onPick={pickOther} hoverOutside={otherPicked}>
+              <Mark on={otherPicked} multi={current.multi} />
               <span className="min-w-0 flex-1">Other</span>
             </Choice>
             {otherPicked && (
@@ -226,12 +316,12 @@ export function QuestionCard({ projectId, agentId, question: choice, active = fa
           {error ?? (busy ? 'Sending your answer…' : '')}
         </span>
         {!send && (
-          <button type="button" disabled={busy || down} onClick={() => say({ skip: true })} className="h-7 rounded-md bg-foreground/15 px-3 text-sm hover:bg-foreground/20 disabled:opacity-60">
+          <button type="button" disabled={busy || down} onClick={skip} className="h-7 rounded-md bg-foreground/15 px-3 text-sm hover:bg-foreground/20 disabled:opacity-60">
             Skip
           </button>
         )}
-        <button type="button" disabled={busy || down || !ready} onClick={submit} className="flex h-7 items-center gap-1.5 rounded-md bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 disabled:opacity-60">
-          Submit
+        <button type="button" disabled={busy || down || !ready(at)} onClick={submit} className="flex h-7 items-center gap-1.5 rounded-md bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 disabled:opacity-60">
+          {several && !last ? 'Next' : 'Submit'}
           {active && (
             // The message box's rule for naming keys: none on a touch screen, none at a phone's width. While a text field
             // outside the card has Ctrl+Enter, the keys are dimmed and keep their place, so Submit and Skip stand still.

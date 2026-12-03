@@ -20,7 +20,7 @@ afterEach(() => {
 const BEHIND: Attention = { module: 'tools', kind: 'setup', scope: 'project', id: 'behind', words: 'The folder is 2 commits behind main.', fix: { label: 'Update folder', action: 'update' } }
 
 /** The page, with the module `tools` bringing the action `update`, answering `run`. */
-function page(run: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+function page(run: () => Promise<{ ok: true; said?: string } | { ok: false; error: string }>) {
   const update: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'update', label: 'Update folder', run, package: '@me/tools', module: 'tools', projects: ['p1'] }
   return render(
     <ModulesContext.Provider value={mountedOf({ actions: { 'attention.fix': [update] } })}>
@@ -45,6 +45,14 @@ test('its fix runs the module’s action, and the line goes once the item is gon
   fireEvent.click(await screen.findByRole('button', { name: 'Update folder' }))
   await waitFor(() => expect(screen.queryByText('The folder is 2 commits behind main.')).toBeNull())
   expect(run).toHaveBeenCalled()
+})
+
+test('a fix done says what it did where its item was: the line does not just go', async () => {
+  attention.onAttention.mockResolvedValueOnce({ items: [BEHIND], whole: true }).mockResolvedValue({ items: [], whole: true })
+  page(async () => ({ ok: true, said: 'The folder is up to date.' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Update folder' }))
+  await waitFor(() => expect(screen.queryByText('The folder is 2 commits behind main.')).toBeNull())
+  expect(screen.getByRole('status').textContent).toBe('The folder is up to date.')
 })
 
 test('a fix that fails says its words, and the line stays', async () => {

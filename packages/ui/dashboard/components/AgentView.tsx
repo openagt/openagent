@@ -136,7 +136,8 @@ export function AgentView({
   // context is: the run's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
   const ranOn = agentOf(useAgents(), driver)
-  const contextWindow = modelContextWindow(ranOn, model)
+  // The window its CLI said at the run's last turn, else what its agent says of the model.
+  const contextWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
   // Where the agent runs, for the row above the message box: a host by its own name. A run another
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)
@@ -348,6 +349,10 @@ export function AgentView({
           first event, a finished one is still reading its log. */}
       {!feedSettled ? null : live !== true && archived === null && shown.length === 0 ? (
         <ChatNote>Loading agent…</ChatNote>
+      ) : replaying && shown.length === 0 && shownSending === undefined ? (
+        // A working run's log is replayed whole before it shows (`use-live-events.ts`): never its
+        // first turn as if it were going on while the rest is on its way.
+        <ChatNote>Loading session…</ChatNote>
       ) : (
         // A finished log is static, so it does not follow new output; it opens at the end, where
         // the outcome, the final spend and the last changes are (#948). "Live" for the scroll
@@ -481,11 +486,17 @@ function useMessagesOnTheirWay(
   unreadNow.current = queued
   // With the session open in two tabs, the words go to the one the person looks at.
   const onScreen = useSyncExternalStore(onVisibilityChange, () => document.visibilityState !== 'hidden', () => true)
+  // Only what the agent never took goes back: a run that was not stopped hands every message waiting
+  // for it to its agent before it lets a turn end, so one with a turn begun after it was sent was
+  // taken, by its words or not, and is never handed back as not sent: the person sent it once.
+  const promptsNow = useRef(prompts)
+  promptsNow.current = prompts
   useEffect(() => {
     if (queued.length === 0 || !ended || !onScreen) return
     const timer = setTimeout(
       () => {
-        giveBack.current?.(unreadNow.current.map(message => message.text).join('\n\n'), unreadNow.current.flatMap(message => message.images ?? []))
+        const lost = unreadNow.current.filter(message => stopped || promptsNow.current <= message.prompts)
+        if (lost.length > 0) giveBack.current?.(lost.map(message => message.text).join('\n\n'), lost.flatMap(message => message.images ?? []))
         setQueued(() => [])
       },
       stopped ? 0 : QUEUED_UNREAD_MS,
@@ -499,7 +510,8 @@ function useMessagesOnTheirWay(
   useEffect(() => {
     if (!sending || endedAt === undefined || endedAt === sending.endedAt || !ended || !onScreen) return
     const timer = setTimeout(() => {
-      giveBack.current?.(sending.text, sending.images)
+      // A turn begun since it was sent began on it: it went, whatever the feed matched it by.
+      if (promptsNow.current <= sending.prompts) giveBack.current?.(sending.text, sending.images)
       setSending(null)
     }, QUEUED_UNREAD_MS)
     return () => clearTimeout(timer)

@@ -134,3 +134,18 @@ test('the sessions keep their records in the personal folder, one directory for 
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test("a project that gets a remote finds the data it kept without one: its sessions' records come with it", async () => {
+  const { repo, folders, cleanup } = await setup({ remote: false })
+  try {
+    assert.deepEqual(await withProjectData(repo, writeNote('kept\n'), { folders }), { ok: true })
+    const before = await projectDataDir(repo, { folders })
+    await real(['remote', 'add', 'origin', ADDRESS], repo)
+    const after = join(folders.personal, 'projects', 'example.com', 'acme', 'shop')
+    assert.equal(await projectDataDir(repo, { folders }), after)
+    assert.equal(await (await openProjectReader(repo, { folders })).read('notes/a.md'), 'kept\n')
+    assert.equal(await there(before), false)
+  } finally {
+    await cleanup()
+  }
+})

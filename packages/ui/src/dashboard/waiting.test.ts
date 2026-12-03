@@ -374,7 +374,7 @@ test("a session's own draft PR still reaches the queue; a hand-made draft does n
   const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [recorded] })
   assert.deepEqual(items.map(i => i.detail), ['#9'])
   const { items: live } = await build([project('a', '/a')], { prs, liveAgents: async () => [{ ...recorded, status: 'running' }], agents: async () => [] })
-  assert.deepEqual(live.map(i => i.detail), ['#9'], 'a running agent\'s draft counts too')
+  assert.deepEqual(live, [], "a running agent's draft waits on nobody until the agent stops")
   const { items: nobody } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [] })
   assert.deepEqual(nobody, [], 'a draft on a branch no run names is hand-made')
 })
@@ -447,4 +447,30 @@ test('two checkouts of one repository list what waits on a run once, and what wa
       ['New tickets in p2', 'p2'],
     ],
   )
+})
+
+test('a run still working waits on nobody: what a module says of it (a push, a pull request it opened mid-turn) is listed once its agent has stopped', async () => {
+  // A module that says the run's commits wait for a push, whatever the run is doing.
+  const unpushed = defineModule({ name: 'unpushed', hooks: { 'app.attention': async () => [{ kind: 'waiting', scope: 'run', run: 'r1', id: 'unpushed:r1', words: 'Needs push', detail: '1 commit', mark: 'branch' }] } })
+  const hooks = async (): Promise<Hooks> => createHooks([{ module: unpushed }], { onError: () => {} })
+  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Seats', url: 'u4', isDraft: false, headRefName: 'agent-seats' }]
+  const working = runningAgentMeta({ branch: 'agent-seats' })
+  const read = (run: AgentMeta) => build([project('a', '/a')], { prs, hooks, liveAgents: async () => [run] })
+  assert.deepEqual((await read(working)).items, [])
+  // Its session's list says so once its agent stopped.
+  // Its next step once its agent stopped: the push, before the pull request's merge.
+  assert.deepEqual((await read({ ...working, status: 'done' })).items.map(i => [i.run, i.words]), [['r1', 'Needs push']])
+  // Its pull request alone, once pushed.
+  const merging = await build([project('a', '/a')], { prs, liveAgents: async () => [{ ...working, status: 'done' }] })
+  assert.deepEqual(merging.items.map(i => [i.run, i.words]), [['r1', 'Needs merge']])
+  assert.deepEqual((await build([project('a', '/a')], { prs, liveAgents: async () => [working] })).items, [])
+})
+
+test('a session with no project still working waits on nobody either', async () => {
+  const unpushed = defineModule({ name: 'unpushed', hooks: { 'app.attention': async () => [{ kind: 'waiting', scope: 'run', run: 'r1', id: 'unpushed:r1', words: 'Needs push', mark: 'branch' }] } })
+  const hooks = async (): Promise<Hooks> => createHooks([{ module: unpushed }], { onError: () => {} })
+  const { items } = await buildWaiting([], { hooks, ...waitingDeps({ liveAgents: async () => [runningAgentMeta()] }) }, SESSIONS)
+  assert.deepEqual(items, [])
+  const ended = await buildWaiting([], { hooks, ...waitingDeps({ liveAgents: async () => [runningAgentMeta({ status: 'done' })] }) }, SESSIONS)
+  assert.deepEqual(ended.items.map(i => [i.run, i.words]), [['r1', 'Needs push']])
 })

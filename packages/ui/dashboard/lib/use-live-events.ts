@@ -84,8 +84,9 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     let channel: EventChannel | undefined
     let cancelled = false
     let attempt = 0
-    // A run seen before has its last feed on screen: its replay is swapped in whole, as a reconnect's is.
-    let first = kept.length === 0
+    // Whether a feed of this run is on screen, and how many events it shows: a run seen before has its last one there.
+    let onScreen = kept.length > 0
+    let shownCount = kept.length
     let timer: ReturnType<typeof setTimeout> | undefined
     let graceTimer: ReturnType<typeof setTimeout> | undefined
     // Out of sight, the feed is closed; each opening counts, so a stream that comes after the tab
@@ -105,16 +106,14 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     }
 
     const subscribe = () => {
-      // Every subscribe replays the whole log before following live. The FIRST one streams into
-      // a pane this effect just cleared, so it renders as it arrives. A RECONNECT, or the first
-      // subscribe to a run whose last feed is on screen, has a populated
-      // feed on screen, and blanking it while history re-streamed was #1383's mid-run flicker:
-      // the lost banner cleared on resubscribe, then the feed sat empty until the replay caught
-      // up. So a reconnect buffers the replay and swaps atomically — on the server's stream-sync
-      // marker, or at a grace deadline when the marker is slow. The feed never
-      // shows less than it already showed (#1402's rule, applied to the live channel).
-      const reconnect = !first
-      first = false
+      // Every subscribe replays the whole log before following live, and the replay is swapped in
+      // whole, on the server's stream-sync marker. Drawn as it arrived, a replay that took seconds
+      // showed the run's first turn as if it were going on, its timer counting from the run's
+      // start, and none of the person's later messages, until the rest came. A feed already on
+      // screen (a reconnect, or a run seen before) stays while the replay streams: blanking it was
+      // #1383's mid-run flicker. It is swapped at a grace deadline too when the marker is slow, so
+      // the feed never shows less than it already showed (#1402's rule, applied to the live channel).
+      const showing = onScreen
       const mine = ++opening
       void onEvents(projectId, agentId).then(ch => {
         if (cancelled || mine !== opening) {
@@ -124,7 +123,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         channel = ch
         attempt = 0
         setLost(false)
-        let buffer: RunEvent[] | undefined = reconnect ? [] : undefined
+        let buffer: RunEvent[] | undefined = []
         // The whole message just arrived: its pieces, read a beat late, would show it twice.
         let finished = ''
         // A message comes in blocks, each written from its start, and a block's whole line may come a
@@ -136,16 +135,23 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           if (cancelled || buffer === undefined) return
           const replay = buffer
           buffer = undefined
+          if (replay.length > 0) onScreen = true
+          shownCount = replay.length
           setEvents(replay)
         }
-        // The deadline swaps what the replay has brought. With nothing brought yet there is nothing
-        // to swap in: the feed on screen stays, and the deadline runs again from the first event.
+        // The deadline swaps what the replay has brought, once it has brought at least what is on
+        // screen. With nothing brought yet the feed on screen stays, and the deadline runs again from
+        // the first event; with less, it stays and the deadline runs again: swapped in short, a slow
+        // replay emptied the chat in view (a tab back in sight: 18,400px tall, then 1,650) and
+        // filled it again event by event.
         let graceSpent = false
         const atGrace = () => {
-          if (buffer !== undefined && buffer.length === 0) graceSpent = true
+          if (buffer === undefined) return
+          if (buffer.length === 0) graceSpent = true
+          else if (buffer.length < shownCount) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
           else swap()
         }
-        if (reconnect) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
+        if (showing) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
         ch.listen(event => {
           if (event.kind === 'stream-sync') {
             if (graceTimer) clearTimeout(graceTimer)
@@ -179,7 +185,11 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
               graceSpent = false
               graceTimer = setTimeout(swap, SYNC_GRACE_MS)
             }
-          } else setEvents(prev => [...prev, event])
+          } else {
+            onScreen = true
+            shownCount++
+            setEvents(prev => [...prev, event])
+          }
         })
         ch.onClose(err => {
           // A close mid-replay drops the partial buffer: swapping it in would be exactly the

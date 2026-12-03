@@ -9,21 +9,21 @@ Every run an agent made on this project leaves a record in the project's agent d
 
 A session started with no project that worked on a copy of this repo is recorded here too, under `sessions/<who>/`, the same two files: the list has it among the runs, by when it started, with `"noProject": true`, and `show` reads it the same way. It has no `branch` or `pr` of this repo on its card: its work here went to a branch of its copy.
 
-Read them with the `logs` command, always run by its full name: `npx @openagt/logs@0.1`. You only read: the program that ran an agent records its run, at its end. The command's `delete` and `patch`, and its `--full` flag, are for the dashboard that shows the runs; never use them. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
+Read them with the `logs` command, which is on your PATH: run it as `logs`, never through `npx`, which would look for it on npm, where it is not. You only read: the program that ran an agent records its run, at its end. The command's `delete` and `patch`, and its `--full` flag, are for the dashboard that shows the runs; never use them. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
 
 ## Read
 
 ```
-npx @openagt/logs@0.1 [--branch <name>] [--limit N]
+logs [--branch <name>] [--limit N]
                                                     the runs, newest first, as one JSON array of cards — the newest 20
                                                     unless --limit says otherwise; --branch keeps the runs on one branch
-npx @openagt/logs@0.1 show <id>               one run: its card, plus `diary`, the lines of what the agent
+logs show <id>               one run: its card, plus `diary`, the lines of what the agent
                                                     said, its result, how it ended, and what it cost
 ```
 
 ## Before you plan or work a ticket, read its earlier runs
 
-A ticket may have been worked before. Claiming it names who claimed it before you: a run's id, shaped like `2026-09-08T18-14-30-111Z`, read with `npx @openagt/logs@0.1 show <id>`, or else a branch, read with `npx @openagt/logs@0.1 --branch <name>`; no run on that branch means no record: read the branch itself. A `stopped` or `failed` run tells you what to avoid: read what its agent said before it ended. A `done` run with a `pr` means the work may already be there: read the pull request before doing it again.
+A ticket may have been worked before. Claiming it names who claimed it before you: a run's id, shaped like `2026-09-08T18-14-30-111Z`, read with `logs show <id>`, or else a branch, read with `logs --branch <name>`; no run on that branch means no record: read the branch itself. A `stopped` or `failed` run tells you what to avoid: read what its agent said before it ended. A `done` run with a `pr` means the work may already be there: read the pull request before doing it again.
 
 ## The card
 

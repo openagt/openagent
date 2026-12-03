@@ -56,9 +56,10 @@ export async function installProject(cwd: string, deps: InstallDeps = {}): Promi
 
   try {
     // Auto-initialize a repo when the folder isn't one yet: OpenAgent treats
-    // git as the source of truth, so `git init` it for the user rather than erroring.
+    // git as the source of truth, so `git init` it for the user rather than erroring. Its branch
+    // is main, whatever this machine's `init.defaultBranch` says: what agents and CI expect.
     const insideRepo = await isGitRepo(cwd, git)
-    if (!insideRepo) await git(['init'], cwd)
+    if (!insideRepo) await git(['init', '-b', 'main'], cwd)
 
     // A repository with no commit cannot give an agent's branch a start. Its first commit is
     // made empty, straight from the empty tree: the index is not read, so a file the person has

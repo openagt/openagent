@@ -997,3 +997,20 @@ test('a turn the agent ends with a server still running in the background ends o
   assert.ok(events.some(e => e.type === 'notice' && e.message.includes('`node dist/bin.js` still ran')), JSON.stringify(events))
   assert.equal(events.at(-1)?.type, 'result')
 })
+
+test("StreamJsonParser reads how much the agent's model holds off the turn's result, its own model's and not a subagent's", () => {
+  const p = new StreamJsonParser()
+  p.push(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's', model: 'claude-opus-5-5' }))
+  p.push(JSON.stringify({ type: 'assistant', session_id: 's', message: { id: 'm1', content: [{ type: 'text', text: 'done' }], usage: { input_tokens: 4, cache_read_input_tokens: 224_000, output_tokens: 6 } } }))
+  p.push(
+    JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      session_id: 's',
+      usage: { input_tokens: 4, output_tokens: 6, cache_read_input_tokens: 224_000, cache_creation_input_tokens: 0 },
+      modelUsage: { 'claude-haiku-4-5-20251001': { contextWindow: 200_000 }, 'claude-opus-5-5': { contextWindow: 1_000_000, maxOutputTokens: 128_000 } },
+    }),
+  )
+  assert.equal(p.result().usage?.contextTokens, 224_010)
+  assert.equal(p.result().usage?.contextWindow, 1_000_000)
+})

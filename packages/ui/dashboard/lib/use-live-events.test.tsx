@@ -114,6 +114,7 @@ describe('useLiveEvents run scoping', () => {
     ch.push(log('a'))
     ch.push({ kind: 'session' })
     ch.push(log('b'))
+    ch.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('a,session,b'))
   })
 })
@@ -131,15 +132,22 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
   }
   const feed = () => screen.getByTestId('feed').textContent
 
-  test('the first subscribe streams straight in, and the sync marker is swallowed', async () => {
+  test('the first subscribe shows nothing of the replay until it is all in: never its first turn as if it were going on', async () => {
     const ch = fakeChannel()
     onEvents.mockResolvedValue(ch.channel)
     render(<FeedProbe projectId="p1" agentId="run-a" />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
-    ch.push(log('a'))
-    ch.push({ kind: 'stream-sync' })
+    // The first turn, then the rest of a long replay that takes seconds to come.
+    act(() => ['first-turn', 'its-steps'].forEach(m => ch.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    expect(feed()).toBe('')
+    act(() => ['my-later-message', 'now'].forEach(m => ch.push(log(m))))
+    expect(feed()).toBe('')
+    // Swapped in whole on the marker, which is swallowed; what comes after streams in.
+    act(() => ch.push({ kind: 'stream-sync' }))
+    expect(feed()).toBe('first-turn,its-steps,my-later-message,now')
     ch.push(log('b'))
-    await waitFor(() => expect(feed()).toBe('a,b'))
+    await waitFor(() => expect(feed()).toBe('first-turn,its-steps,my-later-message,now,b'))
   })
 
   test('a reconnect never shows less than it already showed: the replay swaps in atomically', async () => {
@@ -174,6 +182,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     render(<FeedProbe projectId="p1" agentId="run-a" />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
+    first.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('a'))
 
     first.dropWith(new Error('connection reset'))
@@ -193,6 +202,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
     first.push(log('b'))
+    first.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('a,b'))
 
     first.dropWith(new Error('connection reset'))
@@ -216,6 +226,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     render(<FeedProbe projectId="p1" agentId="run-a" />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
+    first.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('a'))
 
     first.dropWith(new Error('connection reset'))
@@ -317,7 +328,8 @@ describe('useLiveEvents replay', () => {
     const { rerender } = render(<ReplayProbe agentId="run-a" />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
     first.push(log('a'))
-    await waitFor(() => expect(replay()).toBe('1 replaying'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(replay()).toBe('0 replaying')
     first.push({ kind: 'stream-sync' })
     await waitFor(() => expect(replay()).toBe('1 replayed'))
     rerender(<ReplayProbe agentId="run-b" />)
@@ -337,7 +349,7 @@ describe('useLiveEvents replay', () => {
     act(() => void vi.advanceTimersByTime(3500))
     expect(replay()).toBe('0 replaying')
     act(() => ch.push(log('a')))
-    expect(replay()).toBe('1 replaying')
+    expect(replay()).toBe('0 replaying')
     act(() => ch.push({ kind: 'stream-sync' }))
     expect(replay()).toBe('1 replayed')
   })
@@ -360,6 +372,7 @@ describe('useLiveEvents message being written', () => {
     onEvents.mockResolvedValue(ch.channel)
     render(<Writing />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    act(() => ch.push({ kind: 'stream-sync' }))
     ch.push({ kind: 'partial', text: 'Rivers car' })
     await waitFor(() => expect(screen.getByText('0 events, writing: [Rivers car]')).toBeTruthy())
     ch.push(said('Rivers carve valleys.'))
@@ -378,6 +391,7 @@ describe('useLiveEvents message being written', () => {
     onEvents.mockResolvedValue(ch.channel)
     render(<Writing />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    act(() => ch.push({ kind: 'stream-sync' }))
     ch.push({ kind: 'partial', text: 'The first block.' })
     await waitFor(() => expect(screen.getByText('0 events, writing: [The first block.]')).toBeTruthy())
     ch.push({ kind: 'partial', text: 'Then a se' })
@@ -394,6 +408,7 @@ describe('useLiveEvents message being written', () => {
     onEvents.mockResolvedValue(ch.channel)
     render(<Writing />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    act(() => ch.push({ kind: 'stream-sync' }))
     ch.push({ kind: 'partial', text: 'Half a' })
     await waitFor(() => expect(screen.getByText('0 events, writing: [Half a]')).toBeTruthy())
     ch.push({ kind: 'end', ok: false, stopped: true })
@@ -432,7 +447,10 @@ describe('useLiveEvents out of sight', () => {
     onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
     render(<FeedProbe agentId="run-a" />)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
-    act(() => ['a', 'b'].forEach(m => first.push(log(m))))
+    act(() => {
+      ;['a', 'b'].forEach(m => first.push(log(m)))
+      first.push({ kind: 'stream-sync' })
+    })
     expect(feed()).toBe('a,b live')
 
     setHidden(true)
@@ -449,6 +467,34 @@ describe('useLiveEvents out of sight', () => {
     })
     expect(feed()).toBe('a,b,c live')
   })
+
+  test('back in sight, a replay slower than the deadline never empties the chat in view: what is on screen stays until the replay has caught up, then is swapped once', async () => {
+    const first = closable()
+    const second = closable()
+    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
+    render(<FeedProbe agentId="run-a" />)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    const history = Array.from({ length: 40 }, (_, at) => `e${at}`)
+    act(() => {
+      history.forEach(m => first.push(log(m)))
+      first.push({ kind: 'stream-sync' })
+    })
+    const whole = `${history.join(',')} live`
+    expect(feed()).toBe(whole)
+    setHidden(true)
+    setHidden(false)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2))
+    // The replay is slow: a few events by the deadline, and more after it, never what was shown.
+    act(() => history.slice(0, 4).forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1700))
+    expect(feed()).toBe(whole)
+    act(() => history.slice(4, 30).forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1600))
+    expect(feed()).toBe(whole)
+    // Caught up, and past it: swapped in whole, once.
+    act(() => [...history.slice(30), 'new'].forEach(m => second.push(log(m))))
+    await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
+  }, 10_000)
 
   test('a tab out of sight from the start opens its stream only once in sight', async () => {
     visibility.mockReturnValue('hidden')

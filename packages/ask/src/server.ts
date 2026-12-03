@@ -1,4 +1,4 @@
-import { continuationPrompt, skipPrompt } from '@openagt/hooks'
+import { answersPrompt, type Question, type QuestionAnswered } from '@openagt/hooks'
 import { act, type RpcHost } from '@openagt/hooks/rpc'
 import type { InboxLine } from '@openagt/hooks'
 
@@ -10,6 +10,9 @@ import type { InboxLine } from '@openagt/hooks'
 
 /** What the person answered: the options picked, with their own words or without; or that they skip it. */
 export type Answer = { picked?: string | string[]; words?: string } | { skip: true }
+
+/** What the person answered a question and, in `next`, each question the agent asked with it ({@link Question.next}), in order. */
+export type Answers = Answer & { next?: Answer[] }
 
 /** What answering came to: what the agent was told, or in words why nothing was. */
 export type Answered = { ok: true; said: string } | { ok: false; error: string }
@@ -31,6 +34,21 @@ function inTurn<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return turn
 }
 
+/** What one answer says to its question, read off the question as the run holds it; or in words why it says nothing. */
+function answerOf(question: Question, given: unknown): QuestionAnswered | { error: string } {
+  const input = (typeof given === 'object' && given !== null ? given : {}) as Record<string, unknown>
+  if (input['skip'] === true) return { question: question.title }
+  const { picked = [], words } = input
+  const picks = [picked].flat()
+  if (!picks.every(pick => typeof pick === 'string')) return { error: "every pick must be one of the question's options" }
+  const labels = question.options.filter(option => picks.includes(option.id)).map(option => option.label)
+  if (labels.length !== picks.length) return { error: "every pick must be one of the question's options" }
+  const own = text(words)
+  if (words !== undefined && !own) return { error: 'your own answer is empty' }
+  if (!question.multi && labels.length + (own ? 1 : 0) !== 1) return { error: 'pick exactly one option' }
+  return { question: question.title, answer: [...labels, ...(own ? [own] : [])].join(', ') || '(none)' }
+}
+
 /** A string of the input, trimmed; none for anything else. */
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value.trim() : undefined)
 
@@ -39,7 +57,7 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
  * takes no second answer, from any tab, until the run goes on from it: the resumed run
  * writes its first line seconds later, and until then the question is still open.
  */
-export const answer = act(async (host: RpcHost, input: { agentId: string; question: string } & Answer): Promise<Answered> => {
+export const answer = act(async (host: RpcHost, input: { agentId: string; question: string } & Answers): Promise<Answered> => {
   const agentId = text(input?.agentId)
   const id = text(input?.question)
   if (!agentId || !id) return { ok: false, error: 'which run, and which of its questions?' }
@@ -55,25 +73,21 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
       const before = held.get(id)
       return { ok: false, error: before === undefined ? 'Already skipped' : `Already answered: ${before}` }
     }
-    let line: InboxLine
-    let said: string
-    let answered: string | undefined
-    if ('skip' in input && input.skip === true) {
-      said = skipPrompt(question.title)
-      line = { kind: 'message', text: said }
-    } else {
-      const { picked = [], words } = input as { picked?: unknown; words?: unknown }
-      const picks = [picked].flat()
-      if (!picks.every(pick => typeof pick === 'string')) return { ok: false, error: "every pick must be one of the question's options" }
-      const labels = question.options.filter(option => picks.includes(option.id)).map(option => option.label)
-      if (labels.length !== picks.length) return { ok: false, error: "every pick must be one of the question's options" }
-      const own = text(words)
-      if (words !== undefined && !own) return { ok: false, error: 'your own answer is empty' }
-      if (!question.multi && labels.length + (own ? 1 : 0) !== 1) return { ok: false, error: 'pick exactly one option' }
-      answered = [...labels, ...(own ? [own] : [])].join(', ') || '(none)'
-      said = continuationPrompt(question.title, answered)
-      line = { kind: 'answer', question: question.title, answer: answered }
+    // The questions the agent asked with it are answered with it, in their order: the agent is told every answer at once.
+    const rest = 'next' in input && Array.isArray(input.next) ? input.next : []
+    const asked = [question, ...(question.next ?? [])]
+    if (rest.length !== asked.length - 1) return { ok: false, error: `answer all ${asked.length} questions` }
+    const answers: QuestionAnswered[] = []
+    for (const [at, each] of [input, ...rest].entries()) {
+      const one = answerOf(asked[at]!, each)
+      if ('error' in one) return { ok: false, error: one.error }
+      answers.push(one)
     }
+    const said = answersPrompt(answers)
+    const [first] = answers as [QuestionAnswered]
+    // One answer goes as the question and its answer; a skip, or several, as the words they make.
+    const line: InboxLine = answers.length === 1 && first.answer !== undefined ? { kind: 'answer', question: first.question, answer: first.answer } : { kind: 'message', text: said }
+    const answered = first.answer
     try {
       await host.say(agentId, line)
     } catch (err) {

@@ -83,6 +83,16 @@ test("a line the run's host does not take is no answer: its words are the refusa
   assert.equal((await answer(taken.host, { agentId: 'run-1', question: 'q1', picked: 'l' })).ok, true)
 })
 
+test('the questions asked with one are answered with it, and the agent is told every answer at once', async () => {
+  const CALL: RunQuestion = { ...ONE, id: 'q3', next: [{ title: 'Who signs up?', options: [{ id: 'a', label: 'Anyone' }] }, SEVERAL] }
+  const { host, said } = project('/p/call', [CALL])
+  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l' }), { ok: false, error: 'answer all 3 questions' })
+  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l', next: [{ picked: 'a' }, { picked: 'zzz' }] }), { ok: false, error: "every pick must be one of the question's options" })
+  const told = 'You paused to ask 3 questions.\n"Which side?": the user chose: Left.\n"Who signs up?": the user skipped it.\n"Which checks?": the user chose: Lint, Types.\nContinue with those answers.'
+  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l', next: [{ skip: true }, { picked: ['lint', 'types'] }] }), { ok: true, said: told })
+  assert.deepEqual(said, [{ kind: 'message', text: told }])
+})
+
 test('an input that names no run or no question is refused', async () => {
   const { host } = project('/p/input', [ONE])
   assert.deepEqual(await answer(host, { question: 'q1', picked: 'l' } as never), { ok: false, error: 'which run, and which of its questions?' })

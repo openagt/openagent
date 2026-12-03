@@ -17,15 +17,27 @@ export function tokenWords(count: number): string {
   return String(count)
 }
 
-export function ContextCircle({ used, size }: { used: number; size: number }) {
+/** How full the context may get before it is said to be nearly full: Claude Code's own ring turns red here. */
+export const NEARLY_FULL = 0.9
+
+/** What happens once the context is full, as the coding agents do it: said wherever the context shows nearly full. */
+export const WHEN_FULL = 'Nearly full: the agent will summarize the older part of the conversation and carry on.'
+
+/** How full the context is, 0 to 1, and the tokens said for it: never more than the window holds, a reading past it being a window said wrong. */
+export function contextPart(used: number, size: number): { part: number; used: number } {
+  const shown = Math.min(Math.max(used, 0), size)
+  return { part: size > 0 ? shown / size : 0, used: shown }
+}
+
+export function ContextCircle({ used: read, size }: { used: number; size: number }) {
   if (!(size > 0)) return null
-  const part = Math.min(Math.max(used, 0) / size, 1)
+  const { part, used } = contextPart(read, size)
   // The ring is drawn as one stroked circle whose dash is the filled part: no arc maths, and it
   // fills clockwise from the top (the -90° turn).
   const r = 5
   const circumference = 2 * Math.PI * r
   const left = Math.round((1 - part) * 100)
-  const said = `${tokenWords(used)} of ${tokenWords(size)} used · ${left}% of the context left`
+  const said = `${tokenWords(used)} of ${tokenWords(size)} used · ${left}% of the context left${part >= NEARLY_FULL ? `. ${WHEN_FULL}` : ''}`
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="flex shrink-0 items-center px-1" role="img" aria-label={said} />}>
@@ -39,7 +51,7 @@ export function ContextCircle({ used, size }: { used: number; size: number }) {
             strokeWidth="2"
             strokeDasharray={`${circumference * part} ${circumference}`}
             transform="rotate(-90 7 7)"
-            className={cn('transition-[stroke-dasharray] duration-180', part >= 0.9 ? 'stroke-danger' : part >= 0.75 ? 'stroke-warning' : 'stroke-muted-foreground')}
+            className={cn('transition-[stroke-dasharray] duration-180', part >= NEARLY_FULL ? 'stroke-danger' : part >= 0.75 ? 'stroke-warning' : 'stroke-muted-foreground')}
           />
         </svg>
       </TooltipTrigger>

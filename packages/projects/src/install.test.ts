@@ -119,6 +119,23 @@ test('against real git: a repository with no commit gets an empty first one, and
   })
 })
 
+test('against real git: a folder made a repository starts on main, though git is set to start new ones on master', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { execFileSync } = await import('node:child_process')
+  const saved = { ...process.env }
+  const folder = await mkdtemp(join(tmpdir(), 'oa-install-new-'))
+  try {
+    Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'master', GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'git@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'git@example.com' })
+    assert.deepEqual(await installProject(folder), { ok: true, initialized: true })
+    assert.equal(execFileSync('git', ['branch', '--show-current'], { cwd: folder, encoding: 'utf8' }).trim(), 'main')
+  } finally {
+    process.env = saved
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 /** `body` on a git that reads no name or email of this machine's: no global or system config, none of git's identity variables. */
 async function withoutMachineIdentity(body: () => Promise<void>): Promise<void> {
   const saved = { ...process.env }
@@ -202,7 +219,7 @@ test('installProject initializes a git repo when the folder is not one yet, and 
   assert.deepEqual(await installProject(CWD, { git, fs }), { ok: true, initialized: true })
   assert.deepEqual(
     calls.filter(args => args[0] !== 'rev-parse' && args[0] !== 'var'),
-    [['init'], ['commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', FIRST_COMMIT_MESSAGE], ['update-ref', 'HEAD', 'abc123']],
+    [['init', '-b', 'main'], ['commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', FIRST_COMMIT_MESSAGE], ['update-ref', 'HEAD', 'abc123']],
     'the commit is made from the empty tree, never from the index: nothing of the person’s is in it',
   )
 })

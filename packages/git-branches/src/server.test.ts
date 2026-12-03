@@ -155,6 +155,25 @@ test('Discard puts the changed files back as the branch has them and deletes the
   }
 })
 
+test('Merge on a project with no remote says what it merged into, so the bar says it where its press was', async () => {
+  const dir = await folder('git-branches-merge-')
+  try {
+    git(dir, 'init', '-q', '-b', 'main')
+    await writeFile(join(dir, 'index.html'), '<h1>Hello, world!</h1>\n')
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-q', '-m', 'init')
+    const { path, branch } = await addWorktree(dir, { agentId: 'run1', branch: agentBranchName('run1') })
+    await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
+    git(path, 'commit', '-q', '-am', 'work')
+    const recorded: unknown[] = []
+    const host = rpcHost({ root: dir, run: async () => ({ record: { status: 'done', branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    assert.deepEqual(await merge(host, { agentId: 'run1' }), { ok: true, said: 'Merged into main.' })
+    assert.match(git(dir, 'show', 'main:index.html'), /Welcome!/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("a session says the branch it started from as its record vouches for it, and the one it works on", async () => {
   const dir = await folder('git-branches-started-')
   const origin = await folder('git-branches-started-origin-')

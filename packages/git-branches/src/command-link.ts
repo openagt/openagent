@@ -1,56 +1,38 @@
-import { lstat, mkdir, readlink, realpath, stat, symlink, unlink } from 'node:fs/promises'
-import { dirname, isAbsolute, join } from 'node:path'
-import { excludeFromGit } from './git-exclude.js'
-import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import { lstat, readlink, stat, unlink } from 'node:fs/promises'
+import { delimiter, dirname, isAbsolute } from 'node:path'
 
 /**
- * A package's command, linked into a checkout that has none: each command at
- * `node_modules/.bin/<command>`, and the package itself at `node_modules/<package>`.
+ * The commands of a run's skills, on its agent's PATH: a skill's text runs its command by its name
+ * (`tickets list`, `branches rename <name>`), and the agent finds it in the folder of the package
+ * that ships it, the very copy that made its checkout, with nothing downloaded.
  *
- * A skill's text tells the agent to run its command by the package's full name,
- * `npx @openagt/git-branches@0.1`. `npx` looks for a copy of the package in the checkout, and asks
- * npm for one otherwise; a copy it finds, it runs by the command's name from `node_modules/.bin`.
- * In a project that depends on the package the checkout already has both, linked with the
- * project's other tools. In a project with nothing installed (an empty folder a dashboard added)
- * it has neither, so both are linked here: the agent then runs the very copy that made its
- * checkout, with nothing downloaded and no network.
- *
- * The package is linked only beside its own commands. Beside another tool that holds a command's
- * name in the project, the full name would run that tool, so there it is left to npm.
- *
- * Hidden from the project's git through the repository's exclude file: a link is the package's
- * state, not the agent's work, and `node_modules` is never a person's. Best-effort: an entry already there (the project's
- * own copy) is left alone, a link of this package's that points nowhere is made again, and a link
- * that cannot be made is a worse run, not a failed one.
+ * Never in the checkout's `node_modules/.bin`: the project's own package manager (pnpm, npm, yarn,
+ * bun) rewrites that folder on every install, and an agent that installed the project's packages
+ * lost its tools there, then asked npm for packages that are not on it. Nor anywhere else in the
+ * checkout: nothing of the run's tools is in the project's files.
  */
 
-/** A package to link into a checkout: its name, its directory (the one holding its `package.json`), and its commands, each a name and its script. */
+/** A package whose commands a run's agent is given: its name, its directory (the one holding its `package.json`), and its commands, each a name and its script. */
 export interface PackageLink {
   name: string
   dir: string
   bins: Readonly<Record<string, string>>
 }
 
-/** Where a checkout holds its tools. */
-const BIN_DIR = 'node_modules/.bin'
-
-/** The paths of a package's links, relative to a checkout: what the exclude file hides, and the rules a cleanup lifts. */
-export function packageLinkPaths(pkg: PackageLink): string[] {
-  return [...Object.keys(pkg.bins).map(command => `${BIN_DIR}/${command}`), `node_modules/${pkg.name}`]
+/** The folders that hold `packages`' commands, each once, in the order given. */
+export function commandDirs(packages: readonly PackageLink[]): string[] {
+  return [...new Set(packages.flatMap(pkg => Object.values(pkg.bins).map(script => dirname(script))))]
 }
 
-/** Link `pkg`'s commands into `checkout`, and the package itself beside its own commands. */
-export async function linkPackage(repo: string, checkout: string, pkg: PackageLink, git: GitRunner = nodeGitRunner()): Promise<void> {
-  let ours = true
-  for (const [command, script] of Object.entries(pkg.bins)) {
-    const path = `${BIN_DIR}/${command}`
-    if (!(await entryExists(join(checkout, path)))) await link(repo, checkout, path, script, 'file', git)
-    ours &&= await realpath(join(checkout, path)).then(async found => found === (await realpath(script)), () => false)
-  }
-  const path = `node_modules/${pkg.name}`
-  // 'junction' is the only directory-link type Windows grants without elevation; it is ignored on POSIX.
-  if (ours && !(await entryExists(join(checkout, path)))) await link(repo, checkout, path, pkg.dir, process.platform === 'win32' ? 'junction' : 'dir', git)
+/**
+ * `path` (a PATH's value) with the folders of `packages`' commands before it: the agent's command
+ * of a name is the run's, whatever else on this computer is called so. A folder already on it moves
+ * to the front, so a run's PATH does not grow with each leg that sets it again.
+ */
+export function pathWithCommands(packages: readonly PackageLink[], path: string | undefined): string {
+  const dirs = commandDirs(packages)
+  const rest = (path ?? '').split(delimiter).filter(entry => entry !== '' && !dirs.includes(entry))
+  return [...dirs, ...rest].join(delimiter)
 }
 
 /**
@@ -66,14 +48,4 @@ export async function entryExists(path: string): Promise<boolean> {
   const target = await readlink(path).catch(() => undefined)
   if (target === undefined || !isAbsolute(target) || (await stat(target).then(() => true, () => false))) return true
   return unlink(path).then(() => false, () => true)
-}
-
-async function link(repo: string, checkout: string, path: string, target: string, type: 'file' | 'dir' | 'junction', git: GitRunner): Promise<void> {
-  await excludeFromGit(repo, `/${path}`, undefined, git).catch(() => {})
-  try {
-    await mkdir(dirname(join(checkout, path)), { recursive: true })
-    await symlink(target, join(checkout, path), type)
-  } catch {
-    // A filesystem that refuses the link: the agent still starts.
-  }
 }

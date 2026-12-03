@@ -2,7 +2,7 @@ import { projectsUnder } from './projects-under.js'
 import type { Attention, Hooks, WaitingRun } from '@openagt/hooks'
 import { readRunEvents, type AgentMeta } from '../store/index.js'
 import { contextRuns, runHostOf } from '../dashboard-rpc/context.js'
-import { pendingChoices } from '../open-choices.js'
+import { pendingChoices, runQuestion } from '../open-choices.js'
 import type { RunEvent } from '@openagt/hooks'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
@@ -111,7 +111,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
   const runsRead = (deps.agents ?? contextRuns)(project).catch(() => undefined)
   const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, events))])
   if (!modules.whole) unread()
-  const items: Waiting[] = modules.items.map(item => ({ ...item, ...inProject }))
+  const items: Waiting[] = stillWorking(modules.items, recorded).map(item => ({ ...item, ...inProject }))
   if (recorded === undefined) unread()
   return { id: project.id, items, whole: sawEverything }
 }
@@ -130,12 +130,23 @@ async function sessionsWaiting(home: string, projects: readonly ProjectSummary[]
   const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
   return {
     id: SESSIONS_ID,
-    items: modules.items.map(item => {
+    items: stillWorking(modules.items, runs).map(item => {
       const under = underOf(item.run)
       return { ...item, projectId: SESSIONS_ID, projectName: '', ...(under.length > 0 ? { under } : {}) }
     }),
     whole: modules.whole && (await live) !== undefined,
   }
+}
+
+/**
+ * What waits on the person, less what a module said of a run still working: a run waits on the
+ * person only once its agent has stopped. One that committed, pushed or opened its pull request
+ * mid-turn and goes on is the agent's still, and is listed under Working; what it left is said
+ * once it ends.
+ */
+function stillWorking<T extends Attention>(items: readonly T[], runs: readonly AgentMeta[] | undefined): T[] {
+  const working = new Set((runs ?? []).flatMap(run => (run.status === 'running' ? [run.id] : [])))
+  return items.filter(item => item.scope !== 'run' || item.run === undefined || !working.has(item.run))
 }
 
 /** What the modules on in the project say waits on the person there, given its runs that wait; asked only of a distribution where one says anything. No project: the sessions that have none. */
@@ -169,7 +180,7 @@ async function waitingRuns(project: ProjectSummary | undefined, read: Promise<Ag
       const questions = pendingChoices((await events(project, meta.id).catch(() => undefined)) ?? [])
       const name = runName(meta)
       const endedAt = meta.endedAt ?? meta.updatedAt
-      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(question => ({ ...question, options: [...question.options] })) }
+      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(runQuestion) }
     }),
   )
 }

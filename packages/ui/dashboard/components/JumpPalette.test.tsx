@@ -10,6 +10,7 @@ vi.mock('../lib/rpc.js', () => ({
 }))
 
 const { JumpPalette, openJump } = await import('./JumpPalette.js')
+const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 const { Dialog } = await import('./ui/dialog.js')
 
 const run = (id: string, fields: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z', ...fields }) as AgentMeta
@@ -142,6 +143,41 @@ describe('the jump', () => {
     expect(tickets.querySelector('svg.lucide')).toBeTruthy()
   })
 
+  test('a session is found by the words of the prompt it was started with, one read as the jump opens under Sessions', async () => {
+    allAgents.answer = async () => [{ projectId: 'shop', projectName: 'shop', agent: { id: 'r-org', status: 'done', title: 'Organizer event management area', intent: 'Add an organizer area where organizers add and edit their own events', startedAt: '2026-01-01T10:00:00Z' } }]
+    draw({ waiting: [], runs: [{ projectId: 'shop', projectName: 'shop', agent: run('r-cart', { title: 'Cart page', intent: 'Make a cart' }) }] })
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await act(async () => {})
+    fireEvent.change(input, { target: { value: 'organizers add' } })
+    expect(shown()).toEqual({ Sessions: ['Organizer event management area'] })
+    // One of the page's own, by its prompt too: among the recent ones.
+    fireEvent.change(input, { target: { value: 'make a' } })
+    expect(shown()).toEqual({ Recent: ['Cart page'] })
+  })
+
+  test("what a module finds is listed under its heading for something typed, in the picked project, and opens its page there: a project's tickets", async () => {
+    const asked: (readonly string[])[] = []
+    const list = vi.fn(async (_host: unknown, projectIds: readonly string[]) => {
+      asked.push(projectIds)
+      return [{ id: 'seat.md', name: 'Venues with a seat map: pick your seat', also: ['seat.md'], projectId: 'shop', page: 'tickets', path: ['seat.md'] }]
+    })
+    const modules = mountedOf({ options: { 'jump.places': [{ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'] }] } })
+    render(
+      <ModulesContext.Provider value={modules}>
+        <JumpPalette waiting={[]} runs={[{ projectId: 'shop', projectName: 'shop', agent: run('r-seat', { title: 'Seat map venue ticket' }) }]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+      </ModulesContext.Provider>,
+    )
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await waitFor(() => expect(list).toHaveBeenCalled())
+    expect(asked).toEqual([['shop']])
+    fireEvent.change(input, { target: { value: 'seat' } })
+    await waitFor(() => expect(shown()).toEqual({ Recent: ['Seat map venue ticket'], Tickets: ['Venues with a seat map: pick your seat'] }))
+    fireEvent.click(screen.getByRole('option', { name: /pick your seat/ }))
+    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, page: 'tickets', pagePath: ['seat.md'], scope: 'shop' })
+  })
+
   test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
     let answer: (runs: FoundAgent[]) => void = () => {}
     allAgents.answer = () => new Promise(resolve => (answer = resolve))
@@ -151,12 +187,12 @@ describe('the jump', () => {
     act(() => openJump())
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'post' } })
-    expect(shown()).toEqual({ Runs: ['An old post'] })
+    expect(shown()).toEqual({ Sessions: ['An old post'] })
     await act(async () => answer([found('blog', 'r-new', 'Post about posts'), found('shop', 'r-old', 'An old post')]))
     // Read while "post" stood: under it, though it matches better.
-    expect(shown()).toEqual({ Runs: ['An old post', 'Post about posts'] })
+    expect(shown()).toEqual({ Sessions: ['An old post', 'Post about posts'] })
     fireEvent.change(input, { target: { value: 'post ' } })
-    expect(shown()).toEqual({ Runs: ['Post about posts', 'An old post'] })
+    expect(shown()).toEqual({ Sessions: ['Post about posts', 'An old post'] })
   })
 
   test('a thousand runs are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
@@ -168,7 +204,7 @@ describe('the jump', () => {
     await act(async () => {})
     fireEvent.change(input, { target: { value: 'run num' } })
     // Nothing is awaited: the thousand are ranked in the key's own task, and twenty rows are drawn.
-    expect(shown().Runs).toHaveLength(20)
+    expect(shown().Sessions).toHaveLength(20)
     expect(screen.getByText('980 more: keep typing')).toBeTruthy()
   })
 

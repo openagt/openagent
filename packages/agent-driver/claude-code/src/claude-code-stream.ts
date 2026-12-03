@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, toolQuestion, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import { type CliIo, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
@@ -145,6 +145,8 @@ export class StreamJsonParser {
   private usage?: DriverUsage
   /** How full the conversation was at the last model call of this turn: that call's own `usage`. */
   private context?: number
+  /** The model the CLI said it runs (its `init` line): the one whose window the turn's result says. */
+  private model?: string
   /** The text block being written, as far as its pieces have got. */
   private partial = ''
   /** The subagents of this turn that have not ended yet, by their `Agent` call's id, as they were announced. */
@@ -405,6 +407,7 @@ export class StreamJsonParser {
     // The CLI's first line names the model it resolved the pick to (`claude-opus-5-5` for `opus`),
     // or the one it chose when none was picked: what the turn runs on, said before it runs.
     if (type === 'system' && obj['subtype'] === 'init' && typeof obj['model'] === 'string' && obj['model'] !== '') {
+      this.model = obj['model']
       announced.push({ type: 'model', model: obj['model'] })
     }
 
@@ -474,7 +477,8 @@ export class StreamJsonParser {
       const result = obj['result']
       if (typeof result === 'string') this.finalText = result
       const usage = parseUsage(obj)
-      if (usage) this.usage = { ...usage, ...(this.context !== undefined ? { contextTokens: this.context } : {}) }
+      const window = contextWindowIn(obj, this.model)
+      if (usage) this.usage = { ...usage, ...(this.context !== undefined ? { contextTokens: this.context } : {}), ...(window !== undefined ? { contextWindow: window } : {}) }
       // The agent waits on work it runs in the background: the CLI says a result each time the
       // agent is idle, and the work's end wakes it for another. The turn goes on, and a message
       // sent meanwhile still reaches it. Such a result is not the turn's success: a Stop while it
@@ -706,17 +710,32 @@ export class StreamJsonParser {
   }
 }
 
+/**
+ * How much the agent's model holds, as the CLI says it in a turn's result: `modelUsage`, by model,
+ * each with its `contextWindow` (`1000000` for `claude-opus-5-5`). The agent's own model's, by the
+ * id its `init` line named; with none named, the one model the turn ran. A subagent's model is
+ * listed beside it, and is not the conversation's.
+ */
+export function contextWindowIn(result: Record<string, unknown>, model: string | undefined): number | undefined {
+  const used = result['modelUsage']
+  if (typeof used !== 'object' || used === null) return undefined
+  const entries = Object.entries(used as Record<string, unknown>)
+  const entry = model !== undefined ? entries.find(([id]) => id === model)?.[1] : entries.length === 1 ? entries[0]?.[1] : undefined
+  const window = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>)['contextWindow'] : undefined
+  return typeof window === 'number' && Number.isFinite(window) && window > 0 ? window : undefined
+}
+
 /** Claude Code's own tool for asking the person, given to an agent whose CLI is asked over stdin. */
 const ASK_TOOL = 'AskUserQuestion'
 
 /**
- * The question an AskUserQuestion call asks, from its input: `{questions: [{question, header,
- * options: [{label, description}], multiSelect}]}`. The call may ask up to four at once; the card
- * shows one, the first, and the agent asks the rest after its answer.
+ * The questions an AskUserQuestion call asks, from its input: `{questions: [{question, header,
+ * options: [{label, description}], multiSelect}]}`. The call may ask up to four at once: the first,
+ * with the others as its `next`, which the card asks one after the other.
  */
 export function askedQuestion(input: unknown): Question | undefined {
   const questions = typeof input === 'object' && input !== null ? (input as Record<string, unknown>)['questions'] : undefined
-  return Array.isArray(questions) ? toolQuestion(questions[0]) : undefined
+  return toolQuestions(questions)
 }
 
 /**

@@ -728,6 +728,24 @@ describe('a message sent while the agent works', () => {
     }
   })
 
+  test('a message the agent took and answered never goes back to the box as not sent, though its turn began on words the page does not match it by', async () => {
+    vi.useFakeTimers()
+    try {
+      givenBack.length = 0
+      const { rerender } = render(view({ live: true, events: [start('go'), text] }))
+      fireEvent.click(screen.getByText('queue-one'))
+      // The run took it as its next turn, the words as the run read them, and answered it; then it ended, done.
+      const answered = [start('go'), text, { kind: 'end', ok: true }, start('and then this, with what was picked'), { kind: 'driver', event: { type: 'text', text: 'Done that too.' } }, { kind: 'end', ok: true }] as RunEvent[]
+      rerender(view({ live: false, events: answered }))
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(queuedBoxes()).toHaveLength(0)
+      expect(givenBack).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('an agent that stopped working without reading it shows it for five seconds more, then its words go back to the box', async () => {
     vi.useFakeTimers()
     try {
@@ -919,6 +937,21 @@ describe('a run just started', () => {
     expect(screen.queryByText(/^Starting/)).toBeNull()
   })
 
+  test('a working run whose replay is slow says it is loading, once the page stops waiting, and never draws a turn of it before its log is in', async () => {
+    const card = { status: 'running' as const, intent: 'Move the cart', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'claude-code', startedAt: new Date(Date.now() - 1_286_000).toISOString() }
+    const { rerender } = render(view({ agentId: 'run-3', live: true, events: [], replayed: false, card }))
+    expect(await screen.findByText('Loading session…', undefined, { timeout: 3000 })).toBeTruthy()
+    expect(screen.queryByText('Move the cart')).toBeNull()
+    const log = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Move the cart' } },
+      { kind: 'driver', event: { type: 'text', text: 'The cart is moved.' } },
+      { kind: 'driver', event: { type: 'start', prompt: 'Now the checkout' } },
+    ] as RunEvent[]
+    rerender(view({ agentId: 'run-3', live: true, events: log, card }))
+    expect(screen.queryByText('Loading session…')).toBeNull()
+    expect(screen.getByText('Now the checkout')).toBeTruthy()
+  })
+
   test('an agent just started on a host says nothing of a set-up before its card is listed: no checkout is made for it here', () => {
     const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
     render(view({ live: true, events, startedOn: 'GitHub Actions' }))
@@ -1002,6 +1035,24 @@ describe('AgentView: a message sent to continue an ended run', () => {
     rerender(view({ events: [...ended, start('add a logout button'), { kind: 'end', ok: true }] as RunEvent[], card: over }))
     await waitFor(() => expect(screen.getAllByText('add a logout button')).toHaveLength(1))
     expect(givenBack).toEqual([])
+  })
+
+  test('stays out of the box when a turn began after it, the feed showing its words otherwise', async () => {
+    onAgent.mockResolvedValue(ended)
+    givenBack.length = 0
+    const first = render(view({ events: ended }))
+    fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
+    first.unmount()
+    vi.useFakeTimers()
+    try {
+      const after = [...ended, start('add a logout button, please'), { kind: 'end', ok: true }] as RunEvent[]
+      render(view({ live: false, events: after, card: { status: 'done', endedAt: new Date(Date.now() + 1000).toISOString() } as never }))
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(givenBack).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('goes back to the box when the run ends after it without beginning on it, five seconds on', async () => {

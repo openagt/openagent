@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Blocks, Folder, LayoutDashboard, Search, X } from 'lucide-react'
 import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
+import { useMountedModules } from '../lib/use-modules.js'
+import { moduleHost } from '../module/index.js'
+import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { onAllAgents } from '../rpc/reads.js'
 import type { Route } from '../lib/route.js'
 import { foundParts, jumpGroups, type JumpRow } from '../lib/jump.js'
@@ -116,6 +119,42 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     }
   }, [open])
 
+  // What the modules find besides (`jump.places`: a project's tickets), read at each opening, in
+  // the picked project or every project each module is on in.
+  const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
+  const mounted = useMountedModules()
+  const finders = mounted.options['jump.places']
+  const [found, setFound] = useState<{ label: string; places: Place[] }[]>([])
+  useEffect(() => {
+    if (!open) return
+    let shown = true
+    void Promise.all(
+      finders.map(async finder => {
+        const inProjects = scope !== null ? (finder.projects.includes(scope) ? [scope] : []) : finder.projects
+        if (inProjects.length === 0) return { label: finder.label, places: [] }
+        // Marked as the sidebar marks the module's page.
+        const icon = mounted.views['app.page'].find(view => view.package === finder.package)?.icon ?? Blocks
+        const places = await finder.list(moduleHost({ ...services, package: finder.package }), inProjects).catch(() => [])
+        return {
+          label: finder.label,
+          places: places.map((place): Place => ({
+            key: `${finder.package}:${place.projectId}:${place.id}`,
+            mark: iconMark(icon),
+            name: place.name,
+            ...(place.also !== undefined ? { also: place.also } : {}),
+            meta: [scope === null ? label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') : undefined],
+            to: { projectId: null, agentId: null, page: place.page, ...(place.path?.length ? { pagePath: place.path } : {}), scope: place.projectId },
+          })),
+        }
+      }),
+    ).then(read => shown && setFound(read))
+    return () => {
+      shown = false
+    }
+    // `label` and `projects` name what is read; a new read is for a new opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, finders, scope, services, mounted.views])
+
   const label = useProjectLabel()
   const runPlace = (projectId: string, projectName: string, agent: FoundAgent['agent']): Place => {
     const pr = agent.pr && `#${agent.pr.number}`
@@ -123,7 +162,8 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       key: runKey(projectId, agent.id),
       mark: <RunMark status={agent.status} />,
       name: agentLabel(agent),
-      also: [agent.branch, pr, agent.prTitle].filter((text): text is string => text !== undefined),
+      // Found by what it was started with too: the words of its first prompt.
+      also: [agent.branch, pr, agent.prTitle, agent.intent].filter((text): text is string => text !== undefined),
       meta: [scope === null && projectName ? label(projectId, projectName) : undefined, pr],
       to: { projectId, agentId: agent.id },
     }
@@ -170,13 +210,14 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         { label: 'Recent', rows: recent, limit: RECENT_SHOWN },
         { label: 'Pages', rows: pageRows, limit: 10 },
         { label: 'Projects', rows: projectRows, limit: 8 },
-        { label: 'Runs', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
+        { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
+        ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
       ],
       query,
     )
     // The places are drawn from what the props say; `label` and `runPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, read, runs, waiting, pages, projects, scope, hereKey])
+  }, [open, query, read, runs, waiting, pages, projects, scope, hereKey, found])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
 
   // A pick lands on its page, which puts the focus where it puts it; closed without one, the focus is back where it was.
@@ -240,7 +281,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
                 // letter typed in that frame went to the box behind, which kept it and grew its send under the jump.
                 autoFocus
                 aria-label="Jump to"
-                placeholder="Jump to a run, a project or a page"
+                placeholder="Jump to a session, a project or a page"
                 className="h-5 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground max-md:text-base"
                 onKeyDown={event => {
                   const place = marked.current

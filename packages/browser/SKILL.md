@@ -5,26 +5,26 @@ description: A real browser you drive from the shell, to see or act on a web pag
 
 # The browser
 
-A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, always run by its full name: `npx @openagt/browser@0.1`. It needs Chrome on the machine, or `CHROME_PATH` set to a Chrome or Chromium executable.
+A headless Chrome of your own, on an empty profile: nobody's logins are in it. Drive it with the `browser` command, which is on your PATH: run it as `browser`, never through `npx`, which would look for it on npm, where it is not. It needs Chrome on the machine, or `CHROME_PATH` set to a Chrome or Chromium executable.
 
 ```
-npx @openagt/browser@0.1 open <address>       open the address, starting the browser if none is open
-npx @openagt/browser@0.1 read                 print the page again
-npx @openagt/browser@0.1 click <n>            click element n
-npx @openagt/browser@0.1 type <n> <text>      replace what element n holds with the text; on a select, pick that option;
+browser open <address>       open the address, starting the browser if none is open
+browser read                 print the page again
+browser click <n>            click element n
+browser type <n> <text>      replace what element n holds with the text; on a select, pick that option;
                                                     on a date or time field, give the value as 2024-01-31, 13:45, 2024-01
-npx @openagt/browser@0.1 press <key>          Enter, Tab, Escape, Backspace, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight
-npx @openagt/browser@0.1 screenshot [file]    save what the page shows as a PNG and print its path (a temporary file
+browser press <key>          Enter, Tab, Escape, Backspace, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight
+browser screenshot [file]    save what the page shows as a PNG and print its path (a temporary file
                                                     when none is named; never name one inside the repository)
-npx @openagt/browser@0.1 eval <script>        run a JavaScript expression in the page and print its value, as JSON
+browser eval <script>        run a JavaScript expression in the page and print its value, as JSON
                                                     (`document.title`, not `return document.title`; `await` works; an
                                                     element prints as `{}`, so ask for its properties)
-npx @openagt/browser@0.1 console              print the browser's console since it opened: what the pages' code logged,
+browser console              print the browser's console since it opened: what the pages' code logged,
                                                     their uncaught errors and the files that did not load
-npx @openagt/browser@0.1 close                close the browser
+browser close                close the browser
 ```
 
-Quote a `<text>` or `<script>` with spaces as one argument: `npx @openagt/browser@0.1 type 2 'Ada Lovelace'`.
+Quote a `<text>` or `<script>` with spaces as one argument: `browser type 2 'Ada Lovelace'`.
 
 `open`, `read`, `click`, `type` and `press` print the page once it has loaded (or after 10 seconds, as it stands): its title, its address, its text (the first 10,000 characters), then its elements (links, buttons, fields; the first 300) numbered `[n]`. What is inside an iframe or a shadow root is not printed; reach it with `eval`. `click` and `type` take that number, from the last print: when the page changes, the numbers do too. The numbers are written on the page's elements as `data-browser-ref` attributes. An address without `http://` or `https://` gets `http://`; no other kind opens. A dialog the page opens (alert, confirm, prompt) is accepted at once, and the next print begins with a `Dialog, accepted:` line naming it. When the page logged errors since you were last told, the print begins with a `Console: 2 new errors.` line: read them with `console`. Each of its lines has its time, and a `→ <address>` line marks where the page went to another address, so what is under the last one is the page you are on. When not everything fits, the errors are printed first, then the newest lines. What a worker, or a frame from another site, logs is not in it.
 

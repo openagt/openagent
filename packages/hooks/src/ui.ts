@@ -602,6 +602,32 @@ export interface OptionPlaces {
     /** The page of issue or pull request `number` of `project`; none for a project the module does not answer for. */
     issue(project: UiProject, number: number): string | undefined
   }
+  /**
+   * What the jump (⌘K, the rail's magnifier) finds of a module's besides the sessions, the pages
+   * and the projects: a project's tickets, say. Listed under the module's heading, only for
+   * something typed, each a page of the module's.
+   */
+  'jump.places': {
+    /** The heading its places are listed under: "Tickets". */
+    label: string
+    /** Its places in the projects `projectIds` (the one picked, or every project the module is on in). */
+    list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpPlace[]>
+  }
+}
+
+/** A place the jump finds of a module's: a page of the module's in one project. */
+export interface UiJumpPlace {
+  /** One per place among the module's. */
+  id: string
+  /** What it is called, and what is typed to find it first. */
+  name: string
+  /** What else finds it. */
+  also?: string[]
+  /** The project it is in. */
+  projectId: string
+  /** The module's page it opens, by its segment, and the segments after it: `tickets`, `[<file>]`. */
+  page: string
+  path?: string[]
 }
 
 /** What the panel that makes a repository a project is given (`project.add`). */
@@ -660,6 +686,8 @@ export interface UiQuestion {
   recommended?: string
   /** Any number of options may be picked, those `default` checked as it opens. */
   multi?: boolean
+  /** The questions the agent asked with this one, after it: the card asks them one after the other. */
+  next?: readonly Omit<UiQuestion, 'id' | 'next'>[]
 }
 
 /** What a question's card is given: the question, the run that asks it, and how the chat it is in takes the answer. */

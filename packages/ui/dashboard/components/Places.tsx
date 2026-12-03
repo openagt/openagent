@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import type { RunOptions } from '@openagt/hooks'
 import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type ViewPlace, type ViewPlaces } from '../module/index.js'
@@ -295,6 +295,35 @@ const SETTLE_MS = 10_000
  */
 const stepShown = new Map<string, Set<() => void>>()
 
+/**
+ * What the last press on a session's bar said, by the session (`<project>\n<run>`): the line above
+ * the message box says it where the bar was once the press leaves nothing to press ("Merged into
+ * main.", "PR #4 merges when its checks pass."), as the row that said it may be gone.
+ */
+const pressSaid = new Map<string, { text: string; error: boolean }>()
+const pressSaidHeard = new Set<() => void>()
+const sessionOf = (projectId: string, agentId: string) => `${projectId}\n${agentId}`
+
+function setPressSaid(session: string, said: { text: string; error: boolean } | undefined): void {
+  if (said === undefined) {
+    if (!pressSaid.delete(session)) return
+  } else pressSaid.set(session, said)
+  for (const heard of pressSaidHeard) heard()
+}
+
+/** What the last press on the session's bar said, until it is taken back (`forget`). */
+export function usePressSaid(projectId: string, agentId: string): { said: { text: string; error: boolean } | undefined; forget: () => void } {
+  const session = sessionOf(projectId, agentId)
+  const said = useSyncExternalStore(
+    useCallback((heard: () => void) => {
+      pressSaidHeard.add(heard)
+      return () => void pressSaidHeard.delete(heard)
+    }, []),
+    () => pressSaid.get(session),
+  )
+  return { said, forget: useCallback(() => setPressSaid(session, undefined), [session]) }
+}
+
 /** The row's press, as Claude Code's Create PR: grey, 24 high, its words at 13px. Busy, it stays focusable. */
 const NEXT_STEP_CLASS = 'h-6 rounded-md bg-foreground/10 text-xs font-normal hover:bg-foreground/15 aria-disabled:pointer-events-none aria-disabled:opacity-50'
 
@@ -310,7 +339,9 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
   const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}) }), [projectId, agentId, repo])
   const { offers, reask } = useOffers('chat.handoff', on, projectId, again)
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
-  useEffect(() => setSaid(null), [again, agentId, repo])
+  useEffect(() => setSaid(null), [agentId, repo])
+  // What a press did is said until the work moves on; why it was refused, until the person dismisses it or presses again.
+  useEffect(() => setSaid(was => (was?.error ? was : null)), [again])
   // Every place showing this repo's step asks again after a press in any of them.
   const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}`
   useEffect(() => {
@@ -331,13 +362,16 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
     return () => clearTimeout(timer)
   }, [settling])
   const { press, pending: running, overlay } = useRunOffer<'chat.handoff'>(on, (offered, result) => {
-    setSaid(result.ok ? (result.said !== undefined ? { text: result.said, error: false } : null) : { text: result.error, error: true })
+    const said = result.ok ? (result.said !== undefined ? { text: result.said, error: false } : null) : { text: result.error, error: true }
+    setSaid(said)
+    setPressSaid(sessionOf(projectId, agentId), said ?? undefined)
     setSettling(offered.key)
     for (const again of stepShown.get(shownAs) ?? []) again()
   })
   const pending = running ?? settling
   const down = useContext(DaemonDown)
-  const inPanel = useContext(WorkRowPlace) === 'activity'
+  const place = useContext(WorkRowPlace)
+  const inPanel = place === 'activity'
   const offered = offers ?? []
   const notes = offered.filter(each => each.offer.note !== undefined)
   const [first, ...more] = offered.filter(each => !each.offer.noteOnly)
@@ -349,8 +383,9 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
   const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
   return (
     <>
-      {said && (
-        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 truncate text-xs', said.error ? 'text-danger' : 'text-muted-foreground')}>
+      {/* Why a press was refused, whole: in the line above the message box it is said under the line instead (`NextStepLine`). */}
+      {said && !(said.error && place === 'line') && (
+        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 text-xs', said.error ? 'break-words whitespace-pre-line text-danger' : 'truncate text-muted-foreground')}>
           {said.text}
         </span>
       )}

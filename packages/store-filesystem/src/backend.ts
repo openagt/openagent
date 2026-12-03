@@ -1,5 +1,6 @@
 import { withLockFile } from '@openagt/git-branches'
-import { changesOf, StoreOrder, type Store, type StoreBackend } from '@openagt/hooks'
+import { changesOf, StoreOrder, type Scope, type Store, type StoreBackend } from '@openagt/hooks'
+import { adoptLocalData } from './adopt.js'
 import { filesIn, listIn, readIn, watchIn, writeIn } from './files.js'
 import { foldersOf, lockFile, scopeFolder, type Folders } from './folders.js'
 
@@ -9,15 +10,34 @@ import { foldersOf, lockFile, scopeFolder, type Folders } from './folders.js'
  * others) is made from what the save before it wrote, in this process or another one.
  */
 function filesystemStore(folders: () => Folders): Store {
+  // A project's folder, once what it kept before it had a remote is in it (`adopt.ts`).
+  const folderOf = async (scope: Scope): Promise<string> => {
+    if (scope.kind === 'project') await adoptLocalData(scope.project, folders())
+    return scopeFolder(scope, folders())
+  }
   return {
-    read: async (scope, path) => readIn(scopeFolder(scope, folders()), path),
-    list: async (scope, dir) => listIn(scopeFolder(scope, folders()), dir),
-    save: async (scope, changes) =>
-      withLockFile(lockFile(scope, folders()), {}, async () => {
-        const folder = scopeFolder(scope, folders())
+    read: async (scope, path) => readIn(await folderOf(scope), path),
+    list: async (scope, dir) => listIn(await folderOf(scope), dir),
+    save: async (scope, changes) => {
+      // Before its lock is taken: adopting takes it too.
+      const folder = await folderOf(scope)
+      await withLockFile(lockFile(scope, folders()), {}, async () => {
         await writeIn(folder, await changesOf(changes, filesIn(folder)))
-      }),
-    watch: (scope, path, onChange) => watchIn(scopeFolder(scope, folders()), path, onChange),
+      })
+    },
+    watch: (scope, path, onChange) => {
+      let stop: (() => void) | undefined
+      let stopped = false
+      void folderOf(scope)
+        .catch(() => scopeFolder(scope, folders()))
+        .then(folder => {
+          if (!stopped) stop = watchIn(folder, path, onChange)
+        })
+      return () => {
+        stopped = true
+        stop?.()
+      }
+    },
   }
 }
 

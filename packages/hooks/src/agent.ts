@@ -401,6 +401,8 @@ export interface DriverUsage {
    * window is far fuller than it is. Absent when the agent reports no per-call reading.
    */
   contextTokens?: number
+  /** How much the model's context holds, as the agent's CLI says it of the model that ran the turn; absent where it says nothing. */
+  contextWindow?: number
 }
 
 /**
@@ -698,6 +700,12 @@ export interface Question {
   multi?: boolean
   /** A markdown file the question is about (a plan under approval). */
   file?: string
+  /**
+   * The questions the agent asked at once with this one, after it, as Claude Code's
+   * AskUserQuestion asks up to four: the card asks them one after the other, and the agent is
+   * told every answer together (`answersPrompt`).
+   */
+  next?: Question[]
 }
 
 // The inbox: what reaches a running agent from outside, one line per message or answer.
@@ -752,6 +760,8 @@ export interface LogCard {
   pr?: { number: number; url: string }
   /** How much of the model's context the conversation filled at the last turn ({@link DriverUsage.contextTokens}). */
   contextTokens?: number
+  /** How much the model's context holds, as its CLI said at the last turn ({@link DriverUsage.contextWindow}). */
+  contextWindow?: number
   caller?: Record<string, unknown>
 }
 

@@ -78,6 +78,8 @@ export interface AgentMeta {
   effort?: string
   /** How much of the model's context the conversation filled at the last turn; absent when the agent reports no reading. */
   contextTokens?: number
+  /** How much the model's context holds, as its coding agent said at the last turn; absent where it said nothing. */
+  contextWindow?: number
 }
 
 /** The origin's name a published branch it started from is kept under, which a page names the branch without. */
@@ -106,6 +108,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.agent?.model !== undefined ? { model: run.agent.model } : {}),
     ...(run.agent?.effort !== undefined ? { effort: run.agent.effort } : {}),
     ...(run.contextTokens !== undefined ? { contextTokens: run.contextTokens } : {}),
+    ...(run.contextWindow !== undefined ? { contextWindow: run.contextWindow } : {}),
     ...(run.branch !== undefined ? { branch: run.branch } : {}),
     ...(run.pr ? { pr: run.pr } : {}),
     ...(run.earlierPrs ? { earlierPrs: run.earlierPrs } : {}),

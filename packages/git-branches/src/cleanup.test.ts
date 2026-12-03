@@ -93,7 +93,7 @@ test('cleanup: checkouts go under the reclaim rule; uncommitted work, branches w
     assert.ok((await branches(repo)).includes(work!), 'the branch with work on it stays, at the same commit')
     const hidden = await excludeOf(repo)
     // The skill's own links are hidden in each checkout itself (`skill-links.ts`): no rule.
-    for (const rule of ['/.branches', '/node_modules/@openagt/git-branches', '/node_modules/.bin/branches']) {
+    for (const rule of ['/.branches']) {
       assert.ok(hidden.split('\n').includes(rule), `${rule} still hides what a kept checkout holds`)
     }
     assert.equal(await outside(repo), before)

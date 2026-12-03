@@ -147,7 +147,8 @@ describe('the chat\'s rows and the message box over their end', () => {
     render(<EventList events={ended} projectId="p1" />)
     expect(content().className.split(' ')).toEqual(expect.arrayContaining(['px-4', 'pt-[calc(var(--chat-top,0px)+1rem)]']))
     const end = screen.getByTestId('log-end-room')
-    expect(end.className.split(' ')).toContain('h-[calc(var(--chat-bottom,0px)+0.5rem)]')
+    // Room for "Jump to latest" above the message box, so at the end the last line is never under it.
+    expect(end.className.split(' ')).toContain('h-[calc(var(--chat-bottom,0px)+4rem)]')
     expect(viewport().className.split(' ')).toContain('scroll-pb-(--chat-bottom)')
     expect(viewport().className.split(' ')).toContain('scroll-pt-(--chat-top)')
     // "Jump to latest" stands above the message box and its fade, and nowhere else; it never lies over a bar.
@@ -335,5 +336,68 @@ describe('the chat\'s rows and the message box over their end', () => {
       grow(scroll, 96.5)
       expect(scroll.top).toBe(1596.5)
     })
+  })
+})
+
+// Recorded on a session (2026-12-03): at the end of the chat, an answer streaming in pieces faster
+// than the page caught up, and the page stood still from then on, the rest below the fold, with no
+// arrow. Only the person scrolling may stop the chat following its end.
+describe('the chat follows what the agent writes until the person scrolls away', () => {
+  const working = [
+    { kind: 'driver', event: { type: 'start', prompt: 'go' } },
+    { kind: 'driver', event: { type: 'text', text: 'On it.' } },
+  ] as RunEvent[]
+
+  /** The chat's scroll box, laid out by hand: its content `height` tall, `client` of it in view, scrolled to `top`. */
+  function laidOut() {
+    const view = screen.getByRole('region', { name: 'Agent output' })
+    const box = { height: 1000, client: 500, top: 500 }
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, get: () => box.height })
+    Object.defineProperty(view, 'clientHeight', { configurable: true, get: () => box.client })
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => box.top, set: (top: number) => void (box.top = Math.min(top, box.height - box.client)) })
+    // The scroller's own moves, as a browser makes them.
+    Object.defineProperty(view, 'scrollTo', { configurable: true, value: ({ top }: { top: number }) => void (box.top = Math.min(top, box.height - box.client)) })
+    const grow = (by: number) => {
+      box.height += by
+      for (const target of [view, ...view.children]) resize(target)
+    }
+    const scrolled = (top: number) => {
+      box.top = top
+      act(() => void view.dispatchEvent(new Event('scroll')))
+    }
+    return { view, box, grow, scrolled, gap: () => box.height - box.top - box.client }
+  }
+
+  test("growth never stops it, nor the page's state of the run going quiet mid-answer; a wheel that leaves the end does, and coming back to the end follows again", () => {
+    const { rerender } = render(<EventList events={working} projectId="p1" working stick />)
+    const { view, grow, scrolled, gap } = laidOut()
+    grow(24)
+    expect(gap()).toBe(0)
+    // A second piece lands before the page caught up with the first: still no hand on the page.
+    scrolled(1024 - 500 - 32)
+    grow(32)
+    expect(gap()).toBe(0)
+    // The page's state of the run says it is not going, for a moment, mid-answer.
+    rerender(<EventList events={working} projectId="p1" working={false} stick={false} />)
+    for (let piece = 0; piece < 20; piece++) grow(30)
+    expect(gap()).toBe(0)
+    // The person's wheel takes the page up: from then on it stays where they put it.
+    act(() => void view.dispatchEvent(new Event('wheel')))
+    scrolled(200)
+    grow(40)
+    expect(view.scrollTop).toBe(200)
+    // Back at the end by hand: it follows again.
+    act(() => void view.dispatchEvent(new Event('wheel')))
+    scrolled(view.scrollHeight - view.clientHeight)
+    grow(40)
+    expect(gap()).toBe(0)
+  })
+
+  test('an ended chat opened away from its end stays where it opened as it grows', () => {
+    render(<EventList events={working} projectId="p1" stick={false} />)
+    const { grow, box } = laidOut()
+    box.top = 100
+    grow(50)
+    expect(box.top).toBe(100)
   })
 })

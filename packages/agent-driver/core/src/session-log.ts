@@ -110,6 +110,7 @@ export class FileSessionLog implements SessionLog {
     if (event.type === 'result' && event.usage?.costUsd !== undefined) this.card.cost = (this.card.cost ?? 0) + event.usage.costUsd
     // How full the conversation is now, not a total: the newest turn's reading replaces the one before.
     if (event.type === 'result' && event.usage?.contextTokens !== undefined) this.card.contextTokens = event.usage.contextTokens
+    if (event.type === 'result' && event.usage?.contextWindow !== undefined) this.card.contextWindow = event.usage.contextWindow
     if ((event.type === 'session' || event.type === 'result') && event.sessionId) {
       this.card.caller = { ...this.card.caller, sessionId: event.sessionId }
     }

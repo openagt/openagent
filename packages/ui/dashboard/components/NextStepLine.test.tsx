@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ModulesContext, mountedOf, type MountedAction, type MountedView } from '../lib/use-modules.js'
+import { HandoffOffers } from './Places.js'
 import type { UiWorkProps } from '../module/index.js'
 import { WorkRow } from './WorkRow.js'
 
@@ -74,5 +75,87 @@ describe('the line above the message box', () => {
     steps = { 'oa-newuser': 'Commit' }
     await act(async () => rerender(draw({ ...work, saving: true })))
     expect(line().hidden).toBe(false)
+  })
+})
+
+describe('the line after a press', () => {
+  /** A run whose next step is one press, `label`, which says `said` and leaves nothing to press after it. */
+  function pressing(label: string, said: string) {
+    let merged = false
+    const run = vi.fn(async () => {
+      merged = true
+      return { ok: true as const, said }
+    })
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches', module: 'git-branches', projects: ['p1'] }
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} />} />
+    const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
+    const modules = mountedOf({ views: { 'chat.work': [row] }, actions: { 'chat.handoff': [merge] } })
+    return (props: UiWorkProps = work) => (
+      <ModulesContext.Provider value={modules}>
+        <NextStepLine work={props} />
+      </ModulesContext.Provider>
+    )
+  }
+
+  test('a press that leaves nothing to press says what it did where the bar was, until its ✕', async () => {
+    const page = pressing('Merge', 'Merged into main.')
+    render(page())
+    fireEvent.click(await screen.findByRole('button', { name: 'Merge' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull())
+    expect(line().hidden).toBe(false)
+    expect(screen.getByRole('status').textContent).toBe('Merged into main.')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide until the next step' }))
+    expect(line().hidden).toBe(true)
+  })
+
+  test('what is now waiting is said too, until the run\'s pull request moves on', async () => {
+    const page = pressing('Merge PR', 'PR #4 merges when its checks pass.')
+    const open = { ...work, agentId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
+    const { rerender } = render(page(open))
+    fireEvent.click(await screen.findByRole('button', { name: 'Merge PR' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('PR #4 merges when its checks pass.'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge PR' })).toBeNull())
+    expect(line().hidden).toBe(false)
+    // Its checks passed and it merged: the line has nothing to say any more.
+    rerender(page({ ...open, pr: { ...open.pr, state: 'merged' as const } }))
+    await waitFor(() => expect(line().hidden).toBe(true))
+  })
+})
+
+describe('the line after a refused press', () => {
+  test("why it was refused is said whole under the line, and stays as the step is read again, until it is dismissed or the press says otherwise", async () => {
+    const reason = 'Could not push the branch: GitHub refused it: the branch changes the workflow file .github/workflows/ci.yml, and the GitHub login OpenAgent pushes with may not change workflows. Give that login the workflow permission (`gh auth refresh -s workflow` in a terminal) and press again, or take the change to .github/workflows/ci.yml out of the branch.'
+    let answer: { ok: true } | { ok: false; error: string } = { ok: false, error: reason }
+    const run = vi.fn(async () => answer)
+    let reads = 0
+    const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
+    const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
+    const modules = mountedOf({ views: { 'chat.work': [row] }, actions: { 'chat.handoff': [open] } })
+    const page = (props: UiWorkProps) => (
+      <ModulesContext.Provider value={modules}>
+        <NextStepLine work={props} />
+      </ModulesContext.Provider>
+    )
+    const session = { ...work, agentId: 'r9' }
+    const { rerender } = render(page(session))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open PR' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(reason)
+    expect(alert.querySelector('p')!.className).not.toContain('truncate')
+    // The step is read again (the branch moved): the reason stays, said once, the press beside it.
+    const before = reads
+    rerender(page({ ...session, saving: true }))
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
+    expect(screen.getAllByRole('alert').map(each => each.textContent)).toEqual([reason])
+    expect(screen.getByRole('button', { name: 'Open PR' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Refused again, then pressed once more and done: what it says now takes the reason's place.
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await screen.findByRole('alert')
+    answer = { ok: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })

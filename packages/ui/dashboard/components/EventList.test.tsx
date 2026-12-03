@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
-import { continuationPrompt } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt } from '@openagt/hooks'
 import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -508,6 +508,15 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(/○ Red/)).toBeNull()
   })
 
+  test('the questions answered at once are one box, a row per question with its answer under it', () => {
+    render(<EventList events={resumed(answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which fields?', answer: 'Title, Time' }, { question: 'Who signs up?' }]))} projectId="p1" stick={false} />)
+    const box = screen.getByRole('group', { name: 'Your answer' })
+    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red', 'Which fields?', 'Title, Time', 'Who signs up?', 'Skipped'])
+    expect(screen.queryByText(/You paused to ask/)).toBeNull()
+    // The card is gone: its question was answered.
+    expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
+  })
+
   test('an agent that asks twice under one id: each answered question is said once, by its box', () => {
     const second: RunEvent[] = [
       ...resumed('You paused to ask: "Which color do you prefer?". The user chose: Red. Continue with that decision.'),
@@ -596,6 +605,9 @@ describe('EventList session line', () => {
     ]
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
     render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', later: false, images: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    // One still waiting is one line, saying how many images it goes with; opened, they stand over it.
+    expect(screen.getAllByRole('list', { name: 'Images' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: /And a third/ }))
     const rows = screen.getAllByRole('list', { name: 'Images' })
     expect(rows.map(row => [...row.querySelectorAll('img')].map(img => img.getAttribute('src')))).toEqual([[`/_images/${shot}`], [`/_images/${other}`], [`/_images/${shot}`]])
     // In the chat a tile has no X: what was sent stays sent.
@@ -1319,6 +1331,33 @@ describe('EventList queued messages', () => {
     expect(screen.getAllByLabelText('Your message, waiting').map(n => n.textContent)).toEqual(['one', 'two'])
     rerender(<EventList events={[prompt]} working stick={false} />)
     expect(screen.queryByLabelText('Your message, waiting')).toBeNull()
+  })
+
+  test('a waiting message is one line under the live one, whatever its length, and opens to the whole of it on a press', () => {
+    const long = 'Also make the seat map work on a phone:\n\n- pinch to zoom\n- tap a seat to pick it'
+    render(<EventList events={[prompt, said]} working queued={['a', 'b', 'c', 'd', 'e'].map(id => ({ id, text: `${id}: ${long}`, later: true }))} stick={false} />)
+    const boxes = screen.getAllByLabelText('Your message, waiting')
+    expect(boxes.map(box => within(box).getByRole('button', { expanded: false }).querySelector('.truncate')!.textContent)).toEqual(
+      ['a', 'b', 'c', 'd', 'e'].map(id => `${id}: Also make the seat map work on a phone: - pinch to zoom - tap a seat to pick it`),
+    )
+    // The live line comes before them all.
+    const order = [...document.querySelectorAll('[data-testid="live-line"], [aria-label="Your message, waiting"]')]
+    expect(order[0]!.getAttribute('data-testid')).toBe('live-line')
+    fireEvent.click(within(boxes[0]!).getByRole('button', { expanded: false }))
+    const opened = screen.getAllByLabelText('Your message, waiting')[0]!
+    expect(within(opened).queryByRole('button', { expanded: false })).toBeNull()
+    expect(opened.textContent).toContain('pinch to zoom')
+    expect(within(opened).getByRole('button', { name: 'Show less' })).toBeTruthy()
+  })
+
+  test('while the agent works, its next output glides the chat up, from the frame after it opened at its place; an ended chat does not glide', async () => {
+    const { rerender } = render(<EventList events={[prompt, said]} working stick />)
+    const viewport = () => screen.getByRole('region', { name: 'Agent output' })
+    // Opened at its place at once: no glide through the history.
+    expect(viewport().className.split(' ')).not.toContain('scroll-smooth')
+    await waitFor(() => expect(viewport().className.split(' ')).toContain('scroll-smooth'))
+    rerender(<EventList events={[prompt, said, { kind: 'end', ok: true }]} stick />)
+    await waitFor(() => expect(viewport().className.split(' ')).not.toContain('scroll-smooth'))
   })
 
   test('a message the agent read as it worked is my message where it landed, between its steps', () => {

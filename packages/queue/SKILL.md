@@ -7,21 +7,21 @@ description: Where the project's agent queue lives, how to read it and change it
 
 The agent queue (`TODO_AGENTS.md`) lives in the project's agent data on this machine, never in the repository; your checkout does not contain it. It lists every task agents will work on next, in the order they will be taken.
 
-Read and change it with the `queue` command, always run by its full name: `npx @openagt/queue@0.1`. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
+Read and change it with the `queue` command, which is on your PATH: run it as `queue`, never through `npx`, which would look for it on npm, where it is not. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
 
 ## Read
 
 ```
-npx @openagt/queue@0.1                        the open entries, in order of work, as one JSON array
+queue                        the open entries, in order of work, as one JSON array
 ```
 
 ## Change
 
 ```
-npx @openagt/queue@0.1 add <text> [--priority N]
+queue add <text> [--priority N]
                                                     put an entry on the queue; --priority (0-10) places it at the end of
                                                     that section; without it, the entry goes at the end of the file
-npx @openagt/queue@0.1 done <entry>           remove an entry: one quoted argument, exactly as `npx @openagt/queue@0.1`
+queue done <entry>           remove an entry: one quoted argument, exactly as `queue`
                                                     printed it; done means deleted
 ```
 
@@ -44,4 +44,4 @@ npx @openagt/queue@0.1 done <entry>           remove an entry: one quoted argume
 ...
 ```
 
-The queue lists *all* tasks AI will work on next, sorted by priority. Priority 10 is rarely used (e.g. critical production bugs) and is treated as the utmost priority. Within a priority, the first tasks have higher priority (they are the "next" tasks within that "priority queue"). A done entry is removed (`npx @openagt/queue@0.1 done`).
+The queue lists *all* tasks AI will work on next, sorted by priority. Priority 10 is rarely used (e.g. critical production bugs) and is treated as the utmost priority. Within a priority, the first tasks have higher priority (they are the "next" tasks within that "priority queue"). A done entry is removed (`queue done`).
