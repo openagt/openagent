@@ -25,7 +25,7 @@ const DID = { plan: { running: 'Writing its plan', ended: 'Wrote its plan' }, wo
 const ASKED = 'Asked for its plan'
 
 /** A run's status as its mark draws it. */
-const STATE: Record<string, WorkState> = { running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped' }
+const STATE: Record<string, WorkState> = { running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'queued' }
 
 /** The runs that planned and worked a ticket, each named as the claim names its run and opened by a press on its row. */
 export function TicketSessions({ sessions, planned, onOpen }: { sessions: readonly TicketSession[]; planned: boolean; onOpen: (agentId: string) => void }) {

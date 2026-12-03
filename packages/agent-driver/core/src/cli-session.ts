@@ -3,7 +3,7 @@ import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent } from './session-support.js'
 import { appendInbox, imagesOf, takeInbox } from './inbox.js'
-import type { DriverEvent, DriverTurn, InboxLine, PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each
@@ -232,11 +232,19 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     // Stop: the agent is asked to end its turn, and its process is ended only when it cannot be
     // asked or does not end it in time.
     let stopTimer: ReturnType<typeof setTimeout> | undefined
+    // OpenAgent stops to start again: the turn ends, and the agent's process with it, its work in the background too.
+    const restarting = (): boolean => opts.stop?.reason === FOR_RESTART
+    let endedForRestart = false
     const onStop = () => {
       if (settled) return
       const asked = parser.stop?.()
-      // Nothing going to stop: what the agent runs in the background goes on.
-      if (asked === 'kept') return
+      // Nothing going to stop: what the agent runs in the background goes on, unless OpenAgent restarts.
+      if (asked === 'kept') {
+        if (!restarting()) return
+        endedForRestart = true
+        terminate()
+        return
+      }
       if (asked) {
         stopTimer = setTimeout(terminate, STOP_GRACE_MS)
         stopTimer.unref?.()
@@ -261,10 +269,12 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
           opts.emit(event)
         }
-        // The agent ended its turn on the stop and waits on its work in the background: nothing is left to end by force.
+        // The agent ended its turn on the stop and waits on its work in the background: nothing is left to end by force,
+        // unless OpenAgent restarts, which ends that work too.
         if (stopTimer !== undefined && parser.stopLanded?.()) {
           clearTimeout(stopTimer)
           stopTimer = undefined
+          if (restarting()) terminate()
         }
       })
     }
@@ -274,7 +284,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     const closed = (code: number | null, held: PromptLine[]): void => {
       if (settled) return
-      const turn: DriverTurn = { ...parser.result(), ...(held.length > 0 ? { held } : {}) }
+      const turn: DriverTurn = { ...parser.result(), ...(endedForRestart ? { stopped: true as const } : {}), ...(held.length > 0 ? { held } : {}) }
       const failure = parser.failure?.()
       // A non-zero exit is a failed turn even when the agent streamed some text
       // first: the loop gates on the outcome, so a crash mid-build must not pass

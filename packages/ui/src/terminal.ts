@@ -47,6 +47,7 @@ export function formatRunEvent(event: RunEvent): string {
     case 'end':
       if (event.ok) return '✓ finished'
       if (event.stopped) return '■ stopped'
+      if (event.paused) return '‖ paused while OpenAgent restarts'
       if (event.waiting) return '? waiting for an answer'
       return `✗ failed: ${event.detail ?? 'unknown error'}`
   }

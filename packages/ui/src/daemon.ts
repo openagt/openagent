@@ -69,7 +69,7 @@ export interface RunDaemonOptions {
   project?: string
   /** Called once {@link project} was asked about: its id, which always opens its page, the address the page shows, and whether it was added now; none for a folder that is no project, outside any repository. */
   onProject?: (project: StartedProject | undefined) => void
-  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}. For tests. */
+  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link RESTART_DEADLINE_MS} before a restart. For tests. */
   shutdownDeadlineMs?: number
   /** The modules the dashboard runs, loaded; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
   hooks?: Hooks
@@ -77,6 +77,9 @@ export interface RunDaemonOptions {
 
 /** How long the teardown after Ctrl+C may take before the daemon ends without what is still running. */
 const SHUTDOWN_DEADLINE_MS = 10_000
+
+/** How long the teardown before a restart may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
+const RESTART_DEADLINE_MS = 75_000
 
 /** How the daemon ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
 export type DaemonEnd = 'stopped' | 'restart'
@@ -177,11 +180,21 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
+  // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
+  // update, and on a SIGTERM, a service's stop, which would end them otherwise. Ctrl+C leaves them at work, as their
+  // processes outlive the dashboard's.
+  const restarting = ended === 'update' || ended === 'terminate'
 
-  await stopWithin(opts.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS, async step => {
-    step("the modules' own work")
+  await stopWithin(opts.shutdownDeadlineMs ?? (restarting ? RESTART_DEADLINE_MS : SHUTDOWN_DEADLINE_MS), async step => {
+    // Before a restart the dashboard goes first: nobody says anything to a run while it pauses.
+    if (restarting) {
+      step('the dashboard')
+      await dashboard.close()
+    }
+    step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping()
+    await hooks.stopping({ restart: restarting })
+    if (restarting) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.
     step('the dashboard')

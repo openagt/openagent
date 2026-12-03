@@ -226,7 +226,9 @@ export interface DriverStartOptions {
    * End the turn that runs when it fires, as the person's Stop does in Claude Code: the agent is
    * asked to stop where it is, its conversation keeps everything up to there, and the turn resolves
    * with {@link DriverTurn.stopped} rather than failing. A driver that cannot ask its agent ends the
-   * process instead, as {@link signal} does.
+   * process instead, as {@link signal} does. Fired with {@link FOR_RESTART} as its reason, OpenAgent
+   * stops for a restart: the turn ends where it is, and the agent's process with it, also when the
+   * agent only waits on work in the background, which ends with it.
    */
   stop?: AbortSignal
   /**
@@ -768,8 +770,15 @@ export type PromptLine = Extract<InboxLine, { kind: 'message' | 'answer' }>
 
 // The session's log: two files in the shape of a run record, written as the agent works.
 
-/** How the run ended: finished, stopped, failed, or waiting on an answer to the question its last turn asked. */
-export type LogEndStatus = 'done' | 'stopped' | 'failed' | 'waiting'
+/** How the run ended: finished, stopped, failed, waiting on an answer to the question its last turn asked, or paused for an OpenAgent restart. */
+export type LogEndStatus = 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
+
+/**
+ * The reason a run's stop ({@link DriverStartOptions.stop}) and its steps' signal are aborted with
+ * when OpenAgent stops to start again (#2452): the run pauses where it can go on, rather than
+ * stopping, and the next OpenAgent resumes it.
+ */
+export const FOR_RESTART = 'openagent-restart'
 
 /** What the card holds; every field but `id` is optional and the caller's to give or patch. */
 export interface LogCard {

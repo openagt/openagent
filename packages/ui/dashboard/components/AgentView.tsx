@@ -173,7 +173,7 @@ export function AgentView({
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the run with is on its way only until the run has ended.
-  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive, card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
+  const { sending: shownSending, sendingImages, sentAt, onSending, waiting, queuedRows, queuedBusy, queuedRefused, onQueued, editInBox, giveBack } = useMessagesOnTheirWay(projectId, agentId, shown, window.turns, live === false && archived !== null && !feedLive && card?.status !== 'paused', card?.status === 'stopped', card?.endedAt, live === false ? undefined : startedWith, picks?.images)
   // A question answered from its card hands the focus on to the box, for what the person says next.
   const focusBox = useRef<(() => void) | null>(null)
   // A run writes its prompt line once its coding agent begins. Until then its prompt, off its card,

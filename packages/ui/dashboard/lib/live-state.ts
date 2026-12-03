@@ -26,6 +26,8 @@ export interface AgentOutcome {
   stopped: boolean
   /** The agent ended on a question and waits for the answer to resume it. */
   waiting?: boolean
+  /** OpenAgent paused it to start again, and resumes it once it is back (#2452): neither stopped nor failed. */
+  paused?: boolean
   detail?: string
 }
 
@@ -41,7 +43,7 @@ export function agentOutcome(events: readonly RunEvent[]): AgentOutcome | undefi
   // no end in the newest segment yet, and "undefined while it is still going" is the truth.
   const end = currentAgentEvents(events).find(event => event.kind === 'end')
   if (!end || end.kind !== 'end') return undefined
-  return { ok: end.ok, stopped: end.stopped === true, ...(end.waiting === true ? { waiting: true } : {}), ...(end.detail !== undefined ? { detail: end.detail } : {}) }
+  return { ok: end.ok, stopped: end.stopped === true, ...(end.waiting === true ? { waiting: true } : {}), ...(end.paused === true ? { paused: true } : {}), ...(end.detail !== undefined ? { detail: end.detail } : {}) }
 }
 
 /**
@@ -51,7 +53,7 @@ export function agentOutcome(events: readonly RunEvent[]): AgentOutcome | undefi
  */
 export function cardOutcome(status: AgentMeta['status']): AgentOutcome | undefined {
   if (status === 'running') return undefined
-  return { ok: status === 'done', stopped: status === 'stopped', ...(status === 'waiting' ? { waiting: true } : {}) }
+  return { ok: status === 'done', stopped: status === 'stopped', ...(status === 'waiting' ? { waiting: true } : {}), ...(status === 'paused' ? { paused: true } : {}) }
 }
 
 /**
@@ -91,5 +93,6 @@ export function shownStatus(working: boolean | null, asking: boolean, outcome: A
   if (working) return 'running'
   if (merged) return 'merged'
   if (!outcome) return undefined
+  if (outcome.paused) return 'paused'
   return outcome.stopped ? 'stopped' : outcome.ok ? 'done' : 'failed'
 }

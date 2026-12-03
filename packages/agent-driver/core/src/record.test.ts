@@ -89,7 +89,7 @@ test('what is not a card reads as none', () => {
   assert.equal(parseRunCard('not json'), undefined)
   assert.equal(parseRunCard('[]'), undefined)
   assert.equal(parseRunCard(JSON.stringify({ id: 'r1', startedAt: 'now' })), undefined, 'no status')
-  assert.equal(parseRunCard(JSON.stringify({ id: 'r1', startedAt: 'now', status: 'paused' })), undefined, 'not a status')
+  assert.equal(parseRunCard(JSON.stringify({ id: 'r1', startedAt: 'now', status: 'sleeping' })), undefined, 'not a status')
   assert.equal(parseRunCard(JSON.stringify({ id: '../x', startedAt: 'now', status: 'done' })), undefined, 'not an id')
 })
 

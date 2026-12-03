@@ -76,6 +76,11 @@ export interface AppStart {
   url: string
 }
 
+/** How the app stops: for good, or to start again (#2452). */
+export interface AppStopping {
+  restart: boolean
+}
+
 /** The app's life, for a module that does work of its own: its timers, its own process. */
 export interface AppLifecycle {
   /**
@@ -84,8 +89,12 @@ export interface AppLifecycle {
    * with the app wherever it is on, and its work asks where it is on now ({@link AppContext.projects}).
    */
   started?(app: AppContext): void | Promise<void>
-  /** The app is stopping, or the plugin was switched off: called for the modules that were started, the last started first. */
-  stopping?(): void | Promise<void>
+  /**
+   * The app is stopping, or the plugin was switched off: called for the modules that were started,
+   * the last started first. With `restart`, the app stops to start again (an update, its service's
+   * stop): what works pauses where it can go on, and goes on once the app is back (#2452).
+   */
+  stopping?(how?: AppStopping): void | Promise<void>
   /**
    * The plugin `name` was switched on, in `project`, else in every project or for everyone: called for the modules on
    * there after it, so one it works through takes it up at once (its scheduled rows switched on, its scheduler started).

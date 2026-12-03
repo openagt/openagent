@@ -73,11 +73,12 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
     }
     if (sessions !== undefined) {
-      result.kept.push({ id: card.id, reason: card.status === 'waiting' ? 'waiting' : SESSION_FOLDER_STAYS })
+      result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })
       continue
     }
-    if (card.status === 'waiting') {
-      result.kept.push({ id: card.id, reason: 'waiting' })
+    // A run waiting for its answer, or paused while OpenAgent restarted, goes on in its checkout.
+    if (card.status === 'waiting' || card.status === 'paused') {
+      result.kept.push({ id: card.id, reason: card.status })
       continue
     }
     const reclaimed = await reclaimWorktree(repo, entry.path, { birthBranch: agentBranchName(entry.agentId), ...startOf(card), git })

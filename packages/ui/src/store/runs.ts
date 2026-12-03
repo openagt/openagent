@@ -9,7 +9,7 @@ import type { ProjectRef, RunEvent, RunHost, RunOptions, RunRef, RunSummary, Run
  */
 
 /** How a run stands, as the pages say it. */
-export type AgentStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting'
+export type AgentStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /** A run, as the dashboard's lists and pages show it. */
 export interface AgentMeta {

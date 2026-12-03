@@ -34,6 +34,7 @@ export function rowWords(e: RunEvent): RowWords | undefined {
       // A clean end, an end waiting on an answer and a stopped one are no rows at all: the chat
       // drops them before this is asked. Asked anyway, a stopped one says so.
       if (e.stopped) return { said: 'Stopped' }
+      if (e.paused) return { said: 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' }
       // Why it failed is a reason, not a name: it belongs in the sentence, not beside it.
       if (!e.ok && !e.waiting) return { said: `Failed — ${e.detail ?? 'unknown error'}` }
       return undefined

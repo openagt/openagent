@@ -105,7 +105,7 @@ function isFailure(e: RunEvent): boolean {
   // An error the agent reported itself (#1500) is a failure like any other: the log already has
   // one red lane, and a second vocabulary for the same thing would only make both quieter.
   if (e.kind === 'error') return true
-  return e.kind === 'end' && !e.ok && !e.stopped && !e.waiting
+  return e.kind === 'end' && !e.ok && !e.stopped && !e.waiting && !e.paused
 }
 
 /** The row's colour: a failure is red (#1199), and everything else keeps the muted log tone. */

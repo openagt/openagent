@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { GitAccess, GitAccounts } from './account.js'
-import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
+import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
@@ -101,8 +101,8 @@ export interface Hooks {
    * stops when it is switched off; one kept per project starts with the app wherever it is on.
    */
   started(app: AppStart): Promise<void>
-  /** The app is stopping: the modules started, the last first. */
-  stopping(): Promise<void>
+  /** The app is stopping: the modules started, the last first; with `restart`, to start again, what works pausing until it is back. */
+  stopping(how?: AppStopping): Promise<void>
   projectAdded(project: ProjectRef): Promise<void>
   /** Every module is told, each cleaning up its own data; what they removed and kept in the folder with `files`, and a line for each that refused or failed. */
   projectRemoved(project: ProjectRef, removal?: ProjectRemoval): Promise<CleanupReport>
@@ -282,7 +282,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       report(module.name, 'app.lifecycle.started', error)
     }
   }
-  const stopOne = async (module: ModuleDefinition): Promise<void> => {
+  const stopOne = async (module: ModuleDefinition, how: AppStopping = { restart: false }): Promise<void> => {
     const stop = live.get(module)
     if (!stop) return
     live.delete(module)
@@ -290,7 +290,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const lifecycle = module.hooks['app.lifecycle']
     if (!lifecycle?.stopping) return
     try {
-      await lifecycle.stopping()
+      await lifecycle.stopping(how)
     } catch (error) {
       report(module.name, 'app.lifecycle.stopping', error)
     }
@@ -444,8 +444,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         await startOne(module, start)
       }
     },
-    async stopping() {
-      for (const module of [...live.keys()].reverse()) await stopOne(module)
+    async stopping(how = { restart: false }) {
+      for (const module of [...live.keys()].reverse()) await stopOne(module, how)
     },
     projectAdded,
     projectRemoved,

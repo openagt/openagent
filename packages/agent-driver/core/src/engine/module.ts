@@ -14,9 +14,10 @@ import { imagesRoute } from '../images-route.js'
 import { agentAttention } from '../attention.js'
 import { endInstalls } from '../setup.js'
 import { handedDownSettings } from './profile.js'
+import { pauseRuns, resumePaused } from './restart.js'
 import { legOf, type EarlierLeg, type Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
-import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
+import { agentAsked, forReaders, markerCard, projectFolders, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
 
 /**
@@ -28,7 +29,8 @@ import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
  * facts say; and the record said again without the branch the reclaim deleted. And what the coding
  * agents need of the person (`attention.ts`), with the installs a press started ended as the app
  * stops; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
- * images a person's messages go with, served to the page (`images-route.ts`). A project is not
+ * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
+ * paused as the app stops to start again, and go on once it is back (`restart.ts`). A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
  * what this tool left in it (`cleanup.ts`).
  */
@@ -37,8 +39,15 @@ const agentDriver = defineModule({
   hooks: {
     'app.attention': async args => agentAttention(args, await handedDownSettings()),
     'app.lifecycle': {
-      started: sweepSessions,
-      stopping: endInstalls,
+      // Once the app is back, the runs it paused to start again go on; as it stops to start again, it pauses them (`restart.ts`).
+      started: app => {
+        sweepSessions(app)
+        void runFolders().then(dirs => resumePaused(dirs, { log: console.log }))
+      },
+      stopping: async how => {
+        endInstalls()
+        if (how?.restart) await pauseRuns(await runFolders())
+      },
       refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
       projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
     },
@@ -54,6 +63,12 @@ const agentDriver = defineModule({
 })
 
 export default agentDriver
+
+/** Where this computer's runs are: the projects on its list, and the sessions home. */
+async function runFolders(): Promise<string[]> {
+  const projects = await projectFolders(() => handedDownSettings())().catch((): string[] => [])
+  return [...projects, sessionsHome()]
+}
 
 /**
  * What this tool left in `project`, removed (`cleanup.ts`), and the rules that hid the links of the

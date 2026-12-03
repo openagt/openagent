@@ -10,6 +10,7 @@ import type { ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
 import { detailOf, modelOf } from './session.js'
+import { parkForRestart, pausable } from './restart.js'
 
 /**
  * One run (#1774): one pipeline of steps (`@openagt/hooks`' `run.step`), each the part of a module
@@ -259,6 +260,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     if (card.status === 'running') throw new Error(`run ${opts.id} is still recorded running`)
     const previous = runnerMark(card)
     if (!previous) throw new Error(`run ${opts.id} is not this tool's`)
+    // A run paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
+    const resumed = opts.by !== undefined ? { by: opts.by, at: here.clock() } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
     // What waited for the run: a process before this one took it, or it goes on with it.
@@ -292,7 +295,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     // The repos the message gives the session join the ones it has: git-branches copies them as the leg starts, and tells the agent where.
     const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
     const repos = [...(had ?? []), ...given]
-    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(opts.by !== undefined ? { resumed: { by: opts.by, at: here.clock() } } : {}) }
+    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
     const model = opts.model ?? card.model
     const effort = opts.effort ?? card.effort
 
@@ -395,6 +398,8 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
   const onSignal = (): void => (stop.signal.aborted ? kill : stop).abort()
   process.on('SIGINT', onSignal)
   process.on('SIGTERM', onSignal)
+  // OpenAgent stopping to start again pauses the leg (`restart.ts`): its stop, aborted for a restart.
+  const unpause = pausable(stop)
   try {
     const hooks = createHooks(start.modules)
     // A session with no project is recorded in the projects it has copies of too: the ones on this computer's list.
@@ -423,6 +428,8 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
     )
     const { outcome, errors } = await hooks.run(ctx)
     for (const { module, step, error } of errors) leg.here.log(`[agent-runner] ${module} could not ${step}: ${errorMessage(error)}`)
+    // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted.
+    if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? [])
     const { branch, reclaimed } = ctx.facts['git-branches'] ?? {}
     const pr = ctx.facts.github?.pr
     const cost = leg.recorded?.card.cost
@@ -437,6 +444,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
       ...(detail !== undefined ? { detail } : {}),
     }
   } finally {
+    unpause()
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
     // The run's environment was this process's for the leg alone.

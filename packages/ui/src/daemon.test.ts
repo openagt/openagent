@@ -139,6 +139,37 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
 })
 
+test("a SIGTERM, a service's stop, stops the modules to restart, the runs pausing, the dashboard closed first; Ctrl+C stops them as before, the runs left at work (#2452)", async () => {
+  for (const [signal, restart] of [['SIGTERM', true], ['SIGINT', false]] as const) {
+    const cwd = await tmpWorkspace()
+    const env = await configEnv(cwd)
+    let url = ''
+    const told: { restart: boolean | undefined; answered: boolean }[] = []
+    let up!: () => void
+    const started = new Promise<void>(resolve => (up = resolve))
+    const lifecycle = {
+      started: () => up(),
+      stopping: async (how?: { restart: boolean }) => {
+        const answered = await fetch(url).then(() => true, () => false)
+        told.push({ restart: how?.restart, answered })
+      },
+    }
+    const hooks = createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': lifecycle } } }])
+    try {
+      const { done, state } = await startDaemon(cwd, { port: 0, env, hooks })
+      url = state.url
+      // The daemon hears its signals once its modules started.
+      await started
+      await sleep(50)
+      process.emit(signal)
+      assert.equal(await done, 'stopped')
+      assert.deepEqual(told, [{ restart, answered: !restart }], signal)
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  }
+})
+
 test('runDaemon comes up in a folder that is no project, and leaves nothing in it', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'openagent-daemon-'))
   const env = await configEnv(cwd)

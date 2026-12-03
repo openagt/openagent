@@ -10,6 +10,8 @@ import { rowWords } from './row-words.js'
 describe('the chat says a row in its own words', () => {
   test('how a run ended: stopped is not a failure, and a failure says what went wrong', () => {
     expect(rowWords({ kind: 'end', ok: false, stopped: true })).toEqual({ said: 'Stopped' })
+    // Paused for an update: no error, and never "stopped" (#2452).
+    expect(rowWords({ kind: 'end', ok: false, paused: true })).toEqual({ said: 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' })
     expect(rowWords({ kind: 'end', ok: false, detail: 'exited 1' })).toEqual({ said: 'Failed — exited 1' })
     expect(rowWords({ kind: 'end', ok: false })).toEqual({ said: 'Failed — unknown error' })
     // A clean end and an end waiting on an answer are no rows: the agent's own last word is the end.

@@ -180,14 +180,15 @@ async function readBranch(ctx: RunContext, git: GitRunner): Promise<void> {
  * The checkout goes once its branch holds everything in it (the branches rule), and the branch
  * stays on this machine: nothing is pushed here, publishing is the agent's when it was asked, the
  * person's otherwise. A dirty tree keeps the checkout, and the sweep tries again later. A waiting
- * run keeps it on purpose: the answer resumes the run there. A session's folder is its work, kept
+ * run keeps it on purpose: the answer resumes the run there; so does one paused while OpenAgent
+ * restarted, which goes on there. A session's folder is its work, kept
  * for the person and for the run going on later. A run in a project keeps, of its copies of repos,
  * the ones that hold work.
  */
 async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
   const facts = (ctx.facts['git-branches'] ??= {})
   if (ctx.workspace === undefined) facts.reclaimed = { reclaimed: false, reason: 'no checkout' }
-  else if (ctx.outcome?.status === 'waiting') facts.reclaimed = { reclaimed: false, reason: 'waiting' }
+  else if (ctx.outcome?.status === 'waiting' || ctx.outcome?.status === 'paused') facts.reclaimed = { reclaimed: false, reason: ctx.outcome.status }
   else if (!ctx.project) facts.reclaimed = { reclaimed: false, reason: SESSION_FOLDER_STAYS }
   else {
     const from = facts.baseCommit

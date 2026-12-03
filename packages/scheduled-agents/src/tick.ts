@@ -307,7 +307,7 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
     const mark = runnerMark(card)
     if (!mark) return 'agent-runner did not start it'
     if (mark.host !== deps.host) return `it ran on ${mark.host}, which alone holds its conversation`
-    if (card.status === 'running' || (await deps.busy(run))) return 'it is still running'
+    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(run))) return 'it is still running'
     const agent = card.driver ?? DEFAULT_AGENT
     if (!isAgent(agent)) return `it is on ${agent}, which agent-runner cannot start`
     if (!ableAgents(command).includes(agent)) return notACommandOf(command, agent)

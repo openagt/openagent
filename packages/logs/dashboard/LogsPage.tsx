@@ -99,7 +99,7 @@ interface Read {
 const NOTHING_READ: Read = { rows: [], failed: [] }
 
 /** The states a chip picks, in this order: what waits on the person, what is going, then how runs ended. */
-const STATES = ['waiting', 'running', 'done', 'merged', 'stopped', 'failed']
+const STATES = ['waiting', 'running', 'paused', 'done', 'merged', 'stopped', 'failed']
 
 /** A chip's word for a state: what waits on the person is "Waiting", as the sidebar's "Waiting on you"; any other the state's own word. */
 function chipWord(state: string): string {

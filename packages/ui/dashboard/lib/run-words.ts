@@ -27,6 +27,8 @@ const RUN_STATES: Record<string, RunState> = {
   saving: { word: 'saving…', said: 'saving', cell: 'working', tone: 'text-muted-foreground', line: QUIET },
   done: { word: 'done', said: 'done', cell: 'done', tone: 'text-success', line: QUIET },
   stopped: { word: 'stopped', said: 'stopped', cell: 'stopped', tone: 'text-warning', line: QUIET },
+  // Paused while OpenAgent restarts (an update): it goes on by itself once OpenAgent is back.
+  paused: { word: 'paused for update', said: 'paused while OpenAgent restarts', cell: 'queued', tone: 'text-info', line: QUIET },
   failed: { word: 'failed', said: 'failed', cell: 'failed', tone: 'text-danger', line: 'text-danger' },
   merged: { word: 'merged', said: 'merged', cell: 'merged', tone: 'text-muted-foreground', line: QUIET },
 }
@@ -64,8 +66,8 @@ export function runState(run: { status: string; saving?: boolean | undefined; me
 /** The groups a list of runs cut by state has, in their order. */
 export const STATE_GROUPS = ['Working', 'Waiting on you', 'Done'] as const
 
-/** The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is done too. */
+/** The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is done too; one paused for an update goes on by itself. */
 export function stateGroupOf(status: string): (typeof STATE_GROUPS)[number] {
-  if (status === 'running') return 'Working'
+  if (status === 'running' || status === 'paused') return 'Working'
   return status === 'waiting' ? 'Waiting on you' : 'Done'
 }
