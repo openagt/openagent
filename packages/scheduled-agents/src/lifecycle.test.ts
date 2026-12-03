@@ -84,3 +84,22 @@ test('a start that fails is told, the other projects start, and it is tried agai
   app.stop.abort()
   await lifecycle.stopping!()
 })
+
+test("a plugin switched on whose skills have scheduled rows has them switched on, and the scheduler started at once, in the project, or in every one the plugin is on in", async () => {
+  const switched: string[] = []
+  const { context, lifecycle, calls } = scheduling(['/a', '/b'], {
+    switchOnRows: async (one, plugin) => {
+      if (plugin !== 'github-auto-reply' || one.dir === '/b') return []
+      switched.push(`${plugin} ${one.dir}`)
+      return ['reply']
+    },
+  })
+  await lifecycle.pluginSwitchedOn!('github-auto-reply', project('/a'), context)
+  assert.deepEqual(switched, ['github-auto-reply /a'])
+  assert.deepEqual(calls, ['start /a'])
+  // In every project: where the plugin has no row, nothing is started.
+  await lifecycle.pluginSwitchedOn!('github-auto-reply', undefined, context)
+  assert.deepEqual(calls, ['start /a', 'start /a'])
+  await lifecycle.pluginSwitchedOn!('another', undefined, context)
+  assert.equal(calls.length, 2)
+})

@@ -34,6 +34,25 @@ export function runCheck(repo: string, shell: string, timeoutMs: number, lastRun
   })
 }
 
+/** A line that only says where more is written (npm's log file), which says nothing of why. */
+const POINTER = /complete log of this run|for the full report|^\/\S+\.log$|^npm (error|ERR!)\s*$/i
+/** A line that says why something failed. */
+const REASON = /not found|not in this registry|no such|denied|refused|cannot|can't|could not|unable|missing|invalid|failed|error/i
+
+/**
+ * Why a check failed, in one line, as its row says it: the line of what it wrote that says why,
+ * not the last one, which for npm names its log file. A package npm does not have is said so.
+ */
+export function checkFailure(stderr: string): string {
+  const lines = stderr
+    .split('\n')
+    .map(line => line.replace(/^npm (error|ERR!)\s*/i, '').trim())
+    .filter(line => line !== '' && !POINTER.test(line))
+  const missing = lines.map(line => /'?(@?[\w./-]+?)(@[\w.^~-]+)?'? is not in this registry/.exec(line)).find(found => found !== null)
+  if (missing) return `the package ${missing[1]} is not on npm`
+  return [...lines].reverse().find(line => REASON.test(line) && !/^code\s/i.test(line)) ?? lines.at(-1) ?? ''
+}
+
 /**
  * The time a check is given as `$LAST_RUN`: an ISO time in UTC to the whole second
  * (`2026-10-09T10:00:00Z`), the shape `gh --search`, a GitHub `since` and `jq`'s `fromdate` all

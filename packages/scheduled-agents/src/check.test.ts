@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FOUND_MAX, TRY_TIMEOUT_MS } from './names.js'
-import { checkFound, eachItems, FOUND_OPENING, isDue, lastRunValue, resumeText, RESUMED_OPENING, RESUMED_OPENING_OWN, runCheck, tryCheck } from './check.js'
+import { checkFailure, checkFound, eachItems, FOUND_OPENING, isDue, lastRunValue, resumeText, RESUMED_OPENING, RESUMED_OPENING_OWN, runCheck, tryCheck } from './check.js'
 
 test('a check reads the time it is given as $LAST_RUN, run through the shell at the repository root', async () => {
   const printed = await runCheck(process.cwd(), 'printf "%s|%s|%s" "$LAST_RUN" "$(basename "$PWD")" "$HOME"', 10_000, '2026-10-09T10:00:00Z')
@@ -102,4 +102,21 @@ test('trying a check runs it once as a tick would, asking what is new since a da
   // A very long last line of error is cut.
   const loud = await tryCheck(process.cwd(), 'unused', now, async () => ({ ok: false, stdout: '', stderr: `first\n${'e'.repeat(2000)}\n` }))
   assert.equal(loud.error, `${'e'.repeat(500)}…`)
+})
+
+test("a failed check says why in one line: the line that says it, not the last, which for npm names its log file; a package npm has not is said so", () => {
+  const npm = [
+    'npm error code E404',
+    'npm error 404 Not Found - GET https://registry.npmjs.org/@openagt%2fgithub-auto-reply - Not found',
+    'npm error 404',
+    "npm error 404  '@openagt/github-auto-reply@0.1' is not in this registry.",
+    'npm error 404',
+    'npm error 404 Note that you can also install from a',
+    'npm error 404 tarball, folder, http url, or git url.',
+    'npm error A complete log of this run can be found in: /home/a/.npm/_logs/2026-12-03T10_00_00_000Z-debug-0.log',
+  ].join('\n')
+  assert.equal(checkFailure(npm), 'the package @openagt/github-auto-reply is not on npm')
+  assert.equal(checkFailure('sh: 1: github-auto-reply: not found\n'), 'sh: 1: github-auto-reply: not found')
+  assert.equal(checkFailure('fetching\ngh: Bad credentials (HTTP 401) error\nretrying later\n'), 'gh: Bad credentials (HTTP 401) error')
+  assert.equal(checkFailure('it took longer than 30 seconds'), 'it took longer than 30 seconds')
 })

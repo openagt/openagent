@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findRun, gitHostEnv, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
@@ -76,6 +76,15 @@ interface Wiring {
   stopped?: () => boolean
 }
 
+/**
+ * The PATH a check runs with: the folders of the commands the plugins' skills name first, as on their runs' agents', so a
+ * check runs `github-auto-reply` by name, never through `npx`, which looks on npm, where it is not.
+ */
+export function checkPath(schedule: Pick<Schedule, 'commands'>, path: string | undefined): string {
+  const dirs = [...new Set(schedule.commands.flatMap(command => command.commandDirs ?? []))]
+  return [...dirs, ...(path ?? '').split(delimiter).filter(dir => dir !== '' && !dirs.includes(dir))].join(delimiter)
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -93,7 +102,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     check: async (shell, lastRun, switchedOn) => {
       const account = await gitHostEnv(repo)
       if (!account.ok) return { ok: false, stdout: '', stderr: account.error }
-      return runCheck(repo, shell, checkMs, lastRun, switchedOn, account.env)
+      return runCheck(repo, shell, checkMs, lastRun, switchedOn, { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) })
     },
     stillOn: async command => isSwitchedOn(await readState(repo), command),
     lastStart: command => lastStart(repo, command, schedule, host),
