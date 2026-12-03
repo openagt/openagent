@@ -820,7 +820,8 @@ function parseUsage(obj: Record<string, unknown>): DriverUsage | undefined {
   // Omit costUsd when there is no price, never 0: a spending limit reads 0 as "free"
   // and undefined as "unknown" (#540), and Codex reports tokens without a price.
   return {
-    ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost } : {}),
+    // Claude Code's `total_cost_usd` is the session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
+    ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost, costSoFar: true as const } : {}),
     inputTokens: num(usage['input_tokens']),
     outputTokens: num(usage['output_tokens']),
     cacheReadTokens: num(usage['cache_read_input_tokens']),

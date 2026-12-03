@@ -391,6 +391,11 @@ export interface DriverUsage {
    * carries and a spending limit (#519) gates on.
    */
   costUsd?: number
+  /**
+   * `costUsd` is the conversation's whole cost so far, not this turn's: Claude Code says so of a session it resumed,
+   * which every turn after a session's first is. The turn's own is what it grew by since the last one said.
+   */
+  costSoFar?: true
   /** Non-cached input tokens. */
   inputTokens: number
   /** Output tokens. */

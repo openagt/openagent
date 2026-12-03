@@ -107,7 +107,8 @@ export class FileSessionLog implements SessionLog {
     // The whole message replaces its pieces: a write of them still queued is dropped.
     if (event.type === 'text') this.partial = undefined
     const line = { ...diaryLine(event), at: this.clock() }
-    if (event.type === 'result' && event.usage?.costUsd !== undefined) this.card.cost = (this.card.cost ?? 0) + event.usage.costUsd
+    const cost = event.type === 'result' ? this.turnCost(event) : undefined
+    if (cost !== undefined) this.card.cost = (this.card.cost ?? 0) + cost
     // How full the conversation is now, not a total: the newest turn's reading replaces the one before.
     if (event.type === 'result' && event.usage?.contextTokens !== undefined) this.card.contextTokens = event.usage.contextTokens
     if (event.type === 'result' && event.usage?.contextWindow !== undefined) this.card.contextWindow = event.usage.contextWindow
@@ -116,12 +117,29 @@ export class FileSessionLog implements SessionLog {
     }
     return this.queue(async () => {
       await appendFile(this.diaryPath, JSON.stringify(line) + '\n')
-      if (event.type === 'result' && line.kind === 'result' && event.usage?.costUsd !== undefined) {
-        await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: event.usage.costUsd, at: line.at }) + '\n')
+      if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
+        await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
       }
       if (event.type === 'text') await this.clearLive()
       await this.writeCard()
     })
+  }
+
+  /**
+   * What a turn cost by itself. A driver that says its conversation's whole cost so far (`costSoFar`, Claude Code) is
+   * counted by what that grew by since the session last said it, kept on the card by the session's id across the
+   * run's legs: added up as it was said, three turns of one session cost their sum, twice over. A total lower than
+   * the last is a conversation counted afresh.
+   */
+  private turnCost(event: Extract<DriverEvent, { type: 'result' }>): number | undefined {
+    const usd = event.usage?.costUsd
+    if (usd === undefined || !event.usage?.costSoFar) return usd
+    const said = this.card.caller?.['sessionCost']
+    const last = typeof said === 'object' && said !== null ? (said as { id?: unknown; usd?: unknown }) : {}
+    const id = event.sessionId ?? (typeof this.card.caller?.['sessionId'] === 'string' ? (this.card.caller['sessionId'] as string) : undefined)
+    const before = id !== undefined && last.id === id && typeof last.usd === 'number' && last.usd <= usd ? last.usd : 0
+    if (id !== undefined) this.card.caller = { ...this.card.caller, sessionCost: { id, usd } }
+    return usd - before
   }
 
   /**
