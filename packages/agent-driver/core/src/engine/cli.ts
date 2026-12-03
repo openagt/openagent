@@ -22,6 +22,7 @@ ${helpRows([
   ['run <prompt> [--model <id>] [--effort <level>] [--driver <agent>] [<option>…]', `one run of <prompt> in its own checkout, now, recorded; on the coding agent --driver names among those of OpenAgent's distribution (claude-code, codex), else its first, on the coding agent's own default model unless --model names one`],
   ['run --detach <prompt>', `the same run in its own process, answered at once with its id`],
   ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended run: the same record, its session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the run takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
+  ['run --resume <id> --inbox', `continue an ended run with what was said to it while no process of it worked, in the order it came; nothing waiting, it does nothing`],
   ['run --detach --resume <id> …', `the same continuing in its own process, answered at once`],
   ['run --resume <id> … --by <who>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own`],
   ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and logged in, and its warnings; what this computer's host answers before a Start`],
@@ -70,6 +71,7 @@ const RUN_FLAGS = {
   effort: { type: 'string' },
   resume: { type: 'string' },
   answer: { type: 'string' },
+  inbox: { type: 'boolean' },
   detach: { type: 'boolean' },
   mark: { type: 'boolean' },
   driver: { type: 'string' },
@@ -128,7 +130,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
       if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
       if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
-      if (positionals[0] === undefined && values.answer === undefined) throw new UsageError('a text or --answer is needed to resume a run')
+      if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a run')
+      if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
     }
     await knownAgent(driver)
     if (values.by !== undefined && (values.resume === undefined || !values.by.trim())) throw new UsageError('--by names who resumes a run, with --resume')
@@ -189,6 +192,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         id: values.resume,
         ...(positionals[0] !== undefined ? { text: positionals[0] } : {}),
         ...(values.answer !== undefined ? { answer: values.answer } : {}),
+        ...(values.inbox ? { inbox: true as const } : {}),
         ...(images.length > 0 ? { images } : {}),
         ...(values.model !== undefined ? { model: values.model } : {}),
         ...(values.effort !== undefined ? { effort: values.effort } : {}),

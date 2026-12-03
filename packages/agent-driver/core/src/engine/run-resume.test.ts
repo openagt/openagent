@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { appendInbox } from '../inbox.js'
+import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
@@ -10,7 +10,7 @@ import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, type Dr
 import { memoryStore } from '@openagt/hooks/testing'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
-import { acquireRunLock, releaseRunLock } from './run-lock.js'
+import { acquireRunLock, releaseRunLock, waitingPath } from './run-lock.js'
 import { resumeRun, runCommand } from './run.js'
 import { AFRESH_NOTICE, earlierWorkLine, PUBLISH_LINES, STOPPED_DETAIL } from './session.js'
 import { recordRun, runnerMark } from './records.js'
@@ -183,6 +183,38 @@ test('a message a stopped run never read is not sent when the run is continued: 
     const second = await resumeRun(repo, { id: first.id, text: 'go on', driver: going, now: () => NOW, modules: testModules() })
     assert.equal(second.status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), ['go on'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('what was said to a run while none of its processes worked goes on in the order it came; on its question, a message queued for later waits behind the answer', async () => {
+  const repo = await testRepo()
+  try {
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, modules: testModules() })
+    assert.equal(first.status, 'waiting')
+    const waiting = waitingPath(repo, first.id)
+    // Queued for later while the question waits: nothing goes on with it alone.
+    await appendInbox(waiting, { kind: 'message', text: 'and the docs', id: 'm1', later: true })
+    const idle = await resumeRun(repo, { id: first.id, inbox: true, driver: new FakeDriver({}), now: () => NOW, modules: testModules() })
+    assert.equal(idle.status, 'waiting')
+    assert.equal((await findRun(repo, first.id))?.status, 'waiting', 'the question still waits')
+    // The answer comes: it goes first, the queued message after it, then what came after both.
+    await appendInbox(waiting, { kind: 'answer', question: 'Ship it?', answer: 'Approve' })
+    await appendInbox(waiting, { kind: 'message', text: 'then the tests', id: 'm2', later: true })
+    let sent: string[] = []
+    const going: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Shipped.' }], sessionId: 's-ask' }).start(opts)
+        sent = fake.prompts
+        return fake
+      },
+    }
+    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    assert.equal(second.status, 'done')
+    assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), ['You paused to ask: "Ship it?". The user chose: Approve. Continue with that decision.', 'and the docs', 'then the tests'])
+    assert.deepEqual(await takeInbox(waiting), [], 'all taken')
   } finally {
     await removeRepo(repo)
   }

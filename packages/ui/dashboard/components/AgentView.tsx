@@ -343,7 +343,9 @@ export function AgentView({
           <AgentComposer
             projectId={projectId}
             agentId={agentId}
-            live={feedLive}
+            // Working from the moment a message continues it, before its feed or the list of runs says so: a ⌘Enter
+            // then queues, as it does while it works, and is never sent as a message that answers its question.
+            live={going}
             // Only commands in the background go on: no turn to stop, and each has its ■ in the Activity panel.
             stoppable={background.length === 0}
             asked={outcome?.waiting === true}

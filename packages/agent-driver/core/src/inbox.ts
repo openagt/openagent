@@ -105,12 +105,19 @@ export async function finishTurn(
   if (question) emit({ type: 'question', question })
   // A turn stopped on purpose goes no further: what reached it meanwhile is the person's to send again.
   if (!opts.inbox || turn.stopped || opts.drain === false) return turn
+  // What waits, taken again before each prompt: a message taken back while the one before it ran is not sent.
+  let waiting: InboxLine[] = [...(turn.held ?? []), ...(await takeInbox(opts.inbox))]
+  // A message queued for later answers no question: while only those wait, they are put back for the run's process,
+  // which keeps them for after the answer.
+  if (question && promptLines(waiting).every(line => line.kind === 'message' && line.later)) {
+    for (const line of waiting) await appendInbox(opts.inbox, line)
+    const { held: _held, ...asked } = turn
+    return asked
+  }
   let last = turn
   // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images.
   const { attached: _attached, images: _images, ...rest } = opts
   let further: DriverPromptOptions = rest
-  // What waits, taken again before each prompt: a message taken back while the one before it ran is not sent.
-  let waiting: InboxLine[] = [...(turn.held ?? []), ...(await takeInbox(opts.inbox))]
   for (;;) {
     const [line, ...after] = promptLines(waiting)
     if (line === undefined) return last

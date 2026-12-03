@@ -103,12 +103,15 @@ export interface SpawnedResume {
   account?: string
   /** The repos its message gives the session, by their folders (`run --resume --repos`): copied into the session's folder as it goes on. */
   repos?: string[]
+  /** It goes on with what waits for it ({@link waitingPath}), in order, in place of a text or an answer (`run --resume --inbox`). */
+  inbox?: true
 }
 
 /** The command line of a spawned resume: the text as the argument, or the answer. */
 export function resumeArgs(run: SpawnedResume): string[] {
   const args = ['run', '--resume', run.id]
   if (run.text !== undefined) args.push(run.text)
+  if (run.inbox) args.push('--inbox')
   for (const image of run.images ?? []) args.push('--image', image)
   if (run.answer !== undefined) args.push('--answer', run.answer)
   if (run.model !== undefined) args.push('--model', run.model)
@@ -276,6 +279,7 @@ export async function resumeProject(
     id: opts.id,
     modules,
     ...(opts.text !== undefined ? { text: opts.text } : {}),
+    ...(opts.inbox ? { inbox: true as const } : {}),
     ...(opts.images !== undefined ? { images: opts.images } : {}),
     ...(opts.answer !== undefined ? { answer: opts.answer } : {}),
     ...(opts.model !== undefined ? { model: opts.model } : {}),

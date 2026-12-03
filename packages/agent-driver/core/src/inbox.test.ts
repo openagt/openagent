@@ -94,6 +94,21 @@ test('what waits when a turn ends goes in the order it came, one prompt at a tim
   }
 })
 
+test('a turn that asks sends none of the messages queued for later while only those wait: they wait on for its answer', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const session = await new FakeDriver({ turns: [{ text: QUESTION }] }).start({ cwd: dir, onEvent: () => {} })
+    await appendInbox(inbox, { kind: 'message', text: 'and the docs', id: 'm1', later: true })
+    const turn = await session.prompt('/plan', { inbox, questionIn })
+    assert.equal(turn.text, QUESTION)
+    assert.deepEqual(session.prompts, ['/plan'])
+    assert.deepEqual(await takeInbox(inbox), [{ kind: 'message', text: 'and the docs', id: 'm1', later: true }])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('a message is no question unless the caller reads one in it; a question asked with the agent\'s own tool is one either way', async () => {
   const dir = await scratch()
   try {

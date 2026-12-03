@@ -11,6 +11,8 @@ import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
 import { localHost, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
+import { waitingPath } from './run-lock.js'
+import { takeInbox } from '../inbox.js'
 import { markerCard, writeMarker } from './records.js'
 import { GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
@@ -250,7 +252,7 @@ test('a session with no project and no repo starts with no Auto level: it has no
   assert.equal(runs[1]?.publish, 'pr')
 })
 
-test('a line said to a working run goes to its inbox; one to a run that ended resumes it; a resume needs a run of the project', async () => {
+test('a line said to a working run goes to its inbox; one to a run that ended waits, in order, for the resume it asks for; a resume needs a run of the project', async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
@@ -265,11 +267,18 @@ test('a line said to a working run goes to its inbox; one to a run that ended re
     assert.equal(resumes.length, 0)
     await here.steer({ id: ended, project }, { kind: 'message', text: 'ship it', publish: 'pr' })
     await here.steer({ id: ended, project }, { kind: 'answer', question: 'Which way?', answer: 'Left' })
-    // A take-back or a Send now acts on a turn that runs: with none, it is done.
+    // A take-back or a Send now acts on a turn that runs: with none, it resumes nothing.
     await here.steer({ id: ended, project }, { kind: 'now' })
-    // The repos a message gives the session go with its resume, by their folders.
     await here.steer({ id: ended, project }, { kind: 'message', text: 'compare with the blog', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } })
-    assert.deepEqual(resumes, [{ id: ended, text: 'ship it', publish: 'pr' }, { id: ended, answer: 'Left' }, { id: ended, text: 'compare with the blog', repos: ['/w/blog'] }])
+    // Every line waits, in the order it came, for the one resume that sends them all: each said asks for it, the first
+    // that runs takes them, the others find nothing.
+    assert.deepEqual(resumes, [{ id: ended, inbox: true }, { id: ended, inbox: true }, { id: ended, inbox: true }])
+    assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [
+      { kind: 'message', text: 'ship it', publish: 'pr' },
+      { kind: 'answer', question: 'Which way?', answer: 'Left' },
+      { kind: 'now' },
+      { kind: 'message', text: 'compare with the blog', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
+    ])
     await assert.rejects(here.resume({ id: 'no-such-run', project }, { text: 'go on' }), /no run no-such-run in this project/)
     await assert.rejects(here.resume({ id: ended, project }, {}), /A run goes on with a message or an answer/)
   } finally {
@@ -277,7 +286,7 @@ test('a line said to a working run goes to its inbox; one to a run that ended re
   }
 })
 
-test('a line that reaches a run as it ends resumes it with what is left in its inbox', async () => {
+test('a line that reaches a run as it ends waits with what is left in its inbox, for the resume it asks for', async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
@@ -288,7 +297,8 @@ test('a line that reaches a run as it ends resumes it with what is left in its i
     let looks = 0
     const { host: here, resumes } = host({ isAlive: () => looks++ === 0 })
     await here.steer({ id, project }, { kind: 'message', text: 'the docs too' })
-    assert.deepEqual(resumes, [{ id, text: 'the docs too' }])
+    assert.deepEqual(resumes, [{ id, inbox: true }])
+    assert.deepEqual(await takeInbox(waitingPath(repo, id)), [{ kind: 'message', text: 'the docs too' }])
     assert.equal(await readFile(inboxPath(worktreePath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
   } finally {
     await removeRepo(repo)

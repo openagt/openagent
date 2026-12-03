@@ -12,7 +12,7 @@ import { projectDataDir } from '@openagt/store-filesystem'
 import { nodeGitRunner } from '../git.js'
 import { projectId as idFor } from '../project-id.js'
 import { OPENAGENT_DIR } from '@openagt/hooks'
-import { INBOX_FILE, writeRun } from '@openagt/agent-driver'
+import { INBOX_FILE, waitingPath, writeRun } from '@openagt/agent-driver'
 import { RESUMED_FILE, provideTestContext } from './test-context.js'
 import { testPackagesBut, withDistribution } from '../test-distribution.js'
 import { STARTING_AT_MOST_MS } from '../starting.js'
@@ -212,7 +212,9 @@ test("a message and an answer to an ended run resume it through this computer's 
   try {
     assert.deepEqual(await answer(waiting, 'question', 'a'), { ok: true })
     assert.deepEqual(await sendMessage(waiting.projectId, 'go on', waiting.agentId), { ok: true })
-    assert.equal(await readFile(join(waiting.dir, RESUMED_FILE), 'utf8'), `${waiting.agentId}||Left\n${waiting.agentId}|go on|\n`)
+    // Each waits, in the order it came, for the one resume that sends them all.
+    assert.equal(await readFile(join(waiting.dir, RESUMED_FILE), 'utf8'), `${waiting.agentId}|||inbox\n${waiting.agentId}|||inbox\n`)
+    assert.deepEqual((await entries(waitingPath(waiting.dir, waiting.agentId))).map(line => (line as { answer?: string; text?: string }).answer ?? (line as { text?: string }).text), ['Left', 'go on'])
     assert.deepEqual(await entries(waiting.agentInbox), [], 'nothing waits in an inbox nobody reads')
   } finally {
     waiting.restore()

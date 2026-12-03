@@ -59,7 +59,7 @@ export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPubli
 export { runIdFrom, projectOf } from './engine/run.js'
 export { sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
 export { readyToRun, spawnRun, spawnResume, driverFor, type SpawnedRun, type SpawnedResume } from './engine/runner.js'
-export { acquireRunLock, isPidAlive, lockHolder, releaseRunLock, runLockPath, runStderrPath } from './engine/run-lock.js'
+export { acquireRunLock, isPidAlive, lockHolder, releaseRunLock, runLockPath, runStderrPath, waitingPath } from './engine/run-lock.js'
 export { gitHostEnv } from './engine/git-host.js'
 export { INBOX_FILE } from './engine/live-card.js'
 export { localHost, type LocalHostDeps } from './engine/host.js'

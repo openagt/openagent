@@ -1,12 +1,13 @@
 import { errorMessage, moreRepos, sessionsHomeOf, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { projectNameOf, repositoryAddress, sessionsHome, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, sessionsHome, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
-import { earlierPrs, lasting, markOptions, markerCard, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
+import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
+import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
 import type { ProjectSkillsPick } from './profile.js'
-import { withRunLock } from './run-lock.js'
+import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
 import { detailOf, modelOf } from './session.js'
 
@@ -201,6 +202,32 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   effort?: string
   /** The repos the message gives the session, by their folders: named beside the ones its record names, and copied as its modules start the leg. */
   repos?: string[]
+  /** It goes on with what was said to it while no process of it worked ({@link waitingPath}), in order: the first as its text or answer, the rest after it. */
+  inbox?: true
+}
+
+/**
+ * What was said to the run `id` while no process of it worked, taken, in the order it came; none when nothing waits.
+ * A run waiting on its question takes its answer first: a message queued for later is no answer to it, and while
+ * no answer waits, the queued ones wait on, untaken.
+ */
+async function waitingLines(repo: string, id: string, asking: boolean): Promise<[PromptLine, ...PromptLine[]] | undefined> {
+  const path = waitingPath(repo, id)
+  const lines = promptLines(await takeInbox(path))
+  const answers = asking ? lines.filter(line => line.kind === 'answer' || !line.later) : lines
+  if (answers.length === 0) {
+    for (const line of lines) await appendInbox(path, line)
+    return undefined
+  }
+  const ordered = asking ? [...answers, ...lines.filter(line => !answers.includes(line))] : lines
+  return ordered as [PromptLine, ...PromptLine[]]
+}
+
+/** The level a line takes the run to from it on, as a resume is given it. */
+function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
+  if (line.kind !== 'message' || line.publish === undefined) return {}
+  if (line.publish === NO_PUBLISH) return { publish: null }
+  return isPublish(line.publish) ? { publish: line.publish } : {}
 }
 
 /**
@@ -231,6 +258,15 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     if (!previous) throw new Error(`run ${opts.id} is not this tool's`)
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
+    // What waited for the run: a process before this one took it, or it goes on with it.
+    let queued: PromptLine[] = []
+    if (opts.inbox) {
+      const waiting = await waitingLines(repo, opts.id, card.status === 'waiting')
+      if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
+      const [first, ...rest] = waiting
+      queued = rest
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...publishOf(first) }
+    }
 
     let prompt: string
     let resume: RunInput
@@ -266,6 +302,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         ...(model !== undefined ? { model } : {}),
         ...(effort !== undefined ? { effort } : {}),
         prompt,
+        ...(queued.length > 0 ? { queued } : {}),
         ...(resume.images !== undefined ? { images: resume.images } : {}),
         earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },
         mark,

@@ -11,7 +11,7 @@ import { handedDownSettings, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
 import { takesRequests } from './git-host.js'
-import { isPidAlive } from './run-lock.js'
+import { isPidAlive, waitingPath } from './run-lock.js'
 import { profileLoginFor, detachResume, detachRun, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnRun } from './runner.js'
 import type { RunRequest as AskedRun } from './run.js'
 import { nameHandOver } from './title.js'
@@ -192,15 +192,20 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     async steer(run, line) {
       if (line.kind === 'message') await refuseImages(line.images)
       const dir = placeOf(run.project)
-      const lines: InboxLine[] = [line]
+      let lines: InboxLine[] = [line]
       if (await working(dir, run.id)) {
         const inbox = inboxPath(await checkoutOf(dir, run.id))
         await appendInbox(inbox, line)
         if (await working(dir, run.id)) return
-        // The run ended while the line was on its way, into an inbox nobody reads: what is still there resumes it instead.
-        lines.splice(0, 1, ...(await takeInbox(inbox)))
+        // The run ended while the line was on its way, into an inbox nobody reads: what is still there waits instead.
+        lines = await takeInbox(inbox)
       }
-      for (const stranded of promptLines(lines)) await resume(run, inputOf(stranded))
+      // No process of the run works: the lines wait, in the order they came, and one resume sends them all, after what
+      // waited before them. A process of the run that is ending its turn, or a resume already on its way, takes them
+      // first, in that order. One resume each, waiting on the run's lock, went in whatever order the lock let them.
+      const waiting = waitingPath(dir, run.id)
+      for (const each of lines) await appendInbox(waiting, each)
+      if (promptLines(lines).length > 0) await detachResume(dir, { id: run.id, inbox: true }, deps.spawnResume ? { spawn: deps.spawnResume } : {})
     },
 
     async stop(run, opts = {}) {
@@ -441,17 +446,6 @@ function picks(options: RunOptions): Record<string, string> {
   }
 }
 
-/** What a line left in the inbox resumes the run with: the message, with how far it takes the work from there, or the answer. */
-function inputOf(line: PromptLine): RunInput {
-  if (line.kind === 'answer') return { answer: line.answer }
-  const publish = line.publish
-  return {
-    text: line.text,
-    ...(publish !== undefined && (isPublish(publish) || publish === NO_PUBLISH) ? { publish } : {}),
-    ...imagesOf(line),
-    ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
-  }
-}
 
 /** The naming sessions this process keeps waiting for the runs it starts, made at the first that is named. */
 let readyNaming: ReadyNaming | undefined
