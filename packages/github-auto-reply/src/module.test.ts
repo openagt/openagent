@@ -16,3 +16,11 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
   assert.deepEqual(replies.plugin?.needs, ['scheduled-agents'])
 })
+
+test("its skill tells a woken agent to answer every comment of its own pull request, /agent or not, each where it was written, a question its work answered too", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /a pull request of yours .* a maintainer commented, reviewed or commented on a line, \/agent or not/)
+  assert.match(skill, /also when your answer is that nothing changes/)
+  assert.match(skill, /Answer each one where it was written.*a line comment .* with a reply in its own thread/)
+  assert.match(skill, /A question your work answered.* gets that answer there too, not only in your final message/)
+})

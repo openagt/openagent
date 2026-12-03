@@ -21,7 +21,7 @@ On someone else's pull request you are on its branch: your changes go there, nev
 
 For each call, comment or review: do what it asks, answer it, or leave it, and say which and why, as the author of a pull request answers every review of it, also when your answer is that nothing changes.
 
-Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a comment or a review with a comment on the pull request or the issue.
+Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a comment or a review with a comment on the pull request or the issue. A question your work answered, such as whether something would work or what you found when you tried it, gets that answer there too, not only in your final message: nobody there reads that.
 
 A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.
 

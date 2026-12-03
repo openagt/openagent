@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
 import { fakeRun } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
 import { prStates } from './pulls.js'
@@ -52,6 +52,13 @@ test("a run in a project on GitHub gets the module's skill, with its command; on
   assert.match(String(skill?.dir), /\/github\/$/, "the package's own folder, its SKILL.md in it")
   assert.deepEqual(await skills({ project: { ...SHOP, dir: '/projects/on-gitlab' } }), [])
   assert.deepEqual(await skills({}), [])
+})
+
+test('its skill says an answer to a question asked on GitHub goes there, a line comment\'s in its own thread, not only in the chat', () => {
+  const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /When your work answers a question or a request someone wrote on GitHub .* post the answer there, not only in your final message/)
+  assert.match(skill, /A line comment's question is answered in its own thread \(`--reply-to`\)/)
+  assert.match(skill, /github comment <pull request number> --reply-to /)
 })
 
 /** The account step, with the repositories that are on GitHub and the accounts OpenAgent has; what it was asked goes in `asked`. */
