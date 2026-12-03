@@ -67,8 +67,10 @@ test('the items a row with each printed: each run with its words, a run named tw
   for (const nothing of ['', '[]', 'null']) assert.deepEqual(eachItems(nothing), { resumes: [], starts: [] })
   assert.equal(eachItems('r1'), 'the check printed no JSON')
   assert.equal(eachItems('{"run":"r1","text":"x"}'), 'the check printed no list')
-  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" only beside "for"'
-  for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}']) assert.equal(eachItems(`[${item}]`), odd, item)
+  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for"'
+  for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"run":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}']) assert.equal(eachItems(`[${item}]`), odd, item)
+  // The account a new run works as at the git host: the last one named for the same thing.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent"},{"for":"issue 5","text":"b","gitAccount":"brillout-agent"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', gitAccount: 'brillout-agent' }] })
 })
 
 test("what a resumed run is told: the command, then the opening words and the check's words for it; an automation kept on this machine, its name, its text, then the same; long words are cut as a check's output is", () => {

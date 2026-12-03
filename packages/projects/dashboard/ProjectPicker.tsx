@@ -115,6 +115,8 @@ interface WhereRead {
   repos: UiWhereRepo[]
   loading: boolean
   unreached?: string
+  /** What the person can do to have more listed. */
+  hint?: string
 }
 
 /** A project's state as a dot: red when a module says something is wrong there (#1500); not for what one press brings up, a folder behind main (his ask, 2026-11-27). */
@@ -189,7 +191,7 @@ export function useWhere(open: boolean, again: number, known: ReadonlySet<string
         const loadingWords = option.loadingWords ?? `${option.label}: still being read…`
         try {
           const answer = await option.repos(host)
-          return { key, label: option.label, loadingWords, repos: answer.repos, loading: answer.loading === true, ...(answer.unreached !== undefined ? { unreached: answer.unreached } : {}) }
+          return { key, label: option.label, loadingWords, repos: answer.repos, loading: answer.loading === true, ...(answer.unreached !== undefined ? { unreached: answer.unreached } : {}), ...(answer.hint !== undefined ? { hint: answer.hint } : {}) }
         } catch {
           return { key, label: option.label, loadingWords, repos: [], loading: false, unreached: `${option.label} could not be read: its repos are not listed.` }
         }
@@ -402,9 +404,9 @@ function ChoiceRows({ choices, none, typed, marks, empty = 'No project or repo b
           <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
             Search to see more of the {one.repos.length} repos.
           </p>
-        ) : one.unreached ? (
+        ) : one.unreached || one.hint ? (
           <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">
-            {one.unreached}
+            {one.unreached ?? one.hint}
           </p>
         ) : null,
       )}
@@ -629,7 +631,7 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                     {view !== 'start' &&
                       choices.where
                         .filter(one => (view === 'folder' ? `where:${one.key}` === HERE : `where:${one.key}` !== HERE))
-                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached}</p> : null))}
+                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                     {view === 'folder' && (
                       <div className="mt-1 border-t border-hairline pt-1">
                         <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>

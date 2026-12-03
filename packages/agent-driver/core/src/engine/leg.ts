@@ -70,6 +70,8 @@ export interface Leg {
   readonly driver: Driver
   readonly model?: string
   readonly effort?: string
+  /** The most tokens of conversation its session holds (`DriverStartOptions.contextCap`); none for the model's full window. */
+  readonly contextCap?: number
   /** What the agent is sent first: the run's prompt, or what continues it. */
   readonly prompt: string
   /** What waited for the run after that prompt, sent after it in order (`run --resume --inbox`). */

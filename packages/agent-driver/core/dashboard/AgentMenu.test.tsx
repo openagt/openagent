@@ -221,6 +221,20 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: 'Opus 5.5 High · Ada' }))
   })
 
+  test("in the launcher, how much conversation the session holds: 500k where none is picked, or the model's full window; a pick is the next run's option and every next run's, and switching agents keeps it", async () => {
+    const { host, callComputer } = hostFor({ picked: { driver: 'claude-code', model: 'opus', effort: 'high' } })
+    const seen = vi.fn()
+    renderWithHost(<Box box="launcher" seen={seen} />, host)
+    await waitFor(() => expect(pickedIn('Context')).toBe('500k'))
+    expect(within(segments('Context')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['500k', 'Full window'])
+    fireEvent.click(within(segments('Context')).getByRole('radio', { name: 'Full window' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' } })
+    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' }))
+    expect(pickedIn('Context')).toBe('Full window')
+    fireEvent.click(within(segments('Context')).getByRole('radio', { name: '500k' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } })
+  })
+
   test('switching back restores the model and effort into the next session options', async () => {
     const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
     const codex = { driver: 'codex', model: 'gpt-5.6', effort: 'high' }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
-export type { TeamPerson } from '../../src/team/team-file.js'
+export type { TeamPerson } from '@openagt/hooks'
 
 // Team mode, as the page sees it (src/team/team-gate.ts): read once before the dashboard is drawn
 // (main.tsx), so a browser not signed in gets the sign-in and nothing else, and read again where
@@ -32,7 +32,7 @@ export async function teamCall<T>(path: string, body: Record<string, unknown> = 
   }
 }
 
-export const startSignIn = (turnOn: boolean, repos: boolean) => teamCall<SignInCode>('/sign-in', { turnOn, ...(repos ? { repos } : {}) })
+export const startSignIn = (turnOn: boolean) => teamCall<SignInCode>('/sign-in', { turnOn })
 export const waitSignIn = (id: string) => teamCall<SignInWait>('/sign-in/wait', { id })
 
 /** Sign this browser out, and show the sign-in. */
@@ -79,11 +79,11 @@ export function useSignIn(turnOn: boolean, onDone: () => void) {
   // new `onDone` each drawing must not start it again, or the answer GitHub gave the first asking is lost.
   const done = useRef(onDone)
   done.current = onDone
-  const start = useCallback(async (repos: boolean) => {
+  const start = useCallback(async () => {
     setAsking(true)
     setEnd(undefined)
     setCode(undefined)
-    const answer = await startSignIn(turnOn, repos)
+    const answer = await startSignIn(turnOn)
     setAsking(false)
     if ('error' in answer) setEnd({ kind: 'error', words: answer.error })
     else setCode(answer)
@@ -111,7 +111,7 @@ export function useSignIn(turnOn: boolean, onDone: () => void) {
     }
   }, [code])
   const cancel = useCallback(() => {
-    // The server lets go of it too: a login that came in meanwhile stays nowhere.
+    // The server stops waiting on it too.
     if (code) void teamCall('/sign-in/cancel', { id: code.id })
     setCode(undefined)
     setEnd(undefined)

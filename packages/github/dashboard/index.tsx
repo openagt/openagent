@@ -80,6 +80,7 @@ export default defineUiModule({
             })),
             ...(read.loading ? { loading: true } : {}),
             ...(read.unreached ? { unreached: 'GitHub did not answer: some repos are missing.' } : {}),
+            ...(read.noAccount ? { hint: 'To list your repos here, add your agent’s GitHub account in Permissions.' } : {}),
           }
         },
       },

@@ -37,6 +37,12 @@ export interface HostedRead {
   loading: boolean
   /** A host did not answer the last time it was asked: its repositories are missing from the lists. */
   unreached?: true
+  /**
+   * On a machine shared by a team, the person has no account of OpenAgent's to list their own
+   * repositories as: signing in reads only who they are, so theirs are listed once they add one in
+   * Permissions (or the owner shares one).
+   */
+  noAccount?: true
 }
 
 /** What a listing is asked through: the package's own command, and OpenAgent's accounts and the person's owners. */
@@ -96,16 +102,19 @@ async function listHosted(): Promise<Listed> {
  * the owners they named; a teammate's owners are asked as the machine's account, so of those a
  * teammate is shown only the public repositories.
  */
-async function shownTo(rows: readonly HostedRepo[], caller: TeamCaller | undefined): Promise<HostedRepo[]> {
+async function shownTo(rows: readonly HostedRepo[], caller: TeamCaller | undefined): Promise<Pick<HostedRead, 'repos' | 'noAccount'>> {
   let shown: readonly HostedRepo[] = rows
+  let noAccount = false
   if (caller) {
     const logins = (await hostedWiring.hosts()).flatMap(row => row.logins)
-    const fromAccounts = new Set(loginsFor(caller, logins).map(login => `@${login}`))
+    const usable = loginsFor(caller, logins)
+    noAccount = usable.length === 0
+    const fromAccounts = new Set(usable.map(login => `@${login}`))
     const named = new Set((isTeammate(caller) ? await readTeammateOwners(caller.login) : await hostedWiring.owners().catch((): string[] => [])).map(owner => owner.slice(HOST.length + 1)))
     shown = rows.filter(row => fromAccounts.has(row.from) || (named.has(row.from) && !(isTeammate(caller) && row.private)))
   }
   const seen = new Set<string>()
-  return shown.filter(row => !seen.has(row.address.toLowerCase()) && seen.add(row.address.toLowerCase()))
+  return { repos: shown.filter(row => !seen.has(row.address.toLowerCase()) && seen.add(row.address.toLowerCase())), ...(noAccount ? { noAccount: true as const } : {}) }
 }
 
 type Listed = Omit<HostedRead, 'loading'>
@@ -131,10 +140,10 @@ export async function readHosted(caller?: TeamCaller): Promise<HostedRead> {
   if (!kept) {
     const listing = listOnce()
     const first = await Promise.race([listing, new Promise<undefined>(done => setTimeout(() => done(undefined), HOSTED_FIRST_WAIT_MS))])
-    return first ? { ...first, repos: await shownTo(first.repos, caller), loading: false } : { repos: [], loading: true }
+    return first ? { ...first, ...(await shownTo(first.repos, caller)), loading: false } : { repos: [], loading: true }
   }
   if (hostedWiring.now() - kept.at > HOSTED_MAX_AGE_MS) void listOnce()
-  return { repos: await shownTo(kept.repos, caller), loading: running !== undefined, ...(kept.unreached ? { unreached: kept.unreached } : {}) }
+  return { ...(await shownTo(kept.repos, caller)), loading: running !== undefined, ...(kept.unreached ? { unreached: kept.unreached } : {}) }
 }
 
 /** Ask the hosts again now, and answer what they listed: after the person named another owner. */

@@ -95,11 +95,13 @@ export interface ResumeItem {
   text: string
 }
 
-/** An item a row with `each` printed: what a new run is for, its words, and the branch it works on when one is named. */
+/** An item a row with `each` printed: what a new run is for, its words, the branch it works on and the git host account it works as, when named. */
 export interface StartItem {
   for: string
   text: string
   branch?: string
+  /** The account at the git host the run works as, by its login: the person's who called for it, on a machine shared by a team. */
+  gitAccount?: string
 }
 
 /**
@@ -117,24 +119,27 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
   }
   if (!Array.isArray(value)) return 'the check printed no list'
   const runs = new Map<string, string[]>()
-  const starts = new Map<string, { texts: string[]; branch?: string }>()
+  const starts = new Map<string, { texts: string[]; branch?: string; gitAccount?: string }>()
   for (const item of value) {
     const said = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {}
     const field = (key: string): string | undefined => (typeof said[key] === 'string' && said[key].trim() ? said[key].trim() : undefined)
-    const [text, run, what, branch] = [field('text'), field('run'), field('for'), field('branch')]
+    const [text, run, what, branch, gitAccount] = [field('text'), field('run'), field('for'), field('branch'), field('gitAccount')]
     const named = said['branch'] !== undefined
-    if (text === undefined || (run === undefined) === (what === undefined) || (named && (branch === undefined || run !== undefined))) return 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" only beside "for"'
+    const as = said['gitAccount'] !== undefined
+    if (text === undefined || (run === undefined) === (what === undefined) || (named && (branch === undefined || run !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || run !== undefined)))
+      return 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for"'
     if (run !== undefined) runs.set(run, [...(runs.get(run) ?? []), text])
     else {
-      // What a run is for named twice: its words joined, on the first branch named.
+      // What a run is for named twice: its words joined, on the first branch named, as the last account named.
       const before = starts.get(what!)
       const on = before?.branch ?? branch
-      starts.set(what!, { texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}) })
+      const account = gitAccount ?? before?.gitAccount
+      starts.set(what!, { texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}), ...(account !== undefined ? { gitAccount: account } : {}) })
     }
   }
   return {
     resumes: [...runs].map(([run, texts]) => ({ run, text: texts.join('\n\n') })),
-    starts: [...starts].map(([what, { texts, branch }]) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}) })),
+    starts: [...starts].map(([what, { texts, branch, gitAccount }]) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}) })),
   }
 }
 

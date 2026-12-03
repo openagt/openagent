@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { listSessionFolders, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
-import type { GitBranchesFacts, GithubFacts, PullRequest, RunAgent, RunFacts, RunFeedEvent, RunOptions, RunStatus, RunSummary, RunsWanted } from '@openagt/hooks'
+import { contextCapOf, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
 import { isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { findRun, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
@@ -221,6 +221,9 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const resume = sessionId !== undefined ? at.agents.find(agent => agent.id === card.driver)?.resumeCommand?.({ id: sessionId, ...(workspace !== undefined ? { cwd: workspace } : {}) }) : undefined
   const pid = card.caller?.['pid']
   const ticket = (card as RunCard & { ticket?: unknown }).ticket
+  // The cap its session holds, as the run's own tool keeps its pick: a run it did not start has none.
+  const mark = runnerMarkOf(card)
+  const contextCap = typeof mark['host'] === 'string' ? contextCapOf(lasting(mark).context) : undefined
   return {
     id: card.id,
     ...(at.project !== undefined ? { project: at.project } : {}),
@@ -235,6 +238,7 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     ...(card.cost !== undefined ? { cost: card.cost } : {}),
     ...(card.contextTokens !== undefined ? { contextTokens: card.contextTokens } : {}),
     ...(card.contextWindow !== undefined ? { contextWindow: card.contextWindow } : {}),
+    ...(contextCap !== undefined ? { contextCap } : {}),
     ...(card.driver !== undefined ? { agent: { id: card.driver, ...(card.model !== undefined ? { model: card.model } : {}), ...(card.effort !== undefined ? { effort: card.effort } : {}), ...(card.account !== undefined ? { account: card.account } : {}) } } : {}),
     ...withRan(isOptions(options) ? options : undefined, card),
     ...(branch !== undefined ? { branch } : {}),

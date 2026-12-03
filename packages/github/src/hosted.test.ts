@@ -132,11 +132,16 @@ test('on a machine shared by a team, each person is shown what their accounts an
       assert.deepEqual(await readOwners(rom), ['brillout'])
       assert.deepEqual(await readOwners(owner), ['vikejs'], 'his owners are his own, the machine’s untouched')
       assert.deepEqual(await shown(rom), ['github.com/brillout/vike-plus'])
+      // His sign-in reads only who he is: the picker tells him to add an account of his in Permissions.
+      assert.equal((await readHosted(rom)).noAccount, true)
+      assert.equal((await readHosted(owner)).noAccount, undefined)
       // An account its owner shares: listed for him too.
       writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: {}, shared: ['octo-agent'], runsFor: {} } }))
       assert.deepEqual(await shown(rom), ['github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
+      assert.equal((await readHosted(rom)).noAccount, undefined)
       // With no team, every row, as before.
       assert.equal((await readHosted()).repos.length, 7)
+      assert.equal((await readHosted()).noAccount, undefined)
     })
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']

@@ -51,9 +51,8 @@ describe('the sign-in page', () => {
     answers['/sign-in/wait'] = [{ state: 'pending', interval: 0 }, { state: 'done', person: SULEIMAN }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
     expect(screen.getByText('Sign in to experiment')).toBeTruthy()
-    // Nothing here brings repos: GitHub says who they are, and that is all.
-    expect(screen.getByText('GitHub only tells OpenAgent who you are.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Sign in without my repos' })).toBeNull()
+    // GitHub says who they are, and that is all: no access to their account or repos.
+    expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open github.com/login/device' }).getAttribute('href')).toBe('https://github.com/login/device')
@@ -61,18 +60,13 @@ describe('the sign-in page', () => {
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false })
   })
 
-  test('where signing in brings the repos, the page says so before the press, and a second press signs in without them; cancelled, the server lets go of the login', async () => {
-    answers['/sign-in'] = [{ ...CODE, repos: true, interval: 60 }]
-    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI, bringsRepos: true }} />)
-    expect(screen.getByText('Brings your GitHub repos: your agents can read and push them. The login is kept on experiment.')).toBeTruthy()
-    expect(screen.queryByText('GitHub only tells OpenAgent who you are.')).toBeNull()
+  test('cancelled, the server stops waiting on the code', async () => {
+    answers['/sign-in'] = [{ ...CODE, interval: 60 }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
-    expect(await screen.findByText(/GitHub’s page says “GitHub CLI”/)).toBeTruthy()
-    expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false, repos: true })
+    expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(calls.find(c => c.path === '/sign-in/cancel')?.body).toEqual({ id: 'abc' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in without my repos' }))
-    await waitFor(() => expect(calls.filter(c => c.path === '/sign-in').at(-1)?.body).toEqual({ turnOn: false }))
   })
 
   test('someone the owner has not added is told whom to ask', async () => {

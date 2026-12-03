@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
-import type { GhRunner } from '@openagt/github'
-import { WHOLE_READ_EVERY_MS, answersFor, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import type { CalledAs, GhRunner } from '@openagt/github'
+import { NO_RUN_MARK, WHOLE_READ_EVERY_MS, answersFor, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -138,8 +138,8 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     url: 'https://github.com/o/r/issues/5',
     title: 'Issue 5',
     calls: [
-      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: 'I_5' },
-      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', seen: 'C-rom' },
+      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: 'I_5', by: 'rom' },
+      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', seen: 'C-rom', by: 'rom' },
     ],
     broken: [],
   })
@@ -203,9 +203,9 @@ test("a thread no run was ever on, where a maintainer called the agent since the
   const cards = [(({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const }))(forThread('r6', 'https://github.com/o/r/issues/6', {}, 'other-box'))]
   const answers = answersFor(threads, cards, 'this-box', SINCE)
   assert.deepEqual(answers, [
-    { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: ['I_5'] },
-    { for: 'https://github.com/o/r/pull/30', branch: 'dark-mode', text: 'You are called on pull request #30 (https://github.com/o/r/pull/30), "Request 30", on its branch dark-mode:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent the button is unreadable', seen: ['C-rom'] },
-    { for: 'https://github.com/o/r/pull/40', text: 'You are called on pull request #40 (https://github.com/o/r/pull/40), "Request 40", from a fork: you are not on its branch, and cannot push to it:\n- @rom opened it (https://github.com/o/r/pull/40):\n/agent please review', seen: ['PR_40'] },
+    { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: ['I_5'], number: 5, by: 'rom' },
+    { for: 'https://github.com/o/r/pull/30', branch: 'dark-mode', text: 'You are called on pull request #30 (https://github.com/o/r/pull/30), "Request 30", on its branch dark-mode:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent the button is unreadable', seen: ['C-rom'], number: 30, by: 'rom' },
+    { for: 'https://github.com/o/r/pull/40', text: 'You are called on pull request #40 (https://github.com/o/r/pull/40), "Request 40", from a fork: you are not on its branch, and cannot push to it:\n- @rom opened it (https://github.com/o/r/pull/40):\n/agent please review', seen: ['PR_40'], number: 40, by: 'rom' },
   ])
   assert.deepEqual(answersFor(threads, cards, 'this-box'), [], 'no time: no new run')
 })
@@ -277,6 +277,63 @@ test("a look takes the fork this machine pushes to from origin's push address", 
       args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([pr(9, { isCrossRepository: true, headRepository: { nameWithOwner: 'agent/r' }, comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\n\n[]'
     const git = async (args: string[]) => (args.includes('--push') ? 'https://github.com/agent/r.git\n' : 'https://github.com/o/r.git\n')
     assert.deepEqual(who(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [card('r9', 9)], cache: join(dir, 'replies.json') })), ['r9'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("on a machine shared by a team, a new run works as the agent account of whoever called last; a writer on no team, or with no account, starts none, and their thread is told why once a call", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
+  try {
+    // The notice a look posted, as GitHub then lists it among the thread's comments.
+    let notice: Record<string, unknown> | undefined
+    const posted: { args: string[] }[] = []
+    const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
+    const gh: GhRunner = async args => {
+      if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return '{}'
+      if (args[1] === 'graphql') return JSON.stringify(answer([], [issue(5, { comments: { nodes: calls } }), issue(6, { comments: { nodes: [comment('jo', '/agent help', AFTER, 'COLLABORATOR', 'C-3'), ...(notice ? [notice] : [])] } })]))
+      if (args[1]?.endsWith('/comments') && args.includes('-f')) {
+        posted.push({ args })
+        return JSON.stringify({ id: 1, url: 'https://github.com/o/r/issues/6#c-notice' })
+      }
+      return 'HTTP/2.0 200 OK\n\n[]'
+    }
+    const accounts: Record<string, CalledAs> = {
+      brillout: { ok: true, login: 'brillout-agent' },
+      jo: { ok: false, why: '@jo has no GitHub account for their agents on this OpenAgent: no run was started.' },
+    }
+    const asked: string[] = []
+    const look = (n: number) =>
+      listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, `look-${n}.json`), since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const first = await look(1)
+    assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
+    assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
+    assert.equal(posted.length, 1)
+    assert.equal(posted[0]!.args[1], 'repos/{owner}/{repo}/issues/6/comments')
+    const body = posted[0]!.args.find(arg => arg.startsWith('body='))!
+    assert.match(body, /@jo has no GitHub account for their agents on this OpenAgent/)
+    assert.ok(body.includes(NO_RUN_MARK))
+    // The next look finds the notice after the call: it says nothing again, and starts nothing.
+    notice = { ...comment('suleimansh', body.slice('body='.length), '2026-10-19T11:06:00Z', 'COLLABORATOR', 'C-notice'), url: 'https://github.com/o/r/issues/6#c-notice' }
+    assert.deepEqual(who(await look(2)), ['new: https://github.com/o/r/issues/5'])
+    assert.equal(posted.length, 1, 'told once')
+    // A call after the notice is a new one: once jo added an account, it starts a run as it.
+    calls.length = 0
+    notice['createdAt'] = '2026-10-19T10:45:00Z'
+    accounts['jo'] = { ok: true, login: 'jo-agent' }
+    assert.deepEqual((await look(3)).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/6', 'jo-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('outside Team mode a new run works as the account runs use: the check names none', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-solo-'))
+  try {
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
+    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, calledAs: async () => undefined }), [
+      { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README' },
+    ])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

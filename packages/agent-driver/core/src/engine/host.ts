@@ -423,6 +423,7 @@ function asked(options: RunOptions): Omit<AskedRun, 'prompt'> {
   return {
     ...(agent.model !== undefined ? { model: agent.model } : {}),
     ...(agent.effort !== undefined ? { effort: agent.effort } : {}),
+    ...(agent.context !== undefined ? { context: agent.context } : {}),
     ...(options.publish !== undefined ? { publish: options.publish } : {}),
     ...(branches.base !== undefined ? { base: branches.base } : {}),
     ...(branches.branch !== undefined ? { branch: branches.branch } : {}),
@@ -465,7 +466,7 @@ async function withPicks(options: RunOptions, settings: () => Promise<Settings>)
   const asked = options['agent-driver'] ?? {}
   if (asked.driver !== undefined || read === undefined) return profiled
   const picked: AgentPick = await pickedAgent(read, pickedProfile).catch(() => ({}))
-  const agent = { ...(picked.driver !== undefined ? { driver: picked.driver } : {}), ...(picked.model !== undefined ? { model: picked.model } : {}), ...(picked.effort !== undefined ? { effort: picked.effort } : {}) }
+  const agent = { ...(picked.driver !== undefined ? { driver: picked.driver } : {}), ...(picked.model !== undefined ? { model: picked.model } : {}), ...(picked.effort !== undefined ? { effort: picked.effort } : {}), ...(picked.context !== undefined ? { context: picked.context } : {}) }
   return Object.keys(agent).length === 0 ? profiled : { ...profiled, 'agent-driver': { ...asked, ...agent } }
 }
 

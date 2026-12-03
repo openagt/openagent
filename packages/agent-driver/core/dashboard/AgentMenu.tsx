@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bot, ChevronDown, Gauge, Sparkles, UserRound, Users } from 'lucide-react'
-import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
+import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
+import { DEFAULT_CONTEXT_CAP, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
 import {
   MenuTick,
   DropdownMenu,
@@ -263,12 +263,30 @@ function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProp
   )
 }
 
+/** The cap a session holds by default, in words: "500k". */
+const CAP_WORDS = `${DEFAULT_CONTEXT_CAP / 1000}k`
+
+/**
+ * How much conversation a session holds (Dani's ask, 2026-12-03): the default cap, under which its
+ * agent compacts it, or the model's full window. Each pick by its segment's value.
+ */
+const CONTEXT_CHOICES = [
+  { value: String(DEFAULT_CONTEXT_CAP), label: CAP_WORDS, description: `The agent compacts the conversation once it holds ${CAP_WORDS} tokens: less usage, better answers, faster` },
+  { value: 'full', label: 'Full window', description: "The model's whole window, before its agent compacts the conversation" },
+] as const
+
+/** A context pick as its segment: the default cap where none is picked; none lit for a cap the launcher does not offer. */
+function contextSegment(pick: ContextPick | undefined): string | null {
+  const value = String(pick ?? DEFAULT_CONTEXT_CAP)
+  return CONTEXT_CHOICES.some(choice => choice.value === value) ? value : null
+}
+
 /**
  * The launcher's rows (his pick A, 2026-11-27): the coding agent, its models and the picked model's
- * levels, each a row of segments, one press each; then the agent's accounts, the one its runs take
- * first, where it has more than none.
+ * levels, each a row of segments, one press each; how much conversation the session holds; then
+ * the agent's accounts, the one its runs take first, where it has more than none.
  */
-function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: { agents: MenuAgent[]; current: MenuAgent | undefined; model: string | undefined; effort: EffortChoice; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void }) {
+function AgentRows({ agents, current, model, effort, context, busy, onAgent, onModel, onContext }: { agents: MenuAgent[]; current: MenuAgent | undefined; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
   const level = effort.level
   return (
     <>
@@ -294,6 +312,9 @@ function AgentRows({ agents, current, model, effort, busy, onAgent, onModel }: {
           />
         </SetupRow>
       )}
+      <SetupRow icon={<Shrink aria-hidden />} label="Context">
+        <Segmented size="sm" label="Context" value={contextSegment(context)} disabled={busy} options={CONTEXT_CHOICES} onChange={value => onContext(value === 'full' ? 'full' : DEFAULT_CONTEXT_CAP)} />
+      </SetupRow>
       {current?.account && current.accounts && (
         <SetupLine icon={<UserRound aria-hidden />} label="Account" value={<Facts oneLine facts={[{ fact: current.account.name, className: 'not-last:shrink' }, current.account.percent !== undefined && { fact: current.account.percent, className: 'shrink-0 text-muted-foreground' }]} />} disabled={busy} className="min-w-[15rem]">
           {current.accounts}
@@ -391,8 +412,8 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const words = said !== undefined && account !== undefined ? `${said} · Account: ${account}` : said
   const short = name !== undefined ? [shortOf(name, level), account].filter(Boolean).join(' · ') : account
   useEffect(() => say(words !== undefined ? { words, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [words, short, say, box])
-  const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort'>): void => {
-    const was = { driver: shown.driver, model: shown.model, effort: shown.effort }
+  const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort' | 'context'>): void => {
+    const was = { driver: shown.driver, model: shown.model, effort: shown.effort, context: shown.context }
     const merged = { ...was, ...next }
     onChange(withSlice(options, { ...slice, ...merged }))
     // The launcher's pick is also every next run's on this computer, as the menu always was.
@@ -402,7 +423,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
     const saved = await switching.run(() => pick({ driver, restore: true }), 'Could not switch coding agents.')
     if (saved.ok) {
       const current = currentOptions.current
-      onChange(withSlice(current, { ...sliceOf(current), driver, model: saved.value.model, effort: saved.value.effort }))
+      onChange(withSlice(current, { ...sliceOf(current), driver, model: saved.value.model, effort: saved.value.effort, context: saved.value.context }))
     }
   }
   if (!ready || agents.length === 0) return null
@@ -415,6 +436,9 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
           model={on.model}
           // Keep the model in force when explicitly picking its effort.
           effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, model: on.model, effort }) }}
+          context={shown.context}
+          // Keep the model and effort in force, as a pick of the effort does.
+          onContext={context => change({ driver: agent?.id, model: on.model, effort: on.effort, context })}
           busy={busy || switching.busy}
           onAgent={driver => void switchAgent(driver)}
           onModel={model => change({ driver: agent?.id, model, effort: on.effort !== undefined && modelEfforts(agent, model).includes(on.effort) ? on.effort : undefined })}

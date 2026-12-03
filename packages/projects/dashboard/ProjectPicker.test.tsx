@@ -43,7 +43,7 @@ afterEach(() => {
 const NO_PROJECT = { label: 'No project', tip: 'The session works in a folder of its own' }
 
 /** The repos a module offers (`composer.where`), mounted as the dashboard mounts a computer's module's. */
-type Where = { id: string; label: string; loadingWords?: string; repos: () => Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string }> }
+type Where = { id: string; label: string; loadingWords?: string; repos: () => Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }> }
 
 /** The modules beside the picker: this one's repos on this computer, and any other module's `where`. */
 function modulesWith(...others: Where[]): MountedModules {
@@ -93,7 +93,7 @@ const said = (row: Element) => {
 const options = () => screen.getAllByRole('option').map(said)
 
 /** A git host's repos as the github module offers them: by address, not on this computer. */
-const GITHUB = (repos: UiWhereRepo[], more: { loading?: boolean; unreached?: string } = {}): Where => ({ id: 'github', label: 'On GitHub', loadingWords: 'Asking GitHub for repos…', repos: async () => ({ repos, ...more }) })
+const GITHUB = (repos: UiWhereRepo[], more: { loading?: boolean; unreached?: string; hint?: string } = {}): Where => ({ id: 'github', label: 'On GitHub', loadingWords: 'Asking GitHub for repos…', repos: async () => ({ repos, ...more }) })
 
 describe('ProjectList, the left column of the box\'s menu', () => {
   test('a repo\'s address is said as its host and path, over https or ssh, and never with a login in it', () => {
@@ -204,6 +204,12 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(await screen.findByText('GitHub could not be reached: its repos are not listed.')).toBeTruthy()
     expect(screen.getByText('On GitLab could not be read: its repos are not listed.')).toBeTruthy()
     expect(screen.getByRole('option', { name: /vike/ })).toBeTruthy()
+  })
+
+  test("a module's hint, where the person can have more listed, is said under its repos", async () => {
+    renderPicker({ where: [GITHUB([], { hint: 'To list your repos here, add your agent’s GitHub account in Permissions.' })] })
+    await openMenu(trigger())
+    expect(await screen.findByText('To list your repos here, add your agent’s GitHub account in Permissions.')).toBeTruthy()
   })
 
   test("while a module's repos are being read, the menu says so in its words and asks again", async () => {
