@@ -183,7 +183,8 @@ function realPath(path: string): string {
  * A run told to publish (its Auto level is a branch, a pull request or a merge) whose account cannot write to the project
  * pushes to the account's fork, made ready now: the session of vikejs/vike as brillout-agent pushed to the project, was
  * refused, and ended with no pull request. Its checkout pushes there from here on, and its pull request goes from there.
- * A fork that cannot be made ready is said in the run's log; its push then says why.
+ * Where that could not be settled (GitHub not reached, a fork that cannot be made ready), the run is told what failed; its
+ * push then says why.
  */
 async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<boolean>, forkFor: (cwd: string, env: Record<string, string>) => Promise<PushTarget>): Promise<void> {
   const publish = ctx.options.publish
@@ -191,7 +192,7 @@ async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<bo
   if (!ctx.project || !ctx.workspace || !(await onGithub(ctx.project.dir))) return
   const target = await forkFor(ctx.workspace, { ...ctx.env })
   // The agent is told, with its prompt: where its branch goes, or why it cannot go to a fork.
-  if (!target.ok) ctx.context.push(`Your GitHub account cannot write to this project, and ${target.error}.`)
+  if (!target.ok) ctx.context.push(`Where your pushes go could not be settled: ${target.error}.`)
   else if (target.fork !== undefined) {
     ctx.context.push(`Your GitHub account cannot write to this project: your pushes go to its fork ${target.fork}, and your pull request goes from there into the project.`)
     // A fork left behind: said with why, its push refused until it is brought up.
