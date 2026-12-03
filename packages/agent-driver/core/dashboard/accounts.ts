@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/hooks'
 import { server } from './reads.js'
@@ -92,29 +93,30 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
 
 /**
  * Every list's accounts (`claude`, `codex`), none asked while `on` is off, and how one is made the
- * first its list's runs take, as the accounts card does: the next run goes with it.
+ * first its list's runs take, as the accounts card does: the next run goes with it. Who the
+ * accounts are and which one runs take first (`list`) is read apart from how full each is
+ * (`usage`), which asks each account's quota and takes seconds: the launcher's line names the
+ * account with the model from the list alone, and its menu adds how full each is once that is in.
+ * Elsewhere the rows wait for both, so a bar is never drawn empty. `known`: the list answered, or
+ * could not be read.
  */
-export function useAllAccounts(host: ModuleHost, on = true, launcher = false): { views: Record<string, AccountsView> | undefined; pick: (list: string, account: string) => Promise<void> } {
-  const { value, reload } = usePolled<Record<string, AccountsView> | undefined>(
-    on
-      ? async () => {
-          const [listed, used] = await Promise.all([server(host).list({}), server(host).usage({})])
-          const now = Date.now()
-          const lists = Object.keys(used)
-          return Object.fromEntries(lists.map(list => [list, { accounts: accountRows((listed[list] ?? []) as Listed[], (used[list] ?? []) as Used[], now), now }]))
-        }
-      : null,
-    undefined,
-    SELDOM_MS,
-    [on],
-    // Kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
-    launcher ? { remember: 'agent-driver:launcher-accounts' } : { remember: 'agent-driver:accounts', stored: true },
-  )
+export function useAllAccounts(host: ModuleHost, on = true, launcher = false): { views: Record<string, AccountsView> | undefined; known: boolean; pick: (list: string, account: string) => Promise<void> } {
+  // The launcher's are this page's alone (#2478: each teammate's own picks); elsewhere kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
+  const keep = (read: string) => (launcher ? { remember: `agent-driver:launcher-${read}` } : { remember: `agent-driver:${read}`, stored: true as const })
+  const listed = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).list({}) : null, undefined, SELDOM_MS, [on], keep('accounts'))
+  const used = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).usage({}) : null, undefined, SELDOM_MS, [on], keep('usage'))
+  const views = useMemo(() => {
+    if (listed.value === undefined || (!launcher && used.value === undefined)) return undefined
+    const now = Date.now()
+    const lists = Object.keys(listed.value).filter(list => list !== 'notInstalled')
+    return Object.fromEntries(lists.map(list => [list, { accounts: accountRows((listed.value![list] ?? []) as Listed[], (used.value?.[list] ?? []) as Used[], now), now }]))
+  }, [listed.value, used.value, launcher])
   return {
-    views: value,
+    views,
+    known: listed.value !== undefined || listed.failing,
     pick: async (list, account) => {
       await host.runComputerCommand(['use-first', list, account], COMMAND)
-      await reload()
+      await Promise.all([listed.reload(), used.reload()])
     },
   }
 }
