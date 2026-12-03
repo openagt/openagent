@@ -11,7 +11,7 @@ import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer, type QueuedMessage } from './AgentComposer.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { onRunCheckout } from '../rpc/reads.js'
-import { backgroundWait, type WaitingMessage } from './EventList.js'
+import { backgroundFinished, backgroundWait, type WaitingMessage } from './EventList.js'
 import { ViewsAt, useOptionsAt } from './Places.js'
 import { useAction } from '../lib/use-action.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '../lib/draft-handoff.js'
@@ -253,6 +253,7 @@ export function AgentView({
   // background, and its changes, a row per repo with its next step.
   const listedProject = useProjects().find(one => one.id === projectId)
   const background = useMemo(() => (feedLive ? (backgroundWait(shown) ?? []) : []), [feedLive, shown])
+  const finished = useMemo(() => (feedLive ? backgroundFinished(shown) : 0), [feedLive, shown])
   const subagents = useMemo(
     () =>
       callSubagents(shown)
@@ -270,6 +271,7 @@ export function AgentView({
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
       background={background}
+      finished={finished}
       subagents={subagents}
       onOpenSubagent={onOpenSubagent}
       work={work}
@@ -342,6 +344,8 @@ export function AgentView({
             projectId={projectId}
             agentId={agentId}
             live={feedLive}
+            // Only commands in the background go on: no turn to stop, and each has its ■ in the Activity panel.
+            stoppable={background.length === 0}
             asked={outcome?.waiting === true}
             files={files}
             onContinued={onContinued}

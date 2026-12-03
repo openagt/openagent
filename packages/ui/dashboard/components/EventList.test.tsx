@@ -18,7 +18,7 @@ const shownText = (el: Element): string | null => {
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
-const { EventList, askedReplies, backgroundWait, quietEnds, replyBeforeEnd } = await import('./EventList.js')
+const { EventList, askedReplies, backgroundFinished, backgroundWait, quietEnds, replyBeforeEnd } = await import('./EventList.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
@@ -1551,5 +1551,20 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(backgroundWait([...waiting, subagent, both])?.map(task => task.id)).toEqual(['b1'])
     const onlySubagent: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:13:10.000Z' }] } }
     expect(backgroundWait([...waiting, subagent, onlySubagent])).toBeUndefined()
+  })
+
+  test('the commands that finished while the agent waits are counted, also once none runs; none once the agent is awake', () => {
+    const task = (id: string) => ({ id, command: id, since: '2026-11-21T19:13:10.000Z' })
+    const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+    const two: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [task('dev'), task('watch')] } }
+    const one: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [task('watch')] } }
+    const none: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [] } }
+    const stopped: RunEvent = { kind: 'driver', event: { type: 'notice', message: 'Background task stopped · dev' } }
+    expect(backgroundFinished([prompt, two])).toBe(0)
+    expect(backgroundFinished([prompt, two, stopped, one])).toBe(1)
+    expect(backgroundFinished([prompt, two, stopped, one, none])).toBe(2)
+    expect(backgroundFinished([prompt, two, none, { kind: 'driver', event: { type: 'text', text: 'They ended.' } }])).toBe(0)
+    // A new turn counts its own.
+    expect(backgroundFinished([prompt, two, one, prompt])).toBe(0)
   })
 })

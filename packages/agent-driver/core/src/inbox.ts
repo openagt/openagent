@@ -104,18 +104,28 @@ export async function finishTurn(
   const question = turn.question ?? opts.questionIn?.(turn.text)
   if (question) emit({ type: 'question', question })
   // A turn stopped on purpose goes no further: what reached it meanwhile is the person's to send again.
-  if (!opts.inbox || turn.stopped) return turn
+  if (!opts.inbox || turn.stopped || opts.drain === false) return turn
   let last = turn
   // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images.
   const { attached: _attached, images: _images, ...rest } = opts
   let further: DriverPromptOptions = rest
-  for (const line of promptLines([...(turn.held ?? []), ...(await takeInbox(opts.inbox))])) {
+  // What waits, taken again before each prompt: a message taken back while the one before it ran is not sent.
+  let waiting: InboxLine[] = [...(turn.held ?? []), ...(await takeInbox(opts.inbox))]
+  for (;;) {
+    const [line, ...after] = promptLines(waiting)
+    if (line === undefined) return last
     // The caller says what the line changes, for it and the lines after it, and what it hands over with this one line alone.
     const { attached, ...carried } = opts.onInboxLine ? await opts.onInboxLine(line, further) : further
     further = carried
-    last = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, ...imagesOf(line) })
+    // Taken back while the caller read it: it goes no further.
+    waiting = [...after, ...(await takeInbox(opts.inbox))]
+    if (line.kind === 'message' && line.id !== undefined && waiting.some(other => other.kind === 'cancel' && other.id === line.id)) continue
+    // Sent as one prompt alone: what comes meanwhile waits behind what waits already, and goes after it, in order.
+    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...imagesOf(line) })
+    last = sent
+    if (last.stopped) return last
+    waiting = [...waiting, ...(held ?? []), ...(await takeInbox(opts.inbox))]
   }
-  return last
 }
 
 /**

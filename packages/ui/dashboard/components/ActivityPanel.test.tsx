@@ -27,6 +27,15 @@ describe("a session's Activity panel", () => {
     expect(part('Environment').textContent).toBe('EnvironmentThis machinesuleimansh/test-projectsuleimansh/oa-newuseragent-2026-11-24T15-37-40-716Z')
   })
 
+  test('its Background tasks say how many finished beside the ones that run, also once none runs', () => {
+    render(<ActivityPanel {...base} background={[{ id: 'b1', description: 'Start the dev server', since: new Date().toISOString() }]} finished={1} />)
+    expect(within(part('Background tasks')).getByText('Start the dev server')).toBeTruthy()
+    expect(within(part('Background tasks')).getByText('1 finished')).toBeTruthy()
+    cleanup()
+    render(<ActivityPanel {...base} finished={2} />)
+    expect(within(part('Background tasks')).getByText('2 finished')).toBeTruthy()
+  })
+
   test('a project with no remote is named by its name; a session with no project has no project row', () => {
     render(<ActivityPanel {...base} project={{ name: 'notes' }} />)
     expect(rows('Environment')).toEqual(['This machine', 'notes'])

@@ -561,6 +561,30 @@ export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | un
 }
 
 /**
+ * How many of the commands the agent ran in the background in the turn going on have finished (they ended, or their ■
+ * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
+ * more. None once the agent is awake again: the set is said only while it waits.
+ */
+export function backgroundFinished(told: readonly RunEvent[]): number {
+  const seen = new Set<string>()
+  let last: Set<string> | undefined
+  for (let at = told.length - 1; at >= 0; at--) {
+    const e = told[at]!
+    if (isTurnBoundary(e)) break
+    if (e.kind !== 'driver' || e.event.type !== 'background') continue
+    const ids = e.event.tasks.map(task => task.id)
+    if (last === undefined) {
+      // The agent woke after it: what it waits on is not known.
+      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && after.event.type !== 'notice' && after.event.type !== 'background')) return 0
+      last = new Set(ids)
+    }
+    for (const id of ids) seen.add(id)
+  }
+  const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+  return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
+}
+
+/**
  * How far the turn going on has got, what the live line says beside its seconds: the tokens it went
  * through, said once it has answered something, as Claude Code on the web says them; before that,
  * the line is the dots and the seconds.

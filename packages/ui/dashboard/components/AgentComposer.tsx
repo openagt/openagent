@@ -51,6 +51,7 @@ export function AgentComposer({
   projectId,
   agentId,
   live,
+  stoppable = true,
   asked = false,
   files,
   onContinued,
@@ -70,6 +71,8 @@ export function AgentComposer({
   agentId: string
   /** Whether the agent is still running: what a send does is the same call, the note differs. */
   live: boolean
+  /** A turn is going, which Stop ends: false while the agent only waits on its commands in the background, each with its own ■. */
+  stoppable?: boolean
   /** It ended on a question its card asks: a message is the answer, in the person's own words. */
   asked?: boolean
   files: string[]
@@ -232,7 +235,7 @@ export function AgentComposer({
   // is the same press to a person, and a key held down is no press: neither stops the agent.
   const closedAt = useRef(-Infinity)
   useEffect(() => {
-    if (!live) return
+    if (!live || !stoppable) return
     const onKey = (event: KeyboardEvent) => {
       if (!pressed(event, 'stop')) return
       if (overlayOpen() || document.querySelector('.ProseMirror[aria-expanded="true"]')) return void (closedAt.current = Date.now())
@@ -245,7 +248,7 @@ export function AgentComposer({
 
   // The empty box's slot control while the agent works: Stop, a quiet press with a small solid square,
   // its fill only under the pointer, its corner following the box's (IN_BOX).
-  const idleControl = live ? (
+  const idleControl = live && stoppable ? (
     <Tooltip>
       <TooltipTrigger
         render={

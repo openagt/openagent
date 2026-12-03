@@ -49,6 +49,7 @@ export function ActivityPanel({
   branch,
   context,
   background,
+  finished = 0,
   subagents,
   onOpenSubagent,
   work,
@@ -65,6 +66,8 @@ export function ActivityPanel({
   context?: { used: number; size: number } | undefined
   /** What the agent waits on in the background now. */
   background: readonly BackgroundTask[]
+  /** How many of the commands it ran in the background have finished meanwhile. */
+  finished?: number
   /** Its subagents working now. */
   subagents: readonly WorkingSubagent[]
   onOpenSubagent?: ((key: string) => void) | undefined
@@ -106,7 +109,7 @@ export function ActivityPanel({
           <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : 'As of the last turn.'}</p>
         </Part>
       )}
-      {(background.length > 0 || subagents.length > 0) && (
+      {(background.length > 0 || subagents.length > 0 || finished > 0) && (
         <Part name="Background tasks">
           {subagents.map(one => (
             <EnvironmentRow
@@ -142,6 +145,7 @@ export function ActivityPanel({
               </EnvironmentRow>
             )
           })}
+          {finished > 0 && <p className="text-xs text-muted-foreground">{`${finished} finished`}</p>}
         </Part>
       )}
       <Part name="Changes">
