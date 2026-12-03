@@ -20,6 +20,15 @@ import { useIsMobile } from '../lib/use-mobile.js'
 import type { RunOptions } from '@openagt/hooks'
 import type { ControlBox } from './Places.js'
 
+/** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
+export type NotSent = 'stopped' | 'failed'
+/** What puts the words a run never sent back in the box, with their images, and says why. */
+export type GiveBack = (text: string, images: string[] | undefined, why: NotSent) => void
+const NOT_SENT: Record<NotSent, string> = {
+  stopped: 'Not sent: the session stopped first.',
+  failed: 'Not sent: the session could not go on with it. Send it again to try once more.',
+}
+
 /** How long after an Esc that closed something a second Esc is still that press, said twice: a double press. */
 const DOUBLE_PRESS_MS = 500
 
@@ -87,8 +96,8 @@ export function AgentComposer({
   onQueued?: ((message: QueuedMessage) => void) | undefined
   /** Set here to what puts a text and its images in the box to edit: Cancel and edit on a waiting message. */
   editInBox?: MutableRefObject<((text: string, images?: string[]) => void) | null> | undefined
-  /** Set here to what hands the box back what the run ended without reading, with its images, after any draft, and says it was not sent. */
-  giveBack?: MutableRefObject<((text: string, images?: string[]) => void) | null> | undefined
+  /** Set here to what hands the box back what the run never sent, with its images, after any draft, and says why it was not sent. */
+  giveBack?: MutableRefObject<GiveBack | null> | undefined
   /** Set here to what gives the box the focus: a question answered from its card. */
   focusBox?: MutableRefObject<(() => void) | null> | undefined
   /** How full the session's context is, as a circle at the right of the row under the box, after its controls. */
@@ -116,15 +125,15 @@ export function AgentComposer({
       editInBox.current = null
     }
   }, [editInBox])
-  // Messages handed back unsent: said above the box until the next send, or another session.
-  const [notSent, setNotSent] = useState(false)
+  // Messages handed back unsent: said above the box, with why, until the next send, or another session.
+  const [notSent, setNotSent] = useState<NotSent | false>(false)
   useEffect(() => setNotSent(false), [agentId])
   useEffect(() => {
     if (!giveBack) return
-    giveBack.current = (text, images = []) => {
+    giveBack.current = (text, images = [], why) => {
       composerRef.current?.append(text)
       composerRef.current?.restore({ text: undefined, images })
-      setNotSent(true)
+      setNotSent(why)
     }
     return () => {
       giveBack.current = null
@@ -328,7 +337,7 @@ export function AgentComposer({
         notes={
           <>
             {surfacedError && <p role="alert" className="rounded-md bg-background px-2 py-0.5 text-xs text-danger">{surfacedError}</p>}
-            {notSent && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">Not sent: the session stopped first.</p>}
+            {notSent && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{NOT_SENT[notSent]}</p>}
           </>
         }
         // What the box can do, not what it is for: the keys for a working agent, as Claude Code's box
