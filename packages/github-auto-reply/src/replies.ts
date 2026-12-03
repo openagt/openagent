@@ -12,8 +12,14 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
- * gets 👀 at once, so who wrote sees the agent saw it; the agent's answer comes later, a comment of
- * its own.
+ * gets 👀 once that run really goes on with it, so who wrote sees the agent saw it; the agent's
+ * answer comes later, a comment of its own.
+ *
+ * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
+ * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
+ * not ready. So the 👀 is put at a later look, the first that finds the run working on it (or
+ * ended since), or a run started for the thread; and while something handed is not taken, every
+ * look reads GitHub whole, and hands it again, until it is.
  *
  * OpenAgent acts on GitHub only as an agent's account, never as a person's: a 👀 is put as the
  * account of the run the thread is handed to, the one its record names, and for a new run the
@@ -58,8 +64,9 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
  * by the answer it last had (its ETag): "not modified" is free, and then nothing is read. Reviews
  * with no line comments, red checks and conflicts have no such question, so the whole read is made
- * at least once a minute anyway. What the questions last answered and when the last whole read was
- * are a cache in the clone's own `.git` folder, never what decides what is new.
+ * at least once a minute anyway, and at every look while something handed is not taken. What the
+ * questions last answered, when the last whole read was and what was handed are a cache in the
+ * clone's own `.git` folder, never what decides what is new.
  */
 
 /** How long a whole read holds when nothing changed: reviews, checks and conflicts are seen at least this often. */
@@ -72,10 +79,24 @@ const CHANGED = {
   lineComments: 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1',
 } as const
 
-/** What the cheap questions last answered, by their ETags, and when the last whole read was. */
+/** What the cheap questions last answered, by their ETags, when the last whole read was, and what it handed. */
 interface Looked {
   etags: Partial<Record<keyof typeof CHANGED, string>>
   wholeAt?: number
+  handed?: Handed[]
+}
+
+/**
+ * What a look handed for a run to go on with, and when: the run, or what a new run is for; the words
+ * among it, by GitHub's ids, that get 👀 once it is taken, and the account that puts them (none: the
+ * account runs use, as a run with no account of its own works as).
+ */
+interface Handed {
+  run?: string
+  for?: string
+  seen: string[]
+  as?: string
+  at: number
 }
 
 /** The open issues, and the open pull requests, one GitHub call reads, newest change first. */
@@ -340,7 +361,15 @@ async function lookedPath(repo: string): Promise<string | undefined> {
 async function readLooked(path: string | undefined): Promise<Looked> {
   if (path === undefined) return { etags: {} }
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Looked>, () => ({}) as Partial<Looked>)
-  return { etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {}, ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}) }
+  const handed = Array.isArray(read.handed) ? read.handed.filter(isHanded) : []
+  return { etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {}, ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}), ...(handed.length > 0 ? { handed } : {}) }
+}
+
+function isHanded(value: unknown): value is Handed {
+  const h = value as Partial<Handed> | null
+  return (
+    typeof h === 'object' && h !== null && (typeof h.run === 'string' || typeof h.for === 'string') && Array.isArray(h.seen) && h.seen.every(id => typeof id === 'string') && typeof h.at === 'number' && (h.as === undefined || typeof h.as === 'string')
+  )
 }
 
 async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
@@ -363,6 +392,16 @@ export function seenArgs(ids: string[]): string[] {
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
 }
 
+/**
+ * Whether what a look handed was taken: the run it named goes on with it, or went on and ended since;
+ * or a run was started for the thread it named.
+ */
+function taken(handed: Handed, cards: RunCard[]): boolean {
+  if (handed.for !== undefined) return cards.some(card => card.caller?.['for'] === handed.for)
+  const card = cards.find(one => one.id === handed.run)
+  return card !== undefined && (card.status === 'running' || (card.endedAt !== undefined && Date.parse(card.endedAt) > handed.at))
+}
+
 /** Put 👀 on the words of `ids`, as the account `as` acts (none: the account runs use), in one call; one that cannot be put is left. */
 async function markSeen(repo: string, ids: string[], as: string | undefined, actAs: (login: string | undefined) => Promise<GhRunner>): Promise<void> {
   if (ids.length === 0) return
@@ -373,10 +412,10 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents, as a
- * scheduler's row reads it, each call among it given 👀 as the account of the run it is handed to
- * (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs use); with
- * `since`, the threads no run is on where someone called the agent since then too. Throws when
- * GitHub cannot answer.
+ * scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
+ * since then too. What an earlier look handed and a run has taken since gets its 👀 first, each as
+ * its run's account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs
+ * use). Throws when GitHub cannot answer.
  */
 export async function listReplies(
   repo: string,
@@ -394,13 +433,22 @@ export async function listReplies(
 ): Promise<Told[]> {
   const cards = await (deps.runs ?? (() => listRuns(repo)))()
   const host = deps.host ?? hostname()
-  // Nothing to resume and no thread to start for asks GitHub nothing.
-  if (deps.since === undefined && !cards.some(card => card.caller?.['host'] === host && card.endedAt !== undefined)) return []
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)
   const now = (deps.now ?? Date.now)()
   const cache = deps.cache ?? (await lookedPath(repo))
   const looked = await readLooked(cache)
+  // What was handed and is taken now gets its 👀; what is not taken yet is read again below, and handed again.
+  const waiting: Handed[] = []
+  for (const handed of looked.handed ?? []) {
+    if (taken(handed, cards)) await markSeen(repo, handed.seen, handed.as, actAs)
+    else waiting.push(handed)
+  }
+  // Nothing to resume, no thread to start for and nothing waiting asks GitHub nothing.
+  if (deps.since === undefined && waiting.length === 0 && !cards.some(card => card.caller?.['host'] === host && card.endedAt !== undefined)) {
+    if (looked.handed !== undefined) await writeLooked(cache, { etags: looked.etags, ...(looked.wholeAt !== undefined ? { wholeAt: looked.wholeAt } : {}) })
+    return []
+  }
   const etags: Looked['etags'] = {}
   let changed = false
   for (const what of Object.keys(CHANGED) as (keyof typeof CHANGED)[]) {
@@ -408,20 +456,21 @@ export async function listReplies(
     if (asked.etag !== undefined) etags[what] = asked.etag
     changed ||= asked.changed
   }
-  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) return []
+  if (!changed && waiting.length === 0 && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) {
+    if (looked.handed !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt })
+    return []
+  }
   const answered = await gh(repliesArgs(), repo)
   const found = answersFor(parseThreads(JSON.parse(answered) as unknown, await pushFork(repo, deps.git)), cards, host, deps.since)
   const answers = await asCallers(found, deps.calledAs ?? (writer => calledAs(writer)))
-  // GitHub keeps one 👀 a person: one put again, at a look that finds the same comment while its
-  // run cannot start yet, is no second. One that could not be put leaves the answer to come.
-  for (const as of new Set(answers.map(a => a.as))) await markSeen(repo, answers.filter(a => a.as === as).flatMap(a => a.seen), as, actAs)
-  await writeLooked(cache, { etags, wholeAt: now })
+  const handed = answers.map((a): Handed => ({ ...('run' in a ? { run: a.run } : { for: a.for }), seen: a.seen, ...(a.as !== undefined ? { as: a.as } : {}), at: now }))
+  await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}) })
   return answers.map(({ seen: _seen, by: _by, as: _as, ...answer }) => answer)
 }
 
 /**
  * Each new run as the account of the person who called, on a machine shared by a team, its 👀 put
- * as that account; a call that can start none is left out, and nothing is put on its thread:
+ * as that account too; a call that can start none is left out, and nothing is put on its thread:
  * the caller has no agent account here to say it with, and OpenAgent never acts as a person's.
  */
 async function asCallers(answers: Answer[], as: (writer: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {

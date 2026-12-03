@@ -245,7 +245,7 @@ test('the words a run is told, by their ids, for their 👀: a thread\'s text, a
   assert.deepEqual(seenArgs(['IC_1', 'PRR_1']), ['api', 'graphql', '-f', 'query=mutation { r0: addReaction(input: { subjectId: "IC_1", content: EYES }) { clientMutationId } r1: addReaction(input: { subjectId: "PRR_1", content: EYES }) { clientMutationId } }'])
 })
 
-test('a look asks first whether anything changed, then reads every issue and pull request in one GitHub call, in the repository the working directory is in, and gives what it hands a run 👀 in one more; nothing to continue and no time asks GitHub nothing; GitHub that cannot answer throws', async () => {
+test('a look asks first whether anything changed, then reads every issue and pull request in one GitHub call, in the repository the working directory is in, and puts no 👀 yet; nothing to continue and no time asks GitHub nothing; GitHub that cannot answer throws', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-cache-'))
   try {
     const cache = join(dir, 'replies.json')
@@ -262,21 +262,67 @@ test('a look asks first whether anything changed, then reads every issue and pul
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1'],
       repliesArgs().slice(0, 3),
-      seenArgs(['C-rom']).slice(0, 3),
     ])
-    assert.deepEqual(calls[4], seenArgs(['C-rom']))
-
-    // A 👀 that could not be put leaves the answer to come.
-    const noReaction: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? Promise.reject(new Error('gh: Forbidden')) : gh(args, '/repo'))
-    assert.deepEqual(who(await listReplies('/repo', { gh: noReaction, host: 'this-box', runs: async () => [card('r1', 1)], cache: join(dir, 'other.json') })), ['r1'])
     assert.deepEqual(repliesArgs().slice(0, 6), ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}'])
 
     calls.length = 0
-    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache }), [])
+    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
     assert.deepEqual(calls, [])
     // With a time, a look is made with no run at all: a thread may call the agent.
     assert.deepEqual(who(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
     await assert.rejects(listReplies('/repo', { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', runs: async () => [card('r1', 1)], cache }), /not logged in/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a 👀 is put only once its run really goes on, as that run's account, never the account that reads; a continue the scheduler could not start (its row's cap held by another run) is handed again at the next look, though nothing changed on GitHub (vikejs/vike#3820)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-handed-'))
+  try {
+    const cache = join(dir, 'replies.json')
+    const read: string[][] = []
+    const gh: GhRunner = async args => {
+      read.push(args)
+      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'rom' }, authorAssociation: 'MEMBER', body: '', state: 'COMMENTED', submittedAt: AFTER, url: 'u-r', comments: { nodes: [{ ...comment('rom', '/agent Could a better type drop the `!`?', AFTER, 'MEMBER', 'PRRC_1'), path: 'a.ts', line: 3 }] } }] } })]))
+      // Nothing changes on GitHub after the first look.
+      if (args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+      return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+    }
+    const reacted: { as: string | undefined; args: string[] }[] = []
+    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
+    const ended = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
+    let runs = [ended]
+    let now = Date.parse('2026-10-19T12:00:00Z')
+    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
+
+    assert.deepEqual(who(await look()), ['r1'])
+    assert.deepEqual(reacted, [], 'handed, not taken yet: no 👀')
+    // The scheduler could not go on with it: another run holds the row's cap. The next look, 15 seconds on, hands it again.
+    now += 15_000
+    read.length = 0
+    assert.deepEqual(who(await look()), ['r1'])
+    assert.equal(read.at(-1)?.[1], 'graphql', 'read whole again, though GitHub said nothing changed')
+    assert.deepEqual(reacted, [])
+    // Now it goes on: the next look puts the 👀, as the run's account, and hands nothing.
+    now += 15_000
+    runs = [{ ...ended, status: 'running' }]
+    assert.deepEqual(await look(), [])
+    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_1']) }])
+    assert.ok(read.every(args => !args[3]?.startsWith('query=mutation')), 'the account that reads puts nothing')
+    // Once only.
+    now += 15_000
+    assert.deepEqual(await look(), [])
+    assert.equal(reacted.length, 1)
+
+    // A run that went on and ended before the next look took it too; one with no account of its own puts it as the account runs use.
+    const quick = join(dir, 'quick.json')
+    reacted.length = 0
+    runs = [card('r1', 1)]
+    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    runs = [card('r1', 1, { endedAt: new Date(now + 5_000).toISOString() })]
+    now += 15_000
+    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    assert.deepEqual(reacted, [{ as: undefined, args: seenArgs(['PRRC_1']) }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -294,7 +340,7 @@ test("a look takes the fork this machine pushes to from origin's push address", 
   }
 })
 
-test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account; a writer on no team, or with no account, starts none, and nothing is put on their thread", async () => {
+test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account once the run started; a writer on no team, or with no account, starts none, and nothing is put on their thread", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
   try {
     const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
@@ -312,34 +358,21 @@ test("on a machine shared by a team, a new run works as the agent account of who
       jo: { ok: false, why: '@jo has no GitHub account for their agents on this OpenAgent: no run was started.' },
     }
     const asked: string[] = []
-    const look = (n: number) => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => [], cache: join(dir, `look-${n}.json`), since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
-    const first = await look(1)
+    let runs: RunCard[] = []
+    const cache = join(dir, 'look.json')
+    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const first = await look()
     assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
-    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }], 'as the account the run works as')
-    assert.deepEqual(written, [], "nothing on jo's thread, and nothing as the account that reads")
+    assert.deepEqual([written, reacted], [[], []], "nothing on jo's thread, and no 👀 before the run started")
+    // The scheduler started the run for #5: its 👀 comes, as the account it works as.
+    runs = [forThread('r5', 'https://github.com/o/r/issues/5', { status: 'running' })]
+    await look()
+    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }])
+    assert.deepEqual(written, [])
     // Once jo added an account, their call starts a run as it.
     accounts['jo'] = { ok: true, login: 'jo-agent' }
-    assert.deepEqual((await look(2)).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent'], ['https://github.com/o/r/issues/6', 'jo-agent']])
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
-
-test("a continued run's 👀 is put as the GitHub account its record says it worked as, never the account that reads; one with none, as the account runs use", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'replies-as-'))
-  try {
-    const read: string[][] = []
-    const gh: GhRunner = async args => (read.push(args), args[1] === 'graphql' ? JSON.stringify(answer([1, 2].map(n => pr(n, { comments: { nodes: [comment('rom', '/agent Why?', AFTER, 'OWNER', `C-${n}`)] } })))) : 'HTTP/2.0 200 OK\n\n[]')
-    const reacted: { as: string | undefined; args: string[] }[] = []
-    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
-    const runs = [card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } }), card('r2', 2)]
-    assert.deepEqual(who(await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'look.json') })), ['r1', 'r2'])
-    assert.deepEqual(reacted, [
-      { as: 'brillout-agent', args: seenArgs(['C-1']) },
-      { as: undefined, args: seenArgs(['C-2']) },
-    ])
-    assert.ok(read.every(args => !args[3]?.startsWith('query=mutation')))
+    assert.deepEqual((await look()).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/6', 'jo-agent']])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -365,13 +398,15 @@ test('when nothing changed, a look reads nothing more, but for the whole read on
     const calls: string[][] = []
     const gh: GhRunner = async args => {
       calls.push(args)
-      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })]))
+      // Nothing new for the run: nothing handed, which a look would read again.
+      if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', BEFORE)] } })]))
       if (!changed && args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
     const look = () => listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
-    assert.equal((await look()).length, 1, 'the first look reads it all')
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'the first look reads it all')
     changed = false
     calls.length = 0
     now += 15_000
@@ -380,8 +415,8 @@ test('when nothing changed, a look reads nothing more, but for the whole read on
     assert.ok(calls.every(c => c.includes('If-None-Match: W/"e1"')))
     now += WHOLE_READ_EVERY_MS
     calls.length = 0
-    assert.equal((await look()).length, 1, 'a minute on: the whole read, for reviews, checks and conflicts')
-    assert.equal(calls.at(-1)?.[1], 'graphql')
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'a minute on: the whole read, for reviews, checks and conflicts')
     changed = true
     now += 5_000
     calls.length = 0
