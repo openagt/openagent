@@ -378,11 +378,12 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
     steered: async line => `${line.text}\n\nCommit your work.`,
   })
   await appendInbox(inbox, { kind: 'message', text: 'Now.', id: 'a' })
-  await appendInbox(inbox, { kind: 'message', text: 'After.', id: 'b', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Never mind.', id: 'c' })
   await appendInbox(inbox, { kind: 'message', text: 'Unread.', id: 'd' })
   await appendInbox(inbox, { kind: 'cancel', id: 'c' })
   await appendInbox(inbox, { kind: 'now' })
+  // Queued after the Send now: nobody asked for it before the turn's end.
+  await appendInbox(inbox, { kind: 'message', text: 'After.', id: 'b', later: true })
   await appendInbox(inbox, { kind: 'stop-task', task: 'b6pgvzpj0' })
   await tick(400)
   assert.deepEqual(steered.map(m => m.id), ['a', 'c', 'd'], 'every message not for later went to the agent')
@@ -394,8 +395,45 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   await tick()
   agent.exit(0)
   const done = await turn
-  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['b', 'd'], 'what the agent never read is held, in order')
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['d', 'b'], 'what the agent never read is held, in order')
   assert.ok(events.some(e => e.type === 'steered' && e.id === 'a'), 'the landing is said')
+})
+
+test('Send now on a message queued for after the turn hands it to the agent at its next step, as the others; one taken back stays back', async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { appendInbox } = await import('./inbox.js')
+  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-now-')), 'inbox.jsonl')
+  const agent = drivenProcess()
+  const steered: { id: string; words: string }[] = []
+  let hurried = 0
+  const parser: AgentCliParser = {
+    push: line => (line.startsWith('read ') ? [{ type: 'steered', text: 'x', id: line.slice(5) }] : []),
+    result: () => ({ text: 'done' }),
+    steer: message => {
+      steered.push({ id: message.id, words: message.words })
+      return true
+    },
+    withdraw: () => {},
+    hurry: () => hurried++,
+  }
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, steered: async line => `${line.text} (steered)` })
+  await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
+  await appendInbox(inbox, { kind: 'message', text: 'Not this one.', id: 'x', later: true })
+  await appendInbox(inbox, { kind: 'cancel', id: 'x' })
+  await tick(400)
+  assert.deepEqual(steered, [], 'queued: it waits for the turn to end')
+  await appendInbox(inbox, { kind: 'now' })
+  await appendInbox(inbox, { kind: 'now' })
+  await tick(400)
+  assert.deepEqual(steered, [{ id: 'q', words: 'After the turn. (steered)' }], 'Send now hands it over, once, with what goes with a message read mid-turn')
+  assert.equal(hurried, 2)
+  agent.say('read q')
+  await tick()
+  agent.exit(0)
+  const done = await turn
+  assert.deepEqual(done.held ?? [], [], 'read: nothing is held for after the turn')
 })
 
 test('the parser is told the turn is over however it ends, so nothing it holds keeps the process alive', async () => {

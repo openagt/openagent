@@ -94,6 +94,7 @@ vi.mock('./AgentComposer.js', () => ({
       <>
         {row}
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'and then this', later: false })}>queue-one</button>
+        <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'after the turn', later: true })}>queue-later</button>
         <button type="button" onClick={() => onSending?.('add a logout button')}>continue-it</button>
         <span data-testid="composer-options">{JSON.stringify(options ?? null)}</span>
         <span data-testid="composer-auto" data-publish={publish ?? ''} />
@@ -513,6 +514,29 @@ describe('a message sent while the agent works', () => {
     expect(withdrawMessage).toHaveBeenCalledWith('p1', 'run-1', id)
     expect(edited).toEqual(['and then this'])
     expect(queuedBoxes()).toHaveLength(0)
+  })
+
+  test("its line is under the box, at its right, as a sent message's time and copy are: when it is read, Send now, the copy, Cancel and edit", () => {
+    render(view({ live: true, events: [start('go'), text] }))
+    fireEvent.click(screen.getByText('queue-one'))
+    const box = queuedBoxes()[0]!
+    const line = screen.getByRole('group', { name: 'Waiting message' })
+    // After the box, never beside it: the box's own row holds the box alone.
+    expect(box.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(box.parentElement!.contains(line) && box.parentElement === line.parentElement).toBe(true)
+    expect(line.className).toContain('justify-end')
+    expect(line.className).toContain('mt-1.5')
+    expect(Array.from(line.querySelectorAll('span, button')).filter(el => el.children.length === 0 || el.tagName === 'BUTTON').map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual(["Read at the agent's next step", 'Send now', 'Copy this message', 'Cancel and edit message'])
+  })
+
+  test('one queued with ⌘Enter says Queued and has Send now too: the run is asked to read it at its next step', () => {
+    sendNow.mockClear()
+    render(view({ live: true, events: [start('go'), text] }))
+    fireEvent.click(screen.getByText('queue-later'))
+    const line = screen.getByRole('group', { name: 'Waiting message' })
+    expect(within(line).getByText('Queued')).toBeTruthy()
+    fireEvent.click(within(line).getByRole('button', { name: 'Send now' }))
+    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1')
   })
 
   test('Send now, which sends every waiting message, is under the last of them, says it is on its way and says why the run refused it', async () => {

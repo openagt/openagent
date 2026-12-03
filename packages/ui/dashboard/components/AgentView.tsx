@@ -554,9 +554,9 @@ function useMessagesOnTheirWay(
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
   const editInBox = useRef<((text: string, images?: string[]) => void) | null>(null)
-  // Send now asks the run to read every message it has not yet: one press, under the last of them, which says how it went, in that run.
+  // Send now asks the run to read every message it has not yet, one queued for after the turn too: one press, under the last of them, which says how it went, in that run.
   const now = useAction(agentId)
-  const sendsNow = [...unread].reverse().find(message => !message.later)?.id
+  const sendsNow = unread.at(-1)?.id
   const waiting: WaitingMessage[] = unread.map(({ prompts: _prompts, ...message }) => ({
     ...message,
     ...(message.id === sendsNow ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), 'Could not send it now.'), sendingNow: now.busy, refused: now.error ?? undefined } : {}),

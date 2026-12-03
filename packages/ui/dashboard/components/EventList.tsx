@@ -404,9 +404,12 @@ function TurnFiles({ files, onOpen, footer }: { files: readonly ChangedFile[]; o
 }
 
 // A message the working agent has not read yet, as one line under the live one: its text cut to a
-// line in a small box, which opens to the whole of it on a press, and on the same line when the
-// agent reads it and Send now, or "Queued", and on hover the copy and Cancel and edit. Drawn as a
-// whole bubble, each pushed what the agent is doing out of view: with five waiting, none of it showed.
+// line in a small box, which opens to the whole of it on a press. Under the box, at its right, in
+// the place and the look of a sent message's line of its time and copy: when the agent reads it
+// ("Queued" for after the turn, else at its next step), Send now, and on hover the copy and Cancel
+// and edit. They stood to the left of the box, at the middle of its height, far from the eye on a
+// long message and unlike a sent one (2026-12-03). Drawn as a whole bubble, each pushed what the
+// agent is doing out of view: with five waiting, none of it showed.
 function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
   const [open, setOpen] = useState(false)
   const down = useContext(DaemonDown)
@@ -414,50 +417,45 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       {open && store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div className="flex max-w-full min-w-0 items-center justify-end gap-1 text-muted-foreground">
+      <div role="group" aria-label="Your message, waiting" className={`min-w-0 rounded-lg rounded-br-sm bg-card text-foreground shadow-sm ring-1 ring-hairline ${open ? 'max-w-[80%] px-4 py-2' : 'max-w-[60%] px-3'}`}>
+        {open ? (
+          <>
+            <Markdown text={text} />
+            <button type="button" onClick={() => setOpen(false)} aria-expanded className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+              Show less
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setOpen(true)} aria-expanded={false} title={text} className="flex max-w-full items-center gap-1.5 text-left text-sm leading-7">
+            {images !== undefined && images.length > 0 && (
+              <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground" aria-label={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}>
+                <ImageIcon className="size-3.5" aria-hidden />
+                {images.length > 1 ? images.length : null}
+              </span>
+            )}
+            <span className="min-w-0 truncate">{text.replace(/\s+/g, ' ').trim()}</span>
+          </button>
+        )}
+      </div>
+      {/* Its line, under the box as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
+      <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
+        <span className="shrink-0 px-1 text-xs leading-6">{waiting.later ? 'Queued' : "Read at the agent's next step"}</span>
+        {waiting.onSendNow && (
+          <button
+            type="button"
+            onClick={waiting.onSendNow}
+            disabled={down || waiting.sendingNow}
+            title="The agent reads the messages waiting at its next step; what it runs goes on in the background"
+            className="shrink-0 rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+          >
+            {waiting.sendingNow ? 'Sending…' : 'Send now'}
+          </button>
+        )}
         <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
           <CopyMessage text={text} />
           {waiting.onEdit && (
             <button type="button" aria-label="Cancel and edit message" title="Cancel and edit message" onClick={waiting.onEdit} disabled={down} className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground disabled:opacity-50">
               <PencilLine className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          )}
-        </div>
-        {waiting.later ? (
-          <span className="shrink-0 pr-1 text-xs leading-6">Queued</span>
-        ) : (
-          <>
-            <span className="shrink-0 pl-1 text-xs leading-6 max-sm:hidden">Read at the agent's next step</span>
-            {waiting.onSendNow && (
-              <button
-                type="button"
-                onClick={waiting.onSendNow}
-                disabled={down || waiting.sendingNow}
-                title="The agent reads the messages waiting now; what it runs goes on in the background"
-                className="shrink-0 rounded-md px-1.5 text-xs leading-6 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-              >
-                {waiting.sendingNow ? 'Sending…' : 'Send now'}
-              </button>
-            )}
-          </>
-        )}
-        <div role="group" aria-label="Your message, waiting" className={`min-w-0 rounded-lg rounded-br-sm bg-card text-foreground shadow-sm ring-1 ring-hairline ${open ? 'max-w-[80%] px-4 py-2' : 'max-w-[60%] px-3'}`}>
-          {open ? (
-            <>
-              <Markdown text={text} />
-              <button type="button" onClick={() => setOpen(false)} aria-expanded className="mt-1 text-xs text-muted-foreground hover:text-foreground">
-                Show less
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => setOpen(true)} aria-expanded={false} title={text} className="flex max-w-full items-center gap-1.5 text-left text-sm leading-7">
-              {images !== undefined && images.length > 0 && (
-                <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground" aria-label={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}>
-                  <ImageIcon className="size-3.5" aria-hidden />
-                  {images.length > 1 ? images.length : null}
-                </span>
-              )}
-              <span className="min-w-0 truncate">{text.replace(/\s+/g, ' ').trim()}</span>
             </button>
           )}
         </div>
@@ -507,9 +505,9 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
 
 /** A message the working agent has not read yet, and what can be done with it. */
 export interface Waiting {
-  /** Sent for after the turn (⌘Enter): "Queued", no Send now. */
+  /** Sent for after the turn (⌘Enter): "Queued"; Send now has the agent read it at its next step all the same. */
   later: boolean
-  /** Send now: the agent reads it, and every message waiting with it, at once. */
+  /** Send now: the agent reads it, and every message waiting with it, at its next step, a queued one too. */
   onSendNow?: (() => void) | undefined
   /** Send now is on its way. */
   sendingNow?: boolean | undefined
