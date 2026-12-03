@@ -12,7 +12,7 @@ import { MAX_PEOPLE, peopleByEmail } from './people.js'
 import { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
 import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
-import { DIARY_ENV, byline, writeComment } from './comment.js'
+import { DIARY_ENV, byline, bylineOf, writeComment, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { HOST, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
@@ -74,6 +74,11 @@ interface Services {
   watch: WatchStarter
   /** The environment the command runs in; the default is this process's. */
   env: NodeJS.ProcessEnv
+  /**
+   * What writes the comment or request, where the caller knows it: the session a press of the dashboard's opens a
+   * request for. Else the run record beside the agent's log (`AGENT_DIARY`) says it.
+   */
+  writer?: Writer
   /** Whether Homebrew is here; the default asks. */
   hasBrew: () => Promise<boolean>
   /** Start an install command, going on after the command answers; the default runs it in a shell of its own. */
@@ -114,6 +119,11 @@ function realServices(): Services {
 interface Context extends Services {
   cwd: string
   stderr: (line: string) => void
+}
+
+/** The first line of what a command writes on GitHub: its {@link Services.writer}, else the run record beside the agent's log. */
+function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv): Promise<string> {
+  return writer !== undefined ? Promise.resolve(bylineOf(writer)) : byline(env[DIARY_ENV])
 }
 
 /** Run the CLI: `argv` is everything after the program name. Resolves to the exit code. */
@@ -216,16 +226,16 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return gitHostAnswer('the pull requests could not be read', () => listRequests(cwd, { ...(values.branch ? { branch: values.branch } : {}), state, ...(values.since ? { since: values.since } : {}) }, gh))
   }),
 
-  comment: asOpenAgent(async (args, { cwd, gh, env }) => {
+  comment: asOpenAgent(async (args, { cwd, gh, env, writer }) => {
     const { values, positionals } = parseCommandArgs(args, { body: { type: 'string' } }, 1)
     const body = values.body
     if (body === undefined || !body.trim()) throw new UsageError('--body is required: the text of the comment')
     const number = numberArg(positionals[0]!)
-    const comment = await gitHostAnswer('the comment could not be written', async () => writeComment(cwd, number, body, await byline(env[DIARY_ENV]), gh))
+    const comment = await gitHostAnswer('the comment could not be written', async () => writeComment(cwd, number, body, await firstLine(writer, env), gh))
     return { ok: true, ...comment }
   }),
 
-  open: asOpenAgent(async (args, { cwd, gh, git, watch, env }) => {
+  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer }) => {
     const { values } = parseCommandArgs(args, { branch: { type: 'string' }, fork: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
     if (values.fork !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.fork)) throw new UsageError('--fork names a repository as owner/repo')
     if (!values.title?.trim()) throw new UsageError('--title is required: one line naming what the change does')
@@ -236,7 +246,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       ...(values.fork ? { fork: values.fork } : {}),
       title: values.title.trim(),
       // Opened with what wrote it, as a comment is: the request is posted with a person's account.
-      body: [await byline(env[DIARY_ENV]), values.body?.trim()].filter(Boolean).join('\n\n'),
+      body: [await firstLine(writer, env), values.body?.trim()].filter(Boolean).join('\n\n'),
       ...(values.base ? { base: values.base.trim() } : {}),
       ...(values.merge ? { merge: true } : {}),
       ...(values.draft ? { draft: true } : {}),

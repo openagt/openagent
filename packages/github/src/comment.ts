@@ -37,19 +37,32 @@ const LOGOS: Record<string, string> = {
 /** What an agent with no run record, or on a coding agent with no logo, opens with. */
 const AUTOMATED = '🤖 *automated*'
 
+/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort. */
+export interface Writer {
+  driver?: string | undefined
+  model?: string | undefined
+  effort?: string | undefined
+}
+
 /**
- * The first line, from the run record beside the log at `diary`: the logo, the model (a Claude
- * model without its `claude-` prefix) and the effort, each when the record says it.
+ * The first line, for what `writer` says: the logo, the model (a Claude model without its
+ * `claude-` prefix) and the effort, each when it is said; the 🤖 line for no coding agent with a logo.
  */
+export function bylineOf(writer: Writer | undefined): string {
+  const logo = writer?.driver !== undefined ? LOGOS[writer.driver] : undefined
+  if (logo === undefined) return AUTOMATED
+  const model = writer!.model?.replace(/^claude-/, '')
+  const effort = writer!.effort !== undefined ? `${writer!.effort} effort` : undefined
+  const on = [model, effort].filter(part => part !== undefined).join(' · ')
+  return on === '' ? logo : `${logo} ${on}`
+}
+
+/** The first line, from the run record beside the log at `diary`. */
 export async function byline(diary: string | undefined): Promise<string> {
   if (diary === undefined || !diary.endsWith('.jsonl')) return AUTOMATED
   const card = await readFile(`${diary.slice(0, -'.jsonl'.length)}.json`, 'utf8').then(text => JSON.parse(text) as Record<string, unknown>, () => undefined)
-  const logo = typeof card?.['driver'] === 'string' ? LOGOS[card['driver']] : undefined
-  if (logo === undefined) return AUTOMATED
-  const model = typeof card!['model'] === 'string' ? card!['model'].replace(/^claude-/, '') : undefined
-  const effort = typeof card!['effort'] === 'string' ? `${card!['effort']} effort` : undefined
-  const on = [model, effort].filter(part => part !== undefined).join(' · ')
-  return on === '' ? logo : `${logo} ${on}`
+  const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
+  return bylineOf({ driver: said('driver'), model: said('model'), effort: said('effort') })
 }
 
 /** A comment as GitHub answered it: its id and its address. */

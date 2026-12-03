@@ -15,11 +15,11 @@ export type CliAnswer = { ok: true; output: unknown } | { ok: false; error: stri
 /** What a press's command runs with instead of the real services (a scripted gh); swapped in tests. */
 export const cliWiring: { deps: CliDeps } = { deps: {} }
 
-/** Run one of the package's commands in this process, in `cwd` (the person's home folder when unsaid), as a press of the dashboard's does. */
-export async function cliAnswer(args: string[], cwd: string = homedir()): Promise<CliAnswer> {
+/** Run one of the package's commands in this process, in `cwd` (the person's home folder when unsaid), as a press of the dashboard's does; `deps` adds to its services. */
+export async function cliAnswer(args: string[], cwd: string = homedir(), deps: CliDeps = {}): Promise<CliAnswer> {
   const out: string[] = []
   const err: string[] = []
-  const code = await runCli(args, { cwd, stdout: line => out.push(line), stderr: line => err.push(line) }, cliWiring.deps)
+  const code = await runCli(args, { cwd, stdout: line => out.push(line), stderr: line => err.push(line) }, { ...cliWiring.deps, ...deps })
   if (code !== 0) return { ok: false, error: err.at(-1)?.trim() || `github ${args[0] ?? ''} failed` }
   try {
     return { ok: true, output: JSON.parse(out.join('\n')) as unknown }

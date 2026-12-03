@@ -209,14 +209,14 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
-    expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' })
+    expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: 'Opus 5.5 Low · Ada' })
     // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high' }))
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: 'Opus 5.5 High' }))
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: 'Opus 5.5 High · Ada' }))
   })
 
   test('the models not in view are under More, whose press says the one picked of them; a pick there is as any', async () => {
@@ -248,6 +248,20 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
     expect(host.openSettings).toHaveBeenCalledWith('permissions')
+  })
+
+  test("the launcher's line names the account its run takes where there is more than one to take, and only there", async () => {
+    const { host } = hostFor()
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" say={say} />, host)
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: 'Opus 5.5 Low · Ada' }))
+    cleanup()
+    // One account: no choice was made, so nothing to say.
+    const alone = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
+    const sayAlone = vi.fn()
+    renderWithHost(<Box box="launcher" say={sayAlone} />, alone.host)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Account' }).textContent).toBe('Ada·22%'))
+    expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: 'Opus 5.5 Low' })
   })
 
   test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {

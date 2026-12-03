@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
 import type { UiWorkProps } from '../module/index.js'
 import { askActivity } from '../lib/panes.js'
@@ -63,7 +64,9 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
   useLayoutEffect(() => {
     read()
     if (typeof MutationObserver === 'undefined' || !rows.current) return
-    const observer = new MutationObserver(read)
+    // Read and drawn in one go: `read` hides the rows at once, so a line drawn a task later stood empty
+    // between the two, its ✕ hiding a step no longer there while the press's words were still to come.
+    const observer = new MutationObserver(() => flushSync(read))
     observer.observe(rows.current, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step'] })
     return () => observer.disconnect()
   }, [read])
