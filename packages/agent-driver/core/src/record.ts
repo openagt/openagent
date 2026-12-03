@@ -17,8 +17,8 @@ export const RUNS_DIR = 'agents'
  */
 export const COPIES_DIR = 'sessions'
 
-/** How a run stands: still going, or how it ended. */
-export type RunStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting'
+/** How a run stands: still going, or how it ended; `paused` while OpenAgent restarts, which resumes it (`engine/restart.ts`). */
+export type RunStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /**
  * The card: what was asked, where the work went, how it ended, what it cost. The package's
@@ -98,7 +98,7 @@ export type DiaryLine =
 /** Any line of a diary: a JSON object with a `kind`, the package's or the writer's. */
 export type AnyDiaryLine = { kind: string } & Record<string, unknown>
 
-const STATUSES: readonly RunStatus[] = ['running', 'done', 'stopped', 'failed', 'waiting']
+const STATUSES: readonly RunStatus[] = ['running', 'done', 'stopped', 'failed', 'waiting', 'paused']
 
 function isStatus(value: unknown): value is RunStatus {
   return typeof value === 'string' && (STATUSES as readonly string[]).includes(value)

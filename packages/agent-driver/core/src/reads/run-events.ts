@@ -56,6 +56,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
         ok: line['status'] === 'done',
         ...(line['status'] === 'stopped' ? { stopped: true } : {}),
         ...(line['status'] === 'waiting' ? { waiting: true } : {}),
+        ...(line['status'] === 'paused' ? { paused: true } : {}),
         ...(typeof line['detail'] === 'string' ? { detail: line['detail'] } : {}),
       }
     // An error line with a headline is the agent's own `error` block, from a run recorded before the

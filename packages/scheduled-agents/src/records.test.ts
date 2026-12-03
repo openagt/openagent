@@ -92,17 +92,18 @@ test("the last start of a skill's command is its newest card on any machine, wha
   }
 })
 
-test("in flight counts the running cards of one skill's command, whatever the machine; a card agent-runner did not write is not counted", async () => {
+test("in flight counts the running cards of one skill's command, whatever the machine, and those paused while OpenAgent restarts; a card agent-runner did not write is not counted", async () => {
   const repo = await testRepo()
   try {
     await writeMarker(repo, markerCard({ id: 'a1', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }))
     await writeMarker(repo, markerCard({ id: 'a2', startedAt: '2026-09-16T14:02:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark: { ...mark, host: 'other-box' } }))
     await writeMarker(repo, markerCard({ id: 'b1', startedAt: '2026-09-16T14:03:00.000Z', prompt: '/triage', driver: 'claude-code', model: 'opus', mark }))
+    await recordRun(repo, { ...markerCard({ id: 'a3', startedAt: '2026-09-16T14:04:00.000Z', prompt: '/work-queue', driver: 'claude-code', model: 'opus', mark }), status: 'paused' }, [])
     await recordRun(repo, { id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: 'a dashboard run' }, [])
     const schedule = skills('work-queue', 'triage')
-    assert.deepEqual((await inFlight(repo, 'work-queue', schedule, 'this-box')).map(c => c.id).sort(), ['a1', 'a2'])
+    assert.deepEqual((await inFlight(repo, 'work-queue', schedule, 'this-box')).map(c => c.id).sort(), ['a1', 'a2', 'a3'])
     assert.deepEqual((await inFlight(repo, 'triage', schedule, 'this-box')).map(c => c.id), ['b1'])
-    assert.equal((await listRuns(repo)).length, 4)
+    assert.equal((await listRuns(repo)).length, 5)
   } finally {
     await removeRepo(repo)
   }

@@ -41,6 +41,6 @@ function errorsToCount(events: readonly RunEvent[]): AgentError[] {
   const turn = currentAgentEvents(events)
   const errors = agentErrors(turn)
   const outcome = agentOutcome(turn)
-  const failure = outcome && !outcome.ok && !outcome.stopped && !outcome.waiting ? outcome.detail : undefined
+  const failure = outcome && !outcome.ok && !outcome.stopped && !outcome.waiting && !outcome.paused ? outcome.detail : undefined
   return failure ? errors.filter(error => !failure.includes(error.headline)) : errors
 }

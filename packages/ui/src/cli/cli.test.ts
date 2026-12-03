@@ -23,11 +23,12 @@ function capture(): { io: CliIO; out: string[]; err: string[] } {
   return { io: { out: l => out.push(l), err: l => err.push(l) }, out, err }
 }
 
-test('parseArgs keeps three options and no verbs (D4)', () => {
+test('parseArgs keeps four options and no verbs (D4)', () => {
   assert.deepEqual(parseArgs([]), { help: false, version: false })
   assert.equal(parseArgs(['--help']).help, true)
   assert.equal(parseArgs(['-v']).version, true)
   assert.equal(parseArgs(['--port', '0']).port, 0)
+  assert.equal(parseArgs(['--update']).update, true)
   // The command runs no agent (#1774): the old process API is a usage error like any other
   // unknown option, and so is a bare word, what used to be an intent or a verb.
   assert.match(parseArgs(['--agent', '/tmp/s.json']).error!, /unknown/)

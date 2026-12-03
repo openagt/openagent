@@ -16,6 +16,11 @@ import { teamPreferencesStore } from './team/preferences.js'
 import { currentCaller } from './team/caller.js'
 import { teamStore } from './team/team-file.js'
 import { githubSignIn } from './team/github-sign-in.js'
+import { openagentPackage } from './version.js'
+import { checkoutOf } from './update/checkout.js'
+import { keepLatest } from './update/keep-latest.js'
+import { checkoutUpdater, type CheckoutUpdater } from './update/updater.js'
+import { LAUNCHER_ENV } from './update/launcher.js'
 
 /**
  * The dashboard process (#302). It is a pure projection of files: a run's tool keeps the run's
@@ -65,7 +70,7 @@ export interface RunDaemonOptions {
   project?: string
   /** Called once {@link project} was asked about: its id, which always opens its page, the address the page shows, and whether it was added now; none for a folder that is no project, outside any repository. */
   onProject?: (project: StartedProject | undefined) => void
-  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}. For tests. */
+  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link RESTART_DEADLINE_MS} before a restart. For tests. */
   shutdownDeadlineMs?: number
   /** The modules the dashboard runs, loaded; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
   hooks?: Hooks
@@ -74,13 +79,19 @@ export interface RunDaemonOptions {
 /** How long the teardown after Ctrl+C may take before the daemon ends without what is still running. */
 const SHUTDOWN_DEADLINE_MS = 10_000
 
+/** How long the teardown before a restart may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
+const RESTART_DEADLINE_MS = 75_000
+
+/** How the daemon ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
+export type DaemonEnd = 'stopped' | 'restart'
+
 /**
  * The daemon body, run in the foreground by bare `openagent`. Serves the built dashboard bundle
  * (#405/#426): the SPA reads each run's files over an event stream, so the daemon just serves
  * the files and runs the project's hooks. Resolves on SIGINT/SIGTERM after tearing the dashboard
- * down.
+ * down, or once an update built what it starts again into.
  */
-export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promise<void> {
+export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promise<DaemonEnd> {
   const port = opts.port ?? DEFAULT_DAEMON_PORT
   const env = opts.env ?? process.env
   // What a press installs is found at once, by the checks and by every run started from here.
@@ -110,6 +121,9 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     console.log(`[openagent] the secure address could not be read (${err instanceof Error ? err.message : String(err)})`)
     return undefined
   })
+  // Run from a git checkout, OpenAgent updates itself to origin's main (#2452), and its launcher starts it again into the build.
+  const restart = new AbortController()
+  const checkoutUpdate = updaterOf(env, () => restart.abort())
   const dashboard: Dashboard = await startDashboard({
     port,
     context: {
@@ -120,6 +134,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
       // Each person's own, on a machine shared by a team (team/preferences.ts).
       preferences: teamPreferencesStore(env),
       openAgentUpdate: openAgentUpdates(),
+      checkoutUpdate,
       // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
       projectState: projectStateReader({ hooks: async () => hooks }),
     },
@@ -164,18 +179,44 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   // plugin kept per computer starts and stops with its switch from then on.
   const lifecycle = new AbortController()
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
+  // With its owner's switch on, a checkout keeps itself on origin's main.
+  if (checkoutUpdate) keepLatest(checkoutUpdate, hooks.settings, lifecycle.signal)
 
-  await waitForShutdown(opts.signal)
+  const ended = await waitForShutdown(opts.signal, restart.signal)
+  // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
+  // update, and on a SIGTERM, a service's stop, which would end them otherwise. Ctrl+C leaves them at work, as their
+  // processes outlive the dashboard's.
+  const restarting = ended === 'update' || ended === 'terminate'
 
-  await stopWithin(opts.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS, async step => {
-    step("the modules' own work")
+  await stopWithin(opts.shutdownDeadlineMs ?? (restarting ? RESTART_DEADLINE_MS : SHUTDOWN_DEADLINE_MS), async step => {
+    // Before a restart the dashboard goes first: nobody says anything to a run while it pauses.
+    if (restarting) {
+      step('the dashboard')
+      await dashboard.close()
+    }
+    step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping()
+    await hooks.stopping({ restart: restarting })
+    if (restarting) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.
     step('the dashboard')
     await dashboard.close()
   })
+  return ended === 'update' ? 'restart' : 'stopped'
+}
+
+/**
+ * The update of this OpenAgent when it runs from a git checkout: the checkout its code is in, or the
+ * build of it its launcher runs; none for an install from npm. Only one its launcher started can
+ * start again into what it built.
+ */
+function updaterOf(env: NodeJS.ProcessEnv, restart: () => void): CheckoutUpdater | null {
+  const own = openagentPackage(env)
+  const running = own ? checkoutOf(own.dir) : undefined
+  if (running === undefined) return null
+  const home = env[LAUNCHER_ENV]
+  return checkoutUpdater({ home: home ?? running, running, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
 }
 
 /**
@@ -207,18 +248,27 @@ async function stopWithin(deadlineMs: number, teardown: (step: (name: string) =>
   }
 }
 
-/** Resolve on SIGINT/SIGTERM, or when the optional abort signal fires. */
-function waitForShutdown(signal?: AbortSignal): Promise<void> {
+/** Why the daemon stops: Ctrl+C, a SIGTERM (a service's stop), the caller's signal, or an update that built what it starts again into. */
+type Shutdown = 'interrupt' | 'terminate' | 'signal' | 'update'
+
+/** Resolve on SIGINT/SIGTERM, when the optional abort signal fires, or when an update asks to start again, with which. */
+function waitForShutdown(signal: AbortSignal | undefined, update: AbortSignal): Promise<Shutdown> {
   return new Promise(resolvePromise => {
-    if (signal?.aborted) return resolvePromise()
-    const done = (): void => {
-      process.off('SIGINT', done)
-      process.off('SIGTERM', done)
-      signal?.removeEventListener('abort', done)
-      resolvePromise()
+    if (signal?.aborted) return resolvePromise('signal')
+    const interrupt = (): void => done('interrupt')
+    const terminate = (): void => done('terminate')
+    const aborted = (): void => done('signal')
+    const updated = (): void => done('update')
+    function done(why: Shutdown): void {
+      process.off('SIGINT', interrupt)
+      process.off('SIGTERM', terminate)
+      signal?.removeEventListener('abort', aborted)
+      update.removeEventListener('abort', updated)
+      resolvePromise(why)
     }
-    process.once('SIGINT', done)
-    process.once('SIGTERM', done)
-    signal?.addEventListener('abort', done, { once: true })
+    process.once('SIGINT', interrupt)
+    process.once('SIGTERM', terminate)
+    signal?.addEventListener('abort', aborted, { once: true })
+    update.addEventListener('abort', updated, { once: true })
   })
 }

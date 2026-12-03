@@ -44,6 +44,7 @@ export function testDashboardContext(over: Partial<DashboardContext> = {}): Dash
     otherHosts: async () => [],
     preferences: registryPreferencesStore(),
     openAgentUpdate: { read: async () => undefined },
+    checkoutUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),
     ...over,
   }

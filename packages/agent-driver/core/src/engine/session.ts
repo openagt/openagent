@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import type { RunAsking, RunOutcome, DriverPromptOptions, DriverSession, DriverTurn, LogEndStatus, PromptLine, Question } from '@openagt/hooks'
+import { FOR_RESTART, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -36,9 +36,12 @@ const REPORT_NAMING_TIMEOUT_MS = 15_000
 /** The detail a stopped run's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'
 
-/** What a run's end says beside its status: why it failed, or that a signal stopped it. */
+/** The detail a run paused for an OpenAgent restart carries (`restart.ts`). */
+export const PAUSED_DETAIL = 'paused while OpenAgent restarted: it goes on by itself once OpenAgent is back'
+
+/** What a run's end says beside its status: why it failed, that a signal stopped it, or that it waits for OpenAgent to be back. */
 export function detailOf(outcome: RunOutcome): string | undefined {
-  return outcome.status === 'failed' ? outcome.error : outcome.status === 'stopped' ? STOPPED_DETAIL : undefined
+  return outcome.status === 'failed' ? outcome.error : outcome.status === 'stopped' ? STOPPED_DETAIL : outcome.status === 'paused' ? PAUSED_DETAIL : undefined
 }
 
 const COMMIT_OPENING = 'When you finish, if you changed any file, commit your work'
@@ -164,6 +167,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       let failure: unknown
       let lastText = ''
       let asked: Question | undefined
+      // What the last turn took from the inbox and its agent never read.
+      let held: InboxLine[] = []
       try {
         for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
@@ -193,6 +198,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           fresh = false
           lastText = turn.text
           asked = turn.question
+          held = turn.held ?? []
           resume = true
         }
       } catch (err) {
@@ -201,7 +207,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       }
       // The copies its agent added on its own meanwhile (`add`) are the session's from here on.
       await repos.found()
-      if (stopped.aborted) end = { status: 'stopped' }
+      if (stopped.aborted) end = { status: stopped.reason === FOR_RESTART ? 'paused' : 'stopped' }
       else if (end.status === 'done' && asking) {
         // The last turn asked and nothing waited in the inbox: the run ends here, waiting, and
         // keeps its checkout for the answer to resume it.
@@ -219,7 +225,9 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
 
       // The card says ended now, so a line written from here on goes to the project's resume
       // hook, which waits for this process. What is in the inbox was written before: this
-      // process's to send. A stopped run was stopped on purpose; what reached it is dropped.
+      // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
+      // one keeps it, for when it goes on (`restart.ts`).
+      if (end.status === 'paused') leg.unread = [...held, ...(await takeInbox(inbox))]
       if (end.status === 'stopped' || stopped.aborted) break
       // Then what was said to the run once its card said ended ({@link waitingPath}): after the inbox, which came first.
       const waiting = waitingPath(leg.repo, leg.id)

@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 import { runCli } from '../dist/engine/cli.js'
+import { listenForPause } from '../dist/engine/restart.js'
+
+// OpenAgent stopping to start again pauses this run (#2452): heard from the start, before any leg begins.
+listenForPause()
 
 runCli(process.argv.slice(2), { cwd: process.cwd(), stdout: line => console.log(line), stderr: line => console.error(line) })
   .then(code => {

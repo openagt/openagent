@@ -237,7 +237,7 @@ describe('the Settings list', () => {
 
   test("the person's and this computer's entries, a project's package's entry of the person's among them; then a row per project, none of them open", () => {
     show('', 'p1')
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Repos', 'GitHub', 'Keyboard shortcuts', 'Claude web'])
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Repos', 'GitHub', 'Updates', 'Keyboard shortcuts', 'Claude web'])
     expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
     // Opened on nothing in particular: the first entry.
     expect(title()).toBe('Profile')
@@ -332,7 +332,7 @@ describe('the Settings list', () => {
         <SettingsPage entry="profile" onEntry={() => {}} onClose={onClose} scope={null} projects={[]} />
       </ModulesContext.Provider>,
     )
-    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Plain', 'Lights', 'Keyboard shortcuts'])
+    expect(entries('You and this computer')).toEqual(['Profile', 'Appearance', 'Permissions', 'Team', 'Plugins', 'Plain', 'Lights', 'Updates', 'Keyboard shortcuts'])
   })
 
   test('opened with no entry, a computer shows the first and its address says so; a phone shows the list, whose address is none', () => {

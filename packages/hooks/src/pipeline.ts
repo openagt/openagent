@@ -1,4 +1,5 @@
 import type { RunContext, RunOutcome, RunStep } from './run.js'
+import { FOR_RESTART } from './agent.js'
 
 /** A step, with the module it comes from. */
 export interface OrderedStep extends RunStep {
@@ -23,7 +24,8 @@ export interface PipelineResult {
  *
  * - The steps before 0 prepare the run, then the steps at 0 are its turns. The first one that
  *   throws fails the run, named in its outcome, and the rest of them are skipped. A stop asked
- *   before one of them starts skips the rest too, and the run is stopped.
+ *   before one of them starts skips the rest too, and the run is stopped, or
+ *   paused when OpenAgent stops to start again ({@link FOR_RESTART}).
  * - The turns set the outcome; one that sets none leaves the run done.
  * - The steps after 0 finish the run, whatever its outcome: each one runs, also after another
  *   threw, so a failed run still gets its record saved and its worktree reclaimed. What they
@@ -34,7 +36,7 @@ export async function runPipeline(steps: readonly OrderedStep[], ctx: RunContext
   let ended: RunOutcome | undefined
   for (const step of steps.filter(step => step.order <= 0)) {
     if (ctx.signal.aborted) {
-      ended = { status: 'stopped' }
+      ended = { status: ctx.signal.reason === FOR_RESTART ? 'paused' : 'stopped' }
       break
     }
     try {

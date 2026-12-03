@@ -87,8 +87,8 @@ export async function lastRuns(repo: string, schedule: Schedule, host: string, d
   return Object.fromEntries(latest)
 }
 
-/** The runs of one command still in flight. */
+/** The runs of one command still in flight: one paused while OpenAgent restarts too, which goes on once it is back (#2452). */
 export async function inFlight(repo: string, command: string, schedule: Schedule, host: string, deps: RecordDeps = {}): Promise<RunCard[]> {
   const cards = await listRuns(repo, {}, deps)
-  return cards.filter(card => card.status === 'running' && (commandOf(card, schedule, host) === command || resumedBy(card, host)?.by === command))
+  return cards.filter(card => (card.status === 'running' || card.status === 'paused') && (commandOf(card, schedule, host) === command || resumedBy(card, host)?.by === command))
 }

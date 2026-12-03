@@ -353,7 +353,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
   const errors: HandlerError[] = []
   const lifecycle = (name: string): AppLifecycle => ({
     started: async (app: AppContext) => void seen.push(`${name} started in ${(await app.projects()).map(project => project.id).join(',') || 'none'}`),
-    stopping: () => void seen.push(`${name} stopping`),
+    stopping: how => void seen.push(`${name} stopping${how?.restart ? ' to restart' : ''}`),
     projectAdded: project => void seen.push(`${name} added ${project.id}`),
     projectRemoved: project => void seen.push(`${name} removed ${project.id}`),
   })
@@ -384,7 +384,7 @@ test("the app's life: modules start where they are on, and stop the last first; 
   await hooks.started({ signal: new AbortController().signal, url: 'http://127.0.0.1:4200' })
   await hooks.projectAdded({ id: 'p3', name: 'Three', dir: '/projects/three' })
   await hooks.projectRemoved(P1)
-  await hooks.stopping()
+  await hooks.stopping({ restart: true })
   assert.deepEqual(seen, [
     'projects started in p1,p2',
     'auto-reply started in p2',
@@ -394,9 +394,9 @@ test("the app's life: modules start where they are on, and stop the last first; 
     'auto-reply removed p1',
     'notifications-command removed p1',
     'scheduler removed p1',
-    'scheduler stopping',
-    'auto-reply stopping',
-    'projects stopping',
+    'scheduler stopping to restart',
+    'auto-reply stopping to restart',
+    'projects stopping to restart',
   ])
   assert.deepEqual(messages(errors), ['scheduled-agents app.lifecycle.started: no clock'])
 })

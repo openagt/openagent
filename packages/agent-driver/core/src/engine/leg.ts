@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner, DistributionEntry, RunContext, Driver, PromptLine, SessionLog } from '@openagt/hooks'
+import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog } from '@openagt/hooks'
 import { isPidAlive } from './run-lock.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
@@ -92,6 +92,8 @@ export interface Leg {
   readonly named?: AskedName
   /** Aborted by the second signal: the agent's process tree is ended at once. */
   readonly killed: AbortSignal
+  /** Paused for a restart: what reached the run that its agent never read, kept to wait for it (`restart.ts`). */
+  unread?: InboxLine[]
   /** The run's mark: its lasting fields, this process's host and pid, and the commit its own work begins at once its checkout says. */
   mark: RunnerMark
   /**

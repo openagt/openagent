@@ -8,6 +8,7 @@ import * as control from './control.js'
 import * as projects from './projects.js'
 import * as preferences from './preferences.js'
 import * as agents from './agents.js'
+import * as update from './update.js'
 
 import * as modules from './modules.js'
 import * as person from './person.js'
@@ -35,7 +36,7 @@ export type RpcHandler = (...args: never[]) => unknown
 export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
   Object.create(null) as Record<string, RpcHandler>,
   Object.fromEntries(
-    [reads, control, projects, preferences, agents, modules, person, people, plugins, attention]
+    [reads, control, projects, preferences, agents, update, modules, person, people, plugins, attention]
       .flatMap(module => Object.entries(module))
       .filter((entry): entry is [string, RpcHandler] => typeof entry[1] === 'function'),
   ),

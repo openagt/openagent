@@ -1,0 +1,189 @@
+import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { BUILT_MARK, buildFolder, buildsOf, checkoutOf, pointedBuild, runningFolder } from './checkout.js'
+import { checkoutUpdater } from './updater.js'
+
+// The update of a git checkout (#2452), on real repositories: an origin, and a checkout of it that
+// OpenAgent runs from. The build's commands stand in for pnpm's: a script that writes a file, or fails.
+
+const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8' }).trim()
+
+/** An origin with one commit on main, and a clone of it: the checkout OpenAgent runs from. */
+async function repos(): Promise<{ root: string; origin: string; home: string; push: (file: string) => string }> {
+  const root = await mkdtemp(join(tmpdir(), 'openagent-update-'))
+  const origin = join(root, 'origin')
+  const work = join(root, 'work')
+  await mkdir(origin)
+  git(origin, 'init', '--bare', '-q')
+  git(root, 'clone', '-q', origin, work)
+  const push = (file: string): string => {
+    execFileSync('sh', ['-c', `echo ${file} > ${file}`], { cwd: work })
+    git(work, 'add', '.')
+    git(work, 'commit', '-q', '-m', file)
+    git(work, 'push', '-q', 'origin', 'HEAD:main')
+    return git(work, 'rev-parse', 'HEAD')
+  }
+  await writeFile(join(work, 'pnpm-workspace.yaml'), "packages: ['packages/*']\n")
+  push('first')
+  const home = join(root, 'home')
+  git(root, 'clone', '-q', origin, home)
+  // The builds go to this user's state folder: the test's own.
+  process.env['XDG_STATE_HOME'] = join(root, 'state')
+  return { root, origin, home, push }
+}
+
+const BUILDS = [['node', ['-e', "require('fs').writeFileSync('built.txt', 'built')"]]] as const
+const FAILS = [['node', ['-e', "console.log('compiling'); console.error('error TS2322: nope'); process.exit(2)"]]] as const
+
+test('origin’s main where the checkout is: up to date, nothing built', async () => {
+  const { root, home } = await repos()
+  try {
+    let restarted = 0
+    const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS })
+    const state = await updater.update()
+    assert.equal(state.step, 'current')
+    assert.equal(restarted, 0)
+    assert.equal(await pointedBuild(home), undefined)
+    assert.equal((await updater.read()).commit, git(home, 'rev-parse', 'HEAD'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('origin’s main moved: built in a folder of its own, the checkout points at it, and OpenAgent starts again into it; the checkout itself is untouched', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const before = git(home, 'rev-parse', 'HEAD')
+    const next = push('second')
+    const restarts: string[] = []
+    const updater = checkoutUpdater({ home, running: home, restart: () => restarts.push('restart'), commands: BUILDS })
+    const going = updater.update()
+    assert.equal((await updater.read()).state.step, 'checking', 'said at once')
+    const state = await going
+    assert.deepEqual(state, { step: 'restarting', commit: next })
+    assert.deepEqual(restarts, ['restart'])
+    const folder = buildFolder(await buildsOf(home), next)
+    assert.equal(await readFile(join(folder, 'built.txt'), 'utf8'), 'built', 'the build ran in the new folder')
+    assert.ok(existsSync(join(folder, BUILT_MARK)))
+    assert.equal(git(folder, 'rev-parse', 'HEAD'), next)
+    assert.equal(git(home, 'rev-parse', 'HEAD'), before, 'what the running server serves is not touched')
+    assert.ok(!existsSync(join(home, 'built.txt')))
+    assert.equal(await pointedBuild(home), next)
+    assert.equal(await runningFolder(home), folder, 'the next start runs the build')
+    assert.equal(checkoutOf(join(folder, 'packages')), folder, 'the build is a checkout too')
+    assert.ok(folder.startsWith(join(root, 'state', 'openagent', 'builds')), 'outside the checkout')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a build that fails changes nothing: the checkout runs what it ran, the half-made folder goes, and the failure says the end of the log', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const next = push('second')
+    let restarted = 0
+    const state = await checkoutUpdater({ home, running: home, restart: () => restarted++, commands: FAILS }).update()
+    assert.equal(state.step, 'failed')
+    assert.ok(state.step === 'failed')
+    assert.match(state.error, /The build of .* failed: `node -e .*` exited with code 2/)
+    assert.match(state.log ?? '', /compiling\n.*error TS2322: nope/)
+    assert.equal(state.logFile, `${buildFolder(await buildsOf(home), next)}.log`)
+    assert.equal(restarted, 0)
+    assert.equal(await pointedBuild(home), undefined)
+    assert.equal(await runningFolder(home), home)
+    assert.ok(!existsSync(buildFolder(await buildsOf(home), next)))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the next update keeps the build that runs, for the sessions it started, and drops the older ones; one built already is not built again', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const second = push('second')
+    await checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS }).update()
+    const builds = await buildsOf(home)
+    const third = push('third')
+    let runs = 0
+    const counting = [['node', ['-e', "require('fs').writeFileSync('built.txt', 'built')"]]] as const
+    const exec = async (command: string, args: string[], cwd: string): Promise<void> => {
+      runs++
+      execFileSync(command, args, { cwd })
+    }
+    const fromSecond = checkoutUpdater({ home, running: buildFolder(builds, second), restart: () => {}, commands: counting, exec })
+    assert.deepEqual(await fromSecond.update(), { step: 'restarting', commit: third })
+    assert.ok(existsSync(buildFolder(builds, second)), 'the build that runs stays')
+    const fourth = push('fourth')
+    await checkoutUpdater({ home, running: buildFolder(builds, third), restart: () => {}, commands: counting, exec }).update()
+    assert.ok(!existsSync(buildFolder(builds, second)), 'one no checkout runs goes')
+    assert.ok(existsSync(buildFolder(builds, third)) && existsSync(buildFolder(builds, fourth)))
+    assert.equal(runs, 2)
+    // Pointed back at a build that is whole: nothing is built.
+    await rm(join(home, '.git', 'openagent-build'))
+    await checkoutUpdater({ home, running: home, restart: () => {}, commands: counting, exec }).update()
+    assert.equal(runs, 2)
+    assert.equal(await pointedBuild(home), fourth)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a checkout pulled and built by hand past its build runs itself; one with no launcher builds and says the next start runs it', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const second = push('second')
+    assert.deepEqual(await checkoutUpdater({ home, running: home, commands: BUILDS }).update(), { step: 'built', commit: second })
+    assert.equal(await runningFolder(home), buildFolder(await buildsOf(home), second))
+    push('third')
+    git(home, 'pull', '-q', '--ff-only')
+    assert.equal(await runningFolder(home), home)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('only a folder with the workspace file and git is a checkout: a package installed from npm is none', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'openagent-checkout-'))
+  try {
+    const installed = join(root, 'node_modules', '@openagt', 'dashboard')
+    await mkdir(installed, { recursive: true })
+    await writeFile(join(root, 'pnpm-workspace.yaml'), '')
+    await mkdir(join(root, '.git'))
+    assert.equal(checkoutOf(installed), undefined)
+    assert.equal(checkoutOf(join(root, 'packages', 'dashboard')), root)
+    await rm(join(root, '.git'), { recursive: true })
+    assert.equal(checkoutOf(join(root, 'packages', 'dashboard')), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an automatic update does not build again the commit whose build failed, and builds the next; a press builds it again', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const broken = push('second')
+    let runs = 0
+    let fails = true
+    const exec = async (): Promise<void> => {
+      runs++
+      if (fails) throw new Error('`pnpm build` exited with code 1')
+    }
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec })
+    const failed = await updater.update({ auto: true })
+    assert.equal(failed.step === 'failed' && failed.commit, broken)
+    assert.deepEqual(await updater.update({ auto: true }), failed, 'the same failure, not built again')
+    assert.equal(runs, 1)
+    assert.equal((await updater.update()).step, 'failed', 'a press builds it again')
+    assert.equal(runs, 2)
+    fails = false
+    const next = push('third')
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', commit: next })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

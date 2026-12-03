@@ -14,12 +14,14 @@ test('a unit file word keeps quotes, backslashes, % and, on a command line, $ as
   assert.equal(unitWord('PATH=/x/$HOME'), '"PATH=/x/$HOME"')
 })
 
-test('the dashboard service runs node on the dashboard, with the terminal’s variables, and again only when it fails', () => {
+test('the dashboard service runs node on the dashboard, with the terminal’s variables, again only when it fails, and a stop signals the dashboard alone', () => {
   const unit = dashboardUnit({ node: '/home/a/.nvm/node', dashboard: '/home/a/my apps/bin.js', vars: { PATH: '/home/a/bin:/usr/bin', XDG_CONFIG_HOME: '/home/a/cfg' } })
   assert.match(unit, /^ExecStart="\/home\/a\/.nvm\/node" "\/home\/a\/my apps\/bin.js"$/m)
   assert.match(unit, /^Environment="PATH=\/home\/a\/bin:\/usr\/bin"$/m)
   assert.match(unit, /^Environment="XDG_CONFIG_HOME=\/home\/a\/cfg"$/m)
   assert.match(unit, /^Restart=on-failure$/m)
+  // The dashboard pauses the sessions at work before it ends (#2452): systemd's default would end their processes with it.
+  assert.match(unit, /^KillMode=mixed$/m)
   assert.match(unit, /^WantedBy=default.target$/m)
 })
 

@@ -127,6 +127,7 @@ describe('cardOutcome', () => {
     expect(cardOutcome('failed')).toEqual({ ok: false, stopped: false })
     expect(cardOutcome('stopped')).toEqual({ ok: false, stopped: true })
     expect(cardOutcome('waiting')).toEqual({ ok: false, stopped: false, waiting: true })
+    expect(cardOutcome('paused')).toEqual({ ok: false, stopped: false, paused: true })
   })
 })
 
@@ -151,6 +152,10 @@ describe('agentOutcome', () => {
     expect(agentOutcome([{ kind: 'end', ok: false, stopped: true }])).toEqual({ ok: false, stopped: true })
   })
 
+  test('a pause for an OpenAgent restart is a pause, neither a stop nor a failure (#2452)', () => {
+    expect(agentOutcome([{ kind: 'end', ok: false, paused: true }])).toEqual({ ok: false, stopped: false, paused: true })
+  })
+
   test('a resumed session has no outcome until ITS segment ends (#762)', () => {
     // First-end-wins kept a resumed agent "stopped" for ever: while it was live again, and even
     // after it later finished clean. The ending is the current segment's, or nothing yet.
@@ -170,6 +175,7 @@ describe('shownStatus', () => {
     expect(shownStatus(false, false, { ok: true, stopped: false }, true)).toBe('merged')
     expect(shownStatus(false, false, { ok: true, stopped: false }, false)).toBe('done')
     expect(shownStatus(false, false, { ok: false, stopped: true }, false)).toBe('stopped')
+    expect(shownStatus(false, false, { ok: false, stopped: false, paused: true }, false)).toBe('paused')
     expect(shownStatus(false, false, { ok: false, stopped: false }, false)).toBe('failed')
     expect(shownStatus(null, false, undefined, false)).toBeUndefined()
   })

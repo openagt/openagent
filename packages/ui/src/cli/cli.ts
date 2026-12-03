@@ -6,6 +6,9 @@ import { handDownDistribution } from './distribution.js'
 import { openInBrowser } from './browser.js'
 import { openagentPackage, openagentVersion } from '../version.js'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
+import { checkoutOf } from '../update/checkout.js'
+import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
+import { runUpdateCommand } from '../update/update-command.js'
 
 export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
 
@@ -28,6 +31,7 @@ ${helpRows([
   ['openagent', "Serve the dashboard in the foreground. Ctrl+C stops it; the server logs stream to this terminal. Typed inside a Git repository, it adds that repository to the dashboard's projects and opens its page. With the dashboard running already, it hands the repository to that one."],
   'Options:',
   ['--port <n>', 'Dashboard port (default: 4200).'],
+  ['--update', "Update an OpenAgent run from a git checkout to origin's main: built beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
   ...(uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
@@ -37,10 +41,12 @@ ${helpText('The dashboard listens on this computer only.')}
 
 ${helpText("Everything else is the dashboard: it shows a project's runs as their hosts say them, and starts one on this computer's run host, the module OpenAgent is distributed with that runs it.")}`
 
-/** What the CLI itself accepts: three options, no verbs (D4). */
+/** What the CLI itself accepts: four options, no verbs (D4). */
 export interface CliArgs {
   help: boolean
   version: boolean
+  /** `--update`: update this git checkout to origin's main (`update/update-command.ts`). */
+  update?: boolean
   /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_DAEMON_PORT}; `0` is ephemeral. */
   port?: number
   error?: string
@@ -49,9 +55,10 @@ export interface CliArgs {
 /**
  * Parse argv (without the node/script prefix). Pure and testable.
  *
- * Three options and nothing else: `--port` because it is the one thing a browser cannot be asked
+ * Four options and nothing else: `--port` because it is the one thing a browser cannot be asked
  * and a dashboard cannot serve about itself; `--help` and `--version` because a command with
- * options owes the user both. The command runs no agent (#1774): a run is started
+ * options owes the user both; `--update` because an update of a checkout is typed on a machine
+ * whose dashboard may not run. The command runs no agent (#1774): a run is started
  * from the dashboard, on this computer's run host (#2394).
  */
 export function parseArgs(argv: string[]): CliArgs {
@@ -66,6 +73,9 @@ export function parseArgs(argv: string[]): CliArgs {
       case '--version':
       case '-v':
         opts.version = true
+        break
+      case '--update':
+        opts.update = true
         break
       case '--port': {
         const port = portOf(argv[++i])
@@ -100,6 +110,12 @@ export interface CliOptions {
    * taking OpenAgent off this computer (#2394, decision 39). Absent, the command has no `--uninstall`.
    */
   uninstall?: (argv: string[]) => Promise<number>
+  /**
+   * Started as the `openagent` command, from the script `launch` names: from a git checkout, bare
+   * `openagent` serves the dashboard under its launcher (`update/launcher.ts`), which starts it
+   * again into a new build after an update. Absent, it serves in this process.
+   */
+  launch?: string
   io?: CliIO
 }
 
@@ -127,6 +143,11 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     io.out(openagentVersion())
     return 0
   }
+  if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_DAEMON_PORT, out: io.out, err: io.err })
+  // From a git checkout, the dashboard runs under the launcher, which starts it again after an update.
+  const own = openagentPackage()
+  const home = opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own ? checkoutOf(own.dir) : undefined
+  if (home !== undefined) return launch({ home, script: opts.launch!, argv })
   // Everything else is bare `openagent`: serve the dashboard in the foreground until Ctrl-C.
   return runForegroundDaemonCmd(args, io)
 }
@@ -141,9 +162,10 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO): Promise<number>
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = cwd
+  let ended: Awaited<ReturnType<typeof runDaemon>>
   try {
     let url = ''
-    await runDaemon(cwd, {
+    ended = await runDaemon(cwd, {
       port,
       onListening: state => {
         url = state.url
@@ -164,6 +186,10 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO): Promise<number>
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && port !== 0) return joinRunning(port, project, io)
     io.err(`could not start the dashboard (${err instanceof Error ? err.message : String(err)}).`)
     return 1
+  }
+  if (ended === 'restart') {
+    io.out('◆ dashboard starting again.')
+    return RESTART_CODE
   }
   io.out('◆ dashboard stopped.')
   return 0

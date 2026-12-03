@@ -1,0 +1,214 @@
+import { strict as assert } from 'node:assert'
+import { existsSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { worktreePath } from '@openagt/git-branches'
+import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { appendInbox, takeInbox } from '../inbox.js'
+import { findRun } from '../record-store.js'
+import { inboxPath } from './live-card.js'
+import { isPidAlive, waitingPath } from './run-lock.js'
+import { pauseRuns, resumePaused, RESTARTED_LINE } from './restart.js'
+import { spawnRun } from './runner.js'
+import { removeRepo, testRepo } from './test-repo.js'
+
+// An OpenAgent restart (#2452), with real processes: each run is this package's own `agent-runner`,
+// spawned detached as the dashboard spawns it, its agent a stand-in CLI of the test's (a script that
+// talks JSON lines) driven through the real process handling (`cli-session.ts`). The pause is the
+// real signal to the run's process; the resume a real process of its own. Only the coding agent is
+// a stand-in: no test runs a real one.
+
+/** The stand-in agent's CLI: told `[slow]`, it says it works and waits to be interrupted; told `[background]`, it idles on a command in the background; else it answers at once. */
+const STAND_IN_CLI = `
+import { appendFileSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+const dir = process.env.STAND_IN_DIR
+const say = line => process.stdout.write(JSON.stringify(line) + '\\n')
+let working = false
+createInterface({ input: process.stdin }).on('line', raw => {
+  const line = JSON.parse(raw)
+  if (line.type === 'prompt') {
+    appendFileSync(dir + '/prompts.jsonl', JSON.stringify(line.text) + '\\n')
+    if (line.text.includes('[background]')) {
+      // A command in the background, in the agent's process group, as a coding agent's are.
+      const command = spawn('sleep', ['300'], { stdio: 'ignore' })
+      writeFileSync(dir + '/background.pid', String(command.pid))
+      say({ type: 'idle' })
+    } else if (line.text.includes('[slow]')) {
+      working = true
+      say({ type: 'text', text: 'working on it' })
+    } else {
+      say({ type: 'text', text: 'done: ' + line.text })
+      say({ type: 'result' })
+      process.exit(0)
+    }
+  } else if (line.type === 'interrupt' && working) {
+    say({ type: 'stopped' })
+    process.exit(0)
+  }
+})
+`
+
+/** The run's distribution: a store in memory, git-branches, agent-driver as built, and the stand-in agent, its driver on agent-driver's real process handling. */
+function distribution(): string {
+  const at = (specifier: string): string => JSON.stringify(import.meta.resolve(specifier))
+  const core = (path: string): string => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href)
+  return `
+import { memoryStore } from ${at('@openagt/hooks/testing')}
+import { gitBranchesModule } from ${at('@openagt/git-branches/module')}
+import agentDriver from ${core('engine/module.js')}
+import { attachLog, finishTurn, makeEmit, runCliSession } from ${core('index.js')}
+import { spawn } from 'node:child_process'
+
+const cli = process.env.STAND_IN_DIR + '/agent.mjs'
+
+class Parser {
+  constructor(prompt) { this.prompt = prompt; this.text = ''; this.idle = false; this.stoppedTurn = false }
+  converse(io) { this.io = io; io.write(JSON.stringify({ type: 'prompt', text: this.prompt })) }
+  push(raw) {
+    const line = JSON.parse(raw)
+    if (line.type === 'text') { this.text = line.text; return [{ type: 'text', text: line.text }] }
+    if (line.type === 'idle') this.idle = true
+    if (line.type === 'stopped') this.stoppedTurn = true
+    return []
+  }
+  result() { return { text: this.text, sessionId: 'stand-in-1', ...(this.stoppedTurn ? { stopped: true } : {}) } }
+  stop() {
+    if (this.idle) return 'kept'
+    this.io.write(JSON.stringify({ type: 'interrupt' }))
+    return true
+  }
+  stopLanded() { return this.stoppedTurn }
+}
+
+class Session {
+  constructor(opts) {
+    const attached = attachLog(opts)
+    this.opts = attached.opts
+    if (attached.log) this.log = attached.log
+    this.id = 'stand-in-1'
+    this.cwd = opts.cwd
+  }
+  async prompt(text, opts = {}) {
+    const emit = makeEmit(this.opts.onEvent, 'stand-in')
+    const turn = await runCliSession({
+      bin: process.execPath, args: [cli], cwd: this.cwd, env: process.env, prompt: text, spawn, emit,
+      signals: this.opts.signal ? [this.opts.signal] : [], parser: new Parser(text), driver: 'stand-in',
+      ...(this.opts.stop ? { stop: this.opts.stop } : {}), ...(opts.inbox ? { inbox: opts.inbox } : {}),
+    })
+    return finishTurn(this, turn, opts, emit)
+  }
+  async dispose() {}
+}
+
+const agent = { id: 'stand-in', label: 'Stand-in', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({ id: 'stand-in', start: async opts => new Session(opts) }) }
+
+export default [
+  { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } },
+  { module: gitBranchesModule() },
+  { module: agentDriver },
+  { module: { name: 'stand-in-agent', hooks: { 'run.agent': [agent] } } },
+]
+`
+}
+
+/** Wait until `ready` says so, or fail after `ms`. */
+async function until(what: string, ready: () => Promise<boolean>, ms = 30_000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!(await ready())) {
+    if (Date.now() > deadline) assert.fail(`waited ${ms / 1000} s for ${what}`)
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+}
+
+/** A project, the stand-in's files, and the distribution handed down to the runs' processes. */
+async function setUp(): Promise<{ repo: string; dir: string; prompts: () => Promise<string[]>; done: () => Promise<void> }> {
+  const repo = await testRepo()
+  const dir = join(repo, '..')
+  await writeFile(join(dir, 'agent.mjs'), STAND_IN_CLI)
+  await writeFile(join(dir, 'distribution.mjs'), distribution())
+  const before = { distribution: process.env[DISTRIBUTION_ENV], name: process.env['OPENAGENT_NAME_RUN'] }
+  process.env[DISTRIBUTION_ENV] = join(dir, 'distribution.mjs')
+  process.env['STAND_IN_DIR'] = dir
+  // A run is named by its agent as it starts: not this one's.
+  process.env['OPENAGENT_NAME_RUN'] = '0'
+  return {
+    repo,
+    dir,
+    prompts: async () => (await readFile(join(dir, 'prompts.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line) as string),
+    done: async () => {
+      if (before.distribution === undefined) delete process.env[DISTRIBUTION_ENV]
+      else process.env[DISTRIBUTION_ENV] = before.distribution
+      if (before.name === undefined) delete process.env['OPENAGENT_NAME_RUN']
+      else process.env['OPENAGENT_NAME_RUN'] = before.name
+      await removeRepo(repo)
+    },
+  }
+}
+
+const PAUSE = { waitMs: 30_000, everyMs: 50 }
+
+test('a run at work pauses for a restart, keeps its checkout and what its agent had not read, and goes on once resumed: the restart said first, the message after', { timeout: 120_000 }, async () => {
+  const { repo, prompts, done } = await setUp()
+  try {
+    const id = '2026-12-03T21-00-00-000Z'
+    await spawnRun(repo, { id, prompt: '[slow] work on the parser', driver: 'stand-in', mark: true })
+    await until('the agent to work', async () => (await prompts()).length === 1)
+    const checkout = worktreePath(repo, id)
+    // Said while the agent works: the stand-in reads no message mid-turn, so it waits in the inbox.
+    await appendInbox(inboxPath(checkout), { kind: 'message', text: 'Also update the docs.' })
+
+    const told = await pauseRuns([repo], PAUSE)
+    assert.equal(told.length, 1, "the run's process was told")
+    assert.ok(!isPidAlive(told[0]!), 'and it ended')
+    const paused = await findRun(repo, id)
+    assert.equal(paused?.status, 'paused')
+    assert.ok(existsSync(checkout), 'the checkout stays, for the run to go on in')
+    const waiting = await readFile(waitingPath(repo, id), 'utf8')
+    assert.deepEqual(
+      waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text),
+      [RESTARTED_LINE, 'Also update the docs.'],
+      'the restart first, then what the agent never read',
+    )
+
+    assert.deepEqual(await resumePaused([repo]), [id])
+    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    assert.deepEqual(await prompts(), ['[slow] work on the parser', RESTARTED_LINE, 'Also update the docs.'], 'each said once, in order')
+    assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
+    assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
+  } finally {
+    await done()
+  }
+})
+
+test('a run whose agent only waits on a command in the background pauses too: the command ends with the agent, as no Stop would end it', { timeout: 120_000 }, async () => {
+  const { repo, dir, prompts, done } = await setUp()
+  try {
+    const id = '2026-12-03T21-10-00-000Z'
+    await spawnRun(repo, { id, prompt: '[background] start the test run', driver: 'stand-in', mark: true })
+    await until('the command in the background', async () => existsSync(join(dir, 'background.pid')))
+    const background = Number(await readFile(join(dir, 'background.pid'), 'utf8'))
+    assert.ok(isPidAlive(background))
+
+    await pauseRuns([repo], PAUSE)
+    assert.equal((await findRun(repo, id))?.status, 'paused')
+    await until('the command in the background to end', async () => !isPidAlive(background), 10_000)
+    assert.deepEqual(await prompts(), ['[background] start the test run'])
+  } finally {
+    await done()
+  }
+})
+
+test('a run of no process at work is left alone: nothing is told, nothing waited on', async () => {
+  const { repo, done } = await setUp()
+  try {
+    const killed: number[] = []
+    assert.deepEqual(await pauseRuns([repo, fileURLToPath(new URL('.', import.meta.url))], { kill: pid => void killed.push(pid) }), [])
+    assert.deepEqual(killed, [])
+  } finally {
+    await done()
+  }
+})

@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { FOR_RESTART } from './agent.js'
 import { RunOrder } from './order.js'
 import { runPipeline, type OrderedStep } from './pipeline.js'
 import type { RunContext } from './run.js'
@@ -75,6 +76,21 @@ test('a stop asked before a step starts stops the run there, and the finishing s
   )
   assert.deepEqual(done, ['worktree', 'reclaim stopped'])
   assert.deepEqual(result.outcome, { status: 'stopped' })
+})
+
+test('a stop for an OpenAgent restart pauses the run instead: the finishing steps read it paused', async () => {
+  const stop = new AbortController()
+  const done: string[] = []
+  const result = await runPipeline(
+    [
+      step(RunOrder.WORKSPACE, 'git-branches worktree', () => void stop.abort(FOR_RESTART)),
+      step(RunOrder.RUN, 'agent-driver turns', () => void done.push('turns')),
+      step(RunOrder.CLEANUP, 'git-branches reclaim', ctx => void done.push(`reclaim ${ctx.outcome?.status}`)),
+    ],
+    fakeRun({ signal: stop.signal }),
+  )
+  assert.deepEqual(done, ['reclaim paused'])
+  assert.deepEqual(result.outcome, { status: 'paused' })
 })
 
 test('a finishing step that throws is told in the errors, the next ones still run, and the outcome stays', async () => {

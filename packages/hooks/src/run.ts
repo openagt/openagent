@@ -194,8 +194,12 @@ export interface GithubFacts {
   copyPrs?: CopyPullRequest[]
 }
 
-/** How a run ended, as its finishing steps read it: one that waits, waits on the question its last turn asked. */
-export type RunOutcome = { status: 'done' | 'stopped' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
+/**
+ * How a run ended, as its finishing steps read it: one that waits, waits on the question its last
+ * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
+ * in the checkout it keeps.
+ */
+export type RunOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
 
 /** Where a run stands: working, or how it ended. */
 export type RunStatus = 'working' | RunOutcome['status']

@@ -1,6 +1,7 @@
 import type { RunFeedEvent } from '@openagt/hooks'
 import type { LogWindowStart } from '../../src/client.js'
 import { signedOutByServer } from './team.js'
+import { BUILD_HEADER, heardBuild } from './build-watch.js'
 
 // The dashboard's whole transport (F3): `POST /_rpc/<name>` for calls, `GET /_rpc/events` for the
 // live feed. Same-origin, so there is nothing to configure.
@@ -70,6 +71,7 @@ export function rpc<F extends (...args: never[]) => unknown>(
       throw new Unreachable()
     })
     heard()
+    heardBuild(res.headers.get(BUILD_HEADER))
     // A non-JSON body means something other than the mount answered (a proxy, an error page), and
     // reporting "unexpected token <" from deep in a component is how that used to surface.
     const text = await res.text()
