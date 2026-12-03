@@ -27,6 +27,8 @@ export type UpdateStep =
   | { step: 'built'; commit: string }
   /** What runs is origin's main, as of `at`. */
   | { step: 'current'; at: string }
+  /** Origin's main is `commit`, `behind` commits past what runs, as of `at`: an update would build it. */
+  | { step: 'available'; commit: string; behind: number; at: string }
   /** It failed at `at`, and nothing changed: why, and the end of the build's log, kept at `logFile`; `commit`, the one whose build failed. */
   | { step: 'failed'; error: string; at: string; commit?: string; log?: string; logFile?: string }
 
@@ -38,6 +40,12 @@ export interface CheckoutUpdate {
 
 export interface CheckoutUpdater {
   read(): Promise<CheckoutUpdate>
+  /**
+   * Look at origin's main without building: resolves with `current` or `available`, or the failure
+   * to look. An update under way, or one starting OpenAgent again, is not disturbed: its step is the answer. A build of origin's main
+   * that failed, or that waits for a start, stays said while main has not moved.
+   */
+  check(): Promise<UpdateStep>
   /**
    * Start an update, unless one is under way: resolves with its step once it settled. An automatic
    * one (`keep-latest.ts`) does not build again the commit whose build failed: it waits for the next.
@@ -85,10 +93,36 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
   let job: Promise<UpdateStep> | undefined
   /** The commit whose build failed last. */
   let broken: string | undefined
+  /** A look at origin's main under way: an update waits for it, so two fetches never race on the same ref. */
+  let looking: Promise<UpdateStep> | undefined
 
   const set = (next: UpdateStep): UpdateStep => {
     state = next
     return next
+  }
+
+  /** Origin's main fetched: its commit. */
+  const fetchMain = async (): Promise<string> => {
+    await git(opts.home, ['fetch', '--quiet', 'origin', MAIN])
+    return git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
+  }
+
+  /** How many commits of origin's main `target` what runs lacks: none when it runs main, or main and commits of its own past it. */
+  const behindOf = async (target: string): Promise<number> => Number(await git(opts.home, ['rev-list', '--count', `${await headOf(opts.running)}..${target}`]))
+
+  const look = async (): Promise<UpdateStep> => {
+    try {
+      const target = await fetchMain()
+      const behind = await behindOf(target)
+      // An update that started meanwhile, or one starting OpenAgent again, says more than this look.
+      if (job || state.step === 'restarting') return state
+      if (behind === 0) return set({ step: 'current', at: now().toISOString() })
+      if ((state.step === 'failed' || state.step === 'built') && state.commit === target) return state
+      return set({ step: 'available', commit: target, behind, at: now().toISOString() })
+    } catch (err) {
+      if (job) return state
+      return set({ step: 'failed', error: `Could not look at origin’s main: ${errorMessage(err)}`, at: now().toISOString() })
+    }
   }
 
   const run = async (auto: boolean): Promise<UpdateStep> => {
@@ -97,9 +131,9 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
     let logFile: string | undefined
     let target: string | undefined
     try {
-      await git(opts.home, ['fetch', '--quiet', 'origin', MAIN])
-      target = await git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
-      if (target === (await headOf(opts.running))) return set({ step: 'current', at: now().toISOString() })
+      await looking
+      target = await fetchMain()
+      if ((await behindOf(target)) === 0) return set({ step: 'current', at: now().toISOString() })
       if (auto && target === broken) return set(before)
       const builds = await buildsOf(opts.home)
       const folder = buildFolder(builds, target)
@@ -130,6 +164,13 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
   return {
     async read() {
       return { commit: await headOf(opts.running), state }
+    },
+    check() {
+      if (job || state.step === 'restarting') return Promise.resolve(state)
+      looking ??= look().finally(() => {
+        looking = undefined
+      })
+      return looking
     },
     update(how = {}) {
       job ??= run(how.auto === true).finally(() => {

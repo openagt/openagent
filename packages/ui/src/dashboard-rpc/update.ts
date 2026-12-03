@@ -13,6 +13,18 @@ export async function onCheckoutUpdate(): Promise<CheckoutUpdate | null> {
   return (await contextCheckoutUpdate()?.read()) ?? null
 }
 
+/**
+ * Look at origin's main without building, for Settings as it opens: whether what runs is up to
+ * date, or a newer main is out. Anyone who may see the dashboard asks it: it only fetches. Null for
+ * an install from npm.
+ */
+export async function checkCheckoutUpdate(): Promise<CheckoutUpdate | null> {
+  const updater = contextCheckoutUpdate()
+  if (!updater) return null
+  await updater.check()
+  return updater.read()
+}
+
 /** Start an update unless one is under way, answered at once with its step; null for an install from npm. */
 export async function startCheckoutUpdate(): Promise<UpdateStep | null> {
   ownerOnly()

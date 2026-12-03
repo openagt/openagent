@@ -12,6 +12,7 @@ test('off, nothing is looked at; on, an automatic update at each look; stopped w
   const asked: unknown[] = []
   const updater: CheckoutUpdater = {
     read: async () => ({ commit: 'a'.repeat(40), state: { step: 'idle' } }),
+    check: async () => ({ step: 'current', at: 'now' }),
     update: async how => (asked.push(how), { step: 'current', at: 'now' } as UpdateStep),
   }
   const app = new AbortController()

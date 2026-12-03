@@ -187,3 +187,64 @@ test('an automatic update does not build again the commit whose build failed, an
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('a look at origin’s main builds nothing: up to date, or a newer main out with how far it is past what runs', async () => {
+  const { root, home, push } = await repos()
+  try {
+    let runs = 0
+    const exec = async (): Promise<void> => void runs++
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec, now: () => new Date('2026-12-04T09:00:00Z') })
+    assert.deepEqual(await updater.check(), { step: 'current', at: '2026-12-04T09:00:00.000Z' })
+    push('second')
+    const third = push('third')
+    assert.deepEqual(await updater.check(), { step: 'available', commit: third, behind: 2, at: '2026-12-04T09:00:00.000Z' })
+    assert.deepEqual((await updater.read()).state, { step: 'available', commit: third, behind: 2, at: '2026-12-04T09:00:00.000Z' }, 'said to every reader')
+    assert.equal(runs, 0)
+    assert.equal(await pointedBuild(home), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a look keeps a failed build of the same main said; an update pressed while one looks waits for it, then builds', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const next = push('second')
+    let fails = true
+    const exec = async (): Promise<void> => {
+      if (fails) throw new Error('`pnpm build` exited with code 1')
+    }
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec })
+    const failed = await updater.update()
+    assert.equal(failed.step === 'failed' && failed.commit, next)
+    assert.deepEqual(await updater.check(), failed, 'the failure is still news while main has not moved')
+    fails = false
+    const looking = updater.check()
+    const going = updater.update()
+    assert.equal((await updater.read()).state.step, 'checking', 'the press is said at once')
+    assert.equal((await looking).step, 'checking', 'the look gives way to the update')
+    assert.deepEqual(await going, { step: 'restarting', commit: next })
+    assert.deepEqual(await updater.check(), { step: 'restarting', commit: next }, 'a look while it restarts changes nothing')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a checkout with commits of its own past origin’s main is up to date: neither a look nor an update goes back to main', async () => {
+  const { root, home, push } = await repos()
+  try {
+    push('second')
+    git(home, 'pull', '-q', '--ff-only')
+    execFileSync('sh', ['-c', 'echo mine > mine'], { cwd: home })
+    git(home, 'add', '.')
+    git(home, 'commit', '-q', '-m', 'mine')
+    let runs = 0
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec: async () => void runs++ })
+    assert.equal((await updater.check()).step, 'current')
+    assert.equal((await updater.update()).step, 'current')
+    assert.equal(runs, 0)
+    assert.equal(await pointedBuild(home), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
