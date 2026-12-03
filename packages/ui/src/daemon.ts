@@ -18,6 +18,7 @@ import { teamStore } from './team/team-file.js'
 import { githubSignIn } from './team/github-sign-in.js'
 import { openagentPackage } from './version.js'
 import { checkoutOf } from './update/checkout.js'
+import { keepLatest } from './update/keep-latest.js'
 import { checkoutUpdater, type CheckoutUpdater } from './update/updater.js'
 import { LAUNCHER_ENV } from './update/launcher.js'
 
@@ -178,6 +179,8 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   // plugin kept per computer starts and stops with its switch from then on.
   const lifecycle = new AbortController()
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
+  // With its owner's switch on, a checkout keeps itself on origin's main.
+  if (checkoutUpdate) keepLatest(checkoutUpdate, hooks.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an

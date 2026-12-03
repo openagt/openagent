@@ -27,8 +27,8 @@ export type UpdateStep =
   | { step: 'built'; commit: string }
   /** What runs is origin's main, as of `at`. */
   | { step: 'current'; at: string }
-  /** It failed at `at`, and nothing changed: why, and the end of the build's log, kept at `logFile`. */
-  | { step: 'failed'; error: string; at: string; log?: string; logFile?: string }
+  /** It failed at `at`, and nothing changed: why, and the end of the build's log, kept at `logFile`; `commit`, the one whose build failed. */
+  | { step: 'failed'; error: string; at: string; commit?: string; log?: string; logFile?: string }
 
 /** An update as the page and the command read it: the commit that runs, and the update's step. */
 export interface CheckoutUpdate {
@@ -38,8 +38,11 @@ export interface CheckoutUpdate {
 
 export interface CheckoutUpdater {
   read(): Promise<CheckoutUpdate>
-  /** Start an update, unless one is under way: resolves with its step once it settled. */
-  update(): Promise<UpdateStep>
+  /**
+   * Start an update, unless one is under way: resolves with its step once it settled. An automatic
+   * one (`keep-latest.ts`) does not build again the commit whose build failed: it waits for the next.
+   */
+  update(how?: { auto?: boolean }): Promise<UpdateStep>
 }
 
 /** Run a command in `cwd`, its output appended to `log`; rejects when it fails. */
@@ -80,26 +83,34 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
   const now = opts.now ?? (() => new Date())
   let state: UpdateStep = { step: 'idle' }
   let job: Promise<UpdateStep> | undefined
+  /** The commit whose build failed last. */
+  let broken: string | undefined
 
   const set = (next: UpdateStep): UpdateStep => {
     state = next
     return next
   }
 
-  const run = async (): Promise<UpdateStep> => {
+  const run = async (auto: boolean): Promise<UpdateStep> => {
+    const before = state
     set({ step: 'checking' })
     let logFile: string | undefined
+    let target: string | undefined
     try {
       await git(opts.home, ['fetch', '--quiet', 'origin', MAIN])
-      const target = await git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
+      target = await git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
       if (target === (await headOf(opts.running))) return set({ step: 'current', at: now().toISOString() })
+      if (auto && target === broken) return set(before)
       const builds = await buildsOf(opts.home)
       const folder = buildFolder(builds, target)
       if (!existsSync(join(folder, BUILT_MARK))) {
         set({ step: 'building', commit: target, since: now().toISOString() })
         log(`[openagent] update: building ${short(target)} in ${folder}`)
         logFile = `${folder}.log`
-        await build(opts.home, folder, target, logFile, commands, exec)
+        await build(opts.home, folder, target, logFile, commands, exec).catch((err: unknown) => {
+          broken = target
+          throw err
+        })
       }
       await pointAt(opts.home, target)
       // The builds no checkout runs any more go: the one that runs stays until the next update, for the sessions it started.
@@ -112,7 +123,7 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
     } catch (err) {
       const tail = logFile !== undefined ? await logTail(logFile) : undefined
       log(`[openagent] update failed: ${errorMessage(err)}`)
-      return set({ step: 'failed', error: errorMessage(err), at: now().toISOString(), ...(tail ? { log: tail } : {}), ...(logFile !== undefined ? { logFile } : {}) })
+      return set({ step: 'failed', error: errorMessage(err), at: now().toISOString(), ...(target !== undefined ? { commit: target } : {}), ...(tail ? { log: tail } : {}), ...(logFile !== undefined ? { logFile } : {}) })
     }
   }
 
@@ -120,8 +131,8 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
     async read() {
       return { commit: await headOf(opts.running), state }
     },
-    update() {
-      job ??= run().finally(() => {
+    update(how = {}) {
+      job ??= run(how.auto === true).finally(() => {
         job = undefined
       })
       return job

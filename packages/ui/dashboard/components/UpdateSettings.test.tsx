@@ -1,20 +1,25 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { TeamContext, type TeamState } from '../lib/team.js'
 
 // Settings › Updates (#2452): the commit that runs, the owner's Update now, and the update's steps to its end.
 
-const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn() }))
+const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn(), onKeepLatest: vi.fn(), setKeepLatest: vi.fn() }))
 vi.mock('../rpc/update.js', () => update)
 const { UpdateSettings } = await import('./UpdateSettings.js')
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
 
+// A machine that does not keep itself on main says so; a test that cares says otherwise.
+beforeEach(() => void update.onKeepLatest.mockResolvedValue(false))
+
 afterEach(() => {
   cleanup()
   update.onCheckoutUpdate.mockReset()
   update.startCheckoutUpdate.mockReset()
+  update.onKeepLatest.mockReset()
+  update.setKeepLatest.mockReset()
 })
 
 function inTeam(team: TeamState) {
@@ -56,4 +61,21 @@ test('an install from npm says its installer updates it', async () => {
   update.onCheckoutUpdate.mockResolvedValue(null)
   inTeam({ on: false })
   expect(await screen.findByText('OpenAgent is installed from npm on this machine: its installer updates it.')).toBeTruthy()
+})
+
+test('the owner switches keeping the machine on the latest main, off until then; a teammate sees the switch and cannot', async () => {
+  update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'idle' } })
+  update.onKeepLatest.mockResolvedValueOnce(false).mockResolvedValue(true)
+  update.setKeepLatest.mockResolvedValue(undefined)
+  inTeam({ on: false })
+  const toggle = await screen.findByRole('switch', { name: 'Keep this machine on the latest main' })
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  fireEvent.click(toggle)
+  expect(update.setKeepLatest).toHaveBeenCalledWith(true)
+  await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Keep this machine on the latest main' }).getAttribute('aria-checked')).toBe('true'))
+  cleanup()
+
+  inTeam({ on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } })
+  const theirs = await screen.findByRole('switch', { name: 'Keep this machine on the latest main' })
+  expect(theirs.hasAttribute('disabled') || theirs.getAttribute('aria-disabled') === 'true' || theirs.hasAttribute('data-disabled')).toBe(true)
 })

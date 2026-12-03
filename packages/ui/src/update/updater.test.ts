@@ -162,3 +162,28 @@ test('only a folder with the workspace file and git is a checkout: a package ins
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('an automatic update does not build again the commit whose build failed, and builds the next; a press builds it again', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const broken = push('second')
+    let runs = 0
+    let fails = true
+    const exec = async (): Promise<void> => {
+      runs++
+      if (fails) throw new Error('`pnpm build` exited with code 1')
+    }
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec })
+    const failed = await updater.update({ auto: true })
+    assert.equal(failed.step === 'failed' && failed.commit, broken)
+    assert.deepEqual(await updater.update({ auto: true }), failed, 'the same failure, not built again')
+    assert.equal(runs, 1)
+    assert.equal((await updater.update()).step, 'failed', 'a press builds it again')
+    assert.equal(runs, 2)
+    fails = false
+    const next = push('third')
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', commit: next })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
