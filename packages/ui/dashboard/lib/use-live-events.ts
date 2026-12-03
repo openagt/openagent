@@ -107,9 +107,8 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     let channel: EventChannel | undefined
     let cancelled = false
     let attempt = 0
-    // Whether a feed of this run is on screen, and how many events it shows: a run seen before has its last one there.
+    // Whether a feed of this run is on screen: a run seen before has its last one there.
     let onScreen = kept.events.length > 0
-    let shownCount = kept.events.length
     let timer: ReturnType<typeof setTimeout> | undefined
     let graceTimer: ReturnType<typeof setTimeout> | undefined
     // Out of sight, the feed is closed; each opening counts, so a stream that comes after the tab
@@ -140,6 +139,8 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
       const mine = ++opening
       // From the first line held, so the replay brings at least what is on screen.
       const from = page.current.key === key && page.current.window.events.length > 0 ? page.current.window.from : undefined
+      // The lines the page holds from there: a replay that brought fewer is short of what is on screen, and is never swapped in.
+      const onPage = (): number => (from !== undefined && page.current.key === key ? page.current.window.events.length : 0)
       void (from === undefined ? onEvents(projectId, agentId) : onEvents(projectId, agentId, from)).then(ch => {
         if (cancelled || mine !== opening) {
           void ch.close()
@@ -163,7 +164,6 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           const replay = buffer
           buffer = undefined
           if (replay.length > 0) onScreen = true
-          shownCount = replay.length
           // The lines held before the replay's first stay: it is the same log.
           show(key, reachingBack({ from: start.from, turns: start.turns, earlier: start.earlier, events: replay }, page.current.window))
         }
@@ -171,12 +171,14 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         // screen. With nothing brought yet the feed on screen stays, and the deadline runs again from
         // the first event; with less, it stays and the deadline runs again: swapped in short, a slow
         // replay emptied the chat in view (a tab back in sight: 18,400px tall, then 1,650) and
-        // filled it again event by event.
+        // filled it again event by event. A replay that began only after the deadline (the stream waited behind the
+        // reads a tab back in sight makes) is held to the same: swapped a deadline after its first event, a long one
+        // still coming in pieces cut the chat to its first ones (11,285 characters, then 1,979) and refilled it.
         let graceSpent = false
         const atGrace = () => {
           if (buffer === undefined) return
           if (buffer.length === 0) graceSpent = true
-          else if (buffer.length < shownCount) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
+          else if (buffer.length < onPage()) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
           else swap()
         }
         if (showing) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
@@ -215,11 +217,10 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
             buffer.push(event)
             if (graceSpent) {
               graceSpent = false
-              graceTimer = setTimeout(swap, SYNC_GRACE_MS)
+              graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
             }
           } else {
             onScreen = true
-            shownCount++
             show(key, { ...page.current.window, events: [...page.current.window.events, event] })
           }
         })
