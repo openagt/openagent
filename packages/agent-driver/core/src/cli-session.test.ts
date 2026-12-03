@@ -418,7 +418,7 @@ test('Send now on a message queued for after the turn hands that one to the agen
     withdraw: () => {},
     hurry: () => hurried++,
   }
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, steered: async line => `${line.text} (steered)` })
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return `${line.text} (steered)` } })
   await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Not this one.', id: 'x', later: true })
@@ -431,10 +431,15 @@ test('Send now on a message queued for after the turn hands that one to the agen
   await appendInbox(inbox, { kind: 'now', id: 'q' })
   await appendInbox(inbox, { kind: 'now', id: 'q' })
   await appendInbox(inbox, { kind: 'now', id: 'x' })
+  await appendInbox(inbox, { kind: 'message', text: 'Plain Enter.', id: 'enter' })
   await tick(400)
-  assert.deepEqual(steered, [{ id: 'q', words: 'After the turn. (steered)' }], 'its own Send now hands it over, once, with what goes with a message read mid-turn')
-  assert.equal(hurried, 4)
+  assert.deepEqual(steered, [
+    { id: 'q', words: 'After the turn. (steered)' },
+    { id: 'enter', words: 'Plain Enter. (steered)' },
+  ], 'the promoted message takes the same path as Enter')
+  assert.equal(hurried, 1, 'only the separate action on messages already in chat backgrounds tools')
   agent.say('read q')
+  agent.say('read enter')
   await tick()
   agent.exit(0)
   const done = await turn
