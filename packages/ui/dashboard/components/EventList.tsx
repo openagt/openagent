@@ -2,7 +2,7 @@ import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
-import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, ImageIcon, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -741,6 +741,76 @@ function useEndKept(viewport: RefObject<HTMLDivElement | null>, endRoom: RefObje
 // A message sent lands at the log's end: the log goes there, also from a reader who had scrolled
 // up, and follows its end from then on. `sent` counts the messages sent and not yet read back as
 // their own prompt lines; it going up is a message just sent.
+/** The keys that scroll a focused scroll box: a key among them is the person scrolling. */
+const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' '])
+
+/** How close to the end counts as at it, in pixels: the scroller's own edge. */
+const AT_END_PX = 8
+
+/**
+ * The chat follows what the agent writes for as long as the person has not scrolled away from its
+ * end, and only the person stops it: a wheel, a touch, a scrolling key, or a drag of the scroll
+ * bar that leaves the end. Content that grows never does. The scroller's own following rested on
+ * the page's state of the run and on which way the last scroll went, and an answer streaming in
+ * pieces faster than it caught up stopped it: the page stood still, the rest of the answer below
+ * the fold, and its arrow hidden, as the scroller still took itself to be following. Here every
+ * growth of the chat while it follows brings its end back into view (gliding, while the agent works).
+ * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows.
+ */
+function KeepFollowing({ viewport, stick, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
+  // A chat that opens following its end follows it, and so does one whose agent goes again; one
+  // opened elsewhere (an ended run's last reply) waits for the person to reach the end. The page's
+  // state of the run going quiet for a moment, mid-answer, stops nothing: only the person does.
+  const following = useRef(stick)
+  useEffect(() => {
+    if (stick) following.current = true
+  }, [stick])
+  useEffect(() => {
+    const view = viewport.current
+    if (!view || typeof ResizeObserver === 'undefined') return
+    const gap = () => view.scrollHeight - view.scrollTop - view.clientHeight
+    // The person's own scrolling: a wheel, a touch or a key for a moment, the scroll bar while it is held.
+    let byHandUntil = 0
+    let dragging = false
+    const byHand = () => void (byHandUntil = Date.now() + 1000)
+    keyed.current = byHand
+    // A press on the scroll box itself, not on a row in it, is a press on its bar.
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target === view) dragging = true
+    }
+    const onPointerUp = () => void (dragging = false)
+    const onScroll = () => {
+      if (dragging || Date.now() <= byHandUntil) following.current = gap() <= AT_END_PX
+    }
+    const follow = () => {
+      if (following.current && gap() > 1) view.scrollTop = view.scrollHeight
+    }
+    const grows = new ResizeObserver(follow)
+    grows.observe(view)
+    for (const child of view.children) grows.observe(child)
+    // A row added or taken out changes the content's height, which the observer above sees; a new
+    // content element (none here) would not be observed, so the list of children is watched too.
+    const rows = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(follow)
+    rows?.observe(view, { childList: true, subtree: true, characterData: true })
+    view.addEventListener('wheel', byHand, { passive: true })
+    view.addEventListener('touchmove', byHand, { passive: true })
+    view.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerup', onPointerUp)
+    view.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      grows.disconnect()
+      rows?.disconnect()
+      view.removeEventListener('wheel', byHand)
+      view.removeEventListener('touchmove', byHand)
+      keyed.current = null
+      view.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerup', onPointerUp)
+      view.removeEventListener('scroll', onScroll)
+    }
+  }, [viewport, keyed])
+  return null
+}
+
 function FollowSent({ sent }: { sent: number }) {
   const { scrollToEnd } = useMessageScroller()
   const was = useRef(sent)
@@ -993,6 +1063,8 @@ export function EventList({
   // The viewport's scroll padding is for the browser: a page down moves by what is seen, and a row
   // brought into view lands clear of the bar.
   const viewport = useRef<HTMLDivElement>(null)
+  // What a scrolling key pressed in the chat tells the part that keeps it following (`KeepFollowing`).
+  const scrollKeyed = useRef<(() => void) | null>(null)
   const endRoom = useRef<HTMLDivElement>(null)
   useEndKept(viewport, endRoom)
   useGutterRead(viewport, evenEdges)
@@ -1039,10 +1111,11 @@ export function EventList({
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
       <Glide working={working} onGlide={setGlide} />
+      <KeepFollowing viewport={viewport} stick={stick} keyed={scrollKeyed} />
       <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
       {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
       <MessageScroller className="isolate flex-1">
-        <MessageScrollerViewport ref={viewport} aria-label="Agent output" className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
+        <MessageScrollerViewport ref={viewport} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
           {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
           {/* The chat's column: 16 in on a phone, 32 on a desktop, where the painted blocks are pulled
               out by 16 to stand 16 in with the message box, their words on the column. */}
