@@ -155,15 +155,24 @@ test('a request a press opens is read from GitHub there and then, and one it can
   await assert.rejects(readRunPr('/repo-fresh', 'r1', run({}), undefined, { ...deps(refusing), fresh: true }), /not authenticated/)
 })
 
-test('a request of one commit is that commit: its subject the title, the rest of its message the body, less its co-authors', async () => {
+test('a request of one commit is titled by the session and says what changed: the commit, what its message says past its subject, how many files', async () => {
   const git: GitRunner = async args => (args[0] === 'log' ? 'Fix the thing\n\nIt was broken.\n\nCloses #12\nCo-Authored-By: Claude <noreply@anthropic.com>\n' : '')
   const one = { ...HANDOFF, commits: [HANDOFF.commits[0]!] }
-  assert.deepEqual(await requestText('/repo', 'r1', one, git), { title: 'Second', body: 'It was broken.\n\nCloses #12\n\nOpened from OpenAgent session `r1`.' })
-  // A message git cannot read leaves the subject alone.
-  assert.deepEqual(await requestText('/repo', 'r1', one, async () => Promise.reject(new Error('no'))), { title: 'Second', body: 'Opened from OpenAgent session `r1`.' })
+  assert.deepEqual(await requestText('/repo', 'r1', one, { title: 'Fix the login page' }, git), {
+    title: 'Fix the login page',
+    body: '- Second\n\nIt was broken.\n\nCloses #12\n\n1 file changed, +3 −1.\n\nOpened from OpenAgent session `r1`.',
+  })
+  // No session title: the commit's subject, cut short; a message git cannot read says nothing more.
+  const long = { ...one, commits: [{ ...one.commits[0]!, subject: 'A long session opens on its last messages, and reads the rest a batch at a time on a scroll up' }] }
+  assert.deepEqual(await requestText('/repo', 'r1', long, {}, async () => Promise.reject(new Error('no'))), {
+    title: 'A long session opens on its last messages, and reads the rest a batch…',
+    body: '- A long session opens on its last messages, and reads the rest a batch at a time on a scroll up\n\n1 file changed, +3 −1.\n\nOpened from OpenAgent session `r1`.',
+  })
 })
 
-test('a request of several commits lists them, oldest first, under the name the branch was given, else the branch', async () => {
-  assert.deepEqual(await requestText('/repo', 'r1', { ...HANDOFF, name: 'Fix the login' }), { title: 'Fix the login', body: '- First\n- Second\n\nOpened from OpenAgent session `r1`.' })
-  assert.equal((await requestText('/repo', 'r1', HANDOFF)).title, 'agent/fix')
+test('a request of several commits is titled by the session, else the name its branch was given, never the run id an unnamed branch carries; its commits listed oldest first', async () => {
+  const id = '2026-12-02T22-56-44-125Z'
+  assert.deepEqual(await requestText('/repo', id, { ...HANDOFF, name: id }, { title: 'Fix the login' }), { title: 'Fix the login', body: `- First\n- Second\n\n1 file changed, +3 −1.\n\nOpened from OpenAgent session \`${id}\`.` })
+  assert.equal((await requestText('/repo', 'r1', { ...HANDOFF, name: 'fix-the-login' })).title, 'fix-the-login')
+  assert.equal((await requestText('/repo', id, { ...HANDOFF, name: id })).title, 'agent/fix')
 })

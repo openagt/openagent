@@ -375,6 +375,8 @@ export interface RunFound {
     endedAt?: string
     /** What it was asked to do. */
     prompt?: string
+    /** The session's own name, as the lists of runs show it, once one was given. */
+    title?: string
     /** The options it was started with, as its record keeps them: the account it works as at its git host among them. */
     options?: RunOptions
     /** The machine the run ran on. */

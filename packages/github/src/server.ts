@@ -176,7 +176,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
   const pushed = await pushBranchByName(cwd, branch, git)
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushRefusalLine(branch, pushed)}` }
-  const text = await requestText(cwd, agentId, read.handoff)
+  const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined
   const opened = await cliAnswer(['open', `--branch=${branch}`, `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd)
   forgetRequests(cwd, branch)

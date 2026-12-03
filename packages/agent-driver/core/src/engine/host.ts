@@ -288,6 +288,7 @@ function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: strin
     ...(card.startedAt !== undefined ? { startedAt: card.startedAt } : {}),
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(card.intent !== undefined ? { prompt: card.intent } : {}),
+    ...(card.title !== undefined ? { title: card.title } : {}),
     ...(options ? { options } : {}),
     ...(host !== undefined ? { host } : {}),
     ...(branch !== undefined ? { branch } : {}),
