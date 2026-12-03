@@ -169,12 +169,12 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, seen, say = () => {}, agentId }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; agentId?: string }) {
+function Box({ box, start = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
   const [options, setOptions] = useState<RunOptions>(start)
   const control = (
     <AgentControl
       in={box}
-      {...(agentId !== undefined ? { projectId: 'p', agentId } : {})}
+      {...(codingAccount !== undefined ? { codingAccount } : {})}
       options={options}
       onChange={next => {
         setOptions(next)
@@ -291,15 +291,15 @@ describe('the control under the message box', () => {
     expect(container.textContent).toBe('')
   })
 
-  test('in a session on one of two or more accounts it says that account beside the model, as the launcher does', async () => {
-    const { host: base } = hostFor()
-    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => name === 'sessionAccount' ? { ok: true, output: 'Dani' } : base.callComputer(name, input))
-    const host = { ...base, callComputer }
+  test('a finished session says the account with the first rendering of its recorded model', async () => {
+    const { host, callComputer } = hostFor()
     const say = vi.fn()
-    renderWithHost(<Box box="session" agentId="2026-12-03T15-32-47-862Z" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
-    expect(await screen.findByText('Dani')).toBeTruthy()
-    expect(callComputer).toHaveBeenCalledWith('sessionAccount', { projectId: 'p', agentId: '2026-12-03T15-32-47-862Z' })
-    expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: 'Opus 5.5 High · Dani' })
+    renderWithHost(<Box box="session" codingAccount="Suleiman" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    expect(await screen.findByText('Suleiman')).toBeTruthy()
+    expect(say.mock.calls.map(([value]) => value).filter(Boolean)).toEqual([
+      { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Suleiman', short: 'Opus 5.5 High · Suleiman' },
+    ])
+    expect(callComputer.mock.calls.map(([name]) => name)).toEqual(['agents'])
   })
 
   test('in a profile it picks the profile\'s agent and its accounts: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks', async () => {

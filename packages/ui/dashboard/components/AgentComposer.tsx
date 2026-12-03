@@ -66,6 +66,7 @@ export function AgentComposer({
   row,
   overBox,
   options,
+  codingAccount,
 }: {
   projectId: string
   /** Which run this addresses (#749). */
@@ -102,6 +103,7 @@ export function AgentComposer({
   overBox?: ReactNode
   /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
   options?: RunOptions | undefined
+  codingAccount?: string | undefined
 }) {
   const composerRef = useRef<ComposerHandle>(null)
   useEffect(() => {
@@ -161,7 +163,7 @@ export function AgentComposer({
   // (a repo to copy in, say), which goes with it and is dropped once it went.
   const [next, setNext] = useState<RunOptions | null>(null)
   useEffect(() => setNext(null), [agentId])
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy }
+  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])

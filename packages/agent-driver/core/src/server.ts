@@ -7,7 +7,7 @@ import { addingAll, listing } from './accounts/reads.js'
 import { readUsage } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
-import { LIMIT_GO_ON, limitStopOf, runAccountOf, type LimitStop } from './engine/limit-stop.js'
+import { LIMIT_GO_ON, limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsOf, type AgentModels } from './models.js'
 import { isRunId } from './record.js'
@@ -127,13 +127,6 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
   return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
-})
-
-/** The coding account a session is on, in a registered project or with no project. */
-export const sessionAccount = read(async (host: RpcComputerHost, input: { projectId?: string; agentId: string }): Promise<string | null> => {
-  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  const root = input.projectId === undefined ? sessionsHome() : (await host.projects()).find(project => project.id === input.projectId)?.dir
-  return root === undefined ? null : (await runAccountOf(root, input.agentId)) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

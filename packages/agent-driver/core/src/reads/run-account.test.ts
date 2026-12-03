@@ -1,0 +1,36 @@
+import { strict as assert } from 'node:assert'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { nodeGitRunner, worktreePath } from '@openagt/git-branches'
+import { liveDir } from '../engine/live-card.js'
+import { writeRun } from '../record-store.js'
+import { logCardFile } from '../session-log.js'
+import { listedRuns } from './run-reads.js'
+
+test('the run list reads the recorded coding account with the model and refreshes it from the live card', async () => {
+  const git = nodeGitRunner()
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-account-')))
+  const id = '2026-12-03T16-41-27-724Z'
+  const card = { id, startedAt: '2026-12-03T16:41:27.724Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }
+  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const read = async () => (await listedRuns(root, 'test', { ids: [id] }, deps))[0]
+  try {
+    await git(['init', '-b', 'main'], root)
+    await git(['config', 'user.email', 'dev@example.com'], root)
+    assert.equal((await writeRun(root, { ...card, status: 'done', account: 'Suleiman' }, [])).ok, true)
+    assert.deepEqual((await read())?.agent, { id: 'claude-code', model: 'claude-opus-5-5', effort: 'high', account: 'Suleiman' })
+    assert.equal((await read())?.status, 'done')
+
+    const checkout = worktreePath(root, id)
+    await mkdir(liveDir(checkout), { recursive: true })
+    const live = join(liveDir(checkout), logCardFile(id))
+    await writeFile(live, JSON.stringify({ ...card, status: 'running' }))
+    assert.equal((await read())?.agent?.account, 'Suleiman')
+    await writeFile(live, JSON.stringify({ ...card, status: 'running', account: 'Rom' }))
+    assert.equal((await read())?.agent?.account, 'Rom')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

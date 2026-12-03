@@ -62,6 +62,7 @@ export interface ControlBox {
   /** The project the box is in: {@link SESSIONS_ID} for a session with no project; none in a profile's editor. */
   projectId?: string | undefined
   agentId?: string | undefined
+  codingAccount?: string | undefined
   options: RunOptions
   /** In a session's box: its options as its record keeps them, which the next message can add to. */
   recorded?: RunOptions | undefined
@@ -89,6 +90,7 @@ export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer
           in: box.in,
           ...(projectId !== undefined ? { projectId } : {}),
           ...(box.agentId !== undefined ? { agentId: box.agentId } : {}),
+          ...(box.codingAccount !== undefined ? { codingAccount: box.codingAccount } : {}),
           options: box.options,
           ...(box.recorded !== undefined ? { recorded: box.recorded } : {}),
           onChange: box.onChange,

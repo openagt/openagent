@@ -27,7 +27,6 @@ import {
   cn,
   effortLabel,
   segmentClass,
-  usePolled,
   useModuleHost,
   type UiComposerControlProps,
   PERMISSIONS_SETTINGS,
@@ -36,7 +35,7 @@ import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
-import { server, useAgentsOffered, useDefaults, usePicked } from './reads.js'
+import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -240,25 +239,13 @@ function shortOf(name: string, level: string | undefined): string {
   return level !== undefined ? `${name} ${level}` : name
 }
 
-/** How often a session's box reads again which account it is on: a limit moves a session on to another. */
-const SESSION_ACCOUNT_EVERY_MS = 30_000
-
-/** In a session: the agent and model its record keeps, said, not offered; and the account it is on, where it has two or more to be on. */
-function SessionAgent({ projectId, agentId, options, say }: UiComposerControlProps) {
-  const host = useModuleHost()
-  const agents = useAgentsOffered(host)
-  // The launcher's line says the account its run takes; a session's said it nowhere (2026-12-03).
-  const { value: account } = usePolled(
-    agentId !== undefined ? () => server(host).sessionAccount({ ...(projectId !== undefined ? { projectId } : {}), agentId }).catch(() => null) : null,
-    null,
-    SESSION_ACCOUNT_EVERY_MS,
-    [projectId, agentId],
-  )
+/** In a session, say the agent, model, effort and coding account from its record. */
+function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProps) {
+  const agents = useAgentsOffered(useModuleHost())
   const { driver, model, effort } = sliceOf(options)
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  const on = account ?? undefined
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${on}` : ''}` : undefined
   const short = agent !== undefined && name !== undefined ? [shortOf(name, level), on].filter(Boolean).join(' · ') : undefined
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
