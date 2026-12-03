@@ -19,7 +19,7 @@ handDownTestDistribution()
  * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon(cwd: string, opts: RunDaemonOptions): Promise<{ done: Promise<void>; state: DaemonState }> {
+async function startDaemon(cwd: string, opts: RunDaemonOptions): Promise<{ done: Promise<unknown>; state: DaemonState }> {
   let report!: (state: DaemonState) => void
   let fail!: (err: unknown) => void
   const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {

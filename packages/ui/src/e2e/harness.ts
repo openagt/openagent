@@ -134,6 +134,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     startedIn: runtime.onStartedIn,
     preferences: registryPreferencesStore(),
     openAgentUpdate: { read: async () => undefined },
+    checkoutUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),
   }
 

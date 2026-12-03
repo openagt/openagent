@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { PERMISSIONS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
 import { PermissionsSettings } from './Accounts.js'
-import { ArrowLeft, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
+import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
 
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { TeamSettings } from './TeamSettings.js'
+import { UpdateSettings } from './UpdateSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
 import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
@@ -273,7 +274,7 @@ export function SettingsMain(props: SettingsProps) {
   )
 }
 
-/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, the keys. */
+/** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, OpenAgent's update, the keys. */
 function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | 'onEntry'>): Entry[] {
   return [
     {
@@ -304,6 +305,14 @@ function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | '
       title: 'Plugins',
       icon: Blocks,
       body: <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_ENTRY, id)} />,
+    },
+    {
+      // OpenAgent's own update, from a git checkout (#2452).
+      id: 'updates',
+      order: 70,
+      title: 'Updates',
+      icon: ArrowUpCircle,
+      body: <UpdateSettings />,
     },
     {
       id: SHORTCUTS_ENTRY,
