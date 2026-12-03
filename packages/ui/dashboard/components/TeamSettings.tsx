@@ -38,7 +38,6 @@ export function TeamSettings() {
               start="start"
               onDone={() => location.reload()}
               onCancel={() => setTurningOn(false)}
-              {...(team.bringsRepos ? { reposOn: 'this machine' } : {})}
               title="Sign in with GitHub first"
               words="You become this machine’s owner: the one who adds people and turns this off."
             />

@@ -13,7 +13,6 @@ import { homeUrlFor } from './home.js'
 import { needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
-import { githubSignIn } from './sign-in.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
@@ -89,7 +88,6 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
         runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
         people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
-        signIn: githubSignIn(),
       },
       'app.attention': async (args, app) => {
         // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.

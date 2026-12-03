@@ -37,7 +37,6 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
           title={`Sign in to ${team.name}`}
           words="This OpenAgent is shared with a team. Sign in to see your sessions."
           owner={team.owner.name ?? team.owner.login}
-          {...(team.bringsRepos ? { reposOn: team.name } : {})}
         />
       </div>
     </main>
@@ -55,7 +54,6 @@ export function SignInSteps({
   words,
   owner,
   onCancel,
-  reposOn,
   start: align = 'center',
 }: {
   turnOn: boolean
@@ -64,8 +62,6 @@ export function SignInSteps({
   words: string
   owner?: string
   onCancel?: () => void
-  /** The machine's name, where signing in can bring the person's repositories to it. */
-  reposOn?: string
   /** `'start'`: lined up on the left, as in Settings; the page of its own centres them. */
   start?: 'center' | 'start'
 }) {
@@ -92,7 +88,7 @@ export function SignInSteps({
         </a>
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {code.repos ? 'GitHub’s page says “GitHub CLI”. ' : ''}Waiting for GitHub. This goes on by itself once you approve.
+          Waiting for GitHub. This goes on by itself once you approve.
         </p>
         <Button variant="ghost" size="sm" onClick={() => (cancel(), onCancel?.())}>
           Cancel
@@ -106,7 +102,7 @@ export function SignInSteps({
         <p className="text-sm text-muted-foreground">
           Ask {owner ?? `@${end.owner}`} (@{end.owner}) to add <b className="font-medium text-foreground">{end.login}</b> in Settings › Team, then sign in again.
         </p>
-        <Button className="w-full" size="lg" onClick={() => void start(reposOn !== undefined)}>
+        <Button className="w-full" size="lg" onClick={() => void start()}>
           <GitHubMark className="size-4" />
           Sign in again
         </Button>
@@ -117,7 +113,7 @@ export function SignInSteps({
     <div className={column}>
       <p className={titled}>{title}</p>
       <p className="text-sm text-muted-foreground">{words}</p>
-      <Button className="w-full" size="lg" loading={asking} onClick={() => void start(reposOn !== undefined)}>
+      <Button className="w-full" size="lg" loading={asking} onClick={() => void start()}>
         {asking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <GitHubMark className="size-4" />}
         Sign in with GitHub
       </Button>
@@ -127,12 +123,7 @@ export function SignInSteps({
           {end.words}
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">{reposOn !== undefined ? `Brings your GitHub repos: your agents can read and push them. The login is kept on ${reposOn}.` : 'GitHub only tells OpenAgent who you are.'}</p>
-      )}
-      {reposOn !== undefined && (
-        <button type="button" disabled={asking} onClick={() => void start(false)} className="focus-ring rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50 max-md:py-2">
-          Sign in without my repos
-        </button>
+        <p className="text-xs text-muted-foreground">GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.</p>
       )}
     </div>
   )

@@ -125,7 +125,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     },
     screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
-    team: teamGate(teamStore(teamPath(env)), githubSignIn(), Date.now, () => hooks.accountSignIn()),
+    team: teamGate(teamStore(teamPath(env)), githubSignIn()),
     // What the modules on answer on the dashboard's address (`app.route`): a host's bridge, say.
     routes: () => hooks.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),

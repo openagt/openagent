@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { isExpectedHost, isJsonRequest, isSameOriginRequest } from '../dashboard/rpc-serve.js'
 import type { GitHubSignIn } from './github-sign-in.js'
 import { computerName } from '../computer-name.js'
-import { sameLogin, type AccountSignIn, type TeamCaller } from '@openagt/hooks'
+import { sameLogin, type TeamCaller } from '@openagt/hooks'
 import { hashKey, mayEnter, newKey, personOfKey, SESSION_DAYS, signedIn, type Team, type TeamPerson, type TeamStore } from './team-file.js'
 
 // Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a run's screen,
@@ -19,11 +19,7 @@ export const SESSION_COOKIE = 'openagent-session'
 
 /** What the page reads first: off, or on and who you are there (none: sign in). */
 export type TeamState =
-  | {
-      on: false
-      /** Whether signing in can bring the person's repositories here (`account.access`' `signIn`). */
-      bringsRepos?: true
-    }
+  | { on: false }
   | {
       on: true
       /** This machine's name: what the sign-in says it is for. */
@@ -33,7 +29,6 @@ export type TeamState =
       person?: TeamPerson
       /** The people added: told to those signed in. */
       members?: { login: string; added: string; person?: TeamPerson; signedIn?: string }[]
-      bringsRepos?: true
     }
 
 /** What a code asked for is, as the page shows it. */
@@ -43,8 +38,6 @@ export interface SignInCode {
   verificationUri: string
   expiresIn: number
   interval: number
-  /** The sign-in brings the person's repositories: their login stays here as their account. */
-  repos?: true
 }
 
 /** What a wait says. */
@@ -66,10 +59,8 @@ export interface TeamGate {
 
 /** A code asked for and not yet settled. */
 interface Pending {
-  /** GitHub's word for it; for one that brings repositories, the module's. */
+  /** GitHub's word for it. */
   deviceCode: string
-  /** Set for one that brings the person's repositories: who runs it. */
-  repos?: AccountSignIn
   interval: number
   /** Not asked GitHub again before then (ms). */
   next: number
@@ -81,10 +72,7 @@ interface Pending {
 /** A GitHub username as GitHub allows one. */
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 
-/** How often a sign-in that brings repositories is asked how it goes: its module asks GitHub itself. */
-const REPOS_INTERVAL = 2
-
-export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => number = Date.now, accountSignIn: () => Promise<AccountSignIn | undefined> = async () => undefined): TeamGate {
+export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => number = Date.now): TeamGate {
   const pending = new Map<string, Pending>()
 
   const keyOf = (req: IncomingMessage): string | undefined => cookieOf(req, SESSION_COOKIE)
@@ -110,24 +98,16 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     return { admitted: true, caller: callerOf(team.owner, person) }
   }
 
-  /** The module's sign-in that brings repositories, where one can be started here. */
-  const bringing = async (): Promise<AccountSignIn | undefined> => {
-    const signIn = await accountSignIn().catch(() => undefined)
-    return (await signIn?.here().catch(() => false)) ? signIn : undefined
-  }
-  /** A code no longer waited for: nothing of its login stays here. */
+  /** A code no longer waited for. */
   const forget = (id: string): void => {
-    const p = pending.get(id)
     pending.delete(id)
-    void p?.repos?.drop(p.deviceCode).catch(() => {})
   }
 
   const state = async (req: IncomingMessage): Promise<TeamState> => {
     const team = await store.read()
-    const brings = (await bringing()) ? { bringsRepos: true as const } : {}
-    if (!team.on || !team.owner) return { on: false, ...brings }
+    if (!team.on || !team.owner) return { on: false }
     const person = local(team, req) ? team.owner : personOf(team, req)
-    return { on: true, name: computerName(), owner: team.owner, ...(person ? { person, members: team.members } : {}), ...brings }
+    return { on: true, name: computerName(), owner: team.owner, ...(person ? { person, members: team.members } : {}) }
   }
 
   const startSignIn = async (body: Record<string, unknown>): Promise<SignInCode | { error: string }> => {
@@ -136,13 +116,6 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     if (!team.on && !turnOn) return { error: 'Team mode is off: nobody signs in here.' }
     for (const [id, p] of pending) if (p.ends <= now()) forget(id)
     const id = randomBytes(16).toString('hex')
-    // With the repositories where the module can now; else who they are alone, so nobody is locked out.
-    const signIn = body.repos === true ? await bringing() : undefined
-    const brought = await signIn?.start().catch(() => undefined)
-    if (signIn && brought) {
-      pending.set(id, { deviceCode: brought.id, repos: signIn, interval: REPOS_INTERVAL, next: 0, ends: now() + brought.expiresIn * 1000, turnOn })
-      return { id, userCode: brought.userCode, verificationUri: brought.verificationUri, expiresIn: brought.expiresIn, interval: REPOS_INTERVAL, repos: true }
-    }
     const code = await github.start()
     pending.set(id, { deviceCode: code.deviceCode, interval: code.interval, next: now() + code.interval * 1000, ends: now() + code.expiresIn * 1000, turnOn })
     return { id, userCode: code.userCode, verificationUri: code.verificationUri, expiresIn: code.expiresIn, interval: code.interval }
@@ -157,7 +130,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     }
     // Asked again before GitHub allows: told to wait, GitHub not asked.
     if (now() < p.next) return { state: 'pending', interval: p.interval }
-    const poll = p.repos ? await p.repos.poll(p.deviceCode) : await github.poll(p.deviceCode)
+    const poll = await github.poll(p.deviceCode)
     if (poll.state === 'pending' || poll.state === 'slow-down') {
       if (poll.state === 'slow-down') p.interval = poll.interval
       p.next = now() + p.interval * 1000
@@ -192,12 +165,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       }
       return signedIn(team, person, hashKey(key), new Date(now()))
     })
-    if (refused) {
-      await p.repos?.drop(p.deviceCode).catch(() => {})
-      return { state: 'not-member', ...refused }
-    }
-    // Signed in all the same when the login could not be kept: an account is added in Permissions.
-    await p.repos?.keep(p.deviceCode, team.owner?.login ?? person.login).catch(() => p.repos?.drop(p.deviceCode))
+    if (refused) return { state: 'not-member', ...refused }
     res.setHeader('set-cookie', sessionCookie(req, key, SESSION_DAYS * 24 * 60 * 60))
     return { state: 'done', person }
   }

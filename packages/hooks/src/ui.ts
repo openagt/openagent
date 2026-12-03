@@ -561,8 +561,11 @@ export interface OptionPlaces {
     description?: string
     /** What the picker says while some of its repos are still being read: "Asking GitHub for repos…". */
     loadingWords?: string
-    /** The repos it offers now; `loading` while some are still being read, `unreached` in words when an account could not be read. */
-    repos(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string }>
+    /**
+     * The repos it offers now; `loading` while some are still being read, `unreached` in words when
+     * an account could not be read, `hint` in words when the person can have more listed (an account to add).
+     */
+    repos(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }>
   }
   /**
    * The panel that makes a repository a project: asked the trust question, cloned to this computer
