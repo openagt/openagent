@@ -111,6 +111,8 @@ async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
 async function pickedBase(projectId: string, dir: string, settings: Settings, git: GitRunner): Promise<string | undefined> {
   const pick = (await settings.get(START_FROM).catch(() => ({}) as Record<string, never>))[projectId]
   if (pick?.kind === 'local') return currentBranch(dir, git)
+  // One of the folder's own branches, as committed there: by its full name, never taken for origin's.
+  if (pick?.kind === 'branch') return `refs/heads/${pick.branch}`
   return pick?.kind === 'published' ? publishedBase(pick.branch) : undefined
 }
 

@@ -68,7 +68,7 @@ export function StartControl(props: UiComposerControlProps) {
 
 /** The value a project's start pick has in its menu: `main`, `local`, or `published:<branch>`. */
 function pickValue(pick: StartFrom | undefined): string {
-  return pick === undefined ? 'main' : pick.kind === 'local' ? 'local' : `published:${pick.branch}`
+  return pick === undefined ? 'main' : pick.kind === 'local' ? 'local' : `${pick.kind}:${pick.branch}`
 }
 
 /**
@@ -190,6 +190,7 @@ function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: stri
 /** What the button reads for a pick (none is the main branch): the branch's name, the local one marked as such. */
 function startFromLabel(pick: StartFrom | undefined, main: string, local: string): string {
   if (pick?.kind === 'local') return `${local} (local)`
+  if (pick?.kind === 'branch') return `${pick.branch} (local)`
   return pick?.kind === 'published' ? pick.branch : main
 }
 
@@ -239,17 +240,20 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
   const search = usePickerSearch()
   const { open } = search
   // A call that fails on the way is a list that could not be read.
-  const read = useLoaded<{ branches?: string[] } | null>(open ? () => server(host).startBranches(projectId, {}).catch(() => ({})) : null, null, [open, projectId], { remember: `git-branches:start-branches:${projectId}` })
+  const read = useLoaded<{ branches?: string[]; local?: string[] } | null>(open ? () => server(host).startBranches(projectId, {}).catch(() => ({})) : null, null, [open, projectId], { remember: `git-branches:start-branches:${projectId}` })
   const others = read?.branches
+  // The folder's own branches that origin lacks, a branch never pushed among them: after the folder's, before origin's.
+  const own = read?.local
   const rows = useMemo<Row[]>(
     () => [
       { value: 'main', label: main, pick: undefined, description: "The project's main branch, fetched fresh." },
       { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: 'Your branch as committed on this machine; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.' },
+      ...(own ?? []).map((branch): Row => ({ value: `branch:${branch}`, label: `${branch} (local)`, pick: { kind: 'branch', branch } })),
       ...(others ?? []).map((branch): Row => ({ value: `published:${branch}`, label: branch, pick: { kind: 'published', branch } })),
     ],
-    [main, local, others],
+    [main, local, own, others],
   )
-  const picked = pick === undefined ? rows[0]! : pick.kind === 'local' ? rows[1]! : (rows.find(row => row.value === `published:${pick.branch}`) ?? { value: `published:${pick.branch}`, label: pick.branch, pick })
+  const picked = pick === undefined ? rows[0]! : pick.kind === 'local' ? rows[1]! : (rows.find(row => row.value === pickValue(pick)) ?? { value: pickValue(pick), label: startFromLabel(pick, main, local), pick })
   return (
     <SetupRow icon={<GitBranch aria-hidden />} label="Starts from">
     <Combobox.Root<Row>

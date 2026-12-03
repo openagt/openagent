@@ -115,8 +115,11 @@ export interface EffortChoice {
 }
 
 /** What the model's words say, for a reader and for the box's menu button's hover. */
-function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined): string {
-  return `Coding agent: ${current?.label ?? ''} · Model: ${modelLabel(current, model) ?? NOT_PICKED}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
+function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined, defaulted = false): string {
+  const named = modelLabel(current, model)
+  // A model nobody picked is the agent's own default, which a new version of it can change: said, so a change is never a mystery.
+  const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default: none picked)` : ''
+  return `Coding agent: ${current?.label ?? ''} · Model: ${named ?? NOT_PICKED}${why}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
 }
 
 export function AgentMenu({
@@ -354,7 +357,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const levels = modelEfforts(agent, on.model)
   const current = agents.find(one => one.value === agent?.id)
   const level = on.effort !== undefined ? effortLabel(on.effort) : undefined
-  const said = agents.length > 0 ? saidOf(current, on.model, levels, level) : undefined
+  const said = agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   const short = name !== undefined ? shortOf(name, level) : undefined
   useEffect(() => say(said !== undefined ? { words: said, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [said, short, say, box])
@@ -373,11 +376,14 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
         current={withAccounts.find(one => one.value === agent?.id)}
         model={on.model}
         // The level is of the model shown: its agent goes with it, and the model when one is picked.
-        effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, effort }) }}
+        // The model in force is picked with it: a pick of a level alone left the model to the agent's default, which a
+        // new version of the agent changed (Opus 5.5 Medium read Fable 5.2 Medium after an update, nobody picking it).
+        effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, model: on.model, effort }) }}
         busy={busy}
         // An agent picked alone runs on the model it has where none is picked; a model is always one agent's own, so the effort goes with the model it was picked for.
         onAgent={driver => change({ driver, model: undefined, effort: undefined })}
-        onModel={model => change({ driver: agent?.id, model, effort: undefined })}
+        // The level picked goes on with the next model where that model has it.
+        onModel={model => change({ driver: agent?.id, model, effort: on.effort !== undefined && modelEfforts(agent, model).includes(on.effort) ? on.effort : undefined })}
       />
     )
   const menu = (

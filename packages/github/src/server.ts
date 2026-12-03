@@ -282,7 +282,7 @@ export const prTarget = read(async (host: RpcHost): Promise<{ main?: string; sta
   if (origin === undefined) return {}
   const main = origin.slice('origin/'.length)
   const pick = picks[project.id]
-  const branch = pick === undefined ? undefined : pick.kind === 'published' ? pick.branch : await currentBranch(host.root).catch(() => undefined)
+  const branch = pick === undefined ? undefined : pick.kind === 'local' ? await currentBranch(host.root).catch(() => undefined) : pick.branch
   if (branch === undefined || branch === main) return { main }
   // A branch of this machine origin does not have takes no pull request: it goes into the main branch.
   const onOrigin = pick?.kind === 'published' || (await nodeGitRunner()(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], host.root).then(() => true, () => false))
