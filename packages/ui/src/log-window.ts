@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import { limitGoOn, type RunEvent } from '@openagt/hooks'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800
@@ -38,11 +38,17 @@ const WINDOW_MAX = 400
 const WINDOW_REST = 40
 
 const isPrompt = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'start'
+/**
+ * A prompt a batch may start at: not the one OpenAgent went on with after a usage limit stopped the agent. That
+ * prompt goes on with the turn the limit stopped, and the page says the two in one line read off the rows before it
+ * (the switch's notice: whose account hit which limit, whose it went on with), which a batch starting there leaves out.
+ */
+const opensBatch = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'start' && limitGoOn(e.event.prompt) === undefined
 /** A place a turn can be cut at with no step parted from its run of steps: a message of the agent's own. */
 const isSaid = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined
 
 /**
- * Where the batch of lines before `before` starts: at a prompt, so a batch is whole turns, with at
+ * Where the batch of lines before `before` starts: at a prompt (not OpenAgent's after a usage limit), so a batch is whole turns, with at
  * least {@link WINDOW_MIN} lines in it; a turn longer than {@link WINDOW_MAX} is cut at a message
  * of the agent's, or where that many lines end. With `before` the log's length, it is where the log's end, as a page opens on
  * it, starts.
@@ -53,8 +59,8 @@ export function olderFrom(events: readonly RunEvent[], before: number = events.l
   const floor = Math.max(0, end - WINDOW_MAX)
   if (want <= WINDOW_REST) return 0
   let from = want
-  while (from > floor && !isPrompt(events[from])) from--
-  if (!isPrompt(events[from])) {
+  while (from > floor && !opensBatch(events[from])) from--
+  if (!opensBatch(events[from])) {
     // A long turn: cut it at its last message in reach, else where the reach ends.
     from = want
     while (from > floor && !isSaid(events[from])) from--
