@@ -9,6 +9,7 @@ import { useAction } from '../lib/use-action.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftImages, keptDraft, keptDraftImages } from '../lib/draft-handoff.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
+import { untilReached } from '../lib/rpc.js'
 import { Button } from './ui/button.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { AutoMenu, autoCovers, autoSaid, useAutoLevels } from './AutoMenu.js'
@@ -195,8 +196,9 @@ export function AgentComposer({
       if (Object.keys(extras).length > 0) return sendMessage(projectId, text, agentId, picked, extras)
       return picked !== null ? sendMessage(projectId, text, agentId, picked) : sendMessage(projectId, text, agentId)
     }
+    // Sent is sent: one that meets OpenAgent restarting goes once it is back, also after the page was left.
     const outcome = await run(
-      send,
+      () => untilReached(send),
       'Could not send. Your text is kept, try again.',
     )
     if (!outcome.ok) {

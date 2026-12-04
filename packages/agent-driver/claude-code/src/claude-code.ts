@@ -372,6 +372,7 @@ function talking(parser: StreamJsonParser, words: string | Promise<string>, imag
     stopTask: task => parser.stopTask(task),
     stop: () => parser.stop(),
     stopLanded: () => parser.stopLanded(),
+    running: () => parser.running(),
     over: () => parser.over(),
     converse: io => {
       parser.talk(io)

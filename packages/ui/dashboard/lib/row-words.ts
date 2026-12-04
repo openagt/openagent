@@ -61,13 +61,31 @@ export function rowWords(e: RunEvent): RowWords | undefined {
   }
 }
 
+/** The longest a command the restart ended is said in its note, and how many are named before the rest are counted. */
+const ENDED_CHARS = 60
+const ENDED_NAMED = 3
+
+/**
+ * What a restart ended, said short after its note: each command on one line, clipped, the first
+ * few by name and the rest counted; nothing when it ended nothing.
+ */
+function endedBy(cutOff: readonly string[]): string {
+  if (cutOff.length === 0) return ''
+  const named = cutOff.slice(0, ENDED_NAMED).map(what => {
+    const line = what.replace(/\s+/g, ' ').trim()
+    return line.length > ENDED_CHARS ? `${line.slice(0, ENDED_CHARS - 1).trimEnd()}…` : line
+  })
+  const more = cutOff.length - named.length
+  return ` It ended ${named.join('; ')}${more > 0 ? ` and ${more} more` : ''}.`
+}
+
 function driverWords(event: DriverEvent): RowWords | undefined {
   switch (event.type) {
     // OpenAgent's own prompt to a run it paused to restart, or one a usage limit stopped: its note, where the person's message would be.
     case 'start': {
       // "It was updated" only when an update was why: a machine started again is a restart alone.
       const restart = restartOf(event.prompt)
-      if (restart !== undefined) return { said: `OpenAgent restarted${restart.updated ? ' (it was updated)' : ''} and the agent went on where it was. Commands it ran in the background were ended.`, ...(restart.cutOff.length > 0 ? { detail: `Cut off: ${restart.cutOff.join('; ')}` } : {}) }
+      if (restart !== undefined) return { said: `OpenAgent restarted${restart.updated ? ' (it was updated)' : ''} and the agent went on where it was.${endedBy(restart.cutOff)}` }
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined
       if ('switched' in limit) return { said: `A usage limit stopped the agent, and OpenAgent went on with another ${limit.switched.agent} account.` }
