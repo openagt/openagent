@@ -2,6 +2,10 @@
 // 12m 40s", then what the agent said last. The steps it took and what it wrote on the way are
 // behind that line, one click away. A turn still going on, one that failed, and one that said
 // nothing at its end are shown whole.
+//
+// A turn the agent ended and was woken in again (a command it left in the background finished, a
+// subagent sent its message) is a part for each time it worked, as T3 Code has them: each part
+// folds on its own, under a line of its own, so what it said before it waited stays where it was said.
 
 import type { RunEvent } from '@openagt/hooks'
 
@@ -9,6 +13,8 @@ import type { RunEvent } from '@openagt/hooks'
 export interface FoldRow {
   /** The prompt that opens a turn. */
   boundary: boolean
+  /** Which part of its turn the row is in: 0 until the turn first ended, one more after each end. */
+  part: number
   /** The agent's own words: a reply of the turn. */
   reply: boolean
   /** A run of the agent's steps. */
@@ -19,17 +25,21 @@ export interface FoldRow {
   failure: boolean
 }
 
-/** One folded turn: its line stands under its prompt, and `hidden` are the rows behind it. */
+/** One folded part of a turn: `hidden` are the rows behind its line. */
 export interface TurnFold<Row> {
   /** The turn's prompt; `undefined` for the rows before the first prompt shown. */
   prompt: Row | undefined
-  /** What the agent said last: the row the fold ends at, always shown. */
+  /** Which part of the turn. The first one's line stands under the prompt, a later one's before `first`. */
+  part: number
+  /** The part's first row. */
+  first: Row
+  /** What the agent said last in the part: the row the fold ends at, always shown. */
   answer: Row
   hidden: Set<Row>
 }
 
-/** The folds of the chat's rows, in their order. `open`: the last turn still goes on, so it is shown whole. */
-export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow, open: boolean): TurnFold<Row>[] {
+/** The folds of the chat's rows, in their order. `open`: the part of the last turn that still goes on, shown whole. */
+export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow, open: number | undefined): TurnFold<Row>[] {
   const folds: TurnFold<Row>[] = []
   const turns: { prompt: Row | undefined; rows: Row[] }[] = [{ prompt: undefined, rows: [] }]
   for (const row of rows) {
@@ -37,46 +47,75 @@ export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow
     else turns[turns.length - 1]!.rows.push(row)
   }
   turns.forEach((turn, at) => {
-    if (open && at === turns.length - 1) return
-    const said = turn.rows.map(row => ({ row, ...says(row) }))
-    if (said.some(row => row.failure)) return
-    const last = [...said].reverse().find(row => row.reply)
-    if (last === undefined) return
-    const hidden = said.filter(row => row.steps || (row.reply && row !== last && !row.kept)).map(row => row.row)
-    if (hidden.length === 0) return
-    folds.push({ prompt: turn.prompt, answer: last.row, hidden: new Set(hidden) })
+    const parts = new Map<number, (FoldRow & { row: Row })[]>()
+    for (const row of turn.rows) {
+      const said = { row, ...says(row) }
+      parts.set(said.part, [...(parts.get(said.part) ?? []), said])
+    }
+    for (const [part, said] of parts) {
+      if (open !== undefined && at === turns.length - 1 && part >= open) continue
+      if (said.some(row => row.failure)) continue
+      const last = [...said].reverse().find(row => row.reply)
+      if (last === undefined) continue
+      const hidden = said.filter(row => row.steps || (row.reply && row !== last && !row.kept)).map(row => row.row)
+      if (hidden.length === 0) continue
+      folds.push({ prompt: turn.prompt, part, first: said[0]!.row, answer: last.row, hidden: new Set(hidden) })
+    }
   })
   return folds
 }
 
+const isPrompt = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'start'
+const isEnd = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'result'
+
+/** Which part of its turn each event is in, and the part the log's last turn is in now (`live`). */
+export function turnParts(events: readonly RunEvent[]): { partOf: Map<RunEvent, number>; live: number } {
+  const partOf = new Map<RunEvent, number>()
+  let part = 0
+  for (const e of events) {
+    if (isPrompt(e)) part = 0
+    partOf.set(e, part)
+    if (isEnd(e)) part += 1
+  }
+  return { partOf, live: part }
+}
+
 /**
- * How long the agent worked in each turn, by the turn's prompt (`undefined`: the events before the
- * first prompt): from the prompt to the turn's end, and from each time it was woken after that end
- * to the next one. The time it stood idle between two of those is not work.
+ * How long the agent worked in each part of each turn, by the turn's prompt (`undefined`: the
+ * events before the first prompt): from the prompt, or from when it was woken, to the part's end.
+ * The time it stood idle between two parts is no one's work.
  */
-export function turnWork(events: readonly RunEvent[]): Map<RunEvent | undefined, number> {
-  const work = new Map<RunEvent | undefined, number>()
+export function turnWork(events: readonly RunEvent[]): Map<RunEvent | undefined, number[]> {
+  const work = new Map<RunEvent | undefined, number[]>()
   let prompt: RunEvent | undefined
+  let part = 0
   let from: number | undefined
   let last: number | undefined
   const close = (): void => {
-    if (from !== undefined && last !== undefined && last > from) work.set(prompt, (work.get(prompt) ?? 0) + last - from)
+    if (from !== undefined && last !== undefined && last > from) {
+      const parts = work.get(prompt) ?? []
+      parts[part] = last - from
+      work.set(prompt, parts)
+    }
     from = undefined
     last = undefined
   }
   for (const e of events) {
     const at = e.at === undefined ? undefined : Date.parse(e.at)
-    if (e.kind === 'driver' && e.event.type === 'start') {
+    if (isPrompt(e)) {
       close()
       prompt = e
+      part = 0
       from = at
       continue
     }
-    if (at === undefined || Number.isNaN(at)) continue
-    if (e.kind !== 'driver') continue
+    if (at === undefined || Number.isNaN(at) || e.kind !== 'driver') continue
     from ??= at
     last = at
-    if (e.event.type === 'result') close()
+    if (isEnd(e)) {
+      close()
+      part += 1
+    }
   }
   close()
   return work

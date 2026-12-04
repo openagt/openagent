@@ -1467,6 +1467,22 @@ describe('EventList finished turns', () => {
     expect(screen.getByText('Half way.')).toBeTruthy()
   })
 
+  test('a turn the agent was woken in again is a part for each time it worked: each with its line, what it said before it waited left in place', () => {
+    const woken = [...turn, ran('three', 400), said('It came back.', 420), settled(421)]
+    const { rerender } = render(<EventList events={woken} stick={false} />)
+    expect(screen.getAllByRole('button', { name: /^Worked for/ }).map(line => line.textContent)).toEqual(['Worked for 2m 11s', 'Worked for 21s'])
+    // Both answers stand, each under its own line; the steps are behind them.
+    const text = document.body.textContent ?? ''
+    expect(text.indexOf('All done.')).toBeLessThan(text.indexOf('Worked for 21s'))
+    expect(text.indexOf('Worked for 21s')).toBeLessThan(text.indexOf('It came back.'))
+    expect(screen.queryByRole('button', { name: /echo three/ })).toBeNull()
+    // Woken and at work: the first part stays folded, the one going on is whole under "Working for".
+    rerender(<EventList events={woken.slice(0, 8)} working stick={false} />)
+    expect(screen.getByRole('button', { name: 'Worked for 2m 11s' })).toBeTruthy()
+    expect(screen.getByText(/^Working for/)).toBeTruthy()
+    expect(screen.queryByText('Half way.')).toBeNull()
+  })
+
   test('a turn of one answer and no step has no line', () => {
     render(<EventList events={[prompt('hi', 0), said('Hello.', 2), settled(3)]} stick={false} />)
     expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()

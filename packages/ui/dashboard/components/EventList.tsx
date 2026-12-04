@@ -18,7 +18,7 @@ import { Markdown } from './Markdown.js'
 import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
 import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
-import { turnFolds, turnWork, type TurnFold } from '../lib/turn-fold.js'
+import { turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
@@ -1307,22 +1307,27 @@ export function EventList({
     if (steeredText(e) !== undefined && replyBefore) steeredAfter.add(replyBefore)
     replyBefore = !isTurnBoundary(e) && textOf(e) !== null ? e : undefined
   }
+  const whole = cutTurn.length > 0 ? [...cutTurn, ...events] : events
+  const parts = turnParts(whole)
   const folds = turnFolds(
     listed,
     e => ({
       boundary: isTurnBoundary(e),
+      part: parts.partOf.get(e) ?? 0,
       reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
       steps: steps.has(e),
       kept: asked.has(e) || steeredAfter.has(e),
       failure: isFailure(e),
     }),
-    stillOpen,
+    stillOpen ? parts.live : undefined,
   )
-  const work = turnWork(cutTurn.length > 0 ? [...cutTurn, ...events] : events)
-  const foldKey = (fold: TurnFold<RunEvent>): string => (fold.prompt ? idOf(fold.prompt) : 'before')
+  const work = turnWork(whole)
+  const foldKey = (fold: TurnFold<RunEvent>): string => `${fold.prompt ? idOf(fold.prompt) : 'before'}${fold.part > 0 ? `:${fold.part}` : ''}`
   const isFolded = (fold: TurnFold<RunEvent>): boolean => turnsOpen === toggled.has(foldKey(fold))
-  const foldByPrompt = new Map(folds.map(fold => [fold.prompt, fold]))
-  const spans = folds.map(fold => ({ fold, from: fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.answer) }))
+  // A turn's first part has its line under the prompt; a part the agent was woken for, before its first row.
+  const foldByPrompt = new Map(folds.filter(fold => fold.part === 0).map(fold => [fold.prompt, fold]))
+  const foldByFirst = new Map(folds.filter(fold => fold.part > 0).map(fold => [fold.first, fold]))
+  const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? listed.indexOf(fold.first) - 1 : fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.answer) }))
   // The folded turn a place between two rows is in: what stands there (a subagent's row, the
   // session's set-up line) is behind the turn's line too.
   const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
@@ -1333,7 +1338,7 @@ export function EventList({
     return (
       <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
         <FoldLine
-          ms={work.get(fold.prompt ?? cutTurn.find(isTurnBoundary))}
+          ms={work.get(fold.prompt ?? cutTurn.find(isTurnBoundary))?.[fold.part]}
           open={!isFolded(fold)}
           endedAt={fold.answer.at ?? ended}
           onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
@@ -1342,14 +1347,19 @@ export function EventList({
     )
   }
   const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
-  // The turn going on has its line too, counting, where its fold's line will be.
+  // The part going on has its line too, counting, where its fold's line will be: under the prompt,
+  // or, once the agent was woken, before the first row it made since.
   const lastPrompt = working ? [...listed].reverse().find(isTurnBoundary) : undefined
-  const workingLine = (e: RunEvent): ReactNode =>
-    e === lastPrompt && turnStart !== undefined && !settingUp ? (
-      <MessageScrollerItem key={`working-${idOf(e)}`} messageId={`fold-${idOf(e)}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+  const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
+  const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart) : undefined
+  const liveItem = (id: string): ReactNode =>
+    turnStart !== undefined && !settingUp ? (
+      <MessageScrollerItem key={`working-${id}`} messageId={`fold-${id}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
         <WorkingLine since={turnStart} />
       </MessageScrollerItem>
     ) : null
+  const workingLine = (e: RunEvent): ReactNode => (e === lastPrompt && livePart === 0 ? liveItem(idOf(e)) : null)
+  const wokenLine = (): ReactNode => (lastPrompt !== undefined && livePart > 0 ? liveItem(`${idOf(lastPrompt)}:${livePart}`) : null)
 
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
@@ -1419,6 +1429,8 @@ export function EventList({
                   </MessageScrollerItem>
                 )}
                 {i === 0 && !isTurnBoundary(e) && foldLine(foldByPrompt.get(undefined))}
+                {foldLine(foldByFirst.get(e))}
+                {e === liveFirst && wokenLine()}
                 {i === setupAt && !foldedAt(i) && setupRow}
                 {!foldedAt(i) && startedRows(i)}
                 {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-3 first:mt-0' : ''}`}>
@@ -1479,6 +1491,7 @@ export function EventList({
               )
             })}
             {listed.length === setupAt && setupRow}
+            {liveFirst === undefined && wokenLine()}
             {startedRows(listed.length)}
             {written && (
               <MessageScrollerItem messageId="writing" className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">

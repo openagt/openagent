@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
-import { turnFolds, turnWork, type FoldRow } from './turn-fold.js'
+import { turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
-// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure.
-const says = (row: string): FoldRow => ({ boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
-const folds = (rows: string[], open = false) => turnFolds(rows, says, open).map(fold => ({ prompt: fold.prompt, answer: fold.answer, hidden: [...fold.hidden] }))
+// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure; '@2' after it: in the turn's part 2.
+const says = (row: string): FoldRow => ({ part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
+const folds = (rows: string[], open?: number) => turnFolds(rows, says, open).map(fold => ({ prompt: fold.prompt, answer: fold.answer, hidden: [...fold.hidden] }))
 
 describe('turnFolds', () => {
   test('a finished turn hides its steps and the replies before its last one', () => {
@@ -16,7 +16,7 @@ describe('turnFolds', () => {
   })
 
   test('the turn still going on, a failed one, one with no reply and one with nothing to hide are shown whole', () => {
-    expect(folds(['P1', 's1', 'r1', 'P2', 's2', 'r2'], true).map(fold => fold.prompt)).toEqual(['P1'])
+    expect(folds(['P1', 's1', 'r1', 'P2', 's2', 'r2'], 0).map(fold => fold.prompt)).toEqual(['P1'])
     expect(folds(['P1', 's1', 'x1', 'r1'])).toEqual([])
     expect(folds(['P1', 's1'])).toEqual([])
     expect(folds(['P1', 'r1'])).toEqual([])
@@ -27,11 +27,32 @@ describe('turnFolds', () => {
   })
 })
 
+describe('a turn the agent was woken in again', () => {
+  test('each part folds on its own: what it said before it waited stays, and the part still going on is shown whole', () => {
+    const rows = ['P1', 's1', 'r1', 's2@1', 'r2@1', 's3@2', 'r3@2']
+    expect(turnFolds(rows, says, undefined).map(fold => [fold.part, fold.first, fold.answer, [...fold.hidden]])).toEqual([
+      [0, 's1', 'r1', ['s1']],
+      [1, 's2@1', 'r2@1', ['s2@1']],
+      [2, 's3@2', 'r3@2', ['s3@2']],
+    ])
+    expect(turnFolds(rows, says, 2).map(fold => fold.part)).toEqual([0, 1])
+  })
+
+  test('the parts of a log: one more after each end of the turn, from 0 again at a prompt', () => {
+    const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+    const events = [driver({ type: 'start', prompt: 'go' }), driver({ type: 'text', text: 'a' }), driver({ type: 'result', text: '' }), driver({ type: 'text', text: 'b' }), driver({ type: 'start', prompt: 'more' }), driver({ type: 'text', text: 'c' })]
+    const { partOf, live } = turnParts(events)
+    expect(events.map(e => partOf.get(e))).toEqual([0, 0, 0, 1, 0, 0])
+    expect(live).toBe(0)
+    expect(turnParts(events.slice(0, 4)).live).toBe(1)
+  })
+})
+
 describe('turnWork', () => {
   const at = (seconds: number): string => new Date(Date.UTC(2026, 0, 1, 10, 0, seconds)).toISOString()
   const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event'], seconds: number): RunEvent => ({ kind: 'driver', event, at: at(seconds) })
 
-  test('counts from the prompt to the turn\'s end, and again from a wake to the next end; the idle time between is not work', () => {
+  test('each part of a turn is counted on its own, from the prompt or the wake to its end; the idle time between is no one\'s', () => {
     const first = driver({ type: 'start', prompt: 'go' }, 0)
     const second = driver({ type: 'start', prompt: 'more' }, 1000)
     const events = [
@@ -45,7 +66,7 @@ describe('turnWork', () => {
       driver({ type: 'text', text: 'c' }, 1005),
     ]
     const work = turnWork(events)
-    expect(work.get(first)).toBe(60_000)
-    expect(work.get(second)).toBe(5_000)
+    expect(work.get(first)).toEqual([40_000, 20_000])
+    expect(work.get(second)).toEqual([5_000])
   })
 })
