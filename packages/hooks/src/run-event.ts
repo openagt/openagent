@@ -215,6 +215,26 @@ export function restartedCutOff(prompt: string): string[] | undefined {
   return rest?.split('\n').map(line => line.replace(/^- /, ''))
 }
 
+// A turn its coding agent's usage limit stopped goes on with OpenAgent's words to the agent, never
+// the person's: on another account at once (`rotation.ts`), or on the same one once it has room
+// again (`limit-stop.ts`). A reader of the run's prompts (the chat) knows them by these words and
+// shows them as OpenAgent's note, as it does {@link RESTARTED_PROMPT}.
+
+/** What the next account is told after a usage limit switched the session to it: the prompt is in the conversation already. */
+export function switchedAccountPrompt(agent: string): string {
+  return `A usage limit stopped you. The work goes on now on another ${agent} account: continue where you stopped.`
+}
+
+/** What a run its usage limit stopped is told when it goes on once there is room again: the conversation is there, the turn is not finished. */
+export const ROOM_AGAIN_PROMPT = 'A usage limit stopped your last turn before it was done. There is room again now: continue from where you stopped.'
+
+/** Which of OpenAgent's prompts after a usage limit `prompt` is, with the agent a switch went on with; undefined when it is none. */
+export function limitGoOn(prompt: string): { switched: { agent: string } } | { roomAgain: true } | undefined {
+  if (prompt === ROOM_AGAIN_PROMPT) return { roomAgain: true }
+  const agent = /^A usage limit stopped you\. The work goes on now on another (.+) account: continue where you stopped\.$/.exec(prompt)?.[1]
+  return agent !== undefined && prompt === switchedAccountPrompt(agent) ? { switched: { agent } } : undefined
+}
+
 // The answer to a question a run stopped on goes back to its agent as one sentence, and a skip as
 // another, the same for every module that answers and every host that resumes: a reader of the
 // run's prompts (the chat) reads the question and its answer back off them ({@link answeredQuestion}).

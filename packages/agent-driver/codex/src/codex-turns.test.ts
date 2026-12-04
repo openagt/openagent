@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { PassThrough, Readable } from 'node:stream'
-import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, goOn, nameOwnAccount, OWN_NAME, readAccounts, useFirst, UsageLimitError } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, nameOwnAccount, OWN_NAME, readAccounts, useFirst, UsageLimitError } from '@openagt/agent-driver'
+import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { codexAccountsDir } from './codex-accounts.js'
 import { CodexDriver } from './codex.js'
 import { codexLogins } from './logins.js'
@@ -123,7 +123,7 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
     assert.equal(await readlink(join(folder, 'home', 'auth.json')), join(folder, 'auth.json'))
     // The same conversation, told to go on: the prompt is in it already.
     assert.deepEqual(seen[1]!.messages.find(m => m.method === 'thread/resume')?.params?.['threadId'], 'thread-1')
-    assert.equal(said(seen[1]!), goOn('Codex'))
+    assert.equal(said(seen[1]!), switchedAccountPrompt('Codex'))
     assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Codex: Rom's hit its limit, free again in 2 h." }])
     const after = readAccounts(path)
     assert.equal(after.find(a => a.name === 'Rom')?.limitedUntil, NOW + 2 * HOUR)

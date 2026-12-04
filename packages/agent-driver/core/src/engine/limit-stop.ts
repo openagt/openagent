@@ -16,9 +16,6 @@ import { liveDir } from './live-card.js'
 // reading it gave just before it exited; that is read here, with whether an account of the
 // machine's has room now, so the page can say when the run can go on and go on at one press.
 
-/** What a run its usage limit stopped is told when it goes on: the conversation is there, the turn is not finished. */
-export const LIMIT_GO_ON = 'A usage limit stopped your last turn before it was done. There is room again now: continue from where you stopped.'
-
 /** A run its usage limit stopped: the window that did, when it resets, and the account with room now, where the machine has one. */
 export interface LimitStop {
   /** The quota window that stopped it, as the agent names it: `five_hour`, `seven_day`. */

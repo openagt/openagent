@@ -89,7 +89,7 @@ export {
   freesIn,
   OWN_NAME,
 } from './accounts/accounts.js'
-export { accountRotation, goOn, UsageLimitError, type AccountsOption } from './accounts/rotation.js'
+export { accountRotation, UsageLimitError, type AccountsOption } from './accounts/rotation.js'
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'
 export { summaryOf, standing, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'

@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
-import { answersPrompt, continuationPrompt, RESTARTED_PROMPT } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt, RESTARTED_PROMPT, ROOM_AGAIN_PROMPT } from '@openagt/hooks'
 import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -523,6 +523,21 @@ describe('EventList question and answer', () => {
     const note = screen.getByText(/^OpenAgent restarted \(it was updated\) and the agent went on where it was/).closest('[data-message-id]')!
     expect(note.hasAttribute('data-prompt')).toBe(false)
     expect(screen.getByText('Going on with the parser.')).toBeTruthy()
+  })
+
+  test("after a usage limit, the prompt the run went on with once there was room again is OpenAgent's note, not my message", () => {
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
+      { kind: 'driver', event: { type: 'error', message: "You've hit your 5-hour limit" } },
+      { kind: 'end', ok: false, detail: 'claude-code exited (1)' },
+      { kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } },
+      { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } },
+    ]
+    render(<EventList events={events} stick={false} />)
+    expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
+    expect(screen.queryByText(ROOM_AGAIN_PROMPT)).toBeNull()
+    const note = screen.getByText('The usage limit has room again, and the agent went on where it stopped.').closest('[data-message-id]')!
+    expect(note.hasAttribute('data-prompt')).toBe(false)
   })
 
   test('the questions answered at once are one box, a row per question with its answer under it', () => {

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { RESTARTED_PROMPT, restartedPrompt, type RunEvent } from '@openagt/hooks'
+import { RESTARTED_PROMPT, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, type RunEvent } from '@openagt/hooks'
 import { formatRunEvent } from '../../src/client.js'
 import { formatResetMoment } from './format-date.js'
-import { rowWords } from './row-words.js'
+import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 
 // The chat's words for the rows the terminal writes with glyphs. Each is said as a chat says
 // things — no ■ ◆ ✗, no indent, no machine's spelling of a time — and anything this does not name
@@ -36,6 +36,11 @@ describe('the chat says a row in its own words', () => {
     // With what the restart cut off, said as the note's detail.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test:changed', 'Review the diff']) } })?.detail).toBe('Cut off: pnpm test:changed; Review the diff')
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
+    // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The usage limit has room again, and the agent went on where it stopped.' })
+    expect([RESTARTED_PROMPT, switchedAccountPrompt('Codex'), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
+    expect(isOpenAgentsPrompt('A usage limit stopped you. Why?')).toBe(false)
     expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
       said: 'gh is not logged in',
       detail: 'run gh auth login',

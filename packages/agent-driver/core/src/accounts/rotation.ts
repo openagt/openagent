@@ -1,6 +1,6 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
-import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn, TeamCaller } from '@openagt/hooks'
+import { switchedAccountPrompt, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
 
 // The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
 // free account of the list, and one its account's limit stops goes on, the same conversation, with
@@ -26,11 +26,6 @@ export interface AccountsOption {
 /** Every account the session may use is at its limit: the turn cannot go on. */
 export class UsageLimitError extends Error {
   override readonly name = 'UsageLimitError'
-}
-
-/** What the next account is told after a switch: the prompt is in the conversation already. */
-export function goOn(agent: string): string {
-  return `A usage limit stopped you. The work goes on now on another ${agent} account: continue where you stopped.`
 }
 
 /** What {@link turnOnAccounts} runs a turn with. */
@@ -100,7 +95,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     // The prompt is in the conversation already: the next account is told to go on with it, and
     // nothing of what went with it is handed over twice.
     const { attached: _attached, added: _added, images: _images, inbox: _inbox, onInboxLine: _onInboxLine, ...rest } = on.opts
-    said = goOn(on.agent)
+    said = switchedAccountPrompt(on.agent)
     sent = { ...rest, resume: true }
   }
 }

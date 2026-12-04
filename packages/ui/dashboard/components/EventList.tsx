@@ -1,13 +1,13 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
-import { answeredQuestion, restartedCutOff, type QuestionAnswered } from '@openagt/hooks'
+import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
-import { rowWords, type RowWords } from '../lib/row-words.js'
+import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
 import { formatAge } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
@@ -67,8 +67,8 @@ import {
 // the agent writes in Markdown, and a prompt may too.
 function messageText(e: RunEvent): string | null {
   if (e.kind !== 'driver') return null
-  // The prompt OpenAgent resumes a run with after it restarted is its note, not the person's message (row-words.ts).
-  if (e.event.type === 'start') return restartedCutOff(e.event.prompt) !== undefined ? null : e.event.prompt
+  // The prompt OpenAgent resumes a run with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
+  if (e.event.type === 'start') return isOpenAgentsPrompt(e.event.prompt) ? null : e.event.prompt
   if (e.event.type === 'text') return e.event.text
   return null
 }
