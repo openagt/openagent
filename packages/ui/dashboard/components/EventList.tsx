@@ -1499,9 +1499,9 @@ export function EventList({
                       {(formatRunEvent(e) ?? '').trim()}
                     </span>
                   )}
-                  {/* A line of steps, a message or a subagent's message has no time at its end, as Claude
+                  {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                       Code's has none: the column it takes would narrow a message being written as it lands. */}
-                  {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && (
+                  {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && (
                     <Tooltip>
                       <TooltipTrigger render={<span className={TIME} />}>
                         {formatAge(at)}
