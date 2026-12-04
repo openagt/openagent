@@ -1085,6 +1085,8 @@ describe('EventList subagent rows', () => {
       { kind: 'driver', event: { type: 'text', text: 'Landed it.' }, at: time('05:00') },
     ]
     const { container } = render(<EventList events={later} stick={false} />)
+    // The first turn is over: its work is behind its line.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Worked/ })[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 agents' }))
     expect(screen.getByText('50s')).toBeTruthy()
     const text = container.textContent ?? ''
@@ -1434,6 +1436,45 @@ describe('EventList queued messages', () => {
   })
 })
 
+// A finished turn is its line and its answer, as T3 Code folds one.
+describe('EventList finished turns', () => {
+  const at = (seconds: number): string => new Date(Date.UTC(2026, 0, 1, 10, 0, seconds)).toISOString()
+  const prompt = (text: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text }, at: at(seconds) })
+  const ran = (id: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `echo ${id}`, id }, at: at(seconds) })
+  const said = (text: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'text', text }, at: at(seconds) })
+  const settled = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'result', text: '' }, at: at(seconds) })
+  const turn = [prompt('go', 0), said('Looking at it.', 5), ran('one', 10), said('Half way.', 60), ran('two', 70), said('All done.', 130), settled(131)]
+
+  test('its steps and what the agent wrote on the way are behind one line, which says how long it worked and opens them', () => {
+    render(<EventList events={turn} stick={false} />)
+    expect(screen.getByText('All done.')).toBeTruthy()
+    expect(screen.queryByText('Half way.')).toBeNull()
+    expect(screen.queryByRole('button', { name: /echo one/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(screen.getByText('Looking at it.')).toBeTruthy()
+    expect(screen.getByText('Half way.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /echo one/ })).toBeTruthy()
+    // The line closes it again.
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(screen.queryByText('Half way.')).toBeNull()
+  })
+
+  test('a turn still going on is shown whole, and one that failed too', () => {
+    const { rerender } = render(<EventList events={turn.slice(0, 5)} working stick={false} />)
+    expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()
+    expect(screen.getByText('Half way.')).toBeTruthy()
+    rerender(<EventList events={[...turn.slice(0, 6), { kind: 'driver', event: { type: 'error', message: 'It broke.' }, at: at(140) }]} stick={false} />)
+    expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()
+    expect(screen.getByText('Half way.')).toBeTruthy()
+  })
+
+  test('a turn of one answer and no step has no line', () => {
+    render(<EventList events={[prompt('hi', 0), said('Hello.', 2), settled(3)]} stick={false} />)
+    expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()
+    expect(screen.getByText('Hello.')).toBeTruthy()
+  })
+})
+
 // A row for each file a turn's edits changed, at the end of the turn.
 describe('EventList changed files', () => {
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
@@ -1451,8 +1492,11 @@ describe('EventList changed files', () => {
   test('an ended turn\'s files are a row each right after its last row, before the next prompt; the last turn\'s close the chat', () => {
     const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), { ...said }, prompt('more'), ...edit('c2', `${WS}/src/b.ts`, 5, 0), { ...said }, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
-    // The first turn's work opens with the session's set-up: no row of its own.
-    expect(ids()).toEqual(['turn:1', '1', '3', 'changes-turn:2', 'turn:2', '5', '7', 'changes-last'])
+    // Each ended turn is its line and what the agent said last; the steps are behind the line.
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-turn:2', 'turn:2', 'fold-turn:2', '7', 'changes-last'])
+    // Opened, the first turn's work opens with the session's set-up: no row of its own.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Worked/ })[0]!)
+    expect(ids().slice(0, 4)).toEqual(['turn:1', 'fold-turn:1', '1', '3'])
     expect(rows()).toEqual(['A.md+2 −1', 'b.ts+5 −0'])
   })
 
@@ -1498,19 +1542,20 @@ describe('EventList changed files', () => {
   test('a message just sent leaves the ended turn\'s files where they were, above it: they do not go and come back', () => {
     const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     const { rerender } = render(<EventList events={events} stick={false} />)
-    expect(ids()).toEqual(['turn:1', '1', '3', 'changes-last'])
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last'])
     rerender(<EventList events={events} sending="and more" working stick={false} />)
-    expect(ids()).toEqual(['turn:1', '1', '3', 'changes-last', 'turn:2'])
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last', 'turn:2'])
     expect(rows()).toEqual(['A.md+2 −1'])
     // Its own prompt line arrives: the same rows, above it.
     rerender(<EventList events={[...events, prompt('and more')]} working stick={false} />)
-    expect(ids()).toEqual(['turn:1', '1', '3', 'changes-turn:2', 'turn:2'])
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-turn:2', 'turn:2'])
     expect(rows()).toEqual(['A.md+2 −1'])
   })
 
   test("the folded line of the turn's calls counts the commands and names the edited file; inside, the edit has its size", () => {
     const events = [prompt('go'), { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } } as RunEvent, ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Worked/ }))
     const line = screen.getByRole('button', { name: 'Ran a command, edited A.md' }).parentElement!
     expect(line.textContent).toBe('Ran a command, edited A.md+2−12 added, 1 removed')
     fireEvent.click(line)

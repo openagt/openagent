@@ -232,8 +232,8 @@ describe('the chat of a long run', () => {
     const edit = (id: string, path: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text: '', held: true, changed: [{ path: `/repo/${path}`, added: 1, removed: 0 }] } })
     const events = [said('half way'), { kind: 'driver', event: { type: 'action', label: 'Edit', detail: '/repo/b.ts', id: 'e2' } } as RunEvent, edit('e2', 'b.ts'), said('all done'), { kind: 'driver', event: { type: 'result', text: 'all done' } } as RunEvent]
     render(<EventList events={events} before={window(40, 1, [], [prompt('the long one'), edit('e1', 'a.ts')])} setup={SETUP} stick={false} />)
-    // In the order written: with no prompt among them, nothing is the "first turn" to gather under.
-    expect(rowIds().slice(0, 1)).toEqual(['40'])
+    // The turn is over: its line, then what the agent said last. With no prompt among them, nothing is the "first turn" to gather under.
+    expect(rowIds().slice(0, 2)).toEqual(['fold-before', '43'])
     // Both files of the turn, the one edited before the cut too.
     expect(screen.getByText('a.ts')).toBeTruthy()
     expect(screen.getAllByText('b.ts').length).toBeGreaterThan(0)
