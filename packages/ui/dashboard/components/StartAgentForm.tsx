@@ -132,9 +132,11 @@ export function StartAgentForm({
   const publishPick = autoPickIn(preferences.publish, levels)
 
   // Asked again at each change of the picks, and once what the modules said would stop the run is
-  // fixed: the host's own check says what is still in the way.
+  // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
+  // in, which only found what stops it: the check was asked twice on every load.
   const runItems = (attention ?? []).filter(item => item.scope === 'run').length
-  const readiness = useLoaded(() => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, options)), null, [projectId, JSON.stringify(options), runItems, host?.id])
+  const fixes = useTimesFewer(runItems)
+  const readiness = useLoaded(() => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, options)), null, [projectId, JSON.stringify(options), fixes, host?.id])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
@@ -300,4 +302,12 @@ function said(line: string): { title: ReactNode; detail?: ReactNode } {
   const end = line.search(/\.\s+(?=[A-Z`@])/)
   if (end <= 0 || end > 140) return { title: <InlineMarkdown text={line} /> }
   return { title: <InlineMarkdown text={line.slice(0, end + 1)} />, detail: <InlineMarkdown text={line.slice(end + 1).trim()} /> }
+}
+
+/** How many times `count` went down since the form was drawn: what stopped the run fixed, not more of it found. */
+function useTimesFewer(count: number): number {
+  const seen = useRef({ count, fewer: 0 })
+  if (count < seen.current.count) seen.current.fewer++
+  seen.current.count = count
+  return seen.current.fewer
 }

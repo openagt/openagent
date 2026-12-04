@@ -70,7 +70,7 @@ test('Next in "Add project" keeps the keyboard while it waits and takes no secon
     const form = page.getByRole('dialog', { name: 'Add project' })
     await form.getByText('not read yet').waitFor()
     await waits(page, next, () => form.getByRole('button', { name: 'Next' }).click(), /^Next$/)
-  })
+  }, { callsEach: true })
 })
 
 test('Escape in a question over a working run closes the question and stops nothing', needsChrome, async () => {
@@ -94,7 +94,7 @@ test('Escape in a question over a working run closes the question and stops noth
     await page.waitForTimeout(500)
     assert.equal(stops, 0, 'no stop was sent')
     await runIn('hold the escape', ['running'])
-  })
+  }, { callsEach: true })
 })
 
 test("a git account forgotten from its row in Settings › Permissions leaves the keyboard in Settings", needsChrome, async () => {
@@ -118,7 +118,7 @@ test("a git account forgotten from its row in Settings › Permissions leaves th
     const inSettings = `!!document.activeElement?.closest('main')`
     await page.waitForFunction(inSettings, undefined, { timeout: 10_000 }).catch(() => {})
     assert.ok(await page.evaluate(inSettings), `the keyboard is in Settings, not on ${await focused(page)}`)
-  })
+  }, { callsEach: true })
 })
 
 /** The one button under the message box, which opens its menu. */
@@ -190,7 +190,7 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()
     await typedOnPicker(page, 'The agent starts from', 'Search branches', button => button.textContent())
-  })
+  }, { callsEach: true })
 })
 
 test("a letter typed on a no-project session's Repos starts its search and ticks nothing", needsChrome, async () => {

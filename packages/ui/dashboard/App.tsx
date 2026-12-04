@@ -475,12 +475,21 @@ export function App() {
   // no feed.
   const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, replayed } = useLiveEvents(projectId, agentId)
   // The run's feed says it ended before the runs poll does: read the runs now, so its page stops
-  // reading as running (and its handoff is read) without waiting up to a poll for it.
-  const ends = events.filter(e => e.kind === 'end').length
+  // reading as running (and its handoff is read) without waiting up to a poll for it. Only an end
+  // that comes after what the feed replays: the page of a run that ended before it was opened read
+  // the runs as it opened, and they said so already.
+  const lastEnd = events.filter(e => e.kind === 'end').at(-1)
+  const endReplayed = useRef<{ replayed: boolean; end: unknown }>({ replayed: false, end: undefined })
   useEffect(() => {
-    if (ends > 0) reload()
+    const seen = endReplayed.current
+    if (!replayed) endReplayed.current = { replayed: false, end: undefined }
+    else if (!seen.replayed) endReplayed.current = { replayed: true, end: lastEnd }
+    else if (lastEnd !== undefined && lastEnd !== seen.end) {
+      seen.end = lastEnd
+      reload()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ends])
+  }, [lastEnd, replayed])
 
   // Is an agent working (#875)? Drives the mark and the tab icon, and the Overview's agents at work.
   const activeAgents = useActiveAgents()

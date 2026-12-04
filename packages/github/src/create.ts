@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { remoteNames, type GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 
 /**
@@ -25,7 +25,7 @@ export type CreateOutcome =
 
 /** Whether the repository at `cwd` has an `origin` remote. */
 async function hasOrigin(cwd: string, git: GitRunner): Promise<boolean> {
-  return git(['remote'], cwd).then(out => out.split('\n').some(line => line.trim() === 'origin'), () => false)
+  return (await remoteNames(cwd, git)).includes('origin')
 }
 
 /** The repository the project would become: `<the logged-in account>/<the project folder's name>`. */

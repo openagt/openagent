@@ -1,5 +1,5 @@
 import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, repositoryStamp, type GitRunner } from '@openagt/hooks'
 import { basename } from 'node:path'
 import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'
@@ -75,10 +75,39 @@ const SEP = String.fromCharCode(31)
  * The state of each branch named, in that order. One read of the checkouts serves them all.
  * `from` is the commit they were made at, when the caller knows it; one this machine does not
  * have is no base, and the default branch is.
+ *
+ * A run's page asks its branch for two of its parts a moment apart (its handoff, its pull
+ * request), and each read starts a dozen gits: the same read asked again within
+ * {@link KEPT_MS}, while the repository's refs, HEAD, index and config stay as they are
+ * (`repositoryStamp`), is answered by the first. A commit, a push or a merge writes a ref, and is
+ * read at once; the uncommitted files of a checkout, which no stamp sees, are at most that old. A
+ * copy with no remote is read each time: what it says of the folder it was copied from is that
+ * folder's.
  */
 export async function readBranchStates(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string): Promise<BranchState[]> {
+  const [stamp, hasRemote] = await Promise.all([repositoryStamp(repo), repoHasRemote(repo, git)])
+  if (stamp === undefined || !hasRemote) return readNow(repo, branches, git, from)
+  let answers = kept.get(git)
+  if (!answers) kept.set(git, (answers = new Map()))
+  const now = Date.now()
+  for (const [key, known] of answers) if (now - known.at >= KEPT_MS) answers.delete(key)
+  const key = JSON.stringify([repo, branches, from ?? null])
+  const known = answers.get(key)
+  if (known?.stamp === stamp) return known.answer
+  const answer = readNow(repo, branches, git, from)
+  answers.set(key, { stamp, at: now, answer })
+  return answer
+}
+
+/** How long a read of branches answers the same read again, at most. */
+const KEPT_MS = 2_000
+
+/** The reads of branches lately asked, per runner (a test's own is never answered with another's), by what they ask. */
+const kept = new WeakMap<GitRunner, Map<string, { stamp: string; at: number; answer: Promise<BranchState[]> }>>()
+
+async function readNow(repo: string, branches: readonly string[], git: GitRunner, from: string | undefined): Promise<BranchState[]> {
   const ask = soft(git, repo)
-  const [hasRemote, base, checkouts, start] = await Promise.all([repoHasRemote(repo, git), detectBase(ask), checkoutsByBranch(repo, git), from !== undefined ? commitOf(ask, from) : undefined])
+  const [hasRemote, base, checkouts, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), checkoutsByBranch(repo, git), from !== undefined ? commitOf(ask, from) : undefined])
   // Only a copy with nowhere to push has its folder to answer for: one with a remote goes back by a pull request.
   const folder = hasRemote ? undefined : await copiedFrom(repo, git)
   const states: BranchState[] = []
@@ -163,12 +192,17 @@ export function soft(git: GitRunner, cwd: string): (args: string[]) => Promise<s
   return args => git(args, cwd).catch(() => '')
 }
 
-/** The project's default branch: what the remote points HEAD at, else the first local conventional one. */
-export async function detectBase(ask: (args: string[]) => Promise<string>): Promise<string | undefined> {
-  const head = (await ask(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).trim()
+/**
+ * The project's default branch: what the remote points HEAD at, else the first local conventional
+ * one. Read again only once the refs it is read from changed (`keptGit`): a run's page reads its
+ * branch for two of its parts at once.
+ */
+export async function detectBase(git: GitRunner, repo: string): Promise<string | undefined> {
+  const kept = (args: string[], ref: string): Promise<string> => keptGit(git, args, repo, folders => refFiles(folders.common, ref)).then(out => out.trim(), () => '')
+  const head = await kept(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], 'refs/remotes/origin/HEAD')
   if (head) return head
   for (const name of ['main', 'master']) {
-    if ((await ask(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])).trim()) return name
+    if (await kept(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], `refs/heads/${name}`)) return name
   }
   return undefined
 }

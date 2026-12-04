@@ -7,7 +7,9 @@ import { RPC_HANDLERS, RPC_EVENT_STREAM } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
-import { sendBody } from './compress.js'
+import { BATCH_MOST, RPC_BATCH, batchLine } from '../rpc-batch.js'
+import { sendBody, takesGzip } from './compress.js'
+import { constants as zlib, createGzip } from 'node:zlib'
 
 /**
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
@@ -199,6 +201,66 @@ function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
 /** How often the changes stream says it is still there when nothing changed. */
 const CHANGES_ALIVE_MS = 25_000
 
+/** Whether `name` is a call the mount answers: one of the dashboard's RPCs, or a module's function (`<module>/<name>`). */
+function isCall(name: string): boolean {
+  return moduleCallOf(name) !== undefined || RPC_HANDLERS[name] !== undefined
+}
+
+/** What the call `name` answers with `args`, as the status and body of a request of its own: its return value, or why there is none. */
+async function answer(name: string, args: unknown[]): Promise<{ status: number; body: { ret?: unknown; error?: string } }> {
+  const moduleCall = moduleCallOf(name)
+  const handler = moduleCall ? undefined : RPC_HANDLERS[name]
+  if (!moduleCall && !handler) return { status: 404, body: { error: `no such RPC: ${name}` } }
+  try {
+    // A module's function, with the module and the function the path says, in the project sent first.
+    const ret = moduleCall ? await callModule(args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await handler!(...(args as never[]))
+    return { status: 200, body: { ret } }
+  } catch (err) {
+    // An RPC that throws is a failed call, not a dead daemon: answered, and the daemon stays up.
+    return { status: 500, body: { error: errorMessage(err) } }
+  }
+}
+
+/**
+ * Answer the calls a page asked together (`rpc-batch.ts`), sent `[[name, args], ...]`: all asked at
+ * once, each answered on a line of its own the moment it is ready, gzipped for a browser that takes
+ * it and flushed line by line, so the page has each answer as soon as one sent alone would have come.
+ */
+async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (!isJsonRequest(req)) return sendJson(req, res, 415, { error: 'a call is sent as application/json' })
+  const sent = JSON.parse((await readBody(req)) || '[]') as unknown
+  const calls = Array.isArray(sent) ? sent : []
+  const wellFormed = (call: unknown): call is [string, unknown[]] => Array.isArray(call) && typeof call[0] === 'string' && Array.isArray(call[1])
+  if (!Array.isArray(sent) || calls.length > BATCH_MOST || !calls.every(wellFormed)) {
+    return sendJson(req, res, 400, { error: `a batch is a JSON array of at most ${BATCH_MOST} [name, arguments] pairs` })
+  }
+  const zipped = takesGzip(req)
+  res.writeHead(200, {
+    'content-type': 'application/x-ndjson',
+    'cache-control': 'no-store',
+    // A proxy in front of the dashboard must not hold the lines back.
+    'x-accel-buffering': 'no',
+    vary: 'accept-encoding',
+    ...(zipped ? { 'content-encoding': 'gzip' } : {}),
+  })
+  const gzip = zipped ? createGzip() : undefined
+  gzip?.pipe(res)
+  const write = (line: string): void => {
+    if (res.destroyed) return
+    if (!gzip) return void res.write(line)
+    gzip.write(line)
+    gzip.flush(zlib.Z_SYNC_FLUSH)
+  }
+  await Promise.all(
+    calls.map(async ([name, args], at) => {
+      const { status, body } = await answer(name, args)
+      write(batchLine(at, status, JSON.stringify(body)))
+    }),
+  )
+  if (gzip) gzip.end()
+  else res.end()
+}
+
 /**
  * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/hooks/rpc`), sent
@@ -244,9 +306,11 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
         serveChangesStream(req, res)
         return true
       }
-      const moduleCall = moduleCallOf(name)
-      const handler = moduleCall ? undefined : RPC_HANDLERS[name]
-      if (req.method !== 'POST' || (!moduleCall && !handler)) {
+      if (req.method === 'POST' && name === RPC_BATCH) {
+        await serveBatch(req, res)
+        return true
+      }
+      if (req.method !== 'POST' || !isCall(name)) {
         await sendJson(req, res, 404, { error: `no such RPC: ${name}` })
         return true
       }
@@ -260,9 +324,8 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
         await sendJson(req, res, 400, { error: 'the request body must be a JSON array of arguments' })
         return true
       }
-      // A module's function, with the module and the function the path says, in the project sent first.
-      const ret = moduleCall ? await callModule(args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await handler!(...(args as never[]))
-      await sendJson(req, res, 200, { ret })
+      const { status, body } = await answer(name, args)
+      await sendJson(req, res, status, body)
     } catch (err) {
       // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without
       // this a rejected promise inside the mount became an unhandled rejection. A body left

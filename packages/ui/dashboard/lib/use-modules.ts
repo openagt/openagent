@@ -192,13 +192,22 @@ export function useModules(reloadKey = 0): MountedModules {
     let sheetIn = !sheetUrl
     const definitions = new Map<DashboardModule, UiModuleDefinition | undefined>()
     // A module is drawn once its code and the sheet with its classes are both in, never before its classes are.
-    const show = () => {
-      if (!live || !sheetIn || definitions.size === 0) return
+    // What came in by the next frame is drawn in one go: a page opened again has every module's code
+    // in the browser's cache, and drawing the whole page once per module (twenty times) held the
+    // answers that had come in meanwhile, and the modules' own reads, for half a second.
+    let drawing: (() => void) | undefined
+    const draw = () => {
+      drawing = undefined
+      if (!live) return
       // In the list's order, whichever came first: a package's place never depends on how fast its code came.
       const imported = modules.filter(each => definitions.has(each)).map(each => ({ module: each, definition: definitions.get(each) }))
       // In the task of the commit that draws the modules, so no frame shows them without it.
       if (sheetUrl) adopt(sheetBy.get(sheetUrl))
       flushSync(() => setState(was => steady(was, mount(imported, imported.length === modules.length))))
+    }
+    const show = () => {
+      if (!live || !sheetIn || definitions.size === 0 || drawing) return
+      drawing = beforeNextFrame(draw)
     }
     if (sheetUrl)
       void pageSheet(sheetUrl).then(() => {
@@ -214,9 +223,32 @@ export function useModules(reloadKey = 0): MountedModules {
     }
     return () => {
       live = false
+      drawing?.()
     }
   }, [modules, listed])
   return state
+}
+
+/** How long a draw waits for a frame at most: a tab not shown draws none, and its modules are mounted all the same. */
+const FRAME_AT_MOST_MS = 50
+
+/** Call `then` once, before the next frame is drawn, or after {@link FRAME_AT_MOST_MS} when no frame comes; the answer cancels it. */
+function beforeNextFrame(then: () => void): () => void {
+  let done = false
+  const once = (): void => {
+    if (done) return
+    done = true
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+    then()
+  }
+  const frame = requestAnimationFrame(once)
+  const timer = setTimeout(once, FRAME_AT_MOST_MS)
+  return () => {
+    done = true
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+  }
 }
 
 /**

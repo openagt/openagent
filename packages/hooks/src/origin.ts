@@ -32,6 +32,18 @@ export async function originUrl(cwd: string, git: GitRunner = readGit): Promise<
 }
 
 /**
+ * The names of the remotes of the repository at `cwd`; none for a folder that is no repository.
+ * Asked of git once while the repository's config stays as it is (`git-kept.ts`): a run's page asks
+ * it of its project for several of its parts at once.
+ */
+export async function remoteNames(cwd: string, git: GitRunner = readGit): Promise<string[]> {
+  return keptGit(git, ['remote'], cwd, folders => [join(folders.common, 'config')]).then(
+    out => out.split('\n').flatMap(line => (line.trim() ? [line.trim()] : [])),
+    () => [],
+  )
+}
+
+/**
  * The address of the repository at `cwd`: its `origin` remote, the one every push goes to. A
  * project with no `origin`, or one that is a folder on this disk, has none and runs on this
  * machine only.

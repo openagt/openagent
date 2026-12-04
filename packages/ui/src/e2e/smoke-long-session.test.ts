@@ -154,7 +154,7 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     const step = page.getByRole('button', { name: 'Bash echo 1.5', exact: true })
     await step.click()
     await page.getByLabel('Output').getByText('printed 1.5', { exact: true }).waitFor()
-  })
+  }, { callsEach: true })
 })
 
 test('a long session whose page draws its messages late, the plugins that draw them slow to come, still stands at its end once they are drawn', needsChrome, async () => {
@@ -169,5 +169,5 @@ test('a long session whose page draws its messages late, the plugins that draw t
     await page.waitForTimeout(500)
     const opened = await chat(page)
     assert.ok(opened.toEnd <= 2, `the chat is at its end (${opened.toEnd}px from it)`)
-  })
+  }, { callsEach: true })
 })

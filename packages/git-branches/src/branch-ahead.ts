@@ -42,7 +42,7 @@ const SEP = String.fromCharCode(31)
  */
 export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string): Promise<BranchAhead[]> {
   const ask = soft(git, repo)
-  const [hasRemote, base, start] = await Promise.all([repoHasRemote(repo, git), detectBase(ask), from !== undefined ? commitOf(ask, from) : undefined])
+  const [hasRemote, base, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), from !== undefined ? commitOf(ask, from) : undefined])
   const bases = [base, start].flatMap(rev => (rev === undefined ? [] : [rev]))
   const [refs, checkouts] = await Promise.all([readRefs(ask, bases), checkoutsByBranch(repo, git)])
   const asked = [...new Set(branches)]

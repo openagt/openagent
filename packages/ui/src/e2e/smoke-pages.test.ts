@@ -37,15 +37,17 @@ test("Settings › Skills, its package's entry, lists the project's own skills, 
 test("the Tickets page lists the project's tickets", needsChrome, async () => {
   await flow('tickets', async page => {
     await page.getByRole('link', { name: 'Tickets', exact: true }).click()
-    await page.getByText('Login page').waitFor()
-    await page.getByText('Dark mode').waitFor()
+    // Each ticket by its title as it is: a run of an earlier story asked about "the login page", and
+    // the rail beside the list names it.
+    await page.getByText('Login page', { exact: true }).waitFor()
+    await page.getByText('Dark mode', { exact: true }).waitFor()
   })
 })
 
 test("a class the dashboard says for one case wins over a module's plain one, whichever modules came in", needsChrome, async () => {
   await flow('one-order', async page => {
     await page.getByRole('link', { name: 'Tickets', exact: true }).click()
-    await page.getByText('Dark mode').waitFor()
+    await page.getByText('Dark mode', { exact: true }).waitFor()
     await page.waitForFunction("[...document.querySelectorAll('link[rel=stylesheet]')].every(link => link.sheet)")
     // The dashboard's own pairs (FileIcon's dark picture, the wordmark hidden on a narrow screen), whose plain halves modules use too.
     await page.setViewportSize({ width: 390, height: 800 })

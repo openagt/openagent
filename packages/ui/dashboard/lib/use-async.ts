@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
+import { changesSoFar } from './rpc.js'
 
 // Every panel here reads the same way: ask the daemon, hold the answer, drop it on the
 // floor if the component moved on. That was written out 12 times, and only the usage
@@ -137,6 +138,8 @@ interface ReadLine {
   out?: { n: number; settled: Promise<void> }
   /** The last change it was read again for ({@link Again}): every read under its key is told of it, and it is read once. */
   changed?: number
+  /** When the answer given came, and how many changes the page had made ({@link changesSoFar}) when it was asked. */
+  answered?: { at: number; changes: number }
   /** Told when a read settles: with its answer, or with nothing when it failed or was dropped (`failed` for a failure no later answer covers). */
   waiting: Set<(answer?: { value: unknown }, failed?: boolean) => void>
 }
@@ -156,6 +159,7 @@ function lineFor(key: string | undefined): ReadLine {
 function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefined, again: boolean): Promise<void> {
   if (line.out && !again) return line.out.settled
   const n = ++line.asked
+  const changes = changesSoFar()
   const tell = (answer?: { value: unknown }, failed = false): void => {
     for (const wait of [...line.waiting]) wait(answer, failed)
   }
@@ -163,6 +167,7 @@ function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefin
     value => {
       if (n <= line.given) return tell()
       line.given = n
+      line.answered = { at: Date.now(), changes }
       if (key !== undefined) {
         remember(key, value)
         answered.add(key)
@@ -179,6 +184,20 @@ function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefin
   }
   line.out = out
   return out.settled
+}
+
+/**
+ * How long an answer under a key stands for a part that starts reading it while another part of
+ * the page shows it, unless the page changed something since it was asked: the parts of a page
+ * mount one after another as it loads (and as the modules come in), and each asked again what
+ * another had just been answered. A part that opens with no other showing the read asks it anew.
+ */
+const ANSWERED_STANDS_MS = 2_000
+
+/** Whether the answer `line` was given lately stands for a read that starts now beside the parts that show it (it is shown already: it is remembered under its key). */
+function answeredLately(line: ReadLine): boolean {
+  const answered = line.answered
+  return answered !== undefined && Date.now() - answered.at < ANSWERED_STANDS_MS && answered.changes === changesSoFar()
 }
 
 /**
@@ -316,6 +335,8 @@ function useAsyncValue<T>(
       } else if (failed) setFailing(true)
       next()
     }
+    // Another part of the page shows this read now: one that keeps it, and is told each new answer.
+    const shownElsewhere = line.waiting.size > 0
     line.waiting.add(told)
     if (everyMs !== null) onShown.add(read)
     // Told what it shows changed: read again at once, once for every read under the key.
@@ -324,7 +345,9 @@ function useAsyncValue<T>(
       line.changed = change
       void ask(line, load, key, true)
     })
-    void ask(line, load, key, anew)
+    // Answered under its key a moment ago, for a part that shows it still: that answer stands, and the poll goes on from it.
+    if (!anew && key !== undefined && shownElsewhere && remembered.has(key) && !line.out && answeredLately(line)) next()
+    else void ask(line, load, key, anew)
     return () => {
       current.live = false
       repace.current = () => {}
