@@ -7,7 +7,7 @@ import { usePreferences } from '../lib/preferences.js'
 import type { FileEdit } from '../lib/turn-changes.js'
 import { LinesPill } from './ChangedFiles.js'
 import { cn } from '../lib/utils.js'
-import { formatElapsed } from '../lib/format-date.js'
+import { formatDateTimeShort, formatElapsed } from '../lib/format-date.js'
 import { Markdown } from './Markdown.js'
 import { CROSS_FADE_MS, CrossFade } from './CrossFade.js'
 import { CopyButton } from './ui/copy-button.js'
@@ -49,6 +49,8 @@ export interface Call {
   output?: CallOutput
   /** The page was sent the call without `whole`: the opened row reads it. */
   held?: true
+  /** When it was made. */
+  at?: string
 }
 
 /** One step of the coding agent between two messages: a tool call, or what it thought. */
@@ -105,12 +107,25 @@ const CODE = 'max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono tex
 function CallLine(call: Call) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
-  const { words, label, opens, kind } = callWords(call, false, useContext(RunCalls), openFile)
+  const said = callWords(call, false, useContext(RunCalls), openFile)
+  const { label, opens, kind } = said
   const icon = <StepIcon icon={KIND_ICONS[kind]} />
+  // A command is the command itself, in the code font, as T3 Code's rows say one; the agent's few
+  // words for it are the pointer's to read.
+  const words =
+    kind === 'command' && call.detail !== undefined ? (
+      <>
+        <code title={label} className="min-w-0 truncate font-mono text-chat-code">{call.detail}</code>
+        {call.output?.failed && <span className="shrink-0 text-danger">Failed</span>}
+      </>
+    ) : (
+      said.words
+    )
   if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end className="gap-1.5 hover:text-foreground">
+      {/* Opened, the row says when the step was made. */}
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={open && call.at !== undefined ? <span className="shrink-0 text-xs tabular-nums">{formatDateTimeShort(call.at)}</span> : true} className="gap-1.5 hover:text-foreground">
         {icon}
         {words}
       </Opens>
@@ -124,13 +139,23 @@ function CallLine(call: Call) {
  * a button inside its words, a file's name, is a button of its own: a name opens the file, the
  * rest of the line opens the step, as Claude Code on the web's rows do.
  */
-function Opens({ open, label, onToggle, end = false, className, children }: { open: boolean; label: string; onToggle: () => void; /** A row of a list of steps: its arrow stands at the row's end, as T3 Code's. */ end?: boolean; className?: string; children: ReactNode }) {
+function Opens({ open, label, onToggle, end = false, className, children }: { open: boolean; label: string; onToggle: () => void; /** A row of a list of steps: its arrow stands at the row's end, as T3 Code's, after what is given here. */ end?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <div onClick={onToggle} className={cn('flex min-w-0 cursor-pointer items-center text-left select-none', className)}>
       {children}
-      <button type="button" aria-expanded={open} aria-label={label} className={cn('flex shrink-0 items-center self-stretch rounded-sm', end && 'ml-auto pl-2')}>
-        {end ? <ChevronRight aria-hidden className={cn('size-3.5 opacity-60 transition-transform', open && 'rotate-90')} /> : <Caret open={open} />}
-      </button>
+      {end ? (
+        <>
+          {end !== true && <span className="ml-auto flex shrink-0 items-center pl-2">{end}</span>}
+          <button type="button" aria-expanded={open} aria-label={label} className={cn('flex shrink-0 items-center self-stretch rounded-sm pl-2', end === true && 'ml-auto')}>
+            <ChevronRight aria-hidden className={cn('size-3.5 opacity-60 transition-transform', open && 'rotate-90')} />
+          </button>
+        </>
+      ) : (
+        // The line of a group has no arrow until the pointer or the keyboard is on it, as T3 Code's has none.
+        <button type="button" aria-expanded={open} aria-label={label} className="flex shrink-0 items-center self-stretch rounded-sm opacity-0 group-hover/status:opacity-100 focus-visible:opacity-100">
+          <Caret open={open} />
+        </button>
+      )}
     </div>
   )
 }

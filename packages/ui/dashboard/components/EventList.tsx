@@ -9,7 +9,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
-import { formatAge, formatElapsed } from '../lib/format-date.js'
+import { formatAge, formatElapsed, formatDateTimeShort } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
 import { AskedQuestion } from './AskedQuestion.js'
@@ -591,7 +591,9 @@ function turnTokens(told: readonly RunEvent[]): number | undefined {
 
 /** A tool call or a thought of the coding agent: a step between two of its messages. */
 function stepOf(e: RunEvent): ToolStep | undefined {
-  return e.kind === 'driver' && (e.event.type === 'action' || e.event.type === 'thought') ? { ...e.event } : undefined
+  if (e.kind !== 'driver') return undefined
+  if (e.event.type === 'thought') return { ...e.event }
+  return e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
 /** What a tool call gave back: no row and no step of its own, a part of its call. */
@@ -973,7 +975,7 @@ function FoldLine({ ms, open, endedAt, onToggle }: { ms: number | undefined; ope
       </button>
       {open && endedAt !== undefined && (
         <Tooltip>
-          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatAge(endedAt)}</TooltipTrigger>
+          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatDateTimeShort(endedAt)}</TooltipTrigger>
           <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
         </Tooltip>
       )}

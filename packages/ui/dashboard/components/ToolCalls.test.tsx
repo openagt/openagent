@@ -134,7 +134,7 @@ describe('ToolCalls', () => {
     const { container } = render(<ToolCalls steps={[bash('pnpm build'), { type: 'action', label: 'Edit', detail: '/repo/src/app.ts' }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran a command, edited a file' }))
     const box = screen.getByRole('group', { name: 'Steps' })
-    expect(Array.from(box.querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['Ranpnpm build', 'Editedapp.ts'])
+    expect(Array.from(box.querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['pnpm build', 'Editedapp.ts'])
     fireEvent.click(screen.getByRole('button', { name: 'Edited app.ts' }))
     expect(screen.getByText('/repo/src/app.ts')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Ran a command, edited a file' }))
@@ -147,7 +147,7 @@ describe('ToolCalls', () => {
     // Thinking is no step, and Claude Code on the web's panel has none of it. A person who wants to
     // read it turns it on in Settings, which is what `showThinking` does.
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
-    expect(Array.from(screen.getByRole('group', { name: 'Steps' }).querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['Ranls', 'Ranpwd'])
+    expect(Array.from(screen.getByRole('group', { name: 'Steps' }).querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['ls', 'pwd'])
     expect(screen.queryByText(/look at the docs/)).toBeNull()
   })
 
@@ -340,5 +340,20 @@ describe('the live line says what is being done', () => {
     render(<ToolCalls steps={[]} live={{ call: { label: 'Read', detail: '/ws/README.md', id: 'r1' }, since: '2026-11-03T10:00:00.000Z' }} />)
     expect(screen.getByRole('status').textContent).toContain('Reading')
     expect(screen.getByRole('status').textContent).toContain('README.md')
+  })
+})
+
+describe('ToolCalls, a row of the opened steps', () => {
+  const at = '2026-01-01T10:00:00.000Z'
+  const step: ToolStep = { type: 'action', label: 'Bash', detail: 'pnpm build', summary: 'Build the packages', id: 'b1', at, output: { text: 'done' } }
+
+  test('a command is the command itself, in the code font; opened, the row says when it was made', () => {
+    render(<ToolCalls steps={[step, { ...step, id: 'b2', detail: 'pnpm test' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
+    const row = screen.getAllByRole('button', { name: 'Built the packages' })[0]!.parentElement!
+    expect(row.querySelector('code')!.textContent).toBe('pnpm build')
+    expect(row.textContent).toBe('pnpm build')
+    fireEvent.click(row)
+    expect(row.textContent).toBe(`pnpm build${new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`)
   })
 })

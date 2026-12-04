@@ -1143,7 +1143,8 @@ describe('EventList subagent rows', () => {
     expect(screen.queryByText('done')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Message from subagent' }))
     expect(screen.getByText('From: Map the pages')).toBeTruthy()
-    expect(screen.getByText('The pages are served by server.ts.')).toBeTruthy()
+    // On the subagent's card, in one line, and whole in the message.
+    expect(screen.getAllByText('The pages are served by server.ts.')).toHaveLength(2)
     rerender(<EventList events={agentCall} working={false} stick={false} />)
     expect(screen.getByText('stopped')).toBeTruthy()
   })

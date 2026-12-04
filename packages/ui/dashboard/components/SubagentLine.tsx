@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { Bot, ChevronRight, MessageSquare } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { formatElapsed } from '../lib/format-date.js'
 import { runTone, runWord } from '../lib/run-words.js'
@@ -19,24 +19,41 @@ import { Facts } from './ui/panel.js'
 /** How long the moving line stays on one working subagent's name. */
 const NAME_EVERY_MS = 2500
 
-/** A subagent's row: the verb in grey, its name in dark, its model; while it works the tool it is on; how long it took. */
-function AgentRow({ row, onOpen }: { row: SubagentRow; onOpen?: ((key: string) => void) | undefined }) {
+/** What a subagent sent, on one line: its first line that says something, without its marks. */
+function firstLine(text: string): string | undefined {
+  const line = text.split('\n').map(part => part.replace(/^[#>*\-\s]+/, '').replace(/[*_`]/g, '').trim()).find(part => part !== '')
+  return line
+}
+
+/**
+ * A subagent as a card, as T3 Code draws one: its name and model; under them what it is on while it
+ * works, what it sent once it ended (`report`); at the right how it stands and how long it took.
+ * A click opens it in the pane beside the chat.
+ */
+function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string | undefined; onOpen?: ((key: string) => void) | undefined }) {
   const models = useAgents()
+  const result = report === undefined ? undefined : firstLine(report)
   return (
-    <button type="button" onClick={() => onOpen?.(row.key)} className="group/sub flex w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground" aria-label={`Open the subagent: ${row.name}`}>
-      <span className={cn('shrink-0', row.working && 'text-shimmer')}>{row.working ? 'Running agent' : 'Ran agent'}</span>
-      <span className={cn('min-w-0 truncate text-foreground group-hover/sub:underline', row.working && 'text-shimmer')}>{row.name}</span>
-      {/* On a phone the name has the line: the model is in the subagent's pane. */}
-      {row.model && <span className="shrink-0 max-sm:hidden">{anyModelName(models, row.model)}</span>}
-      {row.working
-        ? row.calls !== undefined && (
-            // What it is on now and how many calls it made.
-            <span className="min-w-0 shrink-0 truncate">
-              <Facts facts={[row.tool, `${row.calls} ${row.calls === 1 ? 'call' : 'calls'}`]} />
-            </span>
-          )
-        : row.status !== 'done' && <span className={cn('shrink-0', runTone(row.status))}>{runWord(row.status)}</span>}
-      <span className="ml-auto shrink-0 tabular-nums" title={`Started ${new Date(row.startedAt).toLocaleString()}`}>
+    <button type="button" onClick={() => onOpen?.(row.key)} className="group/sub flex w-full min-w-0 items-start gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left hover:bg-muted/40" aria-label={`Open the subagent: ${row.name}`}>
+      <Bot aria-hidden className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="sr-only">{row.working ? 'Running agent' : 'Ran agent'}</span>
+          <span className={cn('min-w-0 truncate text-foreground group-hover/sub:underline', row.working && 'text-shimmer')}>{row.name}</span>
+          {/* On a phone the name has the line: the model is in the subagent's pane. */}
+          {row.model && <span className="shrink-0 text-xs max-sm:hidden">{anyModelName(models, row.model)}</span>}
+        </span>
+        {row.working
+          ? row.calls !== undefined && (
+              // What it is on now and how many calls it made.
+              <span className="min-w-0 truncate text-xs">
+                <Facts facts={[row.tool, `${row.calls} ${row.calls === 1 ? 'call' : 'calls'}`]} />
+              </span>
+            )
+          : result !== undefined && <span className="min-w-0 truncate text-xs">{result}</span>}
+      </span>
+      <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums" title={`Started ${new Date(row.startedAt).toLocaleString()}`}>
+        <span className={cn(row.working ? 'text-shimmer' : row.status !== 'done' && runTone(row.status))}>{row.working ? 'Running' : row.status === 'done' ? 'Finished' : runWord(row.status)}</span>
         <Facts facts={[row.working ? <Seconds since={row.startedAt} /> : row.endedAt !== undefined && formatElapsed(Date.parse(row.endedAt) - Date.parse(row.startedAt))]} />
       </span>
     </button>
@@ -49,6 +66,7 @@ function SubagentMessage({ name, text }: { name: string; text?: string | undefin
   const body = text !== undefined && text !== ''
   const words = (
     <>
+      <MessageSquare aria-hidden className="size-3.5 shrink-0 opacity-80" />
       <span className="shrink-0">Message from</span>
       <span className="shrink-0 text-foreground">subagent</span>
     </>
@@ -56,9 +74,9 @@ function SubagentMessage({ name, text }: { name: string; text?: string | undefin
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       {body ? (
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Message from subagent" className="flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground">
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Message from subagent" className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground">
           {words}
-          <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+          <ChevronRight className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} aria-hidden />
         </button>
       ) : (
         <div className="flex min-w-0 items-center gap-1.5 py-0.5">{words}</div>
@@ -123,21 +141,24 @@ export function SubagentSteps({ steps, lead, onOpen }: { steps: readonly Subagen
     )
   }
   const current = working[turn % Math.max(working.length, 1)]
+  // What each subagent of this stretch sent, for its card.
+  const reports = new Map(steps.flatMap(step => (step.kind === 'message' ? [[step.row.key, step.text] as const] : [])))
   const words = stepWords(steps)
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       <div className="group/status flex">
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={current ? `Working: ${current.name}` : words} className="flex min-w-0 items-center gap-1.5 py-0.5">
+          {!current && <Bot aria-hidden className="size-3.5 shrink-0 opacity-80" />}
           <LineWords said={current ? { text: current.name, working: true } : { text: words, working: false }} />
           <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
         </button>
       </div>
       {open && (
-        <div className="mt-1.5 flex flex-col divide-y divide-border rounded-lg border border-border">
-          {lead && <div className="px-2 py-1.5">{lead}</div>}
+        <div className="mt-1 flex flex-col gap-1">
+          {lead && <div className="py-0.5">{lead}</div>}
           {steps.map(step => (
-            <div key={`${step.kind}-${step.row.key}`} className="px-2 py-1.5">
-              {step.kind === 'agent' ? <AgentRow row={step.row} onOpen={onOpen} /> : <SubagentMessage name={step.row.name} text={step.text} />}
+            <div key={`${step.kind}-${step.row.key}`}>
+              {step.kind === 'agent' ? <AgentRow row={step.row} report={reports.get(step.row.key)} onOpen={onOpen} /> : <SubagentMessage name={step.row.name} text={step.text} />}
             </div>
           ))}
         </div>
