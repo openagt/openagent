@@ -4,6 +4,7 @@ import { RENDER_KINDS } from '@openagt/hooks/ui'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
 import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import { usePolled } from './use-async.js'
+import { knowModuleReads } from './rpc.js'
 import { pluginsAgain } from './plugins-switched.js'
 import { isPageSegment, SESSIONS_ID } from '../../src/project-address.js'
 
@@ -177,6 +178,8 @@ export function useModules(reloadKey = 0): MountedModules {
   const [state, setState] = useState<MountedModules>(NOTHING_MOUNTED)
   useEffect(() => {
     if (!listed) return
+    // Before any module's code calls its server part: which of those calls a page asks once at a time.
+    knowModuleReads(modules)
     // No module, no sheet of theirs to wait for.
     const sheetUrl = modules.length > 0 ? pageSheetUrl(modules) : undefined
     // Read again with every module imported already (the list is polled): mounted at once, in one go.

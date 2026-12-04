@@ -26,6 +26,7 @@ vi.mock('./lib/rpc.js', () => ({
   openEvents: () => new Promise(() => {}),
   heard: () => {},
   heardSoFar: () => 0,
+  knowModuleReads: () => {},
 }))
 
 // Settings and a project's launcher read a dozen things of their own; these tests are about the

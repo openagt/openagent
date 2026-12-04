@@ -106,6 +106,12 @@ function load(file: string): Promise<Map<string, ServerFunction> | undefined> {
   return loading
 }
 
+/** The names of the functions of the server part at `file` that only read ({@link read}): none for a part that does not load. */
+export async function readsOf(file: string): Promise<string[]> {
+  const functions = await load(file)
+  return functions ? [...functions].flatMap(([name, fn]) => (fn.rpc === 'read' ? [name] : [])) : []
+}
+
 /** How large the input of one call may be, as JSON: what a page asks with, never a payload. */
 export const MAX_CALL_INPUT = 16 * 1024
 /** How long one call may take before it answers an error instead. */

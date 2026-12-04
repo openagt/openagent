@@ -1,5 +1,5 @@
-import { afterEach, expect, test, vi } from 'vitest'
-import { isUnreachable, openEvents, rpc } from './rpc.js'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
 
 // What reaches the daemon for an optional argument left out. JSON writes a trailing `undefined` as
 // `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
@@ -56,4 +56,60 @@ test("a request that never reached OpenAgent (it restarts, say) is told apart fr
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new DOMException('aborted', 'AbortError'))))
   const given = await rpc<() => Promise<null>>('onProjects', { signal: ask.signal })().catch((err: unknown) => err)
   expect(isUnreachable(given)).toBe(false)
+})
+
+describe('a question the parts of a page each ask at once is asked once', () => {
+  /** A fetch that answers only when told, each request with its own number. */
+  function held() {
+    const answers: (() => void)[] = []
+    let asked = 0
+    const fetchMock = vi.fn(
+      (_url: string, _init: RequestInit) =>
+        new Promise<Response>(resolve => {
+          const n = asked++
+          answers.push(() => resolve(new Response(JSON.stringify({ ret: { n, list: [n] } }))))
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    return { fetchMock, answerAll: () => answers.splice(0).forEach(answer => answer()) }
+  }
+  const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
+  const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onAgents')
+  const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStop')
+  const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
+  const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)
+
+  test('a read asked while the same one is on its way waits for its answer, each caller with a copy of its own', async () => {
+    const { fetchMock, answerAll } = held()
+    const asked = [projects(), projects(), agents('p1'), agents('p2')]
+    answerAll()
+    const [one, two, ...rest] = await Promise.all(asked)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(one).toEqual(two)
+    expect(one).not.toBe(two)
+    expect(rest.map(answer => answer.n)).toEqual([1, 2])
+    // Answered: the next one asks again.
+    const again = projects()
+    answerAll()
+    expect((await again).n).toBe(3)
+  })
+
+  test('a call that changes something is never shared, and a read asked after it starts is asked anew', async () => {
+    const { fetchMock, answerAll } = held()
+    const before = projects()
+    const stops = [stop('p1', 'a1'), stop('p1', 'a1')]
+    const after = projects()
+    answerAll()
+    await Promise.all([before, after, ...stops])
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  test("a module's function is shared only where the module list says it only reads", async () => {
+    knowModuleReads([{ package: '@openagt/projects', reads: ['repos'] }])
+    const { fetchMock, answerAll } = held()
+    const asked = [repos(null, {}), repos(null, {}), addProject(null, { path: '/a' }), addProject(null, { path: '/a' })]
+    answerAll()
+    await Promise.all(asked)
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects/repos', '/_rpc/%40openagt%2Fprojects/addProject', '/_rpc/%40openagt%2Fprojects/addProject'])
+  })
 })
