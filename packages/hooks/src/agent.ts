@@ -645,8 +645,10 @@ export type DriverEvent =
    * `subagent`. `call` is the id of the `action` that started it, when that is not `id`: a driver
    * whose one call can start several subagents gives each an id of its own and the call's as
    * `call`. On Claude Code `id` is the `Agent` call's `tool_use` id — one call is one subagent. On
-   * Codex it is the `collabAgentToolCall` item's id and the agent's own thread id (its nickname, or
-   * its place in the list, when the item names no thread) joined by a colon, and `call` the item's.
+   * Codex it is the sub agent's own thread id, with no `call` (multi-agent v2's `subAgentActivity`:
+   * its name off its path, `/root/review` is `review`, and the model it resolved); on an older Codex,
+   * the `collabAgentToolCall` item's id and the agent's own thread id (its nickname, or its place in
+   * the list, when the item names no thread) joined by a colon, and `call` the item's.
    *
    * `status` is the only part a reader may gate a row on: `working` while it runs, `ended` once it
    * is over, `failed` when it did not go through (Codex's `declined` reads as `failed` too). A
