@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { nodeGitRunner, checkoutRoot, gitReason, originDefaultBranch } from './git.js'
-import { keptGit, type GitRunner } from '@openagt/hooks'
+import { keptGit, remoteNames, type GitRunner } from '@openagt/hooks'
 import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFromWorktreeDir, publishedBranch } from './branch-names.js'
 
 /**
@@ -430,9 +430,5 @@ export async function worktreeClean(path: string, git: GitRunner = nodeGitRunner
  * {@link branchPushed}.
  */
 export async function repoHasRemote(repo: string, git: GitRunner = nodeGitRunner()): Promise<boolean> {
-  try {
-    return (await git(['remote'], repo)).trim().length > 0
-  } catch {
-    return false
-  }
+  return (await remoteNames(repo, git)).length > 0
 }

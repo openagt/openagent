@@ -199,7 +199,8 @@ export async function originDefaultBranch(repo: string, git: GitRunner = nodeGit
 
 /** The root of the checkout `cwd` is in — an agent's own, from anywhere under it. Rejects outside a repo. */
 export async function checkoutRoot(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
-  return (await git(['rev-parse', '--show-toplevel'], cwd)).trim()
+  // A checkout's own top folder, kept while its `.git` stays (`keptGit`): every list of what waits asks it of each project.
+  return (await keptGit(git, ['rev-parse', '--show-toplevel'], cwd, () => [])).trim()
 }
 
 /** The message of a caught value, which may be anything thrown: a failed git invocation's, or any other. */
