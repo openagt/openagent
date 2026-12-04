@@ -334,15 +334,13 @@ function Age({ at }: { at: string }) {
 }
 
 /**
- * Under the agent's last message of a turn it finished: a button that copies it, and how long ago
- * it was said, as Claude Code on the web puts them under its messages. Shown while the pointer is
- * anywhere on the turn (`.turn-footer` in tailwind.css), or a key is in the footer, and always on
- * a touch screen, which has no pointer to rest; its line is always there, so nothing moves when it shows.
+ * Under the agent's last message of a turn it finished: a button that copies it, and when it was
+ * said. Always there, as T3 Code's is: it is what closes the turn under its answer.
  */
 function ReplyFooter({ text, at }: { text: string; at?: string | undefined }) {
   return (
     // Pulled out by the copy press's own padding, so its glyph stands on the chat's one left edge (ui/look/spacing.md 4).
-    <div className="turn-footer -ml-1.5 flex h-6 items-center gap-1 font-sans text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 pointer-coarse:opacity-100">
+    <div className="-ml-1.5 flex h-6 items-center gap-1 font-sans text-muted-foreground">
       <CopyMessage text={text} />
       {at !== undefined && <Age at={at} />}
     </div>

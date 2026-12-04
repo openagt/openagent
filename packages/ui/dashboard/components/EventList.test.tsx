@@ -600,7 +600,7 @@ describe('EventList question and answer', () => {
     // Besides my message's own copy, one: under the turn's last message.
     const footers = screen.getAllByRole('button', { name: 'Copy this message' }).filter(button => !button.closest('[data-prompt]'))
     expect(footers.map(button => button.closest('[data-message-id]')!.textContent)).toEqual([expect.stringContaining('Red it is.')])
-    // The answer is no message of mine: the turn's hover goes on over it (tailwind.css, `.turn-footer`).
+    // The answer is no message of mine.
     expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(false)
     expect(screen.getByRole('group', { name: 'Your message' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(true)
     const writeText = vi.fn(async () => {})

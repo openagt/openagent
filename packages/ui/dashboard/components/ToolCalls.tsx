@@ -514,7 +514,7 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
   if (calls.length === 0 && !live) {
     if (shown.length === 0) return null
     return (
-      <div className="flex min-w-0 flex-1 flex-col gap-1 font-sans text-sm text-muted-foreground">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 font-sans text-sm text-muted-foreground">
         {lead}
         {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} />)}
       </div>
