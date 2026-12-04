@@ -104,7 +104,7 @@ export {
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
-export { answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, RESTARTED_PROMPT, restartedCutOff, restartedPrompt, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
+export { answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export {
   PERSON,

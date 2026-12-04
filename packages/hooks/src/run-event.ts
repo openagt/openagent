@@ -191,34 +191,42 @@ export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 
 /**
  * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
- * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A
- * reader of the run's prompts (the chat) knows it by these words and shows it as OpenAgent's note.
+ * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. It
+ * says the restart was an update only when one caused it: a machine started again, or the
+ * service's stop, is a restart alone. A reader of the run's prompts (the chat) knows it by these
+ * words and shows it as OpenAgent's note ({@link restartOf}).
  */
-export const RESTARTED_PROMPT =
-  'OpenAgent restarted (it was updated) and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.'
+function restartedLine(updated: boolean): string {
+  return `OpenAgent restarted${updated ? ' (it was updated)' : ''} and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.`
+}
 
 const CUT_OFF_OPENING = 'These were still running when it did, and were cut off before they finished:'
 
 /**
- * {@link RESTARTED_PROMPT}, and after it what the agent was still running when the restart ended
- * its turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished,
- * a test run's result it was waiting on too.
+ * The restart's line, and after it what the agent was still running when the restart ended its
+ * turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished, a
+ * test run's result it was waiting on too. `updated`: an update caused the restart.
  */
-export function restartedPrompt(cutOff: readonly string[]): string {
-  return cutOff.length === 0 ? RESTARTED_PROMPT : `${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
+export function restartedPrompt(cutOff: readonly string[], updated = false): string {
+  const line = restartedLine(updated)
+  return cutOff.length === 0 ? line : `${line}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
 }
 
-/** What a {@link restartedPrompt} says was cut off, nothing when none was; undefined when `prompt` is not one. */
-export function restartedCutOff(prompt: string): string[] | undefined {
-  if (prompt === RESTARTED_PROMPT) return []
-  const rest = prompt.startsWith(`${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n`) ? prompt.slice(RESTARTED_PROMPT.length + CUT_OFF_OPENING.length + 3) : undefined
-  return rest?.split('\n').map(line => line.replace(/^- /, ''))
+/** The restart a {@link restartedPrompt} says: whether an update caused it, and what it cut off, nothing when nothing was; undefined when `prompt` is none. */
+export function restartOf(prompt: string): { updated: boolean; cutOff: string[] } | undefined {
+  for (const updated of [true, false]) {
+    const line = restartedLine(updated)
+    if (prompt === line) return { updated, cutOff: [] }
+    const opening = `${line}\n\n${CUT_OFF_OPENING}\n`
+    if (prompt.startsWith(opening)) return { updated, cutOff: prompt.slice(opening.length).split('\n').map(what => what.replace(/^- /, '')) }
+  }
+  return undefined
 }
 
 // A turn its coding agent's usage limit stopped goes on with OpenAgent's words to the agent, never
 // the person's: on another account at once (`rotation.ts`), or on the same one once it has room
 // again (`limit-stop.ts`). A reader of the run's prompts (the chat) knows them by these words and
-// shows them as OpenAgent's note, as it does {@link RESTARTED_PROMPT}.
+// shows them as OpenAgent's note, as it does a {@link restartedPrompt}.
 
 /** What the next account is told after a usage limit switched the session to it: the prompt is in the conversation already. */
 export function switchedAccountPrompt(agent: string): string {

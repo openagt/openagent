@@ -1,4 +1,4 @@
-import { limitGoOn, restartedCutOff, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, restartOf, type DriverEvent, type RunEvent } from '@openagt/hooks'
 import { formatResetMoment } from './format-date.js'
 
 /**
@@ -28,7 +28,7 @@ export interface RowWords {
 
 /** Whether a prompt is OpenAgent's own to the agent (it restarted, a usage limit stopped the turn), shown as its note and never as the person's message. */
 export function isOpenAgentsPrompt(prompt: string): boolean {
-  return restartedCutOff(prompt) !== undefined || limitGoOn(prompt) !== undefined
+  return restartOf(prompt) !== undefined || limitGoOn(prompt) !== undefined
 }
 
 /** The chat's words for one event, or nothing when the terminal's line is what it says. */
@@ -65,8 +65,9 @@ function driverWords(event: DriverEvent): RowWords | undefined {
   switch (event.type) {
     // OpenAgent's own prompt to a run it paused to restart, or one a usage limit stopped: its note, where the person's message would be.
     case 'start': {
-      const cutOff = restartedCutOff(event.prompt)
-      if (cutOff !== undefined) return { said: 'OpenAgent restarted (it was updated) and the agent went on where it was. Commands it ran in the background were ended.', ...(cutOff.length > 0 ? { detail: `Cut off: ${cutOff.join('; ')}` } : {}) }
+      // "It was updated" only when an update was why: a machine started again is a restart alone.
+      const restart = restartOf(event.prompt)
+      if (restart !== undefined) return { said: `OpenAgent restarted${restart.updated ? ' (it was updated)' : ''} and the agent went on where it was. Commands it ran in the background were ended.`, ...(restart.cutOff.length > 0 ? { detail: `Cut off: ${restart.cutOff.join('; ')}` } : {}) }
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined
       if ('switched' in limit) return { said: `A usage limit stopped the agent, and OpenAgent went on with another ${limit.switched.agent} account.` }
