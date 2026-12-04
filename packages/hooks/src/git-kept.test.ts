@@ -83,7 +83,7 @@ test("a ref's answer is asked again once the ref is written, loose or packed; gi
   })
 })
 
-test('a folder with no .git of its own is asked each time, and each runner keeps its own answers', async () => {
+test('a folder inside a repository with no .git of its own is asked each time, and each runner keeps its own answers', async () => {
   await withRepo(async (dir, repo) => {
     const counted = countedGit()
     const inside = join(repo, '.git')
@@ -98,4 +98,21 @@ test('a folder with no .git of its own is asked each time, and each runner keeps
     await branchOf(other.git, repo)
     assert.equal(other.asked(), 1)
   })
+})
+
+test('a folder in no repository is answered as none once, and asked again once a repository is made in it', async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-git-kept-outside-')))
+  try {
+    const counted = countedGit()
+    const origin = () => keptGit(counted.git, ['remote', 'get-url', 'origin'], dir, folders => [join(folders.common, 'config')]).then(out => out.trim(), () => 'none')
+    assert.equal(await origin(), 'none')
+    assert.equal(await origin(), 'none')
+    assert.equal(counted.asked(), 1)
+    execFileSync('git', ['init', '-q', dir])
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/shop.git'], { cwd: dir })
+    assert.equal(await origin(), 'https://github.com/acme/shop.git')
+    assert.equal(counted.asked(), 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

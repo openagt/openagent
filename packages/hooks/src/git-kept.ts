@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import type { GitRunner } from './origin.js'
 
 /**
@@ -65,15 +65,17 @@ const kept = new WeakMap<GitRunner, Map<string, { stamp: string; answer: Promise
 
 /**
  * What `git` answers to `args` in `cwd`, the top folder of a repository, asked again only once one
- * of the files `files` names in its git folders (or its `.git` itself) changed. Asked each time in a
- * folder with no `.git` of its own, where nothing says what git would read. Answers being asked are
+ * of the files `files` names in its git folders (or its `.git` itself) changed. A folder in no
+ * repository (the sessions' home) is answered as none while no `.git` is made in it or above it.
+ * Asked each time in a folder inside a repository with no `.git` of its own, where nothing says
+ * what git would read. Answers being asked are
  * shared. git's own refusal is an answer too (no such remote, no such ref) and is kept; a git that
  * did not run, or did not end in time, is asked again.
  */
 export async function keptGit(git: GitRunner, args: string[], cwd: string, files: (folders: GitFolders) => string[]): Promise<string> {
   const folders = await gitFoldersOf(cwd)
-  if (!folders) return git(args, cwd)
-  const stamp = await stampOf([join(cwd, '.git'), join(folders.own, 'commondir'), ...files(folders)])
+  const stamp = folders ? await stampOf([join(cwd, '.git'), join(folders.own, 'commondir'), ...files(folders)]) : await outsideRepositories(cwd)
+  if (stamp === undefined) return git(args, cwd)
   let answers = kept.get(git)
   if (!answers) kept.set(git, (answers = new Map()))
   const key = `${cwd}\0${args.join('\0')}`
@@ -86,6 +88,20 @@ export async function keptGit(git: GitRunner, args: string[], cwd: string, files
     if (!gitSaid(err) && answers.get(key) === entry) answers.delete(key)
   })
   return answer
+}
+
+/**
+ * The stamp of a folder that is in no repository: no `.git` in it or in a folder above it, which git
+ * looks for. None for a folder inside one.
+ */
+async function outsideRepositories(cwd: string): Promise<string | undefined> {
+  const folders: string[] = []
+  for (let at = resolve(cwd); ; at = dirname(at)) {
+    folders.push(join(at, '.git'))
+    if (dirname(at) === at) break
+  }
+  const stamp = await stampOf(folders)
+  return stamp.split('\n').every(line => line.endsWith(' -')) ? `${cwd} outside\n${stamp}` : undefined
 }
 
 /** Whether a failed run of git is git's own answer: it ran and ended with a status of its own, not killed. */
