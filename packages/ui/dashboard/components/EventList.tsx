@@ -575,8 +575,8 @@ export function backgroundFinished(told: readonly RunEvent[]): number {
 }
 
 /**
- * How far the turn going on has got, what the live line says beside its seconds: the tokens it went
- * through, said once it has answered something, as Claude Code on the web says them; before that,
+ * How far the turn going on has got, what the live line says beside its seconds: the tokens its model
+ * calls wrote, said once it has answered something, as Claude Code on the web says them; before that,
  * the line is the dots and the seconds.
  */
 function turnTokens(told: readonly RunEvent[]): number | undefined {

@@ -68,7 +68,7 @@ function formatDriverEvent(event: DriverEvent): string {
     case 'account':
       return `  account ${event.account}`
     case 'tokens':
-      return `  ${event.tokens} tokens so far`
+      return `  ${event.tokens} tokens written so far`
     case 'context':
       return `  ${event.tokens} tokens of context`
     case 'thinking':

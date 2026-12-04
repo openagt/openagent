@@ -176,8 +176,8 @@ function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string
 }
 
 /**
- * One ticket: its mark, its title, which opens its page, a short fact at the end (its priority,
- * what it waits on, its project where the card spans several), and, under the pointer, what can be
+ * One ticket: its mark, its title, whose link covers the row, so a click anywhere on it opens its page, a short
+ * fact at the end (its priority, what it waits on, its project where the card spans several), and, under the pointer, what can be
  * done with it, laid over the title's end beside that fact rather than pushing the row. A ticket held for nobody can be
  * gone on with (its run opens) or let go (the claim is lifted, and it is a ticket like any other
  * again); one held by a run at work, or in review or waiting, has nothing to be done here. A touch
@@ -216,9 +216,10 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const fact = lane === 'waiting' ? ticket.waiting : lane === 'high-priority' && ticket.priority ? `Priority ${ticket.priority}` : undefined
   const mark = <Icon className="h-3.5 w-3.5" aria-hidden />
   return (
-    <li className="group/row relative flex items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent">
+    <li className="group/row relative flex items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
       {lane === 'working' && holder ? (
-        <button type="button" onClick={() => host.openAgent(project.id, holder.id)} title={says} aria-label={says} className={cn('flex size-4 shrink-0 items-center justify-center', tone)}>
+        // Over the title's cover: the mark opens the run, not the ticket.
+        <button type="button" onClick={() => host.openAgent(project.id, holder.id)} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
           {mark}
         </button>
       ) : (
@@ -226,14 +227,16 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
           {mark}
         </span>
       )}
-      <a href={host.pageHref('tickets', [ticket.file], project.id)} onClick={inPlace(() => host.openPage('tickets', [ticket.file], project.id))} className="focus-ring min-w-0 flex-1 truncate rounded-sm text-left text-foreground">
+      {/* Its ::after covers the row; the presses after it stand over that cover. */}
+      <a data-cover href={host.pageHref('tickets', [ticket.file], project.id)} onClick={inPlace(() => host.openPage('tickets', [ticket.file], project.id))} className="min-w-0 flex-1 truncate text-left text-foreground outline-none after:absolute after:inset-0">
         {ticket.title}
       </a>
       {failed && <span className="shrink-0 text-xs text-danger">{failed}</span>}
-      <span className="relative flex shrink-0 items-center gap-3 self-stretch md:bg-[inherit]">
+      {/* Over the title's cover, but for its fact: a click there opens the ticket, as anywhere else on the row. */}
+      <span className="pointer-events-none relative flex shrink-0 items-center gap-3 self-stretch md:bg-[inherit]">
         {/* Laid over the title's end, on the row's own colour, so the row never moves under the pointer and its fact stays in view. */}
         {actions && (
-          <div className="flex items-center gap-0.5 md:absolute md:inset-y-0 md:right-full md:w-max md:bg-[inherit] md:pl-3 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-within:opacity-100">
+          <div className="pointer-events-auto flex items-center gap-0.5 md:absolute md:inset-y-0 md:right-full md:w-max md:bg-[inherit] md:pl-3 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-within:opacity-100">
             {actions}
           </div>
         )}

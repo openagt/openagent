@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/hooks'
+import { switchedAccountPrompt, switchedNotice, type RunEvent } from '@openagt/hooks'
 import { callDetail, olderFrom, reachingBack, windowBefore, windowOf, withoutLongTexts } from './log-window.js'
 
 // The part of a run's log its page is sent: its end, the batch before a place, and no call's long texts.
@@ -99,6 +99,16 @@ test('a window that cuts a turn comes with that turn\'s prompt and the files it 
   assert.equal(window.turns, 2)
   const ofTurn = window.earlier.filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output'))
   assert.deepEqual(ofTurn, [prompt('the long one'), { kind: 'driver', event: { type: 'output', id: 'e1', text: '', held: true, changed: [{ path: 'src/a.ts', added: 2, removed: 1 }] } }])
+})
+
+test('a page opens on the turn a usage limit stopped, not on the prompt OpenAgent went on with on another account', () => {
+  const steps = (n: number, from: number) => Array.from({ length: n }, (_, at) => [call(`s${from + at}`), printed(`s${from + at}`)]).flat()
+  const notice: RunEvent = { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Dani', to: 'Dani_4', agent: 'Claude' }) } }
+  const goOn = prompt(switchedAccountPrompt('Claude'))
+  const log = [...LOG.slice(0, 800), prompt('prompt 9'), ...steps(20, 0), notice, goOn, ...steps(60, 20), said('answer 9'), result('answer 9'), spent(1)]
+  const window = windowOf(log)
+  assert.equal(window.from, 800, 'the switch\'s notice, which names the accounts, comes with the prompt after it')
+  assert.ok(window.events.includes(notice) && window.events.includes(goOn))
 })
 
 test('two windows of one log that meet are one, and two that do not are not joined', () => {

@@ -452,7 +452,7 @@ function TokenCount({ tokens }: { tokens: number }) {
   return (
     <span className="flex shrink-0 items-center gap-2 tabular-nums">
       <span aria-hidden>·</span>
-      {tokenWords(shown)} tokens
+      {tokenWords(shown)} tokens written
     </span>
   )
 }

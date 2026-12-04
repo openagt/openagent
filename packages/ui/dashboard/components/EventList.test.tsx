@@ -332,12 +332,12 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('status').textContent).toBe('')
   })
 
-  test('the moving line counts the tokens the turn went through once it has answered something, as Claude Code on the web does', () => {
+  test('the moving line counts the tokens the turn wrote once it has answered something, as Claude Code on the web does', () => {
     const tokens = (n: number): RunEvent => ({ kind: 'driver', event: { type: 'tokens', tokens: n } })
     const { rerender } = render(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912)]} working stick={false} />)
     expect(screen.getByRole('status').textContent).toBe('Runningls')
     rerender(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912), { kind: 'driver', event: { type: 'text', text: 'Listed.' } }, tokens(98_100)]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('·98.1k tokens')
+    expect(screen.getByRole('status').textContent).toBe('·98.1k tokens written')
   })
 
   test("while its turn is over and its own subagents still work it waits with no moving line; a subagent's message wakes it, and the line counts from then", () => {

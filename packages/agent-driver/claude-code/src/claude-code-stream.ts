@@ -156,7 +156,7 @@ export class StreamJsonParser {
    * the subagent began, and the CLI's `task_notification` says when it is over.
    */
   private readonly backgrounded = new Set<string>()
-  /** The tokens of each model call of the turn, by its message's id. */
+  /** The tokens each model call of the turn wrote, by its message's id. */
   private readonly callTokens = new Map<string, number>()
   /** The subagents whose own messages were seen: what they said is their report. */
   private readonly saidBy = new Set<string>()
@@ -601,9 +601,15 @@ export class StreamJsonParser {
     return [{ type: 'text', text: text.trim(), subagent: id }]
   }
 
-  /** How many tokens the turn has gone through, once more with this message: each model call counted once, its blocks come as lines of their own. */
+  /**
+   * How many tokens the turn's model calls have written, once more with this message: each call counted once, its
+   * blocks come as lines of their own. What each call read is no part of it: every call reads the whole conversation
+   * again, so a sum of those grew to millions in a turn whose context held 126k.
+   */
   private turnTokens(message: Record<string, unknown>): DriverEvent[] {
-    const tokens = contextOf(message['usage'])
+    const usage = message['usage']
+    const written = typeof usage === 'object' && usage !== null ? (usage as Record<string, unknown>)['output_tokens'] : undefined
+    const tokens = typeof written === 'number' && Number.isFinite(written) && written > 0 ? written : undefined
     const id = message['id']
     if (tokens === undefined || typeof id !== 'string' || this.callTokens.get(id) === tokens) return []
     this.callTokens.set(id, tokens)
