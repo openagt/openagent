@@ -50,3 +50,20 @@ test('a turn the person stopped is not folded: the step it was stopped in stays 
   expect(container.textContent).not.toContain('Worked')
   expect(container.textContent).toContain('sleep 90')
 })
+
+test('the command a stop cut short reads Stopped, not Failed; one that failed before the agent went on stays failed', () => {
+  const cut = [
+    driver({ type: 'start', prompt: 'go' }),
+    driver({ type: 'action', label: 'Bash', detail: 'false', id: 'f1' }),
+    driver({ type: 'output', id: 'f1', text: '', failed: true, exitCode: 1 }),
+    driver({ type: 'text', text: 'That failed; now the loop.' }),
+    driver({ type: 'action', label: 'Bash', detail: 'sleep 90', id: 's1' }),
+    driver({ type: 'output', id: 's1', text: 'rejected', failed: true }),
+    driver({ type: 'result', text: 'That failed; now the loop.' }),
+    { kind: 'end', ok: false, stopped: true } as RunEvent,
+  ]
+  render(<EventList events={cut} stick={false} />)
+  expect(screen.getByRole('button', { name: /sleep 90, stopped$/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /false, failed$/ })).toBeTruthy()
+  expect(screen.getAllByText('Stopped')).toHaveLength(2)
+})

@@ -756,9 +756,9 @@ describe('EventList row colour', () => {
     expect(screen.getByText('Failed — exited 1').className).toContain('text-danger')
   })
 
-  test('a stopped run is no error and no row: it ends where the person stopped it, as Claude Code\'s chat shows it (#1199)', () => {
+  test('a stopped run is no error: a rule says where the person stopped it, as T3 Code\'s chat has it (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, stopped: true }]} stick={false} />)
-    expect(screen.queryByText('Stopped')).toBeNull()
+    expect(screen.getByText('Stopped')).toBeTruthy()
     expect(document.querySelector('.text-danger')).toBeNull()
   })
 
@@ -1195,16 +1195,16 @@ describe('EventList turn ends', () => {
     expect(screen.queryByText(/waiting for an answer/)).toBeNull()
   })
 
-  test('a failed end is a row where it happened, also once the run went on; a stopped one is none', () => {
+  test('a failed end is a row where it happened, also once the run went on, and a stopped one is its rule', () => {
     const failed = end({ ok: false, detail: 'boom' })
     const stopped = end({ ok: false, stopped: true })
     const clean = end()
     const waiting = end({ ok: false, waiting: true })
     const events = [prompt('go'), failed, prompt('again'), stopped, prompt('once more'), waiting, prompt('yes'), clean]
-    expect([...quietEnds(events)]).toEqual([stopped, waiting, clean])
+    expect([...quietEnds(events)]).toEqual([waiting, clean])
     render(<EventList events={events} sending="try again" stick={false} />)
     expect(screen.getByText('Failed — boom')).toBeTruthy()
-    expect(screen.queryByText('Stopped')).toBeNull()
+    expect(screen.getByText('Stopped')).toBeTruthy()
     expect(screen.queryByText(/finished|waiting for an answer/)).toBeNull()
   })
 })

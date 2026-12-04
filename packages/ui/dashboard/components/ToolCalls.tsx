@@ -32,6 +32,8 @@ export interface CallOutput {
   /** The page was sent the output without what it printed: the opened row reads it (`call-details.ts`). */
   held?: true
   failed?: true
+  /** The person stopped the agent in this call: it did not fail. */
+  stopped?: true
   exitCode?: number
   changed?: readonly FileEdit[]
 }
@@ -206,9 +208,10 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
       {call.size !== undefined && <LinesPill {...call.size} />}
       {/* A call that failed says so on its row, in red, as Claude Code on the web's does. */}
       {output?.failed && !live && <span className="shrink-0 text-danger">Failed</span>}
+      {output?.stopped && !live && <span className="shrink-0 opacity-70">Stopped</span>}
     </>
   )
-  return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
+  return { words, label: output?.failed && !live ? `${named}, failed` : output?.stopped && !live ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
 }
 
 /**

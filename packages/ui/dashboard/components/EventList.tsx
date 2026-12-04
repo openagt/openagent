@@ -3,7 +3,7 @@ import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
+import { Check, ChevronRight, CircleStop, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
@@ -245,17 +245,14 @@ export function replyBeforeEnd(events: readonly RunEvent[]): RunEvent | undefine
 }
 
 /**
- * The ends that are no row: a clean one, one waiting on an answer, and one the person stopped. The
- * agent's last message is how a clean turn ends, and the question's card is how a waiting one does;
- * a line under them said it twice. A stopped one just ends where the person stopped it, as Claude
- * Code's chat shows it, with nothing after; unless it is the first thing after the prompt: its
- * coding agent never began, and nothing else in the chat says it ended. A failed end is a row where
- * it happened: it says why the agent is not going on, and why the next prompt was needed.
+ * The ends that are no row: a clean one and one waiting on an answer. The agent's last message is
+ * how a clean turn ends, and the question's card is how a waiting one does; a line under them said
+ * it twice. One the person stopped is a thin rule where they stopped it, as T3 Code's chat has it:
+ * the turn above it did not finish, and nothing else in the chat says so. A failed end is a row
+ * where it happened: it says why the agent is not going on, and why the next prompt was needed.
  */
 export function quietEnds(events: readonly RunEvent[]): Set<RunEvent> {
-  const at = events.findIndex(e => !isTurnBoundary(e))
-  const first = at > 0 ? events[at] : undefined
-  return new Set(events.filter(e => e.kind === 'end' && (e.ok || e.waiting || (e.stopped && e !== first))))
+  return new Set(events.filter(e => e.kind === 'end' && (e.ok || e.waiting)))
 }
 
 /**
@@ -596,6 +593,20 @@ function stepOf(e: RunEvent): ToolStep | undefined {
   return e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
+/** Where the person stopped the agent: a rule across the chat with the word in it. */
+function StoppedRule() {
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3 font-sans text-xs text-muted-foreground">
+      <span className="h-px flex-1 bg-border" />
+      <span className="flex items-center gap-1.5">
+        <CircleStop aria-hidden className="size-3.5 opacity-70" />
+        Stopped
+      </span>
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 /** What a tool call gave back: no row and no step of its own, a part of its call. */
 function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
   return e.kind === 'driver' && e.event.type === 'output' ? e.event : undefined
@@ -622,6 +633,8 @@ function foldSteps(
   const steps = new Map<RunEvent, ToolStep[]>()
   let run: { head: RunEvent; steps: ToolStep[] } | undefined
   const calls = new Map<string, Extract<ToolStep, { type: 'action' }>>()
+  // The call the agent was in, until it says or thinks something after it: a stop then is of that call.
+  let inCall: Extract<ToolStep, { type: 'action' }> | undefined
   const close = (): void => {
     if (run?.steps.some(step => step.type === 'action')) {
       rows.push(run.head)
@@ -636,8 +649,15 @@ function foldSteps(
       if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}) }
       continue
     }
+    // A call the person's stop cut short did not fail: it was stopped, and says so.
+    if (e.kind === 'end' && e.stopped && inCall?.output?.failed) {
+      const { text, held, changed } = inCall.output
+      inCall.output = { text, ...(held ? { held } : {}), ...(changed ? { changed } : {}), stopped: true }
+    }
     const step = stepOf(e)
     if (step?.type === 'action' && step.id !== undefined) calls.set(step.id, step)
+    if (step?.type === 'action') inCall = step
+    else if (step !== undefined || isTurnBoundary(e) || e.kind === 'end' || (e.kind === 'driver' && e.event.type === 'text')) inCall = undefined
     if (step === undefined) {
       close()
       rows.push(e)
@@ -1442,6 +1462,8 @@ export function EventList({
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
                     <Prompt text={message} at={at} attached={e.kind === 'driver' && e.event.type === 'start' ? e.event.attached : undefined} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} />
+                  ) : e.kind === 'end' && e.stopped ? (
+                    <StoppedRule />
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
