@@ -23,13 +23,18 @@ const LOOK_EVERY_MS = 1_000
  */
 const LINGER_MS = 30_000
 
+/** How far the context a run's conversation fills moves before a page is told: its first reading, then each step of this many tokens. */
+const CONTEXT_STEP = 5_000
+
 /**
- * What a list shows of a run, as one string to compare: what it is, how it stands, and its name or its wait for one.
- * A run's card is written at every step it takes, with a later time and a higher cost, and none
- * of that is a change a person waits on.
+ * What a list shows of a run, as one string to compare: what it is, how it stands, its name or its
+ * wait for one, and how full its context is, by steps (the Context card's reading, which its agent
+ * updates after each model call). A run's card is written at every step it takes, with a later time
+ * and a higher cost, and none of that is a change a person waits on.
  */
 function shownOf(run: AgentMeta): string {
-  return JSON.stringify([run.id, run.status, run.title, run.naming, run.branch, run.pr?.number, run.endedAt])
+  const context = run.contextTokens !== undefined ? Math.floor(run.contextTokens / CONTEXT_STEP) : undefined
+  return JSON.stringify([run.id, run.status, run.title, run.naming, run.branch, run.pr?.number, run.endedAt, context])
 }
 
 /** One project's watch, while someone listens. */

@@ -46,6 +46,25 @@ export function toolCall(calls: AgentCalls | undefined, label: string, detail?: 
   return call
 }
 
+/**
+ * What the agent wrote about a call, said as its line in the chat says it: a command's description,
+ * a subagent's task while it goes on; going on (`live`) in the present ("Finding all markdown
+ * files"), else in the past ("Waited 10 seconds then listed files"). None where it wrote nothing.
+ */
+export function writtenWords(call: ToolCall, summary: string | undefined, live: boolean): string | undefined {
+  const written = call.kind === 'command' ? summary : call.task && live ? (call.detail !== undefined ? doingOf(call.detail) : undefined) : undefined
+  return written === undefined ? undefined : live ? (doingOf(written) ?? written) : (doneOf(written) ?? written)
+}
+
+/**
+ * A call going on, in the words its live line in the chat says it by: what the agent wrote about it
+ * ("Running the web tests"), else the verb and what it is done to ("Reading AGENTS.md").
+ */
+export function goingOnWords(calls: AgentCalls | undefined, step: { label: string; detail?: string | undefined; summary?: string | undefined }): string {
+  const call = toolCall(calls, step.label, step.detail)
+  return writtenWords(call, step.summary, true) ?? [call.doing, call.target].filter(Boolean).join(' ')
+}
+
 /** A run of calls in one line: its parts, and how much its edits changed. */
 export interface CallsSummary {
   /** "Ran 2 commands", "edited README.md", "used a tool": grey words, the file in brighter ones. */

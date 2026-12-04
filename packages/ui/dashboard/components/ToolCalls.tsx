@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask } from '@openagt/hooks'
-import { callsSummary, doingOf, doneOf, summaryWords, toolCall, type ToolCall } from '../lib/tool-calls.js'
+import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
 import type { FileEdit } from '../lib/turn-changes.js'
 import { LinesPill } from './ChangedFiles.js'
@@ -153,8 +153,7 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
   // web's live line says what is being done; a subagent's task the agent wrote only as a noun keeps
   // the line's own words ("Starting agent …"). Once done, said as done ("Waited 10 seconds then
   // listed files"), as Claude Code on the web's row says it.
-  const written = call.kind === 'command' ? summary : call.task && live ? (detail !== undefined ? doingOf(detail) : undefined) : undefined
-  const said = written === undefined ? undefined : live ? (doingOf(written) ?? written) : (doneOf(written) ?? written)
+  const said = writtenWords(call, summary, live)
   const words = (
     <>
       {said !== undefined ? (

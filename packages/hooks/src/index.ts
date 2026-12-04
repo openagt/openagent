@@ -65,6 +65,7 @@ export {
   DEFAULT_CONTEXT_CAP,
   LEAST_CONTEXT_CAP,
   contextCapOf,
+  startingContext,
   contextPickOf,
   type ContextPick,
   type Publish,
@@ -103,7 +104,7 @@ export {
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
-export { answeredQuestion, answersPrompt, continuationPrompt, skipPrompt } from './run-event.js'
+export { answeredQuestion, answersPrompt, continuationPrompt, RESTARTED_PROMPT, skipPrompt } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export {
   PERSON,

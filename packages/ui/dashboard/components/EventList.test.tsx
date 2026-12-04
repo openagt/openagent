@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
-import { answersPrompt, continuationPrompt } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt, RESTARTED_PROMPT } from '@openagt/hooks'
 import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -506,6 +506,23 @@ describe('EventList question and answer', () => {
     // No "Asking" line and no list of the choices any more.
     expect(screen.queryByRole('button', { name: /^Asking/ })).toBeNull()
     expect(screen.queryByText(/○ Red/)).toBeNull()
+  })
+
+  test("after an update restarted OpenAgent, the prompt that resumed the run is OpenAgent's note, not my message", () => {
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
+      { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
+      { kind: 'end', ok: false, paused: true },
+      { kind: 'driver', event: { type: 'start', prompt: RESTARTED_PROMPT } },
+      { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } },
+    ]
+    render(<EventList events={events} stick={false} />)
+    // One message is mine; the words OpenAgent told the agent are not shown as a bubble of mine.
+    expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
+    expect(screen.queryByText(RESTARTED_PROMPT)).toBeNull()
+    const note = screen.getByText(/^OpenAgent restarted \(it was updated\) and the agent went on where it was/).closest('[data-message-id]')!
+    expect(note.hasAttribute('data-prompt')).toBe(false)
+    expect(screen.getByText('Going on with the parser.')).toBeTruthy()
   })
 
   test('the questions answered at once are one box, a row per question with its answer under it', () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ActiveAgent } from '../../src/index.js'
+import { SAMPLE_CALLS } from '../test-utils.js'
 import { Agents } from './Agents.js'
 
 // The Overview's Agents card (#1139), which replaced Working now — since trimmed to the sessions
@@ -80,6 +81,20 @@ describe('Agents (#1648)', () => {
     // Drawn as a computer.
     expect(document.querySelector('.lucide-laptop')).toBeTruthy()
   })
+})
+
+test("a row says the step its run is at as the run's chat does, not the command it ran; and the last thing it said when that came after", () => {
+  const claude = { id: 'claude-code', label: 'Claude Code', models: { models: [] }, calls: SAMPLE_CALLS }
+  const doing = {
+    'p1/testing': { doing: 'Bash cd /work/app && pnpm test --filter web', step: { label: 'Bash', detail: 'cd /work/app && pnpm test --filter web', summary: 'Run the web tests' }, driver: 'claude-code', calls: 3 },
+    'p1/reading': { doing: 'Read src/login.ts', step: { label: 'Read', detail: 'src/login.ts' }, driver: 'claude-code', calls: 1 },
+    'p1/saying': { doing: 'The tests pass.', calls: 4 },
+  }
+  render(<Agents state="fresh" working={[active('testing'), active('reading'), active('saying')]} doing={doing} codingAgents={[claude]} namesRuns onSelectAgent={vi.fn()} />)
+  expect(screen.getByText('Running the web tests')).toBeTruthy()
+  expect(screen.queryByText(/pnpm test/)).toBeNull()
+  expect(screen.getByText('Reading login.ts')).toBeTruthy()
+  expect(screen.getByText('The tests pass.')).toBeTruthy()
 })
 
 test('says it is loading until the agents are read, then that none is at work', () => {

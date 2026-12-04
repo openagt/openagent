@@ -121,7 +121,8 @@ export async function onAgentsDoing(projectId: string, agentIds: string[]): Prom
     working.map(async agent => {
       const run: RunRef = { id: agent.id, ...(at.project ? { project: at.project } : {}) }
       const events = await readRunEvents(await runHostOf(run), run).catch(() => undefined)
-      return [agent.id, events && doingOf(events)] as const
+      const doing = events && doingOf(events)
+      return [agent.id, doing && (agent.driver !== undefined ? { ...doing, driver: agent.driver } : doing)] as const
     }),
   )
   return Object.fromEntries(doing.filter((entry): entry is readonly [string, AgentDoing] => entry[1] !== undefined))

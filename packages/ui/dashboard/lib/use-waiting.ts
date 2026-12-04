@@ -27,3 +27,9 @@ export const WaitingContext = createContext<WaitingRead>({ items: [], state: 'un
 export function useWaiting(): WaitingRead {
   return useContext(WaitingContext)
 }
+
+/** `read` less what waits on the runs `gone` names, by their ids: sessions deleted here, which a later read no longer lists. */
+export function withoutRuns(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
+  if (gone.size === 0 || !read.items.some(item => item.run !== undefined && gone.has(item.run))) return read
+  return { ...read, items: read.items.filter(item => item.run === undefined || !gone.has(item.run)) }
+}

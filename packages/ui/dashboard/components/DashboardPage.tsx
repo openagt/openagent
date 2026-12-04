@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 import { OnboardingChecklist } from './OnboardingChecklist.js'
 import { OpenAgentUpdate } from './OpenAgentUpdate.js'
-import { useNamesRuns } from '../lib/agents.js'
+import { useAgents, useNamesRuns } from '../lib/agents.js'
 import { Agents } from './Agents.js'
 import { useRunsDoing } from '../lib/use-doing.js'
 import { OverviewNotices, useModuleCards, type OverviewCard } from './ModuleCards.js'
@@ -67,6 +67,8 @@ export function DashboardPage({
   const namesRuns = useNamesRuns()
   const working = active.active.filter(agent => scope === null || agent.projectId === scope)
   const doing = useRunsDoing(working)
+  // How each coding agent words its calls: a row of At work says its run's step as the run's chat does.
+  const codingAgents = useAgents()
   const shownProjects = scope === null ? projects : projects.filter(project => project.id === scope)
   // Every card the Overview can show here, each with the widths it stands at; the person's layout
   // for this page (the picked project's, else all projects') orders them, sizes them, and hides some.
@@ -92,7 +94,7 @@ export function DashboardPage({
       order: 6,
       width: '1/2',
       minWidth: '1/2',
-      node: <Agents working={working} state={active.state} namesRuns={namesRuns} doing={doing} projectsNamed={scope === null} onSelectAgent={onSelectAgent} />,
+      node: <Agents working={working} state={active.state} namesRuns={namesRuns} doing={doing} codingAgents={codingAgents} projectsNamed={scope === null} onSelectAgent={onSelectAgent} />,
     },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.

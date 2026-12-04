@@ -179,6 +179,24 @@ describe('the queue of what needs you', () => {
   })
 })
 
+describe('a session deleted from its page', () => {
+  test('what waited on it leaves the sidebar at once, though a read of what waits still says it a moment longer', async () => {
+    const id = '2026-12-03T23-10-00-000Z'
+    answerShell([])
+    answers.set('onAgentChanges', () => [])
+    answers.set('onDocs', () => [])
+    answers.set('onAgents', () => [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }])
+    // As git-branches says it for a few seconds after the run is gone: what it left, still waiting.
+    answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'run', run: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
+    agentView.standIn = props => createElement('button', { onClick: props['onDeleted'] as () => void }, 'delete it')
+    window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'add a footer · Needs push' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'delete it' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'add a footer · Needs push' })).toBeNull())
+  })
+})
+
 describe('module pages in the shell (#1774)', () => {
   test("a module opens the dashboard's own pages in the project the address picks, every project where none is, and the page it is on adds no entry", async () => {
     function Opens() {

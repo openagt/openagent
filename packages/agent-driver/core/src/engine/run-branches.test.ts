@@ -32,7 +32,7 @@ test('a run given a branch that exists works on it, and writes down no start of 
     const outcome = await runCommand(repo, { prompt: '/reply', branch: 'dark-mode', driver, host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
     assert.equal(outcome.status, 'done')
     assert.equal(seen.branch, 'dark-mode')
-    assert.deepEqual((await findRun(repo, outcome.id))?.caller?.['runner'], { host: 'this-box', pid: 4242 })
+    assert.deepEqual((await findRun(repo, outcome.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000 })
   } finally {
     await removeRepo(repo)
   }
@@ -99,7 +99,7 @@ test('a run with a publish level: its agent is told the sentence, the record kee
     const started = (await readDiary(repo, first.id))?.find(line => line.kind === 'start')
     assert.equal(started?.['prompt'], 'Fix the typo', 'the diary keeps the prompt as written')
     assert.equal(started?.['added'], PUBLISH_LINES.pr, 'and the sentence apart from it')
-    assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, publish: 'pr', baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
+    assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, publish: 'pr', context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
 
     const resumed = await resumeRun(repo, { id: first.id, text: 'Go on.', by: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), modules: testModules() })
     assert.equal(resumed.status, 'done')
@@ -112,7 +112,7 @@ test('a run with a publish level: its agent is told the sentence, the record kee
 
     const plain = await runCommand(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
     assert.equal(prompts[3], 'Fix the typo', 'no level: the prompt as written')
-    assert.deepEqual((await findRun(repo, plain.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
+    assert.deepEqual((await findRun(repo, plain.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
   } finally {
     await removeRepo(repo)
   }
