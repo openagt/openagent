@@ -3,6 +3,7 @@ import { contextProjects, resolveProjectPath } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { findComputerModule, findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runCommand, type ModuleCommandResult } from '../project-modules.js'
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
+import { readsOf } from '../dashboard/module-host.js'
 
 export type { ModuleCommandResult } from '../project-modules.js'
 
@@ -18,6 +19,8 @@ export interface DashboardModule {
   sessions?: true
   /** Set for one of the computer's packages: what it keeps is the person's, in their home folder, and no project's. */
   computer?: true
+  /** The functions of its server part that only read (`@openagt/hooks/rpc`): a page asks each once at a time, however many of its parts ask. */
+  reads: string[]
 }
 
 /**
@@ -32,14 +35,14 @@ export interface DashboardModule {
 export async function onModules(): Promise<DashboardModule[]> {
   const byPackage = new Map<string, DashboardModule>()
   for (const module of await readComputerModules().catch(() => [])) {
-    byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(computerModuleUrl(module), module), projects: [], computer: true })
+    byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(computerModuleUrl(module), module), projects: [], computer: true, reads: await readsOfModule(module) })
   }
   for (const project of await contextProjects().list()) {
     const modules = await readProjectModules(project.path).catch(() => [])
     for (const module of modules) {
       const known = byPackage.get(module.package)
       if (known) known.projects.push(project.id)
-      else byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(moduleUrl(project.id, module), module), projects: [project.id] })
+      else byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(moduleUrl(project.id, module), module), projects: [project.id], reads: await readsOfModule(module) })
     }
   }
   // The sessions with no project have what a project has that has no plugin switched of its own, from the
@@ -51,9 +54,14 @@ export async function onModules(): Promise<DashboardModule[]> {
     const known = byPackage.get(module.package)
     if (known?.computer) continue
     if (known) known.sessions = true
-    else byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(broughtModuleUrl(module), module), projects: [], sessions: true })
+    else byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(broughtModuleUrl(module), module), projects: [], sessions: true, reads: await readsOfModule(module) })
   }
   return [...byPackage.values()]
+}
+
+/** The functions of a module's server part that only read: none without one. */
+function readsOfModule(module: { server?: string }): Promise<string[]> {
+  return module.server ? readsOf(module.server) : Promise.resolve([])
 }
 
 /**

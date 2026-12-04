@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { blockRender, blocksShownElsewhere, mountedOf, renderFor, useListedPages, withoutBlocks, type MountedModules } from './use-modules.js'
+import { blockRender, blocksShownElsewhere, mountedOf, renderFor, steady, useListedPages, withoutBlocks, type MountedModules } from './use-modules.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
 const modules = (loaded: boolean, pages: { id: string; label: string; projects: string[] }[] = []): MountedModules =>
@@ -62,5 +62,31 @@ describe('how a kind of content looks, as the modules draw it', () => {
     // Another language's block stays, and nothing is left out where no module shows one elsewhere.
     expect(withoutBlocks('```ts\nx\n```', ['await-choices'])).toBe('```ts\nx\n```')
     expect(withoutBlocks(` ${block} `, [])).toBe(block)
+  })
+})
+
+describe('what is mounted as the modules come in one by one, and as their list is read again', () => {
+  const repos = async () => ({ repos: [] })
+  const where = (projects: string[]) => ({ place: 'composer.where' as const, id: 'repos', label: 'Here', repos, package: 'projects', projects })
+  const card = { place: 'overview.card' as const, id: 'card', label: 'Card', View: () => null, package: 'tickets', projects: ['p1'] }
+
+  test('a place whose entries did not change keeps its list, so what is read off it is not read again', () => {
+    const first = mountedOf({ options: { 'composer.where': [where(['p1'])] }, loaded: false })
+    // Another module came in, and the list it was mounted from was read again: the same projects, in a new array.
+    const next = steady(first, mountedOf({ options: { 'composer.where': [where(['p1'])] }, views: { 'overview.card': [card] }, loaded: false }))
+    expect(next.options['composer.where']).toBe(first.options['composer.where'])
+    expect(next.views['overview.card']).toEqual([card])
+  })
+
+  test('nothing changed at all: what was mounted, as it was', () => {
+    const first = mountedOf({ options: { 'composer.where': [where(['p1'])] } })
+    expect(steady(first, mountedOf({ options: { 'composer.where': [where(['p1'])] } }))).toBe(first)
+  })
+
+  test('a place whose entries changed is the new list: another project has the module now', () => {
+    const first = mountedOf({ options: { 'composer.where': [where(['p1'])] } })
+    const next = steady(first, mountedOf({ options: { 'composer.where': [where(['p1', 'p2'])] } }))
+    expect(next.options['composer.where'][0]?.projects).toEqual(['p1', 'p2'])
+    expect(steady(first, mountedOf({ options: { 'composer.where': [where(['p1'])] }, loaded: false })).loaded).toBe(false)
   })
 })

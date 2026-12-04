@@ -54,11 +54,16 @@ const plugin = (bin: string) => ({
   files: { ...module(bin).files, 'module.mjs': `export default { name: ${JSON.stringify(bin)}, plugin: { scope: 'project' }, hooks: {} }` },
 })
 
-/** The modules listed, each URL without its file's version, once every one is seen to carry one. */
-async function listed(): Promise<Awaited<ReturnType<typeof onModules>>> {
+/** The modules listed, each URL without its file's version, once every one is seen to carry one, and without the reads of its server part, which {@link readsListed} says. */
+async function listed(): Promise<Omit<Awaited<ReturnType<typeof onModules>>[number], 'reads'>[]> {
   const modules = await onModules()
   for (const module of modules) assert.match(module.url, /\.js\?v=[0-9a-z]+-[0-9a-z]+$/, `${module.package} is listed with its file's version, so a browser keeps it`)
-  return modules.map(module => ({ ...module, url: module.url.replace(/\?v=.*$/, '') }))
+  return modules.map(({ reads: _reads, ...module }) => ({ ...module, url: module.url.replace(/\?v=.*$/, '') }))
+}
+
+/** The functions of each listed module's server part that only read, by package. */
+async function readsListed(): Promise<Record<string, string[]>> {
+  return Object.fromEntries((await onModules()).map(module => [module.package, module.reads]))
 }
 
 test('the dashboard\'s modules are every registered project\'s, one per package, and a module runs only its own package\'s commands', async () => {
@@ -126,6 +131,12 @@ test("with no project added, the computer's modules are there and run their own 
         { package: '@openagt/ui-pane-files', url: '/_brought-modules/%40openagt%2Fui-pane-files/dashboard.js', projects: [], sessions: true },
         { package: 'queue', url: '/_brought-modules/queue/w.js', projects: [], sessions: true },
       ])
+      // Which of a module's server functions only read: a page asks each once at a time. One with no server part has none.
+      const reads = await readsListed()
+      assert.ok(reads['@openagt/agent-driver']?.includes('usage'))
+      assert.ok(!reads['@openagt/agent-driver']?.includes('recheck'), 'an act is no read')
+      assert.ok(reads['@openagt/projects']?.includes('repos'))
+      assert.deepEqual(reads['queue'], [])
       // agent-driver's own command, answering what it keeps for this computer: no sign-in under way,
       // and, on Linux with no display, no browser to sign in with.
       const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
