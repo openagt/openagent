@@ -1,7 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
-import { answeredQuestion, RESTARTED_PROMPT, type QuestionAnswered } from '@openagt/hooks'
+import { answeredQuestion, restartedCutOff, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
@@ -68,7 +68,7 @@ import {
 function messageText(e: RunEvent): string | null {
   if (e.kind !== 'driver') return null
   // The prompt OpenAgent resumes a run with after it restarted is its note, not the person's message (row-words.ts).
-  if (e.event.type === 'start') return e.event.prompt === RESTARTED_PROMPT ? null : e.event.prompt
+  if (e.event.type === 'start') return restartedCutOff(e.event.prompt) !== undefined ? null : e.event.prompt
   if (e.event.type === 'text') return e.event.text
   return null
 }

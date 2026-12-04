@@ -372,6 +372,11 @@ export interface DriverTurn {
   /** The turn was ended on purpose ({@link DriverStartOptions.stop}): over, not failed. */
   stopped?: true
   /**
+   * What the agent was still running when OpenAgent's restart ended its turn ({@link FOR_RESTART}):
+   * the command it waited on and those in the background, as it wrote them, in the order they began.
+   */
+  cutOff?: string[]
+  /**
    * Lines the turn took from the inbox while it ran but could not hand the agent then: a message
    * sent for after the turn, or one the turn ended before it took. The next prompts, in order.
    */

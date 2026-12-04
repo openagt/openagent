@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { RESTARTED_PROMPT, type RunEvent } from '@openagt/hooks'
+import { RESTARTED_PROMPT, restartedPrompt, type RunEvent } from '@openagt/hooks'
 import { formatRunEvent } from '../../src/client.js'
 import { formatResetMoment } from './format-date.js'
 import { rowWords } from './row-words.js'
@@ -33,6 +33,8 @@ describe('the chat says a row in its own words', () => {
     expect(rowWords({ kind: 'driver', event: { type: 'notice', message: 'resumed from the record' } })).toEqual({ said: 'resumed from the record' })
     // OpenAgent's prompt to a run it restarted is its note; the person's own prompt is their message, no row words.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: RESTARTED_PROMPT } })?.said).toMatch(/^OpenAgent restarted \(it was updated\)/)
+    // With what the restart cut off, said as the note's detail.
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test:changed', 'Review the diff']) } })?.detail).toBe('Cut off: pnpm test:changed; Review the diff')
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
       said: 'gh is not logged in',

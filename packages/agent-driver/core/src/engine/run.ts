@@ -430,8 +430,8 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
     )
     const { outcome, errors } = await hooks.run(ctx)
     for (const { module, step, error } of errors) leg.here.log(`[agent-runner] ${module} could not ${step}: ${errorMessage(error)}`)
-    // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted.
-    if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? [])
+    // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off.
+    if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? [], leg.cutOff ?? [])
     const { branch, reclaimed } = ctx.facts['git-branches'] ?? {}
     const pr = ctx.facts.github?.pr
     const cost = leg.recorded?.card.cost

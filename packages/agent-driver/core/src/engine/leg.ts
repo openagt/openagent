@@ -94,6 +94,8 @@ export interface Leg {
   readonly killed: AbortSignal
   /** Paused for a restart: what reached the run that its agent never read, kept to wait for it (`restart.ts`). */
   unread?: InboxLine[]
+  /** Paused for a restart: what its agent was still running then, cut off (`DriverTurn.cutOff`), for the line that resumes it to say. */
+  cutOff?: string[]
   /** The run's mark: its lasting fields, this process's host and pid, and the commit its own work begins at once its checkout says. */
   mark: RunnerMark
   /**
