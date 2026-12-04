@@ -492,7 +492,8 @@ function TokenCount({ tokens }: { tokens: number }) {
 // edited README.md +12 −54"), opening to one bordered panel with a row per step, a line between
 // two rows, each row opening further. `lead` is a row the panel opens with: the session's
 // set-up, before the first turn's steps. A lone call is its own line ("Read AGENTS.md"), opening
-// to its detail, or to the panel when a lead goes with it. A run with no call in it draws nothing.
+// to its detail, or to the panel when a lead goes with it. A run with no call in it is the thought
+// it holds, for a person who asked to see those, and nothing otherwise.
 export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; lead?: ReactNode; live?: { call: Call; since?: string | undefined } | undefined }) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
@@ -502,7 +503,14 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
   const thinking = usePreferences().showThinking === true
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
-  if (calls.length === 0 && !live) return null
+  if (calls.length === 0 && !live) {
+    if (shown.length === 0) return null
+    return (
+      <div className="flex min-w-0 flex-1 flex-col font-sans text-sm text-muted-foreground">
+        {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} />)}
+      </div>
+    )
+  }
   const summary = callsSummary(calls.map(call => ({ ...toolCall(agentCalls, call.label, call.detail, call.output?.changed), ...(call.output?.failed ? { failed: true as const } : {}) })))
   const only = !live && shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
   // The row's words: the call going on now, as going on; once it is done, as Claude Code on the

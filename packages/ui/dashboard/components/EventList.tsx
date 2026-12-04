@@ -607,15 +607,17 @@ function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
  * is no row at all: the chat has no thinking row. What a call gave back (its `output` event, by
  * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call that is
  * the last event is the call going on now (`current`): it is not in its run yet, the chat's last
- * line says it.
+ * line says it. For a person who asked to see what the agent thought (`thoughts`), each thought is
+ * a row of its own where it was thought, as T3 Code has them, and parts the steps around it.
  */
 function foldSteps(
   events: readonly RunEvent[],
   live = false,
+  thoughts = false,
 ): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: Extract<ToolStep, { type: 'action' }> } {
   const last = events[events.length - 1]
   const going = live && last !== undefined ? stepOf(last) : undefined
-  if (going?.type === 'action') return { ...foldSteps(events.slice(0, -1)), current: going }
+  if (going?.type === 'action') return { ...foldSteps(events.slice(0, -1), false, thoughts), current: going }
   const rows: RunEvent[] = []
   const steps = new Map<RunEvent, ToolStep[]>()
   let run: { head: RunEvent; steps: ToolStep[] } | undefined
@@ -639,6 +641,10 @@ function foldSteps(
     if (step === undefined) {
       close()
       rows.push(e)
+    } else if (thoughts && step.type === 'thought') {
+      close()
+      rows.push(e)
+      steps.set(e, [step])
     } else if (run) run.steps.push(step)
     else run = { head: e, steps: [step] }
   }
@@ -1145,7 +1151,8 @@ export function EventList({
   // The question's card comes after the words above it, not while they are still being typed.
   const typing = useStillWriting() || written !== ''
   const unfolded = kept.filter(e => !passed.has(e) && textOf(e) !== '')
-  const { rows: shown, steps, current } = foldSteps(unfolded, working && !written)
+  const preferences = usePreferences()
+  const { rows: shown, steps, current } = foldSteps(unfolded, working && !written, preferences.showThinking === true)
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
   const starting = unfolded.length > 0 && isTurnBoundary(unfolded[unfolded.length - 1]!)
   // When the turn going on began: the live line counts from there, whatever step it names.
@@ -1297,7 +1304,7 @@ export function EventList({
 
   // A finished turn is its line and its answer (`turn-fold.ts`); the line opens it. A person who
   // asked for it in Settings sees every turn whole, and the line closes one.
-  const turnsOpen = usePreferences().turnsOpen === true
+  const turnsOpen = preferences.turnsOpen === true
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const stillOpen = working || sending !== undefined || written !== '' || !lastEnded
   const whole = cutTurn.length > 0 ? [...cutTurn, ...events] : events
