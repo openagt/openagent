@@ -188,6 +188,13 @@ const DOING_MAX = 140
  */
 export interface AgentDoing {
   doing?: string
+  /**
+   * The call it is at, when a call is the last thing it did, in the parts its line in the chat is
+   * said from: the tool, what it was given, and the agent's own few words for it.
+   */
+  step?: { label: string; detail?: string; summary?: string }
+  /** Its coding agent, by id: whose words for its calls say its step. */
+  driver?: string
   tool?: string
   calls: number
 }
@@ -195,6 +202,7 @@ export interface AgentDoing {
 /** What a run's events say it is doing; none when they say no step and no word. */
 export function doingOf(events: readonly RunEvent[]): AgentDoing | undefined {
   let doing: string | undefined
+  let step: AgentDoing['step']
   let tool: string | undefined
   let calls = 0
   for (const event of events) {
@@ -204,10 +212,15 @@ export function doingOf(events: readonly RunEvent[]): AgentDoing | undefined {
     if (driven.type === 'action') {
       calls++
       tool = driven.label
+      step = { label: driven.label, ...(driven.detail !== undefined ? { detail: driven.detail } : {}), ...(driven.summary !== undefined ? { summary: driven.summary } : {}) }
     }
     const flat = text?.replace(/\s+/g, ' ').trim()
-    if (flat) doing = flat.length > DOING_MAX ? flat.slice(0, DOING_MAX - 1) + '…' : flat
+    if (flat) {
+      doing = flat.length > DOING_MAX ? flat.slice(0, DOING_MAX - 1) + '…' : flat
+      // Words said after the call: they are the last thing it did.
+      if (driven.type === 'text') step = undefined
+    }
   }
   if (doing === undefined && calls === 0) return undefined
-  return { ...(doing !== undefined ? { doing } : {}), ...(tool !== undefined ? { tool } : {}), calls }
+  return { ...(doing !== undefined ? { doing } : {}), ...(step !== undefined ? { step } : {}), ...(tool !== undefined ? { tool } : {}), calls }
 }

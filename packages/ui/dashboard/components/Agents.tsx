@@ -13,12 +13,14 @@ import { runName } from '../../src/client.js'
 import { awaitingName } from '../lib/agent-label.js'
 import { useRunHosts } from '../lib/run-hosts.js'
 import { RunMark } from './RunMark.js'
+import type { AgentSaid } from '../lib/agents.js'
+import { goingOnWords } from '../lib/tool-calls.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 
 // The Overview's At work part (#1139): the sessions working right now, a row each, the whole row a
 // link straight into that session. A row names the run as the sidebar does; under it where it runs
-// and the last step its diary took, where this computer can read it; at its end how long it has
-// worked, its start on hover. The part's name says they work, so no row says it again. Finished
+// and the step it is at, as its chat's live line says it, where this computer can read it; at its
+// end how long it has worked, its start on hover. The part's name says they work, so no row says it again. Finished
 // sessions live in the sidebar's session list, so a second copy here says nothing new.
 //
 // Its own file rather than inline in DashboardPage: opening a session from here is the behaviour
@@ -30,6 +32,7 @@ export function Agents({
   state,
   namesRuns,
   doing = {},
+  codingAgents,
   projectsNamed = true,
   onSelectAgent,
 }: {
@@ -41,6 +44,8 @@ export function Agents({
   namesRuns: boolean
   /** What each is doing now, by `${projectId}/${agentId}`: a run with no entry says nothing of it. */
   doing?: Record<string, AgentDoing>
+  /** The coding agents, whose words for their calls say a run's step; none read yet, a step is said in the tool's own name. */
+  codingAgents?: readonly AgentSaid[] | undefined
   /** The runs may be of several projects: each row names its own. */
   projectsNamed?: boolean
   onSelectAgent: (projectId: string, agentId: string) => void
@@ -59,7 +64,7 @@ export function Agents({
                 key={`${agent.projectId}:${agent.agentId}`}
                 agent={agent}
                 naming={awaitingName(agent, namesRuns)}
-                doing={doing[`${agent.projectId}/${agent.agentId}`]?.doing}
+                doing={doingWords(doing[`${agent.projectId}/${agent.agentId}`], codingAgents)}
                 projectNamed={projectsNamed}
                 href={services.agentHref(agent.projectId, agent.agentId)}
                 onOpen={() => onSelectAgent(agent.projectId, agent.agentId)}
@@ -72,12 +77,12 @@ export function Agents({
   )
 }
 
-/** One run at work: its mark, its name, where it runs and its last step, and how long it has worked. */
+/** One run at work: its mark, its name, where it runs and the step it is at, and how long it has worked. */
 function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
   agent: ActiveAgent
   /** The name is still being made: the row holds its place, as the sidebar's does. */
   naming: boolean
-  /** The last step it took, on one line. */
+  /** The step it is at, or the last thing it said, on one line. */
   doing: string | undefined
   projectNamed: boolean
   /** The session's address, for a click the browser takes (a new tab, a middle click). */
@@ -114,11 +119,7 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
           ),
           className: 'not-last:shrink',
         },
-        doing !== undefined && (
-          <span title={doing} className="font-mono">
-            {doing}
-          </span>
-        ),
+        doing !== undefined && <span title={doing}>{doing}</span>,
       ]}
       fact={
         <span title={`Started ${formatDateTime(agent.startedAt)}`} className="tabular-nums">
@@ -129,6 +130,15 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
       onClick={onOpen}
     />
   )
+}
+
+/**
+ * What a run is doing, in a row's words: the call it is at as its chat's live line says it ("Running
+ * the web tests", "Reading AGENTS.md"), else the last thing it said.
+ */
+function doingWords(doing: AgentDoing | undefined, agents: readonly AgentSaid[] | undefined): string | undefined {
+  if (doing?.step === undefined) return doing?.doing
+  return goingOnWords(agents?.find(agent => agent.id === doing.driver)?.calls, doing.step)
 }
 
 // A working session's one-liner: what the sidebar shows for it (`runName`); its project is the last resort.
