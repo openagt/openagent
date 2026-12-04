@@ -24,9 +24,18 @@ export function contextPickOf(value: unknown): ContextPick | undefined {
   return typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= LEAST_CONTEXT_CAP ? tokens : undefined
 }
 
-/** The cap in tokens a pick puts on a session: none for the model's full window, {@link DEFAULT_CONTEXT_CAP} where nothing is picked. */
+/** The pick a run starts with and its record keeps: the one picked, else {@link DEFAULT_CONTEXT_CAP}. */
+export function startingContext(pick: ContextPick | undefined): ContextPick {
+  return pick ?? DEFAULT_CONTEXT_CAP
+}
+
+/**
+ * The cap in tokens a run's recorded pick puts on its session: none for the model's full window.
+ * A run records the pick it started with ({@link startingContext}), so a record with none is of a
+ * run from before sessions were capped, which ran on the full window, and goes on with it.
+ */
 export function contextCapOf(pick: ContextPick | undefined): number | undefined {
-  return pick === 'full' ? undefined : (pick ?? DEFAULT_CONTEXT_CAP)
+  return typeof pick === 'number' ? pick : undefined
 }
 
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */

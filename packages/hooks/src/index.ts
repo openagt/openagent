@@ -65,6 +65,7 @@ export {
   DEFAULT_CONTEXT_CAP,
   LEAST_CONTEXT_CAP,
   contextCapOf,
+  startingContext,
   contextPickOf,
   type ContextPick,
   type Publish,

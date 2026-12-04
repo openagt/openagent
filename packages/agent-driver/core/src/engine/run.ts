@@ -1,6 +1,6 @@
 import { errorMessage, moreRepos, sessionsHomeOf, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { contextCapOf, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
+import { contextCapOf, startingContext, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
@@ -150,7 +150,9 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
   const here = runProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
-  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasting(opts) }
+  // The context it starts with is kept whatever was picked: a record with none is a run from before sessions were capped.
+  const lasts = lasting(opts)
+  const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
 
   return withRunLock(repo, id, here, async () => {
     // A person's run marks itself once it works as its accounts (agent-driver's step, `module.ts`);

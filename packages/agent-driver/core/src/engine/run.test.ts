@@ -56,7 +56,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.equal(card['intent'], '/work-queue')
     assert.equal(card['model'], 'opus', 'before the agent has run, the card holds the model it was given')
     assert.equal(card['branch'], 'agent-2026-09-16T14-01-00-000Z')
-    assert.deepEqual(card['caller'], { runner: { host: 'this-box', pid: 4242, baseCommit: mainAt }, pid: 4242, host: 'this-box', options: { 'agent-driver': { driver: 'fake', model: 'opus' } }, baseCommit: mainAt, kind: 'prompt', workspace: seen.cwd }, 'the agent it runs on is said as the options it was asked, for the control under the message box')
+    assert.deepEqual(card['caller'], { runner: { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt }, pid: 4242, host: 'this-box', options: { 'agent-driver': { driver: 'fake', model: 'opus' } }, baseCommit: mainAt, kind: 'prompt', workspace: seen.cwd }, 'the agent it runs on is said as the options it was asked, for the control under the message box')
 
     // The checkout went: the branch stays here, unpushed, and the record says where the work is.
     assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), false)
@@ -70,7 +70,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.equal(recorded?.model, 'claude-opus-5-5', 'the record names the model the agent ran, not the alias it was given')
     assert.equal(recorded?.driver, 'fake')
     assert.equal(recorded?.caller?.['sessionId'], 's-1')
-    assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, baseCommit: mainAt })
+    assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt })
     const diary = await readUntimedDiary(repo, outcome.id)
     assert.deepEqual(diary.map(line => line.kind), ['start', 'said', 'result', 'cost', 'ended'])
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'Fixed it and committed.' })

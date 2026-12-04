@@ -693,7 +693,7 @@ test('a resume waits while another process of the run holds its lock, then reads
   }
 })
 
-test("a session's context cap reaches its agent's start, its mark keeps the pick, and a resume goes on with it; none picked is the default cap, full is none", async () => {
+test("a session's context cap reaches its agent's start, its mark keeps the pick, and a resume goes on with it; none picked is the default cap, full is none, and a run recorded with none ran before the cap, on the full window", async () => {
   const repo = await testRepo()
   try {
     const caps: (number | undefined)[] = []
@@ -709,10 +709,18 @@ test("a session's context cap reaches its agent's start, its mark keeps the pick
     assert.equal(runnerMark((await findRun(repo, full.id))!)?.context, 'full')
     const capped = await runCommand(repo, { prompt: 'read some', driver, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
     assert.deepEqual(caps, [undefined, 500_000])
+    assert.equal(runnerMark((await findRun(repo, capped.id))!)?.context, 500_000, 'the default is kept as the pick it ran with')
+    // A run from before the cap: its mark has no pick.
+    const older = await runCommand(repo, { prompt: 'read it all, before the cap', context: 'full', driver, now: () => new Date(NOW.getTime() + 120_000), modules: testModules() })
+    const card = (await findRun(repo, older.id))!
+    const { context: _context, ...before } = card.caller!['runner'] as Record<string, unknown>
+    await recordRun(repo, { ...card, caller: { ...card.caller, runner: before } }, (await readDiary(repo, older.id)) ?? [])
+    assert.equal(runnerMark((await findRun(repo, older.id))!)?.context, undefined)
     caps.length = 0
     await resumeRun(repo, { id: full.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
     await resumeRun(repo, { id: capped.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
-    assert.deepEqual(caps, [undefined, 500_000])
+    await resumeRun(repo, { id: older.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
+    assert.deepEqual(caps, [undefined, 500_000, undefined])
   } finally {
     await removeRepo(repo)
   }
