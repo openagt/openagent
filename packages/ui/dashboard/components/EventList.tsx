@@ -966,11 +966,11 @@ function OpenAtReply({ messageId, viewport }: { messageId: string; viewport: Ref
  * A finished turn's line, under its prompt, as T3 Code's: how long the agent worked. A click opens
  * the turn: the steps it took and what it wrote on the way. Open, it says when the turn ended.
  */
-function FoldLine({ ms, open, endedAt, onToggle }: { ms: number | undefined; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
+function FoldLine({ ms, continued, open, endedAt, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
   return (
     <div className="flex min-w-0 flex-1 items-center border-b border-border pb-2 font-sans text-sm text-muted-foreground">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
-        {ms !== undefined ? `Worked for ${formatElapsed(ms)}` : 'Worked'}
+        {ms !== undefined ? `${continued ? 'Continued' : 'Worked'} for ${formatElapsed(ms)}` : continued ? 'Continued' : 'Worked'}
         <ChevronRight aria-hidden className={cn('size-3.5 opacity-70 transition-transform', open && 'rotate-90')} />
       </button>
       {open && endedAt !== undefined && (
@@ -1300,13 +1300,6 @@ export function EventList({
   const turnsOpen = usePreferences().turnsOpen === true
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const stillOpen = working || sending !== undefined || written !== '' || !lastEnded
-  const steeredAfter = new Set<RunEvent>()
-  let replyBefore: RunEvent | undefined
-  for (const e of listed) {
-    if (steps.has(e)) continue
-    if (steeredText(e) !== undefined && replyBefore) steeredAfter.add(replyBefore)
-    replyBefore = !isTurnBoundary(e) && textOf(e) !== null ? e : undefined
-  }
   const whole = cutTurn.length > 0 ? [...cutTurn, ...events] : events
   const parts = turnParts(whole)
   const folds = turnFolds(
@@ -1314,9 +1307,10 @@ export function EventList({
     e => ({
       boundary: isTurnBoundary(e),
       part: parts.partOf.get(e) ?? 0,
+      steer: steeredText(e) !== undefined,
       reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
       steps: steps.has(e),
-      kept: asked.has(e) || steeredAfter.has(e),
+      kept: asked.has(e),
       failure: isFailure(e),
     }),
     stillOpen ? parts.live : undefined,
@@ -1327,20 +1321,20 @@ export function EventList({
   // A turn's first part has its line under the prompt; a part the agent was woken for, before its first row.
   const foldByPrompt = new Map(folds.filter(fold => fold.part === 0).map(fold => [fold.prompt, fold]))
   const foldByFirst = new Map(folds.filter(fold => fold.part > 0).map(fold => [fold.first, fold]))
-  const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? listed.indexOf(fold.first) - 1 : fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.answer) }))
+  const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? listed.indexOf(fold.first) - 1 : fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.last) }))
   // The folded turn a place between two rows is in: what stands there (a subagent's row, the
   // session's set-up line) is behind the turn's line too.
   const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
   const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
     if (!fold) return null
     const key = foldKey(fold)
-    const ended = [...fold.hidden].at(-1)?.at
     return (
       <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
         <FoldLine
           ms={work.get(fold.prompt ?? cutTurn.find(isTurnBoundary))?.[fold.part]}
+          continued={fold.continued}
           open={!isFolded(fold)}
-          endedAt={fold.answer.at ?? ended}
+          endedAt={fold.last.at}
           onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
         />
       </MessageScrollerItem>
@@ -1351,7 +1345,7 @@ export function EventList({
   // or, once the agent was woken, before the first row it made since.
   const lastPrompt = working ? [...listed].reverse().find(isTurnBoundary) : undefined
   const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
-  const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart) : undefined
+  const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart && steeredText(e) === undefined) : undefined
   const liveItem = (id: string): ReactNode =>
     turnStart !== undefined && !settingUp ? (
       <MessageScrollerItem key={`working-${id}`} messageId={`fold-${id}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">

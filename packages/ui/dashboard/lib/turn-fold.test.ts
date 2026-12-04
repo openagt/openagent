@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
 import { turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
-// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure; '@2' after it: in the turn's part 2.
-const says = (row: string): FoldRow => ({ part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
-const folds = (rows: string[], open?: number) => turnFolds(rows, says, open).map(fold => ({ prompt: fold.prompt, answer: fold.answer, hidden: [...fold.hidden] }))
+// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.
+const says = (row: string): FoldRow => ({ steer: row[0] === 'm', part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
+const folds = (rows: string[], open?: number) => turnFolds(rows, says, open).map(fold => ({ prompt: fold.prompt, answer: fold.last, hidden: [...fold.hidden] }))
 
 describe('turnFolds', () => {
   test('a finished turn hides its steps and the replies before its last one', () => {
@@ -30,12 +30,20 @@ describe('turnFolds', () => {
 describe('a turn the agent was woken in again', () => {
   test('each part folds on its own: what it said before it waited stays, and the part still going on is shown whole', () => {
     const rows = ['P1', 's1', 'r1', 's2@1', 'r2@1', 's3@2', 'r3@2']
-    expect(turnFolds(rows, says, undefined).map(fold => [fold.part, fold.first, fold.answer, [...fold.hidden]])).toEqual([
+    expect(turnFolds(rows, says, undefined).map(fold => [fold.part, fold.first, fold.last, [...fold.hidden]])).toEqual([
       [0, 's1', 'r1', ['s1']],
       [1, 's2@1', 'r2@1', ['s2@1']],
       [2, 's3@2', 'r3@2', ['s3@2']],
     ])
     expect(turnFolds(rows, says, 2).map(fold => fold.part)).toEqual([0, 1])
+  })
+
+  test('a message sent mid-turn parts it: nothing said before it is left out, and what follows is a part that continued', () => {
+    const rows = ['P1', 's1', 'r1', 'm1@1', 's2@1', 'r2@1', 'r3@1']
+    expect(turnFolds(rows, says, undefined).map(fold => [fold.part, fold.continued, fold.first, fold.last, [...fold.hidden]])).toEqual([
+      [0, false, 's1', 'r1', ['s1', 'r1']],
+      [1, true, 's2@1', 'r3@1', ['s2@1', 'r2@1']],
+    ])
   })
 
   test('the parts of a log: one more after each end of the turn, from 0 again at a prompt', () => {
