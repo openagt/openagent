@@ -6,6 +6,7 @@ import { isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 /** The argument list the daemon would parse, for one call. */
@@ -59,8 +60,9 @@ test("a request that never reached OpenAgent (it restarts, say) is told apart fr
 })
 
 describe('a question the parts of a page each ask at once is asked once', () => {
-  /** A fetch that answers only when told, each request with its own number. */
+  /** A fetch that answers only when told, each request with its own number; each call sent on its own (the batches are rpc-batch.test.ts'). */
   function held() {
+    localStorage.setItem('openagent:calls-each', '1')
     const answers: (() => void)[] = []
     let asked = 0
     const fetchMock = vi.fn(

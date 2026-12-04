@@ -36,7 +36,7 @@ test("a finished session's composer reads its coding account from the saved card
     await page.route('**/_rpc/**/sessionAccount', route => route.abort())
     await page.goto(`${url}/${project.id}/${id}`)
     await page.getByRole('button', { name: 'Session setup: shop · Opus 5.5 High · Suleiman' }).waitFor()
-  })
+  }, { callsEach: true })
 })
 
 test("a run's question is answered on its page, and the run goes on with the answer", needsChrome, async () => {

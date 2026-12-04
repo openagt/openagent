@@ -14,6 +14,9 @@ import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()
 
+/** Run in the page of a flow that stands in for one read: the page sends each call on its own (`dashboard/lib/rpc.ts`). */
+const CALLS_EACH = "localStorage.setItem('openagent:calls-each', '1')"
+
 /**
  * Run in every story's page: by the next press, and at the story's end, the keyboard is not left on
  * the page's body because the control that had it was taken away or turned disabled.
@@ -38,8 +41,13 @@ export const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
 export interface Smoke {
   /** The demo of this file's stories. */
   demo(): Demo
-  /** Go through one flow on a fresh page of the demo's project; a failure, or a press that left the keyboard on the page's body, leaves a screenshot of the page. */
-  flow(name: string, steps: (page: Page) => Promise<void>): Promise<void>
+  /**
+   * Go through one flow on a fresh page of the demo's project; a failure, or a press that left the
+   * keyboard on the page's body, leaves a screenshot of the page. `callsEach`: the page sends each
+   * call on its own, not the reads it asks together in one batch (`rpc-batch.ts`), for a flow that
+   * stands in for one read by its address.
+   */
+  flow(name: string, steps: (page: Page) => Promise<void>, options?: { callsEach?: true }): Promise<void>
   /** Start a run from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
   /** The project's runs, as the daemon lists them. */
@@ -76,11 +84,12 @@ export function smoke(): Smoke {
     demo: theDemo,
     runs,
 
-    async flow(name, steps) {
+    async flow(name, steps, options) {
       const page = await browser!.newPage({ viewport: { width: 1280, height: 800 } })
       const thrown: string[] = []
       page.on('pageerror', err => thrown.push(err.message))
       await page.addInitScript(LOST_FOCUS)
+      if (options?.callsEach) await page.addInitScript(CALLS_EACH)
       try {
         await page.goto(`${theDemo().url}/${theDemo().project.id}`)
         await steps(page)

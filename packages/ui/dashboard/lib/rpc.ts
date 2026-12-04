@@ -2,6 +2,7 @@ import type { RunFeedEvent } from '@openagt/hooks'
 import type { LogWindowStart } from '../../src/client.js'
 import { signedOutByServer } from './team.js'
 import { BUILD_HEADER, heardBuild } from './build-watch.js'
+import { BATCH_MOST, RPC_BATCH, parseBatchLine } from '../../src/rpc-batch.js'
 
 // The dashboard's whole transport (F3): `POST /_rpc/<name>` for calls, `GET /_rpc/events` for the
 // live feed. Same-origin, so there is nothing to configure.
@@ -130,7 +131,7 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   const key = `${name}\n${body}`
   const already = reading.get(key)
   if (already) return already
-  const sending = send(name, body, undefined).finally(() => {
+  const sending = sendRead(name, body).finally(() => {
     if (reading.get(key) === sending) reading.delete(key)
   })
   reading.set(key, sending)
@@ -153,6 +154,102 @@ async function send(name: string, body: string, signal: AbortSignal | undefined)
   // A non-JSON body means something other than the mount answered (a proxy, an error page), and
   // reporting "unexpected token <" from deep in a component is how that used to surface.
   return { status: res.status, ok: res.ok, text: await res.text() }
+}
+
+/** A read waiting to be sent with the others asked in the same task. */
+interface Together {
+  name: string
+  body: string
+  answered: (answer: Answered) => void
+  failed: (err: unknown) => void
+}
+
+/** The reads asked in this task, sent together once it is done. */
+let together: Together[] | undefined
+
+/**
+ * Where a person turns the batches off, to see each call on its own in the browser's network panel
+ * (`localStorage.setItem('openagent:calls-each', '1')`): a test that stands in for one call does.
+ */
+const EACH_ALONE = 'openagent:calls-each'
+
+function eachAlone(): boolean {
+  try {
+    return localStorage.getItem(EACH_ALONE) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Send a read with the others asked in the same task (`rpc-batch.ts`): the parts of a page that
+ * mount together ask together, in one request rather than one each. A read asked alone is sent as
+ * it always was.
+ */
+function sendRead(name: string, body: string): Promise<Answered> {
+  if (eachAlone()) return send(name, body, undefined)
+  return new Promise<Answered>((answered, failed) => {
+    if (!together) {
+      together = []
+      queueMicrotask(sendTogether)
+    }
+    together.push({ name, body, answered, failed })
+  })
+}
+
+function sendTogether(): void {
+  const asked = together ?? []
+  together = undefined
+  for (let from = 0; from < asked.length; from += BATCH_MOST) {
+    const calls = asked.slice(from, from + BATCH_MOST)
+    const [one] = calls
+    if (calls.length === 1 && one) void send(one.name, one.body, undefined).then(one.answered, one.failed)
+    else void sendBatch(calls)
+  }
+}
+
+/**
+ * Send `calls` as one request, and hand each its answer the moment its line comes: the daemon
+ * answers each as soon as it is ready, in any order. Refused whole (signed out, say), each is
+ * answered as the request was; the answers that never come are OpenAgent not answering.
+ */
+async function sendBatch(calls: readonly Together[]): Promise<void> {
+  const left = new Map(calls.map((call, at) => [at, call]))
+  try {
+    // The names in the address too, so the network panel says what a batch asked.
+    const res = await fetch(`${RPC_PREFIX}/${RPC_BATCH}?${calls.map(call => call.name).join('&')}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: `[${calls.map(call => `[${JSON.stringify(call.name)},${call.body}]`).join(',')}]`,
+    })
+    heard()
+    heardBuild(res.headers.get(BUILD_HEADER))
+    if (!res.ok || !res.body) {
+      const text = await res.text()
+      for (const call of left.values()) call.answered({ status: res.status, ok: res.ok, text })
+      return
+    }
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      heard()
+      buffer += decoder.decode(value, { stream: true })
+      for (let end = buffer.indexOf('\n'); end >= 0; end = buffer.indexOf('\n')) {
+        const line = parseBatchLine(buffer.slice(0, end))
+        buffer = buffer.slice(end + 1)
+        const call = line && left.get(line.at)
+        if (!line || !call) continue
+        left.delete(line.at)
+        call.answered({ status: line.status, ok: line.status >= 200 && line.status < 300, text: line.body })
+      }
+    }
+  } catch {
+    // Not sent, or cut on its way back: what did not come is told below.
+  }
+  for (const call of left.values()) call.failed(new Unreachable())
 }
 
 /** What the feed carries: where the window of the run's log it replays starts (`log-window.ts`), then the run's events. */
