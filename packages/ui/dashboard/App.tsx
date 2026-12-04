@@ -40,7 +40,7 @@ import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
 import { projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
-import { WaitingContext } from './lib/use-waiting.js'
+import { WaitingContext, withoutRuns } from './lib/use-waiting.js'
 import { usePreferences, OpenProjectContext } from './lib/preferences.js'
 import { useNamesRuns, useRunCalls } from './lib/agents.js'
 import { useDocumentTitle } from './lib/document-title.js'
@@ -295,7 +295,7 @@ export function App() {
   // The read as a whole goes to every part as `all` (a module's notifier among them), which tells of
   // every project's items whichever one is picked, and also needs to know which projects the poll
   // actually reached before it calls anything "new" (#1625).
-  const { value: waitingRead, state: waitingState } = usePolled<ProjectionRead<Waiting>>(
+  const { value: waitingPolled, state: waitingState } = usePolled<ProjectionRead<Waiting>>(
     onWaiting,
     EMPTY_WAITING,
     5000,
@@ -303,6 +303,10 @@ export function App() {
     { remember: 'waiting', stored: true },
     runsAgain(undefined),
   )
+  // The sessions deleted from this page: what waited on them goes the moment they are, not once
+  // every module's read has let go of them (git-branches keeps what the runs left for a few seconds).
+  const [deletedRuns, setDeletedRuns] = useState<ReadonlySet<string>>(() => new Set())
+  const waitingRead = useMemo(() => withoutRuns(waitingPolled, deletedRuns), [waitingPolled, deletedRuns])
 
   const project = projectId ? projects.find(p => p.id === projectId) : undefined
   const projectName = project ? (labels.get(project.id) ?? project.name) : null
@@ -666,7 +670,8 @@ export function App() {
         target={selectedAgent.target}
         onDeleted={() => {
           // Its view is about to point at a session that no longer exists; go home and refresh
-          // the rail so the row is gone (#1032).
+          // the rail so the row is gone (#1032), and what waited on it with it.
+          setDeletedRuns(was => new Set([...was, selectedAgent.id]))
           selectAgent(null)
           reload()
         }}
