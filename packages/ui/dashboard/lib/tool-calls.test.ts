@@ -28,7 +28,9 @@ describe('callsSummary', () => {
     expect(callsSummary([bash])).toEqual({ parts: [{ words: 'Ran a command' }] })
     // Its three runs, step for step.
     expect(words([bash, bash, toolCall('Grep', 'favicon'), toolCall('ToolSearch'), bash])).toBe('Ran 3 commands, searched code, used a tool')
-    expect(words([toolCall('Skill', 'github'), bash])).toBe('Ran a command, used a tool')
+    // Each part where the agent first did it: a file written and then read is said in that order.
+    expect(words([toolCall('Skill', 'github'), bash])).toBe('Used a tool, ran a command')
+    expect(words([toolCall('Write', '/repo/a.txt'), toolCall('Read', '/repo/a.txt')])).toMatch(/^(Created|Edited) .*, read a file$/)
     expect(words([toolCall('Read', '/repo/README.md'), toolCall('Read', '/repo/index.html'), toolCall('Grep', 'favicon'), toolCall('Glob', '**/*.md')])).toBe('Read 2 files, searched code, found files')
     // A file read twice is one file; two searches are still "searched code".
     expect(words([toolCall('Read', '/repo/a.ts'), toolCall('Read', '/repo/a.ts'), toolCall('Grep', 'a'), toolCall('Grep', 'b')])).toBe('Read a file, searched code')
