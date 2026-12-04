@@ -9,7 +9,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
-import { formatAge, formatElapsed, formatDateTimeShort } from '../lib/format-date.js'
+import { formatAge, formatClock, formatElapsed } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
 import { AskedQuestion } from './AskedQuestion.js'
@@ -975,12 +975,22 @@ function FoldLine({ ms, open, endedAt, onToggle }: { ms: number | undefined; ope
       </button>
       {open && endedAt !== undefined && (
         <Tooltip>
-          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatDateTimeShort(endedAt)}</TooltipTrigger>
+          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatClock(endedAt)}</TooltipTrigger>
           <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
         </Tooltip>
       )}
     </div>
   )
+}
+
+/** The line under the prompt of the turn going on, as T3 Code has one: "Working for 31s", counting. Once the turn ends its place is the fold's line. */
+function WorkingLine({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  return <div className="flex min-w-0 flex-1 items-center border-b border-border pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
 }
 
 export function EventList({
@@ -1195,7 +1205,7 @@ export function EventList({
     const first = steps[0]!
     return (
       <MessageScrollerItem key={`subagent-${first.kind}-${first.row.key}`} messageId={`subagent-${first.kind}-${first.row.key}`} className="group/row -mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
-        <SubagentSteps steps={steps} lead={setupInSubagents && at === setupAt ? setupLead : undefined} onOpen={onOpenSubagent} />
+        <SubagentSteps steps={steps} lead={setupInSubagents && at === setupAt ? setupLead : undefined} reports={reports} onOpen={onOpenSubagent} />
       </MessageScrollerItem>
     )
   }
@@ -1331,6 +1341,14 @@ export function EventList({
     )
   }
   const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
+  // The turn going on has its line too, counting, where its fold's line will be.
+  const lastPrompt = working ? [...listed].reverse().find(isTurnBoundary) : undefined
+  const workingLine = (e: RunEvent): ReactNode =>
+    e === lastPrompt && turnStart !== undefined && !settingUp ? (
+      <MessageScrollerItem key={`working-${idOf(e)}`} messageId={`fold-${idOf(e)}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+        <WorkingLine since={turnStart} />
+      </MessageScrollerItem>
+    ) : null
 
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
@@ -1455,7 +1473,7 @@ export function EventList({
                     </Tooltip>
                   )}
                 </MessageScrollerItem>}
-                {isTurnBoundary(e) && foldLine(foldByPrompt.get(e))}
+                {isTurnBoundary(e) && (foldLine(foldByPrompt.get(e)) ?? workingLine(e))}
                 </Fragment>
               )
             })}
@@ -1480,7 +1498,7 @@ export function EventList({
                 {/* Under the reply as it streams, too: the agent is still at it, and Claude Code on
                     the web keeps its dots and its count there. The line said a word before, which
                     under a streaming reply read as a second thing going on. */}
-                {working && !settingUp && !waitsOnItsOwn && current === undefined && (background ? <BackgroundLine tasks={background} /> : <LiveLine since={turnStart} tokens={tokens} />)}
+                {working && !settingUp && !waitsOnItsOwn && current === undefined && (background ? <BackgroundLine tasks={background} /> : <LiveLine since={lastPrompt ? undefined : turnStart} tokens={tokens} />)}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

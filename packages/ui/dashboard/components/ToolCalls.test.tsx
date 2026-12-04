@@ -72,7 +72,9 @@ describe('ToolCalls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Read 2 files (1 failed)' }))
     const row = screen.getByRole('button', { name: 'Read index.html, failed' }).parentElement!
     expect(row.textContent).toBe('Readindex.htmlFailed')
-    expect(row.querySelector('.text-danger')!.textContent).toBe('Failed')
+    expect(row.querySelector('span.text-danger')!.textContent).toBe('Failed')
+    // Its mark is red too, as T3 Code's.
+    expect(row.querySelector('svg.text-danger')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Read README.md' }).parentElement!.querySelector('.text-danger')).toBeNull()
   })
 
@@ -352,8 +354,11 @@ describe('ToolCalls, a row of the opened steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
     const row = screen.getAllByRole('button', { name: 'Built the packages' })[0]!.parentElement!
     expect(row.querySelector('code')!.textContent).toBe('pnpm build')
-    expect(row.textContent).toBe('pnpm build')
+    // The time is there for the pointer, and stays once the row is open.
+    const time = row.querySelector('.tabular-nums')!
+    expect(time.textContent).toBe(new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
+    expect(time.className).toContain('hidden')
     fireEvent.click(row)
-    expect(row.textContent).toBe(`pnpm build${new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`)
+    expect(row.querySelector('.tabular-nums')!.className).not.toContain('hidden')
   })
 })

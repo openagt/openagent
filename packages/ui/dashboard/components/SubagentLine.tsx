@@ -6,7 +6,7 @@ import { runTone, runWord } from '../lib/run-words.js'
 import { anyModelName, useAgents } from '../lib/agents.js'
 import { stepWords, type SubagentRow, type SubagentStep } from '../lib/subagents.js'
 import { Markdown } from './Markdown.js'
-import { Seconds } from './ToolCalls.js'
+import { Seconds, StepIcon } from './ToolCalls.js'
 import { Facts } from './ui/panel.js'
 
 // A main agent's subagents in its chat, as Claude Code on the web draws them, in the look of the
@@ -34,8 +34,12 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
   const models = useAgents()
   const result = report === undefined ? undefined : firstLine(report)
   return (
-    <button type="button" onClick={() => onOpen?.(row.key)} className="group/sub flex w-full min-w-0 items-start gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left hover:bg-muted/40" aria-label={`Open the subagent: ${row.name}`}>
-      <Bot aria-hidden className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+    <button type="button" onClick={() => onOpen?.(row.key)} className="group/sub flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground" aria-label={`Open the subagent: ${row.name}`}>
+      {/* Its mark, with a dot for how it stands: working, ended well, ended otherwise. */}
+      <span className="relative flex shrink-0">
+        <StepIcon icon={Bot} />
+        <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full', row.working ? 'bg-info' : row.status === 'done' ? 'bg-success' : 'bg-danger')} />
+      </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="sr-only">{row.working ? 'Running agent' : 'Ran agent'}</span>
@@ -53,8 +57,9 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
           : result !== undefined && <span className="min-w-0 truncate text-xs">{result}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums" title={`Started ${new Date(row.startedAt).toLocaleString()}`}>
-        <span className={cn(row.working ? 'text-shimmer' : row.status !== 'done' && runTone(row.status))}>{row.working ? 'Running' : row.status === 'done' ? 'Finished' : runWord(row.status)}</span>
+        {row.working ? <span className="text-shimmer">Running</span> : row.status !== 'done' && <span className={runTone(row.status)}>{runWord(row.status)}</span>}
         <Facts facts={[row.working ? <Seconds since={row.startedAt} /> : row.endedAt !== undefined && formatElapsed(Date.parse(row.endedAt) - Date.parse(row.startedAt))]} />
+        <ChevronRight aria-hidden className="size-3.5 opacity-60" />
       </span>
     </button>
   )
@@ -66,7 +71,7 @@ function SubagentMessage({ name, text }: { name: string; text?: string | undefin
   const body = text !== undefined && text !== ''
   const words = (
     <>
-      <MessageSquare aria-hidden className="size-3.5 shrink-0 opacity-80" />
+      <StepIcon icon={MessageSquare} />
       <span className="shrink-0">Message from</span>
       <span className="shrink-0 text-foreground">subagent</span>
     </>
@@ -122,7 +127,7 @@ function LineWords({ said }: { said: Said }) {
 }
 
 /** The subagents and messages of one stretch of the chat, as one line. `lead` is a row the panel opens with: the session's set-up. */
-export function SubagentSteps({ steps, lead, onOpen }: { steps: readonly SubagentStep[]; lead?: ReactNode; onOpen?: ((key: string) => void) | undefined }) {
+export function SubagentSteps({ steps, lead, reports: sent, onOpen }: { steps: readonly SubagentStep[]; lead?: ReactNode; /** What each subagent sent when it ended, by its row's key: the second line of its card. */ reports?: ReadonlyMap<string, string> | undefined; onOpen?: ((key: string) => void) | undefined }) {
   const [open, setOpen] = useState(false)
   const working = steps.flatMap(step => (step.kind === 'agent' && step.row.working ? [step.row] : []))
   const [turn, setTurn] = useState(0)
@@ -136,29 +141,27 @@ export function SubagentSteps({ steps, lead, onOpen }: { steps: readonly Subagen
   if (only?.kind === 'agent') {
     return (
       <div className="min-w-0 flex-1 py-0.5 font-sans text-sm text-muted-foreground">
-        <AgentRow row={only.row} onOpen={onOpen} />
+        <AgentRow row={only.row} report={sent?.get(only.row.key)} onOpen={onOpen} />
       </div>
     )
   }
   const current = working[turn % Math.max(working.length, 1)]
-  // What each subagent of this stretch sent, for its card.
-  const reports = new Map(steps.flatMap(step => (step.kind === 'message' ? [[step.row.key, step.text] as const] : [])))
   const words = stepWords(steps)
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       <div className="group/status flex">
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={current ? `Working: ${current.name}` : words} className="flex min-w-0 items-center gap-1.5 py-0.5">
-          {!current && <Bot aria-hidden className="size-3.5 shrink-0 opacity-80" />}
+          {!current && <StepIcon icon={Bot} />}
           <LineWords said={current ? { text: current.name, working: true } : { text: words, working: false }} />
           <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
         </button>
       </div>
       {open && (
         <div className="mt-1 flex flex-col gap-1">
-          {lead && <div className="py-0.5">{lead}</div>}
+          {lead && <div className="py-0.5 pl-7">{lead}</div>}
           {steps.map(step => (
             <div key={`${step.kind}-${step.row.key}`}>
-              {step.kind === 'agent' ? <AgentRow row={step.row} report={reports.get(step.row.key)} onOpen={onOpen} /> : <SubagentMessage name={step.row.name} text={step.text} />}
+              {step.kind === 'agent' ? <AgentRow row={step.row} report={sent?.get(step.row.key)} onOpen={onOpen} /> : <SubagentMessage name={step.row.name} text={step.text} />}
             </div>
           ))}
         </div>

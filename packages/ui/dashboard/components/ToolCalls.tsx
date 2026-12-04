@@ -1,13 +1,13 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind } from '@openagt/hooks'
-import { Brain, ChevronRight, FileText, Globe, Pencil, Search, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import { Brain, ChevronRight, Eye, Globe, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
 import type { FileEdit } from '../lib/turn-changes.js'
 import { LinesPill } from './ChangedFiles.js'
 import { cn } from '../lib/utils.js'
-import { formatDateTimeShort, formatElapsed } from '../lib/format-date.js'
+import { formatClock, formatElapsed } from '../lib/format-date.js'
 import { Markdown } from './Markdown.js'
 import { CROSS_FADE_MS, CrossFade } from './CrossFade.js'
 import { CopyButton } from './ui/copy-button.js'
@@ -82,10 +82,11 @@ export function Dots() {
 
 // The small mark in front of a step, as T3 Code's rows have one: what kind of step it is, read
 // before its words.
-const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: FileText, edit: Pencil, search: Search, find: Search, web: Globe, skill: Zap, other: Wrench }
+const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: Eye, edit: SquarePen, search: Search, find: Search, web: Globe, skill: Zap, other: Wrench }
 
-function StepIcon({ icon: Icon }: { icon: LucideIcon }) {
-  return <Icon aria-hidden className="size-3.5 shrink-0 opacity-80" />
+// The mark has a column of its own, the words start after it, as T3 Code's rows are laid out; a step that failed has it in red.
+export function StepIcon({ icon: Icon, failed = false }: { icon: LucideIcon; failed?: boolean }) {
+  return <Icon aria-hidden className={cn('mr-1 size-4 shrink-0', failed ? 'text-danger' : 'opacity-70')} />
 }
 
 /** A thought's opening line, for the one row the panel gives it: its first sentence, cut short. */
@@ -109,7 +110,7 @@ function CallLine(call: Call) {
   const openFile = useContext(OpenFile)
   const said = callWords(call, false, useContext(RunCalls), openFile)
   const { label, opens, kind } = said
-  const icon = <StepIcon icon={KIND_ICONS[kind]} />
+  const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
   // A command is the command itself, in the code font, as T3 Code's rows say one; the agent's few
   // words for it are the pointer's to read.
   const words =
@@ -124,8 +125,8 @@ function CallLine(call: Call) {
   if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
-      {/* Opened, the row says when the step was made. */}
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={open && call.at !== undefined ? <span className="shrink-0 text-xs tabular-nums">{formatDateTimeShort(call.at)}</span> : true} className="gap-1.5 hover:text-foreground">
+      {/* Under the pointer and opened, the row says when the step was made. */}
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <span className={cn('shrink-0 text-xs tabular-nums', !open && 'hidden group-hover/step:inline')}>{formatClock(call.at)}</span> : true} className="group/step gap-1.5 hover:text-foreground">
         {icon}
         {words}
       </Opens>
@@ -412,11 +413,11 @@ function ThoughtLine({ text }: { text: string }) {
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
         <StepIcon icon={Brain} />
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
-        <span className="truncate pr-0.5 italic">{firstWords(text)}</span>
+        <span className="truncate">{firstWords(text)}</span>
         <ChevronRight aria-hidden className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="mt-1 italic">
+        <div className="mt-1 pl-7">
           <Markdown text={text} look="compact" />
         </div>
       )}
@@ -568,15 +569,15 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
         (one && only?.type === 'action' && !lead ? (
           <CallDetail {...only} card />
         ) : (
-          <div role="group" aria-label="Steps" className="mt-0.5 flex flex-col">
-            {lead && <div className="py-0.5">{lead}</div>}
+          <div role="group" aria-label="Steps" className="flex flex-col">
+            {lead && <div className="py-1 pl-7">{lead}</div>}
             {shown.map((step, at) => (
-              <div key={at} className="py-0.5">
+              <div key={at} className="py-1">
                 {step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} />}
               </div>
             ))}
             {live && (
-              <div className="py-0.5">
+              <div className="py-1">
                 <div className="flex min-w-0 items-center gap-1.5">{going!.words}</div>
                 <CallDetail {...live.call} />
               </div>

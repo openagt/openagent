@@ -723,7 +723,8 @@ describe('EventList session line', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
     const lines = screen.getByText('agent-1').closest('.flex-col') as HTMLElement
     expect(lines.className).not.toContain('border')
-    expect(screen.getAllByRole('button', { name: 'Ran ls' })[0]!.closest('[data-message-id]')!.querySelector('.tabular-nums')).toBeNull()
+    // A step's own time is its row's, under the pointer only.
+    expect(screen.getAllByRole('button', { name: 'Ran ls' })[0]!.closest('[data-message-id]')!.querySelector('.tabular-nums:not(.hidden)')).toBeNull()
     unmount()
     render(<EventList events={[prompt, said]} setup={setup} stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
@@ -1545,7 +1546,8 @@ describe('EventList changed files', () => {
     const { rerender } = render(<EventList events={events} stick={false} />)
     expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last'])
     rerender(<EventList events={events} sending="and more" working stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last', 'turn:2'])
+    // Under the message, the line of the turn that began: "Working for".
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last', 'turn:2', 'fold-turn:2'])
     expect(rows()).toEqual(['A.md+2 −1'])
     // Its own prompt line arrives: the same rows, above it.
     rerender(<EventList events={[...events, prompt('and more')]} working stick={false} />)
@@ -1606,8 +1608,9 @@ describe('EventList a message just sent', () => {
     ]
     rerender(<EventList events={[...done, ...again]} working stick={false} />)
     act(() => void vi.advanceTimersByTime(1000))
-    // 8 seconds from the send; from the prompt line it would be 2.
-    expect(screen.getByTestId('live-line').textContent).toContain('8s')
+    // 8 seconds from the send; from the prompt line it would be 2. The count is the turn's line's, under its prompt.
+    expect(screen.getByText('Working for 8s')).toBeTruthy()
+    expect(screen.getByTestId('live-line').textContent).not.toContain('8s')
   })
 
   test('counts from when the message was sent, on a page opened after the send', () => {
@@ -1615,7 +1618,7 @@ describe('EventList a message just sent', () => {
     vi.setSystemTime(new Date('2026-11-04T10:01:30.000Z'))
     render(<EventList events={done} working sending="and again" sendingAt="2026-11-04T10:01:00.000Z" stick={false} />)
     act(() => void vi.advanceTimersByTime(1000))
-    expect(screen.getByTestId('live-line').textContent).toContain('31s')
+    expect(screen.getByText('Working for 31s')).toBeTruthy()
   })
 })
 
