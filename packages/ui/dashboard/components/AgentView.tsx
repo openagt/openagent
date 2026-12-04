@@ -194,8 +194,9 @@ export function AgentView({
   const going = feedLive || shownSending !== undefined
   // Whether this agent kept its checkout (#737), as its host finds it: a failed/stopped run does, a
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the run
-  // starts or ends, and once its clean-up is done.
-  const ownCheckout = useLoaded<string | null>(() => onRunCheckout(projectId, agentId), null, [projectId, agentId, live, card?.saving])
+  // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
+  // ended run's is shown (a read then was asked again the moment the runs came in).
+  const ownCheckout = useLoaded<string | null>(live === null ? null : () => onRunCheckout(projectId, agentId), null, [projectId, agentId, live, card?.saving === true])
   const hasWorktree = live === false && ownCheckout !== null
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so

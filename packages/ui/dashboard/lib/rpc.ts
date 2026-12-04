@@ -91,6 +91,14 @@ interface Answered {
  */
 const reading = new Map<string, Promise<Answered>>()
 
+/** How many calls that change something this page made so far. */
+let changes = 0
+
+/** How many calls that change something this page made so far: a count taken twice says whether it made one in between. */
+export function changesSoFar(): number {
+  return changes
+}
+
 /** The functions of each module's server part that only read, by package, as the module list says them (`onModules`). */
 const moduleReads = new Map<string, ReadonlySet<string>>()
 
@@ -115,6 +123,7 @@ function onlyReads(name: string): boolean {
 function asked(name: string, body: string, signal: AbortSignal | undefined): Promise<Answered> {
   if (!onlyReads(name)) {
     reading.clear()
+    changes++
     return send(name, body, signal)
   }
   if (signal !== undefined) return send(name, body, signal)

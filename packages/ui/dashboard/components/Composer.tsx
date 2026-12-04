@@ -154,8 +154,8 @@ export const Composer = forwardRef<ComposerHandle, {
   const editorRef = useRef<PromptEditorHandle>(null)
   // The box's edge, which the tooltips of its last line's items open past.
   const surface = useRef<HTMLDivElement>(null)
-  // The registered projects for the `@` picker: the same list the launcher reads.
-  const projects = useLoaded<ProjectSummary[]>(onProjects, [], [])
+  // The registered projects for the `@` picker: the same list the launcher reads, the shell's own read of them.
+  const projects = useLoaded<ProjectSummary[]>(onProjects, [], [], { remember: 'projects' })
 
   const activeProjectId = useActiveProjectId() // the project whose commands the `/` list offers
   // The saved prompts the modules offer the box (#2394).
