@@ -182,7 +182,7 @@ export function useModules(reloadKey = 0): MountedModules {
     // Read again with every module imported already (the list is polled): mounted at once, in one go.
     if (modules.every(module => importedBy.has(module.url)) && (!sheetUrl || sheetBy.has(sheetUrl))) {
       if (sheetUrl) adopt(sheetBy.get(sheetUrl))
-      setState(mount(modules.map(module => ({ module, definition: importedBy.get(module.url) })), true))
+      setState(was => steady(was, mount(modules.map(module => ({ module, definition: importedBy.get(module.url) })), true)))
       return
     }
     let live = true
@@ -195,7 +195,7 @@ export function useModules(reloadKey = 0): MountedModules {
       const imported = modules.filter(each => definitions.has(each)).map(each => ({ module: each, definition: definitions.get(each) }))
       // In the task of the commit that draws the modules, so no frame shows them without it.
       if (sheetUrl) adopt(sheetBy.get(sheetUrl))
-      flushSync(() => setState(mount(imported, imported.length === modules.length)))
+      flushSync(() => setState(was => steady(was, mount(imported, imported.length === modules.length))))
     }
     if (sheetUrl)
       void pageSheet(sheetUrl).then(() => {
@@ -214,6 +214,47 @@ export function useModules(reloadKey = 0): MountedModules {
     }
   }, [modules, listed])
   return state
+}
+
+/**
+ * `next`, keeping each place's list of `was` where it holds the same entries: a module coming in,
+ * or the module list read again unchanged, leaves the other places as they were, so what is read
+ * off a place's list (the repos the modules offer, `composer.where`) is not read again for it. A
+ * page's load mounts the modules one by one, and every list made anew had each such read asked
+ * again, once per module.
+ */
+export function steady(was: MountedModules, next: MountedModules): MountedModules {
+  const views = steadyPlaces(was.views, next.views)
+  const actions = steadyPlaces(was.actions, next.actions)
+  const options = steadyPlaces(was.options, next.options)
+  const renders = steadyList(was.renders, next.renders)
+  if (views === was.views && actions === was.actions && options === was.options && renders === was.renders && next.loaded === was.loaded) return was
+  return { views, actions, options, renders, loaded: next.loaded }
+}
+
+/** `next`'s lists by place, each kept as `was` had it where it holds the same entries; `was` itself where every one is. */
+function steadyPlaces<Places extends object>(was: Places, next: Places): Places {
+  const before = was as Record<string, object[]>
+  const kept = Object.fromEntries(Object.entries(next as Record<string, object[]>).map(([place, list]) => [place, steadyList(before[place] ?? [], list)]))
+  return Object.keys(kept).every(place => kept[place] === before[place]) ? was : (kept as Places)
+}
+
+function steadyList<Entry extends object>(was: Entry[], next: Entry[]): Entry[] {
+  return was.length === next.length && was.every((entry, at) => sameEntry(entry, next[at]!)) ? was : next
+}
+
+/** The same entry of the same module: each of its fields the same, the projects that have it the same ones. */
+function sameEntry(a: object, b: object): boolean {
+  const one = a as Record<string, unknown>
+  const other = b as Record<string, unknown>
+  const keys = Object.keys(one)
+  return (
+    keys.length === Object.keys(other).length &&
+    keys.every(key => {
+      const [x, y] = [one[key], other[key]]
+      return x === y || (key === 'projects' && Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((id, at) => id === y[at]))
+    })
+  )
 }
 
 /** What the modules imported so far bring, in the list's order; `loaded` once every one of the list is. */
