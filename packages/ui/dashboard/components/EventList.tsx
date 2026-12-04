@@ -18,7 +18,7 @@ import { Markdown } from './Markdown.js'
 import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
 import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
-import { turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
+import { stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
@@ -1309,6 +1309,7 @@ export function EventList({
   const stillOpen = working || sending !== undefined || written !== '' || !lastEnded
   const whole = cutTurn.length > 0 ? [...cutTurn, ...events] : events
   const parts = turnParts(whole)
+  const stopped = stoppedWork(whole)
   const folds = turnFolds(
     listed,
     e => ({
@@ -1318,7 +1319,7 @@ export function EventList({
       reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
       steps: steps.has(e),
       kept: asked.has(e),
-      failure: isFailure(e),
+      failure: isFailure(e) || stopped.has(e),
     }),
     stillOpen ? parts.live : undefined,
   )

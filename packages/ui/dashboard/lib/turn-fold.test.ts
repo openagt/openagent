@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
-import { turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
+import { stoppedWork, turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
 // Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.
 const says = (row: string): FoldRow => ({ steer: row[0] === 'm', part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
@@ -77,4 +77,13 @@ describe('turnWork', () => {
     expect(work.get(first)).toEqual([40_000, 20_000])
     expect(work.get(second)).toEqual([5_000])
   })
+})
+
+test('the part the person stopped is every event since its prompt, and no other turn', () => {
+  const d = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+  const done = [d({ type: 'start', prompt: 'one' }), d({ type: 'text', text: 'Did it.' }), d({ type: 'result', text: 'Did it.' }), { kind: 'end', ok: true } as RunEvent]
+  // The turn's own end comes before the run's: a stop is of the part that end closed.
+  const cut = [d({ type: 'start', prompt: 'two' }), d({ type: 'text', text: 'Starting.' }), d({ type: 'action', label: 'Bash', detail: 'sleep 9', id: 'a' }), d({ type: 'result', text: 'Starting.' })]
+  const stopped = stoppedWork([...done, ...cut, { kind: 'end', ok: false, stopped: true } as RunEvent])
+  expect([...stopped]).toEqual(cut)
 })

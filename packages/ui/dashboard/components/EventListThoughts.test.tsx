@@ -34,3 +34,19 @@ test('each thought is a row of its own where it was thought, parting the steps a
   expect(screen.getByText(/More of it\./)).toBeTruthy()
   act(() => updatePreferences({ showThinking: false }))
 })
+
+// T3 Code shows a turn the person stopped whole: its last words are no answer.
+test('a turn the person stopped is not folded: the step it was stopped in stays in the chat', () => {
+  const turn = [
+    driver({ type: 'start', prompt: 'go' }),
+    driver({ type: 'text', text: 'Starting the loop.' }),
+    driver({ type: 'action', label: 'Bash', detail: 'sleep 90', id: 's1' }),
+    driver({ type: 'result', text: 'Starting the loop.' }),
+  ]
+  const { container, rerender } = render(<EventList events={[...turn, { kind: 'end', ok: true }]} stick={false} />)
+  expect(container.textContent).toContain('Worked')
+  expect(container.textContent).not.toContain('sleep 90')
+  rerender(<EventList events={[...turn, { kind: 'end', ok: false, stopped: true }]} stick={false} />)
+  expect(container.textContent).not.toContain('Worked')
+  expect(container.textContent).toContain('sleep 90')
+})

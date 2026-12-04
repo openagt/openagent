@@ -1,7 +1,8 @@
 // A finished turn in the chat is one line and its answer, as T3 Code folds one: "Worked for
 // 12m 40s", then what the agent said last. The steps it took and what it wrote on the way are
-// behind that line, one click away. A turn still going on, one that failed, and one that said
-// nothing at its end are shown whole.
+// behind that line, one click away. A turn still going on, one that failed, one the person
+// stopped, and one that said nothing at its end are shown whole: what a stopped one said last is
+// no answer, and the step it was stopped in is what the person looks for.
 //
 // A turn the agent ended and was woken in again (a command it left in the background finished, a
 // subagent sent its message) is a part for each time it worked, as T3 Code has them: each part
@@ -26,7 +27,7 @@ export interface FoldRow {
   steps: boolean
   /** A reply the fold never hides: the one a question follows, the one the person answered with a message. */
   kept: boolean
-  /** The row reports a failure. */
+  /** The row reports a failure, or is of a part the person stopped: its part did not finish. */
   failure: boolean
 }
 
@@ -91,6 +92,30 @@ export function turnParts(events: readonly RunEvent[]): { partOf: Map<RunEvent, 
     if (isEnd(e)) part += 1
   }
   return { partOf, live: part }
+}
+
+/** The events of the parts the person stopped: every event since the prompt, the steer or the end before the stop. */
+export function stoppedWork(events: readonly RunEvent[]): Set<RunEvent> {
+  const stopped = new Set<RunEvent>()
+  let part: RunEvent[] = []
+  let ended: RunEvent[] = []
+  for (const e of events) {
+    if (e.kind === 'end') {
+      // The turn's own end (`result`) comes before the run's: the part it closed is the one stopped.
+      if (e.stopped) for (const of of part.length > 0 ? part : ended) stopped.add(of)
+      continue
+    }
+    if (isPrompt(e) || isSteer(e)) {
+      part = []
+      ended = []
+    }
+    part.push(e)
+    if (isEnd(e)) {
+      ended = part
+      part = []
+    }
+  }
+  return stopped
 }
 
 /**
