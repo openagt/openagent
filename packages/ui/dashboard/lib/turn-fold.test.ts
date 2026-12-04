@@ -84,6 +84,8 @@ test('the part the person stopped is every event since its prompt, and no other 
   const done = [d({ type: 'start', prompt: 'one' }), d({ type: 'text', text: 'Did it.' }), d({ type: 'result', text: 'Did it.' }), { kind: 'end', ok: true } as RunEvent]
   // The turn's own end comes before the run's: a stop is of the part that end closed.
   const cut = [d({ type: 'start', prompt: 'two' }), d({ type: 'text', text: 'Starting.' }), d({ type: 'action', label: 'Bash', detail: 'sleep 9', id: 'a' }), d({ type: 'result', text: 'Starting.' })]
-  const stopped = stoppedWork([...done, ...cut, { kind: 'end', ok: false, stopped: true } as RunEvent])
-  expect([...stopped]).toEqual(cut)
+  // What it spent is counted after that end, and is no work of a part it was woken for.
+  const cost: RunEvent = { kind: 'usage', costUsd: 0.01 }
+  const stopped = stoppedWork([...done, ...cut, cost, { kind: 'end', ok: false, stopped: true } as RunEvent])
+  expect([...stopped]).toEqual([...cut, cost])
 })

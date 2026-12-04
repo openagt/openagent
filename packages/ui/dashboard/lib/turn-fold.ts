@@ -94,6 +94,9 @@ export function turnParts(events: readonly RunEvent[]): { partOf: Map<RunEvent, 
   return { partOf, live: part }
 }
 
+/** The agent doing something: what tells a part it was woken for from the spend counted after its end. */
+const isWork = (e: RunEvent): boolean => e.kind === 'driver' && (e.event.type === 'text' || e.event.type === 'action' || e.event.type === 'thought')
+
 /** The events of the parts the person stopped: every event since the prompt, the steer or the end before the stop. */
 export function stoppedWork(events: readonly RunEvent[]): Set<RunEvent> {
   const stopped = new Set<RunEvent>()
@@ -102,7 +105,7 @@ export function stoppedWork(events: readonly RunEvent[]): Set<RunEvent> {
   for (const e of events) {
     if (e.kind === 'end') {
       // The turn's own end (`result`) comes before the run's: the part it closed is the one stopped.
-      if (e.stopped) for (const of of part.length > 0 ? part : ended) stopped.add(of)
+      if (e.stopped) for (const of of part.some(isWork) ? part : [...ended, ...part]) stopped.add(of)
       continue
     }
     if (isPrompt(e) || isSteer(e)) {
