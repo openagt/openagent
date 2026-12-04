@@ -116,13 +116,13 @@ function rowTone(e: RunEvent): string {
 
 /**
  * The row's box. A failure is a painted block (#1508), findable from the scrollbar's distance, at a
- * whisper of alpha so the text keeps its contrast: on a phone it stands on the page's 16 inset with its
- * words 16 inside, as the chat's cards do; on a desktop it is pulled out by 16, so its words stand on the
- * chat's column. Every other row carries the same -mx/px pair, so its hover band and its words keep
+ * whisper of alpha so the text keeps its contrast. It stands on the chat's column, its words 16 inside,
+ * as the chat's cards and the person's messages do: its edges line up with theirs, on a phone and a
+ * desktop alike. Every other row carries the same -mx/px pair, so its hover band and its words keep
  * the column.
  */
 function rowBox(e: RunEvent): string {
-  return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2 md:-mx-4' : '-mx-1.5 rounded-sm px-1.5'
+  return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2' : '-mx-1.5 rounded-sm px-1.5'
 }
 
 /**
