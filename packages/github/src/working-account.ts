@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Refused } from '@openagt/hooks/command'
@@ -77,7 +78,7 @@ function noAccount(): Refused {
 export async function tokenOf(login: string, dir: string, cwd: string, gh: GhRunner): Promise<string> {
   let token: string
   try {
-    token = (await asAccount(gh, dir)(['auth', 'token', '--hostname', HOST], cwd)).trim()
+    token = (await keptToken(dir, cwd, gh)).trim()
   } catch (err) {
     const detail = errorMessage(err)
     throw new Refused({ ok: false, reason: 'no-token', login, detail }, `OpenAgent has no token for ${login}: ${detail}`)
@@ -90,6 +91,31 @@ export async function tokenOf(login: string, dir: string, cwd: string, gh: GhRun
   }
   keepVerified(dir, token, login)
   return token
+}
+
+/** The tokens `gh` said each account's folder holds, per runner, under the stamp of the file it keeps them in. */
+const tokens = new WeakMap<GhRunner, Map<string, { stamp: string; token: Promise<string> }>>()
+
+/**
+ * The token `gh` keeps in the account's folder `dir`, asked again only once its `hosts.yml`, where
+ * `gh` writes it, changed: every read that reaches GitHub as an account asks for it, a process each
+ * time. Asked each time where there is no such file; a failure is not kept.
+ */
+async function keptToken(dir: string, cwd: string, gh: GhRunner): Promise<string> {
+  const ask = () => asAccount(gh, dir)(['auth', 'token', '--hostname', HOST], cwd)
+  const written = await stat(join(dir, 'hosts.yml')).catch(() => undefined)
+  if (!written) return ask()
+  const stamp = `${written.ino} ${written.mtimeMs} ${written.size}`
+  let kept = tokens.get(gh)
+  if (!kept) tokens.set(gh, (kept = new Map()))
+  const known = kept.get(dir)
+  if (known?.stamp === stamp) return known.token
+  const entry = { stamp, token: ask() }
+  kept.set(dir, entry)
+  entry.token.catch(() => {
+    if (kept.get(dir) === entry) kept.delete(dir)
+  })
+  return entry.token
 }
 
 /** Who GitHub says a token is, asked with that token alone: no account's folder, and not the person's. `login`, when given, names the account it was asked for. */
