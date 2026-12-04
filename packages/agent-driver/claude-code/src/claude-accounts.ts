@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { AgentAccount } from '@openagt/hooks'
 
 // The Claude accounts runs may use (`@openagt/agent-driver` keeps the list): the person's own
@@ -37,9 +37,29 @@ export function accountFolder(account: AgentAccount, env: NodeJS.ProcessEnv = pr
   return join(claudeAccountsDir(env), account.login!)
 }
 
-/** The folder Claude Code keeps the person's own setup and conversations in: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
+/**
+ * The person's own Claude folder, as a turn on an added account hands it on: there,
+ * `CLAUDE_CONFIG_DIR` is the account's folder, and so it is for every command its agent runs.
+ */
+export const PERSONAL_CLAUDE_DIR_ENV = 'OPENAGENT_PERSONAL_CLAUDE_DIR'
+
+/**
+ * The folder Claude Code keeps the person's own setup and conversations in: the one a turn on an
+ * added account hands on ({@link PERSONAL_CLAUDE_DIR_ENV}), else `CLAUDE_CONFIG_DIR`, else
+ * `~/.claude`. Never an added account's folder: OpenAgent's code run by an agent on one (a script
+ * of its own, the dashboard it tries out) would link that folder's conversations to themselves, a
+ * loop Claude Code can write no conversation through, and every one on the account would lose
+ * what it said meanwhile.
+ */
 export function personalClaudeDir(env: NodeJS.ProcessEnv): string {
-  return env['CLAUDE_CONFIG_DIR'] || join(env['HOME'] || homedir(), '.claude')
+  const said = [env[PERSONAL_CLAUDE_DIR_ENV], env['CLAUDE_CONFIG_DIR']].find(dir => dir !== undefined && dir !== '' && !isAccountsPath(dir, env))
+  return said ?? join(env['HOME'] || homedir(), '.claude')
+}
+
+/** Whether `dir` is in the folder added accounts are kept in. */
+function isAccountsPath(dir: string, env: NodeJS.ProcessEnv): boolean {
+  const path = relative(claudeAccountsDir(env), resolve(dir))
+  return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
 /** What an added account's folder shares with the person's: their conversations, always; their setup, which the run's switches load or leave as for any account. */
@@ -51,6 +71,8 @@ const SHARED = ['projects', 'settings.json', 'CLAUDE.md', 'agents', 'commands', 
  * every account. Never their `.claude.json`, which holds who their login is.
  */
 export function linkShared(folder: string, personal: string): void {
+  // A folder is never linked to itself: each link would point at its own place.
+  if (resolve(folder) === resolve(personal)) return
   // Made when missing, as Claude Code makes it on a first run, so every account's conversations end up in one place.
   mkdirSync(join(personal, 'projects'), { recursive: true })
   for (const name of SHARED) {
@@ -75,10 +97,14 @@ export function linkShared(folder: string, personal: string): void {
   }
 }
 
-/** `env` with `folder` for Claude Code's own: the login it keeps there, and none of a login handed in beside it. */
+/**
+ * `env` with `folder` for Claude Code's own: the login it keeps there, and none of a login handed
+ * in beside it. The person's own folder goes with it ({@link PERSONAL_CLAUDE_DIR_ENV}), for what
+ * runs under it to tell the two apart.
+ */
 export function folderEnv(folder: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const rest = Object.fromEntries(Object.entries(env).filter(([name]) => !(CLAUDE_ENV_LOGINS as readonly string[]).includes(name)))
-  return { ...rest, CLAUDE_CONFIG_DIR: folder }
+  return { ...rest, CLAUDE_CONFIG_DIR: folder, [PERSONAL_CLAUDE_DIR_ENV]: personalClaudeDir(env) }
 }
 
 /** The environment a turn on `account` runs with: an added account's folder, linked to the person's own; the person's own login as `env` has it. */

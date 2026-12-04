@@ -83,6 +83,8 @@ export interface AgentCliParser {
   stop?(): boolean | 'kept'
   /** The agent heard the stop asked of it ({@link stop}) and ended its turn, its work in the background going on: the process is not ended for it. */
   stopLanded?(): boolean
+  /** What the agent runs now and has not finished, each command as it wrote it: what a restart cuts off ({@link DriverTurn.cutOff}). */
+  running?(): string[]
   /** The turn is settled, however it ended (an answer, an exit, a kill): let go of what the parser holds, a timer of its own. */
   over?(): void
 }
@@ -235,8 +237,11 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     // OpenAgent stops to start again: the turn ends, and the agent's process with it, its work in the background too.
     const restarting = (): boolean => opts.stop?.reason === FOR_RESTART
     let endedForRestart = false
+    // What the agent was running as the restart came, before stopping it ends any of it.
+    let cutOff: string[] = []
     const onStop = () => {
       if (settled) return
+      if (restarting()) cutOff = parser.running?.() ?? []
       const asked = parser.stop?.()
       // Nothing going to stop: what the agent runs in the background goes on, unless OpenAgent restarts.
       if (asked === 'kept') {
@@ -284,7 +289,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     const closed = (code: number | null, held: PromptLine[]): void => {
       if (settled) return
-      const turn: DriverTurn = { ...parser.result(), ...(endedForRestart ? { stopped: true as const } : {}), ...(held.length > 0 ? { held } : {}) }
+      const turn: DriverTurn = { ...parser.result(), ...(endedForRestart ? { stopped: true as const } : {}), ...(held.length > 0 ? { held } : {}), ...(cutOff.length > 0 ? { cutOff } : {}) }
       const failure = parser.failure?.()
       // A non-zero exit is a failed turn even when the agent streamed some text
       // first: the loop gates on the outcome, so a crash mid-build must not pass

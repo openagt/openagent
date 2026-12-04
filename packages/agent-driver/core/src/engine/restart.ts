@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { FOR_RESTART, RESTARTED_PROMPT, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
@@ -51,13 +51,14 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * A paused run's waiting file: {@link RESTARTED_PROMPT} first, then `lines`, the messages and answers
+ * A paused run's waiting file: the line that OpenAgent restarted first, naming `cutOff`, what its
+ * agent was still running then ({@link restartedPrompt}); then `lines`, the messages and answers
  * that reached the run and its agent never read, then whatever waited already.
  */
-export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[]): Promise<void> {
+export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = []): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  const restarted: PromptLine = { kind: 'message', text: RESTARTED_PROMPT }
+  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff) }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 

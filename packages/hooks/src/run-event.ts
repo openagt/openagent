@@ -197,6 +197,24 @@ export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 export const RESTARTED_PROMPT =
   'OpenAgent restarted (it was updated) and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.'
 
+const CUT_OFF_OPENING = 'These were still running when it did, and were cut off before they finished:'
+
+/**
+ * {@link RESTARTED_PROMPT}, and after it what the agent was still running when the restart ended
+ * its turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished,
+ * a test run's result it was waiting on too.
+ */
+export function restartedPrompt(cutOff: readonly string[]): string {
+  return cutOff.length === 0 ? RESTARTED_PROMPT : `${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
+}
+
+/** What a {@link restartedPrompt} says was cut off, nothing when none was; undefined when `prompt` is not one. */
+export function restartedCutOff(prompt: string): string[] | undefined {
+  if (prompt === RESTARTED_PROMPT) return []
+  const rest = prompt.startsWith(`${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n`) ? prompt.slice(RESTARTED_PROMPT.length + CUT_OFF_OPENING.length + 3) : undefined
+  return rest?.split('\n').map(line => line.replace(/^- /, ''))
+}
+
 // The answer to a question a run stopped on goes back to its agent as one sentence, and a skip as
 // another, the same for every module that answers and every host that resumes: a reader of the
 // run's prompts (the chat) reads the question and its answer back off them ({@link answeredQuestion}).

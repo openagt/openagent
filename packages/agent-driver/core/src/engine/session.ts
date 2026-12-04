@@ -169,6 +169,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       let asked: Question | undefined
       // What the last turn took from the inbox and its agent never read.
       let held: InboxLine[] = []
+      // What the last turn's agent was still running when a restart ended it.
+      let cutOff: string[] = []
       try {
         for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
@@ -199,6 +201,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           lastText = turn.text
           asked = turn.question
           held = turn.held ?? []
+          cutOff = turn.cutOff ?? []
           resume = true
         }
       } catch (err) {
@@ -227,7 +230,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // hook, which waits for this process. What is in the inbox was written before: this
       // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
       // one keeps it, for when it goes on (`restart.ts`).
-      if (end.status === 'paused') leg.unread = [...held, ...(await takeInbox(inbox))]
+      if (end.status === 'paused') {
+        leg.unread = [...held, ...(await takeInbox(inbox))]
+        leg.cutOff = cutOff
+      }
       if (end.status === 'stopped' || stopped.aborted) break
       // Then what was said to the run once its card said ended ({@link waitingPath}): after the inbox, which came first.
       const waiting = waitingPath(leg.repo, leg.id)

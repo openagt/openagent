@@ -192,6 +192,8 @@ export class StreamJsonParser {
   private readonly stoppedTasks = new Set<string>()
   /** The shell command of each Bash call, by the call's id. */
   private readonly commands = new Map<string, string>()
+  /** The Bash calls not answered yet, by their id: the commands running in the foreground. */
+  private readonly unanswered = new Set<string>()
   /** The shell command each task runs, by the task's id: what it is when it goes in the background. */
   private readonly taskCommands = new Map<string, string>()
   /** The agent is idle, its turn waiting on work it runs in the background: nothing it is asked reaches it until that work ends. */
@@ -559,7 +561,10 @@ export class StreamJsonParser {
         if (typeof block['id'] === 'string') this.askCalls.add(block['id'])
       } else if (block['type'] === 'tool_use' && typeof block['name'] === 'string') {
         const input = typeof block['input'] === 'object' && block['input'] !== null ? (block['input'] as Record<string, unknown>) : {}
-        if (block['name'] === 'Bash' && typeof block['id'] === 'string' && typeof input['command'] === 'string') this.commands.set(block['id'], oneLine(input['command']))
+        if (block['name'] === 'Bash' && typeof block['id'] === 'string' && typeof input['command'] === 'string') {
+          this.commands.set(block['id'], oneLine(input['command']))
+          this.unanswered.add(block['id'])
+        }
         events.push({ type: 'action', label: block['name'], ...callArgument(toolArgument(block['input'])), ...callSummary(block['input']), ...(typeof block['id'] === 'string' ? { id: block['id'] } : {}), ...tag })
         // An `Agent` call is a subagent of its own: said beside its row, never instead of it. The
         // call's id is the subagent's, so its result ends the same row; a call without one cannot
@@ -657,6 +662,7 @@ export class StreamJsonParser {
       if (typeof item !== 'object' || item === null) continue
       const block = item as Record<string, unknown>
       if (block['type'] !== 'tool_result' || typeof block['tool_use_id'] !== 'string') continue
+      this.unanswered.delete(block['tool_use_id'])
       if (this.askCalls.has(block['tool_use_id'])) continue
       const text = cutOutput(resultText(block['content']))
       const failed = block['is_error'] === true
@@ -670,6 +676,16 @@ export class StreamJsonParser {
       if (!this.backgrounded.has(block['tool_use_id']) || failed) events.push(...this.endSubagent(block['tool_use_id'], failed ? 'failed' : 'ended'))
     }
     return events
+  }
+
+  /**
+   * What the agent runs now and has not finished: each Bash command it waits on, then each task in
+   * the background (a command, else what the CLI calls it), in the order they began.
+   */
+  running(): string[] {
+    const waited = [...this.unanswered].map(call => this.commands.get(call)).filter(command => command !== undefined)
+    const background = [...this.background.values()].map(task => task.command ?? task.description ?? task.id)
+    return [...waited, ...background]
   }
 
   /** The final turn: the `result` text, falling back to accumulated assistant text. */
