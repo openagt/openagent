@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
-import { basename, join, resolve } from 'node:path'
+import { basename, join } from 'node:path'
+import { keptGit } from './git-kept.js'
 import type { ProjectRef } from './project.js'
 import { addressOfRemote, spellingOfRemote } from './repository-address.js'
 
@@ -18,58 +18,17 @@ export type GitRunner = (args: string[], cwd: string) => Promise<string>
 const readGit: GitRunner = (args, cwd) =>
   new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 10_000 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))))
 
-/** Where the repository at `cwd` fetches from and pushes to, as its `origin` remote was given; none when it has no `origin`. */
-export async function originUrl(cwd: string, git: GitRunner = readGit): Promise<string | undefined> {
-  // A runner of the caller's own (a test's) is asked each time.
-  return git === readGit ? keptOriginUrl(cwd, git) : askOrigin(cwd, git)
-}
-
 /**
- * {@link originUrl}, asked of git once for as long as the repository's config stays as it is: every
- * read of a page names its projects by it, and each git started holds the daemon while it forks.
+ * Where the repository at `cwd` fetches from and pushes to, as its `origin` remote was given; none
+ * when it has no `origin`. Asked of git once while the repository's config stays as it is
+ * (`git-kept.ts`): every read of a page names its projects by it. A worktree's config is its main
+ * checkout's.
  */
-export async function keptOriginUrl(cwd: string, git: GitRunner = readGit): Promise<string | undefined> {
-  const stamp = await configStamp(cwd)
-  if (stamp === undefined) return askOrigin(cwd, git)
-  const known = origins.get(cwd)
-  if (known?.stamp === stamp) return known.url
-  const url = askOrigin(cwd, git)
-  origins.set(cwd, { stamp, url })
-  return url
-}
-
-function askOrigin(cwd: string, git: GitRunner): Promise<string | undefined> {
-  return git(['remote', 'get-url', 'origin'], cwd).then(
+export async function originUrl(cwd: string, git: GitRunner = readGit): Promise<string | undefined> {
+  return keptGit(git, ['remote', 'get-url', 'origin'], cwd, folders => [join(folders.common, 'config')]).then(
     out => out.trim() || undefined,
     () => undefined,
   )
-}
-
-/** What git said each folder's `origin` is, under the stamp of the config it was read from ({@link configStamp}). */
-const origins = new Map<string, { stamp: string; url: Promise<string | undefined> }>()
-
-/**
- * The config file of the repository whose top folder is `cwd`, as it is now (where it is, when it
- * was written, its size): a remote changed, added or taken off changes it. That of a worktree is
- * its main checkout's, which its `.git` file leads to. None for a folder with no `.git` of its own
- * (one inside a repository, one that is none): git is asked each time there.
- */
-async function configStamp(cwd: string): Promise<string | undefined> {
-  try {
-    const dotGit = join(cwd, '.git')
-    let config = join(dotGit, 'config')
-    if (!(await stat(dotGit)).isDirectory()) {
-      const gitDir = /^gitdir:\s*(.+)$/m.exec(await readFile(dotGit, 'utf8'))?.[1]?.trim()
-      if (!gitDir) return undefined
-      const dir = resolve(cwd, gitDir)
-      const common = (await readFile(join(dir, 'commondir'), 'utf8').catch(() => undefined))?.trim()
-      config = join(common ? resolve(dir, common) : dir, 'config')
-    }
-    const written = await stat(config)
-    return `${config}\n${written.mtimeMs}\n${written.size}`
-  } catch {
-    return undefined
-  }
 }
 
 /**

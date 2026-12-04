@@ -1,5 +1,6 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { keptGit, originUrl, type GitFolders, type GitRunner } from '@openagt/hooks'
+import { join } from 'node:path'
 
 /**
  * The project's page on GitHub (#489, #1820): derived from the `origin` remote, so the dashboard's
@@ -36,7 +37,9 @@ export function homeUrlFromRemote(remote: string): string | undefined {
  */
 export async function pushFork(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   try {
-    const [read, pushed] = await Promise.all([git(['remote', 'get-url', 'origin'], cwd), git(['remote', 'get-url', '--push', 'origin'], cwd)])
+    // Each asked again only once the repository's config changed (`keptGit`): pages ask them of every project.
+    const config = (folders: GitFolders) => [join(folders.common, 'config')]
+    const [read, pushed] = await Promise.all([keptGit(git, ['remote', 'get-url', 'origin'], cwd, config), keptGit(git, ['remote', 'get-url', '--push', 'origin'], cwd, config)])
     const from = homeUrlFromRemote(read)
     const to = homeUrlFromRemote(pushed)
     return to !== undefined && to.toLowerCase() !== from?.toLowerCase() ? to.slice('https://github.com/'.length) : undefined
@@ -48,7 +51,8 @@ export async function pushFork(cwd: string, git: GitRunner = nodeGitRunner()): P
 /** The repo's GitHub URL from its `origin` remote, or undefined (no remote / not GitHub). */
 export async function homeUrlFor(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   try {
-    return homeUrlFromRemote(await git(['remote', 'get-url', 'origin'], cwd))
+    const url = await originUrl(cwd, git)
+    return url === undefined ? undefined : homeUrlFromRemote(url)
   } catch {
     return undefined
   }

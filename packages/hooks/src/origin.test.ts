@@ -4,7 +4,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { keptOriginUrl, projectNameOf, repositoryAddress } from './origin.js'
+import { originUrl, projectNameOf, repositoryAddress } from './origin.js'
 
 test('repositoryAddress reads origin, and a repository with none has no address', async () => {
   const asked: string[][] = []
@@ -41,22 +41,22 @@ test("a folder's origin is asked of git once while its config stays as it is: a 
       asked++
       return execFileSync('git', args, { cwd, stdio: 'pipe' }).toString()
     }
-    assert.deepEqual(await Promise.all([keptOriginUrl(repo, counted), keptOriginUrl(repo, counted)]), ['https://github.com/acme/shop.git', 'https://github.com/acme/shop.git'])
-    assert.equal(await keptOriginUrl(repo, counted), 'https://github.com/acme/shop.git')
+    assert.deepEqual(await Promise.all([originUrl(repo, counted), originUrl(repo, counted)]), ['https://github.com/acme/shop.git', 'https://github.com/acme/shop.git'])
+    assert.equal(await originUrl(repo, counted), 'https://github.com/acme/shop.git')
     assert.equal(asked, 1)
     // A worktree reads its main checkout's config.
-    assert.equal(await keptOriginUrl(join(dir, 'tree'), counted), 'https://github.com/acme/shop.git')
-    assert.equal(await keptOriginUrl(join(dir, 'tree'), counted), 'https://github.com/acme/shop.git')
+    assert.equal(await originUrl(join(dir, 'tree'), counted), 'https://github.com/acme/shop.git')
+    assert.equal(await originUrl(join(dir, 'tree'), counted), 'https://github.com/acme/shop.git')
     assert.equal(asked, 2)
     git('remote', 'set-url', 'origin', 'https://github.com/acme/store.git')
-    assert.equal(await keptOriginUrl(repo, counted), 'https://github.com/acme/store.git')
-    assert.equal(await keptOriginUrl(join(dir, 'tree'), counted), 'https://github.com/acme/store.git')
+    assert.equal(await originUrl(repo, counted), 'https://github.com/acme/store.git')
+    assert.equal(await originUrl(join(dir, 'tree'), counted), 'https://github.com/acme/store.git')
     git('remote', 'remove', 'origin')
-    assert.equal(await keptOriginUrl(repo, counted), undefined)
+    assert.equal(await originUrl(repo, counted), undefined)
     // A folder inside a repository has no config of its own to go by: git is asked each time.
     const before = asked
-    await keptOriginUrl(join(repo, '.git'), counted)
-    await keptOriginUrl(join(repo, '.git'), counted)
+    await originUrl(join(repo, '.git'), counted)
+    await originUrl(join(repo, '.git'), counted)
     assert.equal(asked, before + 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
