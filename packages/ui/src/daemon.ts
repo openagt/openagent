@@ -196,7 +196,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     }
     step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping({ restart: restarting })
+    await hooks.stopping({ restart: restarting, updated: ended === 'update' })
     if (restarting) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.

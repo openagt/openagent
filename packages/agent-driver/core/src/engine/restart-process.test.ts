@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { worktreePath } from '@openagt/git-branches'
-import { DISTRIBUTION_ENV, RESTARTED_PROMPT } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, restartedPrompt } from '@openagt/hooks'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { findRun } from '../record-store.js'
 import { inboxPath } from './live-card.js'
@@ -161,7 +161,8 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     // Said while the agent works: the stand-in reads no message mid-turn, so it waits in the inbox.
     await appendInbox(inboxPath(checkout), { kind: 'message', text: 'Also update the docs.' })
 
-    const told = await pauseRuns([repo], PAUSE)
+    // An update is why: the line the run goes on with says so.
+    const told = await pauseRuns([repo], { ...PAUSE, updated: true })
     assert.equal(told.length, 1, "the run's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
     const paused = await findRun(repo, id)
@@ -170,13 +171,13 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     const waiting = await readFile(waitingPath(repo, id), 'utf8')
     assert.deepEqual(
       waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text),
-      [RESTARTED_PROMPT, 'Also update the docs.'],
+      [restartedPrompt([], true), 'Also update the docs.'],
       'the restart first, then what the agent never read',
     )
 
     assert.deepEqual(await resumePaused([repo]), [id])
     await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
-    assert.deepEqual(await prompts(), ['[slow] work on the parser', RESTARTED_PROMPT, 'Also update the docs.'], 'each said once, in order')
+    assert.deepEqual(await prompts(), ['[slow] work on the parser', restartedPrompt([], true), 'Also update the docs.'], 'each said once, in order')
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
     assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
   } finally {

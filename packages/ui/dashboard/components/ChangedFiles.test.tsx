@@ -60,4 +60,9 @@ describe('ChangedFiles', () => {
     const card = screen.getByRole('list', { name: 'Files changed' }).parentElement!
     expect(card.textContent).toBe('app.ts+2 −5')
   })
+
+  test('no files: no card', () => {
+    const { container } = render(<ChangedFiles files={[]} onOpen={() => {}} />)
+    expect(container.innerHTML).toBe('')
+  })
 })

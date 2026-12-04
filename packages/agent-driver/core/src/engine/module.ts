@@ -46,7 +46,7 @@ const agentDriver = defineModule({
       },
       stopping: async how => {
         endInstalls()
-        if (how?.restart) await pauseRuns(await runFolders())
+        if (how?.restart) await pauseRuns(await runFolders(), { updated: how.updated === true })
       },
       refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
       projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),

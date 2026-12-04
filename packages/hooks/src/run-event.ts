@@ -191,28 +191,85 @@ export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 
 /**
  * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
- * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A
- * reader of the run's prompts (the chat) knows it by these words and shows it as OpenAgent's note.
+ * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. It
+ * says the restart was an update only when one caused it: a machine started again, or the
+ * service's stop, is a restart alone. A reader of the run's prompts (the chat) knows it by these
+ * words and shows it as OpenAgent's note ({@link restartOf}).
  */
-export const RESTARTED_PROMPT =
-  'OpenAgent restarted (it was updated) and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.'
+function restartedLine(updated: boolean): string {
+  return `OpenAgent restarted${updated ? ' (it was updated)' : ''} and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.`
+}
 
 const CUT_OFF_OPENING = 'These were still running when it did, and were cut off before they finished:'
 
 /**
- * {@link RESTARTED_PROMPT}, and after it what the agent was still running when the restart ended
- * its turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished,
- * a test run's result it was waiting on too.
+ * The restart's line, and after it what the agent was still running when the restart ended its
+ * turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished, a
+ * test run's result it was waiting on too. `updated`: an update caused the restart.
  */
-export function restartedPrompt(cutOff: readonly string[]): string {
-  return cutOff.length === 0 ? RESTARTED_PROMPT : `${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
+export function restartedPrompt(cutOff: readonly string[], updated = false): string {
+  const line = restartedLine(updated)
+  return cutOff.length === 0 ? line : `${line}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
 }
 
-/** What a {@link restartedPrompt} says was cut off, nothing when none was; undefined when `prompt` is not one. */
-export function restartedCutOff(prompt: string): string[] | undefined {
-  if (prompt === RESTARTED_PROMPT) return []
-  const rest = prompt.startsWith(`${RESTARTED_PROMPT}\n\n${CUT_OFF_OPENING}\n`) ? prompt.slice(RESTARTED_PROMPT.length + CUT_OFF_OPENING.length + 3) : undefined
-  return rest?.split('\n').map(line => line.replace(/^- /, ''))
+/** The restart a {@link restartedPrompt} says: whether an update caused it, and what it cut off, nothing when nothing was; undefined when `prompt` is none. */
+export function restartOf(prompt: string): { updated: boolean; cutOff: string[] } | undefined {
+  for (const updated of [true, false]) {
+    const line = restartedLine(updated)
+    if (prompt === line) return { updated, cutOff: [] }
+    const opening = `${line}\n\n${CUT_OFF_OPENING}\n`
+    if (prompt.startsWith(opening)) return { updated, cutOff: prompt.slice(opening.length).split('\n').map(what => what.replace(/^- /, '')) }
+  }
+  return undefined
+}
+
+// A turn its coding agent's usage limit stopped goes on with OpenAgent's words to the agent, never
+// the person's: on another account at once (`rotation.ts`), or on the same one once it has room
+// again (`limit-stop.ts`). A reader of the run's prompts (the chat) knows them by these words and
+// shows them as OpenAgent's note, as it does a {@link restartedPrompt}.
+
+/** What the next account is told after a usage limit switched the session to it: the prompt is in the conversation already. */
+export function switchedAccountPrompt(agent: string): string {
+  return `A usage limit stopped you. The work goes on now on another ${agent} account: continue where you stopped.`
+}
+
+/** What a run its usage limit stopped is told when it goes on once there is room again: the conversation is there, the turn is not finished. */
+export const ROOM_AGAIN_PROMPT = 'A usage limit stopped your last turn before it was done. There is room again now: continue from where you stopped.'
+
+/** A session's switch to another account after a usage limit stopped the one it was on: the accounts by name, and the agent's service as a person reads it ("Claude"). */
+export interface AccountSwitch {
+  from: string
+  to: string
+  agent: string
+  /** When `from` is free again, in a few words ("2 h 18 min"). */
+  freesIn?: string
+}
+
+/** The notice a session's record keeps of a {@link AccountSwitch}, the line the terminal prints. */
+export function switchedNotice(change: AccountSwitch): string {
+  return `↻ Switched to ${change.to}'s ${change.agent}: ${change.from}'s hit its limit${change.freesIn !== undefined ? `, free again in ${change.freesIn}` : ''}.`
+}
+
+/** The switch a {@link switchedNotice} says; undefined when `message` is none. */
+export function switchedOf(message: string): AccountSwitch | undefined {
+  const said = /^↻ Switched to (.+)'s (\S+): (.+)'s hit its limit(?:, free again in ([^.]+))?\.$/.exec(message)
+  if (!said) return undefined
+  const change: AccountSwitch = { to: said[1]!, agent: said[2]!, from: said[3]!, ...(said[4] !== undefined ? { freesIn: said[4] } : {}) }
+  return switchedNotice(change) === message ? change : undefined
+}
+
+/** A usage limit's window in a sentence, as in "its weekly limit": `five_hour` is "five-hour", `seven_day` "weekly". */
+export function limitWindowWords(window: string): string {
+  return LIMIT_WINDOWS[window] ?? window.replace(/_/g, '-')
+}
+
+const LIMIT_WINDOWS: Record<string, string> = { five_hour: 'five-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet', weekly: 'weekly' }
+
+/** Which of OpenAgent's prompts after a usage limit `prompt` is, with the agent a switch went on with; undefined when it is none. */
+export function limitGoOn(prompt: string): { switched: { agent: string } } | { roomAgain: true } | undefined {
+  if (prompt === ROOM_AGAIN_PROMPT) return { roomAgain: true }
+  const agent = /^A usage limit stopped you\. The work goes on now on another (.+) account: continue where you stopped\.$/.exec(prompt)?.[1]
+  return agent !== undefined && prompt === switchedAccountPrompt(agent) ? { switched: { agent } } : undefined
 }
 
 // The answer to a question a run stopped on goes back to its agent as one sentence, and a skip as

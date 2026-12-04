@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
+import { limitWindowWords } from '@openagt/hooks'
 import { Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiRunNoticeProps } from '@openagt/ui/module'
 
 // The strip above the chat of a session its coding agent's usage limit stopped: which limit, when
@@ -13,9 +14,6 @@ const EVERY_MS = 60_000
 
 /** How often the clock it says the reset against moves on: the press is offered the minute the limit resets. */
 const TICK_MS = 15_000
-
-/** A quota window in a sentence: "five-hour", "weekly". */
-const WINDOWS: Record<string, string> = { five_hour: 'five-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet', weekly: 'weekly' }
 
 /** How long until `until`, in a few words. */
 function inWords(until: number, now: number): string {
@@ -45,7 +43,7 @@ function Stopped({ projectId, agentId }: Omit<UiRunNoticeProps, 'host' | 'workin
   if (!stop) return null
 
   const agent = stop.agent ?? 'The coding agent'
-  const limit = `${agent}'s ${WINDOWS[stop.window] ?? stop.window.replace(/_/g, '-')} usage limit`
+  const limit = `${agent}'s ${limitWindowWords(stop.window)} usage limit`
   const reset = stop.resetsAt <= now
   const said = reset
     ? `Stopped at ${limit}, which has reset: it can go on from where it stopped.`

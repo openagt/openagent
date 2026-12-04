@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { worktreePath } from '@openagt/git-branches'
-import { FOR_RESTART, RESTARTED_PROMPT, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { FOR_RESTART, restartedPrompt, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
@@ -85,7 +85,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     }
     const resumed = await resumeRun(repo, { id: outcome.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
     assert.equal(resumed.status, 'done')
-    assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [RESTARTED_PROMPT, 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
+    assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
     assert.deepEqual(await takeInbox(waitingPath(repo, outcome.id)), [])
     assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed, row, "still the row's")
   } finally {

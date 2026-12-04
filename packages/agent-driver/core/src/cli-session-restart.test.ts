@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { test } from 'node:test'
-import { FOR_RESTART, RESTARTED_PROMPT, restartedCutOff, restartedPrompt } from '@openagt/hooks'
+import { FOR_RESTART, restartedPrompt, restartOf } from '@openagt/hooks'
 import { runCliSession, type AgentCliParser, type SpawnLike, type SpawnedProcess } from './cli-session.js'
 import { takeInbox } from './inbox.js'
 import { parkForRestart } from './engine/restart.js'
@@ -71,6 +71,31 @@ test("the person's Stop cuts nothing off: what runs in the background goes on", 
   assert.deepEqual(await turn, { text: 'Running the tests.', stopped: true })
 })
 
+test('the line that resumes a paused run says the restart was an update only when the app said so as it paused the run', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'restart-updated-'))
+  try {
+    // A restart with no update (the machine started again): a restart alone.
+    await parkForRestart(repo, 'run-1', [])
+    const [plain] = await takeInbox(waitingPath(repo, 'run-1'))
+    assert.deepEqual(plain, { kind: 'message', text: restartedPrompt([]) })
+    assert.doesNotMatch(restartedPrompt([]), /updated/)
+
+    // The app paused it for an update (`pauseRuns`, whole in restart-process.test.ts): said, once.
+    await mkdir(dirname(waitingPath(repo, 'run-2')), { recursive: true })
+    await writeFile(join(dirname(waitingPath(repo, 'run-2')), 'run-2.updated'), '')
+    await parkForRestart(repo, 'run-2', [], ['pnpm dev'])
+    const [updated] = await takeInbox(waitingPath(repo, 'run-2'))
+    const text = updated?.kind === 'message' ? updated.text : ''
+    assert.match(text, /^OpenAgent restarted \(it was updated\)/)
+    assert.deepEqual(restartOf(text), { updated: true, cutOff: ['pnpm dev'] })
+    await parkForRestart(repo, 'run-2', [])
+    const [next] = await takeInbox(waitingPath(repo, 'run-2'))
+    assert.deepEqual(next, { kind: 'message', text: restartedPrompt([]) }, 'the reason is read once')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
 test('the line that resumes a paused run names what the restart cut off, and reads back as OpenAgent’s', async () => {
   const repo = await mkdtemp(join(tmpdir(), 'restart-cut-off-'))
   try {
@@ -78,17 +103,17 @@ test('the line that resumes a paused run names what the restart cut off, and rea
     const [restarted, message] = await takeInbox(waitingPath(repo, 'run-1'))
     const text = restarted?.kind === 'message' ? restarted.text : ''
     assert.equal(text, restartedPrompt(['pnpm test:changed']))
-    assert.ok(text.startsWith(`${RESTARTED_PROMPT}\n\n`))
+    assert.ok(text.startsWith(`${restartedPrompt([])}\n\n`))
     assert.match(text, /cut off before they finished:\n- pnpm test:changed$/)
-    assert.deepEqual(restartedCutOff(text), ['pnpm test:changed'])
+    assert.deepEqual(restartOf(text), { updated: false, cutOff: ['pnpm test:changed'] })
     assert.deepEqual(message, { kind: 'message', text: 'Also update the docs.' })
 
     // Nothing running: the line alone.
     await parkForRestart(repo, 'run-2', [])
     const [alone] = await takeInbox(waitingPath(repo, 'run-2'))
-    assert.deepEqual(alone, { kind: 'message', text: RESTARTED_PROMPT })
-    assert.deepEqual(restartedCutOff(RESTARTED_PROMPT), [])
-    assert.equal(restartedCutOff('Fix the parser.'), undefined)
+    assert.deepEqual(alone, { kind: 'message', text: restartedPrompt([]) })
+    assert.deepEqual(restartOf(restartedPrompt([])), { updated: false, cutOff: [] })
+    assert.equal(restartOf('Fix the parser.'), undefined)
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

@@ -4,8 +4,8 @@ import { Readable, Writable } from 'node:stream'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, goOn, markLimited, nameOwnAccount, OWN_NAME, readAccounts, usableAccounts, useFirst, removeAccount, UsageLimitError } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, markLimited, nameOwnAccount, OWN_NAME, readAccounts, usableAccounts, useFirst, removeAccount, UsageLimitError } from '@openagt/agent-driver'
+import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { CLAUDE_TOKEN_ENV, claudeAccountsDir } from './claude-accounts.js'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { claudeLogins } from './logins.js'
@@ -107,7 +107,7 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
   assert.deepEqual(seen.map(on), ['own', DANI])
   // The same conversation, told to go on: the prompt is in it already.
   assert.deepEqual(seen[1]!.args.slice(seen[1]!.args.indexOf('--resume'), seen[1]!.args.indexOf('--resume') + 2), ['--resume', 's1'])
-  assert.match(seen[1]!.stdin, new RegExp(goOn('Claude').slice(0, 30)))
+  assert.match(seen[1]!.stdin, new RegExp(switchedAccountPrompt('Claude').slice(0, 30)))
   assert.doesNotMatch(seen[1]!.stdin, /fix the bug/)
   assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Rom's hit its limit, free again in 2 h." }])
   const after = readAccounts(path)

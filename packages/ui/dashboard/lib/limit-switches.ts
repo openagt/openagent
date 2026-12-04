@@ -1,0 +1,62 @@
+import { limitGoOn, limitWindowWords, switchedOf, type RunEvent } from '@openagt/hooks'
+import type { RowWords } from './row-words.js'
+
+// A turn its account's usage limit stopped, where OpenAgent went on at once on another account of
+// the person's (`rotation.ts`), wrote four rows in a row: the quota reading that the window was
+// used up, the agent's own "You've hit your weekly limit", the same words again in a red box as
+// "The agent reported an error", and the switch's notice; then the prompt the next account went on
+// with. Nothing stopped: the session went on by itself. So the chat says it once, calmly, where the
+// session went on: "Dani's Claude hit its weekly limit, went on with Dani_4's". The red box stays
+// for a limit that did stop the session: every account at its limit, with no switch after it.
+
+/** The rows a switch of accounts folds into one line: the ones it hides, and the line, on the row that says it. */
+export interface LimitSwitches {
+  hidden: Set<RunEvent>
+  words: Map<RunEvent, RowWords>
+}
+
+/** Whether an event is the agent's own work, which a limit's rows never reach back past. */
+function isWork(e: RunEvent): boolean {
+  if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'session-update' || e.kind === 'title')
+  return ['start', 'steered', 'action', 'thought', 'output', 'subagent', 'notice'].includes(e.event.type)
+}
+
+/**
+ * Each switch of accounts in the log, with the limit's rows before it in its turn: the used-up
+ * quota reading, the error the agent reported, and the message of the agent's that said the same.
+ * The line is on the prompt the next account went on with, OpenAgent's note; on the switch's notice
+ * until that prompt is there.
+ */
+export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
+  const hidden = new Set<RunEvent>()
+  const words = new Map<RunEvent, RowWords>()
+  events.forEach((notice, at) => {
+    if (notice.kind !== 'driver' || notice.event.type !== 'notice') return
+    const change = switchedOf(notice.event.message)
+    if (!change) return
+    const errors = new Set<string>()
+    let window: string | undefined
+    for (let back = at - 1; back >= 0; back--) {
+      const e = events[back]!
+      if (e.kind === 'driver' && e.event.type === 'error') {
+        errors.add(e.event.message.trim())
+        hidden.add(e)
+      } else if (e.kind === 'driver' && e.event.type === 'rate-limit') {
+        if (e.event.limit.status !== 'rejected') continue
+        window ??= e.event.limit.window
+        hidden.add(e)
+      } else if (e.kind === 'driver' && e.event.type === 'text') {
+        if (!errors.has(e.event.text.trim())) break
+        hidden.add(e)
+      } else if (isWork(e)) break
+    }
+    const line = { said: `${change.from}'s ${change.agent} hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit, went on with ${change.to}'s` }
+    const next = events.slice(at + 1).find(e => e.kind === 'driver' && e.event.type === 'start')
+    const goesOn = next?.kind === 'driver' && next.event.type === 'start' && limitGoOn(next.event.prompt)
+    if (goesOn && 'switched' in goesOn) {
+      hidden.add(notice)
+      words.set(next, line)
+    } else words.set(notice, line)
+  })
+  return { hidden, words }
+}

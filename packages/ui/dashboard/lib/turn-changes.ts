@@ -98,14 +98,16 @@ export function lastTurnEnded(events: readonly RunEvent[]): boolean {
 
 /**
  * The files each turn's edits changed (see {@link sumEdits}): `ended` under the prompt that ended
- * the turn, `last` for the turn no prompt has ended yet. A turn that changed no file has no entry.
+ * the turn, `last` for the turn no prompt has ended yet. A turn that changed no file of the project has no entry.
  */
 export function turnChanges(events: readonly RunEvent[], workspace: string | undefined): { ended: Map<RunEvent, ChangedFile[]>; last: ChangedFile[] } {
   const ended = new Map<RunEvent, ChangedFile[]>()
   let turn: FileEdit[] = []
   for (const e of events) {
     if (isPrompt(e)) {
-      if (turn.length > 0) ended.set(e, sumEdits(turn, workspace))
+      // A turn whose edits were all outside the checkout (the agent's notes in its home folder) changed no file of the project: no entry.
+      const files = sumEdits(turn, workspace)
+      if (files.length > 0) ended.set(e, files)
       turn = []
       continue
     }

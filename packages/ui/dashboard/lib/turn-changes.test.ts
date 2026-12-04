@@ -49,6 +49,13 @@ describe('turnChanges', () => {
     expect(last).toEqual([{ path: 'src/b.ts', name: 'b.ts', added: 5, removed: 0, created: false }])
   })
 
+  test('a turn whose edits were all outside the checkout has no entry', () => {
+    const second = prompt('more')
+    const { ended, last } = turnChanges([prompt('go'), edit('/home/me/.claude/memory/MEMORY.md', 3, 3), said, second, edit('/home/me/notes.md', 1, 0)], WS)
+    expect(ended.size).toBe(0)
+    expect(last).toEqual([])
+  })
+
   test('a file edited several times in a turn is one file, its edits summed, in the order first changed', () => {
     const { last } = turnChanges([prompt('go'), edit(`${WS}/A.md`, 2, 1), edit(`${WS}/B.md`, 1, 0), edit(`${WS}/A.md`, 3, 2)], WS)
     expect(last.map(file => [file.path, file.added, file.removed])).toEqual([['A.md', 5, 3], ['B.md', 1, 0]])

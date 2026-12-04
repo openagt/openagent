@@ -31,9 +31,11 @@ export function LinesPill({ added, removed }: { added: number; removed: number }
 // The files a turn's edits changed, at the end of the turn, as Claude Code on the web lists them:
 // one card with a row for each file, its name and the lines added and removed, the row lit under
 // the pointer. A click shows the file's change (`onOpen`); with nothing to open it in, the rows are
-// no buttons. Two files or more: "Edited N files" over the rows, and under them "See all" with
+// no buttons. None, no card. Two files or more: "Edited N files" over the rows, and under them "See all" with
 // the lines of all of them, which shows every change from the first.
 export function ChangedFiles({ files, onOpen }: { files: readonly ChangedFile[]; onOpen?: ((path?: string) => void) | undefined }) {
+  // No files, no card: an empty one is a border around nothing.
+  if (files.length === 0) return null
   const many = files.length > 1
   const look = 'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-2'
   return (

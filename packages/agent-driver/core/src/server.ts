@@ -1,5 +1,5 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
-import { callerEnv, sessionsHome, NAME_RUNS, type AgentPick } from '@openagt/hooks'
+import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT, type AgentPick } from '@openagt/hooks'
 import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.js'
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
@@ -7,7 +7,7 @@ import { addingAll, listing } from './accounts/reads.js'
 import { takeReading, usageNow } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
-import { LIMIT_GO_ON, limitStopOf, type LimitStop } from './engine/limit-stop.js'
+import { limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsOf, type AgentModels } from './models.js'
 import { isRunId } from './record.js'
@@ -141,7 +141,7 @@ export const limitStop = read(async (host: RpcHost, input: { agentId: string }):
 export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
   try {
-    await host.say(input.agentId, { kind: 'message', text: LIMIT_GO_ON })
+    await host.say(input.agentId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }

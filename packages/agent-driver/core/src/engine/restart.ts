@@ -1,8 +1,11 @@
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
+import { join } from 'node:path'
 import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
+import { RUNNER_DIR, RUNS_DIR } from './names.js'
 import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
@@ -51,18 +54,32 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * A paused run's waiting file: the line that OpenAgent restarted first, naming `cutOff`, what its
- * agent was still running then ({@link restartedPrompt}); then `lines`, the messages and answers
- * that reached the run and its agent never read, then whatever waited already.
+ * Where the app, as it pauses a run, says an update is why it restarts: the pause is a signal,
+ * which carries no reason. There only for an update: a restart with no update (the machine started
+ * again, the service's stop) is said as a restart alone.
+ */
+function updatedPath(repo: string, id: string): string {
+  return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.updated`)
+}
+
+/**
+ * A paused run's waiting file: the line that OpenAgent restarted first, saying whether an update
+ * was why and naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
+ * then `lines`, the messages and answers that reached the run and its agent never read, then
+ * whatever waited already.
  */
 export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = []): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff) }
+  const updated = await readFile(updatedPath(repo, id)).then(() => true, () => false)
+  await rm(updatedPath(repo, id), { force: true })
+  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, updated) }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 
 export interface PauseDeps {
+  /** An update is why the app restarts: the runs say so as they go on. */
+  updated?: boolean
   isAlive?: (pid: number) => boolean
   kill?: (pid: number, signal: NodeJS.Signals) => void
   waitMs?: number
@@ -72,8 +89,8 @@ export interface PauseDeps {
 
 /**
  * Pause every run at work in `dirs` (the projects' folders and the sessions home) and wait, up to
- * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid. One still at work
- * past the wait is left as it is.
+ * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid, each told first
+ * whether an update is why. One still at work past the wait is left as it is.
  */
 export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): Promise<number[]> {
   const isAlive = deps.isAlive ?? isPidAlive
@@ -84,6 +101,8 @@ export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): 
       const pid = await lockHolder(dir, id, isAlive)
       if (pid === undefined || pid === process.pid) continue
       try {
+        // Said or not, the run pauses: a reason that cannot be written leaves it a restart alone.
+        await (deps.updated ? writeFile(updatedPath(dir, id), '') : rm(updatedPath(dir, id), { force: true })).catch(() => undefined)
         kill(pid, PAUSE_SIGNAL)
         told.push(pid)
       } catch {

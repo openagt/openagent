@@ -1,13 +1,14 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
-import { answeredQuestion, restartedCutOff, type QuestionAnswered } from '@openagt/hooks'
+import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
-import { rowWords, type RowWords } from '../lib/row-words.js'
+import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
+import { limitSwitches } from '../lib/limit-switches.js'
 import { formatAge } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
@@ -67,8 +68,8 @@ import {
 // the agent writes in Markdown, and a prompt may too.
 function messageText(e: RunEvent): string | null {
   if (e.kind !== 'driver') return null
-  // The prompt OpenAgent resumes a run with after it restarted is its note, not the person's message (row-words.ts).
-  if (e.event.type === 'start') return restartedCutOff(e.event.prompt) !== undefined ? null : e.event.prompt
+  // The prompt OpenAgent resumes a run with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
+  if (e.event.type === 'start') return isOpenAgentsPrompt(e.event.prompt) ? null : e.event.prompt
   if (e.event.type === 'text') return e.event.text
   return null
 }
@@ -116,13 +117,13 @@ function rowTone(e: RunEvent): string {
 
 /**
  * The row's box. A failure is a painted block (#1508), findable from the scrollbar's distance, at a
- * whisper of alpha so the text keeps its contrast: on a phone it stands on the page's 16 inset with its
- * words 16 inside, as the chat's cards do; on a desktop it is pulled out by 16, so its words stand on the
- * chat's column. Every other row carries the same -mx/px pair, so its hover band and its words keep
+ * whisper of alpha so the text keeps its contrast. It stands on the chat's column, its words 16 inside,
+ * as the chat's cards and the person's messages do: its edges line up with theirs, on a phone and a
+ * desktop alike. Every other row carries the same -mx/px pair, so its hover band and its words keep
  * the column.
  */
 function rowBox(e: RunEvent): string {
-  return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2 md:-mx-4' : '-mx-1.5 rounded-sm px-1.5'
+  return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2' : '-mx-1.5 rounded-sm px-1.5'
 }
 
 /**
@@ -1091,8 +1092,10 @@ export function EventList({
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
   // Every row and every passed end, in their turns; `shown` is the rows alone.
-  const quotaRows = useMemo(() => quotaChanges(events), [events])
-  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
+  const switches = useMemo(() => limitSwitches(events), [events])
+  const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
+  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
   // Every event and the message just sent: what the turn going on is read off.
   const told = sent === undefined ? events : [...events, sent]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -1303,7 +1306,7 @@ export function EventList({
               const own = (isTurnBoundary(e) && message !== null) || steered !== undefined
               // What the chat says for a row that is none of the above; nothing when the
               // terminal's own line is what it says (row-words.ts).
-              const words = rowWords(e)
+              const words = switches.words.get(e) ?? rowWords(e)
               // The prompt the agent was resumed with after an answer in its card: a box, not a message.
               const answer = own && message !== null ? answeredQuestion(message) : undefined
               const inPlace = e === answeredInPlace
