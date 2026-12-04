@@ -1088,16 +1088,16 @@ describe('EventList subagent rows', () => {
     const { container } = render(<EventList events={later} stick={false} />)
     // The first turn is over: its work is behind its line.
     fireEvent.click(screen.getAllByRole('button', { name: /^Worked/ })[0]!)
-    fireEvent.click(screen.getByRole('button', { name: 'Ran 2 agents' }))
+    fireEvent.click(screen.getByRole('button', { name: '2 subagents' }))
     expect(screen.getByText('50s')).toBeTruthy()
     const text = container.textContent ?? ''
     // Both where the first was started, ahead of what the agent said after them.
-    expect(text.indexOf('Ran 2 agents')).toBeLessThan(text.indexOf('Validate the form'))
+    expect(text.indexOf('2 subagents')).toBeLessThan(text.indexOf('Validate the form'))
     expect(text.indexOf('Write the docs')).toBeLessThan(text.indexOf('I started one subagent.'))
     expect(text.indexOf('Write the tests')).toBeGreaterThan(text.indexOf('I started one subagent.'))
     expect(text.indexOf('Landed it.')).toBeGreaterThan(text.indexOf('Fix the typo'))
     // A subagent alone is its own row, with no line over it.
-    expect(screen.queryByText('Ran an agent')).toBeNull()
+    expect(screen.queryByText('1 subagent')).toBeNull()
   })
 
   test('a subagent started after the last line is the last row', () => {
@@ -1156,8 +1156,8 @@ describe('EventList subagent rows', () => {
       { kind: 'driver', event: { type: 'output', id: 'item_1', text: '' }, at: '2026-10-01T10:00:11.000Z' },
     ]
     const { container } = render(<EventList events={codex} working stick={false} />)
-    // While they work the line names one of them, and opens to a row each.
-    fireEvent.click(screen.getByRole('button', { name: 'Working: Ada' }))
+    // The line counts them, and opens to a row each.
+    fireEvent.click(screen.getByRole('button', { name: '2 subagents' }))
     expect(screen.getByRole('button', { name: 'Open the subagent: Ada' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open the subagent: Brin' })).toBeTruthy()
     expect(container.textContent).not.toMatch(/collabAgentToolCall/)

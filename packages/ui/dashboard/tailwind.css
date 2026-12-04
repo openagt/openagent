@@ -384,31 +384,6 @@ html[data-pinned] body {
     opacity: 0;
   }
 }
-.morph-in {
-  animation: morph-in 0.18s cubic-bezier(0.2, 0, 0, 1);
-}
-/* Words that leave as others come in their place: whole until those are readable (a third of
-   morph-in, by when its curve has them three quarters in), then gone by two thirds. */
-.morph-out {
-  animation: morph-out 0.18s linear forwards;
-}
-@keyframes morph-out {
-  0%,
-  33% {
-    opacity: 1;
-  }
-  67%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes morph-in {
-  from {
-    opacity: 0;
-    filter: blur(2px);
-    translate: 0 2px;
-  }
-}
 /* A finished turn's copy and time (EventList.tsx) show while the pointer is on any row of the
    turn, as Claude Code on the web's do: the row they are in, or one above it with no message of
    the person's between. */
@@ -474,8 +449,7 @@ html[data-pinned] body {
     transition-duration: 0s !important;
   }
   .cross-fade-out,
-  .dots-leave,
-  .morph-out {
+  .dots-leave {
     display: none;
   }
   .text-shimmer {
@@ -484,7 +458,6 @@ html[data-pinned] body {
     color: inherit;
   }
   .dot-wave > span,
-  .morph-in,
   .bubble-in,
   .letter-in,
   .word-in,

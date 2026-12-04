@@ -223,19 +223,6 @@ export function subagentSteps(events: readonly RunEvent[], rows: readonly Subage
   return steps
 }
 
-/** What a stretch came to, in words, in the order it happened: "Ran 2 agents, received a message". */
-export function stepWords(steps: readonly SubagentStep[]): string {
-  const agents = steps.filter(step => step.kind === 'agent')
-  const messages = steps.length - agents.length
-  const failed = agents.filter(step => step.row.status === 'failed').length
-  const ran = agents.length === 1 ? 'ran an agent' : `ran ${agents.length} agents`
-  const received = messages === 1 ? 'received a message' : `received ${messages} messages`
-  const parts = [...(agents.length > 0 ? [ran] : []), ...(messages > 0 ? [received] : [])]
-  if (steps[0]?.kind === 'message') parts.reverse()
-  const words = [...parts, ...(failed > 0 ? [`${failed} failed`] : [])].join(', ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
 /** What a subagent of the coding agent's own sent when it ended: the last thing it said. */
 export function subagentReport(events: readonly RunEvent[], id: string): string | undefined {
   const said = subagentTranscript(events, id).flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? [e.event.text] : []))

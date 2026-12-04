@@ -532,9 +532,9 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
     </CrossFade>
   )
   const opens = one ? one.opens || lead !== undefined : true
-  // The line's mark: a lone call's own, the command's when the steps are all commands, else a tool.
+  // The line's mark: a lone call's own, the kind's when the steps are all of one kind, else a tool.
   const kinds = new Set(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed).kind))
-  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 && kinds.has('command') ? Terminal : Wrench} failed={only?.type === 'action' && only.output?.failed === true} />
+  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 ? KIND_ICONS[[...kinds][0]!] : Wrench} failed={only?.type === 'action' && only.output?.failed === true} />
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       {/* The pointer anywhere on the line, as wide as the chat, lights its words a step: the

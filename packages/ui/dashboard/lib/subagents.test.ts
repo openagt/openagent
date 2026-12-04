@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { describe, expect, test } from 'vitest'
-import { arrange, callRow, callSubagents, subagentRows, subagentWait, subagentEvents, stepWords, subagentSteps, type SubagentRow, type SubagentStep } from './subagents.js'
+import { arrange, callRow, callSubagents, subagentRows, subagentWait, subagentEvents, subagentSteps, type SubagentRow, type SubagentStep } from './subagents.js'
 
 describe('subagentSteps', () => {
   const at = (time: string): RunEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as RunEvent
@@ -51,8 +51,6 @@ describe('subagentSteps', () => {
       [1, ['agent:call:a']],
       [2, ['message:call:a', 'agent:call:b', 'message:call:b', 'agent:call:c']],
     ])
-    expect(stepWords(steps.get(2)!)).toBe('Received 2 messages, ran 2 agents')
-    expect(stepWords(steps.get(1)!)).toBe('Ran an agent')
   })
 
   test('a subagent started just before a prompt is a subagent of the turn it was started in, not of the next', () => {

@@ -1200,12 +1200,13 @@ export function EventList({
   if (currentEvent !== undefined && liveHead === currentEvent) steps.set(currentEvent, [])
   const started = subagentSteps(shown, rows, reports, e => isTurnBoundary(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
-    const steps = started.get(at)
-    if (!steps) return null
+    // What a subagent sent is on its own row: no row for the message.
+    const steps = started.get(at)?.filter(step => step.kind === 'agent')
+    if (!steps || steps.length === 0) return null
     const first = steps[0]!
     return (
       <MessageScrollerItem key={`subagent-${first.kind}-${first.row.key}`} messageId={`subagent-${first.kind}-${first.row.key}`} className="group/row -mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
-        <SubagentSteps steps={steps} lead={setupInSubagents && at === setupAt ? setupLead : undefined} reports={reports} onOpen={onOpenSubagent} />
+        <SubagentSteps rows={steps.map(step => step.row)} lead={setupInSubagents && at === setupAt ? setupLead : undefined} reports={reports} onOpen={onOpenSubagent} />
       </MessageScrollerItem>
     )
   }
