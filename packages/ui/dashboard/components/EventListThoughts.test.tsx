@@ -67,3 +67,16 @@ test('the command a stop cut short reads Stopped, not Failed; one that failed be
   expect(screen.getByRole('button', { name: /false, failed$/ })).toBeTruthy()
   expect(screen.getAllByText('Stopped')).toHaveLength(2)
 })
+
+test('an opened thought says "Thought" and when on its row, and is whole under it once, not twice', () => {
+  const at = '2026-01-01T10:00:00.000Z'
+  const { container } = render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { ...driver({ type: 'thought', text: 'Only the folder first.' }), at }, driver({ type: 'action', label: 'Bash', detail: 'ls', id: 'l1' })]} working stick={false} />)
+  act(() => updatePreferences({ showThinking: true }))
+  const row = screen.getByRole('button', { name: 'Thought' })
+  expect(row.textContent).toBe('Only the folder first.')
+  fireEvent.click(row)
+  expect(row.textContent).toContain('Thought')
+  expect(row.querySelector('.tabular-nums')).toBeTruthy()
+  expect(container.textContent!.split('Only the folder first.')).toHaveLength(2)
+  act(() => updatePreferences({ showThinking: false }))
+})

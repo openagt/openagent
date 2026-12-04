@@ -32,11 +32,11 @@ describe('ToolCalls', () => {
     expect(screen.queryByText('/repo/AGENTS.md')).toBeNull()
   })
 
-  test('an opened command shows the command whole with "$" in front and, under it, what it printed', () => {
+  test('an opened command shows the command whole and, under it, what it printed', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'pnpm test --run', whole: 'pnpm test\n  --run', id: 't1', output: { text: '12 passed' } }]} />)
     expect(screen.queryByLabelText('Output')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test --run' }))
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test\n  --run')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
     const output = screen.getByLabelText('Output')
     expect(output.textContent).toBe('12 passed')
     // The box scrolls once it is tall.
@@ -166,13 +166,13 @@ describe('ToolCalls', () => {
 })
 
 describe('an opened call', () => {
-  test('is one card: the tool named, the command in a box of its own with a copy button, and what it printed under it in grey', () => {
+  test('is plain, as in T3 Code: no box and no name of the tool, the command with a copy button, and what it printed under it in grey', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'sleep 1 && ls', summary: 'List files', output: { text: 'README.md' } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Listed files' }))
     const command = screen.getByLabelText('Command')
-    expect(command.textContent).toBe('$ sleep 1 && ls')
-    const card = command.closest('.py-3')!
-    expect(card.firstElementChild?.textContent).toBe('Bash')
+    expect(command.textContent).toBe('sleep 1 && ls')
+    expect(command.closest('.border')).toBeNull()
+    expect(screen.queryByText('Bash')).toBeNull()
     expect(screen.getByRole('button', { name: 'Copy the command' })).toBeTruthy()
     const output = screen.getByLabelText('Output')
     expect(output.textContent).toBe('README.md')

@@ -56,7 +56,7 @@ export interface Call {
 }
 
 /** One step of the coding agent between two messages: a tool call, or what it thought. */
-export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string }
+export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
 // How long ago `since` was, counted up every second: "9s", then "1m 5s".
 export function Seconds({ since }: { since: string }) {
@@ -215,19 +215,18 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
 }
 
 /**
- * What a call was given and what it gave back, opened under its line, as Claude Code on the web
- * opens one: on a line of its own, a card naming the tool ("Bash"); in a box of steps, which is
- * the card already, no second one. What it was given is in a box of its own (a command
- * with "$" in front, in the chat's code colours, with a button to copy it), and under it what the
- * call printed, grey and with no box; a call that failed says its exit code when it has one.
+ * What a call was given and what it gave back, opened under its line, as T3 Code opens one: no
+ * box and no name of the tool, the row above says it. What it was given (a command in the chat's
+ * code colours, with a button to copy it while the pointer is on it), and under it what the call
+ * printed, grey; a call that failed says its exit code when it has one.
  */
-function CallDetail({ card = false, ...sent }: Call & { card?: boolean }) {
+function CallDetail(sent: Call) {
   const { call: { label, detail, whole, output }, reading, failed } = useWholeCall(sent)
   const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   return (
-    <GivenDetail label={label} call={call} whole={whole} output={output} card={card}>
+    <GivenDetail call={call} whole={whole} output={output}>
       {reading && (
         <div role="status" aria-label="Loading the output" className="flex h-5 items-center">
           <Dots />
@@ -330,24 +329,22 @@ function ColouredLine({ pieces }: { pieces: Piece[] }) {
 }
 
 /** What any other call was given, and what it printed. */
-function GivenDetail({ label, call, whole, output, card, children }: { label: string; call: ToolCall; whole: string | undefined; output: CallOutput | undefined; card: boolean; children?: ReactNode }) {
+function GivenDetail({ call, whole, output, children }: { call: ToolCall; whole: string | undefined; output: CallOutput | undefined; children?: ReactNode }) {
   const given = whole ?? call.detail
   const command = call.kind === 'command' && given !== undefined
   const coloured = useHighlightedIn(command ? given : '', command ? 'shellscript' : undefined)
   return (
-    <div className={cn('mt-2 flex flex-col gap-1.5', card && 'rounded-lg border border-border px-3 py-3')}>
-      {card && <div className="text-sm text-muted-foreground">{label}</div>}
+    <div className="mt-1 mb-2 flex flex-col gap-1.5">
       {given !== undefined && (
-        <div className="relative rounded-lg border border-border">
-          <pre aria-label={command ? 'Command' : 'Detail'} className={cn(CODE, 'py-1.5 pl-3 pr-10 text-foreground')}>
-            {command && <span className="select-none text-muted-foreground">$ </span>}
+        <div className="group/given relative">
+          <pre aria-label={command ? 'Command' : 'Detail'} className={cn(CODE, 'pr-10 text-foreground')}>
             {coloured ? <ColouredLines lines={coloured} /> : given}
           </pre>
-          <CopyButton text={given} label={command ? 'Copy the command' : 'Copy'} className="absolute top-[7px] right-2" />
+          <CopyButton text={given} label={command ? 'Copy the command' : 'Copy'} className="absolute top-0 right-0 opacity-0 group-hover/given:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" />
         </div>
       )}
       {output !== undefined && output.text !== '' && (
-        <pre aria-label="Output" className={cn(CODE, 'mt-1.5 text-muted-foreground')}>
+        <pre aria-label="Output" className={cn(CODE, 'text-muted-foreground')}>
           {output.text}
         </pre>
       )}
@@ -405,18 +402,20 @@ export function LeavingDots({ live }: { live: boolean }) {
 // What the agent thought between two calls: no row of the chat, one line inside an opened group.
 // The line is the thought's own first words rather than the word "Thought", which said nothing and
 // made half the panel's rows read the same; the thought whole is one click further.
-function ThoughtLine({ text }: { text: string }) {
+// Opened, its row says "Thought" and when, and the thought is whole under it, as T3 Code's.
+function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="min-w-0">
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex min-h-6 w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
         <StepIcon icon={Brain} />
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
-        <span className="truncate">{firstWords(text)}</span>
-        <ChevronRight aria-hidden className={cn('ml-auto size-3 shrink-0 opacity-70 transition-transform', open && 'rotate-90')} />
+        <span className="truncate">{open ? 'Thought' : firstWords(text)}</span>
+        {open && at !== undefined && <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums">{formatClock(at)}</span>}
+        <ChevronRight aria-hidden className={cn('size-3 shrink-0 opacity-70 transition-transform', !(open && at !== undefined) && 'ml-auto', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="mt-1 pl-7">
+        <div className="mt-1 mb-2 pl-6.5 text-foreground/90">
           <Markdown text={text} look="compact" />
         </div>
       )}
@@ -516,7 +515,7 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-3 font-sans text-sm text-muted-foreground">
         {lead}
-        {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} />)}
+        {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} at={step.at} />)}
       </div>
     )
   }
@@ -560,7 +559,7 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
         <LeavingDots live={live !== undefined} />
         {opens ? (
           // A lone step's arrow stands at the row's end, always there, as T3 Code's; a group's line has none until the pointer is on it.
-          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && !live} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && !live && 'flex-1')}>
+          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && !live && (only?.type === 'action' && only.at !== undefined && !lead ? <span className={cn('shrink-0 text-xs tabular-nums', !open && 'hidden group-hover/status:inline')}>{formatClock(only.at)}</span> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && !live && 'flex-1')}>
             {mark}
             {head}
             {live?.since !== undefined && <Seconds since={live.since} />}
@@ -576,13 +575,13 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
       {/* The panel: no fill, its edge where the line's words start, a line between two rows. */}
       {open &&
         (one && only?.type === 'action' && !lead ? (
-          <CallDetail {...only} card />
+          <CallDetail {...only} />
         ) : (
           <div role="group" aria-label="Steps" className="flex flex-col">
             {lead && <div className="py-1 pl-7">{lead}</div>}
             {shown.map((step, at) => (
               <div key={at} className="py-1">
-                {step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} />}
+                {step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} at={step.at} />}
               </div>
             ))}
             {live && (

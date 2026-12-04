@@ -249,11 +249,11 @@ describe('a command of a long run', () => {
     expect(read).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
     // Its one line shows at once, and a mark while the rest is read.
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
     expect(screen.getByRole('status', { name: 'Loading the output' })).toBeTruthy()
     await waitFor(() => expect(screen.getByLabelText('Output').textContent).toBe('12 passed'))
     expect(read).toHaveBeenCalledWith('t1', true)
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test\n  --run')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
     expect(screen.queryByRole('status', { name: 'Loading the output' })).toBeNull()
   })
 
@@ -261,7 +261,7 @@ describe('a command of a long run', () => {
     render(<ToolCalls steps={[held]} />, async () => Promise.reject(new Error('gone')))
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
     await waitFor(() => expect(screen.getByText('Could not load what it printed.')).toBeTruthy())
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
   })
 
   test('a call sent whole is shown as it is, and nothing is read', () => {

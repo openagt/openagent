@@ -587,8 +587,7 @@ function turnTokens(told: readonly RunEvent[]): number | undefined {
 /** A tool call or a thought of the coding agent: a step between two of its messages. */
 function stepOf(e: RunEvent): ToolStep | undefined {
   if (e.kind !== 'driver') return undefined
-  if (e.event.type === 'thought') return { ...e.event }
-  return e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
+  return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
 /** Where the person stopped the agent: a rule across the chat with the word in it. */
