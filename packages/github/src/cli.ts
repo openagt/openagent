@@ -3,7 +3,7 @@ import { errorMessage, followMerge, nodeGitRunner, projectRoot } from '@openagt/
 import type { GitRunner } from '@openagt/hooks'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
-import { pushTarget } from './fork.js'
+import { mayWrite, pushTarget } from './fork.js'
 import { openRequest, type OpenOutcome } from './open.js'
 import { closeRequest, mergeRequest, type WatchStarter } from './merge.js'
 import { spawnMergeWatch, watchAndMerge } from './merge-watch.js'
@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { closeMergedTickets } from '@openagt/tickets'
-import { accountNamed, tokenOf, workingGh } from './working-account.js'
+import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
 /**
  * The command line over the package (#1820): the same functions for an agent in a shell or a
@@ -40,7 +40,8 @@ ${helpRows([
   ['comment <number> --body <text> [--reply-to <line comment>]', `post a comment on issue or pull request <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green. An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
-  ['merge <number>', 'land pull request <number>: a draft is marked ready, then the merge is armed as --merge arms it'],
+  ['merge <number> [--user <login>]', 'land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it'],
+  ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass; what --merge starts where the repository has no auto-merge`],
   ['home', `the project's page on GitHub, from its origin remote`],
@@ -139,6 +140,11 @@ const GIT_HOST_FAILED: Failure = { reason: 'git-host-failed', detail: errorMessa
 /** A command that talks to GitHub: it works as one of OpenAgent's accounts, its `gh` made so before it runs (`working-account.ts`). */
 function asOpenAgent(command: Command<[Context]>): Command<[Context]> {
   return async (args, ctx) => command(args, { ...ctx, gh: await workingGh(ctx) })
+}
+
+/** `gh` working as OpenAgent's account `user` when named (`--user`), else as {@link asOpenAgent} works. */
+function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
+  return user !== undefined ? ghAs(user, ctx) : workingGh(ctx)
 }
 
 /**
@@ -296,15 +302,28 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, ...(target.fork !== undefined ? { fork: target.fork } : {}), ...(target.behind !== undefined ? { behind: target.behind } : {}) }
   }),
 
-  merge: asOpenAgent(async (args, { cwd, gh, git, watch }) => {
-    const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
+  async merge(args, ctx) {
+    const { values, positionals } = parseCommandArgs(args, { user: { type: 'string' } }, 1)
+    const number = numberArg(positionals[0]!)
+    const { cwd, git, watch } = ctx
+    const gh = await accountGh(values.user, ctx)
     const outcome = await mergeRequest(cwd, number, { gh, watch })
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
     // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the tickets it closes close.
     const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
     return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
-  }),
+  },
+
+  async 'may-merge'(args, ctx) {
+    const { values } = parseCommandArgs(args, { user: { type: 'string' } }, 0)
+    const gh = await accountGh(values.user, ctx)
+    const home = await homeUrlFor(ctx.cwd, ctx.git)
+    if (!home) throw new Refused({ ok: false, reason: 'no-remote' }, 'no origin remote on GitHub')
+    const repo = home.slice('https://github.com/'.length)
+    const merge = await gitHostAnswer(`whether the account may merge into ${repo} could not be read`, () => mayWrite(repo, ctx.cwd, gh))
+    return { ok: true, repo, merge }
+  },
 
   close: asOpenAgent(async (args, { cwd, gh }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)

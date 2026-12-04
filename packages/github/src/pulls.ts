@@ -3,7 +3,7 @@ import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
 import type { PullRequestRead } from '@openagt/hooks'
 import type { MergeLookup } from '@openagt/hooks/rpc'
-import type { Request, RequestsQuery } from './requests.js'
+import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
 /**
  * The pull requests the dashboard reads (#1820), in one place, each asked of GitHub with this
@@ -399,7 +399,27 @@ export async function openPrs(cwd: string, gitHost: GitHostFor = projectGitHost)
   if (!source) return []
   const listed = await readRequests(source, { state: 'open' })
   if (!listed.ok) throw new Error(listed.error)
+  await readLeftOpen(cwd, source, listed.requests)
   return listed.requests.map(openPrOf)
+}
+
+/**
+ * The requests of the repository at `cwd` read here as open that a whole listing of its open ones
+ * (`open`) no longer has: merged or closed since. Each one's branch is read again before the
+ * listing answers, so how the request stands (its mark, its bar's Merge PR) moves with the list of
+ * what waits on the person, not when the project's own listing next comes round a minute later.
+ * A listing cut at {@link REQUESTS_LIMIT} is not whole: a request missing from it may be open still.
+ */
+async function readLeftOpen(cwd: string, source: GitHostSource, open: readonly Request[]): Promise<void> {
+  if (open.length >= REQUESTS_LIMIT) return
+  const home = await homeUrlFor(cwd).catch(() => undefined)
+  if (home === undefined) return
+  const prefix = `${home.toLowerCase()}/pull/`
+  const still = new Set(open.map(request => request.url))
+  const branches = new Set(
+    [...newest.values()].flatMap(({ request }) => (request.state === 'open' && request.branch && !still.has(request.url) && request.url.toLowerCase().startsWith(prefix) ? [request.branch] : [])),
+  )
+  await Promise.all([...branches].map(branch => readRequests(source, { branch, state: 'all' }).catch(() => undefined)))
 }
 
 /** How old a project's list of open requests may be before it is read again, behind whoever asks. */

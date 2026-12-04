@@ -26,7 +26,15 @@ export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
   const onIt = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
   if (read.armed && pr) return { 'merge-pr': { noteOnly: true, note: `PR #${pr.number} merges when its checks pass.` }, ...onIt }
   if (read.update) return { 'update-pr': { note: 'not in the PR yet', rank: 20 }, ...onIt }
-  if (read.merge && pr) return { 'merge-pr': { title: `Merges PR #${pr.number} now, or once its checks pass`, rank: 20 }, ...onIt }
+  if (read.merge && pr && read.mergeOnGithub) {
+    // No account here may merge: the press is GitHub's page of the request, and the bar says why.
+    const { 'pr-page': _page, ...rest } = onIt
+    return { 'merge-pr': { label: 'Merge on GitHub', href: pr.url, note: read.mergeOnGithub.note, title: read.mergeOnGithub.why, rank: 20 }, ...rest }
+  }
+  if (read.merge && pr) {
+    const as = read.mergeAs !== undefined ? ` as @${read.mergeAs}` : ''
+    return { 'merge-pr': { title: `Merges PR #${pr.number}${as} now, or once its checks pass`, ...(read.mergeAs !== undefined ? { note: `merges as @${read.mergeAs}` } : {}), rank: 20 }, ...onIt }
+  }
   const open = read.open
   if (!open) return {}
   return {
