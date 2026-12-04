@@ -42,8 +42,14 @@ let reading: Promise<GithubAccounts> | undefined
  */
 export const ACCOUNTS_FRESH_MS = 60_000
 
-/** OpenAgent's GitHub accounts: the last answer when there is one, the accounts read again behind it once it is a minute old. */
+/**
+ * OpenAgent's GitHub accounts: the last answer when there is one, the accounts read again behind it
+ * once it is a minute old. While a login is under way, every ask waits for a read: the person may
+ * say yes at GitHub at any moment, and the dialog that waits for it must see the account then, not
+ * when the last answer has aged a minute.
+ */
 export async function githubAccounts(now: number = Date.now()): Promise<GithubAccounts> {
+  if (last?.loggingIn !== undefined) return reading ?? readAgain(now)
   if (last !== undefined && now - lastAt < ACCOUNTS_FRESH_MS) return last
   const read = reading ?? readAgain(now)
   if (last === undefined) return read
