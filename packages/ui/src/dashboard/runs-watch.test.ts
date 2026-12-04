@@ -50,6 +50,25 @@ test('a listener is told when a run changes what a list shows of it, and not whe
   stop()
 })
 
+test("a listener is told of a run's first context reading at once, and then as it fills by a step, not at each model call", async () => {
+  const { source, cards } = project()
+  cards.set('01', card('01', 'running'))
+  const watch = new RunsWatch(source, Date.now, 5)
+  let told = 0
+  const stop = watch.follow('/p', () => told++)
+  await settle()
+  // The agent's first model call: the Context card has something to say.
+  cards.set('01', card('01', 'running', { contextTokens: 18_200 }))
+  await until(() => told === 1)
+  // A few hundred tokens more: nothing a person sees move.
+  cards.set('01', card('01', 'running', { contextTokens: 18_900 }))
+  await settle()
+  assert.equal(told, 1)
+  cards.set('01', card('01', 'running', { contextTokens: 26_400 }))
+  await until(() => told === 2)
+  stop()
+})
+
 test('a run started here is seen at once: its runs are read again when poked', async () => {
   const { source, cards, reads } = project()
   const watch = new RunsWatch(source, Date.now, 60_000)
