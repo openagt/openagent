@@ -178,7 +178,8 @@ export const Composer = forwardRef<ComposerHandle, {
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
   // An image still being kept holds it too, and one that could not be, until it is taken out.
   const imageHold = imagesHold(images.images)
-  const held = busy || down || imageHold !== undefined
+  // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`AgentComposer`): a launch waits.
+  const held = busy || (down && !inAgent) || imageHold !== undefined
 
   useImperativeHandle(ref, () => ({
     clear: () => {
@@ -358,7 +359,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // smoothly; `aria-hidden` while empty keeps it out of the a11y tree. Its name and tooltip say what
   // it does ("Start agent" on the launcher).
   const hasPrompt = !!prompt.trim()
-  const submitTip = busy ? submitBusyLabel : down ? 'OpenAgent is not answering' : (imageHold ?? `${submitLabel}  (Enter · Shift+Enter for a new line)`)
+  const submitTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : (imageHold ?? `${submitLabel}  (Enter · Shift+Enter for a new line)`)
   const submitButton = (
     <Tooltip>
       <TooltipTrigger

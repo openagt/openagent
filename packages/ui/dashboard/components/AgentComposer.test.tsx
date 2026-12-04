@@ -387,6 +387,21 @@ describe('AgentComposer, another session picked', () => {
     expect(keptDraft('p1:run-1')).toBe('and one more thing\n\nhello')
   })
 
+  test('a message to an ended run that met OpenAgent restarting goes once it is back, though the page was left meanwhile, and nothing goes back to the box', async () => {
+    const { Unreachable } = await import('../lib/rpc.js')
+    sendMessage.mockRejectedValueOnce(new Unreachable()).mockResolvedValue({ ok: true })
+    const onContinued = vi.fn()
+    const page = render(<AgentComposer projectId="p1" agentId="run-1" live={false} files={[]} onContinued={onContinued} />)
+    fireEvent.click(screen.getByText('submit'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+    // Another page opened, a moment after the send.
+    page.unmount()
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2), { timeout: 4_000 })
+    expect(sendMessage.mock.calls[1]).toEqual(['p1', 'hello', 'run-1'])
+    await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
+    expect(keptDraft('p1:run-1')).toBeUndefined()
+  })
+
   test('a late successful Stop for A leaves B stoppable', async () => {
     let finish!: () => void
     sendStop.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))

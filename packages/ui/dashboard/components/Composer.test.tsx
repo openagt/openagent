@@ -220,6 +220,20 @@ describe('Composer (#721)', () => {
     expect(editorText()).toBe('ship it')
   })
 
+  test("a session's message goes while OpenAgent is not answering: it reaches it once it is back", async () => {
+    const { DaemonDown } = await import('../lib/use-daemon-health.js')
+    const onSubmit = vi.fn()
+    render(
+      <DaemonDown.Provider value>
+        <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent />
+      </DaemonDown.Provider>,
+    )
+    fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    fireEvent.click(screen.getByText('editor-submit'))
+    expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, images: [] })
+  })
+
   test('mirrors prompt changes out via onPromptChange', () => {
     const onPromptChange = vi.fn()
     renderComposer({ onPromptChange })

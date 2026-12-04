@@ -1,7 +1,7 @@
 import type { RunFeedEvent } from '@openagt/hooks'
 import type { LogWindowStart } from '../../src/client.js'
 import { signedOutByServer } from './team.js'
-import { BUILD_HEADER, heardBuild } from './build-watch.js'
+import { BUILD_HEADER, heardBuild, safeToReload } from './build-watch.js'
 import { BATCH_MOST, RPC_BATCH, parseBatchLine } from '../../src/rpc-batch.js'
 
 // The dashboard's whole transport (F3): `POST /_rpc/<name>` for calls, `GET /_rpc/events` for the
@@ -37,6 +37,23 @@ export class Unreachable extends Error {
 /** Whether `err` is {@link Unreachable}: by its name, as a module's bundle has the class of its own copy. */
 export function isUnreachable(err: unknown): boolean {
   return err instanceof Error && err.name === 'Unreachable'
+}
+
+/**
+ * `call` until it reaches OpenAgent: one that never did (OpenAgent restarts for an update, the
+ * network is down a moment) is made again every `everyMs`, for up to `forMs`; then, or on any other
+ * failure, it fails as it did. For what must go out once the person sent it, a message.
+ */
+export async function untilReached<T>(call: () => Promise<T>, { everyMs = 2_000, forMs = 120_000 }: { everyMs?: number; forMs?: number } = {}): Promise<T> {
+  const deadline = Date.now() + forMs
+  for (;;) {
+    try {
+      return await call()
+    } catch (err) {
+      if (!isUnreachable(err) || Date.now() + everyMs > deadline) throw err
+      await new Promise(resolve => setTimeout(resolve, everyMs))
+    }
+  }
 }
 
 /** How many times OpenAgent answered this page anything: a call's answer, or a piece of one of its streams. */
@@ -95,6 +112,15 @@ const reading = new Map<string, Promise<Answered>>()
 /** How many calls that change something this page made so far. */
 let changes = 0
 
+/** How many calls that change something are on their way: the page does not reload itself for a new build meanwhile (`build-watch.ts`). */
+let changing = 0
+
+/**
+ * The most a call that changes something may send to go with `keepalive`, so that leaving the page,
+ * a reload or a closed tab never cancels it: the browser keeps 64 KiB for all such requests at once.
+ */
+const KEEPALIVE_MOST = 32 * 1024
+
 /** How many calls that change something this page made so far: a count taken twice says whether it made one in between. */
 export function changesSoFar(): number {
   return changes
@@ -125,7 +151,8 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   if (!onlyReads(name)) {
     reading.clear()
     changes++
-    return send(name, body, signal)
+    changing++
+    return send(name, body, signal, true).finally(() => changing--)
   }
   if (signal !== undefined) return send(name, body, signal)
   const key = `${name}\n${body}`
@@ -138,19 +165,26 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   return sending
 }
 
-async function send(name: string, body: string, signal: AbortSignal | undefined): Promise<Answered> {
+/** The build an answer says OpenAgent serves: a reload for a new one waits for the changes on their way, as it would cut off what is done with their answers. */
+function heardBuildOf(res: Response): void {
+  heardBuild(res.headers.get(BUILD_HEADER), { safe: () => changing === 0 && safeToReload() })
+}
+
+/** Send one call; `change`, one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). */
+async function send(name: string, body: string, signal: AbortSignal | undefined, change = false): Promise<Answered> {
   const res = await fetch(`${RPC_PREFIX}/${name}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body,
     signal: signal ?? null,
+    ...(change && new TextEncoder().encode(body).byteLength <= KEEPALIVE_MOST ? { keepalive: true } : {}),
   }).catch((err: unknown) => {
     // Given up on by the caller: theirs to tell. Else the request never reached OpenAgent.
     if (signal?.aborted) throw err
     throw new Unreachable()
   })
   heard()
-  heardBuild(res.headers.get(BUILD_HEADER))
+  heardBuildOf(res)
   // A non-JSON body means something other than the mount answered (a proxy, an error page), and
   // reporting "unexpected token <" from deep in a component is how that used to surface.
   return { status: res.status, ok: res.ok, text: await res.text() }
@@ -223,7 +257,7 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
       body: `[${calls.map(call => `[${JSON.stringify(call.name)},${call.body}]`).join(',')}]`,
     })
     heard()
-    heardBuild(res.headers.get(BUILD_HEADER))
+    heardBuildOf(res)
     if (!res.ok || !res.body) {
       const text = await res.text()
       for (const call of left.values()) call.answered({ status: res.status, ok: res.ok, text })
