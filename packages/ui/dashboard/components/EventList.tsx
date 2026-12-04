@@ -1219,7 +1219,8 @@ export function EventList({
   // its words change in place to the steps it took.
   const currentEvent = current !== undefined ? unfolded[unfolded.length - 1] : undefined
   const lastRow = shown[shown.length - 1]
-  const liveHead = currentEvent === undefined ? undefined : lastRow !== undefined && steps.has(lastRow) ? lastRow : currentEvent
+  // A thought's own row is no run of steps for the call to join: the call is a row after it.
+  const liveHead = currentEvent === undefined ? undefined : lastRow !== undefined && steps.get(lastRow)?.some(step => step.type === 'action') ? lastRow : currentEvent
   const listed = currentEvent !== undefined && liveHead === currentEvent ? [...shown, currentEvent] : shown
   if (currentEvent !== undefined && liveHead === currentEvent) steps.set(currentEvent, [])
   const started = subagentSteps(shown, rows, reports, e => isTurnBoundary(e) || (e.kind === 'driver' && e.event.type === 'text'))
