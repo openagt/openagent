@@ -349,11 +349,12 @@ describe('ToolCalls, a row of the opened steps', () => {
   const at = '2026-01-01T10:00:00.000Z'
   const step: ToolStep = { type: 'action', label: 'Bash', detail: 'pnpm build', summary: 'Build the packages', id: 'b1', at, output: { text: 'done' } }
 
-  test('a command is the command itself, in the code font; opened, the row says when it was made', () => {
+  test('a command is the command itself, in the font of its row as in T3 Code; opened, the row says when it was made', () => {
     render(<ToolCalls steps={[step, { ...step, id: 'b2', detail: 'pnpm test' }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
     const row = screen.getAllByRole('button', { name: 'Built the packages' })[0]!.parentElement!
-    expect(row.querySelector('code')!.textContent).toBe('pnpm build')
+    expect(row.querySelector('[title="Built the packages"]')!.textContent).toBe('pnpm build')
+    expect(row.querySelector('code')).toBeNull()
     // The time is there for the pointer, and stays once the row is open.
     const time = row.querySelector('.tabular-nums')!
     expect(time.textContent).toBe(new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
@@ -366,6 +367,6 @@ describe('ToolCalls, a row of the opened steps', () => {
 test('a command that writes a file inline keeps the words the agent gave it: its lines are no command to read', () => {
   render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: "cat > fizz.py <<'EOF' def fizz(n): EOF", summary: 'Write the script', id: 'h1', output: { text: '' } }]} />)
   const row = screen.getByRole('button', { name: 'Wrote the script' }).parentElement!
-  expect(row.querySelector('code')).toBeNull()
+  expect(row.querySelector('[title]')).toBeNull()
   expect(row.textContent).toBe('Wrote the script')
 })

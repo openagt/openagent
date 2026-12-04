@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
 import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
-import { formatResetMoment } from '../lib/format-date.js'
+import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
 import { RunCalls } from './ToolCalls.js'
@@ -125,7 +125,7 @@ describe('EventList conversation rows', () => {
     // How long ago, as under the agent's messages; the date and time whole on a hover.
     const time = screen.getByLabelText('Your message').parentElement!.querySelector('time')!
     expect(time.getAttribute('datetime')).toBe(at)
-    expect(time.textContent).toMatch(/ago$/)
+    expect(time.textContent).toBe(formatClock(at))
     expect(time.getAttribute('title')).toBe(new Date(at).toLocaleString())
     const footer = time.parentElement!
     expect(footer.className).toContain('opacity-0')
@@ -281,12 +281,12 @@ describe('EventList tool calls', () => {
     expect(screen.queryByText('plan it')).toBeNull()
   })
 
-  test('the turn that ended closes with a footer: the reply copied, and how long ago it was said', async () => {
+  test('the turn that ended closes with a footer: the reply copied, and when it was said', async () => {
     const at = new Date(Date.now() - 5000).toISOString()
     const { rerender } = render(<EventList events={[prompt, { ...said('All done.'), at }]} stick={false} />)
     // The reply's own, not the one under my message.
     const copy = screen.getAllByRole('button', { name: 'Copy this message' }).at(-1)!
-    expect(screen.getByText('5s ago')).toBeTruthy()
+    expect(screen.getByText(formatClock(at))).toBeTruthy()
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     fireEvent.click(copy)

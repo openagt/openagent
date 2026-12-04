@@ -328,7 +328,7 @@ function CopyMessage({ text }: { text: string }) {
 function Age({ at }: { at: string }) {
   return (
     <time dateTime={at} title={new Date(at).toLocaleString()} className="px-1 text-xs">
-      {formatAge(at)}
+      {formatClock(at)}
     </time>
   )
 }

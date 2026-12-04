@@ -141,7 +141,7 @@ function Opens({ open, label, onToggle, end = false, className, children }: { op
         <>
           {end !== true && <span className="ml-auto flex shrink-0 items-center pl-2">{end}</span>}
           <button type="button" aria-expanded={open} aria-label={label} className={cn('flex shrink-0 items-center self-stretch rounded-sm pl-2', end === true && 'ml-auto')}>
-            <ChevronRight aria-hidden className={cn('size-3.5 opacity-60 transition-transform', open && 'rotate-90')} />
+            <ChevronRight aria-hidden className={cn('size-3 opacity-70 transition-transform', open && 'rotate-90')} />
           </button>
         </>
       ) : (
@@ -187,11 +187,11 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
   const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
   const words = (
     <>
-      {/* A command that ran is the command itself, in the code font, as T3 Code's rows say one; the
+      {/* A command that ran is the command itself, in the row's own font, as T3 Code's rows say one; the
           agent's few words for it are the pointer's to read. One that writes a file inline (a
           here-document) is lines of that file, no command to read: it keeps its words. */}
       {!live && call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? (
-        <code title={named} className="min-w-0 truncate font-mono text-chat-code">{detail}</code>
+        <span title={named} className="min-w-0 truncate">{detail}</span>
       ) : said !== undefined ? (
         <span className={cn('truncate', live && 'text-shimmer')}>{said}</span>
       ) : (
@@ -409,11 +409,11 @@ function ThoughtLine({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="min-w-0">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex min-h-6 w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
         <StepIcon icon={Brain} />
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
         <span className="truncate">{firstWords(text)}</span>
-        <ChevronRight aria-hidden className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} />
+        <ChevronRight aria-hidden className={cn('ml-auto size-3 shrink-0 opacity-70 transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
         <div className="mt-1 pl-7">
@@ -559,7 +559,8 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
       <div className="group/status relative flex items-center gap-2" {...(live ? { role: 'status' } : {})}>
         <LeavingDots live={live !== undefined} />
         {opens ? (
-          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} className="gap-1.5 py-0.5 hover:text-foreground">
+          // A lone step's arrow stands at the row's end, always there, as T3 Code's; a group's line has none until the pointer is on it.
+          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && !live} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && !live && 'flex-1')}>
             {mark}
             {head}
             {live?.since !== undefined && <Seconds since={live.since} />}
