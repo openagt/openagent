@@ -8,7 +8,6 @@ import { PartDescription } from './PartDescription.js'
 import type { ReadState } from '../lib/use-async.js'
 import { formatDateTime, formatDuration } from '../lib/format-date.js'
 import { OnComputer } from './OnComputer.js'
-import { MiddleCut } from './MiddleCut.js'
 import { runName } from '../../src/client.js'
 import { awaitingName } from '../lib/agent-label.js'
 import { useRunHosts } from '../lib/run-hosts.js'
@@ -110,11 +109,12 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
         agent.host !== undefined && (hosts.find(one => one.id === agent.host)?.label ?? 'Another host'),
         projectNamed && agent.projectName,
         agent.computer && <OnComputer computer={agent.computer} />,
-        // The part that gives way, with its last step: cut in its middle, as the Logs cut it, so the words before it stay whole.
+        // The part that gives way, with its last step: its start shows and its end is cut, so the words before it stay
+        // whole. A middle cut left a narrow row only a scrap of the name's middle ("ount-c").
         agent.branch && {
           fact: (
-            <span className="flex min-w-0 font-mono" title={agent.branch}>
-              <MiddleCut text={agent.branch} />
+            <span className="font-mono" title={agent.branch}>
+              {agent.branch}
             </span>
           ),
           className: 'not-last:shrink',
