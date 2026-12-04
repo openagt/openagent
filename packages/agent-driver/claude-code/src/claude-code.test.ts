@@ -371,6 +371,19 @@ test('how full the conversation is, said after each model call while the turn go
   assert.deepEqual(context(call('m2', 40_000)), [{ type: 'context', tokens: 40_400 }])
 })
 
+test('the tokens a turn went through are what its model calls wrote, its subagents\' too, not what each read again', () => {
+  const p = new StreamJsonParser()
+  const call = (id: string, cacheRead: number, output: number, parent: string | null = null) =>
+    JSON.stringify({ type: 'assistant', parent_tool_use_id: parent, message: { id, content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 100, cache_read_input_tokens: cacheRead, output_tokens: output } } })
+  const tokens = (line: string) => p.push(line).filter(e => e.type === 'tokens')
+  assert.deepEqual(tokens(call('m1', 120_000, 300)), [{ type: 'tokens', tokens: 300 }])
+  // A call's next block repeats its usage: nothing new to say.
+  assert.deepEqual(tokens(call('m1', 120_000, 300)), [])
+  assert.deepEqual(tokens(call('s1', 30_000, 200, 'toolu_a')), [{ type: 'tokens', tokens: 500 }])
+  // Not 270_600: the conversation each call read is the context, not work done.
+  assert.deepEqual(tokens(call('m2', 121_000, 450)), [{ type: 'tokens', tokens: 950 }])
+})
+
 test('StreamJsonParser leaves usage off when the result line reports none (#322)', () => {
   const p = new StreamJsonParser()
   p.push(JSON.stringify({ type: 'result', subtype: 'success', result: 'done', session_id: 's' }))

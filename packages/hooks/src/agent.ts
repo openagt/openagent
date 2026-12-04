@@ -668,7 +668,7 @@ export type DriverEvent =
    * stopped alone. `stopped` is its end on that ■.
    */
   | { type: 'subagent'; id: string; call?: string; status: 'working' | 'ended' | 'failed' | 'stopped'; task?: string; name?: string; role?: string; model?: string; prompt?: string; tokens?: number; toolUses?: number }
-  /** How many tokens the turn has gone through so far, its subagents' too, when its CLI says. */
+  /** How many tokens the turn's model calls have written so far, its subagents' too, when its CLI says: not what they read. */
   | { type: 'tokens'; tokens: number }
   /**
    * How much of the model's context the agent's conversation fills now, its subagents' apart: said
