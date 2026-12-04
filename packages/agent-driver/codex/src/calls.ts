@@ -11,5 +11,7 @@ export const CODEX_CALLS: AgentCalls = {
     fileChange: { verb: 'Edited', doing: 'Editing', kind: 'edit', detail: 'path' },
     mcpToolCall: { verb: 'Called', doing: 'Calling', kind: 'other' },
     webSearch: { verb: 'Searched the web', doing: 'Searching the web', kind: 'web', detail: 'query' },
+    // One agent's message to another: a sub agent's report to the agent (`root`), or the agent's to a sub agent.
+    message: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
   },
 }

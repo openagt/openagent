@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
 import { DEFAULT_CONTEXT_CAP, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
 import {
@@ -30,6 +30,7 @@ import {
   useModuleHost,
   useAction,
   type UiComposerControlProps,
+  type UiSaidEntry,
   PERMISSIONS_SETTINGS,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
@@ -236,9 +237,15 @@ export function AgentControl(props: UiComposerControlProps) {
   return <PickAgent {...props} />
 }
 
-/** The model and its level in the fewest words, as the box's menu button says them: "Opus 5.5 Low". */
-function shortOf(name: string, level: string | undefined): string {
-  return level !== undefined ? `${name} ${level}` : name
+/**
+ * The model and its level in the fewest words, as the box's menu button says them ("Opus 5.5 Low"),
+ * after its coding agent's mark, and the account the run takes after a person's: one icon an entry (#2501).
+ */
+function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined): UiSaidEntry[] {
+  return [
+    ...(name !== undefined ? [{ words: level !== undefined ? `${name} ${level}` : name, ...(logo !== undefined ? { logo } : {}) }] : []),
+    ...(account !== undefined ? [{ words: account, icon: UserRound }] : []),
+  ]
 }
 
 /** In a session, say the agent, model, effort and coding account from its record. */
@@ -249,7 +256,7 @@ function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProp
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${on}` : ''}` : undefined
-  const short = agent !== undefined && name !== undefined ? [shortOf(name, level), on].filter(Boolean).join(' · ') : undefined
+  const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, on) : undefined), [agent, name, level, on])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) return null
@@ -410,8 +417,9 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const menuAgent = withAccounts.find(one => one.value === agent?.id)
   const account = box === 'launcher' && menuAgent?.severalAccounts ? menuAgent.account?.name : undefined
   const words = said !== undefined && account !== undefined ? `${said} · Account: ${account}` : said
-  const short = name !== undefined ? [shortOf(name, level), account].filter(Boolean).join(' · ') : account
-  useEffect(() => say(words !== undefined ? { words, ...(box === 'launcher' && short !== undefined ? { short } : {}) } : undefined), [words, short, say, box])
+  const logo = current?.logo
+  const short = useMemo(() => shortOf(name, level, logo, account), [name, level, logo, account])
+  useEffect(() => say(words !== undefined ? { words, ...(box === 'launcher' && short.length > 0 ? { short } : {}) } : undefined), [words, short, say, box])
   const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort' | 'context'>): void => {
     const was = { driver: shown.driver, model: shown.model, effort: shown.effort, context: shown.context }
     const merged = { ...was, ...next }

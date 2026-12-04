@@ -216,12 +216,28 @@ export type UiComposerIn =
   /** A profile's editor: the profile's options, which a run on it gets where it picks none. */
   | 'profile'
 
+/**
+ * One entry of what a control says on the box's menu button: its few words, and the one icon drawn
+ * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
+ * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
+ * render: a module's own icon, or a logo's text.
+ */
+export interface UiSaidEntry {
+  words: string
+  logo?: string
+  icon?: UiIcon
+}
+
 /** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
 export interface UiControlSaid {
   /** A few words: "3 skills", "@octocat". */
   words: string
-  /** Fewer words, said on the menu button itself, after the project: the model and its effort ("Opus 5.5 Low"). */
-  short?: string
+  /**
+   * Fewer words, said on the menu button itself, after the project: one entry each, its icon before
+   * it (#2501): the model and its effort ("Opus 5.5 Low") after the coding agent's mark, the account
+   * after a person's.
+   */
+  short?: readonly UiSaidEntry[]
   /** It needs a press before a run can do its work (no account to push as): the menu button's gear is in the warning's colour. */
   warn?: boolean
 }

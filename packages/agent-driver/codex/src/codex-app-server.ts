@@ -1,7 +1,7 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
 import { type AgentCliParser, type CliIo, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
-import type { AccountReading, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
 // requests that open the conversation and start the turn, and what Codex sends back, turned into
@@ -159,6 +159,44 @@ export function userInput(words: string, images: readonly string[] = []): Record
   return [...pictures, { type: 'text', text: words, text_elements: [] }]
 }
 
+/**
+ * How long the agent's conversation may stay idle on its sub agents, its turn over while they work,
+ * before the session ends there: as long as Claude Code's agent may wait on its work in the
+ * background (`BACKGROUND_WAIT_MS` there), long enough for a sub agent's full test run.
+ */
+export const SUBAGENT_WAIT_MS = 30 * 60_000
+
+/**
+ * How long the agent's conversation, idle once its last sub agent is over, is given to wake on what
+ * that sub agent reported: Codex hands the report to the agent, which starts a turn on it at once.
+ * Past this nothing is left to wake it, and its turn is over.
+ */
+export const SUBAGENT_SETTLE_MS = 5_000
+
+/** How long the parser waits on its sub agents ({@link SUBAGENT_WAIT_MS}, {@link SUBAGENT_SETTLE_MS}); shorter in tests. */
+export interface SubagentWaits {
+  waitMs?: number
+  settleMs?: number
+}
+
+/**
+ * A sub agent of the agent's own, one Codex thread of the same session (multi-agent v2's
+ * `spawn_agent`): how its row says it, and since when it works.
+ */
+interface SubThread {
+  status: 'working' | 'ended' | 'failed' | 'stopped'
+  name?: string
+  model?: string
+  since: string
+}
+
+/** The name a sub agent's path gives it: `/root/review` is `review`, and the agent itself `root`. */
+function agentName(path: unknown): string | undefined {
+  if (typeof path !== 'string') return undefined
+  const name = path.split('/').filter(part => part !== '').at(-1)
+  return name === undefined ? undefined : oneLine(name)
+}
+
 /** What Codex says when the account's usage limit stops a turn (codex-cli 0.144.4). */
 const USAGE_LIMIT = /you've hit your usage limit/i
 
@@ -187,6 +225,13 @@ function field(value: unknown, key: string): unknown {
  * ```
  * Closing stdin ends the server at once, turn or no turn, so it is closed only once the turn has
  * completed, or a request was refused.
+ *
+ * Every notification names its thread (`threadId`). A sub agent the agent starts (multi-agent v2's
+ * `spawn_agent`, said as a `subAgentActivity` item) is a thread of its own in the same server, and
+ * its turns, messages and calls arrive on that thread: they are that sub agent's, said with its id
+ * as their `subagent`, and never the turn's. Its own turn's end is not the agent's. The agent's turn
+ * may end while a sub agent works: Codex then hands the agent the sub agent's report, which starts
+ * the agent's next turn, and the session goes on until that one is over.
  */
 export class CodexAppServerParser implements AgentCliParser {
   private io: CliIo | undefined
@@ -212,8 +257,24 @@ export class CodexAppServerParser implements AgentCliParser {
   private stopping = false
   /** The turn ended interrupted, on the person's Stop. */
   private interrupted = false
+  /** The agent's sub agents, by their threads. */
+  private readonly subThreads = new Map<string, SubThread>()
+  /** The sub agents' turns this process saw start: the ones whose tokens are this session's. */
+  private readonly subTurns = new Set<string>()
+  /** The agent's turn completed while sub agents worked: it waits for their reports to wake it. */
+  private idle = false
+  /** Ends the agent's wait on its sub agents ({@link SUBAGENT_WAIT_MS}, {@link SUBAGENT_SETTLE_MS}). */
+  private waitTimer: ReturnType<typeof setTimeout> | undefined
+  private readonly waitMs: number
+  private readonly settleMs: number
 
-  constructor(private readonly turn: CodexTurnRequest) {}
+  constructor(
+    private readonly turn: CodexTurnRequest,
+    waits: SubagentWaits = {},
+  ) {
+    this.waitMs = waits.waitMs ?? SUBAGENT_WAIT_MS
+    this.settleMs = waits.settleMs ?? SUBAGENT_SETTLE_MS
+  }
 
   /**
    * Hand the agent a message while its turn runs (`turn/steer`): Codex adds it to the turn under
@@ -221,7 +282,8 @@ export class CodexAppServerParser implements AgentCliParser {
    * meanwhile), it waits for the turn's end with the rest.
    */
   steer(message: { id: string; text: string; words: string; images?: string[] }): boolean {
-    if (this.ended || this.stopping || this.sessionId === undefined || this.turnId === undefined) return false
+    // Idle on its sub agents, the agent has no turn to add to: the message waits for the session's end.
+    if (this.ended || this.stopping || this.idle || this.sessionId === undefined || this.turnId === undefined) return false
     const images = message.images !== undefined && message.images.length > 0 ? { images: message.images } : {}
     this.request(
       'turn/steer',
@@ -236,8 +298,19 @@ export class CodexAppServerParser implements AgentCliParser {
   stop(): boolean {
     if (this.ended || this.sessionId === undefined || this.turnId === undefined) return false
     this.stopping = true
+    // No turn to interrupt: the session ends here, and its sub agents with it.
+    if (this.idle) {
+      this.interrupted = true
+      this.end()
+      return true
+    }
     this.request('turn/interrupt', { threadId: this.sessionId, turnId: this.turnId }, () => [])
     return true
+  }
+
+  /** The turn is settled, however it ended: no timer of the wait on sub agents holds the process. */
+  over(): void {
+    this.clearWait()
   }
 
   /** The conversation the turn continues, when it continues one. */
@@ -296,7 +369,8 @@ export class CodexAppServerParser implements AgentCliParser {
     // in the chat, and the turn is stopped on it, as Claude Code's is; an approval, or a question
     // no card can ask, is refused: nobody is there to answer it.
     if (id !== undefined) {
-      const question = method === ASK_REQUEST && this.asked === undefined ? codexQuestion(msg['params']) : undefined
+      // A sub agent's question has nobody to answer it: its row says what it does, and no card asks for it.
+      const question = method === ASK_REQUEST && this.asked === undefined && this.subThreadOf(msg['params']) === undefined ? codexQuestion(msg['params']) : undefined
       if (question === undefined) {
         this.send({ id, error: { code: -32601, message: 'agent-driver answers no requests' } })
         return []
@@ -353,10 +427,25 @@ export class CodexAppServerParser implements AgentCliParser {
     return []
   }
 
+  /** The sub agent's thread a message comes from, when it is not the agent's own. */
+  private subThreadOf(params: unknown): string | undefined {
+    const thread = field(params, 'threadId')
+    return typeof thread === 'string' && this.sessionId !== undefined && thread !== this.sessionId ? thread : undefined
+  }
+
   private onNotification(method: string, params: Record<string, unknown>): DriverEvent[] {
+    const sub = this.subThreadOf(params)
+    if (sub !== undefined) return this.onSubNotification(sub, method, params)
     switch (method) {
-      case 'turn/started':
-        return this.onTurn(params['turn'])
+      case 'turn/started': {
+        // The agent woke on its sub agents' reports: this turn is the one the session waits on now.
+        if (!this.idle) return this.onTurn(params['turn'])
+        const turnId = field(params['turn'], 'id')
+        if (typeof turnId === 'string') this.turnId = turnId
+        this.idle = false
+        this.clearWait()
+        return [{ type: 'background', tasks: [] }]
+      }
       case 'item/agentMessage/delta': {
         const delta = params['delta']
         if (typeof delta !== 'string' || delta === '') return []
@@ -382,6 +471,8 @@ export class CodexAppServerParser implements AgentCliParser {
       }
       case 'turn/completed': {
         const status = field(params['turn'], 'status')
+        // Over, unless sub agents still work: their reports wake the agent for another turn.
+        if (status === 'completed' && this.asked === undefined && !this.stopping && this.working().length > 0) return this.waitOnSubagents()
         // Stopped on the agent's question: asked, and over.
         if (status === 'completed' || (status === 'interrupted' && this.asked !== undefined)) return this.end()
         // Stopped by the person: over too.
@@ -404,15 +495,124 @@ export class CodexAppServerParser implements AgentCliParser {
     }
   }
 
-  private onItem(completed: boolean, raw: unknown): DriverEvent[] {
+  /** What a sub agent's own thread says: its turns, which are its own, and its steps, which are said as its. */
+  private onSubNotification(thread: string, method: string, params: Record<string, unknown>): DriverEvent[] {
+    switch (method) {
+      case 'turn/started': {
+        const turnId = field(params['turn'], 'id')
+        if (typeof turnId === 'string') this.subTurns.add(turnId)
+        return this.subStatus(thread, 'working')
+      }
+      case 'turn/completed': {
+        const status = field(params['turn'], 'status')
+        return [...this.subStatus(thread, status === 'completed' ? 'ended' : status === 'interrupted' ? 'stopped' : 'failed'), ...this.settle()]
+      }
+      case 'thread/tokenUsage/updated': {
+        // Its tokens are the session's too; how full the agent's own conversation is, they say nothing of.
+        const turnId = params['turnId']
+        const last = typeof turnId === 'string' && this.subTurns.has(turnId) ? parseCodexUsage(field(params['tokenUsage'], 'last')) : undefined
+        if (last) this.usage = addUsage(this.usage, last)
+        return []
+      }
+      case 'item/started':
+      case 'item/completed':
+        return [...(this.subThreads.has(thread) ? [] : this.subStatus(thread, 'working')), ...this.onItem(method === 'item/completed', params['item'], thread)]
+      default:
+        return []
+    }
+  }
+
+  /**
+   * A sub agent's row, said again when it changed: its status, and its name and model once known.
+   * A thread first heard of by its own messages is a sub agent that works.
+   */
+  private subStatus(thread: string, status: SubThread['status'], said: { name?: string | undefined; model?: string | undefined } = {}): DriverEvent[] {
+    const was = this.subThreads.get(thread)
+    const name = said.name ?? was?.name
+    const model = said.model ?? was?.model
+    if (was !== undefined && was.status === status && was.name === name && was.model === model) return []
+    this.subThreads.set(thread, { status, since: was?.since ?? new Date().toISOString(), ...(name !== undefined ? { name } : {}), ...(model !== undefined ? { model } : {}) })
+    return [{ type: 'subagent', id: thread, status, ...(name !== undefined ? { name } : {}), ...(model !== undefined ? { model } : {}) }]
+  }
+
+  /**
+   * A `subAgentActivity` item: a sub agent started, or over, or a message between two agents —
+   * on `from`'s thread, a sub agent's when it is not the agent's own.
+   */
+  private onSubAgentActivity(item: Record<string, unknown>, from: string | undefined): DriverEvent[] {
+    const thread = item['agentThreadId']
+    if (typeof thread !== 'string' || thread === '') return []
+    const name = agentName(item['agentPath'])
+    const model = typeof item['model'] === 'string' && item['model'].trim() !== '' ? oneLine(item['model']) : undefined
+    const id = item['id']
+    switch (item['kind']) {
+      case 'started':
+        return this.subStatus(thread, 'working', { name, model })
+      case 'completed':
+        // Over: as its own turn said, when that failed.
+        return [...this.subStatus(thread, this.subThreads.get(thread)?.status === 'failed' ? 'failed' : 'ended', { name, model }), ...this.settle()]
+      case 'interrupted':
+        return [...this.subStatus(thread, 'stopped', { name, model }), ...this.settle()]
+      case 'interacted': {
+        if (typeof id !== 'string') return []
+        const by = from !== undefined ? { subagent: from } : {}
+        return [
+          { type: 'action', label: 'message', ...(name !== undefined ? { detail: name } : {}), id, ...by },
+          { type: 'output', id, text: '', ...by },
+        ]
+      }
+      default:
+        return []
+    }
+  }
+
+  /** The sub agents that work now, as the work the agent waits on. */
+  private working(): BackgroundTask[] {
+    return [...this.subThreads].filter(([, sub]) => sub.status === 'working').map(([id, sub]) => ({ id, ...(sub.name !== undefined ? { description: sub.name } : {}), since: sub.since }))
+  }
+
+  /** The agent's turn is over and its sub agents work: it waits for them, at most {@link SUBAGENT_WAIT_MS}. */
+  private waitOnSubagents(): DriverEvent[] {
+    this.idle = true
+    this.armWait(this.waitMs)
+    return [{ type: 'background', tasks: this.working() }]
+  }
+
+  /** A sub agent is over: once none works, the idle agent is given {@link SUBAGENT_SETTLE_MS} to wake on their reports. */
+  private settle(): DriverEvent[] {
+    if (this.idle && this.working().length === 0) this.armWait(this.settleMs)
+    return []
+  }
+
+  private armWait(ms: number): void {
+    this.clearWait()
+    // A transcript read after the fact has no turn to end.
+    if (!this.io) return
+    this.waitTimer = setTimeout(() => {
+      this.waitTimer = undefined
+      if (this.idle && !this.ended) this.end()
+    }, ms)
+    // Not unref'd: it is what ends the session, so it holds the process until then.
+  }
+
+  private clearWait(): void {
+    if (this.waitTimer !== undefined) clearTimeout(this.waitTimer)
+    this.waitTimer = undefined
+  }
+
+  /** One item, the agent's own, or the sub agent's of `subagent`'s thread. */
+  private onItem(completed: boolean, raw: unknown, subagent?: string): DriverEvent[] {
     if (typeof raw !== 'object' || raw === null) return []
     const item = raw as Record<string, unknown>
     const type = item['type']
     if (typeof type !== 'string') return []
+    const by = subagent !== undefined ? { subagent } : {}
     if (type === 'agentMessage') {
-      this.partial = ''
+      if (subagent === undefined) this.partial = ''
       const text = item['text']
       if (!completed || typeof text !== 'string') return []
+      // A sub agent's message is its own, never the agent's answer.
+      if (subagent !== undefined) return [{ type: 'text', text, subagent }]
       // Codex narrates in several messages; the last is its answer, and the
       // rest are progress. Keep the last as the turn, stream them all.
       this.text = text
@@ -422,27 +622,29 @@ export class CodexAppServerParser implements AgentCliParser {
       // Codex's summary of its thinking: a one-line headline, sometimes a few.
       const summary = item['summary']
       const text = Array.isArray(summary) ? summary.filter(s => typeof s === 'string').join('\n').trim() : ''
-      return completed && text !== '' ? [{ type: 'thought', text }] : []
+      return completed && text !== '' ? [{ type: 'thought', text, ...by }] : []
     }
+    // A sub agent started, over, or messaged: its row says it, said once the item is whole.
+    if (type === 'subAgentActivity') return completed ? this.onSubAgentActivity(item, subagent) : []
     // Any other item is the agent using a tool: its kind, and what it did.
     if (NOT_TOOLS.has(type)) return []
     const id = item['id']
     // A collab call is one or more subagents of the agent's own, said beside the call's own row.
     const collab = COLLAB_ITEMS.has(type) ? codexSubagents(item, completed) : []
-    if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}) }, ...collab]
+    if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}), ...by }, ...collab]
     if (typeof id !== 'string') return collab
     // A collab call reports neither changed files nor printed output, so the paths below gave a
     // finished one no `output` at all and a reader's row stayed live for ever (the rule that a
     // call which gave nothing back has no `output` stands for every other tool).
     if (COLLAB_ITEMS.has(type)) {
       const failed = item['status'] === 'failed' || item['status'] === 'declined'
-      return [{ type: 'output', id, text: '', ...(failed ? { failed: true as const } : {}) }, ...collab]
+      return [{ type: 'output', id, text: '', ...(failed ? { failed: true as const } : {}), ...by }, ...collab]
     }
     // A change to files that finished reports each file and its patch. A change that did not go
     // through changed none.
     if (Array.isArray(item['changes'])) {
       const changed = item['status'] === 'failed' || item['status'] === 'declined' ? [] : item['changes'].flatMap(codexFileChange)
-      return changed.length > 0 ? [{ type: 'output', id, text: '', changed }] : []
+      return changed.length > 0 ? [{ type: 'output', id, text: '', changed, ...by }] : []
     }
     // A command that finished reports all it printed, and its exit code. Other tools report neither.
     const printed = item['aggregatedOutput']
@@ -451,7 +653,7 @@ export class CodexAppServerParser implements AgentCliParser {
     const text = cutOutput(printed)
     const failed = typeof exitCode === 'number' && exitCode !== 0
     if (text === '' && !failed) return []
-    return [{ type: 'output', id, text, ...(failed ? { failed: true as const } : {}), ...(typeof exitCode === 'number' ? { exitCode } : {}) }]
+    return [{ type: 'output', id, text, ...(failed ? { failed: true as const } : {}), ...(typeof exitCode === 'number' ? { exitCode } : {}), ...by }]
   }
 
   private onResponse(id: number, msg: Record<string, unknown>): DriverEvent[] {
@@ -488,6 +690,8 @@ export class CodexAppServerParser implements AgentCliParser {
   private end(reason?: string): DriverEvent[] {
     if (reason !== undefined) this.failed ??= reason
     this.ended = true
+    this.idle = false
+    this.clearWait()
     this.io?.end()
     return []
   }

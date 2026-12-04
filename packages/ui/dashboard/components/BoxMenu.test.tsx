@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, type ReactNode } from 'react'
-import { Bot } from 'lucide-react'
+import { Bot, UserRound } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { hoverTooltip, linePress, openMenu, setupLine } from '../test-utils.js'
@@ -21,9 +21,11 @@ afterEach(() => {
 const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop' }
 const LOGO: ProjectSummary = { id: 'blog-2', path: '/home/me/blog', name: 'blog', label: 'My blog', color: '#2563eb', logo: 'data:image/png;base64,AAAA' }
 
-/** A module's control in the "Agent" part: it says the model short, for the button. */
+const AGENT_LOGO = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
+
+/** A module's control in the "Agent" part: it says the model short after its agent's mark, and the account after a person's, for the button. */
 function ModelControl({ say }: UiComposerControlProps) {
-  useEffect(() => say({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low', short: 'Opus 5.5 Low' }), [say])
+  useEffect(() => say({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada', short: [{ words: 'Opus 5.5 Low', logo: AGENT_LOGO }, { words: 'Ada', icon: UserRound }] }), [say])
   return <SetupSaid icon={<Bot aria-hidden />} label="Model" value="Opus 5.5" tip="The model" />
 }
 
@@ -61,30 +63,35 @@ const button = () => screen.getByRole('button', { name: /^Session setup/ })
 const popup = () => screen.getByRole('dialog', { name: 'Session setup', hidden: true })
 
 describe('the one button under the box', () => {
-  test("says the project with its mark, the model short as a module says it, and a gear; its name says the same", async () => {
+  test("says the project with its mark, each entry a module says with its own icon, and a gear; its name says the same", async () => {
     renderMenu()
-    await waitFor(() => expect(button().textContent).toBe('SHshop·Opus 5.5 Low·'))
-    expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low')
+    await waitFor(() => expect(button().textContent).toBe('SHshopOpus 5.5 LowAda'))
+    expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low · Ada')
+    // One icon an entry, and no dots between them (#2501): the model after its agent's mark, the account after a person's.
+    const [model, account] = [...button().querySelectorAll('[data-said-entry]')]
+    expect((model!.firstElementChild as HTMLElement).style.maskImage).toContain('data:image/svg+xml')
+    expect(account!.querySelector('.lucide-user-round')).toBeTruthy()
+    expect(button().textContent).not.toContain('·')
     expect(button().querySelector('.lucide-settings')).toBeTruthy()
     expect(button().querySelector('.lucide-chevron-down')).toBeTruthy()
   })
 
   test('a project with a logo is marked by it, and named by the name it was given', async () => {
     renderMenu({ box: { projectId: 'blog-2' } })
-    await waitFor(() => expect(button().textContent).toBe('My blog·Opus 5.5 Low·'))
+    await waitFor(() => expect(button().textContent).toBe('My blogOpus 5.5 LowAda'))
     expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
   })
 
   test('with no project picked in the launcher, "Any projects", with its mark', async () => {
     renderMenu({ box: { projectId: SESSIONS_ID } })
-    await waitFor(() => expect(button().textContent).toBe('Any projects·Opus 5.5 Low·'))
+    await waitFor(() => expect(button().textContent).toBe('Any projectsOpus 5.5 LowAda'))
     expect(button().querySelector('.lucide-sparkles')).toBeTruthy()
   })
 
   test("its hover says every line's words with the menu shut; in the warning's colour while a line needs a press; off while busy", async () => {
     renderMenu({ said: 'Auto off', warn: true })
     await waitFor(() => expect(button().textContent).toContain('Opus 5.5 Low'))
-    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Auto off')
+    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada · Auto off')
     expect(button().querySelector('.lucide-settings')!.getAttribute('class')).toContain('text-warning')
     cleanup()
     renderMenu({ busy: true })

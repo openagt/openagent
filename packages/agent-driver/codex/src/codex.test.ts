@@ -84,6 +84,12 @@ function fakeAppServer(server: FakeServer = {}, seen?: (s: Seen) => void): Spawn
       stdout.resume()
     }
     const send = (msg: unknown) => stdout.write(JSON.stringify(msg) + '\n')
+    // The conversation it answered: its turn is said on it, as a real server says a resumed one's.
+    let thread = 'thread-1'
+    const onThread = (msg: unknown) => {
+      const params = (msg as Message).params
+      return params?.['threadId'] === 'thread-1' ? { ...(msg as Message), params: { ...params, threadId: thread } } : msg
+    }
     for (const line of server.noise ?? []) stdout.write(line + '\n')
     createInterface({ input: stdin }).on('line', line => {
       const msg = JSON.parse(line) as { id?: number; method?: string; params?: Record<string, unknown> }
@@ -93,18 +99,19 @@ function fakeAppServer(server: FakeServer = {}, seen?: (s: Seen) => void): Spawn
       if (msg.method === 'initialize') return send({ id: msg.id, result: { userAgent: 'fake' } })
       if (msg.method === 'thread/start' || msg.method === 'thread/resume') {
         const threadId = msg.method === 'thread/resume' ? msg.params?.['threadId'] : 'thread-1'
+        if (typeof threadId === 'string') thread = threadId
         send({ id: msg.id, result: { thread: { id: threadId }, model: 'gpt-5.6-terra', ...(server.reasoningEffort !== undefined ? { reasoningEffort: server.reasoningEffort } : { reasoningEffort: null }) } })
         if (msg.method === 'thread/resume') for (const m of server.afterResume ?? []) send(m)
         return
       }
       if (msg.method === 'turn/interrupt') {
         send({ id: msg.id, result: {} })
-        for (const m of server.interrupted ?? []) send(m)
+        for (const m of server.interrupted ?? []) send(onThread(m))
         return
       }
       if (msg.method === 'turn/start') {
         send({ id: msg.id, result: { turn: { id: 'turn-1', items: [], status: 'inProgress' } } })
-        for (const m of server.turn ?? REAL_TURN) send(m)
+        for (const m of server.turn ?? REAL_TURN) send(onThread(m))
         if (server.exitEarly !== undefined) exit(server.exitEarly)
       }
     })
