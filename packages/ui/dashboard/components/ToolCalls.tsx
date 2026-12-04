@@ -1,6 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
-import type { AgentCalls, BackgroundTask } from '@openagt/hooks'
+import type { AgentCalls, BackgroundTask, CallKind } from '@openagt/hooks'
+import { Brain, ChevronRight, FileText, Globe, Pencil, Search, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
 import type { FileEdit } from '../lib/turn-changes.js'
@@ -77,6 +78,14 @@ export function Dots() {
   )
 }
 
+// The small mark in front of a step, as T3 Code's rows have one: what kind of step it is, read
+// before its words.
+const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: FileText, edit: Pencil, search: Search, find: Search, web: Globe, skill: Zap, other: Wrench }
+
+function StepIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <Icon aria-hidden className="size-3.5 shrink-0 opacity-80" />
+}
+
 /** A thought's opening line, for the one row the panel gives it: its first sentence, cut short. */
 function firstWords(text: string): string {
   const line = text.trim().split('\n').find(part => part.trim() !== '')?.trim() ?? 'Thought'
@@ -96,11 +105,13 @@ const CODE = 'max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono tex
 function CallLine(call: Call) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
-  const { words, label, opens } = callWords(call, false, useContext(RunCalls), openFile)
-  if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{words}</div>
+  const { words, label, opens, kind } = callWords(call, false, useContext(RunCalls), openFile)
+  const icon = <StepIcon icon={KIND_ICONS[kind]} />
+  if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} className="max-w-full gap-1.5 hover:text-foreground">
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end className="gap-1.5 hover:text-foreground">
+        {icon}
         {words}
       </Opens>
       {open && <CallDetail {...call} />}
@@ -113,12 +124,12 @@ function CallLine(call: Call) {
  * a button inside its words, a file's name, is a button of its own: a name opens the file, the
  * rest of the line opens the step, as Claude Code on the web's rows do.
  */
-function Opens({ open, label, onToggle, className, children }: { open: boolean; label: string; onToggle: () => void; className?: string; children: ReactNode }) {
+function Opens({ open, label, onToggle, end = false, className, children }: { open: boolean; label: string; onToggle: () => void; /** A row of a list of steps: its arrow stands at the row's end, as T3 Code's. */ end?: boolean; className?: string; children: ReactNode }) {
   return (
     <div onClick={onToggle} className={cn('flex min-w-0 cursor-pointer items-center text-left select-none', className)}>
       {children}
-      <button type="button" aria-expanded={open} aria-label={label} className="flex shrink-0 items-center self-stretch rounded-sm">
-        <Caret open={open} />
+      <button type="button" aria-expanded={open} aria-label={label} className={cn('flex shrink-0 items-center self-stretch rounded-sm', end && 'ml-auto pl-2')}>
+        {end ? <ChevronRight aria-hidden className={cn('size-3.5 opacity-60 transition-transform', open && 'rotate-90')} /> : <Caret open={open} />}
       </button>
     </div>
   )
@@ -146,7 +157,7 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
  * with the lines its edits changed; going on (`live`) in the present ("Running", "Finding all
  * markdown files"), and shimmering, else in the past. `opens` when there is more to see on a click.
  */
-function callWords({ label, detail, whole, summary, output, held }: Call, live: boolean, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean } {
+function callWords({ label, detail, whole, summary, output, held }: Call, live: boolean, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
   const call = toolCall(calls, label, detail, output?.changed)
   // What the agent wrote about the call: a command's description, a subagent's task. While it goes
   // on, said as going on ("Finding all markdown files", "Summarizing README"), as Claude Code on the
@@ -175,7 +186,7 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
     </>
   )
   const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
-  return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true }
+  return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
 }
 
 /**
@@ -373,10 +384,11 @@ function ThoughtLine({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="min-w-0">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex min-w-0 max-w-full items-center gap-1.5 hover:text-foreground">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
+        <StepIcon icon={Brain} />
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
         <span className="truncate pr-0.5 italic">{firstWords(text)}</span>
-        <Caret open={open} />
+        <ChevronRight aria-hidden className={cn('ml-auto size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
         <div className="mt-1 italic">
@@ -503,6 +515,9 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
     </CrossFade>
   )
   const opens = one ? one.opens || lead !== undefined : true
+  // The line's mark: a lone call's own, the command's when the steps are all commands, else a tool.
+  const kinds = new Set(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed).kind))
+  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 && kinds.has('command') ? Terminal : Wrench} />
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       {/* The pointer anywhere on the line, as wide as the chat, lights its words a step: the
@@ -511,11 +526,13 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
         <LeavingDots live={live !== undefined} />
         {opens ? (
           <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} className="gap-1.5 py-0.5 hover:text-foreground">
+            {mark}
             {head}
             {live?.since !== undefined && <Seconds since={live.since} />}
           </Opens>
         ) : (
           <div className="flex min-w-0 items-center gap-1.5 py-0.5">
+            {mark}
             {head}
             {live?.since !== undefined && <Seconds since={live.since} />}
           </div>
@@ -526,15 +543,15 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
         (one && only?.type === 'action' && !lead ? (
           <CallDetail {...only} card />
         ) : (
-          <div role="group" aria-label="Steps" className="mt-1.5 flex flex-col divide-y divide-border rounded-lg border border-border">
-            {lead && <div className="px-2 py-1.5">{lead}</div>}
+          <div role="group" aria-label="Steps" className="mt-0.5 flex flex-col">
+            {lead && <div className="py-0.5">{lead}</div>}
             {shown.map((step, at) => (
-              <div key={at} className="px-2 py-1.5">
+              <div key={at} className="py-0.5">
                 {step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} />}
               </div>
             ))}
             {live && (
-              <div className="px-2 py-1.5">
+              <div className="py-0.5">
                 <div className="flex min-w-0 items-center gap-1.5">{going!.words}</div>
                 <CallDetail {...live.call} />
               </div>

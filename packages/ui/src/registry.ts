@@ -45,6 +45,12 @@ export interface Preferences {
    * on the web shows none of it, so it is off unless a person asks to read it. **Absent = off.**
    */
   showThinking?: boolean
+  /**
+   * Show every finished turn of a chat whole: each step it took and each text the agent wrote on
+   * the way. **Absent = off**: a finished turn is one line ("Worked for 12m 40s") and its answer,
+   * and the line opens it.
+   */
+  turnsOpen?: boolean
   /** Preferred editor for "Open in editor" (#727): an editor CLI (e.g. `code`, `cursor`, `zed`).
    * Absent falls back to `$OPENAGENT_EDITOR`, then `code`. */
   editor?: string
@@ -137,6 +143,7 @@ type BooleanPreferenceKey = {
 const BOOLEAN_PREFERENCES: Record<BooleanPreferenceKey, true> = {
   onboardingDismissed: true,
   showThinking: true,
+  turnsOpen: true,
   recentsPerson: true,
   recentsAgent: true,
 }

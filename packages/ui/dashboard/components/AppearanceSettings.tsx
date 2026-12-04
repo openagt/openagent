@@ -63,6 +63,12 @@ export function AppearanceSettings() {
             checked={preferences.showThinking ?? false}
             onChange={next => updatePreferences({ showThinking: next })}
           />
+          <ToggleRow
+            label="Keep finished turns open"
+            description="Every step and every text the coding agent wrote on the way stay in the chat. Off, a finished turn is one line, how long it worked, and its answer; the line opens it."
+            checked={preferences.turnsOpen ?? false}
+            onChange={next => updatePreferences({ turnsOpen: next })}
+          />
           {/* The Overview's checklist hides with its own ✕, and comes back here. */}
           <ToggleRow
             label="Set up OpenAgent on the Overview"

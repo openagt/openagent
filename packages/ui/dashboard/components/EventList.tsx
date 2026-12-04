@@ -9,7 +9,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
-import { formatAge } from '../lib/format-date.js'
+import { formatAge, formatElapsed } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
 import { AskedQuestion } from './AskedQuestion.js'
@@ -18,6 +18,8 @@ import { Markdown } from './Markdown.js'
 import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
 import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
+import { turnFolds, turnWork, type TurnFold } from '../lib/turn-fold.js'
+import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
 import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
@@ -958,6 +960,27 @@ function OpenAtReply({ messageId, viewport }: { messageId: string; viewport: Ref
   return null
 }
 
+/**
+ * A finished turn's line, under its prompt, as T3 Code's: how long the agent worked. A click opens
+ * the turn: the steps it took and what it wrote on the way. Open, it says when the turn ended.
+ */
+function FoldLine({ ms, open, endedAt, onToggle }: { ms: number | undefined; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-center border-b border-border pb-2 font-sans text-sm text-muted-foreground">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
+        {ms !== undefined ? `Worked for ${formatElapsed(ms)}` : 'Worked'}
+        <ChevronRight aria-hidden className={cn('size-3.5 opacity-70 transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && endedAt !== undefined && (
+        <Tooltip>
+          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatAge(endedAt)}</TooltipTrigger>
+          <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  )
+}
+
 export function EventList({
   events,
   writing = '',
@@ -1259,6 +1282,54 @@ export function EventList({
   // The reply that question is about: a chat opened on a plan for a yes shows the plan's top first.
   const openedAt = openedOn.current ? shown.slice(0, shown.indexOf(openedOn.current)).reverse().find(e => asked.has(e)) : undefined
 
+  // A finished turn is its line and its answer (`turn-fold.ts`); the line opens it. A person who
+  // asked for it in Settings sees every turn whole, and the line closes one.
+  const turnsOpen = usePreferences().turnsOpen === true
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
+  const stillOpen = working || sending !== undefined || written !== '' || !lastEnded
+  const steeredAfter = new Set<RunEvent>()
+  let replyBefore: RunEvent | undefined
+  for (const e of listed) {
+    if (steps.has(e)) continue
+    if (steeredText(e) !== undefined && replyBefore) steeredAfter.add(replyBefore)
+    replyBefore = !isTurnBoundary(e) && textOf(e) !== null ? e : undefined
+  }
+  const folds = turnFolds(
+    listed,
+    e => ({
+      boundary: isTurnBoundary(e),
+      reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
+      steps: steps.has(e),
+      kept: asked.has(e) || steeredAfter.has(e),
+      failure: isFailure(e),
+    }),
+    stillOpen,
+  )
+  const work = turnWork(cutTurn.length > 0 ? [...cutTurn, ...events] : events)
+  const foldKey = (fold: TurnFold<RunEvent>): string => (fold.prompt ? idOf(fold.prompt) : 'before')
+  const isFolded = (fold: TurnFold<RunEvent>): boolean => turnsOpen === toggled.has(foldKey(fold))
+  const foldByPrompt = new Map(folds.map(fold => [fold.prompt, fold]))
+  const spans = folds.map(fold => ({ fold, from: fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.answer) }))
+  // The folded turn a place between two rows is in: what stands there (a subagent's row, the
+  // session's set-up line) is behind the turn's line too.
+  const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
+  const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
+    if (!fold) return null
+    const key = foldKey(fold)
+    const ended = [...fold.hidden].at(-1)?.at
+    return (
+      <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+        <FoldLine
+          ms={work.get(fold.prompt ?? cutTurn.find(isTurnBoundary))}
+          open={!isFolded(fold)}
+          endedAt={fold.answer.at ?? ended}
+          onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
+        />
+      </MessageScrollerItem>
+    )
+  }
+  const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
+
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
       <Glide working={working} onGlide={setGlide} />
@@ -1326,9 +1397,10 @@ export function EventList({
                     <TurnFiles files={changes.last} onOpen={onOpenChange} />
                   </MessageScrollerItem>
                 )}
-                {i === setupAt && setupRow}
-                {startedRows(i)}
-                <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-3 first:mt-0' : ''}`}>
+                {i === 0 && !isTurnBoundary(e) && foldLine(foldByPrompt.get(undefined))}
+                {i === setupAt && !foldedAt(i) && setupRow}
+                {!foldedAt(i) && startedRows(i)}
+                {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-3 first:mt-0' : ''}`}>
                   {answer ? (
                     <Answer {...answer} />
                   ) : inPlace && sentAnswer ? (
@@ -1380,7 +1452,8 @@ export function EventList({
                       <TooltipContent>{new Date(at).toLocaleString()}</TooltipContent>
                     </Tooltip>
                   )}
-                </MessageScrollerItem>
+                </MessageScrollerItem>}
+                {isTurnBoundary(e) && foldLine(foldByPrompt.get(e))}
                 </Fragment>
               )
             })}
