@@ -28,6 +28,10 @@ export interface PrHandoff {
   update?: true
   /** The request is open and can be merged. */
   merge?: true
+  /** The account a merge pressed here goes as, where the bar knows one of OpenAgent's accounts here may merge. */
+  mergeAs?: string
+  /** No account of OpenAgent's here may merge into the repository: the request is merged on GitHub. Why, in a few words beside the press and whole in its hover. */
+  mergeOnGithub?: { note: string; why: string }
   /** The request merges by itself once its checks pass. */
   armed?: true
 }

@@ -83,6 +83,11 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
   }
 }
 
+/** Whether the account `gh` works as may write to `repo` (`owner/repo`) on GitHub: what a push to it and a merge into it take. Throws when GitHub did not answer. */
+export async function mayWrite(repo: string, cwd: string, gh: GhRunner, env?: Record<string, string>): Promise<boolean> {
+  return (await gh(['api', `repos/${repo}`, '--jq', '.permissions.push // false'], cwd, env)).trim() === 'true'
+}
+
 /**
  * The session checkout at `cwd` pushes to `repo` (`owner/repo`), by its own config (`git config
  * --worktree`), never the project's shared one. A push address there is one more of origin's, all

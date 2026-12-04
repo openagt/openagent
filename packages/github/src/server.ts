@@ -10,6 +10,7 @@ import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team
 import type { GithubAccounts } from './cli.js'
 import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
+import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
 
 // github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // OpenAgent's own GitHub accounts, for the Permissions page and every place that picks one: read,
@@ -154,9 +155,15 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo }: { agent
   if (!isRunId(agentId)) return {}
   const run = await host.run(agentId)
   if (isWorking(run?.record?.status)) return {}
-  const offered = await prHandoffOf(await readRunPr(host.root, agentId, run, repo).catch(() => undefined))
+  const read = await readRunPr(host.root, agentId, run, repo).catch(() => undefined)
+  const offered = await prHandoffOf(read)
   host.pullRequestsRead(requestsRead())
-  return offered.merge && offered.pr && watched.has(offered.pr.url) ? { pr: offered.pr, armed: true } : offered
+  if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
+  if (!offered.merge || !offered.pr || !read) return offered
+  // Who merges: named beside the press, or none here, and the press sends the person to GitHub.
+  const merger = await mergerOf(read.at.cwd, host.caller).catch(() => undefined)
+  if (merger === undefined) return offered
+  return 'login' in merger ? { ...offered, mergeAs: merger.login } : { ...offered, mergeOnGithub: noMergerWords(merger, offered.pr.number) }
 })
 
 /**
@@ -223,9 +230,16 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo }: { agentId: s
   const pr = read?.pr
   if (!read || !pr) return { ok: false, error: 'This session has no pull request to merge.' }
   if (pr.state !== 'OPEN') return { ok: false, error: `This session's PR is already ${pr.state.toLowerCase()}.` }
-  const merged = await cliAnswer(['merge', String(pr.number)], read.at.cwd)
+  // As the account here that may merge; none may, and GitHub would only refuse it: said in plain words.
+  const merger = await mergerOf(read.at.cwd, host.caller).catch(() => undefined)
+  if (merger !== undefined && 'none' in merger) return { ok: false, error: noMergerWords(merger, pr.number).why }
+  const merged = await cliAnswer(['merge', String(pr.number), ...(merger !== undefined ? [`--user=${merger.login}`] : [])], read.at.cwd)
   forgetRequests(read.at.cwd, read.at.branch)
-  if (!merged.ok) return { ok: false, error: `Could not merge the pull request: ${merged.error}` }
+  if (!merged.ok) {
+    const as = merger !== undefined ? `@${merger.login}` : 'OpenAgent’s GitHub account here'
+    if (isAccessRefusal(merged.error)) return { ok: false, error: `GitHub did not let ${as} merge PR #${pr.number}: it needs write access to the project. Merge it on GitHub with an account that can.` }
+    return { ok: false, error: `Could not merge the pull request: ${merged.error}` }
+  }
   const outcome = (merged.output as { outcome?: unknown }).outcome
   if (outcome === 'watching') watched.add(pr.url)
   if (outcome === 'merged' && read.at.branch !== undefined) holdRequest(read.at.cwd, read.at.branch, { ...pr, state: 'MERGED' })
