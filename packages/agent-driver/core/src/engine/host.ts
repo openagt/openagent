@@ -5,7 +5,7 @@ import { deleteRun, findRun, patchRun } from '../record-store.js'
 import { isRunId, type RunCard, type RunPatch } from '../record.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
-import { callerEnv, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
 import { sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, runEvents, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, runProfile } from './profile.js'
@@ -56,6 +56,9 @@ export interface LocalHostDeps {
   hasOrigin?: (dir: string) => Promise<boolean>
 }
 
+/** How long the launcher's check is taken as passing once it passed: see `keptReady`. */
+const READY_KEPT_MS = 60_000
+
 /** How long a Stop waits for a run just started to name its process: as long as a page shows a run as starting. */
 const STARTING_MS = 30_000
 
@@ -71,6 +74,28 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
   const naming = (): Pick<ReadyNaming, 'names' | 'name' | 'prepare'> => deps.naming ?? (readyNaming ??= new ReadyNaming())
   const requestsAt = deps.takesRequests ?? (remote => takesRequests(remote))
   const hasOrigin = deps.hasOrigin ?? (async dir => (await originUrl(dir)) !== undefined)
+
+  /**
+   * The launcher's check (`check`), a passing one kept {@link READY_KEPT_MS} per place, coding agent
+   * and caller: the launcher asks it as it opens and at each change of its picks, and each ask runs
+   * the coding agent's CLI twice. A problem is asked again each time, so a fix is seen at once; a
+   * Start asks anew whatever the launcher said.
+   */
+  const passed = new Map<string, { at: number; readiness: Promise<RunReadiness> }>()
+  const keptReady = (dir: string, driver: string | undefined): Promise<RunReadiness> => {
+    const key = JSON.stringify([dir, driver ?? null, callerNow() ?? null])
+    const known = passed.get(key)
+    if (known && Date.now() - known.at < READY_KEPT_MS) return known.readiness
+    const entry = { at: Date.now(), readiness: ready(dir, driver) }
+    passed.set(key, entry)
+    const forget = () => {
+      if (passed.get(key) === entry) passed.delete(key)
+    }
+    entry.readiness.then(readiness => {
+      if (readiness.problems.length > 0 || readiness.warnings.length > 0) forget()
+    }, forget)
+    return entry.readiness
+  }
 
   /**
    * The options with an Auto level the project can reach, so every Start goes as far whichever page
@@ -162,7 +187,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
         const agent = driver ?? (await firstAgent())
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
       })().catch(() => {})
-      return ready(dir, driver)
+      return keptReady(dir, driver)
     },
 
     async start({ project, prompt, images, options: picked, title }) {
