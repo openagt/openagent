@@ -362,3 +362,10 @@ describe('ToolCalls, a row of the opened steps', () => {
     expect(row.querySelector('.tabular-nums')!.className).not.toContain('hidden')
   })
 })
+
+test('a command that writes a file inline keeps the words the agent gave it: its lines are no command to read', () => {
+  render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: "cat > fizz.py <<'EOF' def fizz(n): EOF", summary: 'Write the script', id: 'h1', output: { text: '' } }]} />)
+  const row = screen.getByRole('button', { name: 'Wrote the script' }).parentElement!
+  expect(row.querySelector('code')).toBeNull()
+  expect(row.textContent).toBe('Wrote the script')
+})

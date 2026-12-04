@@ -95,6 +95,9 @@ function firstWords(text: string): string {
   return line.length > 90 ? `${line.slice(0, 90).trimEnd()}…` : line
 }
 
+/** A command with a here-document in it (`cat > a.py <<'EOF'`). */
+const HERE_DOCUMENT = /<<-?\s*['"]?\w/
+
 // What an opened call shows, in the page's code font: what it was given scrolls, as does what it
 // printed, once taller than their limit.
 const CODE = 'max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-chat-code'
@@ -182,8 +185,10 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
   const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
   const words = (
     <>
-      {/* A command that ran is the command itself, in the code font, as T3 Code's rows say one; the agent's few words for it are the pointer's to read. */}
-      {!live && call.kind === 'command' && detail !== undefined ? (
+      {/* A command that ran is the command itself, in the code font, as T3 Code's rows say one; the
+          agent's few words for it are the pointer's to read. One that writes a file inline (a
+          here-document) is lines of that file, no command to read: it keeps its words. */}
+      {!live && call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? (
         <code title={named} className="min-w-0 truncate font-mono text-chat-code">{detail}</code>
       ) : said !== undefined ? (
         <span className={cn('truncate', live && 'text-shimmer')}>{said}</span>
@@ -506,7 +511,8 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
   if (calls.length === 0 && !live) {
     if (shown.length === 0) return null
     return (
-      <div className="flex min-w-0 flex-1 flex-col font-sans text-sm text-muted-foreground">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 font-sans text-sm text-muted-foreground">
+        {lead}
         {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} />)}
       </div>
     )
