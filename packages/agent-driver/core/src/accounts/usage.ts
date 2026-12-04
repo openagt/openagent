@@ -48,3 +48,53 @@ export async function readUsage(wiring: LoginWiring, recheck = false): Promise<R
   const read = await Promise.all(all.map(logins => Promise.all(accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => accountUsage(logins, account, wiring, recheck)))))
   return Object.fromEntries(all.map((logins, at) => [logins.list, read[at]!]))
 }
+
+/** `usage`'s answer: each list's accounts, and `reading` beside them while a newer reading is taken behind it. */
+export type UsageAnswer = { [list: string]: AccountUsage[] } & { reading?: true }
+
+/** How long a reading answers `usage` before one is taken again behind the answer: under the 30 s the launcher's menu asks again in. */
+export const USAGE_FRESH_MS = 20_000
+
+/** The last reading for each caller and when it was taken, none before the first; and the one being taken now. */
+const lastReadings = new Map<string, { at: number; usage?: Record<string, AccountUsage[]>; taking?: Promise<Record<string, AccountUsage[]>> }>()
+
+/**
+ * How full each account is, as a page asks it (`usage`): the last reading at once, and a new one
+ * taken behind the answer once it is {@link USAGE_FRESH_MS} old, which the next ask gets. A reading
+ * runs each agent's CLI (Claude Code's `/usage` takes seconds), which held the page's call that
+ * long. With no reading yet since OpenAgent started, the answer is what each account's last run
+ * saw, said with when it was. `key` is the caller's: on a machine shared by a team, each person's.
+ */
+export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageAnswer> {
+  const last = lastReadings.get(key)
+  const old = last?.usage === undefined || wiring.now() - last.at >= USAGE_FRESH_MS
+  const taking = last?.taking ?? (old ? takeReading(wiring, key) : undefined)
+  const shown = last?.usage ?? (await recordedUsage(wiring))
+  return taking ? ({ ...shown, reading: true } as UsageAnswer) : shown
+}
+
+/** Take a reading now (`readUsage`), kept as the caller's last once taken; `recheck` takes one anew, and it is kept too. */
+export function takeReading(wiring: LoginWiring, key: string, recheck = false): Promise<Record<string, AccountUsage[]>> {
+  const taking = readUsage(wiring, recheck)
+  lastReadings.set(key, { at: 0, ...lastReadings.get(key), taking })
+  const done = (usage?: Record<string, AccountUsage[]>) => {
+    const last = lastReadings.get(key)
+    if (last?.taking !== taking) return
+    lastReadings.set(key, usage ? { at: wiring.now(), usage } : { at: last.at, ...(last.usage ? { usage: last.usage } : {}) })
+  }
+  taking.then(done, () => done())
+  return taking
+}
+
+/** What each account's last run saw, with when it was: what is known with no reading taken. */
+async function recordedUsage(wiring: LoginWiring): Promise<Record<string, AccountUsage[]>> {
+  const all = await wiring.logins()
+  const caller = callerFromEnv(wiring.env)
+  const now = wiring.now()
+  return Object.fromEntries(
+    all.map(logins => [
+      logins.list,
+      accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) })),
+    ]),
+  )
+}

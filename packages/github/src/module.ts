@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sameLogin, PERSON_INFO, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
-import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, type OpenPr } from './pulls.js'
+import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -53,6 +53,8 @@ export interface GithubDeps {
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
   openRequests?: (dir: string) => Promise<OpenPr[]>
+  /** The open requests the runs' records name that the listing (`openRequests`) does not have yet (`runRequestsOpen`). */
+  runRequests?: (dir: string, runs: readonly RunSummary[], listed: readonly OpenPr[]) => Promise<OpenPr[]>
   /** The GitHub logins that are the person's own, theirs and OpenAgent's accounts they added: a request of no run waits on them only when one of these opened it. */
   ownLogins?: (app: AppContext) => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
@@ -116,7 +118,9 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           ownLogins(app).catch((): string[] => []),
           (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
         ])
-        const items = [...requestsWaiting(open, runs, own), ...copyRequestsWaiting(runs, requestsRead())]
+        // A request a run just opened, which the listing does not have yet, is said as its page says it.
+        const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
+        const items = [...requestsWaiting([...open, ...opened], runs, own), ...copyRequestsWaiting(runs, requestsRead())]
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },

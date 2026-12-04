@@ -1,7 +1,7 @@
 import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { errorMessage, nodeGitRunner, sessionsHomeOf, withLockFile, type LockFileDeps } from '@openagt/git-branches'
-import { repositoryAddress, type GitRunner } from '@openagt/hooks'
+import { keptGit, repositoryAddress, type GitRunner } from '@openagt/hooks'
 import { adoptLocalData } from './adopt.js'
 import { foldersOf, lockNamed, projectKey, PROJECTS_DIR, type Folders } from './folders.js'
 
@@ -35,9 +35,12 @@ export async function projectKeyAt(repo: string, git: GitRunner = nodeGitRunner(
   return projectKey({ dir: repo, ...(remote !== undefined ? { remote } : {}) })
 }
 
-/** The clone's own directory, the same from any of its worktrees; `cwd` itself outside a repository. */
+/**
+ * The clone's own directory, the same from any of its worktrees; `cwd` itself outside a repository.
+ * Asked again only once the folder's `.git` changed (`keptGit`): every read of a project's data asks it.
+ */
 async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
-  const gitDir = (await git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd).catch(() => '')).trim()
+  const gitDir = (await keptGit(git, ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd, () => []).catch(() => '')).trim()
   return gitDir ? dirname(gitDir) : cwd
 }
 

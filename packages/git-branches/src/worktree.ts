@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { nodeGitRunner, checkoutRoot, gitReason, originDefaultBranch } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import { keptGit, type GitRunner } from '@openagt/hooks'
 import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFromWorktreeDir, publishedBranch } from './branch-names.js'
 
 /**
@@ -291,7 +291,8 @@ export async function deleteBranch(repo: string, branch: string, git: GitRunner 
  */
 export async function isWorktreeRoot(path: string, git: GitRunner = nodeGitRunner()): Promise<boolean> {
   try {
-    const top = (await git(['rev-parse', '--show-toplevel'], path)).trim()
+    // Asked again only once its `.git` changed (`keptGit`): every list of runs asks it of every checkout.
+    const top = (await keptGit(git, ['rev-parse', '--show-toplevel'], path, () => [])).trim()
     if (!top) return false
     // Both sides resolved: macOS's tmpdir sits behind the /var -> /private/var link, and git
     // reports the resolved path.
@@ -325,7 +326,8 @@ export async function checkoutOn(repo: string, branch: string, git: GitRunner = 
  */
 export async function currentBranch(path: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   try {
-    const name = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], path)).trim()
+    // Asked again only once the checkout's HEAD changed (`keptGit`).
+    const name = (await keptGit(git, ['rev-parse', '--abbrev-ref', 'HEAD'], path, folders => [join(folders.own, 'HEAD')])).trim()
     return name && name !== 'HEAD' ? name : undefined
   } catch {
     return undefined

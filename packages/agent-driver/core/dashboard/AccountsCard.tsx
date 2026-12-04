@@ -4,6 +4,7 @@ import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownM
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
+import { useReadingAgain } from './reading-again.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
@@ -695,6 +696,7 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
   const host = useModuleHost()
   const { value: list, state, reload } = usePolled<Read<Account, Listed> | undefined>(() => read<Account, Listed>(host, 'list'), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:list', stored: true })
   const { value: usage, reload: reloadUsage } = usePolled<Read<Usage> | undefined>(() => read<Usage>(host, 'usage'), undefined, USAGE_EVERY_MS, [], { remember: 'account-rotation:usage', stored: true })
+  useReadingAgain(usage?.ok ? usage.accounts : undefined, reloadUsage)
   const addPress = useRef<HTMLButtonElement>(null)
   // The person's own name is offered for an account, unless one of the agent's has it already.
   const add = useAddAccount({

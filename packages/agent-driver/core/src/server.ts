@@ -4,7 +4,7 @@ import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.j
 import { codingAgents } from './agents.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
-import { readUsage } from './accounts/usage.js'
+import { takeReading, usageNow } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
 import { LIMIT_GO_ON, limitStopOf, type LimitStop } from './engine/limit-stop.js'
@@ -83,11 +83,16 @@ export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean 
 /** Each list's accounts in the order runs try them, never a login, and the lists whose agent is not installed: `list`. */
 export const list = read((host: RpcComputerHost, _input: object) => listing(wiringFor(host)))
 
-/** How full each account is, read now where it can be: `usage`. */
-export const usage = read((host: RpcComputerHost, _input: object) => readUsage(wiringFor(host)))
+/** How full each account is: the last reading at once, a new one taken behind it (`usageNow`), with `reading` while it is: `usage`. */
+export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wiringFor(host), callerKey(host)))
 
 /** Check again, now, whether each account a limit keeps out is still at it: one with room again is freed. How full each is, as `usage` says it: `recheck`. */
-export const recheck = act((host: RpcComputerHost, _input: object) => readUsage(wiringFor(host), true))
+export const recheck = act((host: RpcComputerHost, _input: object) => takeReading(wiringFor(host), callerKey(host), true))
+
+/** Whose readings a call's are: on a machine shared by a team, the caller's. */
+function callerKey(host: RpcComputerHost): string {
+  return JSON.stringify(host.caller ?? null)
+}
 
 /** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/hooks'
 import { server } from './reads.js'
+import { useReadingAgain } from './reading-again.js'
 
 // A list's accounts as the menu under the message box and the usage card show them: in the order
 // runs try them, each by its name, how full it is and whether a limit keeps it out. Read off the
@@ -109,6 +110,7 @@ export function useAllAccounts(
   const keep = (read: string) => (launcher ? { remember: `agent-driver:launcher-${read}` } : { remember: `agent-driver:${read}`, stored: true as const })
   const listed = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).list({}) : null, undefined, SELDOM_MS, [on], keep('accounts'))
   const used = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).usage({}) : null, undefined, SELDOM_MS, [on], keep('usage'))
+  useReadingAgain(used.value, used.reload)
   const views = useMemo(() => {
     if (listed.value === undefined || (!launcher && used.value === undefined)) return undefined
     const now = Date.now()

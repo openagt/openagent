@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import type { Failure } from '@openagt/hooks/command'
-import type { GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, type GitRunner } from '@openagt/hooks'
 
 /**
  * Running git: one `execFile`-backed runner with a per-subcommand timeout, and the two readings
@@ -129,6 +129,14 @@ export function isGitTimeout(err: unknown): err is GitTimeoutError {
  * remote as that account.
  */
 export function nodeGitRunner(env?: Record<string, string>): GitRunner {
+  // One runner for every caller with no env of its own: what git answered it is kept for all (`keptGit`).
+  if (!env) return (plainGit ??= gitWith(undefined))
+  return gitWith(env)
+}
+
+let plainGit: GitRunner | undefined
+
+function gitWith(env: Record<string, string> | undefined): GitRunner {
   return async (args, cwd) => {
     const timeoutMs = gitTimeoutMs(args)
     return new Promise<string>((resolvePromise, rejectPromise) => {
@@ -180,10 +188,11 @@ export async function isGitRepo(cwd: string, git: GitRunner = nodeGitRunner()): 
  * branch starts. Read locally, never fetched; undefined for a clone with none (no remote).
  */
 export async function originDefaultBranch(repo: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
-  const head = await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo).then(out => out.trim(), () => '')
+  // Read again only once the refs it is read from changed (`keptGit`): every list of what waits asks it of every project.
+  const head = await keptGit(git, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo, folders => refFiles(folders.common, 'refs/remotes/origin/HEAD')).then(out => out.trim(), () => '')
   if (head) return head
   for (const ref of ['origin/main', 'origin/master']) {
-    if (await git(['rev-parse', '--verify', '--quiet', `refs/remotes/${ref}`], repo).then(out => out.trim() !== '', () => false)) return ref
+    if (await keptGit(git, ['rev-parse', '--verify', '--quiet', `refs/remotes/${ref}`], repo, folders => refFiles(folders.common, `refs/remotes/${ref}`)).then(out => out.trim() !== '', () => false)) return ref
   }
   return undefined
 }

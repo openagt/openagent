@@ -226,11 +226,7 @@ function writePicks(path: string, file: PicksFile): void {
  * A `gh` that is not on this computer is "not installed".
  */
 export async function ghState(root: string, cwd: string, gh: GhRunner): Promise<GhState> {
-  try {
-    await gh(['--version'], cwd)
-  } catch (err) {
-    if (/ENOENT|not found/i.test(errorMessage(err))) return { installed: false }
-  }
+  if (!(await ghInstalled(gh, cwd))) return { installed: false }
   const accounts: GhAccount[] = []
   for (const login of accountLogins(root)) {
     const status = await asAccount(gh, join(root, login))(['auth', 'status', '--hostname', HOST], cwd).then(
@@ -248,12 +244,28 @@ export async function ghState(root: string, cwd: string, gh: GhRunner): Promise<
  * is said by the command's own call ({@link ghState} asks GitHub for each, a call per account).
  */
 export async function listedAccounts(root: string, cwd: string, gh: GhRunner): Promise<GhAccount[]> {
+  if (!(await ghInstalled(gh, cwd))) return []
+  return accountLogins(root).map(login => ({ login, ok: true }))
+}
+
+/** The runners `gh` was found on this computer with: every command working as an account asks first. */
+const ghFound = new WeakSet<GhRunner>()
+
+/**
+ * Whether `gh` is on this computer, for `gh` run as `gh` runs: a `gh` that ran, or failed for any
+ * reason but not being there, is. Found once, it is not asked again: every read of a page that
+ * works as an account asked, a process each time. Not found, it is asked again, so a `gh`
+ * installed meanwhile is found at once.
+ */
+export async function ghInstalled(gh: GhRunner, cwd: string): Promise<boolean> {
+  if (ghFound.has(gh)) return true
   try {
     await gh(['--version'], cwd)
   } catch (err) {
-    if (/ENOENT|not found/i.test(errorMessage(err))) return []
+    if (/ENOENT|not found/i.test(errorMessage(err))) return false
   }
-  return accountLogins(root).map(login => ({ login, ok: true }))
+  ghFound.add(gh)
+  return true
 }
 
 /** How long GitHub's word on whose a token is holds: the same token stays the same account's. */

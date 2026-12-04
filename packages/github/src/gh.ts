@@ -9,8 +9,14 @@ import { execFile, spawn } from 'node:child_process'
 /** A `gh` runner: the standard output of one invocation, with more in its environment when given; rejects with gh's own line on failure. */
 export type GhRunner = (args: string[], cwd: string, env?: Record<string, string>, input?: string) => Promise<string>
 
-/** `gh` on PATH, one minute per call: these talk to the network. */
+/** `gh` on PATH, one minute per call: these talk to the network. One runner for all, so what it answered is kept for all (`ghInstalled`, `tokenOf`). */
 export function nodeGhRunner(): GhRunner {
+  return (plainGh ??= ghOnPath())
+}
+
+let plainGh: GhRunner | undefined
+
+function ghOnPath(): GhRunner {
   return (args, cwd, env, input) =>
     new Promise<string>((resolve, reject) => {
       const child = execFile('gh', args, { cwd, timeout: 60_000, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout, stderr) => {
