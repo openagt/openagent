@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { GitRunner } from './origin.js'
 
@@ -92,4 +92,24 @@ export async function keptGit(git: GitRunner, args: string[], cwd: string, files
 function gitSaid(err: unknown): boolean {
   const failed = err as { code?: unknown; killed?: unknown } | null
   return typeof failed?.code === 'number' && failed.killed !== true
+}
+
+/**
+ * The repository whose top folder is `cwd` as a read of its branches sees it: its checkout's HEAD
+ * and index, its config (its remotes), and every ref, loose (each folder of `refs/`, which git
+ * writes a ref into anew), packed or in a reftable. A file of its work tree changed and not yet
+ * staged is not seen. None for a folder with no `.git` of its own.
+ */
+export async function repositoryStamp(cwd: string): Promise<string | undefined> {
+  const folders = await gitFoldersOf(cwd)
+  if (!folders) return undefined
+  const files = await stampOf([join(cwd, '.git'), join(folders.own, 'HEAD'), join(folders.own, 'index'), join(folders.common, 'config'), join(folders.common, 'packed-refs'), join(folders.common, 'reftable', 'tables.list')])
+  return `${files}\n${await foldersWritten(join(folders.common, 'refs'))}`
+}
+
+/** Each folder under `dir`, `dir` among them, by when an entry in it was last made, renamed or removed. */
+async function foldersWritten(dir: string): Promise<string> {
+  const [found, entries] = await Promise.all([stat(dir).catch(() => undefined), readdir(dir, { withFileTypes: true }).catch(() => [])])
+  const under = await Promise.all(entries.filter(entry => entry.isDirectory()).map(entry => foldersWritten(join(dir, entry.name))))
+  return [`${dir} ${found ? `${found.ino} ${found.mtimeMs}` : '-'}`, ...under].join('\n')
 }

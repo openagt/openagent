@@ -1,5 +1,6 @@
 import { gitReason, nodeGitRunner, originDefaultBranch } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import { join } from 'node:path'
+import { keptGit, refFiles, type GitFolders, type GitRunner } from '@openagt/hooks'
 import { currentBranch } from './worktree.js'
 
 /** The folder's branch, and how many of the remote's commits it lacks. */
@@ -63,7 +64,9 @@ export async function readFolderBehind(cwd: string, deps: FolderBehindDeps = {})
   const main = await mainOf(cwd, git)
   if (!main) return undefined
   await freshOriginMain(cwd, deps)
-  const behind = Number((await git(['rev-list', '--count', `HEAD..refs/remotes/${main.ref}`], cwd).catch(() => '0')).trim())
+  // Counted again only once the folder's HEAD, its branch or the remote's moved (`keptGit`): every list of what waits asks it of every project.
+  const refs = (folders: GitFolders) => [join(folders.own, 'HEAD'), ...refFiles(folders.common, `refs/heads/${main.branch}`), ...refFiles(folders.common, `refs/remotes/${main.ref}`)]
+  const behind = Number((await keptGit(git, ['rev-list', '--count', `HEAD..refs/remotes/${main.ref}`], cwd, refs).catch(() => '0')).trim())
   return behind > 0 ? { branch: main.branch, behind } : undefined
 }
 
