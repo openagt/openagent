@@ -1135,17 +1135,14 @@ describe('EventList subagent rows', () => {
     expect(opened).toEqual(['call:toolu_a'])
   })
 
-  test("a subagent of the coding agent's own that ended folds into one line with what it sent; one the run left working is stopped", () => {
+  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the run left working is stopped", () => {
     const { rerender } = render(<EventList events={[...agentCall, ...callEnded]} stick={false} />)
-    expect(screen.queryByText('The pages are served by server.ts.')).toBeNull()
     expect(screen.getByText('It found the server.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Ran an agent, received a message' }))
+    const card = screen.getByRole('button', { name: 'Open the subagent: Map the pages' })
+    expect(card.textContent).toContain('The pages are served by server.ts.')
     expect(screen.getByText('31s')).toBeTruthy()
     expect(screen.queryByText('done')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Message from subagent' }))
-    expect(screen.getByText('From: Map the pages')).toBeTruthy()
-    // On the subagent's card, in one line, and whole in the message.
-    expect(screen.getAllByText('The pages are served by server.ts.')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Message from subagent' })).toBeNull()
     rerender(<EventList events={agentCall} working={false} stick={false} />)
     expect(screen.getByText('stopped')).toBeTruthy()
   })

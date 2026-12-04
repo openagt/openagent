@@ -108,20 +108,8 @@ const CODE = 'max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono tex
 function CallLine(call: Call) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
-  const said = callWords(call, false, useContext(RunCalls), openFile)
-  const { label, opens, kind } = said
+  const { words, label, opens, kind } = callWords(call, false, useContext(RunCalls), openFile)
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
-  // A command is the command itself, in the code font, as T3 Code's rows say one; the agent's few
-  // words for it are the pointer's to read.
-  const words =
-    kind === 'command' && call.detail !== undefined ? (
-      <>
-        <code title={label} className="min-w-0 truncate font-mono text-chat-code">{call.detail}</code>
-        {call.output?.failed && <span className="shrink-0 text-danger">Failed</span>}
-      </>
-    ) : (
-      said.words
-    )
   if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
@@ -191,9 +179,13 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
   // the line's own words ("Starting agent …"). Once done, said as done ("Waited 10 seconds then
   // listed files"), as Claude Code on the web's row says it.
   const said = writtenWords(call, summary, live)
+  const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
   const words = (
     <>
-      {said !== undefined ? (
+      {/* A command that ran is the command itself, in the code font, as T3 Code's rows say one; the agent's few words for it are the pointer's to read. */}
+      {!live && call.kind === 'command' && detail !== undefined ? (
+        <code title={named} className="min-w-0 truncate font-mono text-chat-code">{detail}</code>
+      ) : said !== undefined ? (
         <span className={cn('truncate', live && 'text-shimmer')}>{said}</span>
       ) : (
         <>
@@ -211,7 +203,6 @@ function callWords({ label, detail, whole, summary, output, held }: Call, live: 
       {output?.failed && !live && <span className="shrink-0 text-danger">Failed</span>}
     </>
   )
-  const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
   return { words, label: output?.failed && !live ? `${named}, failed` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
 }
 
@@ -543,7 +534,7 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
   const opens = one ? one.opens || lead !== undefined : true
   // The line's mark: a lone call's own, the command's when the steps are all commands, else a tool.
   const kinds = new Set(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed).kind))
-  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 && kinds.has('command') ? Terminal : Wrench} />
+  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 && kinds.has('command') ? Terminal : Wrench} failed={only?.type === 'action' && only.output?.failed === true} />
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
       {/* The pointer anywhere on the line, as wide as the chat, lights its words a step: the

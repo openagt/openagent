@@ -127,15 +127,18 @@ function LineWords({ said }: { said: Said }) {
 }
 
 /** The subagents and messages of one stretch of the chat, as one line. `lead` is a row the panel opens with: the session's set-up. */
-export function SubagentSteps({ steps, lead, reports: sent, onOpen }: { steps: readonly SubagentStep[]; lead?: ReactNode; /** What each subagent sent when it ended, by its row's key: the second line of its card. */ reports?: ReadonlyMap<string, string> | undefined; onOpen?: ((key: string) => void) | undefined }) {
+export function SubagentSteps({ steps: all, lead, reports: sent, onOpen }: { steps: readonly SubagentStep[]; lead?: ReactNode; /** What each subagent sent when it ended, by its row's key: the second line of its card. */ reports?: ReadonlyMap<string, string> | undefined; onOpen?: ((key: string) => void) | undefined }) {
   const [open, setOpen] = useState(false)
-  const working = steps.flatMap(step => (step.kind === 'agent' && step.row.working ? [step.row] : []))
+  const working = all.flatMap(step => (step.kind === 'agent' && step.row.working ? [step.row] : []))
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     if (working.length < 2) return
     const next = setInterval(() => setTurn(at => at + 1), NAME_EVERY_MS)
     return () => clearInterval(next)
   }, [working.length])
+  // A subagent's card says what it sent: the message of one whose card stands here is no row of its own, as T3 Code has none.
+  const carded = new Set(all.flatMap(step => (step.kind === 'agent' ? [step.row.key] : [])))
+  const steps = all.filter(step => step.kind === 'agent' || !carded.has(step.row.key) || sent?.get(step.row.key) === undefined)
   const only = steps.length === 1 && !lead ? steps[0] : undefined
   if (only?.kind === 'message') return <SubagentMessage name={only.row.name} text={only.text} />
   if (only?.kind === 'agent') {
