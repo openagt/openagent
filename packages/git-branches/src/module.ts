@@ -12,10 +12,11 @@ import { originGit } from './origin-git.js'
 import { reclaimWorktree } from './reclaim.js'
 import { folderName, isCopyName } from './repo-names.js'
 import { checkedRepos, dropUntouchedCopies, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
-import { unpublishedItems, unpublishedRuns, withCopies, type Unpublished } from './unpublished.js'
+import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreeDirEntries, worktreePath, type AddedWorktree } from './worktree.js'
 import { sessionFolder } from './sessions.js'
+import { keptRead, type Kept } from './kept-read.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV, type SessionProject } from './add.js'
 
 /**
@@ -248,42 +249,52 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
 }
 
 /**
- * How long what the runs left is kept at most, per project, while nothing it is read from changed
- * ({@link workStamp}): what no stamp sees, a file of a finished run's checkout changed by hand, is
- * read again by then.
+ * How long what the runs left is taken as it stands, per project, while nothing it is read from
+ * changed ({@link workStamp}): what no stamp sees, a file of a finished run's checkout changed by
+ * hand, is read again after it, behind the answer.
  */
 const LEFT_KEPT_MS = 60_000
-const left = new Map<string, { at: number; stamp: string; items: Promise<AttentionItem[]> }>()
+const left = new Map<string, Kept<AttentionItem[]>>()
 
 /**
  * The project's finished runs whose work never left this machine (`unpublished.ts`), as items
  * waiting on the person, read from this package's own checkouts and branches; with no project, the
  * sessions that have none, by what they left in their copies of repos. Every list of what waits
  * asks it every few seconds, and reading it is a git process or more per run: it is read again only
- * once the runs or their repositories changed. A read that failed throws, so the project is not
- * read whole, and is not kept.
+ * once the runs or their repositories changed, and each copy of a repo only once it changed
+ * (`keptRead`). A read that failed throws, so the project is not read whole, and is not kept.
  */
 async function workLeft(project: ProjectRef | undefined, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
-  const key = project?.dir ?? ''
   const runs = await app.runs(project)
-  const stamp = await workStamp(project, runs)
-  const known = left.get(key)
-  if (known && known.stamp === stamp && Date.now() - known.at < LEFT_KEPT_MS) return known.items
-  const items = (async () => {
-    const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from)) : new Map<string, Unpublished>()
-    // A session's mark counts its copies of other repositories too.
-    const all = await withCopies(own, runs, runId => sessionCopies(runId), async (runId, repo) => {
-      const at = await workAt(key, runId, undefined, repo, { git })
-      return at ? ((await readHandoff(at, git)) ?? undefined) : undefined
-    })
-    return unpublishedItems(runs, all)
-  })()
-  const read = { at: Date.now(), stamp, items }
-  left.set(key, read)
-  items.catch(() => {
-    if (left.get(key) === read) left.delete(key)
-  })
-  return items
+  return keptRead(left, project?.dir ?? '', await workStamp(project, runs), LEFT_KEPT_MS, () => readWorkLeft(project, runs, git))
+}
+
+async function readWorkLeft(project: ProjectRef | undefined, runs: RunSummary[], git: GitRunner): Promise<AttentionItem[]> {
+  const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from)) : new Map<string, Unpublished>()
+  // A session's mark counts its copies of other repositories too.
+  const all = await withCopies(own, runs, runId => sessionCopies(runId), (runId, repo) => copyWork(project?.dir ?? '', runId, repo, git))
+  return unpublishedItems(runs, all)
+}
+
+/** What each session's copy of a repo holds, by its folder. */
+const copiesRead = new Map<string, Kept<CopyWork | undefined>>()
+
+/**
+ * How long a session's copy of a repo is taken as it stands while its repository did not change:
+ * a finished session's copy is seldom changed by hand, and reading one is about 15 git processes,
+ * started together for every copy once they are all due.
+ */
+const COPY_KEPT_MS = 5 * 60_000
+
+/** What a session's copy of a repo holds (`readHandoff`), read again only once its repository changed (`keptRead`). */
+async function copyWork(root: string, runId: string, repo: string, git: GitRunner): Promise<CopyWork | undefined> {
+  const folder = join(sessionFolder(sessionsHome(), runId), repo)
+  const read = async (): Promise<CopyWork | undefined> => {
+    const at = await workAt(root, runId, undefined, repo, { git })
+    return at ? ((await readHandoff(at, git)) ?? undefined) : undefined
+  }
+  const stamp = await repositoryStamp(folder)
+  return stamp === undefined ? read() : keptRead(copiesRead, folder, stamp, COPY_KEPT_MS, read)
 }
 
 /**

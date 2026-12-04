@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -64,6 +64,42 @@ test("what the runs left is read once while neither the runs nor the repository 
     await waiting()
     assert.equal(reads(), 3)
   } finally {
+    await rm(project.dir, { recursive: true, force: true })
+    await rm(origin, { recursive: true, force: true })
+  }
+})
+
+test("once a minute old with nothing changed, what the runs left is answered as it was, and read again behind the answer", async () => {
+  const { project, origin } = await projectWithOrigin()
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-04T00:00:00Z') })
+  try {
+    let reads = 0
+    let release: () => void = () => {}
+    let held = false
+    const countedGit: GitRunner = async (args, cwd) => {
+      if (args[0] === 'for-each-ref') {
+        reads++
+        if (held) await new Promise<void>(resolve => (release = resolve))
+      }
+      return git(args, cwd)
+    }
+    const done: RunSummary = { id: 'run1', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
+    const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
+    const app = fakeApp({ runs: async () => [done] })
+    const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => item.id)
+    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    assert.equal(reads, 1)
+    mock.timers.tick(61_000)
+    // The read behind the answer is held: the answer does not wait on it.
+    held = true
+    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(reads, 2)
+    assert.deepEqual(await waiting(), ['unpushed:run1'])
+    assert.equal(reads, 2)
+    release()
+  } finally {
+    mock.timers.reset()
     await rm(project.dir, { recursive: true, force: true })
     await rm(origin, { recursive: true, force: true })
   }
