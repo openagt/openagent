@@ -1,6 +1,6 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
-import { switchedAccountPrompt, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
+import { switchedAccountPrompt, switchedNotice, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
 
 // The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
 // free account of the list, and one its account's limit stops goes on, the same conversation, with
@@ -89,7 +89,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     const after = usable(readAccounts(on.path))
     if (next === undefined) throw new UsageLimitError(allLimited(after, on.agent, now()))
     const frees = after.find(a => a.name === account.name)?.limitedUntil
-    on.emit({ type: 'notice', message: `↻ Switched to ${next.name}'s ${on.agent}: ${account.name}'s hit its limit${frees !== undefined ? `, free again in ${freesIn(frees, now())}` : ''}.` })
+    on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}) }) })
     on.current.account = next.name
     if (result.sessionId !== undefined) on.continueFrom(result.sessionId)
     // The prompt is in the conversation already: the next account is told to go on with it, and

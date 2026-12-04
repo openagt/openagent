@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
-import { answersPrompt, continuationPrompt, RESTARTED_PROMPT, ROOM_AGAIN_PROMPT } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt, RESTARTED_PROMPT, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
 import { formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -538,6 +538,28 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(ROOM_AGAIN_PROMPT)).toBeNull()
     const note = screen.getByText('The usage limit has room again, and the agent went on where it stopped.').closest('[data-message-id]')!
     expect(note.hasAttribute('data-prompt')).toBe(false)
+  })
+
+  test('a usage limit OpenAgent went on from on another account is one calm line, with no red box', () => {
+    const said = "You've hit your weekly limit · resets Dec 6, 4pm (Europe/Budapest)"
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
+      { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
+      { kind: 'driver', event: { type: 'rate-limit', limit: { status: 'rejected', window: 'seven_day', resetsAt: Date.parse('2026-12-06T15:00:00Z') } } },
+      { kind: 'driver', event: { type: 'text', text: said } },
+      { kind: 'driver', event: { type: 'error', message: said } },
+      { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Dani', to: 'Dani_4', agent: 'Claude', freesIn: '3 days' }) } },
+      { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } },
+      { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } },
+    ]
+    const { container } = render(<EventList events={events} stick={false} />)
+    expect(screen.getByText("Dani's Claude hit its weekly limit, went on with Dani_4's")).toBeTruthy()
+    expect(screen.queryByText(said)).toBeNull()
+    expect(screen.queryByText('The agent reported an error')).toBeNull()
+    expect(screen.queryByText(/quota is used up/)).toBeNull()
+    expect(screen.queryByText(/Switched to/)).toBeNull()
+    expect(container.querySelector('[class*="bg-danger/10"]')).toBeNull()
+    expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
   })
 
   test('the questions answered at once are one box, a row per question with its answer under it', () => {

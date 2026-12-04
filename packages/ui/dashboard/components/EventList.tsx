@@ -8,6 +8,7 @@ import { pendingChoices } from '../lib/live-state.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { isOpenAgentsPrompt, rowWords, type RowWords } from '../lib/row-words.js'
+import { limitSwitches } from '../lib/limit-switches.js'
 import { formatAge } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
@@ -1091,8 +1092,10 @@ export function EventList({
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
   // Every row and every passed end, in their turns; `shown` is the rows alone.
-  const quotaRows = useMemo(() => quotaChanges(events), [events])
-  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
+  const switches = useMemo(() => limitSwitches(events), [events])
+  const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
+  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
   // Every event and the message just sent: what the turn going on is read off.
   const told = sent === undefined ? events : [...events, sent]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -1303,7 +1306,7 @@ export function EventList({
               const own = (isTurnBoundary(e) && message !== null) || steered !== undefined
               // What the chat says for a row that is none of the above; nothing when the
               // terminal's own line is what it says (row-words.ts).
-              const words = rowWords(e)
+              const words = switches.words.get(e) ?? rowWords(e)
               // The prompt the agent was resumed with after an answer in its card: a box, not a message.
               const answer = own && message !== null ? answeredQuestion(message) : undefined
               const inPlace = e === answeredInPlace

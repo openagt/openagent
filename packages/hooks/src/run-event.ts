@@ -228,6 +228,35 @@ export function switchedAccountPrompt(agent: string): string {
 /** What a run its usage limit stopped is told when it goes on once there is room again: the conversation is there, the turn is not finished. */
 export const ROOM_AGAIN_PROMPT = 'A usage limit stopped your last turn before it was done. There is room again now: continue from where you stopped.'
 
+/** A session's switch to another account after a usage limit stopped the one it was on: the accounts by name, and the agent's service as a person reads it ("Claude"). */
+export interface AccountSwitch {
+  from: string
+  to: string
+  agent: string
+  /** When `from` is free again, in a few words ("2 h 18 min"). */
+  freesIn?: string
+}
+
+/** The notice a session's record keeps of a {@link AccountSwitch}, the line the terminal prints. */
+export function switchedNotice(change: AccountSwitch): string {
+  return `↻ Switched to ${change.to}'s ${change.agent}: ${change.from}'s hit its limit${change.freesIn !== undefined ? `, free again in ${change.freesIn}` : ''}.`
+}
+
+/** The switch a {@link switchedNotice} says; undefined when `message` is none. */
+export function switchedOf(message: string): AccountSwitch | undefined {
+  const said = /^↻ Switched to (.+)'s (\S+): (.+)'s hit its limit(?:, free again in ([^.]+))?\.$/.exec(message)
+  if (!said) return undefined
+  const change: AccountSwitch = { to: said[1]!, agent: said[2]!, from: said[3]!, ...(said[4] !== undefined ? { freesIn: said[4] } : {}) }
+  return switchedNotice(change) === message ? change : undefined
+}
+
+/** A usage limit's window in a sentence, as in "its weekly limit": `five_hour` is "five-hour", `seven_day` "weekly". */
+export function limitWindowWords(window: string): string {
+  return LIMIT_WINDOWS[window] ?? window.replace(/_/g, '-')
+}
+
+const LIMIT_WINDOWS: Record<string, string> = { five_hour: 'five-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet', weekly: 'weekly' }
+
 /** Which of OpenAgent's prompts after a usage limit `prompt` is, with the agent a switch went on with; undefined when it is none. */
 export function limitGoOn(prompt: string): { switched: { agent: string } } | { roomAgain: true } | undefined {
   if (prompt === ROOM_AGAIN_PROMPT) return { roomAgain: true }
