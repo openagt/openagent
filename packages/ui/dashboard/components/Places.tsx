@@ -116,6 +116,12 @@ function ControlView({ View, props, onGone }: { View: React.ComponentType<UiComp
   return <View {...props} />
 }
 
+/** Whether two controls' entries for the menu button say the same: a control says them again at each of its renders. */
+function sameEntries(a: UiControlSaid['short'], b: UiControlSaid['short']): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return a.length === b.length && a.every((entry, i) => entry.words === b[i]!.words && entry.logo === b[i]!.logo && entry.icon === b[i]!.icon)
+}
+
 /** What the controls of a box said, kept by the control, and how a control says it: for the menu button, its hover and its gear's colour. */
 export function useControlsSaid(resetKey: unknown): { said: ControlsSaid; onSaid: (key: string, said: UiControlSaid | undefined) => void } {
   const [said, setSaid] = useState<ControlsSaid>({})
@@ -124,7 +130,7 @@ export function useControlsSaid(resetKey: unknown): { said: ControlsSaid; onSaid
     () => (key: string, next: UiControlSaid | undefined) =>
       setSaid(was => {
         const before = was[key]
-        if (next === undefined ? before === undefined : before !== undefined && before.words === next.words && before.warn === next.warn) return was
+        if (next === undefined ? before === undefined : before !== undefined && before.words === next.words && before.warn === next.warn && sameEntries(before.short, next.short)) return was
         const { [key]: _gone, ...rest } = was
         return next === undefined ? rest : { ...rest, [key]: next }
       }),

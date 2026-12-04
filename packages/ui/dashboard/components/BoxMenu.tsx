@@ -7,8 +7,10 @@ import { cn } from '../lib/utils.js'
 import { useIsMobile } from '../lib/use-mobile.js'
 import { useProjects } from '../lib/shell-projects.js'
 import { useProjectLabel } from '../lib/project-labels.js'
+import type { UiSaidEntry } from '../module/index.js'
 import { ComposerControls, useControlsSaid, useViewsAt, type ControlBox } from './Places.js'
 import { ProjectMark } from './ProjectMark.js'
+import { PackageLogo } from './Logins.js'
 import type { SessionSetup } from './SessionSetup.js'
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipsPastBox } from './ui/tooltip.js'
 import { MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
@@ -16,8 +18,9 @@ import { BACKDROP_CLASS } from './ui/dialog.js'
 import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
-// says what the next run uses, the project with its mark, then the model and its effort, then a
-// gear for the rest, and one press opens one menu with everything a session starts with. On a
+// says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
+// the project with its mark, then the model and its effort after the coding agent's mark, the
+// account after a person's, then a gear for the rest, and one press opens one menu with everything a session starts with. On a
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
@@ -52,12 +55,16 @@ function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** The dot between the button's parts. */
-const Dot = () => (
-  <span aria-hidden className="shrink-0 text-faint-foreground">
-    ·
-  </span>
-)
+/** One entry of a control's on the button: its icon, quiet, then its words. */
+function Entry({ entry }: { entry: UiSaidEntry }) {
+  const Icon = entry.icon
+  return (
+    <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      <span className="min-w-0 truncate">{entry.words}</span>
+    </span>
+  )
+}
 
 export function BoxMenu({
   setup,
@@ -81,7 +88,7 @@ export function BoxMenu({
   const button = useRef<HTMLButtonElement>(null)
   const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
   const lines = Object.values(said)
-  const short = lines.flatMap(line => (line.short ? [line.short] : [])).join(' · ')
+  const entries = lines.flatMap(line => line.short ?? [])
   const tip = [...lines.map(line => line.words), setup.said].filter(Boolean).join(' · ')
   const warn = setup.warn === true || lines.some(line => line.warn)
 
@@ -95,7 +102,7 @@ export function BoxMenu({
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
   const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
-  const words = [agentPicks ? 'Any projects' : projectName, short].filter(Boolean).join(' · ')
+  const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entry => entry.words)].filter(Boolean).join(' · ')
 
   const face = (
     <>
@@ -106,14 +113,10 @@ export function BoxMenu({
       ) : (
         project && <ProjectMark project={{ ...project, name: projectName ?? project.name }} />
       )}
-      {(agentPicks || projectName) && <span className="min-w-0 truncate text-foreground">{agentPicks ? 'Any projects' : projectName}</span>}
-      {(agentPicks || projectName) && <Dot />}
-      {short && (
-        <>
-          <span className="min-w-0 truncate">{short}</span>
-          <Dot />
-        </>
-      )}
+      {(agentPicks || projectName) && <span className="mr-1 min-w-0 truncate text-foreground">{agentPicks ? 'Any projects' : projectName}</span>}
+      {entries.map((entry, i) => (
+        <Entry key={i} entry={entry} />
+      ))}
       <Settings className={cn('size-3.5 shrink-0', warn && 'text-warning')} aria-hidden />
       <ChevronDown className="size-3 shrink-0" aria-hidden />
     </>
