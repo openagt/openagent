@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { worktreePath } from '@openagt/git-branches'
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, RESTARTED_PROMPT } from '@openagt/hooks'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { findRun } from '../record-store.js'
 import { inboxPath } from './live-card.js'
 import { isPidAlive, waitingPath } from './run-lock.js'
-import { pauseRuns, resumePaused, RESTARTED_LINE } from './restart.js'
+import { pauseRuns, resumePaused } from './restart.js'
 import { spawnRun } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
 
@@ -170,13 +170,13 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     const waiting = await readFile(waitingPath(repo, id), 'utf8')
     assert.deepEqual(
       waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text),
-      [RESTARTED_LINE, 'Also update the docs.'],
+      [RESTARTED_PROMPT, 'Also update the docs.'],
       'the restart first, then what the agent never read',
     )
 
     assert.deepEqual(await resumePaused([repo]), [id])
     await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
-    assert.deepEqual(await prompts(), ['[slow] work on the parser', RESTARTED_LINE, 'Also update the docs.'], 'each said once, in order')
+    assert.deepEqual(await prompts(), ['[slow] work on the parser', RESTARTED_PROMPT, 'Also update the docs.'], 'each said once, in order')
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
     assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
   } finally {

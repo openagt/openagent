@@ -1,7 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
-import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
+import { answeredQuestion, RESTARTED_PROMPT, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
 import { pendingChoices } from '../lib/live-state.js'
@@ -67,7 +67,8 @@ import {
 // the agent writes in Markdown, and a prompt may too.
 function messageText(e: RunEvent): string | null {
   if (e.kind !== 'driver') return null
-  if (e.event.type === 'start') return e.event.prompt
+  // The prompt OpenAgent resumes a run with after it restarted is its note, not the person's message (row-words.ts).
+  if (e.event.type === 'start') return e.event.prompt === RESTARTED_PROMPT ? null : e.event.prompt
   if (e.event.type === 'text') return e.event.text
   return null
 }
@@ -1299,7 +1300,7 @@ export function EventList({
               const chunkHead = !prev || started.has(i) || rowGroup(prev) !== rowGroup(e)
               const at = e.at
               // The user's own message: a prompt, or one the agent read as it worked.
-              const own = isTurnBoundary(e) || steered !== undefined
+              const own = (isTurnBoundary(e) && message !== null) || steered !== undefined
               // What the chat says for a row that is none of the above; nothing when the
               // terminal's own line is what it says (row-words.ts).
               const words = rowWords(e)

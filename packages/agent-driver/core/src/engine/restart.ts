@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, RESTARTED_PROMPT, type InboxLine, type PromptLine } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
@@ -22,10 +22,6 @@ import { detachResume } from './runner.js'
 
 /** The signal that pauses a run's process for a restart: of its own, so it is never taken for a Stop (SIGINT) or a kill (SIGTERM). */
 export const PAUSE_SIGNAL = 'SIGUSR2'
-
-/** What a paused run's agent is told first when it goes on. */
-export const RESTARTED_LINE =
-  'OpenAgent restarted (it was updated) and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.'
 
 /** How long the app waits for its runs to pause before it goes on stopping: within a service's stop timeout (90 s by default). */
 export const PAUSE_WAIT_MS = 60_000
@@ -55,13 +51,13 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * A paused run's waiting file: {@link RESTARTED_LINE} first, then `lines`, the messages and answers
+ * A paused run's waiting file: {@link RESTARTED_PROMPT} first, then `lines`, the messages and answers
  * that reached the run and its agent never read, then whatever waited already.
  */
 export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[]): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  const restarted: PromptLine = { kind: 'message', text: RESTARTED_LINE }
+  const restarted: PromptLine = { kind: 'message', text: RESTARTED_PROMPT }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 

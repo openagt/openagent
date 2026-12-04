@@ -189,6 +189,14 @@ export interface RunPartial {
 /** What a host's stream of a run carries: its events, the end-of-replay marker, and the message being written. */
 export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 
+/**
+ * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
+ * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A
+ * reader of the run's prompts (the chat) knows it by these words and shows it as OpenAgent's note.
+ */
+export const RESTARTED_PROMPT =
+  'OpenAgent restarted (it was updated) and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.'
+
 // The answer to a question a run stopped on goes back to its agent as one sentence, and a skip as
 // another, the same for every module that answers and every host that resumes: a reader of the
 // run's prompts (the chat) reads the question and its answer back off them ({@link answeredQuestion}).

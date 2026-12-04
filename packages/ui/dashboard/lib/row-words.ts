@@ -1,5 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
-import type { DriverEvent } from '@openagt/hooks'
+import { RESTARTED_PROMPT, type DriverEvent, type RunEvent } from '@openagt/hooks'
 import { formatResetMoment } from './format-date.js'
 
 /**
@@ -59,6 +58,9 @@ export function rowWords(e: RunEvent): RowWords | undefined {
 
 function driverWords(event: DriverEvent): RowWords | undefined {
   switch (event.type) {
+    // OpenAgent's own prompt to a run it paused to restart: its note, where the person's message would be.
+    case 'start':
+      return event.prompt === RESTARTED_PROMPT ? { said: 'OpenAgent restarted (it was updated) and the agent went on where it was. Commands it ran in the background were ended.' } : undefined
     case 'notice':
       return { said: event.message }
     case 'error':
