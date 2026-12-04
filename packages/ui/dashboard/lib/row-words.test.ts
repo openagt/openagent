@@ -35,8 +35,15 @@ describe('the chat says a row in its own words', () => {
     // "It was updated" only when an update was why; a machine started again is a restart alone.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) } })?.said).toMatch(/^OpenAgent restarted \(it was updated\) and the agent went on/)
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]) } })?.said).toMatch(/^OpenAgent restarted and the agent went on where it was/)
-    // With what the restart cut off, said as the note's detail.
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test:changed', 'Review the diff']) } })?.detail).toBe('Cut off: pnpm test:changed; Review the diff')
+    // What the restart ended is named in the note, short: nothing when it ended nothing.
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) } })).toEqual({ said: 'OpenAgent restarted (it was updated) and the agent went on where it was.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['sleep 150 && echo finished'], true) } })).toEqual({
+      said: 'OpenAgent restarted (it was updated) and the agent went on where it was. It ended sleep 150 && echo finished.',
+    })
+    const long = `pnpm exec vitest run ${'components/'.repeat(10)}EventList.test.tsx`
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test:changed', long, 'Review the diff', 'pnpm dev']) } })?.said).toBe(
+      `OpenAgent restarted and the agent went on where it was. It ended pnpm test:changed; ${long.slice(0, 59)}…; Review the diff and 1 more.`,
+    )
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
