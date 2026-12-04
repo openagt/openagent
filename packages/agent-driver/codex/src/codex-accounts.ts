@@ -1,9 +1,9 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmod, lstat, mkdir, readFile, readlink, rm, symlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { askCodex, askOnce, type AskOptions } from './codex-ask.js'
-import { driverStateDir, personalCodexHome, prepareCodexHome } from './codex-home.js'
+import { driverStateDir, inCodexHome, prepareCodexHome } from './codex-home.js'
 import type { AgentAccount, DriverRateWindow } from '@openagt/hooks'
 
 // The Codex accounts runs may use (`@openagt/agent-driver` keeps the list): the person's
@@ -38,6 +38,8 @@ const SETUP = ['config.toml', 'AGENTS.md', 'AGENTS.override.md', 'skills', 'rule
 export async function accountHome(folder: string, base: string, setup: boolean): Promise<string> {
   const home = join(folder, setup ? 'home' : 'plain')
   await prepareCodexHome(home, folder)
+  // A home is never linked to itself: each link would point at its own place.
+  if (resolve(home) === resolve(base)) return home
   // Made when missing, as Codex makes it on a first run, so the conversations of a home that has
   // none yet still end up in one place; the rest is linked only where the person has it.
   await mkdir(join(base, 'sessions'), { recursive: true })
@@ -59,12 +61,12 @@ export async function accountHome(folder: string, base: string, setup: boolean):
 
 /**
  * The environment a turn on `account` runs with, from a session's `env`: an added account's own
- * login, with the conversations of the home the person's own login runs from (`env`'s), and with
- * `setup`, their setup too; the person's own login as `env` has it.
+ * login, with the conversations of `base`, the home the session's own login runs from, and with
+ * `setup`, the person's setup too; the person's own login as `env` has it.
  */
-export async function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv, setup: boolean): Promise<NodeJS.ProcessEnv> {
+export async function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv, setup: boolean, base: string): Promise<NodeJS.ProcessEnv> {
   if (account.login === undefined) return env
-  return { ...env, CODEX_HOME: await accountHome(accountFolder(account, env), personalCodexHome(env), setup) }
+  return inCodexHome(await accountHome(accountFolder(account, env), base, setup), env)
 }
 
 /** Who a Codex home is logged in as, as its login says: a name to show, and what tells two logins apart. */

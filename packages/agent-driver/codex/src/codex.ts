@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
-import { defaultCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
+import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
 import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredWords } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
@@ -84,7 +84,7 @@ export class CodexDriver implements Driver {
     if (personal?.skills === false) {
       const home = resolve(this.opts.codexHome ?? defaultCodexHome(env))
       await prepareCodexHome(home, personalCodexHome(env))
-      sessionEnv = { ...env, CODEX_HOME: home }
+      sessionEnv = inCodexHome(home, env)
     }
     const extraArgs = [...args, ...(this.opts.extraArgs ?? [])]
     return new CodexSession({ ...this.opts, env: sessionEnv, ...(extraArgs.length > 0 ? { extraArgs } : {}) }, opts, () => this.listModels())
@@ -102,8 +102,7 @@ export class CodexDriver implements Driver {
     const first = this.opts.accounts?.first(env)
     // The same home a turn on it runs from, so the two never undo each other's links.
     const setup = this.opts.personal?.skills !== false
-    const base = setup ? personalCodexHome(env) : resolve(this.opts.codexHome ?? defaultCodexHome(env))
-    const home = first?.login !== undefined ? await accountHome(accountFolder(first, env), base, setup) : undefined
+    const home = first?.login !== undefined ? await accountHome(accountFolder(first, env), baseHome(this.opts, env), setup) : undefined
     return this.askModels(home !== undefined ? { ...env, CODEX_HOME: home } : env, opts)
   }
 
@@ -185,6 +184,14 @@ export function parseCodexModels(stdout: string): { models: DriverModel[] } | { 
   return { models: listed.sort((a, b) => a.priority - b.priority).map(entry => entry.model) }
 }
 
+/**
+ * The home a turn on an added account links to, the one its own login would run from: the
+ * person's own, else, with `skills` off, the one kept here for such runs ({@link CodexDriverOptions.codexHome}).
+ */
+function baseHome(opts: CodexDriverOptions, env: NodeJS.ProcessEnv): string {
+  return opts.personal?.skills !== false ? personalCodexHome(env) : resolve(opts.codexHome ?? defaultCodexHome(env))
+}
+
 let sessionCounter = 0
 
 /**
@@ -237,7 +244,7 @@ export class CodexSession implements DriverSession {
             this.lastSessionId = id
           },
           run: async (account, said, sent) => {
-            const turnEnv = await accountEnv(account, env, this.config.personal?.skills !== false)
+            const turnEnv = await accountEnv(account, env, this.config.personal?.skills !== false, baseHome(this.config, env))
             const parser = this.parser(said, sent)
             return accountTurn(() => this.turnOn(said, sent, parser, turnEnv, emit), () => parser.accountReading())
           },
@@ -257,7 +264,7 @@ export class CodexSession implements DriverSession {
     return readyPrompt(async (words, stop) => {
       const env = this.config.env ?? process.env
       const first = this.config.accounts?.first(env)
-      const turnEnv = first === undefined ? env : await accountEnv(first, env, this.config.personal?.skills !== false)
+      const turnEnv = first === undefined ? env : await accountEnv(first, env, this.config.personal?.skills !== false, baseHome(this.config, env))
       return this.turnOn('', { signal: stop }, this.parser(words, {}), turnEnv, makeEmit(this.startOpts.onEvent, 'codex'))
     })
   }

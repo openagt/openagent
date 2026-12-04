@@ -1,6 +1,6 @@
 import { copyFile, lstat, mkdir, readlink, realpath, rename, rm, stat, symlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 
 // Codex homes: the folder Codex keeps a login and its conversations in (`CODEX_HOME`). The
 // person's own; the one kept on this machine for runs with `skills` off, which links to the
@@ -16,9 +16,31 @@ export function defaultCodexHome(env: NodeJS.ProcessEnv = process.env): string {
   return join(driverStateDir(env), 'codex-home')
 }
 
-/** The person's own Codex home, where their login is: `CODEX_HOME`, else `~/.codex`. */
+/**
+ * The person's own Codex home, as a session in a home of this package's hands it on: there,
+ * `CODEX_HOME` is that home, and so it is for every command its agent runs.
+ */
+export const PERSONAL_CODEX_HOME_ENV = 'OPENAGENT_PERSONAL_CODEX_HOME'
+
+/**
+ * The person's own Codex home, where their login is: the one a session in a home of this
+ * package's hands on ({@link PERSONAL_CODEX_HOME_ENV}), else `CODEX_HOME`, else `~/.codex`. Never
+ * a home of this package's: OpenAgent's code run by an agent in one would link that home's
+ * conversations to themselves.
+ */
 export function personalCodexHome(env: NodeJS.ProcessEnv = process.env): string {
-  return env['CODEX_HOME'] || join(env['HOME'] || homedir(), '.codex')
+  const state = driverStateDir(env)
+  const ours = (home: string): boolean => {
+    const path = relative(state, resolve(home))
+    return path === '' || (!path.startsWith('..') && !isAbsolute(path))
+  }
+  const said = [env[PERSONAL_CODEX_HOME_ENV], env['CODEX_HOME']].find(home => home !== undefined && home !== '' && !ours(home))
+  return said ?? join(env['HOME'] || homedir(), '.codex')
+}
+
+/** `env` with `home`, one of this package's, for Codex's own: the person's own home goes with it ({@link PERSONAL_CODEX_HOME_ENV}). */
+export function inCodexHome(home: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, CODEX_HOME: home, [PERSONAL_CODEX_HOME_ENV]: personalCodexHome(env) }
 }
 
 /**
