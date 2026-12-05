@@ -113,6 +113,25 @@ for (const [which, runner] of [['git', git], ['a git without the ahead-behind at
   })
 }
 
+test('ahead: a branch pushed to another remote of the repository, as an agent pushes to its fork, is pushed; origin never has it', async () => {
+  const repo = await repoWithOrigin()
+  try {
+    await git(['init', '-q', '--bare', join(repo, '..', 'fork.git')], repo)
+    await git(['remote', 'add', 'fork', join(repo, '..', 'fork.git')], repo)
+    await git(['switch', '-q', '-c', 'agent-x'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'a')
+    await git(['push', '-q', '-u', 'fork', 'agent-x'], repo)
+    const [pushed] = await readBranchesAhead(repo, ['agent-x'], git)
+    assert.deepEqual(pushed, { branch: 'agent-x', exists: true, agent: true, ahead: 1, hasRemote: true, pushed: true, gone: false, merged: false, uncommitted: 0 })
+
+    await commit(repo, 'b.txt', 'b\n', 'b')
+    const [ahead] = await readBranchesAhead(repo, ['agent-x'], git)
+    assert.equal(ahead!.pushed, false, 'a commit the fork does not have yet')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('ahead: a repository with no remote has nothing pushed; the command line prints a bare array and wants a branch', async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'branches-ahead-')))
   try {

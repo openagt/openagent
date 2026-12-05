@@ -55,7 +55,7 @@ export interface BranchState {
   files: BranchFile[]
   /** The repository has a remote. */
   hasRemote: boolean
-  /** `origin` has the branch at this same tip. */
+  /** A remote has the branch at this same tip: `origin`, or the one the branch pushes to. */
   pushed: boolean
   /** The base already contains the branch. */
   merged: boolean
@@ -151,10 +151,10 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   const from = await measuredFrom(ask, tip, reads.from, base)
   // `base..branch` is the branch's own commits; `base...branch` is the change since it left the
   // base, whatever the base did since. Each spelling answers its own question.
-  const [commitsOut, numstatOut, remoteTip, mergedOut] = await Promise.all([
+  const [commitsOut, numstatOut, pushed, mergedOut] = await Promise.all([
     from ? ask(['log', '--format=%H%x1f%s', `${from}..${tip}`]) : Promise.resolve(''),
     from ? ask(['diff', '--numstat', `${from}...${tip}`]) : Promise.resolve(''),
-    hasRemote ? ask(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]) : Promise.resolve(''),
+    hasRemote ? remoteHasTip(ask, branch, tip) : Promise.resolve(false),
     base ? ask(['branch', '--list', '--merged', base, branch]) : Promise.resolve(''),
   ])
   return {
@@ -165,10 +165,21 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
     commits: parseCommits(commitsOut),
     files: parseNumstat(numstatOut),
     hasRemote,
-    pushed: remoteTip.trim() === tip,
+    pushed,
     merged: mergedOut.trim().length > 0,
     ...pending,
   }
+}
+
+/**
+ * Whether a remote has the branch at its tip: origin's branch of its name, or the one the branch
+ * itself pushes to (`%(push)`), on another remote of the repository: an agent that cannot write to
+ * the project adds its fork and pushes there (`git push -u fork`), and origin never hears of it.
+ */
+async function remoteHasTip(ask: (args: string[]) => Promise<string>, branch: string, tip: string): Promise<boolean> {
+  if ((await commitOf(ask, `refs/remotes/origin/${branch}`)) === tip) return true
+  const push = (await ask(['for-each-ref', '--format=%(push)', `refs/heads/${branch}`])).trim()
+  return push !== '' && (await commitOf(ask, push)) === tip
 }
 
 /**
