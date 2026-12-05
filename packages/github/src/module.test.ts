@@ -239,6 +239,39 @@ test("the project's open requests that wait on the person to merge them: a run's
   assert.deepEqual(items[2], { kind: 'waiting', scope: 'project', id: 'https://github.com/o/r/pull/3', words: 'Needs merge', title: 'Request 3', detail: '#3', mark: 'pull-request', since: '2026-08-21T10:00:00Z', fix: { label: 'Open PR #3', href: 'https://github.com/o/r/pull/3' } })
 })
 
+test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the branches its checkout left since it started", async () => {
+  const pr = (number: number, branch: string, createdAt: string) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author: 'me-agent' })
+  const open = [pr(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'), pr(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'), pr(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'), pr(2400, 'agent-old-work', '2026-12-01T10:00:00Z')]
+  const named = (items: readonly { detail?: string; scope?: string; run?: string; title?: string }[]) => items.map(item => [item.detail, item.scope, item.run, item.title])
+  const queued: RunSummary = { id: 'r1', host: 'here', status: 'working', startedAt: '2026-12-05T21:38:42.875Z', prompt: '', title: 'Merged PRs stuck in queue', branch: 'agent-home-button-opens-home', workspace: '/projects/r/.branches/r1' }
+  const left = new Map([['r1', ['agent-merged-pr-leaves-queue', 'agent-session-copies-like-project', 'agent-old-work']]])
+  const expected = [
+    ['#2508', 'run', 'r1', 'Merged PRs stuck in queue'],
+    ['#2509', 'run', 'r1', 'Merged PRs stuck in queue'],
+    ['#2510', 'run', 'r1', 'Merged PRs stuck in queue'],
+    ['#2400', 'project', undefined, 'Request 2400'],
+  ]
+  assert.deepEqual(named(requestsWaiting(open, [queued], ['me-agent'], left)), expected, 'a request opened before the run started is not its own')
+  const ended: RunSummary = { ...queued, status: 'done', endedAt: '2026-12-05T22:21:22Z', pr: { number: 2510, url: open[2]!.url }, earlierPrs: [{ number: 2508, url: open[0]!.url }, { number: 2509, url: open[1]!.url }] }
+  assert.deepEqual(named(requestsWaiting(open, [ended], ['me-agent'])), expected)
+
+  // The module reads the branches only for a working run, and only while a request opened since it started is of no run.
+  const asked: string[] = []
+  const attention = (runs: RunSummary[]) =>
+    githubModule({
+      onGithub: async () => true,
+      openRequests: async () => open,
+      requestStates: async () => undefined,
+      runRequests: async () => [],
+      ownLogins: async () => ['me-agent'],
+      branchesSince: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
+    }).hooks['app.attention']!({ project: SHOP } as never, { runs: async () => runs } as never)
+  assert.deepEqual(named(await attention([queued])), expected)
+  assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
+  assert.deepEqual(named(await attention([ended])), expected)
+  assert.equal(asked.length, 1, 'an ended run: its record names them')
+})
+
 test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of their own accounts' does", async () => {
   const pr = (number: number, author?: string) => ({ number, title: `Request ${number}`, url: `https://github.com/vikejs/vike/pull/${number}`, isDraft: false, createdAt: '2026-12-01T10:00:00Z', ...(author !== undefined ? { author } : {}) })
   const open = [pr(3813, 'nitedani-agent'), pr(3727, 'nitedani-agent'), pr(3257, 'a-contributor'), pr(3800), pr(3820, 'suleimansh-agent')]

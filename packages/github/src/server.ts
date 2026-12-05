@@ -4,7 +4,8 @@ import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, follo
 import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
-import { cachedPrStates, holdRequest, requestsRead } from './pulls.js'
+import { cachedPrStates, holdRequest, requestsRead, requestsReadOn } from './pulls.js'
+import { branchesSince } from './left-branches.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
 import type { GithubAccounts } from './cli.js'
@@ -316,16 +317,21 @@ export interface RunPr {
   state?: PullRequestState
 }
 
-/** The run's pull requests, oldest first: the ones it opened before, the one its record names, then its copies' (`copyPrs`), each with how it stands. */
+/**
+ * The run's pull requests, oldest first: the ones it opened before, the ones it opened on the
+ * branches its checkout left since it started (a session sent one task after another, each on a
+ * branch of its own, all in one run, whose record names them only once it ends), the one its record
+ * names, then its copies' (`copyPrs`), each with how it stands.
+ */
 export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<RunPr[]> => {
   if (!isRunId(agentId)) return []
   const run = await host.run(agentId)
   const record = run?.record
   const own = record?.pr
   const copies = (record?.copyPrs ?? []).filter(pr => pr.url !== own?.url)
-  // The project's, then each copy's: a session with no project has only its copies'.
-  const prs = [...(record?.earlierPrs ?? []).filter(pr => pr.url !== own?.url), ...(own ? [own] : []), ...copies]
-  if (prs.length === 0) return []
+  const since = record?.startedAt
+  const left = run?.checkout !== undefined && since !== undefined ? (await branchesSince(run.checkout, since)).filter(branch => branch !== record?.branch) : []
+  if (!own && !record?.earlierPrs?.length && copies.length === 0 && left.length === 0) return []
   // Each copy is its own repository on GitHub: its requests are read where it is, for their states.
   const [states] = await Promise.all([
     cachedPrStates(host.root).catch(() => undefined),
@@ -334,6 +340,11 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
       if (at) await cachedPrStates(at.cwd).catch(() => undefined)
     }),
   ])
+  const leftOn = since !== undefined ? await requestsReadOn(host.root, left, since) : []
+  // The project's, then each copy's: a session with no project has only its copies'.
+  const listed = [...(record?.earlierPrs ?? []), ...leftOn].filter(pr => pr.url !== own?.url)
+  const prs = [...listed.filter((pr, at) => listed.findIndex(other => other.url === pr.url) === at), ...(own ? [own] : []), ...copies]
+  if (prs.length === 0) return []
   host.pullRequestsRead(requestsRead())
   return prs.map(pr => {
     const state = states?.get(pr.url)?.state
