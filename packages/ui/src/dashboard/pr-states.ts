@@ -14,8 +14,10 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
   for (const pr of prs) {
     if (typeof pr?.url !== 'string') continue
     const before = known.get(pr.url)
-    if (before?.state !== pr.state) moved = true
-    known.set(pr.url, pr)
+    if (before?.state !== pr.state || (pr.run !== undefined && pr.run !== before?.run)) moved = true
+    // Whose run it is stays known when a later read does not say it: a project's listing knows no runs.
+    const run = pr.run ?? before?.run
+    known.set(pr.url, { ...pr, ...(run !== undefined ? { run } : {}) })
   }
   if (moved) for (const listener of [...listeners]) listener()
 }
@@ -24,6 +26,11 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
 export function pullRequestState(url: string): { state: PullRequestState; title?: string } | undefined {
   const pr = known.get(url)
   return pr && { state: pr.state, ...(pr.title !== undefined ? { title: pr.title } : {}) }
+}
+
+/** The requests read as the run `id`'s ({@link PullRequestRead.run}), with their numbers. */
+export function requestsOfRun(id: string): (PullRequestRead & { number: number })[] {
+  return [...known.values()].filter((pr): pr is PullRequestRead & { number: number } => pr.run === id && typeof pr.number === 'number')
 }
 
 /** No request read yet, as when the daemon starts: for a test, which reads its own. */

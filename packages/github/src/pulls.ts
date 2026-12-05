@@ -84,7 +84,7 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
 
 /** How every request read here stands, as the newest read of each says: what the lists of runs mark each run's requests by (`pullRequestsRead`). */
 export function requestsRead(): PullRequestRead[] {
-  return [...newest.values()].map(({ request }) => ({ url: request.url, state: listedStateOf(request), ...(request.title ? { title: request.title } : {}), ...(request.branch ? { branch: request.branch } : {}) }))
+  return [...newest.values()].map(({ request }) => ({ url: request.url, number: request.number, state: listedStateOf(request), ...(request.title ? { title: request.title } : {}), ...(request.branch ? { branch: request.branch } : {}) }))
 }
 
 /**

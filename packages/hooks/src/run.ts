@@ -184,6 +184,14 @@ export interface PullRequestRead {
   title?: string
   /** The branch it is from: a branch with an open request is published, and waits on no push. */
   branch?: string
+  /** Its number, as its git host names it. */
+  number?: number
+  /**
+   * The run whose work it is, by its id, where the module that read it knows: a request a working
+   * run opened, which its record names only once the run ends. The lists of runs mark it on the
+   * run's row from then on: its page, its Changes and its row in the sidebar show it at once.
+   */
+  run?: string
 }
 
 /** A pull request of one of a run's copies of other repositories, by the copy's name in the session's folder. */
