@@ -463,7 +463,8 @@ function TokenCount({ tokens }: { tokens: number }) {
 // edited README.md +12 −54"), opening to one bordered panel with a row per step, a line between
 // two rows, each row opening further. `lead` is a row the panel opens with: the session's
 // set-up, before the first turn's steps. A lone call is its own line ("Read AGENTS.md"), opening
-// to its detail, or to the panel when a lead goes with it. A run with no call in it draws nothing.
+// to its detail, or to the panel when a lead goes with it: the lead, then that detail, the call
+// named once, on the line. A run with no call in it draws nothing.
 export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; lead?: ReactNode; live?: { call: Call; since?: string | undefined } | undefined }) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
@@ -528,9 +529,10 @@ export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; l
         ) : (
           <div role="group" aria-label="Steps" className="mt-1.5 flex flex-col divide-y divide-border rounded-lg border border-border">
             {lead && <div className="px-2 py-1.5">{lead}</div>}
+            {/* A lone call the line already names opens, under the lead, to its detail: its line again would name it twice. */}
             {shown.map((step, at) => (
               <div key={at} className="px-2 py-1.5">
-                {step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} />}
+                {step === only ? <CallDetail {...only} /> : step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} />}
               </div>
             ))}
             {live && (
