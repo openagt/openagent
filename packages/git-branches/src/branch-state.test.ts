@@ -139,6 +139,37 @@ test('show: a branch pushed to another remote of the repository, as an agent pus
   }
 })
 
+test("show: a contributor's pull request checked out as `gh pr checkout` does, pushing to their fork by its address, is pushed once that address has the tip", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    // Their fork, known by its address only: no remote of the repository, so no copy of its branches here.
+    const theirs = join(repo, '..', 'contributor.git')
+    await git(['init', '-q', '--bare', theirs], repo)
+    await git(['switch', '-q', '-c', 'pr-12'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'their fix')
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    await git(['config', `branch.pr-12.remote`, theirs], repo)
+    await git(['config', `branch.pr-12.pushRemote`, theirs], repo)
+    await git(['config', `branch.pr-12.merge`, 'refs/heads/fix-links'], repo)
+    await commit(repo, 'b.txt', 'b\n', 'review fix')
+    const [ahead] = await readBranchStates(repo, ['pr-12'], git)
+    assert.equal(ahead!.pushed, false, 'the review fix is not on their branch yet')
+
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    // A push to an address writes no ref here, so the read of a moment ago would answer: a runner of its own asks anew.
+    const [pushed] = await readBranchStates(repo, ['pr-12'], (args, cwd) => git(args, cwd))
+    assert.equal(pushed!.pushed, true, 'their branch has the tip')
+    assert.deepEqual(pushed!.commits.map(c => c.subject), ['review fix', 'their fix'])
+
+    // An address that does not answer has not got it.
+    await git(['config', `branch.pr-12.pushRemote`, join(repo, '..', 'nowhere.git')], repo)
+    const [unreached] = await readBranchStates(repo, ['pr-12'], git)
+    assert.equal(unreached!.pushed, false)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('show: a repository with no remote has no remote and nothing pushed; without a default branch, no base, no commits and no files', async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'branches-state-')))
   try {
