@@ -720,10 +720,13 @@ describe('EventList session line', () => {
     const { unmount } = render(<EventList events={[prompt, call, said]} setup={setup} stick={false} />)
     // The first command is named, as every later one is: the set-up it carries opens with it.
     fireEvent.click(screen.getByRole('button', { name: 'Ran ls' }))
+    // Opened: the set-up, then the command itself, named once, on the line (vike #3833's session named it again under the set-up).
+    expect(screen.getAllByRole('button', { name: 'Ran ls' })).toHaveLength(1)
+    expect(within(screen.getByRole('group', { name: 'Steps' })).getByText('ls')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
     const lines = screen.getByText('agent-1').closest('.flex-col') as HTMLElement
     expect(lines.className).not.toContain('border')
-    expect(screen.getAllByRole('button', { name: 'Ran ls' })[0]!.closest('[data-message-id]')!.querySelector('.tabular-nums')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ran ls' }).closest('[data-message-id]')!.querySelector('.tabular-nums')).toBeNull()
     unmount()
     render(<EventList events={[prompt, said]} setup={setup} stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
