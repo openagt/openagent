@@ -37,6 +37,7 @@ import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
 import { runPrs } from '../lib/pr-marks.js'
+import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
@@ -269,6 +270,8 @@ export function AgentView({
     [shown],
   )
   const openChanges = useOpenChanges()
+  // What the person sent in the session, which ↑ and ↓ bring back into its box.
+  const sent = useMemo(() => sentMessages(whole), [whole])
   const activity = (
     <OpenChanges.Provider value={openChanges}>
     <ActivityPanel
@@ -381,6 +384,7 @@ export function AgentView({
             // The options as the record keeps them; the launcher's until it is there.
             options={card ? card.options : picks?.options}
             codingAccount={card?.codingAccount}
+            sent={sent}
           />
           )}
         </>

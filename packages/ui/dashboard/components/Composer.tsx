@@ -144,8 +144,10 @@ export const Composer = forwardRef<ComposerHandle, {
   draftKey?: string | undefined
   /** The box takes the caret when it opens. */
   autoFocus?: boolean | undefined
+  /** Inside a session: the messages the person sent in it, oldest first, which ↑ and ↓ bring back into the empty box. */
+  sent?: readonly string[] | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -317,6 +319,7 @@ export const Composer = forwardRef<ComposerHandle, {
       label={inAgent ? 'Message' : 'Prompt'}
       {...(carriedDraft ? { initialText: carriedDraft.text, initialFocus: carriedDraft.handedOver || !phone, replacedText: carriedDraft.over } : {})}
       autoFocus={autoFocus}
+      {...(sent ? { sent } : {})}
     />
   )
 
