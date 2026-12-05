@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
-import { deleteRun, findRun, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
+import { deleteRun, findRun, listCopiedSessions, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
 import { COPIES_DIR, RUNS_DIR } from './record.js'
 
 const git = nodeGitRunner()
@@ -152,6 +152,8 @@ test("a session with no project is recorded in each listed project it has a copy
     assert.equal(await readFile(diary!, 'utf8'), '{"kind":"said","text":"hi"}\n', 'and its diary')
     assert.deepEqual(await copies(unlisted.root), [], 'a folder not on the list gets nothing')
     assert.deepEqual(await listRuns(listed.root), [], "never among the project's own runs")
+    assert.deepEqual((await listCopiedSessions(listed.root)).map(run => run.id), [R1], 'listed apart, as the sessions that had a copy of it')
+    assert.deepEqual(await listCopiedSessions(unlisted.root), [])
 
     assert.equal(await patchRun(home, R1, { pr: { number: 3, url: 'https://x/pull/3' } }, deps), true)
     assert.deepEqual(JSON.parse(await readFile(copy!, 'utf8')).pr, { number: 3, url: 'https://x/pull/3' }, 'a late fact reaches the copy')

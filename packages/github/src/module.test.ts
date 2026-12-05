@@ -5,6 +5,7 @@ import { fakeRun } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { COPY_READY_ENV } from '@openagt/git-branches'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
 import { prStates } from './pulls.js'
 
@@ -14,6 +15,9 @@ import { prStates } from './pulls.js'
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 const PR_12: PullRequest = { number: 12, url: 'https://github.com/me/shop/pull/12' }
 const PR_13: PullRequest = { number: 13, url: 'https://github.com/me/shop/pull/13' }
+
+/** The step that points pushes at the account's fork. */
+const STEP = "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos"
 
 /** The module's step of that name, with `deps`. */
 function stepOf(name: string, deps: GithubDeps = {}) {
@@ -39,19 +43,19 @@ test("it works as the run's account first of all, and reads the pull request bac
     (githubModule().hooks['run.step'] ?? []).map(step => [step.order, step.name]),
     [
       [RunOrder.ACCOUNTS, "work as the run's account"],
-      [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project"],
+      [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos"],
       [RunOrder.RECORD - 10, 'read the pull request back'],
     ],
   )
 })
 
-test("a run in a project on GitHub gets the module's skill, with its command; one elsewhere, or with no project, does not", async () => {
+test("a run in a project on GitHub gets the module's skill, with its command, and so does a session with no project, which works on GitHub in its copies; a project elsewhere does not", async () => {
   const skills = githubModule({ onGithub: async dir => dir === SHOP.dir }).hooks['run.skills']!
   const [skill, ...more] = await skills({ project: SHOP })
   assert.deepEqual([skill?.name, skill?.command, more], ['github', 'github', []])
   assert.match(String(skill?.dir), /\/github\/$/, "the package's own folder, its SKILL.md in it")
   assert.deepEqual(await skills({ project: { ...SHOP, dir: '/projects/on-gitlab' } }), [])
-  assert.deepEqual(await skills({}), [])
+  assert.deepEqual((await skills({})).map(one => one.name), ['github'])
 })
 
 test('its skill says an answer to a question asked on GitHub goes there, a line comment\'s in its own thread, not only in the chat', () => {
@@ -308,7 +312,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
 
 test("a run told to publish whose account cannot write to the project has its checkout's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
   const asked: string[] = []
-  const step = stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) })
+  const step = stepOf("push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) })
   const quiet = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x' })
   await step.run(quiet)
   assert.deepEqual(asked, [], 'no publish level: no fork')
@@ -318,9 +322,25 @@ test("a run told to publish whose account cannot write to the project has its ch
   assert.match(publishing.context.join('\n'), /your pushes go to its fork brillout-agent\/vike, and your pull request goes from there into the project/)
 })
 
+test("a session's copies of repos on GitHub push to the account's fork too: the ones made as it starts now, and one its agent brings in later as it is copied in, with `github fork` (#2505)", async () => {
+  const asked: string[] = []
+  const step = stepOf(STEP, { onGithub: async dir => !dir.endsWith('/notes'), pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) })
+  const facts: RunFacts = { 'git-branches': { copies: { folder: '/home/a/.openagent-sessions/s1', branch: 'agent-s1', made: [{ name: 'vike', from: '/projects/vike' }, { name: 'notes', from: '/projects/notes' }] } } }
+  const session = fakeRun({ workspace: '/home/a/.openagent-sessions/s1', options: { publish: 'pr' }, facts })
+  await step.run(session)
+  assert.deepEqual(asked, ['/home/a/.openagent-sessions/s1/vike'], 'a copy of a repository on GitHub alone; the session folder itself is no checkout')
+  assert.match(session.context.join('\n'), /Your GitHub account cannot write to vike, your copy of a repo: your pushes from it go to its fork brillout-agent\/vike/)
+  const [ready] = JSON.parse(session.env[COPY_READY_ENV] ?? '[]') as string[][]
+  assert.deepEqual(ready?.slice(-1), ['fork'])
+  assert.match(ready?.[1] ?? '', /\/github\/bin\/github$/, "this package's own command, run as `branches add` copies a project in")
+  const quiet = fakeRun({ workspace: '/home/a/.openagent-sessions/s2', facts })
+  await step.run(quiet)
+  assert.equal(quiet.env[COPY_READY_ENV], undefined, 'not told to publish: no fork, and none made for a copy brought in later')
+})
+
 test("a run whose fork GitHub would not bring up to the project for want of the workflow scope has its agent told why its push will be refused, and the two ways out", async () => {
   const behind = 'gh: Upstream commits contain workflow changes, which require the `workflow` scope or `workflows` permission to merge. (HTTP 422)'
-  const step = stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind }) })
+  const step = stepOf("push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind }) })
   const run = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x', options: { publish: 'pr' } })
   run.env['GH_CONFIG_DIR'] = '/home/a/.openagent-github/brillout-agent'
   await step.run(run)
@@ -328,6 +348,6 @@ test("a run whose fork GitHub would not bring up to the project for want of the 
   assert.match(told, /Your push to it will be refused: GitHub refused it: the fork brillout-agent\/vike is behind the project, which changed files under \.github\/workflows since/)
   assert.match(told, /GH_CONFIG_DIR=\/home\/a\/\.openagent-github\/brillout-agent gh auth refresh -h github\.com -s workflow --insecure-storage, or press Sync fork on https:\/\/github\.com\/brillout-agent\/vike/)
   const other = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-x', options: { publish: 'pr' } })
-  await stepOf("push to the account's fork where it cannot write to the project", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) }).run(other)
+  await stepOf("push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) }).run(other)
   assert.match(other.context.join('\n'), /The fork could not be brought up to the project: gh: There are merge conflicts \(HTTP 409\)\./)
 })

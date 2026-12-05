@@ -35,7 +35,7 @@ export {
   type AnyDiaryLine,
 } from './record.js'
 export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsReader, type RunEntry } from './records.js'
-export { listRuns, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
+export { listRuns, listCopiedSessions, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
 export { accountTurn } from './accounts/turn.js'
 export { configFile, writePrivate } from './private-files.js'
 // The images a person's messages go with, kept on this computer only.

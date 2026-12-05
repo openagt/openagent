@@ -32,7 +32,8 @@ test("the modules on: with no project, the plugins every project has; in a proje
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
-    assert.deepEqual(await choices(SESSIONS_ID), { core: [], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }] }, 'ask starts on')
+    // github's skill is a session's with no project too: it works on GitHub in its copies of repos.
+    assert.deepEqual(await choices(SESSIONS_ID), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }] }, 'ask starts on')
     const every = (await choices(SESSIONS_ID, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
     assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')

@@ -1,7 +1,8 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
-import { errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
+import { fileURLToPath } from 'node:url'
+import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sameLogin, PERSON_INFO, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
@@ -124,10 +125,11 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
-      'run.skills': async ({ project }) => (project && (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
+      // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
+      'run.skills': async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
       'run.step': [
         { order: RunOrder.ACCOUNTS, name: "work as the run's account", run: ctx => workAsAccount(ctx, onGithub, workAs) },
-        { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project", run: ctx => pushToFork(ctx, onGithub, forkFor) },
+        { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch) },
       ],
     },
@@ -199,21 +201,37 @@ function realPath(path: string): string {
  * pushes to the account's fork, made ready now: the session of vikejs/vike as brillout-agent pushed to the project, was
  * refused, and ended with no pull request. Its checkout pushes there from here on, and its pull request goes from there.
  * Where that could not be settled (GitHub not reached, a fork that cannot be made ready), the run is told what failed; its
- * push then says why.
+ * push then says why. So do its copies of repos on GitHub, the ones made as it starts, and the ones its agent brings in
+ * later (`branches add`, made ready with `github fork` as they are copied in): a session started with "Any projects" that
+ * copied vike in pushed to vikejs/vike, and was refused.
  */
 async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<boolean>, forkFor: (cwd: string, env: Record<string, string>) => Promise<PushTarget>): Promise<void> {
   const publish = ctx.options.publish
   if (publish !== 'branch' && publish !== 'pr' && publish !== 'merge') return
-  if (!ctx.project || !ctx.workspace || !(await onGithub(ctx.project.dir))) return
-  const target = await forkFor(ctx.workspace, { ...ctx.env })
-  // The agent is told, with its prompt: where its branch goes, or why it cannot go to a fork.
-  if (!target.ok) ctx.context.push(`Where your pushes go could not be settled: ${target.error}.`)
-  else if (target.fork !== undefined) {
-    ctx.context.push(`Your GitHub account cannot write to this project: your pushes go to its fork ${target.fork}, and your pull request goes from there into the project.`)
-    // A fork left behind: said with why, its push refused until it is brought up.
-    if (target.behind !== undefined) ctx.context.push(needsWorkflowScope(target.behind) ? `Your push to it will be refused: ${forkBehindLine(target.fork, ctx.env['GH_CONFIG_DIR'])}.` : `The fork could not be brought up to the project: ${target.behind}.`)
+  // A project its agent brings in later (`branches add`) is made ready the same way, as it is copied in, before the agent works in it.
+  ctx.env[COPY_READY_ENV] = JSON.stringify([[process.execPath, GITHUB_BIN, 'fork']])
+  if (ctx.project && ctx.workspace && (await onGithub(ctx.project.dir))) tellWhereTo(ctx, await forkFor(ctx.workspace, { ...ctx.env }))
+  // Its copies of repos are checkouts of its own as well: a session started with "Any projects" works in them alone.
+  const copies = ctx.facts['git-branches']?.copies
+  for (const copy of copies?.made ?? []) {
+    const dir = join(copies!.folder, copy.name)
+    if (await onGithub(dir)) tellWhereTo(ctx, await forkFor(dir, { ...ctx.env }), copy.name)
   }
 }
+
+/** The agent is told, with its prompt, where its branch goes, or why it cannot go to a fork: of the project's checkout, or of its copy `copy`. */
+function tellWhereTo(ctx: RunContext, target: PushTarget, copy?: string): void {
+  const its = copy !== undefined ? `${copy}, your copy of a repo` : 'this project'
+  if (!target.ok) ctx.context.push(`Where your pushes ${copy !== undefined ? `from ${copy} ` : ''}go could not be settled: ${target.error}.`)
+  else if (target.fork !== undefined) {
+    ctx.context.push(`Your GitHub account cannot write to ${its}: your pushes ${copy !== undefined ? 'from it ' : ''}go to its fork ${target.fork}, and your pull request goes from there into the ${copy !== undefined ? 'repository' : 'project'}.`)
+    // A fork left behind: said with why, its push refused until it is brought up.
+    if (target.behind !== undefined) ctx.context.push(needsWorkflowScope(target.behind) ? `Your push to it will be refused: ${forkBehindLine(target.fork, ctx.env['GH_CONFIG_DIR'])}.` : `The fork could not be brought up to the ${copy !== undefined ? 'repository' : 'project'}: ${target.behind}.`)
+  }
+}
+
+/** This package's command, beside `dist/`: what a copy brought in later is made ready with. */
+const GITHUB_BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
 
 /**
  * The run works as one of OpenAgent's GitHub accounts, never the person's own login: the one
