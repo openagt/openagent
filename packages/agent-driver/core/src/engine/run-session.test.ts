@@ -358,6 +358,35 @@ test("a copy the agent adds itself while its turn runs (its `add` command) is th
   }
 })
 
+test("a copy the agent adds while its turn runs is on the session's live record at once, not only once the turn ends: its project lists the session while it works", async () => {
+  const home = await freshHome()
+  const other = await repoWithoutOrigin()
+  try {
+    let during: unknown
+    const driver: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Added it.' }] }).start(opts)
+        return wrap(fake, async () => {
+          await addSessionRepos(sessionsHome(), ID, [], [other])
+          // The turn goes on: the record is read as a list reads it, while it says running.
+          const folder = sessionFolder(sessionsHome(), ID)
+          for (let tries = 0; tries < 100 && during === undefined; tries++) {
+            during = (await readLiveCard(folder, ID))?.caller?.['repos']
+            if (during === undefined) await new Promise(resolve => setTimeout(resolve, 20))
+          }
+        })
+      },
+    }
+    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    assert.equal(outcome.status, 'done')
+    assert.deepEqual(during, [{ name: 'repo', from: other }])
+    assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [{ name: 'repo', from: other }], 'once, at its end too')
+  } finally {
+    await removeRepo(other)
+  }
+})
+
 test('a resume with a message that gives a session with no project a repo: copied as the run goes on, its agent told where, and the record keeping it beside the ones it had', async () => {
   const home = await freshHome()
   const one = await testRepo()

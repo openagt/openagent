@@ -1,4 +1,4 @@
-import { mkdir, readdir, realpath, rm, rmdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { checkoutRoot, nodeGitRunner, originDefaultBranch } from './git.js'
 import { type GitRunner, isBranchName, originUrl } from '@openagt/hooks'
@@ -131,15 +131,20 @@ export async function openSessionFolder(home: string, id: string, repos: readonl
     const copy = join(path, repo.name)
     if (await stat(copy).then(() => true, () => false)) continue
     made.push(repo)
-    await git(['clone', '--quiet', '--', repo.from, copy], path)
+    // Made under a name no copy has, and named once whole: whoever watches the folder (the session's
+    // own process, `found`) sees a copy appear complete, never one half made. One a stop left half made goes.
+    const making = join(path, `.${repo.name}.making`)
+    await rm(making, { recursive: true, force: true })
+    await git(['clone', '--quiet', '--', repo.from, making], path)
     const origin = await originUrl(repo.from, git)
-    await git(origin ? ['remote', 'set-url', 'origin', origin] : ['remote', 'remove', 'origin'], copy)
+    await git(origin ? ['remote', 'set-url', 'origin', origin] : ['remote', 'remove', 'origin'], making)
     if (repo.base !== undefined && !origin) throw new Error(`${repo.name} has no origin to start from ${repo.base}`)
-    const start = origin ? await originStart(copy, repo.base, git) : undefined
-    await git(['checkout', '--quiet', '--no-track', '-b', agentBranchName(id), ...(start !== undefined ? [start] : [])], copy)
+    const start = origin ? await originStart(making, repo.base, git) : undefined
+    await git(['checkout', '--quiet', '--no-track', '-b', agentBranchName(id), ...(start !== undefined ? [start] : [])], making)
     // Where the copy starts, kept in the copy itself: what it holds beyond it is the session's work, pushed or not.
-    await git(['config', START_KEY, (await git(['rev-parse', 'HEAD'], copy)).trim()], copy)
-    await git(['config', FROM_KEY, repo.from], copy)
+    await git(['config', START_KEY, (await git(['rev-parse', 'HEAD'], making)).trim()], making)
+    await git(['config', FROM_KEY, repo.from], making)
+    await rename(making, copy)
   }
   return { path, made }
 }
