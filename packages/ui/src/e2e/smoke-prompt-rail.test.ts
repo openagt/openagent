@@ -1,0 +1,65 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import type { Page } from 'playwright-core'
+import { needsChrome, smoke } from './smoke.js'
+
+// The jump list at the chat's left (#2503), in a real browser (smoke.ts): its dashes laid out, the
+// card under the pointer, a click that scrolls the chat to the message, and the arrow to the next.
+
+const { flow, start } = smoke()
+
+// No word the scripted agent acts on (`ask`, `hold`, … in e2e/README.md): each one it answers `done: <message>`.
+const TASKS = ['add a footer', 'make it blue', 'add a header', 'fix the logo', 'tidy the menu']
+
+/** Where the row of the message `words` stands in the chat's view, from its top, in pixels. */
+async function rowTop(page: Page, words: string): Promise<number> {
+  return page.evaluate<number>(`(() => {
+    const view = document.querySelector('[aria-label="Agent output"]')
+    const row = [...view.querySelectorAll('[data-prompt]')].find(one => one.textContent.includes(${JSON.stringify(words)}))
+    return row.getBoundingClientRect().top - view.getBoundingClientRect().top
+  })()`)
+}
+
+test("the jump list at a session's left: a dash per message, its card under the pointer, a click and its arrows scroll the chat to the message", needsChrome, async () => {
+  await flow('prompt-rail', async page => {
+    // Wide enough that the chat, beside the Activity panel, leaves room at its left; short enough that it scrolls.
+    await page.setViewportSize({ width: 1600, height: 560 })
+    await start(page, TASKS[0]!)
+    await page.getByText(`done: ${TASKS[0]}`, { exact: true }).waitFor()
+    const box = page.getByRole('textbox', { name: 'Message', exact: true })
+    for (const task of TASKS.slice(1)) {
+      await box.click()
+      await page.keyboard.type(task)
+      await page.keyboard.press('Enter')
+      await page.getByText(`done: ${task}`, { exact: true }).waitFor()
+    }
+
+    const rail = page.getByTestId('prompt-rail')
+    assert.equal(await rail.getAttribute('data-standing'), 'true', 'the chat leaves room at its left: the rail stands there')
+    assert.equal(await rail.locator('[data-rail-strip]').count(), TASKS.length)
+    const jump = rail.getByRole('button', { name: /^Jump to message/ })
+    const at = (await jump.boundingBox())!
+    // Over the first dash: its card says the message and the agent's answer.
+    await page.mouse.move(at.x + 4, at.y + 1)
+    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), `${TASKS[0]}\ndone: ${TASKS[0]}`)
+    assert.equal(await jump.getAttribute('aria-label'), `Jump to message: ${TASKS[0]}`)
+
+    // The chat opens at its end; a click takes it to the first message, under the page's top bar.
+    assert.ok((await rowTop(page, TASKS[0]!)) < 0, 'the first message is above the view')
+    await page.mouse.click(at.x + 4, at.y + 1)
+    await page.waitForTimeout(800)
+    const chatTop = await page.evaluate<number>(`Number.parseFloat(getComputedStyle(document.querySelector('[aria-label="Agent output"]')).scrollPaddingTop) || 0`)
+    const top = await rowTop(page, TASKS[0]!)
+    assert.ok(top >= chatTop && top <= chatTop + 48, `the first message stands under the top bar (${top}px, the bar ${chatTop}px)`)
+    await page.mouse.move(at.x + 4, at.y - 40)
+
+    assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
+    // The arrow under the rail goes to the message after the one being read.
+    const next = page.getByRole('button', { name: 'Next message' })
+    await next.hover()
+    await next.click()
+    await page.waitForTimeout(800)
+    const second = await rowTop(page, TASKS[1]!)
+    assert.ok(second >= chatTop && second <= chatTop + 48, `the second message stands under the top bar (${second}px)`)
+  })
+})
