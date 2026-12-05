@@ -25,3 +25,23 @@ test('each run with a pull request is marked with how it stands and its title, a
   const [copied] = withPrStates([{ ...run('g'), copyPrs: [{ repo: 'site', number: 8, url: 'https://example.com/pull/8' }] }], states)
   assert.deepEqual(copied!.copyPrs, [{ repo: 'site', number: 8, url: 'https://example.com/pull/8', state: 'draft' }])
 })
+
+test("a working run's row has the requests read as its own before its record names them: the one on its branch is its request, the others its earlier ones; a request its record names is not said twice", () => {
+  const url = (number: number) => `https://example.com/pull/${number}`
+  const working: AgentMeta = { id: 'w', status: 'running', startedAt: '2026-12-05T21:38:42.875Z', updatedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-session-many-prs' }
+  const read = new Map([[url(2511), { state: 'open' as const, title: 'Every pull request a session opens shows on its page' }], [url(2508), { state: 'merged' as const }]])
+  const ofRun = (id: string) =>
+    id === 'w'
+      ? [
+          { number: 2511, url: url(2511), branch: 'agent-session-many-prs' },
+          { number: 2508, url: url(2508), branch: 'agent-merged-pr-leaves-queue' },
+        ]
+      : []
+  const states = { get: (one: string) => read.get(one), ofRun }
+  const [marked, other] = withPrStates([working, { ...working, id: 'x' }], states)
+  assert.deepEqual([marked!.pr, marked!.prState, marked!.prTitle, marked!.earlierPrs], [{ number: 2511, url: url(2511) }, 'open', 'Every pull request a session opens shows on its page', [{ number: 2508, url: url(2508), state: 'merged' }]])
+  assert.deepEqual(other, { ...working, id: 'x' }, "another run's row is left as it was")
+  // Once it ended, its record names them: each is said once.
+  const [ended] = withPrStates([{ ...working, status: 'done', pr: { number: 2511, url: url(2511) }, earlierPrs: [{ number: 2508, url: url(2508) }] }], states)
+  assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
+})

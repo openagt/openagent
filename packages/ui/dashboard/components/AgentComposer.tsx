@@ -77,6 +77,7 @@ export function AgentComposer({
   overBox,
   options,
   codingAccount,
+  sent,
 }: {
   projectId: string
   /** Which run this addresses (#749). */
@@ -114,6 +115,8 @@ export function AgentComposer({
   /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
   options?: RunOptions | undefined
   codingAccount?: string | undefined
+  /** The messages the person sent in the session, oldest first: ↑ and ↓ bring them back into the empty box. */
+  sent?: readonly string[] | undefined
 }) {
   const composerRef = useRef<ComposerHandle>(null)
   useEffect(() => {
@@ -319,6 +322,7 @@ export function AgentComposer({
         submitLabel="Send"
         submitBusyLabel={live ? 'Sending…' : 'Continuing…'}
         inAgent
+        {...(sent ? { sent } : {})}
         sessionRow={row}
         overBox={overBox}
         sessionContext={context}

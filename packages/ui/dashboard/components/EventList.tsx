@@ -23,6 +23,8 @@ import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
 import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ImageTiles } from './ImageTiles.js'
+import { PromptRail } from './PromptRail.js'
+import { railItems, type RailRow } from '../lib/prompt-rail.js'
 import { useImageStore } from '../lib/box-images.js'
 import {
   MessageScroller,
@@ -1251,6 +1253,16 @@ export function EventList({
     if (changes.last.length === 0) footers.set(last.row, last.text)
     else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
+  // The jump list at the chat's left (#2503): each message the person sent, with the agent's last words of its turn.
+  const rail = railItems(
+    [...listed].map((e): RailRow => {
+      const steered = steeredText(e)
+      const message = steered ?? textOf(e)
+      if (message === null) return null
+      const own = (isTurnBoundary(e) || steered !== undefined) && answeredQuestion(message) === undefined
+      return own ? { id: idOf(e), sent: message } : isTurnBoundary(e) ? null : { said: message }
+    }),
+  )
   // The open question the keys answer: the newest.
   const asking = [...shown].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
   // The question the chat opened on, which takes the focus from the message box; one asked later does not.
@@ -1416,6 +1428,7 @@ export function EventList({
             {tail}
           </MessageScrollerContent>
         </MessageScrollerViewport>
+        <PromptRail items={rail} viewport={viewport} byHand={() => scrollKeyed.current?.()} />
         <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
       </MessageScroller>
       {/* After the scroller, so the rows are measured and its own opening place is already applied. */}

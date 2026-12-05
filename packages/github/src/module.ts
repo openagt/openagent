@@ -17,6 +17,7 @@ import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
+import { branchesSince } from './left-branches.js'
 import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
@@ -42,6 +43,10 @@ export interface WorkingAs {
 export interface GithubDeps {
   /** The newest pull request whose head is `branch` in the project at `dir`, open or closed; none when there is none, or GitHub cannot say. */
   requestOfBranch?: (dir: string, branch: string) => Promise<PullRequest | undefined>
+  /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first; none where GitHub cannot say. */
+  requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<PullRequest[]>
+  /** The branches the checkout at `dir` has been on since a time (`left-branches.ts`). */
+  branchesSince?: (dir: string, since: string) => Promise<string[]>
   /** Whether the repository at `dir` is on GitHub. */
   onGithub?: (dir: string) => Promise<boolean>
   /** OpenAgent's account `user`, else the one runs use, as a run in the repository at `dir` works as it, its commits made in `commitsIn`; throws when OpenAgent has no such account. */
@@ -78,6 +83,10 @@ const githubPeople = keptPeople(async (dir, emails) => {
 
 export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const requestOfBranch = deps.requestOfBranch ?? branchRequest
+  const requestsOpened = deps.requestsOpened ?? requestsOpenedOn
+  const leftOf = deps.branchesSince ?? branchesSince
+  // When each run's agent started, in this process: the requests it opens are the ones opened since.
+  const started = new WeakMap<RunContext, string>()
   const onGithub = deps.onGithub ?? (async (dir: string) => (await homeUrlFor(dir).catch(() => undefined)) !== undefined)
   const workAs = deps.workAs ?? openagentAccount
   const forkFor = deps.pushTarget ?? ((cwd: string, env: Record<string, string>) => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true }))
@@ -86,6 +95,15 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
   const ownLogins = deps.ownLogins ?? personsLogins
+  /** The requests the run's agent opened on the branches its checkout left since it started: a session sent one task after another opens one on each. */
+  const left = (ctx: RunContext) => async (dir: string, branch: string): Promise<PullRequest[]> => {
+    const since = started.get(ctx)
+    if (since === undefined || ctx.workspace === undefined) return []
+    const branches = (await leftOf(ctx.workspace, since).catch(() => [])).filter(name => name !== branch)
+    if (branches.length === 0) return []
+    const author = ctx.facts.github?.account
+    return requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])
+  }
   return defineModule({
     name: 'github',
     hooks: {
@@ -121,7 +139,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         ])
         // A request a run just opened, which the listing does not have yet, is said as its page says it.
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
-        const items = [...requestsWaiting([...open, ...opened], runs, own), ...copyRequestsWaiting(runs, requestsRead())]
+        const all = [...open, ...opened]
+        const items = [...requestsWaiting(all, runs, own, await leftByWorkingRuns(all, runs, leftOf)), ...copyRequestsWaiting(runs, requestsRead())]
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
@@ -130,7 +149,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
       'run.step': [
         { order: RunOrder.ACCOUNTS, name: "work as the run's account", run: ctx => workAsAccount(ctx, onGithub, workAs) },
         { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
-        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch) },
+        { order: RunOrder.RUN - 1, name: 'note when the agent starts', run: ctx => void started.set(ctx, new Date().toISOString()) },
+        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, left(ctx)) },
       ],
     },
   })
@@ -309,19 +329,21 @@ async function personsLogins(app: AppContext): Promise<string[]> {
 }
 
 /**
- * The project's open pull requests waiting on the person to merge them: a run's, by the request
- * its record names, else by the branch a run worked on (the newest run on it: a branch name reused
- * by a later run, or a run continued on it, is that run's now), where a press of its row goes to the
- * run; and one of no run that one of the person's own logins (`own`) opened, which opens on GitHub.
- * The project's other open requests, someone else's or another agent's, are not the person's to
- * merge: they are left out, and out of the count. A draft of no run is not asking for review, so it
- * is left out; a draft on a run's branch is not: the agent opened it as a draft so it does not ask
- * reviewers, and nothing else would say the work is there.
+ * The project's open pull requests waiting on the person to merge them: a run's, by the requests its
+ * record names (its own, and the ones it opened before), else by the branch a run worked on (the
+ * newest run on it: a branch name reused by a later run, or a run continued on it, is that run's
+ * now), else by a branch a working run's checkout left since it started (`left`, by run: a session
+ * sent one task after another opens a request on each task's branch, and its record names them only
+ * once it ends), where a press of its row goes to the run; and one of no run that one of the
+ * person's own logins (`own`) opened, which opens on GitHub. The project's other open requests,
+ * someone else's or another agent's, are not the person's to merge: they are left out, and out of
+ * the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
+ * branch is not: the agent opened it as a draft so it does not ask reviewers, and nothing else would
+ * say the work is there.
  */
-export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], own: readonly string[]): AttentionItem[] {
-  const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], own: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map()): AttentionItem[] {
   return open.flatMap((pr): AttentionItem[] => {
-    const run = newest.find(one => one.pr?.url === pr.url) ?? (pr.headRefName !== undefined ? newest.find(one => one.branch === pr.headRefName) : undefined)
+    const run = runOfRequest(pr, runs, left)
     if (!run && (pr.isDraft || pr.author === undefined || !own.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
       {
@@ -337,6 +359,31 @@ export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSumma
       },
     ]
   })
+}
+
+/** The run an open request is of, as {@link requestsWaiting} says it; none for a request no run opened. */
+function runOfRequest(pr: OpenPr, runs: readonly RunSummary[], left: ReadonlyMap<string, readonly string[]> = new Map()): RunSummary | undefined {
+  const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  const branch = pr.headRefName
+  return (
+    newest.find(one => one.pr?.url === pr.url || one.earlierPrs?.some(earlier => earlier.url === pr.url)) ??
+    (branch !== undefined ? (newest.find(one => one.branch === branch) ?? newest.find(one => left.get(one.id)?.includes(branch) && openedSince(pr, one.startedAt))) : undefined)
+  )
+}
+
+/** Whether a request was opened at or after `since`; one whose opening time is unknown may have been. */
+function openedSince(pr: OpenPr, since: string): boolean {
+  return pr.createdAt === undefined || Date.parse(pr.createdAt) >= Date.parse(since)
+}
+
+/**
+ * The branches each working run's checkout left since it started, by run, read only when an open
+ * request opened since one started is of no run otherwise: the ones its record will name once it ends.
+ */
+async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
+  const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined)
+  if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt)) && !runOfRequest(pr, runs))) return new Map()
+  return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt).catch(() => [])] as const)))
 }
 
 /**
@@ -378,23 +425,36 @@ async function branchRequest(dir: string, branch: string): Promise<PullRequest |
   return newest ? { number: newest.number, url: newest.url } : undefined
 }
 
+/** The requests of the project at `dir` opened since a time from any of these branches, oldest first; none for a project that is not on GitHub. */
+async function requestsOpenedOn(dir: string, { branches, since, author }: { branches: readonly string[]; since: string; author?: string }): Promise<PullRequest[]> {
+  if ((await homeUrlFor(dir).catch(() => undefined)) === undefined) return []
+  const listed = await listRequests(dir, { since })
+  return listed
+    .filter(pr => branches.includes(pr.branch) && (author === undefined || (pr.author !== undefined && sameLogin(pr.author, author))))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(pr => ({ number: pr.number, url: pr.url }))
+}
+
 /**
  * The pull request the agent opened, if any, read back off the branch the run's work is on; a
  * run with no branch has none. The run's request and the ones it opened before: a request other
  * than the run's puts that one among the earlier ones, each once, and never the run's own, so work
- * moved back to a branch takes its request back. The earlier ones are said whenever the run has
- * had any, so a list emptied by the work moving back is said too.
+ * moved back to a branch takes its request back. The requests it opened on branches it left on the
+ * way (`leftOn`: a session sent one task after another, each on a branch of its own, all in one
+ * run) are earlier ones too, oldest first. The earlier ones are said whenever the run has had any,
+ * so a list emptied by the work moving back is said too.
  */
-async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>): Promise<void> {
+async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<void> {
   await readCopyRequests(ctx, requestOfBranch)
   const branch = ctx.facts['git-branches']?.branch
   if (branch === undefined || !ctx.project) return
   const before = ctx.facts.github ?? {}
-  const pr = await requestOfBranch(ctx.project.dir, branch).catch(() => undefined)
+  const [pr, left] = await Promise.all([requestOfBranch(ctx.project.dir, branch).catch(() => undefined), leftOn(ctx.project.dir, branch)])
   let named = before.pr
   let earlier = before.earlierPrs ?? []
   if (pr && named && pr.url !== named.url) earlier = [...earlier, { number: named.number, url: named.url }]
   if (pr) named = pr
+  earlier = [...earlier, ...left]
   earlier = earlier.filter((one, at) => one.url !== named?.url && earlier.findIndex(other => other.url === one.url) === at)
   ctx.facts.github = {
     ...(before.account !== undefined ? { account: before.account } : {}),

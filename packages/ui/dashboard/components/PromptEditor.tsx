@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from 'tiptap-markdown'
 import { createDocument, type Editor, type JSONContent, type Range } from '@tiptap/core'
+import type { EditorView } from '@tiptap/pm/view'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
 import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { makeTrigger } from './prompt-editor/suggestion.js'
@@ -83,6 +84,23 @@ interface PromptEditorProps {
   replacedText?: string | undefined
   /** Take the caret as soon as the editor exists. */
   autoFocus?: boolean
+  /** The messages sent before from this box, oldest first: ↑ in the empty box brings back the newest, ↑ again the one before, ↓ the next, then the empty box (#2503). */
+  sent?: readonly string[]
+}
+
+/** Whether the caret, with nothing selected, is on the box's first line (`up`) or its last (`down`): where ↑ or ↓ has no line left to move to. */
+function onEdgeLine(view: EditorView, edge: 'up' | 'down'): boolean {
+  // The caret as the page has it: the editor reads a move of the browser's own a moment after it, and ↑ pressed again
+  // within that moment would be measured from where the caret was.
+  ;(view as unknown as { domObserver?: { flush(): void } }).domObserver?.flush()
+  const { $from, empty } = view.state.selection
+  if (!empty || $from.index(0) !== (edge === 'up' ? 0 : view.state.doc.childCount - 1)) return false
+  try {
+    return view.endOfTextblock(edge)
+  } catch {
+    // No layout to measure (a page drawn without one): the block is its one line.
+    return true
+  }
 }
 
 /** Insert a token chip at the suggestion range, followed by a space. */
@@ -117,7 +135,7 @@ function promptItemId(prompt: OfferedPrompt): string {
 }
 
 export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(function PromptEditor(
-  { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], commands, prompts = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false },
+  { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], commands, prompts = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false, sent = [] },
   ref,
 ) {
   const [isEmpty, setIsEmpty] = useState(true)
@@ -143,6 +161,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   const onMentionRemovedRef = useRef(onMentionRemoved)
   const onChangeRef = useRef(onChange)
   const onSubmitRef = useRef(onSubmit)
+  const sentRef = useRef(sent)
   useEffect(() => {
     projectsRef.current = projects
     filesRef.current = files
@@ -155,6 +174,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     onMentionRemovedRef.current = onMentionRemoved
     onChangeRef.current = onChange
     onSubmitRef.current = onSubmit
+    sentRef.current = sent
   })
 
   // The `@`/`#` chips currently in the doc, as their serialized texts. Deleting a chip must also
@@ -207,9 +227,47 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     return prompt && { label: prompt.label, text: prompt.text }
   }
 
+  // The editor, for the key handler, whose closure is built before useEditor answers.
+  const liveEditor = useRef<Editor | null>(null)
+  // The sent message ↑ or ↓ brought back, by its place among them, and the box as it showed it: an edit makes it a draft, which the keys leave alone.
+  const recalled = useRef<{ at: number; shows: string } | null>(null)
+  const emptyBox = (ed: Editor): void => {
+    ed.commands.clearContent()
+    syncMentions(ed)
+    setIsEmpty(true)
+    onChangeRef.current('')
+  }
+  // ↑ (`step` -1) and ↓ (+1) through the sent messages, as Claude Code's box and T3 Code's take them: only from an empty box,
+  // or one still showing a message they brought back, the caret on its first line for ↑ and its last for ↓; never over a draft.
+  const recall = (view: EditorView, step: -1 | 1): boolean => {
+    const ed = liveEditor.current
+    const sentNow = sentRef.current
+    if (!ed || sentNow.length === 0) return false
+    if (recalled.current && recalled.current.shows !== ed.storage.markdown.getMarkdown()) recalled.current = null
+    const at = recalled.current?.at
+    if (at === undefined) {
+      if (step > 0 || !ed.isEmpty) return false
+      loadTemplateInto(ed, sentNow[sentNow.length - 1]!)
+      recalled.current = { at: sentNow.length - 1, shows: ed.storage.markdown.getMarkdown() }
+      return true
+    }
+    if (!onEdgeLine(view, step < 0 ? 'up' : 'down')) return false
+    const next = at + step
+    if (next < 0) return false
+    if (next >= sentNow.length) {
+      recalled.current = null
+      emptyBox(ed)
+      return true
+    }
+    loadTemplateInto(ed, sentNow[next]!)
+    recalled.current = { at: next, shows: ed.storage.markdown.getMarkdown() }
+    return true
+  }
+
   const editor = useEditor({
     immediatelyRender: false,
     onCreate: ({ editor: created }) => {
+      liveEditor.current = created
       if (autoFocus && keysUntaken()) created.commands.focus('end')
     },
     extensions: [
@@ -305,6 +363,12 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         'aria-placeholder': placeholder,
       },
       handleKeyDown: (view, event) => {
+        // ↑ and ↓ bring back the messages sent before; an open `/`, `@` or `#` menu keeps them for its own list.
+        const step = pressed(event, 'earlierMessage') ? -1 : pressed(event, 'laterMessage') ? 1 : 0
+        if (step !== 0 && view.dom.getAttribute('aria-expanded') !== 'true' && recall(view, step)) {
+          event.preventDefault()
+          return true
+        }
         if (pressed(event, 'sendLater')) {
           event.preventDefault()
           onSubmitRef.current(true)
@@ -334,10 +398,12 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   useImperativeHandle(ref, () => ({
     clear: () => {
       const draft = editor?.getJSON() ?? {}
-      editor?.commands.clearContent()
-      if (editor) syncMentions(editor)
-      setIsEmpty(true)
-      onChangeRef.current('')
+      recalled.current = null
+      if (editor) emptyBox(editor)
+      else {
+        setIsEmpty(true)
+        onChangeRef.current('')
+      }
       return draft
     },
     restore: draft => {
