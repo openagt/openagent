@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { JUMP_OFFSET, RAIL_MIN_ITEMS, currentItem, itemAt, markCount, markOf, plainWords, railHeight, topPercent, turnInView, type RailItem } from '../lib/prompt-rail.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
 import { useMessageScroller } from './ui/message-scroller.js'
 
 // The jump list at the chat's left edge (#2503), as T3 Code's timeline minimap draws it: a dash per
@@ -203,9 +204,10 @@ export function PromptRail({ items, viewport, byHand }: {
               )
             })}
             {card && shown !== null && (
-              // Only drawn: it lies over the chat's column, and the rail under it keeps following the pointer.
+              // Only drawn: it lies over the chat's column, and the rail under it keeps following the pointer. A menu's
+              // surface, solid: the chat under it does not show through.
               <span role="presentation" data-testid="prompt-rail-card" className="pointer-events-none absolute left-8 w-80 -translate-y-1/2" style={{ top: `${topPercent(shown, count)}%` }}>
-                <span className="block rounded-lg border border-border bg-popover p-3 text-left text-popover-foreground shadow-xl shadow-black/25">
+                <span data-testid="prompt-rail-card-surface" className={cn(MENU_SURFACE_CLASS, 'block p-3 text-left')}>
                   <span className="block truncate text-sm leading-5 font-medium">{plainWords(card.text)}</span>
                   {card.answer !== undefined && plainWords(card.answer) !== '' && <span className="mt-1 line-clamp-3 text-sm leading-5 text-muted-foreground">{plainWords(card.answer)}</span>}
                 </span>

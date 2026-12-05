@@ -43,6 +43,23 @@ test("the jump list at a session's left: a dash per message, its card under the 
     await page.mouse.move(at.x + 4, at.y + 1)
     assert.equal(await page.getByTestId('prompt-rail-card').innerText(), `${TASKS[0]}\ndone: ${TASKS[0]}`)
     assert.equal(await jump.getAttribute('aria-label'), `Jump to message: ${TASKS[0]}`)
+    // The card is read over the chat: its surface is solid, and over the message rows beside it.
+    await page.mouse.move(at.x + 4, at.y + at.height - 1)
+    assert.match(await page.getByTestId('prompt-rail-card').innerText(), new RegExp(`^${TASKS.at(-1)}\n`))
+    assert.deepEqual(await page.evaluate<{ alpha: number; onTop: boolean }>(`(() => {
+      const card = document.querySelector('[data-testid="prompt-rail-card"]')
+      const surface = document.querySelector('[data-testid="prompt-rail-card-surface"]')
+      const colour = getComputedStyle(surface).backgroundColor
+      const alpha = colour.startsWith('rgba') || colour.includes('/') ? Number(colour.match(/[\\d.]+(?=\\s*\\)$)/)[0]) : colour === 'transparent' ? 0 : 1
+      // The card lets the pointer through to the rail: for the check alone, it takes the pointer, as what is drawn on top does.
+      card.style.pointerEvents = 'auto'
+      const box = surface.getBoundingClientRect()
+      const onTop = [[box.left + box.width / 2, box.top + box.height / 2], [box.right - 8, box.top + 8], [box.right - 8, box.bottom - 8]]
+        .every(([x, y]) => card.contains(document.elementFromPoint(x, y)))
+      card.style.pointerEvents = ''
+      return { alpha, onTop }
+    })()`), { alpha: 1, onTop: true })
+    await page.mouse.move(at.x + 4, at.y + 1)
 
     // The chat opens at its end; a click takes it to the first message, under the page's top bar.
     assert.ok((await rowTop(page, TASKS[0]!)) < 0, 'the first message is above the view')
