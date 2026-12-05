@@ -105,6 +105,23 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
   return cards
 }
 
+/**
+ * The sessions with no project that had a copy of the project (`COPIES_DIR`), as their records were
+ * copied into its data, each with the person it is kept under: what works on the project from a
+ * session of no project's, its pull requests among it. Never throws: none is none.
+ */
+export async function listCopiedSessions(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
+  const r = resolveRecordDeps(deps)
+  const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
+  const records = asRecords(r)
+  const cards: ListedRun[] = []
+  for (const run of await runEntries(records, dir)) {
+    const card = await readCard(records, dir, run)
+    if (card) cards.push({ ...card, person: run.person })
+  }
+  return cards
+}
+
 /** Where one run's two files sit, or `undefined` when the run is not there. */
 export async function runFiles(root: string, id: string, deps: RecordDeps = {}): Promise<{ card: string; diary: string } | undefined> {
   const r = resolveRecordDeps(deps)

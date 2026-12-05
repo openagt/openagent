@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { listRuns, type RunCard } from '@openagt/agent-driver'
+import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
 import { errorMessage } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
@@ -29,7 +29,10 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * whose branch is the request's, as the run's record keeps it, whoever opened the request, the
  * run's agent with any tool or a person, and whether the run could tell its pull request or not.
  * The request's branch is on the project's repository, or on the fork this machine pushes to (an
- * account that cannot write to the project pushes there); another fork's is someone else's.
+ * account that cannot write to the project pushes there); another fork's is someone else's. A
+ * session with no project that worked on a copy of the project (its record copied into the
+ * project's data) is the run of each request its record names as its copies' (`copyPrs`): its own
+ * branch is its copy's, which its record does not keep.
  * Only a thread whose run is this machine's and has ended: only this machine holds that run's
  * conversation, and a thread another run still works on is that run's.
  *
@@ -276,11 +279,12 @@ export type Told = { run: string; text: string } | { for: string; branch?: strin
  */
 export type Answer = Told & { seen: string[]; by?: string; as?: string }
 
-/** A run as a thread's: its branch, what it was started for, whether it still works, when it ended, its machine, the GitHub account it worked as. */
+/** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when it ended, its machine, the GitHub account it worked as. */
 interface Ran {
   id: string
   branch?: string
   for?: string
+  copyPrs: string[]
   running: boolean
   endedAt?: string
   host?: string
@@ -291,8 +295,10 @@ function ran(card: RunCard): Ran {
   const started = card.caller?.['for']
   const host = card.caller?.['host']
   const as = card.caller?.['gitAccount']
+  const copyPrs = card.caller?.['copyPrs']
   return {
     id: card.id,
+    copyPrs: Array.isArray(copyPrs) ? copyPrs.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [],
     ...(card.branch !== undefined ? { branch: card.branch } : {}),
     ...(typeof started === 'string' ? { for: started } : {}),
     running: card.status === 'running',
@@ -316,7 +322,7 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
   const runs = cards.map(ran)
   const answers: Answer[] = []
   for (const thread of threads) {
-    const its = runs.filter(r => r.for === thread.url || (thread.branch !== undefined && r.branch === thread.branch))
+    const its = runs.filter(r => r.for === thread.url || r.copyPrs.includes(thread.url) || (thread.branch !== undefined && r.branch === thread.branch))
     if (its.some(r => r.running)) continue
     const last = its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
     const name = `${thread.kind} #${thread.number} (${thread.url})`
@@ -431,7 +437,8 @@ export async function listReplies(
     calledAs?: (writer: string) => Promise<CalledAs | undefined>
   } = {},
 ): Promise<Told[]> {
-  const cards = await (deps.runs ?? (() => listRuns(repo)))()
+  // The project's runs, and the sessions with no project that worked on a copy of it.
+  const cards = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo))]))()
   const host = deps.host ?? hostname()
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)

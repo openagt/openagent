@@ -1,7 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { QUOTA_KEPT_MS } from './names.js'
-import { checkPath, keepQuota, startScheduler } from './scheduler.js'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { writeRun } from '@openagt/agent-driver'
+import { checkPath, keepQuota, runHome, startScheduler } from './scheduler.js'
 import { readState } from './state.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import type { DriverQuota } from '@openagt/hooks'
@@ -49,4 +53,26 @@ test("a check runs with the folders of the commands the plugins' skills name fir
   const schedule = { commands: [{ name: 'reply', cap: 1, dir: '.claude/skills', dirs: [], commandDirs: ['/opt/replies/bin'] }, { name: 'triage', cap: 1, dir: '.claude/skills', dirs: [] }] }
   assert.equal(checkPath(schedule, '/usr/bin:/opt/replies/bin:/bin'), '/opt/replies/bin:/usr/bin:/bin')
   assert.equal(checkPath({ commands: [] }, '/usr/bin'), '/usr/bin')
+})
+
+test("a run a row's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home", async () => {
+  const repo = await testRepo()
+  const config = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-sessions-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = config
+  try {
+    const home = join(config, 'openagent-sessions')
+    await mkdir(home, { recursive: true })
+    const own = '2026-12-04T20-00-00-000Z'
+    const session = '2026-12-04T20-44-14-819Z'
+    await writeRun(repo, { id: own, startedAt: '2026-12-04T20:00:00.000Z', status: 'done' }, [])
+    await writeRun(home, { id: session, startedAt: '2026-12-04T20:44:14.819Z', status: 'done' }, [])
+    assert.equal(await runHome(repo, own), repo)
+    assert.equal(await runHome(repo, session), home)
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    await removeRepo(repo)
+    await rm(config, { recursive: true, force: true })
+  }
 })
