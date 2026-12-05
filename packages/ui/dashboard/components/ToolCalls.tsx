@@ -415,7 +415,7 @@ function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
         <ChevronRight aria-hidden className={cn('size-3 shrink-0 opacity-70 transition-transform', !(open && at !== undefined) && 'ml-auto', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="mt-1 mb-2 pl-6.5 text-foreground/90">
+        <div className="mt-1 mb-2 pl-6.5 text-foreground">
           <Markdown text={text} look="compact" />
         </div>
       )}

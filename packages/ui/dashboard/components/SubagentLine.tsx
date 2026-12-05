@@ -33,7 +33,7 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
       {/* Its mark, with a dot for how it stands: working, ended well, ended otherwise. */}
       <span className="relative flex shrink-0">
         <StepIcon icon={Bot} />
-        <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full', row.working ? 'bg-info' : row.status === 'done' ? 'bg-success' : 'bg-danger')} />
+        <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', runTone(row.working ? 'running' : row.status))} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -86,7 +86,7 @@ export function SubagentSteps({ rows, lead, reports, onOpen }: { rows: readonly 
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={count} className="flex w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground">
         <span className="relative flex shrink-0">
           <StepIcon icon={Bot} />
-          <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full', working ? 'bg-info' : rows.every(row => row.status === 'done') ? 'bg-success' : 'bg-danger')} />
+          <span aria-hidden className={cn('absolute -top-0.5 right-0.5 size-1.5 rounded-full bg-current', runTone(working ? 'running' : (rows.find(row => row.status !== 'done')?.status ?? 'done')))} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn('truncate text-foreground', working && 'text-shimmer')}>{count}</span>
@@ -95,7 +95,7 @@ export function SubagentSteps({ rows, lead, reports, onOpen }: { rows: readonly 
         <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="mt-1 flex flex-col rounded-lg border border-border px-2.5 py-1">
+        <div className="mt-1 flex flex-col rounded-lg border border-border px-2 py-1">
           {lead && <div className="py-0.5 pl-7">{lead}</div>}
           {rows.map(row => (
             <AgentRow key={row.key} row={row} report={reports?.get(row.key)} onOpen={onOpen} />

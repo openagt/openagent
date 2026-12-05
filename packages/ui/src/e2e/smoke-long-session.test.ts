@@ -107,6 +107,10 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
       await new Promise(resolve => setTimeout(resolve, 700))
       await route.continue()
     })
+    // Every turn whole, as a person who keeps finished turns open reads it: folded, a turn is three rows and the last few fit a screen.
+    const turnsOpen = (on: boolean) => page.request.post(`${demo().url}/_rpc/patchPreferences`, { data: [{ turnsOpen: on }] })
+    assert.ok((await turnsOpen(true)).ok())
+    try {
     await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
 
     // Open: the last answer is there, the chat stands at its end, and the first turns are not on the page.
@@ -154,6 +158,9 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     const step = page.getByRole('button', { name: 'Bash echo 1.5', exact: true })
     await step.click()
     await page.getByLabel('Output').getByText('printed 1.5', { exact: true }).waitFor()
+    } finally {
+      await turnsOpen(false)
+    }
   }, { callsEach: true })
 })
 
