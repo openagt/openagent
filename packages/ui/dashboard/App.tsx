@@ -819,7 +819,8 @@ export function App() {
           waitingAll={waitingRead.items}
           workingIn={workingIn}
           everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
-          onEvery={() => selectScope(null)}
+          // Home opens Home, `/`, whatever page is on: the Overview of every project (Rom's #2506). Only the column's own pin keeps the page.
+          onEvery={() => navigate({ projectId: null, agentId: null })}
           hrefOf={columnHref}
           peeking={peeking}
           onPeek={setPeek}
