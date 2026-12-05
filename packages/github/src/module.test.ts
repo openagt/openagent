@@ -44,6 +44,7 @@ test("it works as the run's account first of all, and reads the pull request bac
     [
       [RunOrder.ACCOUNTS, "work as the run's account"],
       [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos"],
+      [RunOrder.RUN - 1, 'note when the agent starts'],
       [RunOrder.RECORD - 10, 'read the pull request back'],
     ],
   )
@@ -146,6 +147,46 @@ test('a run that opens another request keeps the one before among its earlier on
   assert.deepEqual(await after({ ...branch, github: { pr: PR_12, earlierPrs: [PR_12] } }, () => PR_12), { pr: PR_12, earlierPrs: [] }, 'an emptied list is said too')
   assert.deepEqual(await after({ ...branch, github: { pr: PR_12 } }, () => undefined), { pr: PR_12 }, 'nothing read: the request the run had stays')
   assert.deepEqual(await after({ ...branch, github: { pr: PR_12 } }, () => { throw new Error('gh: not logged in') }), { pr: PR_12 }, 'GitHub could not say: the same')
+})
+
+/** A run through one module's steps: its agent started (`started`), then its request read back. */
+async function readBackAfterStart(deps: GithubDeps, ctx: RunContext, started = true): Promise<void> {
+  const steps = githubModule(deps).hooks['run.step'] ?? []
+  if (started) await steps.find(step => step.name === 'note when the agent starts')!.run(ctx)
+  await steps.find(step => step.name === 'read the pull request back')!.run(ctx)
+}
+
+test('a run sent one task after another keeps the request it opened on each branch it left, oldest first, as its account opened them since its agent started', async () => {
+  const PR_14: PullRequest = { number: 14, url: 'https://github.com/me/shop/pull/14' }
+  const asked: unknown[] = []
+  const deps: GithubDeps = {
+    requestOfBranch: async () => PR_14,
+    branchesSince: async (dir, since) => (asked.push(['branches', dir, since]), ['agent-first-task', 'agent-second-task', 'agent-third-task']),
+    requestsOpened: async (dir, query) => (asked.push(['requests', dir, query]), [PR_12, PR_13]),
+  }
+  const ctx = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-run-1', facts: { 'git-branches': { branch: 'agent-third-task' }, github: { account: 'octo-agent' } } })
+  const noted = Date.now()
+  await readBackAfterStart(deps, ctx)
+  assert.deepEqual(ctx.facts.github, { account: 'octo-agent', pr: PR_14, earlierPrs: [PR_12, PR_13] })
+  const [[, at, since], [, dir, query]] = asked as [[string, string, string], [string, string, unknown]]
+  assert.ok(Math.abs(Date.parse(since) - noted) < 5_000, 'since its agent started')
+  assert.deepEqual([at, dir, query], ['/projects/shop/.branches/agent-run-1', SHOP.dir, { branches: ['agent-first-task', 'agent-second-task'], since, author: 'octo-agent' }])
+
+  // A request already its own, or among its earlier ones, is said once.
+  const again = fakeRun({ project: SHOP, workspace: '/w', facts: { 'git-branches': { branch: 'agent-third-task' }, github: { pr: PR_14, earlierPrs: [PR_12] } } })
+  const twice: GithubDeps = { ...deps, requestsOpened: async () => [PR_12, PR_13, PR_14] }
+  await readBackAfterStart(twice, again)
+  assert.deepEqual(again.facts.github, { pr: PR_14, earlierPrs: [PR_12, PR_13] })
+
+  // A run whose agent never started here, or that left no branch, asks for none.
+  asked.length = 0
+  const unstarted = fakeRun({ project: SHOP, workspace: '/w', facts: { 'git-branches': { branch: 'agent-third-task' } } })
+  await readBackAfterStart(deps, unstarted, false)
+  assert.deepEqual([unstarted.facts.github, asked], [{ pr: PR_14 }, []])
+  const stayed = fakeRun({ project: SHOP, workspace: '/w', facts: { 'git-branches': { branch: 'agent-third-task' } } })
+  const one: GithubDeps = { ...deps, branchesSince: async () => ['agent-third-task'] }
+  await readBackAfterStart(one, stayed)
+  assert.deepEqual([stayed.facts.github, asked], [{ pr: PR_14 }, []])
 })
 
 test('git work outside a run reaches a repository on GitHub as the account runs use, and no repository elsewhere', async () => {
