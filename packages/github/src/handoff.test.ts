@@ -89,6 +89,37 @@ test("with none recorded, the branch's open request is the run's, or one opened 
   assert.equal((await readRunPr('/repo-older', 'r1', run({ startedAt }), undefined, deps(hostAnswering([older]).gitHost)))?.pr, undefined)
 })
 
+test("a contributor's request checked out as `gh pr checkout` does is the branch's, by the name it pushes to, once merged nothing is offered for it", async () => {
+  // As session 2026-12-05T13-15-02-367Z had vike #3832: its branch `pr-3832` pushed to the contributor's `codex/literal-hash-fragment-links`, at their fork's address.
+  const tip = HANDOFF.commits[0]!.sha
+  const merged: GitHostRequest = { ...REQUEST, number: 3832, url: 'https://github.com/o/r/pull/3832', state: 'merged', branch: 'codex/fix', head: tip, createdAt: '2026-08-20T10:00:00Z' }
+  const asked: (string | undefined)[] = []
+  const gitHost: GitHostFor = async () => ({ requests: async query => (asked.push(query.branch), { ok: true, requests: query.branch === 'codex/fix' ? [merged] : [] }) })
+  const config: Record<string, string> = { 'branch.pr-3832.remote': 'https://github.com/contributor/r.git', 'branch.pr-3832.merge': 'refs/heads/codex/fix' }
+  const git: GitRunner = async args => {
+    const value = args[0] === 'config' ? config[args[2] ?? ''] : undefined
+    if (value === undefined) throw new Error('not set')
+    return `${value}\n`
+  }
+  const prRun = run({ branch: 'pr-3832', startedAt: '2026-08-21T09:00:00Z' })
+  const found = await readRunPr('/repo-checked-out', 'r1', prRun, undefined, { ...deps(gitHost), git })
+  assert.deepEqual(asked, ['pr-3832', 'codex/fix'])
+  assert.equal(found?.pr?.number, 3832, 'opened before the run started, and the branch is its head all the same')
+  assert.deepEqual(await prHandoffOf(found, noCarries), { pr: found?.pr }, 'no Open PR')
+
+  // A request of that name whose head is none of the branch's commits is someone else's.
+  const other = { ...merged, head: 'f'.repeat(40) }
+  const unrelated: GitHostFor = async () => ({ requests: async query => ({ ok: true, requests: query.branch === 'codex/fix' ? [other] : [] }) })
+  assert.equal((await readRunPr('/repo-unrelated', 'r1', prRun, undefined, { ...deps(unrelated), git }))?.pr, undefined)
+
+  // A branch that tracks origin's main asks GitHub for no request of main's.
+  config['branch.pr-3832.remote'] = 'origin'
+  config['branch.pr-3832.merge'] = 'refs/heads/main'
+  asked.length = 0
+  await readRunPr('/repo-tracks-main', 'r1', prRun, undefined, { ...deps(gitHost), git })
+  assert.deepEqual(asked, ['pr-3832'])
+})
+
 test('a repository not on GitHub asks GitHub for nothing, and a run with no branch and nothing landed has nothing to read', async () => {
   const { gitHost, reads } = hostAnswering([REQUEST])
   const found = await readRunPr('/repo-elsewhere', 'r1', run({}), undefined, { ...deps(gitHost), onGithub: async () => false })

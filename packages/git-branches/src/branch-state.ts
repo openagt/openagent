@@ -1,5 +1,5 @@
 import { nodeGitRunner } from './git.js'
-import { keptGit, refFiles, repositoryStamp, type GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/hooks'
 import { basename } from 'node:path'
 import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'
@@ -55,7 +55,7 @@ export interface BranchState {
   files: BranchFile[]
   /** The repository has a remote. */
   hasRemote: boolean
-  /** `origin` has the branch at this same tip. */
+  /** A remote has the branch at this same tip: `origin`, or the one the branch pushes to. */
   pushed: boolean
   /** The base already contains the branch. */
   merged: boolean
@@ -151,10 +151,10 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   const from = await measuredFrom(ask, tip, reads.from, base)
   // `base..branch` is the branch's own commits; `base...branch` is the change since it left the
   // base, whatever the base did since. Each spelling answers its own question.
-  const [commitsOut, numstatOut, remoteTip, mergedOut] = await Promise.all([
+  const [commitsOut, numstatOut, pushed, mergedOut] = await Promise.all([
     from ? ask(['log', '--format=%H%x1f%s', `${from}..${tip}`]) : Promise.resolve(''),
     from ? ask(['diff', '--numstat', `${from}...${tip}`]) : Promise.resolve(''),
-    hasRemote ? ask(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]) : Promise.resolve(''),
+    hasRemote ? remoteHasTip(repo, reads.git, branch, tip) : Promise.resolve(false),
     base ? ask(['branch', '--list', '--merged', base, branch]) : Promise.resolve(''),
   ])
   return {
@@ -165,10 +165,50 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
     commits: parseCommits(commitsOut),
     files: parseNumstat(numstatOut),
     hasRemote,
-    pushed: remoteTip.trim() === tip,
+    pushed,
     merged: mergedOut.trim().length > 0,
     ...pending,
   }
+}
+
+/**
+ * Whether a remote has the branch at its tip: origin's branch of its name, or the one the branch
+ * itself pushes to (`%(push)`), on another remote of the repository: an agent that cannot write to
+ * the project adds its fork and pushes there (`git push -u fork`), and origin never hears of it.
+ *
+ * A branch that pushes to an address rather than to a remote of the repository keeps no copy of
+ * it here: a contributor's pull request checked out with `gh pr checkout` pushes to their fork's
+ * branch by its URL. That address is asked, as no one (none of the person's logins: a public
+ * repository answers anyone), for a moment at most; one that does not answer has not got it.
+ */
+async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: string): Promise<boolean> {
+  const ask = soft(git, repo)
+  if ((await commitOf(ask, `refs/remotes/origin/${branch}`)) === tip) return true
+  const [push = '', to = ''] = (await ask(['for-each-ref', `--format=%(push)${SEP}%(push:remotename)`, `refs/heads/${branch}`])).trim().split(SEP)
+  if (push !== '') return (await commitOf(ask, push)) === tip
+  if (to === '' || (await remoteNames(repo, git)).includes(to)) return false
+  const merge = (await ask(['config', '--get', `branch.${branch}.merge`])).trim()
+  if (merge === '') return false
+  return (await addressTip(git, repo, to, merge)) === tip
+}
+
+/** How long the address a branch pushes to is waited for: past this, it has not got the tip. */
+const ADDRESS_WAIT_MS = 5_000
+
+/** The commit the repository at `url` has for `ref`, asked with no login and no prompt; none where it did not answer in time. */
+async function addressTip(git: GitRunner, repo: string, url: string, ref: string): Promise<string | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), ADDRESS_WAIT_MS)
+    timer.unref()
+  })
+  const asked = git(['-c', 'credential.helper=', '-c', 'core.askPass=true', 'ls-remote', url, ref], repo).then(
+    out => out.split('\n').find(line => line.endsWith(`\t${ref}`))?.split('\t')[0],
+    () => undefined,
+  )
+  const tip = await Promise.race([asked, late])
+  clearTimeout(timer)
+  return tip
 }
 
 /**

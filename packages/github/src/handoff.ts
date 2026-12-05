@@ -77,8 +77,9 @@ export function isWorking(status: string | undefined): boolean {
  * The run's request and what its branch holds, in the project at `root` or in its copy `repo`.
  * The run's own request first: the one its record names (read live for its state), else the first
  * of its branch's requests a run that started when it did opened ({@link pickAgentPr}); whether
- * the branch kept going is asked of the latest, the one that last saw it. None for a run with
- * neither a branch nor a landed commit.
+ * the branch kept going is asked of the latest, the one that last saw it. A branch with none of
+ * its own name may carry a request under the name it pushes to ({@link requestCarrying}). None for
+ * a run with neither a branch nor a landed commit.
  */
 export async function readRunPr(root: string, agentId: string, run: RunFound | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
   const at = await workAt(root, agentId, run, repo)
@@ -93,10 +94,27 @@ export async function readRunPr(root: string, agentId: string, run: RunFound | u
   // A copy's request is on no record: the one its branch has is the copy's.
   const recorded = repo === undefined ? record?.pr : undefined
   const live = recorded ? listed.find(pr => pr.number === recorded.number) : undefined
-  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : pickAgentPr(listed, record?.startedAt)
+  const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, record?.endedAt, deps) : undefined
+  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, record?.startedAt) ?? carried)
   const latest = pickAgentPr(listed, record?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
+}
+
+/**
+ * The request a branch carries on under another name: a pull request checked out with `gh pr
+ * checkout` is a branch of a name of its own (`pr-3832`) that pushes to the contributor's branch
+ * (`codex/literal-hash-fragment-links`) at their fork, by its address, and GitHub knows the
+ * request by that one. Whoever opened it, and whenever: it is the branch's when its head is one of
+ * the branch's commits. None for a branch that goes to origin, whose name is its name on GitHub.
+ */
+async function requestCarrying(cwd: string, branch: string, commits: HandoffCommit[], endedAt: string | undefined, deps: PrDeps): Promise<LinkedPr | undefined> {
+  const git = deps.git ?? nodeGitRunner()
+  const [remote, merge] = await Promise.all(['remote', 'merge'].map(key => git(['config', '--get', `branch.${branch}.${key}`], cwd).then(out => out.trim(), () => '')))
+  const upstream = merge?.replace(/^refs\/heads\//, '')
+  if (!remote || remote === 'origin' || !upstream || upstream === branch) return undefined
+  const ours = new Set(commits.map(commit => commit.sha))
+  return (await requestsOf(cwd, upstream, endedAt, deps))?.find(pr => pr.headRefOid !== undefined && ours.has(pr.headRefOid))
 }
 
 /**
