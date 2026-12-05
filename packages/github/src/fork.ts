@@ -1,5 +1,7 @@
 import { FORK_NEEDS_WORKFLOW_SCOPE, errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { realpath } from 'node:fs/promises'
+import { sep } from 'node:path'
+import { sessionsHome, type GitRunner } from '@openagt/hooks'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { homeUrlFromRemote, pushFork } from './home.js'
 
@@ -101,8 +103,15 @@ async function pushTo(cwd: string, git: GitRunner, repo: string): Promise<void> 
   await git(['config', '--worktree', '--add', 'remote.origin.pushurl', `https://github.com/${repo}.git`], cwd)
 }
 
-/** Whether `cwd` is a checkout of its own (a session's, `git worktree add`), not the project's folder. */
+/**
+ * Whether `cwd` is a checkout of a session's own, not the project's folder: its checkout of the
+ * project (`git worktree add`), or a copy of a repo in its session's folder, a clone whose config
+ * no one else reads (`branches add`, a repo ticked in Context).
+ */
 async function isSessionCheckout(cwd: string, git: GitRunner): Promise<boolean> {
   const [own, common] = await Promise.all([git(['rev-parse', '--absolute-git-dir'], cwd), git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd)]).catch(() => ['', ''])
-  return own.trim() !== '' && own.trim() !== common.trim()
+  if (own.trim() === '') return false
+  if (own.trim() !== common.trim()) return true
+  const [dir, home] = await Promise.all([realpath(own.trim()).catch(() => own.trim()), realpath(sessionsHome()).catch(() => undefined)])
+  return home !== undefined && dir.startsWith(`${home}${sep}`)
 }

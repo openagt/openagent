@@ -77,6 +77,33 @@ test("a session checkout whose account cannot write to the project pushes to the
   }
 })
 
+test("a session's copy of the project in its session's folder (`branches add`) pushes to the account's fork, as its checkout does; the project's folder it was copied from pushes as it did (#2505)", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = root
+  try {
+    const { folder } = project(root)
+    // A clone in the session's folder, under the sessions home: its config is the session's alone.
+    const copy = join(root, 'openagent-sessions', 's1', 'vike')
+    execFileSync('git', ['clone', '-q', folder, copy])
+    git(copy, 'remote', 'set-url', 'origin', 'https://github.com/vikejs/vike.git')
+    assert.deepEqual(await pushTarget(copy, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.equal(git(copy, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/brillout-agent/vike.git')
+    assert.equal(git(copy, 'remote', 'get-url', 'origin').trim(), 'https://github.com/vikejs/vike.git', 'it still fetches from the project')
+    assert.equal(git(folder, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/vikejs/vike.git')
+    // A clone anywhere else is no session's: answered, not pointed.
+    const elsewhere = join(root, 'elsewhere')
+    execFileSync('git', ['clone', '-q', folder, elsewhere])
+    git(elsewhere, 'remote', 'set-url', 'origin', 'https://github.com/vikejs/vike.git')
+    assert.deepEqual(await pushTarget(elsewhere, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.equal(git(elsewhere, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/vikejs/vike.git')
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("a fork GitHub would not bring up to the project for want of the workflow scope is still pushed to, the reason kept: answered, and left in the session checkout's own config for its push's refusal; brought up later, it goes", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
   try {

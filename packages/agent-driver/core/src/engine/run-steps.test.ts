@@ -29,7 +29,7 @@ test("a run's steps, in their order: its account, its project's repository, its 
       "projects: make sure the project's repository is here",
       'projects: find the repos the project adds beside its own',
       'git-branches: make the checkout',
-      "github: push to the account's fork where it cannot write to the project",
+      "github: push to the account's fork where it cannot write to the project, from its checkout and its copies of repos",
       'skills: link the skills',
       'projects: tell the agent where its repos are',
       'git-branches: tell the agent its projects',
