@@ -106,6 +106,20 @@ describe('EventList conversation rows', () => {
     expect(screen.queryByText('agent')).toBeNull()
   })
 
+  test("a message sent after an answer stands 18 under it: the rows' 12 apart and 6 of its own", () => {
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'first' } },
+      { kind: 'driver', event: { type: 'text', text: 'Answered.' } },
+      { kind: 'driver', event: { type: 'result', text: 'Answered.' } },
+      { kind: 'driver', event: { type: 'start', prompt: 'second' } },
+    ]
+    render(<EventList events={events} stick={false} />)
+    const rows = screen.getAllByLabelText('Your message').map(box => box.closest('[data-message-id]')!)
+    expect(rows[0]!.closest('[data-slot="message-scroller-content"]')!.className.split(' ')).toContain('gap-3')
+    expect(rows[1]!.className.split(' ')).toContain('mt-1.5')
+    expect(rows[1]!.className).not.toMatch(/(^| )mt-3( |$)/)
+  })
+
   test('no row wears a label saying its kind, and the rows sit in one centered column', () => {
     const events: RunEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'go' } },
