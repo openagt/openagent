@@ -337,21 +337,22 @@ const NEXT_STEP_CLASS = 'h-6 rounded-md bg-foreground/10 text-xs font-normal hov
 
 /**
  * The next step of an ended run's work, in the bar above its message box (`chat.handoff`): what
- * the modules offer now for the run's checkout, or for one of its copies (`repo`). The words they
+ * the modules offer now for the run's checkout, for one of its copies (`repo`), or for one of the
+ * pull requests it opened before its last (`pr`, by its number). The words they
  * say beside it first, then the first press; its arrow lists them all, the first too, as Claude
  * Code's Create PR does, a line above the first that loses something; what the last press did
  * is said until the work moves on. In the Activity panel's one-line rows the words beside the press
  * are its hover instead. Asked again when `again` changes (the run's work moved).
  */
-export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: string; agentId: string; repo?: string | undefined; again?: unknown }) {
-  const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}) }), [projectId, agentId, repo])
+export function HandoffOffers({ projectId, agentId, repo, pr, again }: { projectId: string; agentId: string; repo?: string | undefined; pr?: number | undefined; again?: unknown }) {
+  const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}), ...(pr !== undefined ? { pr } : {}) }), [projectId, agentId, repo, pr])
   const { offers, reask } = useOffers('chat.handoff', on, projectId, again)
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
-  useEffect(() => setSaid(null), [agentId, repo])
+  useEffect(() => setSaid(null), [agentId, repo, pr])
   // What a press did is said until the work moves on; why it was refused, until the person dismisses it or presses again.
   useEffect(() => setSaid(was => (was?.error ? was : null)), [again])
-  // Every place showing this repo's step asks again after a press in any of them.
-  const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}`
+  // Every place showing this repo's step, or this request's, asks again after a press in any of them.
+  const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}\n${pr ?? ''}`
   useEffect(() => {
     const places = stepShown.get(shownAs) ?? new Set<() => void>()
     stepShown.set(shownAs, places)

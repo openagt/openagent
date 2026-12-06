@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestState, RunOptions } from './run.js'
+import type { PullRequest, PullRequestDiff, PullRequestState, RunOptions } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -126,10 +126,14 @@ export interface UiWorkProps extends UiRunProps {
   saving: boolean
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
-  /** The pull request the run's record names, and how it stands as its git host module last read it. */
-  pr?: PullRequest & { state?: PullRequestState; title?: string }
-  /** The pull requests it opened before that one, the oldest first, and how each stands: its row names them all, as its row in the sidebar marks them. */
-  earlierPrs?: (PullRequest & { state?: PullRequestState })[]
+  /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out. */
+  pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff }
+  /**
+   * The pull requests of the project it opened before that one, the oldest first, each as its git
+   * host module last read it: how it stands, its branch, and its own lines added and taken out. Each
+   * has a row of its own, before the project's, with its own next step while it is open.
+   */
+  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff })[]
   /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them and how each stands. */
   copyPrs?: (PullRequest & { repo: string; state?: PullRequestState })[]
 }
@@ -358,7 +362,9 @@ export interface ViewPlaces {
    */
   'chat.summary': { entry: { id: string }; props: UiRunProps }
   /**
-   * The rows of the panel of a session's work above its message box, by `order`: the project's
+   * The rows of the panel of a session's work above its message box, by `order`: one per pull
+   * request of the project the session opened before its last, the oldest first (github's, each
+   * with its own next steps: `chat.handoff` with its number), the project's
    * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
    * one per repo the session holds work in beside its project (git-branches' copies of repos), each
    * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
@@ -509,7 +515,13 @@ export interface ActionPlaces {
    * The bar above an ended run's message box: its work's next step (Commit, Open PR, Merge…),
    * for the run's own checkout, or for one of its copies of repos (`repo`, by its name).
    */
-  'chat.handoff': { projectId: string; agentId: string; repo?: string }
+  'chat.handoff': {
+    projectId: string
+    agentId: string
+    repo?: string
+    /** One of the run's earlier pull requests of the project, by its number: the steps of that request alone (its merge), never the branch's. */
+    pr?: number
+  }
   /** The menu of a session, under its name. */
   'chat.menu': { projectId: string; agentId: string }
   /** The menu of a project, on its pages' bars. */

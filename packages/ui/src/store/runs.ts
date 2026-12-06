@@ -66,10 +66,12 @@ export interface AgentMeta {
   prState?: 'open' | 'draft' | 'merged' | 'closed'
   /** The title of the run's pull request, as the git host last said: the jump finds the run by it. Marked like {@link prState}. */
   prTitle?: string
-  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}. */
-  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed' }[]
-  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}. */
-  copyPrs?: { repo: string; number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed' }[]
+  /** The lines the run's pull request adds and takes out, as the git host last counted its diff: marked like {@link prState}. */
+  prDiff?: { additions: number; deletions: number }
+  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch and its own lines added and taken out. */
+  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number } }[]
+  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, and its own lines added and taken out. */
+  copyPrs?: { repo: string; number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number } }[]
   /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's, a cloud session's `web`), absent for one on this computer. */
   target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */

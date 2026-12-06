@@ -182,6 +182,12 @@ export interface PullRequest {
 /** How a pull request stands: a draft is open, and not asking for review yet. */
 export type PullRequestState = 'open' | 'draft' | 'merged' | 'closed'
 
+/** The lines a pull request adds and takes out, as its git host counts its diff: its own `+N −N`. */
+export interface PullRequestDiff {
+  additions: number
+  deletions: number
+}
+
 /** What a module read of a pull request at its git host: the lists mark a run's request by it. */
 export interface PullRequestRead {
   url: string
@@ -192,6 +198,9 @@ export interface PullRequestRead {
   branch?: string
   /** Its number, as its git host names it. */
   number?: number
+  /** The lines it adds and takes out, as its git host counts its diff. */
+  additions?: number
+  deletions?: number
   /**
    * The run whose work it is, by its id, where the module that read it knows: a request a working
    * run opened, which its record names only once the run ends. The lists of runs mark it on the

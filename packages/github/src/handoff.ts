@@ -1,7 +1,7 @@
 import { nodeGitRunner, readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import type { GitRunner, RunFound } from '@openagt/hooks'
 import { homeUrlFor } from './home.js'
-import { cachedPrsForBranch, forgetBranchPrs, forgetPr, pickAgentPr, prsForBranchOrThrow, projectGitHost, type GitHostFor, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, pickAgentPr, prsForBranchOrThrow, projectGitHost, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
 // branch's requests is the run's, and what the bar offers for it. The branch's own facts are
@@ -99,6 +99,37 @@ export async function readRunPr(root: string, agentId: string, run: RunFound | u
   const latest = pickAgentPr(listed, record?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
+}
+
+/** One of a run's earlier requests, as {@link readEarlierPr} reads it: the request, and the branch it is from where GitHub said. */
+export interface EarlierPrRead {
+  pr: LinkedPr
+  branch?: string
+}
+
+/**
+ * One of the requests of the project the run opened before its last (its record's `earlierPrs`), by
+ * its number, as GitHub says it now: read with its branch's requests, so a request this machine just
+ * merged or closed is said so while GitHub's lists lag (`holdRequest`). None for a number that is
+ * not one of them; its state unknown where GitHub has not listed it.
+ */
+export async function readEarlierPr(root: string, run: RunFound | undefined, number: number, gitHost: GitHostFor = projectGitHost): Promise<EarlierPrRead | undefined> {
+  const named = run?.record?.earlierPrs?.find(pr => pr.number === number && pr.url !== run.record?.pr?.url)
+  if (!named) return undefined
+  // The project's listing names its branch: what the request is read again by.
+  if (requestAt(named.url) === undefined) await cachedPrStates(root, gitHost).catch(() => undefined)
+  const branch = requestAt(named.url)?.branch || undefined
+  const listed = branch !== undefined ? (await cachedPrsForBranch(root, branch, gitHost, { wait: true }).catch(() => undefined))?.value : undefined
+  const pr = listed?.find(one => one.url === named.url) ?? { number: named.number, url: named.url, state: 'UNKNOWN', title: '' }
+  return { pr, ...(branch !== undefined ? { branch } : {}) }
+}
+
+/** What the bar offers for one of a run's earlier requests: its merge while it is open, nothing to push or open, since the branch's work is its last request's. */
+export function earlierPrHandoff(read: EarlierPrRead | undefined): PrHandoff {
+  if (!read) return {}
+  const { pr } = read
+  if (pr.state !== 'OPEN') return { pr }
+  return pr.armed ? { pr, armed: true } : { pr, merge: true }
 }
 
 /**

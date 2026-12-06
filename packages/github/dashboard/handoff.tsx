@@ -17,8 +17,8 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 /** The presses, by the action that offers each. */
 export type PressId = 'open-pr' | 'draft-pr' | 'update-pr' | 'merge-pr' | 'pr-page' | 'close-pr'
 
-/** A run, or one of its copies of repos (`repo`), as the bar names it. */
-type WorkOn = { projectId: string; agentId: string; repo?: string }
+/** A run, or one of its copies of repos (`repo`), or one of the requests it opened before its last (`pr`, by its number), as the bar names it. */
+type WorkOn = { projectId: string; agentId: string; repo?: string; pr?: number }
 
 /** What each press offers now, for what was read of the run's request; a press left out is not offered. */
 export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
@@ -79,10 +79,10 @@ const shared = new Map<string, { at: number; read: Promise<PrHandoff> }>()
 
 /** What the bar offers for the run's request, or a copy's: one read shared by the presses that ask within a second. */
 function readPresses(host: UiHost, on: WorkOn): Promise<PrHandoff> {
-  const key = `${on.projectId}\n${on.agentId}\n${on.repo ?? ''}`
+  const key = keyOf(on)
   const known = shared.get(key)
   if (known && Date.now() - known.at < SHARED_MS) return known.read
-  const read = server(host).pullRequest(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })
+  const read = server(host).pullRequest(on.projectId, { agentId: on.agentId, ...whichOf(on) })
   shared.set(key, { at: Date.now(), read })
   read.catch(() => shared.delete(key))
   return read
@@ -90,9 +90,11 @@ function readPresses(host: UiHost, on: WorkOn): Promise<PrHandoff> {
 
 /** What a press answered: the request it acted on is read anew. */
 function pressed(on: WorkOn, answer: UiActionResult): UiActionResult {
-  shared.delete(`${on.projectId}\n${on.agentId}\n${on.repo ?? ''}`)
+  shared.delete(keyOf(on))
   return answer
 }
+
+const keyOf = (on: WorkOn) => `${on.projectId}\n${on.agentId}\n${on.repo ?? ''}\n${on.pr ?? ''}`
 
 /** One press: offered as {@link prPresses} says, for the run's request as it is read now. */
 function press(id: PressId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id' | 'offer'>): UiActionAt<'chat.handoff'> {
@@ -101,12 +103,15 @@ function press(id: PressId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | '
 
 const repoOf = (on: WorkOn) => (on.repo !== undefined ? { repo: on.repo } : {})
 
+/** Which request a press is about: a copy's (`repo`), or an earlier one of the run's (`pr`); none for the run's own. */
+const whichOf = (on: WorkOn) => ({ ...repoOf(on), ...(on.pr !== undefined ? { pr: on.pr } : {}) })
+
 /** The bar's pull request presses. */
 export const handoffActions: UiActionAt<'chat.handoff'>[] = [
   press('open-pr', { label: 'Open PR', busyLabel: 'Opening PR…', icon: GitPullRequest, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
   press('draft-pr', { label: 'Create draft PR', busyLabel: 'Opening PR…', icon: GitPullRequestDraft, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on), draft: true })) }),
   press('update-pr', { label: 'Update PR', busyLabel: 'Updating PR…', icon: GitPullRequestArrow, run: async (host, on) => pressed(on, await server(host).updatePr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
-  press('merge-pr', { label: 'Merge PR', busyLabel: 'Merging…', icon: GitMerge, run: async (host, on) => pressed(on, await server(host).mergePr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
+  press('merge-pr', { label: 'Merge PR', busyLabel: 'Merging…', icon: GitMerge, run: async (host, on) => pressed(on, await server(host).mergePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),
   press('pr-page', { label: 'Open on GitHub', icon: ExternalLink }),
-  press('close-pr', { label: 'Close PR', busyLabel: 'Closing PR…', icon: GitPullRequestClosed, run: async (host, on) => pressed(on, await server(host).closePr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
+  press('close-pr', { label: 'Close PR', busyLabel: 'Closing PR…', icon: GitPullRequestClosed, run: async (host, on) => pressed(on, await server(host).closePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),
 ]

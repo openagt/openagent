@@ -25,6 +25,9 @@ export interface Request {
   mergeCommit?: string
   /** GitHub will merge it by itself once its checks pass: auto-merge is on for it. */
   armed?: true
+  /** The lines it adds and takes out, as GitHub counts its diff: its own `+N −N`, apart from the session's other requests. */
+  additions?: number
+  deletions?: number
 }
 
 export interface RequestsQuery {
@@ -39,7 +42,7 @@ export interface RequestsQuery {
 /** The most requests one read answers. */
 export const REQUESTS_LIMIT = 50
 
-const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,author,mergedAt,mergeCommit,autoMergeRequest'
+const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'
 
 /** The gh command line for a query: what the test checks, and what runs. */
 export function requestsArgs(query: RequestsQuery): string[] {
@@ -59,6 +62,8 @@ interface GhRequest {
   mergedAt?: unknown
   mergeCommit?: { oid?: unknown } | null
   autoMergeRequest?: unknown
+  additions?: unknown
+  deletions?: unknown
 }
 
 /** gh's OPEN / MERGED / CLOSED, lowercased; anything else reads as closed. */
@@ -85,6 +90,7 @@ export function parseRequests(output: unknown): Request[] {
       ...(typeof row.mergedAt === 'string' && row.mergedAt ? { mergedAt: row.mergedAt } : {}),
       ...(typeof row.mergeCommit?.oid === 'string' && row.mergeCommit.oid ? { mergeCommit: row.mergeCommit.oid } : {}),
       ...(row.autoMergeRequest && typeof row.autoMergeRequest === 'object' ? { armed: true as const } : {}),
+      ...(typeof row.additions === 'number' && typeof row.deletions === 'number' ? { additions: row.additions, deletions: row.deletions } : {}),
     })
   }
   return requests
