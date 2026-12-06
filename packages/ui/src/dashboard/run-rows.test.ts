@@ -45,3 +45,18 @@ test("a working run's row has the requests read as its own before its record nam
   const [ended] = withPrStates([{ ...working, status: 'done', pr: { number: 2511, url: url(2511) }, earlierPrs: [{ number: 2508, url: url(2508) }] }], states)
   assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
 })
+
+test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one with its branch: each has a row of its own", () => {
+  const url = (number: number) => `https://example.com/pull/${number}`
+  const read = new Map([
+    [url(2518), { state: 'merged' as const, branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],
+    [url(2521), { state: 'open' as const, branch: 'agent-session', diff: { additions: 120, deletions: 9 } }],
+    [url(4), { state: 'open' as const, branch: 'agent-site', diff: { additions: 2, deletions: 0 } }],
+  ])
+  const ended: AgentMeta = { id: 'e', status: 'done', startedAt: '2026-12-06T02:39:14.231Z', updatedAt: '2026-12-06T02:39:14.231Z', pr: { number: 2521, url: url(2521) }, earlierPrs: [{ number: 2518, url: url(2518) }], copyPrs: [{ repo: 'site', number: 4, url: url(4) }] }
+  const [marked] = withPrStates([ended], { get: one => read.get(one) })
+  assert.deepEqual(marked!.prDiff, { additions: 120, deletions: 9 })
+  assert.deepEqual(marked!.earlierPrs, [{ number: 2518, url: url(2518), state: 'merged', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }])
+  assert.deepEqual(marked!.copyPrs, [{ repo: 'site', number: 4, url: url(4), state: 'open', diff: { additions: 2, deletions: 0 } }])
+})
+

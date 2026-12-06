@@ -96,7 +96,8 @@ function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id
     place: 'chat.handoff',
     id,
     ...action,
-    offer: async (host: UiHost, on) => nextSteps(await readHandoff(host, on), on.repo)[id],
+    // An earlier pull request's row offers that request's steps alone: the branch's are its last row's.
+    offer: async (host: UiHost, on) => (on.pr !== undefined ? undefined : nextSteps(await readHandoff(host, on), on.repo)[id]),
   }
 }
 

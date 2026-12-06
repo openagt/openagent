@@ -1,10 +1,10 @@
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, type RunFound, type PullRequestState } from '@openagt/hooks'
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, originGit, workAt } from '@openagt/git-branches'
-import { forgetRequests, isWorking, prHandoffOf, readRunPr, requestText, type PrHandoff } from './handoff.js'
+import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
-import { cachedPrStates, cachedPrsForBranch, holdRequest, pickAgentPr, requestsRead, requestsReadOn } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, holdRequest, pickAgentPr, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
 import { branchesSince } from './left-branches.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
@@ -151,21 +151,48 @@ async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunFoun
 /** The requests a merge pressed here left to this package's own watcher, which GitHub does not report as armed: said as merging once the checks pass. */
 const watched = new Set<string>()
 
-/** What the bar under an ended run offers for its pull request, or a copy's (`repo`, by its name in the session's folder). */
-export const pullRequest = read(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<PrHandoff> => {
-  if (!isRunId(agentId)) return {}
+/** Whether the page named one of a run's requests: a number GitHub could have given one. */
+function isPrNumber(number: unknown): number is number {
+  return typeof number === 'number' && Number.isInteger(number) && number > 0
+}
+
+/**
+ * What the bar under an ended run offers for its pull request, or a copy's (`repo`, by its name in
+ * the session's folder), or one of the requests of the project it opened before its last (`pr`, by
+ * its number), which has a row of its own.
+ */
+export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { agentId: string; repo?: string; pr?: number }): Promise<PrHandoff> => {
+  if (!isRunId(agentId) || (pr !== undefined && !isPrNumber(pr))) return {}
   const run = await host.run(agentId)
   if (isWorking(run?.record?.status)) return {}
-  const read = await readRunPr(host.root, agentId, run, repo).catch(() => undefined)
-  const offered = await prHandoffOf(read)
+  const read = pr === undefined ? await readRunPr(host.root, agentId, run, repo).catch(() => undefined) : undefined
+  const offered = pr === undefined ? await prHandoffOf(read) : earlierPrHandoff(await readEarlierPr(host.root, run, pr).catch(() => undefined))
   host.pullRequestsRead(requestsRead())
   if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
-  if (!offered.merge || !offered.pr || !read) return offered
+  if (!offered.merge || !offered.pr) return offered
   // Who merges: named beside the press, or none here, and the press sends the person to GitHub.
-  const merger = await mergerOf(read.at.cwd, host.caller).catch(() => undefined)
+  const merger = await mergerOf(read?.at.cwd ?? host.root, host.caller).catch(() => undefined)
   if (merger === undefined) return offered
   return 'login' in merger ? { ...offered, mergeAs: merger.login } : { ...offered, mergeOnGithub: noMergerWords(merger, offered.pr.number) }
 })
+
+/** The request a merge or a close acts on: where it is, the branch it is from, and the request as GitHub says it now. */
+interface PressedPr {
+  cwd: string
+  branch?: string | undefined
+  pr?: LinkedPr | undefined
+}
+
+/** The run's request, a copy's (`repo`), or one of its earlier ones (`pr`): what a merge or a close acts on; none where the run has none of these. */
+async function pressedPr(host: RpcHost, agentId: string, run: RunFound | undefined, repo: string | undefined, pr: unknown): Promise<PressedPr | undefined> {
+  if (pr !== undefined) {
+    if (!isPrNumber(pr)) return undefined
+    const earlier = await readEarlierPr(host.root, run, pr)
+    return earlier && { cwd: host.root, branch: earlier.branch, pr: earlier.pr }
+  }
+  const read = await readRunPr(host.root, agentId, run, repo)
+  return read && { cwd: read.at.cwd, branch: read.at.branch, pr: read.pr }
+}
 
 /**
  * Open a pull request for the run's branch, or a copy's: the branch pushed as an account of
@@ -224,18 +251,18 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
  * to merge once they do, or watched by this package where the repository allows no auto-merge; a
  * draft is marked ready on the way. "Already merged" is an answer, not an action.
  */
-export const mergePr = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
+export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: { agentId: string; repo?: string; pr?: number }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
-  const read = await readRunPr(host.root, agentId, ended.run, repo)
+  const read = await pressedPr(host, agentId, ended.run, repo, number)
   const pr = read?.pr
   if (!read || !pr) return { ok: false, error: 'This session has no pull request to merge.' }
-  if (pr.state !== 'OPEN') return { ok: false, error: `This session's PR is already ${pr.state.toLowerCase()}.` }
+  if (pr.state !== 'OPEN') return { ok: false, error: `PR #${pr.number} is already ${pr.state.toLowerCase()}.` }
   // As the account here that may merge; none may, and GitHub would only refuse it: said in plain words.
-  const merger = await mergerOf(read.at.cwd, host.caller).catch(() => undefined)
+  const merger = await mergerOf(read.cwd, host.caller).catch(() => undefined)
   if (merger !== undefined && 'none' in merger) return { ok: false, error: noMergerWords(merger, pr.number).why }
-  const merged = await cliAnswer(['merge', String(pr.number), ...(merger !== undefined ? [`--user=${merger.login}`] : [])], read.at.cwd)
-  forgetRequests(read.at.cwd, read.at.branch)
+  const merged = await cliAnswer(['merge', String(pr.number), ...(merger !== undefined ? [`--user=${merger.login}`] : [])], read.cwd)
+  forgetRequests(read.cwd, read.branch)
   if (!merged.ok) {
     const as = merger !== undefined ? `@${merger.login}` : 'OpenAgent’s GitHub account here'
     if (isAccessRefusal(merged.error)) return { ok: false, error: `GitHub did not let ${as} merge PR #${pr.number}: it needs write access to the project. Merge it on GitHub with an account that can.` }
@@ -243,7 +270,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo }: { agentId: s
   }
   const outcome = (merged.output as { outcome?: unknown }).outcome
   if (outcome === 'watching') watched.add(pr.url)
-  if (outcome === 'merged' && read.at.branch !== undefined) holdRequest(read.at.cwd, read.at.branch, { ...pr, state: 'MERGED' })
+  if (outcome === 'merged' && read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'MERGED' })
   // Merged into the project's main branch: its folder comes up to it with the merge, where it can.
   if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, host.gitAccess) }).catch(() => false)
   return { ok: true, said: outcome === 'merged' ? `Merged PR #${pr.number}.` : `PR #${pr.number} merges when its checks pass.` }
@@ -253,18 +280,18 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo }: { agentId: s
  * Close the run's open pull request without merging it, or a copy's: its branch stays, and it can
  * be reopened on GitHub. The bar asks the person first.
  */
-export const closePr = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
+export const closePr = act(async (host: RpcHost, { agentId, repo, pr: number }: { agentId: string; repo?: string; pr?: number }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
-  const read = await readRunPr(host.root, agentId, ended.run, repo)
+  const read = await pressedPr(host, agentId, ended.run, repo, number)
   const pr = read?.pr
   if (!read || !pr) return { ok: false, error: 'This session has no pull request to close.' }
-  if (pr.state !== 'OPEN') return { ok: false, error: `This session's PR is already ${pr.state.toLowerCase()}.` }
-  const closed = await cliAnswer(['close', String(pr.number)], read.at.cwd)
-  forgetRequests(read.at.cwd, read.at.branch)
+  if (pr.state !== 'OPEN') return { ok: false, error: `PR #${pr.number} is already ${pr.state.toLowerCase()}.` }
+  const closed = await cliAnswer(['close', String(pr.number)], read.cwd)
+  forgetRequests(read.cwd, read.branch)
   watched.delete(pr.url)
   if (!closed.ok) return { ok: false, error: `Could not close the pull request: ${closed.error}` }
-  if (read.at.branch !== undefined) holdRequest(read.at.cwd, read.at.branch, { ...pr, state: 'CLOSED' })
+  if (read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'CLOSED' })
   return { ok: true, said: `Closed PR #${pr.number}.` }
 })
 

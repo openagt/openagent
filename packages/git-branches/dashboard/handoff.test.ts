@@ -124,4 +124,11 @@ describe('the presses', () => {
     expect(offers.map(offer => offer !== undefined)).toEqual(handoffActions.map(each => each.id === 'push' || each.id === 'set-aside'))
     expect(asked).toEqual([['handoff', { agentId: 'r-offers' }]])
   })
+
+  test("an earlier pull request's row is offered none of the branch's steps, nor is the branch read for it: they are the last request's row's", async () => {
+    const { host, asked } = pressing()
+    const offers = await Promise.all(handoffActions.map(each => each.offer!(host, { projectId: 'p1', agentId: 'r-earlier', pr: 2515 })))
+    expect(offers.every(offer => offer === undefined)).toBe(true)
+    expect(asked).toEqual([])
+  })
 })

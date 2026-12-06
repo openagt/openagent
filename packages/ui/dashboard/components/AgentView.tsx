@@ -98,7 +98,7 @@ export function AgentView({
   /** Whether the agent is still running; `null` while the daemon's list of agents has not been read, so it is not known yet. */
   live: boolean | null
   /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
-  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt'>>) | undefined
+  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt'>>) | undefined
   /** What the launcher said about this run as it started it: shown until the run's record says it. */
   picks?: StartPicks | undefined
   /** The session's own name — the same label the rail shows (#1030). It leads the action bar as
@@ -236,8 +236,8 @@ export function AgentView({
 
   // The run's pull request, the one its record names, as the list of runs marks it.
   const pr = useMemo(
-    () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}) } : undefined),
-    [card?.pr, card?.prState, card?.prTitle],
+    () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}), ...(card.prDiff ? { diff: card.prDiff } : {}) } : undefined),
+    [card?.pr, card?.prState, card?.prTitle, card?.prDiff],
   )
   // The run's state after its name. The list of runs already says how an ended run ended and
   // whether its pull request merged, as its row in the sidebar shows, so the bar says that from
@@ -255,7 +255,7 @@ export function AgentView({
   // so), or has ended, and what the shell knows of it beside its work.
   const work = useMemo(
     () => {
-      // The ones it opened before the one its record names now, each once: its row names them all, as the sidebar's does.
+      // The ones it opened before the one its record names now, each once and each a row of its own, oldest first.
       const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
       return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
     },

@@ -5,8 +5,9 @@
 // Auto menu that open a pull request (`composer.auto`) and the branch it goes into; the repos its accounts
 // reach, in the project picker (`composer.where`), with the users and organizations named in
 // Settings › GitHub (`settings.section`); the pull request presses of an ended run's work, in the
-// bar above its message box (`chat.handoff`), and the run's requests at the end of the row above
-// it (`chat.labels`); the project's page on GitHub and a repository created
+// bar above its message box (`chat.handoff`), a row there for each request of the project the run
+// opened before its last (`chat.work`), and the run's requests at the end of the row above it
+// (`chat.labels`); the project's page on GitHub and a repository created
 // for it, in the project's menu and a session's (`project.menu`, `chat.menu`); and where `#12` in
 // a session's chat leads, the issue or pull request of that number (`chat.references`). What it
 // reads and does is its own server part's (`../src/server.ts`).
@@ -16,6 +17,7 @@ import { ADD_ACCOUNT } from '../src/ids.js'
 import { AccountControl } from './AccountControl.js'
 import { AccountsSection } from './Accounts.js'
 import { AddAccountDialog } from './AddAccount.js'
+import { EarlierPrRows } from './EarlierPrRows.js'
 import { server } from './calls.js'
 import { handoffActions } from './handoff.js'
 import { menuActions } from './menu.js'
@@ -45,6 +47,8 @@ export default defineUiModule({
       { place: 'composer.control', id: 'account', at: 'setup', order: 80, View: AccountControl },
       { place: 'composer.control', id: 'pr-base', at: 'setup', order: 85, View: PrBaseControl },
       { place: 'chat.labels', id: 'prs', order: 90, View: RunPrs },
+      // Before git-branches' row of the project (10): the oldest request first.
+      { place: 'chat.work', id: 'earlier-prs', order: 5, View: EarlierPrRows },
       { place: 'settings.section', id: 'github', title: 'GitHub', icon: Github, person: true, View: RepoOwnersSettings },
     ],
     'ui.action': [addAccount, ...handoffActions, ...menuActions],
