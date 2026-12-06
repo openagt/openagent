@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { usePolled, type ModuleHost } from '@openagt/ui/module'
+import { tellNextRunPicked, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/hooks'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
@@ -129,6 +129,8 @@ export function useAllAccounts(
     known: listed.value !== undefined || listed.failing,
     pick: async (list, account) => {
       await host.runComputerCommand(['use-first', list, account], COMMAND)
+      // What the next run is on changed: its agent's models are the account's own (#2523).
+      tellNextRunPicked()
       await Promise.all([listed.reload(), used.reload()])
     },
     // Each account a limit keeps out asked again now: the list says the ones it freed.

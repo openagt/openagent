@@ -7,6 +7,8 @@ import type { AgentOffered } from '../src/server.js'
 export interface ModelOption {
   value: string
   label: string
+  /** Why it cannot be picked, on its hover: the account the models were asked on does not offer it (#2523). Absent: it can. */
+  unoffered?: string
 }
 
 /** A coding agent the menu offers: its id, its name, its mark, its models, and why it lists none. */
@@ -19,6 +21,8 @@ export interface AgentOption {
   list?: string
   /** The models it offers. Every entry is a real model id: none of them means "unset". */
   models: ModelOption[]
+  /** The ones its program ships with that the account does not offer, greyed out after them, each saying why (#2523: shown, not hidden). */
+  unoffered: ModelOption[]
   /** Why {@link models} is empty, said in its place: the agent is still being asked, or could not say. */
   modelsNote: string
   /**
@@ -34,19 +38,31 @@ export interface AgentOption {
 export function agentOptions(agents: readonly AgentOffered[] | undefined): AgentOption[] {
   return (agents ?? []).map(agent => {
     const answer = agent.models
+    const offered = new Set(answer.models.map(m => m.id))
+    const why = unofferedWhy(agent)
     return {
       value: agent.id,
       label: agent.label,
       ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
       ...(agent.list !== undefined ? { list: agent.list } : {}),
       models: answer.models.map(m => ({ value: m.id, label: m.name })),
+      unoffered: 'error' in answer || answer.models.length === 0 ? [] : (answer.shipped ?? []).filter(m => !offered.has(m.id)).map(m => ({ value: m.id, label: m.name, unoffered: why })),
       modelsNote: 'error' in answer ? (answer.missing ? `${agent.label} is not installed.` : answer.error) : 'No models listed',
-      ...(!('error' in answer) && answer.shipped !== undefined && answer.models.length > 0 && answer.models.length < answer.shipped
+      ...(!('error' in answer) && answer.shipped !== undefined && answer.models.length > 0 && answer.models.length < answer.shipped.length
         ? { fewerNote: `${agent.label} offers ${answer.models.length} ${answer.models.length === 1 ? 'model' : 'models'} on this account.` }
         : {}),
       ...('error' in answer && answer.missing ? { missing: true as const } : {}),
     }
   })
+}
+
+/**
+ * Why a model its program ships with cannot be picked, naming the account its models were asked on
+ * (#2523): "Codex does not offer it on ada@example.com, a free plan".
+ */
+function unofferedWhy({ label, account }: AgentOffered): string {
+  const on = account === undefined ? 'this account' : (account.email ?? `the account ${account.name}`)
+  return `${label} does not offer it on ${on}${account?.plan !== undefined ? `, a ${account.plan} plan` : ''}`
 }
 
 /** How many models, and of a longer list how many families, stand in view: the rest are one press away. */
@@ -57,9 +73,17 @@ const FAMILIES = 4
  * account offered two models of one family had one press and a More of one). Of a longer list, the
  * newest of each family is in view, the first of it in the agent's own order, which is the newest
  * first; every other one under More. A family is a model's name without its version: Opus 5.5 and
- * Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
+ * Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too. The models the account does not offer
+ * (`unoffered`, #2523) come after its own: in view where all of them fit, else under More, so a
+ * model it offers is never put out of view by one it does not.
  */
-export function newestAndMore(models: readonly ModelOption[]): { newest: ModelOption[]; more: ModelOption[] } {
+export function newestAndMore(models: readonly ModelOption[], unoffered: readonly ModelOption[] = []): { newest: ModelOption[]; more: ModelOption[] } {
+  if (models.length + unoffered.length <= FAMILIES) return { newest: [...models, ...unoffered], more: [] }
+  const own = offeredNewestAndMore(models)
+  return { newest: own.newest, more: [...own.more, ...unoffered] }
+}
+
+function offeredNewestAndMore(models: readonly ModelOption[]): { newest: ModelOption[]; more: ModelOption[] } {
   if (models.length <= FAMILIES) return { newest: [...models], more: [] }
   const seen = new Set<string>()
   const newest: ModelOption[] = []

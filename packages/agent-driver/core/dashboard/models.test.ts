@@ -33,11 +33,30 @@ describe('agentOptions', () => {
   test('an account offered fewer models than its program ships with has a line saying how many; none when nothing is missing or the bundled list was not read', () => {
     const luna = { models: [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }] }
     const of = (models: object) => agentOptions([{ id: 'codex', label: 'Codex', models } as never])[0]!.fewerNote
-    expect(of({ ...luna, shipped: 11 })).toBe('Codex offers 2 models on this account.')
-    expect(of({ models: [luna.models[0]], shipped: 11 })).toBe('Codex offers 1 model on this account.')
-    expect(of({ ...luna, shipped: 2 })).toBeUndefined()
+    const eleven = [...Array.from({ length: 9 }, (_, at) => ({ id: `gpt-${at}`, name: `GPT-${at}` })), ...luna.models]
+    expect(of({ ...luna, shipped: eleven })).toBe('Codex offers 2 models on this account.')
+    expect(of({ models: [luna.models[0]], shipped: eleven })).toBe('Codex offers 1 model on this account.')
+    expect(of({ ...luna, shipped: luna.models })).toBeUndefined()
     expect(of(luna)).toBeUndefined()
     expect(of({ models: [], error: 'not logged in' })).toBeUndefined()
+  })
+
+  test("the models its program ships with that the account does not offer are offered greyed, in the program's order, saying why by the account's email and plan, else its name (#2523)", () => {
+    const luna = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]
+    const shipped = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...luna, { id: 'gpt-5.5-sol', name: 'GPT-5.5-Sol' }]
+    const of = (more: object, models: object = { models: luna, shipped }) => agentOptions([{ id: 'codex', label: 'Codex', models, ...more } as never])[0]!
+    const free = of({ account: { name: 'Suleiman', email: 'ada@example.com', plan: 'free' } })
+    expect(free.models).toEqual([{ value: 'gpt-6-luna', label: 'GPT-6-Luna' }])
+    expect(free.unoffered).toEqual([
+      { value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', unoffered: 'Codex does not offer it on ada@example.com, a free plan' },
+      { value: 'gpt-5.5-sol', label: 'GPT-5.5-Sol', unoffered: 'Codex does not offer it on ada@example.com, a free plan' },
+    ])
+    expect(of({ account: { name: 'Rom', email: 'rom@example.com' } }).unoffered[0]!.unoffered).toBe('Codex does not offer it on rom@example.com')
+    expect(of({ account: { name: 'Rom' } }).unoffered[0]!.unoffered).toBe('Codex does not offer it on the account Rom')
+    expect(of({}).unoffered[0]!.unoffered).toBe('Codex does not offer it on this account')
+    // Nothing is greyed where the bundled list was not read, or the account listed none.
+    expect(of({}, { models: luna }).unoffered).toEqual([])
+    expect(of({}, { models: [], error: 'not logged in' }).unoffered).toEqual([])
   })
 
   test('before the agents answer, there are none', () => {
@@ -74,6 +93,16 @@ describe("a row's models", () => {
     expect(said('GPT-6-Luna', 'GPT-5.6-Luna')).toEqual([['GPT-6-Luna', 'GPT-5.6-Luna'], []])
     expect(said('Opus 5.5', 'Opus 4.8', 'Opus 4.5', 'Haiku 5.5')).toEqual([['Opus 5.5', 'Opus 4.8', 'Opus 4.5', 'Haiku 5.5'], []])
     expect(said('Opus 5.5')).toEqual([['Opus 5.5'], []])
+  })
+
+  test("the models the account does not offer come after its own: in view where all fit, else under More, never putting one it offers out of view (#2523)", () => {
+    const split = (models: string[], unoffered: string[]) => {
+      const { newest, more } = newestAndMore(of(...models), of(...unoffered))
+      return [newest.map(model => model.label), more.map(model => model.label)]
+    }
+    expect(split(['GPT-6-Luna', 'GPT-5.6-Luna'], ['GPT-6.2-Sol'])).toEqual([['GPT-6-Luna', 'GPT-5.6-Luna', 'GPT-6.2-Sol'], []])
+    expect(split(['GPT-6-Luna', 'GPT-5.6-Luna'], ['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra'])).toEqual([['GPT-6-Luna', 'GPT-5.6-Luna'], ['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra']])
+    expect(split(['A 1', 'B 1', 'C 1', 'D 1', 'A 0'], ['E 1'])).toEqual([['A 1', 'B 1', 'C 1', 'D 1'], ['A 0', 'E 1']])
   })
 
   test('a fifth family is under More', () => {

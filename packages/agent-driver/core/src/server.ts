@@ -9,7 +9,7 @@ import { loginWiring } from './accounts/wiring.js'
 import { readPersonal } from './engine/config.js'
 import { limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
-import { modelsOf, type AgentModels } from './models.js'
+import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from './models.js'
 import { isRunId } from './record.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
@@ -32,18 +32,28 @@ export interface AgentOffered {
   /** Its accounts' list, where it has one: `claude`, `codex`. */
   list?: string
   models: AgentModels
+  /** The account its models were asked on, where it has a list of them: a model it does not offer says whose plan leaves it out. */
+  account?: ModelsAccount
 }
 
-/** The coding agents of the distribution, in its order, each with the models it offers: `agents`. */
-export const agents = read(async (_host: RpcComputerHost, _input: object): Promise<AgentOffered[]> =>
+/**
+ * The coding agents of the distribution, in its order, each with the models it offers on the
+ * account its runs take first, and that account: on a machine shared by a team, the one the caller
+ * picked (#2523).
+ */
+export const agents = read(async (host: RpcComputerHost, _input: object): Promise<AgentOffered[]> =>
   Promise.all(
-    (await codingAgents()).map(async agent => ({
-      id: agent.id,
-      label: agent.label,
-      ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
-      ...(agent.accounts ? { list: agent.accounts.list } : {}),
-      models: await modelsOf(agent),
-    })),
+    (await codingAgents()).map(async agent => {
+      const [models, account] = await Promise.all([modelsOf(agent, host.caller ? { caller: host.caller } : {}), agent.accounts ? modelsAccountOf(agent.accounts, host.caller) : undefined])
+      return {
+        id: agent.id,
+        label: agent.label,
+        ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
+        ...(agent.accounts ? { list: agent.accounts.list } : {}),
+        models,
+        ...(account ? { account } : {}),
+      }
+    }),
   ),
 )
 

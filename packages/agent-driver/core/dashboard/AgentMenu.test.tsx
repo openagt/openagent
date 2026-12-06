@@ -19,8 +19,8 @@ const LOGO = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 const entries = (model: string, account?: string) => [{ words: model, logo: LOGO }, ...(account !== undefined ? [{ words: account, icon: UserRound }] : [])]
 
 const agents: MenuAgent[] = [
-  { value: 'claude', label: 'Claude Code', logo: LOGO, models: [{ value: 'opus', label: 'Opus' }], modelsNote: 'No models listed' },
-  { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5-codex', label: 'GPT-5 Codex' }], modelsNote: 'No models listed' },
+  { value: 'claude', label: 'Claude Code', logo: LOGO, models: [{ value: 'opus', label: 'Opus' }], unoffered: [], modelsNote: 'No models listed' },
+  { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5-codex', label: 'GPT-5 Codex' }], unoffered: [], modelsNote: 'No models listed' },
 ]
 
 function renderMenu(over: Partial<Parameters<typeof AgentMenu>[0]> = {}) {
@@ -94,6 +94,19 @@ describe('the agent and model tree (#658)', () => {
     expect(screen.queryByText('GPT-5 Codex')).toBeNull()
   })
 
+  test("a model the account does not offer is greyed out after a line under the agent's own, says why, and picks nothing (#2523)", () => {
+    const onChange = vi.fn()
+    const why = 'Codex does not offer it on ada@example.com, a free plan'
+    renderMenu({ onChange, agents: [agents[0]!, { ...agents[1]!, unoffered: [{ value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', unoffered: why }] }] })
+    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByText('Codex'))
+    const sol = screen.getByRole('menuitem', { name: /GPT-6.2-Sol/ })
+    expect(sol.getAttribute('aria-disabled')).toBe('true')
+    expect(sol.getAttribute('aria-description')).toBe(why)
+    fireEvent.click(sol)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   test('with no model pinned the trigger names no model, rather than the first one (#1143), and is named for assistive tech all the same', () => {
     renderMenu({ model: '' })
     const trigger = screen.getByRole('button', { name: "Coding agent: Claude Code · Model: Not picked" })
@@ -108,7 +121,7 @@ describe('the agent and model tree (#658)', () => {
   })
 
   test('an agent with no models says why in its submenu', () => {
-    renderMenu({ agents: [{ value: 'claude', label: 'Claude Code', models: [], modelsNote: 'Claude Code is not installed.' }] })
+    renderMenu({ agents: [{ value: 'claude', label: 'Claude Code', models: [], unoffered: [], modelsNote: 'Claude Code is not installed.' }] })
     fireEvent.click(screen.getByRole('button'))
     fireEvent.click(screen.getByText('Claude Code'))
     expect(screen.getByText('Claude Code is not installed.')).toBeTruthy()
@@ -291,16 +304,46 @@ describe('the control under the message box', () => {
 
   test('an account offered fewer models than Codex ships with says how many in a grey line under the Model row; none when nothing is missing', async () => {
     const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
-    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: 11 } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const shipped = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...models]
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
     const { unmount } = renderWithHost(<Box box="launcher" />, host)
     const note = await screen.findByText('Codex offers 2 models on this account.')
     expect(note.className).toContain('text-muted-foreground')
     expect(note.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Model')
     unmount()
-    const { host: whole } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: 2 } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const { host: whole } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: models } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
     renderWithHost(<Box box="launcher" />, whole)
     await waitFor(() => expect(pickedIn('Model')).toBe('6-Luna'))
     expect(screen.queryByText(/offers \d+ models? on this account/)).toBeNull()
+  })
+
+  test("the models Codex ships with that the account does not offer are greyed out after its own, not hidden, their hover naming the account's email (#2523)", async () => {
+    const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+    const why = 'Codex does not offer it on ada@example.com, a free plan'
+    const account = { name: 'Ada', email: 'ada@example.com', plan: 'free' }
+    // All four fit in view: the one not offered is a greyed segment.
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...models] } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const { unmount } = renderWithHost(<Box box="launcher" />, host)
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna', '6.2-Sol']))
+    const sol = within(segments('Model')).getByRole('radio', { name: '6.2-Sol' })
+    expect(sol.getAttribute('aria-disabled')).toBe('true')
+    expect(sol.getAttribute('title')).toBe(`GPT-6.2-Sol: ${why}`)
+    unmount()
+    // More than fit: the account's own in view, the others greyed under More.
+    const others = ['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra'].map(name => ({ id: name.toLowerCase(), name }))
+    const { host: many } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [...others, ...models] } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    renderWithHost(<Box box="launcher" />, many)
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
+    await openMenu(screen.getByRole('button', { name: 'More models' }))
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => item.textContent)).toEqual(['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra'])
+    expect(items.map(item => [item.getAttribute('aria-disabled'), item.getAttribute('aria-description')])).toEqual(others.map(() => ['true', why]))
+    fireEvent.click(items[0]!)
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3)
+    // Its tooltip says why, on its hover.
+    fireEvent.mouseEnter(items[0]!)
+    fireEvent.pointerMove(items[0]!)
+    expect(await screen.findByText(why)).toBeTruthy()
   })
 
   test("the agent's row of accounts says the one its runs take first; its list puts another first, or adds one", async () => {
@@ -314,6 +357,28 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
+  })
+
+  test("picking another account in the launcher offers that account's models: the models are read again, as the server now asks them on it (#2523)", async () => {
+    const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+    const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
+    let first = 'Free'
+    const listed = () => ({ claude: [], codex: [first, first === 'Free' ? 'Pro' : 'Free'].map(name => ({ name, own: false })), notInstalled: [] })
+    const base = hostFor({ picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => {
+      if (name === 'agents') return Promise.resolve({ ok: true, output: [OFFERED[0], { ...OFFERED[1], models: { models: first === 'Free' ? free : pro } }] })
+      if (name === 'list') return Promise.resolve({ ok: true, output: listed() })
+      return base.callComputer(name, input)
+    })
+    const runComputerCommand = vi.fn(async (args: string[]) => {
+      first = args[2]!
+      return { ok: true as const, output: { ok: true } }
+    })
+    renderWithHost(<Box box="launcher" />, { ...base.host, callComputer, runComputerCommand })
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
+    await openMenu(await screen.findByRole('button', { name: 'Account' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Pro/ }))
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6.2-Sol', '6-Luna', '5.6-Luna']))
   })
 
   test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open", async () => {

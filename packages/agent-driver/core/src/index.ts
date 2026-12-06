@@ -71,7 +71,7 @@ export { forgetStartedNames, nameStarted, withStartedNames } from './engine/star
 // The environment a run is started with: a module's tool in the run names the run, its profile and its picks by it.
 export { AGENT_ID_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './engine/names.js'
 // The models a coding agent offers, as its adapter asks it once per account.
-export { modelsAskedOnce, firstAccountOf, modelsOf, type AgentModels, type ModelsAsked } from './models.js'
+export { modelsAskedOnce, modelsOnAccounts, modelsAccountOf, firstAccountOf, modelsOf, type AgentModels, type ModelsAccount, type ModelsAsked, type ModelsRead } from './models.js'
 export { NAME_FILE_ENV, givenName, nameHandOver } from './engine/title.js'
 export { addedLine } from './engine/session.js'
 export { Told } from './engine/told.js'

@@ -3,9 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { firstAccountOf, modelsAskedOnce, modelsOf } from './models.js'
-import { accountsPath, addAccount, useFirst } from './accounts/accounts.js'
-import type { DriverModel, RunAgent } from '@openagt/hooks'
+import { firstAccountOf, modelsAccountOf, modelsAskedOnce, modelsOf } from './models.js'
+import { OWN_NAME, accountsPath, addAccount, chooseFirst, shareAccount, useFirst } from './accounts/accounts.js'
+import { testLogins } from './accounts/test-logins.js'
+import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */
 function asking(...answers: Array<DriverModel[] | Error>) {
@@ -71,29 +72,87 @@ test('what an agent says it offers names why it could not say, and marks a progr
   assert.deepEqual(await modelsOf(agent()), { models: [], error: 'this agent cannot list its models' })
 })
 
-test('what an agent offers carries how many models its program ships with, where it can say', async () => {
+test('what an agent offers carries the models its program ships with, where it can say', async () => {
   const luna = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
-  const shipping = (shipped: () => Promise<number>) => ({ ...agent(async () => luna), shippedModels: shipped })
-  assert.deepEqual(await modelsOf(shipping(async () => 11)), { models: luna, shipped: 11 })
+  const bundled = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...luna]
+  const shipping = (shipped: () => Promise<DriverModel[]>) => ({ ...agent(async () => luna), shippedModels: shipped })
+  assert.deepEqual(await modelsOf(shipping(async () => bundled)), { models: luna, shipped: bundled })
   // A bundled list that cannot be read says nothing of it.
   assert.deepEqual(await modelsOf(shipping(async () => Promise.reject(new Error('no --bundled here')))), { models: luna })
   // An agent that could not list its models says why, whatever it ships with.
-  assert.deepEqual(await modelsOf({ ...agent(async () => Promise.reject(new Error('it said no'))), shippedModels: async () => 11 }), { models: [], error: 'it said no' })
+  assert.deepEqual(await modelsOf({ ...agent(async () => Promise.reject(new Error('it said no'))), shippedModels: async () => bundled }), { models: [], error: 'it said no' })
+})
+
+test('the account the models are asked on says who it is at the agent\'s service: its email and plan, where the agent says', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'models-account-'))
+  try {
+    const env = { XDG_CONFIG_HOME: dir }
+    addAccount('Rom', 'codex-pro', accountsPath('codex', env))
+    useFirst('Rom', accountsPath('codex', env))
+    const codex = testLogins('codex', { whoIs: async account => (account.name === 'Rom' ? { email: 'rom@example.com', plan: 'pro' } : {}) })
+    assert.deepEqual(await modelsAccountOf(codex, undefined, env), { name: 'Rom', email: 'rom@example.com', plan: 'pro' })
+    // Who it is that cannot be read leaves its name alone.
+    assert.deepEqual(await modelsAccountOf({ ...codex, whoIs: async () => Promise.reject(new Error('no login')) }, undefined, env), { name: 'Rom' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("the account a list's runs take first is read from that list", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-first-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
-    const own = firstAccountOf('claude', env)
+    const [claude, codex] = [testLogins('claude'), testLogins('codex')]
+    assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME)
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
     useFirst('Dani', accountsPath('codex', env))
-    assert.equal(firstAccountOf('codex', env), 'Dani ')
-    assert.equal(firstAccountOf('claude', env), own, "not the other list's")
-    addAccount('Rom', 'sk-ant-oat01-rom', accountsPath('claude', env), new Date(), 'rom-account-id')
-    useFirst('Rom', accountsPath('claude', env))
-    assert.equal(firstAccountOf('claude', env), 'Rom rom-account-id')
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, 'Dani')
+    assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME, "not the other list's")
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("on a team, the account a caller's runs take first is the one they picked, not the machine's first (#2523)", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'models-team-'))
+  try {
+    const env = { XDG_CONFIG_HOME: dir }
+    const path = accountsPath('codex', env)
+    const codex = testLogins('codex')
+    const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
+    const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+    addAccount('Suleiman', 'codex-free', path)
+    useFirst('Suleiman', path)
+    addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
+    shareAccount('Rom', true, ROM, path)
+    chooseFirst('Rom', path, SULEIMAN)
+    // The file still says Suleiman's free account first: the machine's order, with nobody calling.
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, 'Suleiman')
+    assert.equal(firstAccountOf(codex, SULEIMAN, env)?.name, 'Rom')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("each account's models are kept apart: a caller on another account reads its own, and back again asks nobody", async () => {
+  const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]
+  const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
+  const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+  const asked: string[] = []
+  const models = modelsAskedOnce(
+    async caller => {
+      asked.push(caller?.login ?? 'nobody')
+      return caller ? pro : free
+    },
+    caller => (caller ? 'Rom' : 'Suleiman'),
+  )
+  assert.deepEqual(await models.read(), free)
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(await models.read(), free)
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(asked, ['nobody', 'brillout'])
+  // A fresh read forgets every account's answer.
+  await models.read({ fresh: true })
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(asked, ['nobody', 'brillout', 'nobody', 'brillout'])
 })

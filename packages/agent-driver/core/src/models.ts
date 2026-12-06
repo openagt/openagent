@@ -1,5 +1,5 @@
-import type { DriverModel, RunAgent } from '@openagt/hooks'
-import { accountsPath, pickAccount, readAccounts } from './accounts/accounts.js'
+import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent, TeamCaller } from '@openagt/hooks'
+import { accountRotation } from './accounts/rotation.js'
 
 // Which models a coding agent offers (`RunAgent.models`), as the agent itself answers. An adapter
 // asks its agent once per account, so every surface that names a model reads it freely: the list
@@ -7,57 +7,94 @@ import { accountsPath, pickAccount, readAccounts } from './accounts/accounts.js'
 // CLI, so a menu opened again never waits on one.
 
 /**
- * What one coding agent offers: its models, and how many its program ships with where it says
+ * What one coding agent offers: its models, and the ones its program ships with where it says
  * (`shipped`, {@link RunAgent.shippedModels}); or why it could not say, `missing` when its CLI is
  * not on the computer, or not one it can run.
  */
-export type AgentModels = { models: DriverModel[]; shipped?: number } | { models: []; error: string; missing?: true }
+export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
-/** An agent's models as asked once per account: `read` answers what it said while its runs take the same account first; `fresh` asks again. */
+/** What a read of an agent's models is for: asked again (`fresh`), and whose runs' first account it is asked on (`caller`, on a machine shared by a team). */
+export interface ModelsRead {
+  fresh?: boolean
+  caller?: TeamCaller
+}
+
+/** An agent's models as asked once per account: `read` answers what the account a read's runs take first said; `fresh` asks again. */
 export interface ModelsAsked {
-  read(opts?: { fresh?: boolean }): Promise<DriverModel[]>
+  read(opts?: ModelsRead): Promise<DriverModel[]>
 }
 
 /**
- * Ask a coding agent for its models (`ask`), once per account: the first read asks, every later
- * read answers from what it said while the agent's runs take the same account first (`whose`
- * names it). An agent that could not say is asked again at the next read, so a CLI installed or
- * logged in since is found; a read with `fresh` asks again whatever it said, as after an update.
+ * Ask a coding agent for its models (`ask`), once per account: `whose` names the account a read's
+ * runs take first, its caller's on a machine shared by a team, and each account's answer is kept,
+ * so two teammates on two accounts each read their own (#2523: a free plan's two models are not a
+ * pro plan's eight). An answer that could not say is asked again at the next read, so a CLI
+ * installed or logged in since is found; a read with `fresh` asks again whatever any said, as after an update.
  */
-export function modelsAskedOnce(ask: () => Promise<DriverModel[]>, whose: () => string = () => ''): ModelsAsked {
-  let kept: { account: string; answer: Promise<DriverModel[]> } | undefined
+export function modelsAskedOnce(ask: (caller: TeamCaller | undefined) => Promise<DriverModel[]>, whose: (caller: TeamCaller | undefined) => string = () => ''): ModelsAsked {
+  const kept = new Map<string, Promise<DriverModel[]>>()
   return {
-    read({ fresh = false } = {}) {
-      const account = whose()
-      if (fresh || !kept || kept.account !== account) {
-        const asking = { account, answer: ask() }
-        kept = asking
-        asking.answer.catch(() => {
-          if (kept === asking) kept = undefined
-        })
-      }
-      return kept.answer
+    read({ fresh = false, caller } = {}) {
+      if (fresh) kept.clear()
+      const account = whose(caller)
+      const known = kept.get(account)
+      if (known) return known
+      const answer = ask(caller)
+      kept.set(account, answer)
+      answer.catch(() => {
+        if (kept.get(account) === answer) kept.delete(account)
+      })
+      return answer
     },
   }
 }
 
-/** Which account a list's runs take first on this machine, as {@link modelsAskedOnce} tells two apart. */
-export function firstAccountOf(list: string, env: NodeJS.ProcessEnv = process.env): string {
-  const account = pickAccount(readAccounts(accountsPath(list, env)), Date.now())
-  return account ? `${account.name} ${account.accountId ?? ''}` : ''
+/** The account a list's runs take first for `caller` (the machine's order without one), as its rotation picks it: none when every one is at a limit. */
+export function firstAccountOf(logins: AgentLogins, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv = process.env): AgentAccount | undefined {
+  return accountRotation(logins, caller ? { caller } : {}).first(env)
+}
+
+/** The account an agent's models are asked on, as a picker names it: its name, and who it is at the agent's service where the agent says. */
+export interface ModelsAccount {
+  name: string
+  email?: string
+  plan?: string
+}
+
+/** The account {@link modelsOnAccounts} asks `caller`'s models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
+export async function modelsAccountOf(logins: AgentLogins, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv = process.env): Promise<ModelsAccount | undefined> {
+  const account = firstAccountOf(logins, caller, env)
+  if (!account) return undefined
+  const who = await logins.whoIs(account, env).catch((): LoginWho => ({}))
+  return { name: account.name, ...(who.email !== undefined ? { email: who.email } : {}), ...(who.plan !== undefined ? { plan: who.plan } : {}) }
 }
 
 /**
- * What `agent` says it offers, and how many models its program ships with when it can say; or why
+ * An agent's models asked on the account its runs take first, the one its launcher picked for the
+ * read's caller: `ask` is given the rotation to ask through, which starts on that account. Two
+ * accounts, or one signed in again, are told apart by their name and login.
+ */
+export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRotation) => Promise<DriverModel[]>): ModelsAsked {
+  return modelsAskedOnce(
+    caller => ask(accountRotation(logins, caller ? { caller } : {})),
+    caller => {
+      const first = firstAccountOf(logins, caller)
+      return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null]) : ''
+    },
+  )
+}
+
+/**
+ * What `agent` says it offers, and the models its program ships with when it can say; or why
  * it could not say: in words, and whether its program is missing.
  */
-export async function modelsOf(agent: RunAgent, opts: { fresh?: boolean } = {}): Promise<AgentModels> {
+export async function modelsOf(agent: RunAgent, opts: ModelsRead = {}): Promise<AgentModels> {
   if (!agent.models) return { models: [], error: 'this agent cannot list its models' }
   const shipped = agent.shippedModels?.().catch(() => undefined)
   return agent.models(opts).then(
     async models => {
-      const count = await shipped
-      return { models, ...(count !== undefined ? { shipped: count } : {}) }
+      const ships = await shipped
+      return { models, ...(ships !== undefined ? { shipped: ships } : {}) }
     },
     (err: unknown) => ({ models: [], error: err instanceof Error ? err.message : String(err), ...(['ENOENT', 'EACCES'].includes(String((err as NodeJS.ErrnoException).code)) ? { missing: true as const } : {}) }),
   )

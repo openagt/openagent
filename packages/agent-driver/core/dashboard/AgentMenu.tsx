@@ -36,7 +36,7 @@ import {
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption } from './models.js'
+import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
@@ -126,6 +126,38 @@ function saidOf(current: AgentOption | undefined, model: string | undefined, lev
   return `Coding agent: ${current?.label ?? ''} · Model: ${named ?? NOT_PICKED}${why}${levels.length > 0 || level !== undefined ? ` · Effort: ${level ?? NOT_PICKED}` : ''}`
 }
 
+/**
+ * Models as a menu's items, the one picked ticked. One the account does not offer is greyed out
+ * after a line, and says why in a tooltip (#2523): it takes the pointer, so its hover shows, and
+ * no press.
+ */
+function ModelItems({ models, model, onModel }: { models: readonly ModelOption[]; model: string | undefined; onModel: (model: string) => void }) {
+  const offered = models.filter(one => one.unoffered === undefined)
+  const unoffered = models.filter(one => one.unoffered !== undefined)
+  const content = (one: ModelOption) => (
+    <>
+      {one.label}
+      <MenuTick on={one.value === model} />
+    </>
+  )
+  return (
+    <>
+      {offered.map(one => (
+        <DropdownMenuItem key={one.value} onClick={() => onModel(one.value)}>
+          {content(one)}
+        </DropdownMenuItem>
+      ))}
+      {offered.length > 0 && unoffered.length > 0 && <DropdownMenuSeparator />}
+      {unoffered.map(one => (
+        <Tooltip key={one.value}>
+          <TooltipTrigger render={<DropdownMenuItem disabled aria-description={one.unoffered} className="cursor-default data-[disabled]:pointer-events-auto" />}>{content(one)}</TooltipTrigger>
+          <TooltipContent className="max-w-[22rem]">{one.unoffered}</TooltipContent>
+        </Tooltip>
+      ))}
+    </>
+  )
+}
+
 export function AgentMenu({
   agents,
   driver,
@@ -180,12 +212,7 @@ export function AgentMenu({
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="min-w-[15rem]">
                 {a.models.length === 0 && <DropdownMenuItem disabled>{a.modelsNote}</DropdownMenuItem>}
-                {a.models.map(m => (
-                  <DropdownMenuItem key={m.value} onClick={() => onChange(a.value, m.value)}>
-                    {m.label}
-                    <MenuTick on={a.value === picked && m.value === model} />
-                  </DropdownMenuItem>
-                ))}
+                <ModelItems models={[...a.models, ...a.unoffered]} model={a.value === picked ? model : undefined} onModel={m => onChange(a.value, m)} />
                 {a.accounts}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
@@ -302,7 +329,7 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
       </SetupRow>
       <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(current?.fewerNote !== undefined ? { note: current.fewerNote } : {})}>
         {current && current.models.length > 0 ? (
-          <ModelRow models={current.models} model={model} busy={busy} onModel={onModel} />
+          <ModelRow models={current.models} unoffered={current.unoffered} model={model} busy={busy} onModel={onModel} />
         ) : (
           <span className="text-[0.8125rem] text-muted-foreground">{current?.modelsNote}</span>
         )}
@@ -334,10 +361,11 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
 /**
  * The launcher's models (his pick A, 2026-12-01): four or fewer all in view; of more, the newest of
  * each family in view, the others under More, whose press says the model while it is one of them.
+ * The ones the account does not offer are greyed out after them, their hover saying why (#2523).
  */
-function ModelRow({ models, model, busy, onModel }: { models: AgentOption['models']; model: string | undefined; busy: boolean; onModel: (model: string) => void }) {
-  const { newest, more } = newestAndMore(models)
-  const start = sharedStart(models)
+function ModelRow({ models, unoffered, model, busy, onModel }: { models: AgentOption['models']; unoffered: AgentOption['unoffered']; model: string | undefined; busy: boolean; onModel: (model: string) => void }) {
+  const { newest, more } = newestAndMore(models, unoffered)
+  const start = sharedStart([...models, ...unoffered])
   const short = (label: string): string => label.slice(start.length)
   const picked = more.find(one => one.value === model)
   return (
@@ -346,7 +374,11 @@ function ModelRow({ models, model, busy, onModel }: { models: AgentOption['model
       label="Model"
       value={newest.some(one => one.value === model) ? (model ?? null) : null}
       disabled={busy}
-      options={newest.map(one => ({ value: one.value, label: short(one.label), ...(start !== '' ? { description: one.label } : {}) }))}
+      options={newest.map(one => ({
+        value: one.value,
+        label: short(one.label),
+        ...(one.unoffered !== undefined ? { description: start !== '' ? `${one.label}: ${one.unoffered}` : one.unoffered, disabled: true } : start !== '' ? { description: one.label } : {}),
+      }))}
       onChange={onModel}
       {...(more.length > 0
         ? {
@@ -357,12 +389,7 @@ function ModelRow({ models, model, busy, onModel }: { models: AgentOption['model
                   <ChevronDown className="size-3.5 shrink-0" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {more.map(one => (
-                    <DropdownMenuItem key={one.value} onClick={() => onModel(one.value)}>
-                      {one.label}
-                      <MenuTick on={one.value === model} />
-                    </DropdownMenuItem>
-                  ))}
+                  <ModelItems models={more} model={model} onModel={onModel} />
                 </DropdownMenuContent>
               </DropdownMenu>
             ),

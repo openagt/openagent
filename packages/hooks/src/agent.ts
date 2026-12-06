@@ -6,6 +6,7 @@
 
 import type { AgentCalls } from './calls.js'
 import type { RunOptions } from './run.js'
+import type { TeamCaller } from './team.js'
 
 /**
  * The **driver** seam: the one abstraction a coding-agent CLI is wrapped behind.
@@ -102,17 +103,18 @@ export interface RunAgent {
   readonly accounts?: AgentLogins
   /**
    * The models it offers, by its own names, as it lists them on the account its runs take first:
-   * asked once for each account, as its picker would, and again with `fresh` (a new version can
-   * offer other models). Rejects where it cannot say, with the error's `code` `ENOENT` where its
-   * program is not on this computer.
+   * `caller`'s, the one their launcher picked, on a machine shared by a team. Asked once for each
+   * account, as its picker would, and again with `fresh` (a new version can offer other models).
+   * Rejects where it cannot say, with the error's `code` `ENOENT` where its program is not on this computer.
    */
-  models?(opts?: { fresh?: boolean }): Promise<DriverModel[]>
+  models?(opts?: { fresh?: boolean; caller?: TeamCaller }): Promise<DriverModel[]>
   /**
-   * How many models its program ships with, before an account's own list is fetched (Codex's
-   * bundled catalog): a picker says so when {@link models} offers fewer on the account, as a free
-   * plan's does. Rejects where it cannot say. Absent: its list is the same on every account.
+   * The models its program ships with, before an account's own list is fetched (Codex's bundled
+   * catalog), in its own order: a picker greys out the ones {@link models} does not offer on the
+   * account, as a free plan's does not. Rejects where it cannot say. Absent: its list is the same
+   * on every account.
    */
-  shippedModels?(): Promise<number>
+  shippedModels?(): Promise<DriverModel[]>
   /**
    * The model and the effort its own settings on this computer name, the project's in `cwd` and the
    * person's, which `personal.skills` off leaves out: what a run takes where none is picked.
