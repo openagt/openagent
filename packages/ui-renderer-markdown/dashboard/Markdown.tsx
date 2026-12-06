@@ -1,6 +1,26 @@
-import { Fragment, useContext, useState, type ReactNode } from 'react'
-import { ImageIcon, Terminal, WrapText } from 'lucide-react'
-import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, type UiMarkdownProps } from '@openagt/ui/module'
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, Copy, ImageIcon, Terminal, WrapText } from 'lucide-react'
+import {
+  Checkbox,
+  ColouredLines,
+  CopyButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  FileLinks,
+  IssueLinks,
+  ModuleBlock,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  addressIn,
+  cn,
+  languageOfFence,
+  useHighlightedIn,
+  type UiMarkdownProps,
+} from '@openagt/ui/module'
+import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -466,15 +486,66 @@ function replyTable(header: string[], body: string[][], look: Look, key: number)
     </div>
   )
   if (!chat) return table
-  const row = (cells: string[]) => `| ${header.map((_, c) => cells[c] ?? '').join(' | ')} |`
   return (
-    <div key={key}>
+    <div key={key} data-reply-table>
       {table}
-      {/* Under the table, at its end, as T3 Code's: the table as it was written, to paste elsewhere. */}
+      {/* Under the table, at its end, as T3 Code's: a menu of the ways to take it elsewhere. */}
       <div className="flex justify-end pt-1">
-        <CopyButton text={[row(header), row(header.map(() => '---')), ...body.map(row)].join('\n')} label="Copy the table" className={STRIP_BUTTON} />
+        <TableCopy />
       </div>
     </div>
+  )
+}
+
+/** What each way of copying a table puts on the clipboard, by the type it is pasted as. */
+const COPIES: { label: string; items: (table: HTMLTableElement) => Record<string, string | Promise<Blob>> }[] = [
+  { label: 'Copy as CSV', items: table => ({ 'text/plain': asCsv(tableRows(table)) }) },
+  // The markup both as a table to a rich text and as its words to a plain one.
+  { label: 'Copy as HTML', items: table => ({ 'text/html': asHtml(tableRows(table)), 'text/plain': asHtml(tableRows(table)) }) },
+  // The picture is drawn while the clipboard waits, so the press is still what lets it be written.
+  { label: 'Copy as PNG', items: table => ({ 'image/png': tableImage(table) }) },
+]
+
+/**
+ * The copy press under a reply's table, as T3 Code's: it opens a small menu, CSV, HTML or a PNG of
+ * the table as it is drawn, and a check for a beat once the clipboard has it.
+ */
+function TableCopy() {
+  const press = useRef<HTMLButtonElement>(null)
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const copy = (items: (table: HTMLTableElement) => Record<string, string | Promise<Blob>>) => {
+    const table = press.current?.closest('[data-reply-table]')?.querySelector('table')
+    if (!table || !navigator.clipboard?.write) return
+    const parts = Object.entries(items(table)).map(([type, part]) => [type, typeof part === 'string' ? new Blob([part], { type }) : part] as const)
+    void navigator.clipboard.write([new ClipboardItem(Object.fromEntries(parts))]).then(
+      () => {
+        setCopied(true)
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => setCopied(false), 1500)
+      },
+      () => undefined,
+    )
+  }
+  const Icon = copied ? Check : Copy
+  const label = copied ? 'Copied' : 'Copy the table'
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger render={<DropdownMenuTrigger render={<button ref={press} type="button" aria-label={label} className={cn(STRIP_BUTTON, copied && 'text-success')} />} />}>
+          <Icon className="size-3" aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {COPIES.map(({ label, items }) => (
+          <DropdownMenuItem key={label} onClick={() => copy(items)}>
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

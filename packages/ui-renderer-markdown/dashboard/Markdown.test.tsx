@@ -45,12 +45,63 @@ describe('Markdown tables (#869)', () => {
     expect(container.querySelector('[data-markdown]')?.hasAttribute('data-streaming')).toBe(false)
   })
 
-  test("an answer's table has a press under it that copies it as it was written", () => {
-    const written: string[] = []
-    Object.assign(navigator, { clipboard: { writeText: (text: string) => (written.push(text), Promise.resolve()) } })
+  /** What the table's copy menu wrote to the clipboard: each item's parts, by type, read as text (a PNG as its blob's type). */
+  async function copiedAs(choice: string): Promise<Record<string, string>[]> {
+    const written: Record<string, string>[] = []
+    class Item {
+      constructor(readonly parts: Record<string, Blob | Promise<Blob>>) {}
+    }
+    Object.assign(globalThis, { ClipboardItem: Item })
+    const read = async (type: string, part: Blob | Promise<Blob>) => [type, type.startsWith('image/') ? (await part).type : await (await part).text()]
+    Object.assign(navigator, {
+      clipboard: {
+        write: async (items: Item[]) => {
+          for (const item of items) written.push(Object.fromEntries(await Promise.all(Object.entries(item.parts).map(([type, part]) => read(type, part)))))
+        },
+      },
+    })
+    render(<Markdown text={'| name | says |\n| --- | --- |\n| `a.ts` | **one**, <two> |\n| b "c" | three |'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: choice }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    return written
+  }
+
+  test("an answer's table has a press under it that opens a menu of the ways to copy it", async () => {
     render(<Markdown text={'| col a | col b |\n| --- | --- |\n| one | two |'} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
-    expect(written).toEqual(['| col a | col b |\n| --- | --- |\n| one | two |'])
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy as CSV', 'Copy as HTML', 'Copy as PNG'])
+  })
+
+  test('Copy as CSV takes the words the table shows, a cell with a comma or a quote quoted', async () => {
+    expect(await copiedAs('Copy as CSV')).toEqual([{ 'text/plain': 'name,says\na.ts,"one, <two>"\n"b ""c""",three' }])
+  })
+
+  test('Copy as HTML takes a plain table of its words, as a table to a rich text and as its markup to a plain one', async () => {
+    const html = '<table><thead><tr><th>name</th><th>says</th></tr></thead><tbody><tr><td>a.ts</td><td>one, &lt;two&gt;</td></tr><tr><td>b "c"</td><td>three</td></tr></tbody></table>'
+    expect(await copiedAs('Copy as HTML')).toEqual([{ 'text/html': html, 'text/plain': html }])
+  })
+
+  test('Copy as PNG takes a picture of the table, its words drawn where they stand', async () => {
+    const drawn: string[] = []
+    const calls = { fillText: (text: string) => void drawn.push(text), measureText: () => ({ fontBoundingBoxDescent: 3 }) }
+    // Any other call of the canvas's draws nothing, and its settings are taken.
+    const context = new Proxy(calls, { get: (target, name) => (name in target ? target[name as keyof typeof target] : () => undefined), set: () => true })
+    const stubs: [object, string, unknown][] = [
+      [HTMLCanvasElement.prototype, 'getContext', () => context],
+      [HTMLCanvasElement.prototype, 'toBlob', (done: (blob: Blob) => void) => done(new Blob([''], { type: 'image/png' }))],
+      [Range.prototype, 'getClientRects', () => [new DOMRect(0, 0, 10, 16)]],
+      [Range.prototype, 'getBoundingClientRect', () => new DOMRect(0, 0, 10, 16)],
+    ]
+    const was = stubs.map(([on, name]) => Object.getOwnPropertyDescriptor(on, name))
+    for (const [on, name, value] of stubs) Object.defineProperty(on, name, { value, configurable: true, writable: true })
+    try {
+      expect(await copiedAs('Copy as PNG')).toEqual([{ 'image/png': 'image/png' }])
+      expect(drawn).toEqual(['name', 'says', 'a.ts', 'one', ',', '<two>', 'b', '"c"', 'three'])
+    } finally {
+      stubs.forEach(([on, name], i) => (was[i] ? Object.defineProperty(on, name, was[i]) : Reflect.deleteProperty(on, name)))
+    }
   })
 })
 
