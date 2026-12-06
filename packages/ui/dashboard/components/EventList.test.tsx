@@ -2,18 +2,20 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
+import { updatePreferences } from '../lib/preferences.js'
 import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
 import { RunCalls } from './ToolCalls.js'
 
-/** What a reader gets of an element: its words less the ones fading out of it (CrossFade). */
+/** What a reader gets of the chat's moving row: its words less their copy the band of light shows. */
 const shownText = (el: Element): string | null => {
   const copy = el.cloneNode(true) as Element
   copy.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove())
   return copy.textContent
 }
+const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
@@ -272,13 +274,14 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('button', { name: 'Ran 2 commands' })).toBeTruthy()
   })
 
-  test('a thought is no row: among calls it is inside their line, and with no call it shows nowhere', () => {
+  test('for a person who turned the thinking off in Settings, a thought is no row and shows nowhere', () => {
+    act(() => updatePreferences({ showThinking: false }))
     render(<EventList events={[prompt, thought('plan it'), call('Bash', 'ls'), said('Done.'), thought('all good'), said('Bye.')]} stick={false} />)
     expect(screen.queryByText(/Thinking|Thought|plan it|all good/)).toBeNull()
     expect(ids()).toEqual(['turn:1', '1', '3', '5'])
-    // Nor inside: thinking is no step the agent took, and the panel is the steps. Settings turns it on.
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
     expect(screen.queryByText('plan it')).toBeNull()
+    act(() => updatePreferences({ showThinking: true }))
   })
 
   test('the turn that ended closes with a footer: the reply copied, and when it was said', async () => {
@@ -322,22 +325,21 @@ describe('EventList tool calls', () => {
     expect(screen.getByLabelText('Output').textContent).toBe('/repo')
   })
 
-  test('once a call has printed, it is over: it joins its run and the last line names no step', () => {
+  test('once a call has printed, it is over: it joins its run and the last row says "Thinking"', () => {
     const run: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
     const { rerender } = render(<EventList events={[prompt, run]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('Runningls')
+    expect(live()).toBe('Running ls')
     rerender(<EventList events={[prompt, run, { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }]} working stick={false} />)
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
-    // Between two calls there is no step to name: the dots say the agent is at it, as Claude Code's do.
-    expect(screen.getByRole('status').textContent).toBe('')
+    // Between two calls there is no step to name.
+    expect(live()).toBe('Thinking')
   })
 
-  test('the moving line counts the tokens the turn wrote once it has answered something, as Claude Code on the web does', () => {
+  test('the tokens a turn wrote are no row and no words of the last row', () => {
     const tokens = (n: number): RunEvent => ({ kind: 'driver', event: { type: 'tokens', tokens: n } })
-    const { rerender } = render(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912)]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('Runningls')
-    rerender(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912), { kind: 'driver', event: { type: 'text', text: 'Listed.' } }, tokens(98_100)]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('·98.1k tokens written')
+    const { container } = render(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912), { kind: 'driver', event: { type: 'text', text: 'Listed.' } }, tokens(98_100)]} working stick={false} />)
+    expect(live()).toBe('Thinking')
+    expect(container.textContent).not.toMatch(/tokens/)
   })
 
   test("while its turn is over and its own subagents still work it waits with no moving line; a subagent's message wakes it, and the line counts from then", () => {
@@ -350,28 +352,33 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('status')).toBeTruthy()
   })
 
-  test('while the agent thinks the moving line is its dots and seconds, with no word for it, as Claude Code on the web\u2019s is', () => {
+  test('while the agent starts or thinks, the chat\u2019s last row says "Thinking", with no dots and no seconds, as T3 Code\u2019s does', () => {
     const thinking: RunEvent = { kind: 'driver', event: { type: 'thinking' } }
     const { rerender } = render(<EventList events={[prompt]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('')
+    expect(live()).toBe('Thinking')
     rerender(<EventList events={[prompt, thinking]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('')
-    expect(screen.queryByText(/Thinking/)).toBeNull()
+    expect(live()).toBe('Thinking')
+    const row = screen.getByTestId('live-line')
+    expect(row.querySelector('.dot-wave')).toBeNull()
+    expect(row.querySelector('.tabular-nums')).toBeNull()
+    // The last row of the chat, after every other.
+    expect(row.compareDocumentPosition(document.querySelector('[data-message-id="turn:1"]')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 
-  test('while the agent works, the call going on is its run\u2019s row, which says the steps taken once it is done', () => {
+  test('while the agent works, the call going on is the chat\u2019s last row and no row of its run; once it is done it joins the steps before it', () => {
     const { rerender } = render(<EventList events={[prompt, call('Bash', 'ls'), call('Read', '/repo/AGENTS.md')]} working stick={false} />)
-    expect(screen.queryByRole('button', { name: 'Ran ls' })).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('ReadingAGENTS.md')
+    expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Read AGENTS.md' })).toBeNull()
+    expect(live()).toBe('Read AGENTS.md')
     // The next event came: the call is over and joins its run; the agent is between calls.
     rerender(<EventList events={[prompt, call('Bash', 'ls'), call('Read', '/repo/AGENTS.md'), thought('next')]} working stick={false} />)
-    expect(screen.getByRole('button', { name: 'Ran a command, read a file' })).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('')
+    expect(screen.getByRole('button', { name: 'Ran 1 command and read 1 file' })).toBeTruthy()
+    expect(live()).toBe('Thinking')
   })
 
-  test('the first call of a turn is the line going on now alone: no run line above it yet', () => {
+  test('the first call of a turn is the last row alone: no run line above it yet', () => {
     render(<EventList events={[prompt, call('Bash', 'ls')]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('Runningls')
+    expect(live()).toBe('Running ls')
     expect(screen.queryByRole('button', { name: 'Ran ls' })).toBeNull()
   })
 
@@ -382,16 +389,8 @@ describe('EventList tool calls', () => {
     expect(screen.queryByRole('status')).toBeNull()
     rerender(<EventList events={events} working writing="So" stick={false} />)
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
-    // The agent is still at it while its reply streams: the dots stay, naming no step.
-    expect(screen.getByRole('status').textContent).toBe('')
-  })
-
-  test('the line going on now counts from the time of the last event', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-10-04T10:00:07.000Z'))
-    render(<EventList events={[prompt, { ...call('Bash', 'ls'), at: '2026-10-04T10:00:00.000Z' }]} working stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('Runningls7s')
-    vi.useRealTimers()
+    // The agent is still at it while its reply streams: the row stays, naming no step.
+    expect(live()).toBe('Thinking')
   })
 
   test('another kind of row between calls ends the run', () => {
@@ -451,23 +450,14 @@ describe('EventList question and answer', () => {
     expect(screen.getByRole('button', { name: /Asked “Which color do you prefer\?”/ })).toBeTruthy()
   })
 
-  test('the card waits for the words above it: not while they are being typed, nor while more are coming', async () => {
-    const long = 'Three tasks, each with its own files. '.repeat(10)
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: long } }
+  test('the card waits for the words above it: not while more are coming', () => {
+    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Three tasks, each with its own files.' } }
     const events = [asked[0]!, said, asked[2]!, asked[3]!]
     const card = () => screen.queryByRole('region', { name: 'Which color do you prefer?' })
-    // The setup file asks for less motion; this reader did not.
-    const media = window.matchMedia
-    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
-    // The reply is written on the live line, then the whole message takes its place and goes on from there.
-    const { rerender } = render(<EventList events={[asked[0]!]} working writing={long} projectId="p1" agentId="r1" stick={false} />)
-    rerender(<EventList events={events} working projectId="p1" agentId="r1" stick={false} />)
-    expect(card()).toBeNull()
-    await waitFor(() => expect(card()).toBeTruthy(), { timeout: 4000 })
-    // More words still arriving hold it back too.
+    const { rerender } = render(<EventList events={events} working projectId="p1" agentId="r1" stick={false} />)
+    expect(card()).toBeTruthy()
     rerender(<EventList events={events} working writing="And more" projectId="p1" agentId="r1" stick={false} />)
     expect(card()).toBeNull()
-    window.matchMedia = media
   })
 
   test('a message that came whole is shown whole, and its question card with it', () => {
@@ -617,20 +607,18 @@ describe('EventList question and answer', () => {
   })
 })
 
-// The "Initialized session" line: what was made for the agent before it began, under the first prompt.
-describe('EventList session line', () => {
+// While the session is set up, the chat's last row names the step going on; once the agent began, the chat has no line for it.
+describe('EventList, the session being set up', () => {
   const setup = { workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' }
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
   const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
   const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
-  test('a prompt with a sentence added after it shows the person\'s words alone; the sentence is in the opened setup line', () => {
+  test('a prompt with a sentence added after it shows the person\'s words alone', () => {
     const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: 'When you finish, if you changed any file, commit your work.' } }
-    render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const { container } = render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('Fix the typo')).toBeTruthy()
-    expect(screen.queryByText(/When you finish/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    expect(screen.getByText('“When you finish, if you changed any file, commit your work.”')).toBeTruthy()
+    expect(container.textContent).not.toContain('When you finish')
   })
 
   test('a prompt with a text attached shows the person\'s words alone, and "Sent with this message" under them opens to the text as it was sent; a prompt with none has no such line', () => {
@@ -668,84 +656,49 @@ describe('EventList session line', () => {
     expect(screen.getByRole('img', { name: 'Image 1: Not on this computer' })).toBeTruthy()
   })
 
-  test('it sits right under the first prompt, and opens to what was set up', () => {
-    render(<EventList events={[prompt, said, { ...prompt }]} setup={setup} stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'setup', '1', 'turn:2'])
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    expect(screen.getByText('agent-1')).toBeTruthy()
+  test('once the agent began the chat has no row for its set-up, as T3 Code has none', () => {
+    const { rerender } = render(<EventList events={[prompt, said, { ...prompt }]} setup={setup} stick={false} />)
+    expect(ids()).toEqual(['turn:1', '1', 'turn:2'])
+    expect(screen.queryByText(/Initialized session|^Starting/)).toBeNull()
+    rerender(<EventList events={[prompt, said]} setup={{}} working stick={false} />)
+    expect(ids()).toEqual(['turn:1', '1'])
+    expect(live()).toBe('Thinking')
   })
 
-  test('under a prompt with nothing after it yet, and above everything in a log with no prompt', () => {
-    const { rerender } = render(<EventList events={[prompt]} setup={setup} stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'setup'])
-    rerender(<EventList events={[said]} setup={setup} stick={false} />)
-    expect(ids()).toEqual(['setup', '0'])
-  })
-
-  test('while the agent works on its first prompt and nothing has come yet, the line names the step going on, and it is the only moving line', async () => {
+  test('while the agent works on its first prompt and nothing has come yet, the chat\u2019s last row names the step going on, and it is the only moving row', async () => {
     const { rerender } = render(<EventList events={[prompt]} setup={{}} working stick={false} />)
     expect(screen.getAllByRole('status').map(shownText)).toEqual(['Starting session'])
+    expect(screen.getByTestId('live-line').textContent).toContain('Starting session')
     rerender(<EventList events={[prompt]} setup={{ driver: 'codex' }} working stick={false} />)
-    expect(screen.getAllByRole('status').map(shownText)).toEqual(['Making the checkout'])
+    await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(['Making the checkout']))
     rerender(<EventList events={[prompt]} setup={setup} working stick={false} />)
     await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(['Starting Codex']))
-    // The agent's first output: set up, and the usual moving line takes over.
+    // No row of its own among the chat's: the prompt is all there is.
+    expect(ids()).toEqual(['turn:1'])
+    // The agent's first output: set up, and the same row says what the agent does.
     rerender(<EventList events={[prompt, { kind: 'driver', event: { type: 'thought', text: 'hm' } }]} setup={setup} working stick={false} />)
-    expect(screen.getByRole('button', { name: 'Initialized session' })).toBeTruthy()
-    expect(screen.getAllByRole('status').map(shownText)).toEqual([''])
+    expect(screen.getAllByRole('status').map(shownText)).toEqual(['Thinking'])
   })
 
-  test('a later prompt is no set-up: the line stays folded and the moving line is the only one', () => {
+  test('a chat with no set-up to say, a subagent\u2019s, says "Thinking" from the start', () => {
+    render(<EventList events={[prompt]} working stick={false} />)
+    expect(live()).toBe('Thinking')
+  })
+
+  test('a later prompt is no set-up: the last row says "Thinking"', () => {
     render(<EventList events={[prompt, said, { ...prompt }]} setup={setup} working stick={false} />)
-    expect(screen.getByRole('button', { name: 'Initialized session' })).toBeTruthy()
-    expect(screen.getAllByRole('status').map(n => n.textContent)).toEqual([''])
+    expect(screen.getAllByRole('status').map(shownText)).toEqual(['Thinking'])
   })
 
-  test('the agent\'s first row came before its card was read: the line is there with that row, not after it', () => {
-    render(<EventList events={[prompt, said]} setup={{}} working stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'setup', '1'])
-    expect(screen.getByText('Initialized session')).toBeTruthy()
-  })
-
-  test('a first call with nothing of its own to open still opens to the set-up it carries', () => {
-    const call: RunEvent = { kind: 'driver', event: { type: 'action', label: 'TodoWrite' } }
-    render(<EventList events={[prompt, call, said]} setup={setup} stick={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Updated todos' }))
-    expect(screen.getByRole('button', { name: 'Initialized session' })).toBeTruthy()
-  })
-
-  test('a group of steps, opened, says when its last step was taken at the line\'s end; closed, it has no time', () => {
+  test('a group of steps says when its last step was taken at the line\'s end, under the pointer only, opened or not', () => {
     const steps: RunEvent[] = ['10:04:05', '10:04:09'].map((time, n) => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `ls ${n}` }, at: `2026-09-25T${time}.000Z` }))
     render(<EventList events={[prompt, ...steps, said]} setup={setup} stick={false} working />)
-    const line = () => screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement
-    expect(line().querySelector('.tabular-nums')).toBeNull()
+    const time = () => (screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement).querySelector(':scope > .tabular-nums')!
+    expect(time().textContent).toBe(formatClock('2026-09-25T10:04:09.000Z'))
+    expect(time().className).toContain('hidden')
+    expect(time().className).toContain('group-hover/status:inline')
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
-    expect(line().querySelector('.tabular-nums')?.textContent).toBe(formatClock('2026-09-25T10:04:09.000Z'))
-  })
-
-  test('as the first row of a box of steps, opened, its lines have no box of their own; alone, they do; the line of steps has no time', () => {
-    const at = '2026-09-25T10:04:05.000Z'
-    const call: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls' }, at }
-    const { unmount } = render(<EventList events={[prompt, call, said]} setup={setup} stick={false} />)
-    // The first command is named, as every later one is: the set-up it carries opens with it.
-    fireEvent.click(screen.getByRole('button', { name: 'Ran ls' }))
-    // Opened: the set-up, then the command itself, named once, on the line (vike #3833's session named it again under the set-up).
-    expect(screen.getAllByRole('button', { name: 'Ran ls' })).toHaveLength(1)
-    expect(within(screen.getByRole('group', { name: 'Steps' })).getByText('ls')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    const lines = screen.getByText('agent-1').closest('.flex-col') as HTMLElement
-    expect(lines.className).not.toContain('border')
-    // A step's own time is its row's, under the pointer only.
-    expect(screen.getByRole('button', { name: 'Ran ls' }).closest('[data-message-id]')!.querySelector('.tabular-nums:not(.hidden)')).toBeNull()
-    unmount()
-    render(<EventList events={[prompt, said]} setup={setup} stick={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    expect((screen.getByText('agent-1').closest('.flex-col') as HTMLElement).className).toContain('border')
-  })
-
-  test('with no setup given there is no line', () => {
-    render(<EventList events={[prompt, said]} stick={false} />)
-    expect(screen.queryByText('Initialized session')).toBeNull()
+    expect(time().className).toContain('hidden')
   })
 })
 
@@ -1566,25 +1519,6 @@ describe('EventList changed files', () => {
     expect(ids().filter(id => id?.startsWith('changes-'))).toEqual(['changes-turn:2'])
   })
 
-  test('a turn whose last words are still coming in word by word has no card of its files and no copy yet: they come once the words are all there', async () => {
-    // Seen on experiment (12-06): the card of the turn's files stood under an answer whose text was still growing above it.
-    const media = window.matchMedia
-    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
-    const long = 'All five tasks are done and pushed. '.repeat(12)
-    const answer: RunEvent = { kind: 'driver', event: { type: 'text', text: long }, at: '2026-09-25T10:04:05.000Z' }
-    const going = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1)]
-    // The answer is written on the live line; then the turn settles while its words are still coming.
-    const { rerender } = render(<EventList events={going} working writing={long} setup={{ workspace: WS }} stick={false} />)
-    rerender(<EventList events={[...going, answer, { kind: 'driver', event: { type: 'result', text: long } }]} setup={{ workspace: WS }} stick={false} />)
-    const copies = () => screen.queryAllByRole('button', { name: 'Copy this message' }).length
-    const before = copies()
-    expect(rows()).toEqual([])
-    await waitFor(() => expect(rows()).toEqual(['A.md+2 −1']), { timeout: 4000 })
-    // The answer's own copy, under its card.
-    expect(copies()).toBe(before + 1)
-    window.matchMedia = media
-  })
-
   test('a message just sent leaves the ended turn\'s files where they were, above it: they do not go and come back', () => {
     const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     const { rerender } = render(<EventList events={events} stick={false} />)
@@ -1599,14 +1533,14 @@ describe('EventList changed files', () => {
     expect(rows()).toEqual(['A.md+2 −1'])
   })
 
-  test("the folded line of the turn's calls counts the commands and names the edited file; inside, the edit has its size", () => {
+  test("the folded line of the turn's calls counts the commands and the files changed; inside, the edit says its count", () => {
     const events = [prompt('go'), { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } } as RunEvent, ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /^Worked/ }))
-    const line = screen.getByRole('button', { name: 'Ran a command, edited A.md' }).parentElement!
-    expect(line.textContent).toBe('Ran a command, edited A.md+2−12 added, 1 removed')
+    const line = screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }).parentElement!
+    expect(line.textContent).toBe('Ran 1 command and changed 1 file')
     fireEvent.click(line)
-    expect(screen.getByRole('button', { name: 'Updated A.md' }).parentElement!.textContent).toBe('UpdatedA.md+2−12 added, 1 removed')
+    expect(screen.getByRole('button', { name: 'Changed 1 file' }).parentElement!.textContent).toBe('Changed 1 file')
   })
 
   test('a turn that edited no file has no such row', () => {
@@ -1634,11 +1568,10 @@ describe('EventList a message just sent', () => {
     { kind: 'driver', event: { type: 'result', text: '' }, at: '2026-11-04T10:00:06.000Z' },
   ]
 
-  test('shows the moving line at once, with no tokens of the turn before', () => {
+  test('shows the moving row at once, saying "Thinking"', () => {
     render(<EventList events={done} working sending="and again" stick={false} />)
     const line = screen.getByTestId('live-line')
-    expect(line.querySelector('.dot-wave')).not.toBeNull()
-    expect(line.textContent).not.toMatch(/tokens/)
+    expect(shownText(within(line).getByRole('status'))).toBe('Thinking')
   })
 
   test('counts from the send, and goes on counting when the run writes its prompt line and its first thought', () => {

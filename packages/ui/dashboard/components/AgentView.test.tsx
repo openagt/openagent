@@ -986,17 +986,16 @@ describe('the row under the message box', () => {
 
 // A run just started writes its prompt line seconds later: the page shows it at once, and says it is starting.
 describe('a run just started', () => {
-  test('its prompt shows before any event, with "Starting session" under it, until its own prompt line arrives', () => {
+  test('its prompt shows before any event, with "Starting session" under it, until the agent has begun', () => {
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
     expect(screen.getByText('Say hi')).toBeTruthy()
-    expect(screen.getByText('Starting session')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Starting session')
     const started = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'thought', text: 'hm' } }] as RunEvent[]
     rerender(view({ live: true, events: started, startedWith: 'Say hi' }))
     expect(screen.getAllByText('Say hi')).toHaveLength(1)
-    // The set-up line has given way to the moving line, which names no step while the agent thinks;
-    // its words are only the ones fading out.
-    expect(screen.queryByText('Starting session')?.closest('.cross-fade-out') ?? null).not.toBeNull()
-    expect(screen.getByRole('status')).toBeTruthy()
+    // The same row now says the agent thinks.
+    expect(screen.getByRole('status').textContent).toContain('Thinking')
+    expect(screen.queryByText('Starting session')).toBeNull()
   })
 
   test('its prompt is the chat\'s first row from the first frame, and stays the same row as the run\'s lines land before and after its own line', () => {
@@ -1012,12 +1011,12 @@ describe('a run just started', () => {
     expect(screen.getAllByText('Say hi')).toHaveLength(1)
   })
 
-  test('a run stopped before its first turn keeps its prompt, stops counting, and says it stopped', async () => {
+  test('a run stopped before its first turn keeps its prompt, has no moving row, and says it stopped', async () => {
     const stopped = [{ kind: 'end', ok: false, stopped: true }] as RunEvent[]
     // Its archive is its one line: the stop.
     onAgent.mockResolvedValue(stopped)
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
-    expect(screen.getByText('Starting session')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Starting session')
     rerender(view({ live: false, events: stopped, startedWith: 'Say hi', card: { status: 'stopped', intent: 'Say hi', branch: 'agent-x' } }))
     await waitFor(() => expect(screen.getByText('Stopped')).toBeTruthy())
     expect(screen.getAllByText('Say hi')).toHaveLength(1)
@@ -1027,7 +1026,7 @@ describe('a run just started', () => {
   test('a run with no prompt line yet shows the prompt its card says, on a page that did not start it', () => {
     render(view({ live: true, events: [], card: { status: 'running', intent: 'Move the cart', branch: 'agent-x', startedAt: new Date().toISOString() } }))
     expect(screen.getByText('Move the cart')).toBeTruthy()
-    expect(screen.getByText('Starting the coding agent')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Starting the coding agent')
   })
 
   test('a run long at work, switched to while its replay is out, never shows its prompt alone with the start line: its chat comes when its log does', () => {
@@ -1062,50 +1061,47 @@ describe('a run just started', () => {
     expect(screen.getByText('Now the checkout')).toBeTruthy()
   })
 
-  test('an agent just started on a host says nothing of a set-up before its card is listed: no checkout is made for it here', () => {
-    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
-    render(view({ live: true, events, startedOn: 'GitHub Actions' }))
-    expect(screen.queryByText('Initialized session')).toBeNull()
-  })
-
-  test('the chat says what was set up for the agent, off its card; before the card is listed the line of an agent at work has nothing to open', () => {
+  test('once the agent began the chat has no line for its set-up, as T3 Code has none: its branch is in the Activity panel alone', () => {
     const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
     const { rerender } = render(view({ live: true, events }))
-    expect(screen.getByText('Initialized session')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Initialized session' })).toBeNull()
-    rerender(view({ live: true, events, card: { status: 'done', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' } }))
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    expect(screen.getByText('/repo/.branches/agent-1')).toBeTruthy()
-    // The branch is in the chat's line, and in the Activity panel's Environment beside it.
-    expect(screen.getAllByText('agent-1')).toHaveLength(2)
+    expect(screen.queryByText('Initialized session')).toBeNull()
+    expect(screen.queryByText(/^Starting/)).toBeNull()
+    rerender(view({ live: true, events, card: { status: 'running', workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' } }))
+    expect(screen.queryByText('Initialized session')).toBeNull()
+    expect(screen.queryByText(/^Starting/)).toBeNull()
+    expect(screen.queryByText('/repo/.branches/agent-1')).toBeNull()
+    expect(screen.getAllByText('agent-1')).toHaveLength(1)
     expect(within(screen.getByRole('region', { name: 'Environment' })).getByText('agent-1')).toBeTruthy()
-    expect(screen.queryByText(/Started from the branch/)).toBeNull()
-    rerender(view({ live: true, events, card: { status: 'done', workspace: '/repo/.branches/agent-1', branch: 'agent-1', base: 'my/work', driver: 'codex' } }))
-    expect(screen.getByText(/Started from the branch/).textContent).toBe('Started from the branch my/work, not from the main branch.')
   })
 
   test('what was opened in one agent\'s chat is not open in the next agent\'s: each chat is its own', () => {
-    const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'text', text: 'Hi.' } }] as RunEvent[]
+    const events = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Say hi' } },
+      { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } },
+      { kind: 'driver', event: { type: 'output', id: 'b1', text: 'README.md' } },
+      { kind: 'driver', event: { type: 'text', text: 'Hi.' } },
+    ] as RunEvent[]
     const card = { status: 'running' as const, workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' }
     const { rerender } = render(view({ live: true, events, card }))
     const scroller = document.querySelector('[data-slot="message-scroller"]')
-    fireEvent.click(screen.getByRole('button', { name: 'Initialized session' }))
-    expect(screen.getByRole('button', { name: 'Initialized session' }).getAttribute('aria-expanded')).toBe('true')
-    // The same agent, with more to show: its line stays open, in the same scroller.
+    const step = () => screen.getByRole('button', { name: 'Bash ls' })
+    fireEvent.click(step())
+    expect(step().getAttribute('aria-expanded')).toBe('true')
+    // The same agent, with more to show: its step stays open, in the same scroller.
     rerender(view({ live: true, events: [...events, { kind: 'driver', event: { type: 'text', text: 'More.' } }] as RunEvent[], card }))
-    expect(screen.getByRole('button', { name: 'Initialized session' }).getAttribute('aria-expanded')).toBe('true')
+    expect(step().getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[data-slot="message-scroller"]')).toBe(scroller)
-    // Another agent: its line is folded, and its chat is a scroller of its own, at its own place.
+    // Another agent: its step is folded, and its chat is a scroller of its own, at its own place.
     rerender(view({ agentId: 'run-2', live: true, events, card: { ...card, workspace: '/repo/.branches/agent-2', branch: 'agent-2' } }))
-    expect(screen.getByRole('button', { name: 'Initialized session' }).getAttribute('aria-expanded')).toBe('false')
+    expect(step().getAttribute('aria-expanded')).toBe('false')
     expect(document.querySelector('[data-slot="message-scroller"]')).not.toBe(scroller)
   })
 
-  test('the dots stay under the answer being written, and go once the run has ended', () => {
+  test('the moving row stays under the answer being written, saying "Thinking", and goes once the run has ended', () => {
     const events = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }] as RunEvent[]
     const { rerender } = render(view({ live: true, events, writing: 'Hi th' }))
-    // Still at it, naming no step: Claude Code on the web keeps its dots under the streaming reply.
-    expect(screen.getByRole('status').textContent).toBe('')
+    // Still at it, naming no step: T3 Code keeps its row under the streaming reply.
+    expect(screen.getByRole('status').textContent).toContain('Thinking')
     rerender(view({ live: false, events: [...events, { kind: 'end', ok: true }] as RunEvent[] }))
     expect(screen.queryByRole('status')).toBeNull()
   })

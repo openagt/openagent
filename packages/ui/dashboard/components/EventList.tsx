@@ -15,14 +15,13 @@ import { AnsweredChoice } from './AnsweredChoice.js'
 import { AskedQuestion } from './AskedQuestion.js'
 import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/use-modules.js'
 import { Markdown } from './Markdown.js'
-import { SessionLine, sessionLineEmpty, type SessionSetup } from './SessionLine.js'
+import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { ChangedFiles } from './ChangedFiles.js'
 import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
 import { stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { useSteadyText, useStillWriting } from '../lib/use-steady-text.js'
-import { BackgroundLine, Caret, Dots, LiveLine, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
+import { BackgroundLine, Caret, Dots, LiveRow, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ImageTiles } from './ImageTiles.js'
 import { PromptRail } from './PromptRail.js'
@@ -274,28 +273,21 @@ export function askedReplies(events: readonly RunEvent[]): Set<RunEvent> {
 }
 
 // The agent's reply: whole, as Markdown, in the page's own font rather than the log's. The message
-// being written is drawn the same way, so the finished message takes its place without a jump: a
-// reply used to grow tall as it was written and fold to one line the moment it was done.
-/**
- * The message being written, word by word at a steady pace, as Claude Code on the web writes one:
- * what the agent sends comes in chunks, and a chunk dropped in at once reads as a jolt. It stays close
- * behind, so the whole message that takes its place at the end changes nothing to speak of.
- */
+// being written is drawn the same way, so the finished message takes its place without a jump.
+/** The message being written: its words as they arrive, each block of it coming in out of nothing, as T3 Code writes one. */
 function Writing({ text }: { text: string }) {
-  const { shown } = useSteadyText(text, true, false)
   return (
     <div className="min-w-0 flex-1 font-sans text-foreground">
-      <Markdown text={shown} fade />
+      <Markdown text={text} fade />
     </div>
   )
 }
 
-/** A message whole; one that was being written goes on at the same pace until it is all there. One that came whole is shown whole, as Claude Code on the web shows one. */
+/** A message whole. */
 function Reply({ text }: { text: string }) {
-  const { shown, done } = useSteadyText(text, false)
   return (
     <div className="min-w-0 flex-1 font-sans text-foreground">
-      <Markdown text={shown} fade={!done} />
+      <Markdown text={text} />
     </div>
   )
 }
@@ -320,9 +312,9 @@ function CopyMessage({ text }: { text: string }) {
           () => undefined,
         )
       }}
-      className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground"
+      className="flex size-6 items-center justify-center rounded-lg hover:bg-accent hover:text-accent-foreground"
     >
-      {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+      {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />}
     </button>
   )
 }
@@ -330,7 +322,7 @@ function CopyMessage({ text }: { text: string }) {
 /** How long ago a message was said, small and grey, the whole time on hover. */
 function Age({ at }: { at: string }) {
   return (
-    <time dateTime={at} title={new Date(at).toLocaleString()} className="px-1 text-xs">
+    <time dateTime={at} title={new Date(at).toLocaleString()} className="text-xs tabular-nums">
       {formatClock(at)}
     </time>
   )
@@ -338,12 +330,11 @@ function Age({ at }: { at: string }) {
 
 /**
  * Under the agent's last message of a turn it finished: a button that copies it, and when it was
- * said. Always there, as T3 Code's is: it is what closes the turn under its answer.
+ * said. Under the pointer or the keyboard only, as T3 Code's is; always on a touch screen.
  */
 function ReplyFooter({ text, at }: { text: string; at?: string | undefined }) {
   return (
-    // Pulled out by the copy press's own padding, so its glyph stands on the chat's one left edge (ui/look/spacing.md 4).
-    <div className="-ml-1.5 flex h-6 items-center gap-1 font-sans text-muted-foreground">
+    <div className="flex h-6 items-center gap-2 font-sans text-muted-foreground opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100">
       <CopyMessage text={text} />
       {at !== undefined && <Age at={at} />}
     </div>
@@ -419,7 +410,7 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
+      <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
           <Markdown text={text} />
         </div>
@@ -474,7 +465,7 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label="Your message" className="max-w-[80%] min-w-0 rounded-lg rounded-br-sm bg-card px-4 py-2 shadow-sm ring-1 ring-hairline">
+      <div role="group" aria-label="Your message" className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
           <Markdown text={text} />
         </div>
@@ -487,7 +478,7 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
       {attached !== undefined && <Attached text={attached} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
-      <div className="mt-1.5 flex h-6 items-center gap-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+      <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
         {at !== undefined && <Age at={at} />}
         <CopyMessage text={text} />
       </div>
@@ -574,19 +565,6 @@ export function backgroundFinished(told: readonly RunEvent[]): number {
   return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
 }
 
-/**
- * How far the turn going on has got, what the live line says beside its seconds: the tokens its model
- * calls wrote, said once it has answered something, as Claude Code on the web says them; before that,
- * the line is the dots and the seconds.
- */
-function turnTokens(told: readonly RunEvent[]): number | undefined {
-  let start = told.length
-  while (start > 0 && !isTurnBoundary(told[start - 1]!)) start--
-  const turn = told.slice(start)
-  const said = turn.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined)
-  return said ? turn.flatMap(e => (e.kind === 'driver' && e.event.type === 'tokens' ? [e.event.tokens] : [])).at(-1) : undefined
-}
-
 /** A tool call or a thought of the coding agent: a step between two of its messages. */
 function stepOf(e: RunEvent): ToolStep | undefined {
   if (e.kind !== 'driver') return undefined
@@ -618,8 +596,8 @@ function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
  * is no row at all: the chat has no thinking row. What a call gave back (its `output` event, by
  * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call that is
  * the last event is the call going on now (`current`): it is not in its run yet, the chat's last
- * line says it. For a person who asked to see what the agent thought (`thoughts`), each thought is
- * a row of its own where it was thought, as T3 Code has them, and parts the steps around it.
+ * line says it. For a person who asked to see what the agent thought (`thoughts`), a thought is
+ * a step of its run, where it was thought, as T3 Code has them, and a run of thoughts alone is a row.
  */
 function foldSteps(
   events: readonly RunEvent[],
@@ -636,7 +614,7 @@ function foldSteps(
   // The call the agent was in, until it says or thinks something after it: a stop then is of that call.
   let inCall: Extract<ToolStep, { type: 'action' }> | undefined
   const close = (): void => {
-    if (run?.steps.some(step => step.type === 'action')) {
+    if (run?.steps.some(step => thoughts || step.type === 'action')) {
       rows.push(run.head)
       steps.set(run.head, run.steps)
     }
@@ -661,10 +639,6 @@ function foldSteps(
     if (step === undefined) {
       close()
       rows.push(e)
-    } else if (thoughts && step.type === 'thought') {
-      close()
-      rows.push(e)
-      steps.set(e, [step])
     } else if (run) run.steps.push(step)
     else run = { head: e, steps: [step] }
   }
@@ -990,18 +964,18 @@ function OpenAtReply({ messageId, viewport }: { messageId: string; viewport: Ref
 
 /**
  * A finished turn's line, under its prompt, as T3 Code's: how long the agent worked. A click opens
- * the turn: the steps it took and what it wrote on the way. Open, it says when the turn ended.
+ * the turn: the steps it took and what it wrote on the way. Under the pointer, it says when the turn ended.
  */
 function FoldLine({ ms, continued, open, endedAt, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center border-b border-border pb-2 font-sans text-sm text-muted-foreground">
+    <div className="group/fold flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
         {ms !== undefined ? `${continued ? 'Continued' : 'Worked'} for ${formatElapsed(ms)}` : continued ? 'Continued' : 'Worked'}
         <ChevronRight aria-hidden className={cn('size-3.5 opacity-70 transition-transform', open && 'rotate-90')} />
       </button>
-      {open && endedAt !== undefined && (
+      {endedAt !== undefined && (
         <Tooltip>
-          <TooltipTrigger render={<span className="ml-auto shrink-0 text-xs tabular-nums" />}>{formatClock(endedAt)}</TooltipTrigger>
+          <TooltipTrigger render={<span className="ml-auto hidden shrink-0 text-xs tabular-nums group-focus-within/fold:inline group-hover/fold:inline" />}>{formatClock(endedAt)}</TooltipTrigger>
           <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
         </Tooltip>
       )}
@@ -1016,7 +990,7 @@ function WorkingLine({ since }: { since: string }) {
     const tick = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(tick)
   }, [])
-  return <div className="flex min-w-0 flex-1 items-center border-b border-border pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
+  return <div className="flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
 }
 
 export function EventList({
@@ -1065,11 +1039,10 @@ export function EventList({
   sending?: string | undefined
   /** The images that message goes with, by the names the dashboard kept them under. */
   sendingImages?: string[] | undefined
-  /** When that message was sent, where this page did not see it go (a reload): its live line counts from then. */
+  /** When that message was sent, where this page did not see it go (a reload): the line under it, "Working for…", counts from then. */
   sendingAt?: string | undefined
-  /** The agent is working: while it writes nothing, a moving line closes the feed: the call going
-   *  on now, else "Starting…" when the last row is a prompt and "Working…" after, so a quiet agent
-   *  never looks stalled. */
+  /** The agent is working: a moving row closes the feed, the call going on now, else "Thinking",
+   *  so a quiet agent never looks stalled. */
   working?: boolean
   /** Messages sent while the agent works that it has not read yet: each a last row of the feed,
    *  with Send now or "Queued" under it, until the agent reads it and it shows where it landed. */
@@ -1083,7 +1056,7 @@ export function EventList({
    *  live mirror box — that must scroll (and stick) with the log rather than float over it. */
   tail?: ReactNode
   /** When a log whose first prompt is in its head, not among its rows (a subagent's), began: its
-   *  live line counts from there. */
+   *  turn's time is counted from there. */
   startedAt?: string | undefined
   /** The log fills a pane: its column is as wide as the pane, and its words and painted blocks stand
    *  as far from the pane's right edge as from its left, the room its scroller keeps for a scroll bar
@@ -1100,8 +1073,7 @@ export function EventList({
   onSaid?: ((text: string) => void) | undefined
   /** Given the focus once a question is answered from its card: the message box. */
   focusNext?: (() => void) | undefined
-  /** What was set up for the agent before it began: the "Initialized session" line under the first
-   *  prompt (the first row when the log has no prompt). Without it, no such line. */
+  /** What is set up for the agent before it begins: while that goes on, the chat's last row names its step. */
   setup?: SessionSetup | undefined
   /** Open a subagent beside the chat, by its row's key: what a subagent's row does on a click. */
   onOpenSubagent?: ((key: string) => void) | undefined
@@ -1150,8 +1122,8 @@ export function EventList({
   const sentAnswer = sending !== undefined ? answeredQuestion(sending) : undefined
   const answeredInPlace = sentAnswer && choiceRows ? [...choiceRows.rows].find(([, row]) => row.pick === undefined && row.choice.title === sentAnswer.question)?.[0] : undefined
   // The message just sent, as the prompt line its run is about to write: dated when it was sent, so
-  // the live line comes and counts from then, as Claude Code on the web's does the moment a message
-  // is sent, not seconds later when the run writes its first line.
+  // the line under it comes and counts from then, the moment a message is sent, not seconds later
+  // when the run writes its first line.
   const sentAt = useMemo(() => (sending !== undefined ? (sendingAt ?? new Date().toISOString()) : undefined), [sending, sendingAt])
   // Its row holds no time, as one being sent shows none.
   const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
@@ -1171,17 +1143,14 @@ export function EventList({
   // A reply that was only its question's block is no row: the card under it is the question.
   // A run of the agent's steps is one row, its first.
   const written = withoutBlocks(writing, elsewhere)
-  // The question's card comes after the words above it, not while they are still being typed.
-  const typing = useStillWriting() || written !== ''
   const unfolded = kept.filter(e => !passed.has(e) && textOf(e) !== '')
   const preferences = usePreferences()
-  const { rows: shown, steps, current } = foldSteps(unfolded, working && !written, preferences.showThinking === true)
+  const { rows: shown, steps, current } = foldSteps(unfolded, working && !written, preferences.showThinking !== false)
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
   const starting = unfolded.length > 0 && isTurnBoundary(unfolded[unfolded.length - 1]!)
-  // When the turn going on began: the live line counts from there, whatever step it names.
+  // When the turn going on began: the line under its prompt counts from there.
   // The agent's turn can end while subagents of its own still work in the background: it waits,
-  // as Claude Code on the web's does, with no moving line, until a subagent's message wakes it and
-  // the line counts again from then.
+  // with no moving row, until a subagent's message wakes it and the line counts again from then.
   let turnOverAt = -1
   let wokeAt: string | undefined
   told.forEach((e, at) => {
@@ -1216,19 +1185,11 @@ export function EventList({
     const report = subagentReport(events, call.id)
     return report !== undefined ? [[`call:${call.id}`, report] as const] : []
   }))
-  const tokens = turnTokens(told)
   const background = working ? backgroundWait(told) : undefined
   // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
   const begun = cut || events.some(e => e.kind === 'session-update')
-  // The call going on now is its steps row's, as Claude Code on the web's is: the row it continues,
-  // or a row of its own when it starts one. The row stays the same row once the call is done, so
-  // its words change in place to the steps it took.
-  const currentEvent = current !== undefined ? unfolded[unfolded.length - 1] : undefined
-  const lastRow = shown[shown.length - 1]
-  // A thought's own row is no run of steps for the call to join: the call is a row after it.
-  const liveHead = currentEvent === undefined ? undefined : lastRow !== undefined && steps.get(lastRow)?.some(step => step.type === 'action') ? lastRow : currentEvent
-  const listed = currentEvent !== undefined && liveHead === currentEvent ? [...shown, currentEvent] : shown
-  if (currentEvent !== undefined && liveHead === currentEvent) steps.set(currentEvent, [])
+  // The call going on now is no row yet: the chat's last row says it, as T3 Code's does.
+  const listed = shown
   const started = subagentSteps(shown, rows, e => isTurnBoundary(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.
@@ -1237,35 +1198,13 @@ export function EventList({
     const first = steps[0]!
     return (
       <MessageScrollerItem key={`subagent-agent-${first.key}`} messageId={`subagent-agent-${first.key}`} className="group/row -mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
-        <SubagentSteps rows={steps} lead={setupInSubagents && at === setupAt ? setupLead : undefined} reports={reports} onOpen={onOpenSubagent} />
+        <SubagentSteps rows={steps} reports={reports} onOpen={onOpenSubagent} />
       </MessageScrollerItem>
     )
   }
-  // The "Initialized session" line: under the first prompt, which opens the log; above everything when
-  // the log has no prompt. It breaks the run of rows like a subagent's row: the row after it
-  // shows its badge.
-  // Lines that start after the log's first have no such line: it is under the first prompt, before them.
-  const setupAt = setup === undefined || cut ? -1 : shown.length > 0 && isTurnBoundary(shown[0]!) ? 1 : 0
-  // The session is being set up: the agent works and its first prompt is all there is. The line
-  // then names the step going on now, and is the one moving line: the "Starting…" line under it
-  // is not drawn.
+  // The session is being set up: the agent works and its first prompt is all there is. The chat's
+  // last row then names the step going on now, as T3 Code's "Starting Claude"; once the agent began, the chat has no line for it.
   const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfolded.filter(isTurnBoundary).length === 1
-  // What the run adds after each message is the same for all of them: read off the first.
-  const firstPrompt = events.find(isTurnBoundary)
-  const added = firstPrompt?.kind === 'driver' && firstPrompt.event.type === 'start' ? firstPrompt.event.added : undefined
-  const setupLine = setup !== undefined && !cut && <SessionLine setup={setup} working={working} added={added} {...(settingUp ? { live: { since: turnStart } } : {})} />
-  const setupLead = setup !== undefined && <SessionLine setup={setup} working={working} added={added} nested />
-  // Once set up, the line is the first row of the first turn's work, when that turn has some, as
-  // Claude Code on the web opens its first "Ran 2 commands" with "Initialized session".
-  const setupFolds = setupLine !== false && !sessionLineEmpty(setup, working) && !settingUp && setupAt >= 0
-  // Or of its subagents, when they come first.
-  const setupInSubagents = setupFolds && started.has(setupAt)
-  const setupInSteps = setupFolds && !setupInSubagents && shown[setupAt] !== undefined && steps.has(shown[setupAt]!)
-  const setupRow = setupLine && !setupInSteps && !setupInSubagents && (
-    <MessageScrollerItem key="setup" messageId="setup" className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5 empty:hidden">
-      {setupLine}
-    </MessageScrollerItem>
-  )
   // The page's message box lies over the log's end (ChatPane says how much of it, `--chat-bottom`;
   // with no bar there is none): the rows end above it.
   //
@@ -1315,7 +1254,7 @@ export function EventList({
     } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
   }
   // The last turn's copy and time wait for its words: a message still coming in word by word has not ended on the page.
-  if (last && !working && sending === undefined && !typing) {
+  if (last && !working && sending === undefined) {
     if (changes.last.length === 0) footers.set(last.row, last.text)
     else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
@@ -1371,8 +1310,7 @@ export function EventList({
   const foldByPrompt = new Map(folds.filter(fold => fold.part === 0).map(fold => [fold.prompt, fold]))
   const foldByFirst = new Map(folds.filter(fold => fold.part > 0).map(fold => [fold.first, fold]))
   const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? listed.indexOf(fold.first) - 1 : fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.last) }))
-  // The folded turn a place between two rows is in: what stands there (a subagent's row, the
-  // session's set-up line) is behind the turn's line too.
+  // The folded turn a place between two rows is in: what stands there (a subagent's row) is behind the turn's line too.
   const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
   const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
     if (!fold) return null
@@ -1414,13 +1352,12 @@ export function EventList({
       <MessageScroller className="isolate flex-1">
         <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
           {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
-          {/* The chat's column: 16 in on a phone, 32 on a desktop, where the painted blocks are pulled
-              out by 16 to stand 16 in with the message box, their words on the column. */}
+          {/* The chat's column: 16 in on a phone, 20 on a desktop, its words 4 in from the message box's edges, as T3 Code's are. */}
           {/* In a pane the column fills the pane, at any width it is given, and its right padding is
               less by the scroll bar's room (`--log-gutter`), so it stands as far from both of its edges. */}
           <MessageScrollerContent
             spacerClassName="order-last"
-            className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(8)-var(--log-gutter,0px))] md:pl-8' : 'mx-auto max-w-3xl px-4 md:px-8')}
+            className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(5)-var(--log-gutter,0px))] md:pl-5' : 'mx-auto max-w-3xl px-4 md:px-5')}
           >
             {/* First in the page, so never the row the browser keeps in place when a row above
                 it grows: a steps line opened at the log's end opens under the line, the line
@@ -1474,7 +1411,6 @@ export function EventList({
                 {i === 0 && !isTurnBoundary(e) && foldLine(foldByPrompt.get(undefined))}
                 {foldLine(foldByFirst.get(e))}
                 {e === liveFirst && wokenLine()}
-                {i === setupAt && !foldedAt(i) && setupRow}
                 {!foldedAt(i) && startedRows(i)}
                 {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-3 first:mt-0' : ''}`}>
                   {answer ? (
@@ -1488,7 +1424,7 @@ export function EventList({
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
-                      <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <div className="group/reply flex min-w-0 flex-1 flex-col gap-1.5">
                         <Reply text={message} />
                         {footer}
                       </div>
@@ -1496,12 +1432,12 @@ export function EventList({
                       <Reply text={message} />
                     )
                   ) : steps.has(e) ? (
-                    <ToolCalls steps={steps.get(e)!} lead={setupInSteps && i === setupAt ? setupLead : undefined} live={e === liveHead && current !== undefined ? { call: current, since: turnStart } : undefined} />
+                    <ToolCalls steps={steps.get(e)!} />
                   ) : choiceRow?.passed ? (
                     <PassedChoice choice={choiceRow.choice} footer={footer} />
                   ) : choiceRow && choiceRow.pick === undefined && projectId !== undefined && agentId !== undefined ? (
                     // The question the agent waits on, answered here, under what it said.
-                    typing ? null : <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
+                    written !== '' ? null : <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
                       <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === asking} focused={e === openedOn.current} onSaid={onSaid} focusNext={focusNext} />
                       {footer}
                     </div>
@@ -1535,7 +1471,6 @@ export function EventList({
                 </Fragment>
               )
             })}
-            {listed.length === setupAt && setupRow}
             {liveFirst === undefined && wokenLine()}
             {startedRows(listed.length)}
             {written && (
@@ -1546,19 +1481,17 @@ export function EventList({
             {/* The last turn's files, once it has ended and its last words are all there: while the agent works the
                 list still grows, and the Changes pane shows it; under words still coming in they would stand before
                 the answer's end. With a message just sent they are above that message, in the rows. */}
-            {!working && sending === undefined && !typing && lastEnded && changes.last.length > 0 && (
+            {!working && sending === undefined && lastEnded && changes.last.length > 0 && (
               <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                 <TurnFiles files={changes.last} onOpen={onOpenChange} footer={filesFooters.get(null)} />
               </MessageScrollerItem>
             )}
-            {/* The live line's place is kept when it has nothing to say (a message being written,
+            {/* The moving row's place is kept when it has nothing to say (a message being written,
                 the agent's turn over): nothing under it moves up when it goes, nor down when it comes. */}
             {(shown.length > 0 || head !== undefined) && (
               <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
-                {/* Under the reply as it streams, too: the agent is still at it, and Claude Code on
-                    the web keeps its dots and its count there. The line said a word before, which
-                    under a streaming reply read as a second thing going on. */}
-                {working && !settingUp && !waitsOnItsOwn && current === undefined && (background ? <BackgroundLine tasks={background} /> : <LiveLine since={lastPrompt ? undefined : turnStart} tokens={tokens} />)}
+                {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
+                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

@@ -11,7 +11,7 @@ describe('toolCall', () => {
     expect(callOf(undefined, 'Bash', 'pnpm test')).toEqual({ verb: 'Bash', doing: 'Bash', target: 'pnpm test', detail: 'pnpm test', kind: 'other' })
   })
 
-  test('a call that changed files is "Created" or "Updated", as Claude Code on the web says them', () => {
+  test('a call that changed files is "Created" or "Updated"', () => {
     expect(toolCall('Edit', '/repo/a.md', [{ path: '/repo/a.md', added: 1, removed: 1 }]).verb).toBe('Updated')
     expect(toolCall('Write', '/repo/b.md', [{ path: '/repo/b.md', added: 3, removed: 0, created: true }]).verb).toBe('Created')
     // Whatever the tool was called, and naming every file it changed.
@@ -24,38 +24,41 @@ describe('callsSummary', () => {
   const edit = (path: string, added: number, removed: number, created?: true) => toolCall('Edit', path, [{ path, added, removed, ...(created ? { created } : {}) }])
   const words = (calls: ToolCall[]) => summaryWords(callsSummary(calls))
 
-  test('as Claude Code on the web says them: commands, files read, a search of the code, files found, and a skill or any other step as a tool', () => {
-    expect(callsSummary([bash])).toEqual({ parts: [{ words: 'Ran a command' }] })
-    // Its three runs, step for step.
-    expect(words([bash, bash, toolCall('Grep', 'favicon'), toolCall('ToolSearch'), bash])).toBe('Ran 3 commands, searched code, used a tool')
-    // Each part where the agent first did it: a file written and then read is said in that order.
-    expect(words([toolCall('Skill', 'github'), bash])).toBe('Used a tool, ran a command')
-    expect(words([toolCall('Write', '/repo/a.txt'), toolCall('Read', '/repo/a.txt')])).toMatch(/^(Created|Edited) .*, read a file$/)
-    expect(words([toolCall('Read', '/repo/README.md'), toolCall('Read', '/repo/index.html'), toolCall('Grep', 'favicon'), toolCall('Glob', '**/*.md')])).toBe('Read 2 files, searched code, found files')
+  test("in T3 Code's words: commands, files read, a search of the code, files found, and a skill or any other step as a tool, each with its count", () => {
+    expect(callsSummary([bash])).toEqual({ parts: [{ words: 'Ran 1 command' }] })
+    expect(words([bash, bash])).toBe('Ran 2 commands')
+    expect(words([bash, bash, toolCall('Grep', 'favicon'), toolCall('ToolSearch'), bash])).toBe('Ran 3 commands, searched code and used 1 tool')
+    expect(words([toolCall('Read', '/repo/README.md'), toolCall('Read', '/repo/index.html'), toolCall('Grep', 'favicon'), toolCall('Glob', '**/*.md')])).toBe('Read 2 files, searched code and found files')
     // A file read twice is one file; two searches are still "searched code".
-    expect(words([toolCall('Read', '/repo/a.ts'), toolCall('Read', '/repo/a.ts'), toolCall('Grep', 'a'), toolCall('Grep', 'b')])).toBe('Read a file, searched code')
-    expect(words([bash, toolCall('Skill', 'ask'), toolCall('mcp__github__get_me'), toolCall('ToolSearch')])).toBe('Ran a command, used 3 tools')
+    expect(words([toolCall('Read', '/repo/a.ts'), toolCall('Read', '/repo/a.ts'), toolCall('Grep', 'a'), toolCall('Grep', 'b')])).toBe('Read 1 file and searched code')
+    expect(words([bash, toolCall('Skill', 'ask'), toolCall('mcp__github__get_me'), toolCall('ToolSearch')])).toBe('Ran 1 command and used 3 tools')
   })
 
-  test('an edit is said by its file with how much it changed, and is no command', () => {
-    const summary = callsSummary([bash, edit('/repo/README.md', 12, 54), bash])
-    expect(summary).toEqual({ parts: [{ words: 'Ran 2 commands' }, { words: 'edited', target: 'README.md' }], size: { added: 12, removed: 54 } })
-    expect(summaryWords(summary)).toBe('Ran 2 commands, edited README.md')
+  test('each part is said where the agent first did it, the first with a capital', () => {
+    expect(words([toolCall('Skill', 'github'), bash])).toBe('Used 1 tool and ran 1 command')
+    expect(words([toolCall('Write', '/repo/a.txt'), toolCall('Read', '/repo/a.txt')])).toBe('Changed 1 file and read 1 file')
   })
 
-  test('a file edited twice is one file; several files are said by how many were created and how many edited', () => {
-    expect(callsSummary([edit('/repo/a.md', 1, 0), edit('/repo/a.md', 2, 1)])).toEqual({ parts: [{ words: 'Edited', target: 'a.md' }], size: { added: 3, removed: 1 } })
-    expect(callsSummary([edit('/repo/a.md', 1, 0), edit('/repo/b.md', 2, 1)])).toEqual({ parts: [{ words: 'Edited 2 files' }], size: { added: 3, removed: 1 } })
-    // As Claude Code on the web says a turn that made one file and changed another.
-    expect(words([bash, bash, bash, edit('/repo/ABOUT.md', 18, 0, true), edit('/repo/README.md', 51, 43), toolCall('ToolSearch'), toolCall('mcp__github__get_me')])).toBe('Ran 3 commands, created a file, edited a file, used 2 tools')
+  test('the parts are joined as a sentence: two by "and", more by commas and a last "and"', () => {
+    expect(summaryWords({ parts: [] })).toBe('')
+    expect(summaryWords({ parts: [{ words: 'Ran 2 commands' }] })).toBe('Ran 2 commands')
+    expect(summaryWords({ parts: [{ words: 'Read 1 file' }, { words: 'changed 1 file' }] })).toBe('Read 1 file and changed 1 file')
+    expect(summaryWords({ parts: [{ words: 'Ran 3 commands' }, { words: 'searched code' }, { words: 'used 2 tools' }] })).toBe('Ran 3 commands, searched code and used 2 tools')
   })
 
-  test('"created" when the run made the one file it changed', () => {
-    expect(callsSummary([bash, edit('/repo/new.md', 10, 0, true)])).toEqual({ parts: [{ words: 'Ran a command' }, { words: 'created', target: 'new.md' }], size: { added: 10, removed: 0 } })
+  test('edits are the files they changed, counted, with no name and no size; they are no commands', () => {
+    expect(callsSummary([bash, edit('/repo/README.md', 12, 54), bash])).toEqual({ parts: [{ words: 'Ran 2 commands' }, { words: 'changed 1 file' }] })
+    expect(words([bash, bash, edit('/repo/a.md', 1, 0), edit('/repo/b.md', 2, 1), edit('/repo/c.md', 2, 1)])).toBe('Ran 2 commands and changed 3 files')
+    expect(words([toolCall('Read', '/repo/a.md'), edit('/repo/a.md', 1, 0)])).toBe('Read 1 file and changed 1 file')
   })
 
-  test('an edit whose files its coding agent did not say is still said, with no size', () => {
-    expect(callsSummary([bash, toolCall('Edit', '/repo/x.md')])).toEqual({ parts: [{ words: 'Ran a command' }, { words: 'edited a file' }] })
+  test('a file edited twice is one file; a file made is a file changed', () => {
+    expect(words([edit('/repo/a.md', 1, 0), edit('/repo/a.md', 2, 1)])).toBe('Changed 1 file')
+    expect(words([bash, edit('/repo/new.md', 10, 0, true), edit('/repo/README.md', 51, 43)])).toBe('Ran 1 command and changed 2 files')
+  })
+
+  test('an edit whose files its coding agent did not say is still a file changed', () => {
+    expect(words([bash, toolCall('Edit', '/repo/x.md')])).toBe('Ran 1 command and changed 1 file')
   })
 })
 

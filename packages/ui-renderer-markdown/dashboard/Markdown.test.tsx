@@ -38,9 +38,19 @@ describe('Markdown tables (#869)', () => {
     expect(screen.getAllByRole('cell')).toHaveLength(2)
   })
 
-  test("a reply's table being written fades its words in with the rest of the message", () => {
-    render(<Markdown text={'| col a | col b |\n| --- | --- |\n| one | two |'} fade />)
-    expect(screen.getByRole('cell', { name: 'two' }).querySelector('.word-in')?.textContent).toBe('two')
+  test('a message being written says so on its box, where each block of it fades in; a whole one does not', () => {
+    const { container, rerender } = render(<Markdown text={'one\n\ntwo'} fade />)
+    expect(container.querySelector('[data-markdown]')?.hasAttribute('data-streaming')).toBe(true)
+    rerender(<Markdown text={'one\n\ntwo'} />)
+    expect(container.querySelector('[data-markdown]')?.hasAttribute('data-streaming')).toBe(false)
+  })
+
+  test("an answer's table has a press under it that copies it as it was written", () => {
+    const written: string[] = []
+    Object.assign(navigator, { clipboard: { writeText: (text: string) => (written.push(text), Promise.resolve()) } })
+    render(<Markdown text={'| col a | col b |\n| --- | --- |\n| one | two |'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
+    expect(written).toEqual(['| col a | col b |\n| --- | --- |\n| one | two |'])
   })
 })
 
@@ -106,13 +116,22 @@ describe('Markdown compact', () => {
     expect(screen.getByText('Section').className).toContain('text-sm')
     unmount()
     render(<Markdown text={'# Section'} />)
-    expect(screen.getByText('Section').className).toContain('text-base')
+    expect(screen.getByText('Section').className).toContain('chat-h1')
   })
 
-  test("in a reply, headings are medium, not bold, and a nested bullet list is circles; a done task is struck through", () => {
-    const { container } = render(<Markdown text={'# Title\n\n## Part\n\n- one\n  - inner\n\n- [x] done\n- [ ] todo'} />)
-    expect(screen.getByText('Title').className).toContain('font-medium')
-    expect(screen.getByText('Part').className).not.toContain('font-semibold')
+  test("in a reply, headings are set as T3 Code sets them: a step each for the first three, then the text's size (theme.css), semibold, with room above every one but the first", () => {
+    render(<Markdown text={'# Title\n\n## Part\n\n### Piece\n\n#### Detail'} />)
+    const sizes = { Title: 'chat-h1', Part: 'chat-h2', Piece: 'chat-h3', Detail: 'chat-h4' }
+    for (const [words, size] of Object.entries(sizes)) {
+      const look = screen.getByText(words).className.split(' ')
+      for (const one of [size, 'font-semibold', 'mb-2', '[&:not(:first-child)]:mt-5']) expect(look).toContain(one)
+    }
+    // The text, larger: no heading of the page's outline.
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+
+  test('in a reply a nested bullet list is circles, and a done task is struck through', () => {
+    const { container } = render(<Markdown text={'- one\n  - inner\n\n- [x] done\n- [ ] todo'} />)
     expect(container.querySelector('ul ul')!.className).toContain('list-[circle]')
     expect(screen.getByText('done').className).toContain('line-through')
     expect(screen.getByText('todo').className ?? '').not.toContain('line-through')
@@ -131,10 +150,14 @@ describe('Markdown lists', () => {
     expect(screen.getByText('Done.').tagName).toBe('P')
   })
 
-  test('a list in a message is set as Claude Code sets one: its words 35px in, 3px between two items, 21px under it before what follows', () => {
+  test('a list in a message is set as T3 Code sets one: 20px in, 4px between two items, and no room of its own under it; in a page it keeps its own', () => {
     render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} />)
-    const list = screen.getByRole('list')
-    for (const look of ['ml-7', '[&>li]:pl-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(list.className.split(' ')).toContain(look)
+    const list = screen.getByRole('list').className.split(' ')
+    for (const look of ['pl-5', 'space-y-1']) expect(list).toContain(look)
+    for (const look of ['ml-7', '[&:not(:last-child)]:mb-[21px]']) expect(list).not.toContain(look)
+    cleanup()
+    render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} look="page" />)
+    for (const look of ['ml-7', '[&>li]:pl-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(screen.getByRole('list').className.split(' ')).toContain(look)
   })
 
   test('a numbered list keeps the number it starts at', () => {
@@ -188,15 +211,42 @@ describe('Markdown lists', () => {
     expect(document.querySelector('pre')!.textContent).toBe(' same\n-old\n+new')
   })
 
-  test('a code block is a card with no strip naming its language, its lines wrapped, and a copy button that takes the code and says so to a screen reader', async () => {
+  test('a code block in a message is as wide as the message, under a strip that names its language and holds its copy button, which takes the code and says so to a screen reader', async () => {
     const written: string[] = []
     Object.assign(navigator, { clipboard: { writeText: (text: string) => { written.push(text); return Promise.resolve() } } })
     render(<Markdown text={'```bash\nnpm test\n```'} />)
-    expect(screen.queryByText('bash')).toBeNull()
-    expect(document.querySelector('pre')!.className).toContain('whitespace-pre-wrap')
+    const block = document.querySelector('[data-language="bash"]')!
+    expect(block.className.split(' ')).toContain('w-full')
+    expect(block.className).not.toContain('w-fit')
+    // The strip is over the lines: the language at its start, the presses at its end.
+    const strip = block.firstElementChild!
+    expect(strip.nextElementSibling!.tagName).toBe('PRE')
+    expect(strip.firstElementChild!.textContent).toBe('bash')
+    expect(Array.from(strip.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Wrap the lines', 'Copy the code'])
     fireEvent.click(screen.getByRole('button', { name: 'Copy the code' }))
     await waitFor(() => expect(written).toEqual(['npm test']))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
+  test('a code block fenced as no language says "text"', () => {
+    render(<Markdown text={'```\nplain lines\n```'} />)
+    expect(document.querySelector('[data-language="text"]')!.firstElementChild!.firstElementChild!.textContent).toBe('text')
+  })
+
+  test("a code block's lines are wrapped to the box at first; its press keeps them whole, the box scrolling, and wraps them again", () => {
+    render(<Markdown text={'```bash\nnpm test\n```'} />)
+    const press = screen.getByRole('button', { name: 'Wrap the lines' })
+    const lines = () => document.querySelector('pre')!.className.split(' ')
+    expect(press.getAttribute('aria-pressed')).toBe('true')
+    expect(lines()).toContain('whitespace-pre-wrap')
+    fireEvent.click(press)
+    expect(press.getAttribute('aria-pressed')).toBe('false')
+    expect(lines()).toContain('whitespace-pre')
+    expect(lines()).not.toContain('whitespace-pre-wrap')
+    expect(lines()).toContain('overflow-x-auto')
+    fireEvent.click(press)
+    expect(press.getAttribute('aria-pressed')).toBe('true')
+    expect(lines()).toContain('whitespace-pre-wrap')
   })
 
   test('in a dashboard page a document keeps the page\'s font, its headings under the page\'s title, its code wrapped; a file keeps its own look', () => {
@@ -417,14 +467,11 @@ describe('Markdown as a page', () => {
     expect(cells[2]!.className).toContain('border-t')
   })
 
-  test('a code block names its language and keeps its lines whole; in a reply it does neither', () => {
+  test('in a page a code block names its language beside its copy button and keeps its lines whole, with no press to wrap them', () => {
     const { container } = render(<Markdown text={'```sh\nopen index.html        # macOS\n```'} look="document" />)
     expect(screen.getByText('sh')).toBeTruthy()
     expect(container.querySelector('pre')!.className).toMatch(/whitespace-pre(\s|$)/)
-    cleanup()
-    const reply = render(<Markdown text={'```sh\nopen index.html\n```'} />)
-    expect(screen.queryByText('sh')).toBeNull()
-    expect(reply.container.querySelector('pre')!.className).toContain('whitespace-pre-wrap')
+    expect(screen.queryByRole('button', { name: 'Wrap the lines' })).toBeNull()
   })
 
   test('a path of a file of the project opens it; a bare name, and a path to no file, are code', () => {

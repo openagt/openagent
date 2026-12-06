@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { LiveLine, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
+import { commandName, LiveRow, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
+import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
+import { OpenChanges } from './WorkRow.js'
 
 // Every chat here is a run's on a coding agent that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })
@@ -15,12 +17,11 @@ afterEach(() => {
 const bash = (detail: string): ToolStep => ({ type: 'action', label: 'Bash', detail })
 
 describe('ToolCalls', () => {
-  test('a lone call is its own line: the verb in grey, what it was done to in dark', () => {
+  test("a lone read is its own line: the verb and the file's whole path, all grey, as T3 Code's", () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/repo/AGENTS.md' }]} />)
     const line = screen.getByRole('button', { name: 'Read AGENTS.md' })
     expect(line.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByText('AGENTS.md').className).toContain('text-foreground')
-    expect(screen.getByText('Read').className).not.toContain('text-foreground')
+    expect(screen.getByText('Read /repo/AGENTS.md').className).not.toContain('text-foreground')
     expect(screen.queryByText(/1 file/)).toBeNull()
   })
 
@@ -39,13 +40,16 @@ describe('ToolCalls', () => {
     expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
     const output = screen.getByLabelText('Output')
     expect(output.textContent).toBe('12 passed')
-    // The box scrolls once it is tall.
-    expect(output.className).toContain('max-h-64')
+    // It scrolls once it is tall, in the detail's own type, and breaks a line between words where it can.
+    expect(output.className).toContain('max-h-80')
     expect(output.className).toContain('overflow-auto')
+    expect(output.className).toContain('chat-detail')
+    expect(output.className).toContain('[overflow-wrap:anywhere]')
+    expect(output.className).not.toContain('break-all')
     expect(screen.queryByText(/Failed/)).toBeNull()
   })
 
-  test('a file that was read opens to its path and its lines, numbered, as Claude Code on the web opens one', () => {
+  test('a file that was read opens to its path and its lines, numbered', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/repo/AGENTS.md', id: 't1', output: { text: '1\t# Agents\n2\n3\tRead the docs.\n4' } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Read AGENTS.md' }))
     expect(screen.getByText('/repo/AGENTS.md')).toBeTruthy()
@@ -67,33 +71,30 @@ describe('ToolCalls', () => {
     expect(screen.getByLabelText('Output').textContent).toBe('File does not exist.')
   })
 
-  test('a failed call says so: on its row in red, and in the line that counts the steps', () => {
+  test('a failed call has a red mark on its row and no word for it, as in T3 Code; the line that counts the steps says nothing of it', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/repo/README.md', id: 'r1', output: { text: '1\t# Hi' } }, { type: 'action', label: 'Read', detail: '/repo/index.html', id: 'r2', output: { text: 'File does not exist.', failed: true } }]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Read 2 files (1 failed)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Read 2 files' }))
     const row = screen.getByRole('button', { name: 'Read index.html, failed' }).parentElement!
-    expect(row.textContent).toBe('Readindex.htmlFailed')
-    expect(row.querySelector('span.text-danger')!.textContent).toBe('Failed')
-    // Its mark is red too, as T3 Code's.
-    expect(row.querySelector('svg.text-danger')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Read README.md' }).parentElement!.querySelector('.text-danger')).toBeNull()
+    expect(row.textContent).toBe('Read /repo/index.html')
+    expect(row.querySelector('svg')!.getAttribute('class')!.split(' ')).toEqual(expect.arrayContaining(['text-danger', 'opacity-30']))
+    expect(screen.getByRole('button', { name: 'Read README.md' }).parentElement!.querySelector('[class*="text-danger"]')).toBeNull()
   })
 
-  test("a step's file name opens the file beside the chat, by the path the agent named it by, and opens nothing else", () => {
+  test("a read's row opens the step; its path, inside, opens the file beside the chat by the path the agent named it by", () => {
     const opened: string[] = []
     render(
       <OpenFile.Provider value={path => opened.push(path)}>
         <ToolCalls steps={[bash('ls'), { type: 'action', label: 'Read', detail: '/repo/src/app.ts', id: 'r1', output: { text: '1\tlet a = 1' } }]} />
       </OpenFile.Provider>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Ran a command, read a file' }))
-    fireEvent.click(screen.getByRole('button', { name: 'app.ts' }))
-    expect(opened).toEqual(['/repo/src/app.ts'])
-    expect(screen.getByRole('button', { name: 'Read app.ts' }).getAttribute('aria-expanded')).toBe('false')
-    // The rest of the line opens the step; its path opens the file too.
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command and read 1 file' }))
+    // The row has no press of the file's own.
+    expect(screen.queryByRole('button', { name: 'app.ts' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Read app.ts' }).parentElement!.firstElementChild!)
     expect(screen.getByRole('button', { name: 'Read app.ts' }).getAttribute('aria-expanded')).toBe('true')
+    expect(opened).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '/repo/src/app.ts' }))
-    expect(opened).toEqual(['/repo/src/app.ts', '/repo/src/app.ts'])
+    expect(opened).toEqual(['/repo/src/app.ts'])
   })
 
   test('without a pane that shows files, a file name is text', () => {
@@ -101,7 +102,7 @@ describe('ToolCalls', () => {
     expect(screen.queryByRole('button', { name: 'app.ts' })).toBeNull()
   })
 
-  test('a call that failed says so on its row, and opened, its exit code when it has one, with no empty output box', () => {
+  test('a call that failed says so in its name, and opened, its exit code when it has one, with no empty output box', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'exit 3', output: { text: '', failed: true, exitCode: 3 } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran exit 3, failed' }))
     expect(screen.getByText('Exit code 3')).toBeTruthy()
@@ -109,7 +110,7 @@ describe('ToolCalls', () => {
     cleanup()
     render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'pnpm lint', output: { text: 'boom', failed: true } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm lint, failed' }))
-    expect(screen.getAllByText('Failed')).toHaveLength(1)
+    expect(screen.queryByText('Failed')).toBeNull()
     expect(screen.getByLabelText('Output').textContent).toBe('boom')
   })
 
@@ -134,34 +135,89 @@ describe('ToolCalls', () => {
 
   test('the line opens to a card with one line per call, in order, each opening further', () => {
     const { container } = render(<ToolCalls steps={[bash('pnpm build'), { type: 'action', label: 'Edit', detail: '/repo/src/app.ts' }]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Ran a command, edited a file' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }))
     const box = screen.getByRole('group', { name: 'Steps' })
     expect(Array.from(box.querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['pnpm build', 'Editedapp.ts'])
     fireEvent.click(screen.getByRole('button', { name: 'Edited app.ts' }))
     expect(screen.getByText('/repo/src/app.ts')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Ran a command, edited a file' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }))
     expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull()
   })
 
-  test('what the agent thought is not shown at all: the panel is the steps it took', () => {
-    const { container } = render(<ToolCalls steps={[{ type: 'thought', text: 'look at the docs first\nthen the code' }, bash('ls'), bash('pwd')]} />)
+  test('a line of several steps has no arrow to see, and says when its last step was taken only under the pointer', () => {
+    render(<ToolCalls steps={[{ ...bash('pnpm build'), at: '2026-01-01T10:00:00.000Z' }, { ...bash('pnpm test'), at: '2026-01-01T10:05:00.000Z' }]} />)
+    const button = screen.getByRole('button', { name: 'Ran 2 commands' })
+    expect(button.querySelector('svg')).toBeNull()
+    expect(button.className).toContain('w-0')
+    const time = button.parentElement!.parentElement!.querySelector('.tabular-nums')!
+    expect(time.textContent).toBe(new Date('2026-01-01T10:05:00.000Z').toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
+    expect(time.className).toContain('hidden')
+    expect(time.className).toContain('group-hover/status:inline')
+    fireEvent.click(button)
+    expect(time.className).toContain('hidden')
+  })
+
+  test('steps of several kinds have a hammer for their mark; steps of one kind, that kind\u2019s', () => {
+    const { container } = render(<ToolCalls steps={[bash('ls'), { type: 'action', label: 'Read', detail: '/repo/a.md' }]} />)
+    expect(container.querySelector('svg.lucide-hammer')).toBeTruthy()
+    cleanup()
+    const one = render(<ToolCalls steps={[bash('ls'), bash('pwd')]} />)
+    expect(one.container.querySelector('svg.lucide-hammer')).toBeNull()
+    expect(one.container.querySelector('svg.lucide-terminal')).toBeTruthy()
+  })
+
+  test('for a person who turned the thinking off in Settings, the panel is the steps it took', () => {
+    act(() => updatePreferences({ showThinking: false }))
+    render(<ToolCalls steps={[{ type: 'thought', text: 'look at the docs first\nthen the code' }, bash('ls'), bash('pwd')]} />)
     expect(screen.queryByText(/Thought|look at the docs/)).toBeNull()
-    // Thinking is no step, and Claude Code on the web's panel has none of it. A person who wants to
-    // read it turns it on in Settings, which is what `showThinking` does.
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
     expect(Array.from(screen.getByRole('group', { name: 'Steps' }).querySelectorAll('[aria-expanded]')).map(b => b.parentElement!.textContent)).toEqual(['ls', 'pwd'])
     expect(screen.queryByText(/look at the docs/)).toBeNull()
   })
 
-  test('a lone call with only thinking beside it is still its own line, not a panel of one', () => {
+  test('with the thinking off, a lone call with only thinking beside it is still its own line, not a panel of one', () => {
+    act(() => updatePreferences({ showThinking: false }))
     render(<ToolCalls steps={[{ type: 'thought', text: 'hm' }, bash('ls')]} />)
     // The thought is not drawn, so what is left is one call: it reads as that call, as a lone one does.
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
   })
 
-  test('thoughts with no call draw nothing', () => {
+  test('with the thinking off, thoughts with no call draw nothing', () => {
+    act(() => updatePreferences({ showThinking: false }))
     const { container } = render(<ToolCalls steps={[{ type: 'thought', text: 'hm' }]} />)
     expect(container.firstChild).toBeNull()
+  })
+})
+
+describe('ToolCalls, for a person who asked to see the thinking', () => {
+  const thinking = (on: boolean) => act(() => updatePreferences({ showThinking: on }))
+  afterEach(() => thinking(false))
+
+  test('a thought is a step among the others of its run, where it was thought, as in T3 Code', () => {
+    thinking(true)
+    render(<ToolCalls steps={[bash('ls'), { type: 'thought', text: 'look at the docs first\nthen the code' }, bash('pwd')]} />)
+    // The line counts the calls: a thought is none.
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
+    expect(Array.from(screen.getByRole('group', { name: 'Steps' }).querySelectorAll('[aria-expanded]')).map(b => b.getAttribute('aria-label'))).toEqual(['Ran ls', 'Thought', 'Ran pwd'])
+    expect(screen.getByText('look at the docs first')).toBeTruthy()
+  })
+
+  test('thoughts with no call are a row each, and a thought opens to all of it under the word "Thought"', () => {
+    thinking(true)
+    render(<ToolCalls steps={[{ type: 'thought', text: 'first idea\nand more of it' }, { type: 'thought', text: 'second idea' }]} />)
+    const rows = screen.getAllByRole('button', { name: 'Thought' })
+    expect(rows.map(row => row.textContent)).toEqual(['first idea', 'second idea'])
+    expect(screen.queryByRole('group', { name: 'Steps' })).toBeNull()
+    fireEvent.click(rows[0]!)
+    expect(rows[0]!.textContent).toBe('Thought')
+    expect(screen.getByText(/and more of it/)).toBeTruthy()
+  })
+
+  test('a call with a thought beside it is a line of steps, not that call alone', () => {
+    thinking(true)
+    render(<ToolCalls steps={[{ type: 'thought', text: 'hm' }, bash('ls')]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command' }))
+    expect(screen.getByRole('group', { name: 'Steps' }).querySelectorAll('[aria-expanded]')).toHaveLength(2)
   })
 })
 
@@ -190,89 +246,88 @@ describe('an opened call', () => {
   })
 })
 
-describe('a steps row with its call going on', () => {
-  const live = (call: { label: string; detail?: string; summary?: string; id?: string }, since?: string) => <ToolCalls steps={[]} live={{ call, ...(since !== undefined ? { since } : {}) }} />
-
-  test('the call going on now reads in the present, shimmering, behind moving dots', () => {
-    const { container } = render(live({ label: 'Read', detail: '/repo/AGENTS.md' }))
+describe('LiveRow, the chat\u2019s last row while the agent works', () => {
+  test('with no step going on it says "Thinking", its mark a brain, a band of light passing over it', () => {
+    const { container } = render(<LiveRow />)
     const status = screen.getByRole('status')
-    expect(status.textContent).toBe('ReadingAGENTS.md')
-    expect(screen.getByText('Reading').className).toContain('text-shimmer')
-    expect(screen.getByText('AGENTS.md').className).toContain('text-shimmer')
-    expect(container.querySelectorAll('.dot-wave > span')).toHaveLength(3)
+    expect(status.tagName).toBe('DIV')
+    expect(status.textContent).toBe('ThinkingThinking')
+    expect(container.querySelector('svg.lucide-brain')).toBeTruthy()
+    // The row again in the page's own colour, seen where the light is, and not read twice.
+    const lit = container.querySelector('.live-focus')!
+    expect(lit.getAttribute('aria-hidden')).toBe('true')
+    expect(lit.textContent).toBe('Thinking')
+    expect(container.querySelector('.live-shine')).toBeNull()
+    expect(container.querySelector('.dot-wave')).toBeNull()
   })
 
-  test('it opens to its detail like any call', () => {
-    render(live({ label: 'Bash', detail: 'pnpm test' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Running pnpm test' }))
-    expect(screen.getByText('pnpm test', { selector: 'pre' })).toBeTruthy()
+  test('a command going on is "Running" and the command\u2019s first word, light passing through the words', () => {
+    const { container } = render(<LiveRow call={{ label: 'Bash', detail: 'cd /repo && FORCE_COLOR=0 pnpm test --run', summary: 'Run the tests' }} />)
+    const status = screen.getByRole('status')
+    expect(status.textContent).toBe('Running pnpm')
+    expect(screen.getByText('Running pnpm').className).toContain('live-shine')
+    expect(container.querySelector('svg.lucide-terminal')).toBeTruthy()
+    expect(container.querySelector('.live-focus')).toBeNull()
   })
 
-  test('the seconds since the turn began count up after its words, and turn to minutes', () => {
+  test('a command with no word to name it by is "Running a command"', () => {
+    render(<LiveRow call={{ label: 'Bash' }} />)
+    expect(screen.getByRole('status').textContent).toBe('Running a command')
+  })
+
+  test('a read is its kind\u2019s words and the file; an edit is the file it changes', () => {
+    const { container } = render(<LiveRow call={{ label: 'Read', detail: '/repo/AGENTS.md' }} />)
+    expect(screen.getByRole('status').textContent).toBe('Read AGENTS.md')
+    expect(container.querySelector('svg.lucide-eye')).toBeTruthy()
+    cleanup()
+    const edit = render(<LiveRow call={{ label: 'Edit', detail: '/repo/src/app.ts' }} />)
+    expect(screen.getByRole('status').textContent).toBe('app.ts')
+    expect(edit.container.querySelector('svg.lucide-square-pen')).toBeTruthy()
+  })
+
+  test('it opens to the step\u2019s detail, and what it has printed so far', () => {
+    render(<LiveRow call={{ label: 'Bash', detail: 'pnpm test', output: { text: '3 passed' } }} />)
+    const row = screen.getByRole('status')
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Command')).toBeNull()
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
+    expect(screen.getByLabelText('Output').textContent).toBe('3 passed')
+  })
+
+  test('given words of its own it says those: the session being set up', () => {
+    render(<LiveRow label="Starting Claude Code" />)
+    expect(screen.getByRole('status').textContent).toBe('Starting Claude CodeStarting Claude Code')
+    expect(screen.queryByText('Thinking')).toBeNull()
+  })
+
+  test('it has no dots and counts no seconds', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-04T10:00:09.500Z'))
-    render(live({ label: 'Bash', detail: 'pnpm test' }, '2026-10-04T10:00:00.000Z'))
-    expect(screen.getByText('9s')).toBeTruthy()
-    act(() => void vi.advanceTimersByTime(1000))
-    expect(screen.getByText('10s')).toBeTruthy()
-    act(() => void vi.advanceTimersByTime(55_000))
-    expect(screen.getByText('1m 5s')).toBeTruthy()
-  })
-
-  test('a call that does not say when it began counts nothing', () => {
-    render(live({ label: 'Bash', detail: 'pnpm test' }))
-    expect(screen.queryByText(/^\d+s$/)).toBeNull()
-  })
-
-  test('once the call is done the same row says the steps it took, the call\u2019s words fading out as those come in', () => {
-    const call = { label: 'Bash', detail: 'git log -3', summary: 'Show the last commits', id: 'c1' }
-    const { rerender, container } = render(<ToolCalls steps={[bash('ls')]} live={{ call }} />)
-    expect(screen.getByRole('status').textContent).toContain('Showing the last commits')
-    rerender(<ToolCalls steps={[bash('ls'), { type: 'action', ...call, output: { text: 'abc' } }]} />)
-    expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Ran 2 commands' })).toBeTruthy()
-    const leaving = container.querySelector('.cross-fade-out')
-    expect(leaving?.textContent).toContain('Showing the last commits')
-    expect(container.querySelector('.cross-fade-in')?.textContent).toContain('Ran 2 commands')
-  })
-
-  test('as the call ends its dots shrink away with the fade, so the words glide into their place, and then they are gone', () => {
-    vi.useFakeTimers()
-    const call = { label: 'Bash', detail: 'git log -3', id: 'c1' }
-    const { rerender, container } = render(<ToolCalls steps={[]} live={{ call }} />)
-    expect(container.querySelector('.dot-wave')?.parentElement?.className).not.toContain('dots-leave')
-    rerender(<ToolCalls steps={[{ type: 'action', ...call }]} />)
-    expect(container.querySelector('.dot-wave')?.parentElement?.className).toContain('dots-leave')
-    act(() => void vi.advanceTimersByTime(250))
+    const { container } = render(<LiveRow call={{ label: 'Bash', detail: 'pnpm test', at: '2026-10-04T10:00:00.000Z' }} />)
     expect(container.querySelector('.dot-wave')).toBeNull()
-  })
-
-  test('a row drawn done has no dots at all', () => {
-    const { container } = render(<ToolCalls steps={[bash('ls')]} />)
-    expect(container.querySelector('.dot-wave')).toBeNull()
+    expect(container.querySelector('.tabular-nums')).toBeNull()
   })
 })
 
-describe('LiveLine', () => {
-  test('with no call going on, the line is its dots and its seconds, no word', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-10-04T10:00:03.000Z'))
-    const { container } = render(<LiveLine since="2026-10-04T10:00:00.000Z" />)
-    expect(screen.getByRole('status').textContent).toBe('3s')
-    expect(container.querySelector('.dot-wave')).toBeTruthy()
+describe('commandName', () => {
+  test('is the first word of the command, past the variables set for it and the folder it moves to', () => {
+    expect(commandName('pnpm test --run')).toBe('pnpm')
+    expect(commandName('CI=1 NODE_ENV=test pnpm test')).toBe('pnpm')
+    // Seen on 4200 (12-06): "Running -d)" for a value set from a command with a space in it.
+    expect(commandName('d=$(mktemp -d); echo $d; echo "hello" > $d/a.txt')).toBe('echo')
+    expect(commandName('D=$(mktemp -d) && printf \'a\\n\' > "$D/notes.md"')).toBe('printf')
+    expect(commandName('MSG="two words" node run.js')).toBe('node')
+    expect(commandName('cd packages/ui && npx vitest run')).toBe('npx')
+    expect(commandName('cd /repo; git status | head')).toBe('git')
+    expect(commandName('cd a\ngrep -rn foo .')).toBe('grep')
   })
 
-  test('a turn that wrote millions of tokens says them in millions, as Claude Code does', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-10-04T10:00:03.000Z'))
-    // Under reduced motion the count is said at once, not counted up to.
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-    try {
-      render(<LiveLine since="2026-10-04T10:00:00.000Z" tokens={8_079_400} />)
-      expect(screen.getByRole('status').textContent).toContain('8.1M tokens written')
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  test('a command that only moves to a folder, or is empty, has none', () => {
+    expect(commandName('cd /repo')).toBeUndefined()
+    expect(commandName('')).toBeUndefined()
+    expect(commandName('A=1')).toBeUndefined()
   })
 })
 
@@ -281,31 +336,68 @@ describe('ToolCalls, edits whose files are known', () => {
   const made = { path: '/ws/docs/DESCRIPTION.md', added: 11, removed: 0, created: true as const }
   const write: ToolStep = { type: 'action', label: 'Write', detail: made.path, id: 'w1', output: { text: 'ok', changed: [made] } }
 
-  test("the folded line counts the commands and names the file the edits changed, with its size in a pill, as Claude Code's does; the edit's own row has the pill too", () => {
+  test("the folded line counts the commands and the files changed, as T3 Code's does, with no size; the edit's own row says its count, and its size is inside", () => {
     render(<ToolCalls steps={[bash('a'), bash('b'), bash('c'), write]} />)
-    const line = screen.getByRole('button', { name: 'Ran 3 commands, created DESCRIPTION.md' }).parentElement!
-    expect(line.textContent).toBe('Ran 3 commands, created DESCRIPTION.md+11−011 added, 0 removed')
-    expect(line.querySelector('.text-success')!.textContent).toBe('+11')
-    expect(line.querySelector('.text-success')!.className).toContain('bg-success/20')
+    const line = screen.getByRole('button', { name: 'Ran 3 commands and changed 1 file' }).parentElement!
+    expect(line.textContent).toBe('Ran 3 commands and changed 1 file')
+    expect(line.querySelector('.text-success')).toBeNull()
     fireEvent.click(line)
-    const inside = screen.getByRole('button', { name: 'Created DESCRIPTION.md' }).parentElement!
-    expect(inside.querySelector('.text-success')!.className).toContain('bg-success/20')
+    const inside = screen.getByRole('button', { name: 'Changed 1 file' }).parentElement!
+    expect(inside.textContent).toBe('Changed 1 file')
+    expect(inside.querySelector('.text-success')).toBeNull()
   })
 
-  test('a lone edit is its own line: "Created", the file\'s name, its size', () => {
+  test('a lone edit is its own line: "Changed 1 file", with no name and no size, as T3 Code says one', () => {
     render(<ToolCalls steps={[write]} />)
-    const line = screen.getByRole('button', { name: 'Created DESCRIPTION.md' }).parentElement!
-    expect(line.textContent).toBe('CreatedDESCRIPTION.md+11−011 added, 0 removed')
+    const line = screen.getByRole('button', { name: 'Changed 1 file' }).parentElement!
+    expect(line.textContent).toBe('Changed 1 file')
+  })
+
+  test('an opened edit lists each file by its path with its size, and "Open diff" opens the session\'s changes', () => {
+    const openChanges = vi.fn()
+    const other = { path: '/ws/a.ts', added: 2, removed: 1 }
+    const edits: ToolStep = { type: 'action', label: 'MultiEdit', detail: made.path, id: 'w2', output: { text: 'ok', changed: [made, other] } }
+    render(
+      <OpenChanges.Provider value={openChanges}>
+        <ToolCalls steps={[edits]} />
+      </OpenChanges.Provider>,
+    )
+    const row = screen.getByRole('button', { expanded: false })
+    expect(row.parentElement!.textContent).toBe('Changed 2 files')
+    fireEvent.click(row)
+    const first = screen.getByText(made.path).parentElement!
+    expect(first.querySelector('.text-success')!.textContent).toBe('+11')
+    expect(first.querySelector('.text-success')!.className).toContain('bg-success/20')
+    expect(screen.getByText(other.path).parentElement!.querySelector('.text-success')!.textContent).toBe('+2')
+    // What the tool answered is not said: the files are.
+    expect(screen.queryByLabelText('Output')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
+    expect(openChanges).toHaveBeenCalledWith()
+  })
+
+  test('with no pane of changes to open, an opened edit has no "Open diff"', () => {
+    render(<ToolCalls steps={[write]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
+    expect(screen.getByText(made.path)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
+  })
+
+  test('an edit that failed still opens to what it was given and what it printed', () => {
+    render(<ToolCalls steps={[{ type: 'action', label: 'Edit', detail: '/ws/a.ts', id: 'e9', output: { text: 'String to replace not found.', failed: true, changed: [{ path: '/ws/a.ts', added: 0, removed: 0 }] } }]} />)
+    fireEvent.click(screen.getByRole('button', { expanded: false }))
+    expect(screen.getByLabelText('Detail').textContent).toBe('/ws/a.ts')
+    expect(screen.getByLabelText('Output').textContent).toBe('String to replace not found.')
+    expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
   })
 
   test('an edit whose file its coding agent did not say is still an edit, with no size', () => {
     render(<ToolCalls steps={[bash('a'), { type: 'action', label: 'Edit', detail: '/ws/a.ts', id: 'e1', output: { text: 'ok' } }]} />)
-    const line = screen.getByRole('button', { name: 'Ran a command, edited a file' })
-    expect(line.querySelector('.text-success')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }))
+    expect(screen.getByRole('button', { name: 'Edited a.ts' }).parentElement!.querySelector('.text-success')).toBeNull()
   })
 })
 
-describe('the live line counter', () => {
+describe('Seconds, the count of a wait', () => {
   test('the first two seconds say nothing, then it counts', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-11-03T10:00:01.000Z'))
@@ -319,48 +411,22 @@ describe('the live line counter', () => {
   })
 })
 
-describe('the live line says what is being done', () => {
-  test('a command\u2019s description, as going on; once done the row keeps it as written', () => {
-    const command = { label: 'Bash', detail: 'find . -name "*.md"', summary: 'Find all markdown files', id: 'b1' }
-    render(<ToolCalls steps={[]} live={{ call: command, since: '2026-11-03T10:00:00.000Z' }} />)
-    expect(screen.getByRole('status').textContent).toContain('Finding all markdown files')
-    cleanup()
-    render(<ToolCalls steps={[{ type: 'action', ...command, output: { text: 'a.md' } }]} />)
-    expect(screen.queryByText('Finding all markdown files')).toBeNull()
-  })
-
-  test('a subagent\u2019s task, as going on, in place of "Starting agent"', () => {
-    render(<ToolCalls steps={[]} live={{ call: { label: 'Agent', detail: 'Summarize README', id: 'a1' }, since: '2026-11-03T10:00:00.000Z' }} />)
-    expect(screen.getByRole('status').textContent).toContain('Summarizing README')
-    expect(screen.getByRole('status').textContent).not.toContain('Starting agent')
-  })
-
-  test('words that are no command to turn are shown as written, and a call with none keeps its own words', () => {
-    render(<ToolCalls steps={[]} live={{ call: { label: 'Bash', detail: 'git status', summary: 'Git status of the repo', id: 'b2' }, since: '2026-11-03T10:00:00.000Z' }} />)
-    expect(screen.getByRole('status').textContent).toContain('Git status of the repo')
-    cleanup()
-    render(<ToolCalls steps={[]} live={{ call: { label: 'Read', detail: '/ws/README.md', id: 'r1' }, since: '2026-11-03T10:00:00.000Z' }} />)
-    expect(screen.getByRole('status').textContent).toContain('Reading')
-    expect(screen.getByRole('status').textContent).toContain('README.md')
-  })
-})
-
 describe('ToolCalls, a row of the opened steps', () => {
   const at = '2026-01-01T10:00:00.000Z'
   const step: ToolStep = { type: 'action', label: 'Bash', detail: 'pnpm build', summary: 'Build the packages', id: 'b1', at, output: { text: 'done' } }
 
-  test('a command is the command itself, in the font of its row as in T3 Code; opened, the row says when it was made', () => {
+  test('a command is the command itself, in the font of its row as in T3 Code; the row says when it was made only under the pointer', () => {
     render(<ToolCalls steps={[step, { ...step, id: 'b2', detail: 'pnpm test' }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
     const row = screen.getAllByRole('button', { name: 'Built the packages' })[0]!.parentElement!
     expect(row.querySelector('[title="Built the packages"]')!.textContent).toBe('pnpm build')
     expect(row.querySelector('code')).toBeNull()
-    // The time is there for the pointer, and stays once the row is open.
     const time = row.querySelector('.tabular-nums')!
     expect(time.textContent).toBe(new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
     expect(time.className).toContain('hidden')
+    expect(time.className).toContain('group-hover/step:inline')
     fireEvent.click(row)
-    expect(row.querySelector('.tabular-nums')!.className).not.toContain('hidden')
+    expect(row.querySelector('.tabular-nums')!.className).toContain('hidden')
   })
 })
 

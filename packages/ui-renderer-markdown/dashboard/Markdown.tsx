@@ -1,6 +1,6 @@
-import { Children, cloneElement, Fragment, isValidElement, useContext, useRef, type ReactElement, type ReactNode } from 'react'
-import { ImageIcon } from 'lucide-react'
-import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, wordShownAt, type UiMarkdownProps } from '@openagt/ui/module'
+import { Fragment, useContext, useState, type ReactNode } from 'react'
+import { ImageIcon, WrapText } from 'lucide-react'
+import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, type UiMarkdownProps } from '@openagt/ui/module'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -12,8 +12,9 @@ import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock
 // reaches for one, and it rendered as raw pipes). Anything else falls through as a paragraph.
 // The `compact` look shrinks everything a notch (text-xs, smaller headings) so a reply reads at the
 // density of the surrounding event log rather than a full document. The `chat` look, the default,
-// is set as Claude Code on the web sets an answer, at the chat's sizes (`text-chat`, tailwind.css),
-// paragraphs 8px apart.
+// is set as T3 Code sets an answer, at the chat's sizes (`text-chat`, theme.css): its blocks 0.65rem
+// apart, a code block as wide as the answer under a strip that names its language, a table ruled
+// under each row with a button that copies it.
 //
 // The `document` look is for a file read as a page (the Files pane's Markdown, a workspace doc), set as
 // Claude Code on the web's file preview sets one: the lines of a paragraph wrapped in its source
@@ -23,60 +24,34 @@ import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock
 // document inside a dashboard page (a ticket, its plan): a document's headings, in the page's own
 // font, its code wrapped to the page. The `inline` look draws one line's marks only.
 //
-// `fade` is for the message being written: each word comes in out of nothing, once. A word drawn
-// again, in this box or in the one that takes its place, goes on from where its fade was: its time
-// is kept by its place among the message's words (`use-steady-text.ts`).
+// `fade` is for the message being written: each block of it comes in out of nothing as it starts
+// (`[data-streaming]`, tailwind.css), as T3 Code's does; its words are there as they arrive.
 export function Markdown({ text, look = 'chat', fade = false }: UiMarkdownProps) {
-  const drawnAt = useRef(performance.now()).current
   // One line said by a tool (a check's problem, a hook's refusal): what it puts in backticks is code, and an address is a link.
   if (look === 'inline') return <>{inline(text)}</>
   const page = look === 'page'
-  const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page })
+  const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page, chat: look === 'chat' })
   return (
-    <div data-markdown className={LOOK_CLASS[look]}>
-      {fade ? wordsIn(blocks, { at: 0 }, drawnAt, text) : blocks}
+    <div data-markdown data-streaming={fade ? '' : undefined} className={LOOK_CLASS[look]}>
+      {blocks}
     </div>
   )
 }
 
 /** Each look's type and room between its blocks. */
 const LOOK_CLASS = {
-  chat: 'space-y-2 text-chat',
+  chat: 'space-y-[0.65rem] text-chat chat-ink [&_strong]:font-bold',
   compact: 'space-y-1.5 text-xs leading-relaxed',
   document: 'space-y-3 font-serif text-base',
   page: 'space-y-2.5 text-sm leading-[22px]',
 } as const
 
-/** How the text is set: a notch smaller (`compact`), or as a page (`document`), its code wrapped rather than scrolled (`wrap`). */
+/** How the text is set: a notch smaller (`compact`), as a page (`document`), its code wrapped rather than scrolled (`wrap`), or as an answer in the chat (`chat`). */
 interface Look {
   compact: boolean
   document: boolean
   wrap?: boolean
-}
-
-/** How long a word takes to come in (`.word-in`). */
-const WORD_IN_MS = 500
-
-/** The text of what was rendered, a word to a span. Code stays as it is: it comes whole, and its lines are not words. */
-function wordsIn(node: ReactNode, count: { at: number }, drawnAt: number, message: string): ReactNode {
-  return Children.map(node, child => {
-    if (typeof child === 'string') {
-      return child.split(/(\s+)/).map((word, at) => {
-        if (word.trim() === '') return word
-        const since = drawnAt - wordShownAt(message, count.at++)
-        // Already in before this box was drawn: plain. Coming in: from where it was.
-        if (since >= WORD_IN_MS) return <span key={at}>{word}</span>
-        return (
-          <span key={at} className="word-in" style={since > 0 ? { animationDelay: `${-since}ms` } : undefined}>
-            {word}
-          </span>
-        )
-      })
-    }
-    if (!isValidElement(child) || child.type === 'pre' || child.type === 'code') return child
-    const element = child as ReactElement<{ children?: ReactNode }>
-    return element.props.children === undefined ? element : cloneElement(element, undefined, wordsIn(element.props.children, count, drawnAt, message))
-  })
+  chat?: boolean
 }
 
 /** The colour of one line of a `diff` block: what was added, what was removed, and where in the file. */
@@ -93,8 +68,8 @@ function diffLineClass(line: string): string | undefined {
  * (the chat leaves those out where they are shown). Drawn both when its closing fence arrives and
  * when the doc ends mid-fence.
  */
-function FencedBlock(props: { lines: string[]; language: string; document: boolean; wrap?: boolean }) {
-  return <ModuleBlock language={props.language} content={props.lines.join('\n')} otherwise={<CodeBlock {...props} />} />
+function FencedBlock({ chat = false, ...props }: { lines: string[]; language: string; document: boolean; wrap?: boolean; chat?: boolean }) {
+  return <ModuleBlock language={props.language} content={props.lines.join('\n')} otherwise={chat ? <ChatCodeBlock lines={props.lines} language={props.language} /> : <CodeBlock {...props} />} />
 }
 
 /**
@@ -109,10 +84,56 @@ function FencedBlock(props: { lines: string[]; language: string; document: boole
  * is the one thing in an answer a reader takes somewhere else, and selecting it by hand is where
  * that went wrong.
  */
+/** The lines of a fenced block: a `diff`'s added and removed lines coloured, a known language's in the chat's colours, else plain. */
+function CodeLines({ lines, language }: { lines: string[]; language: string }) {
+  const text = lines.join('\n')
+  const coloured = useHighlightedIn(text, language === 'diff' ? undefined : languageOfFence(language))
+  if (language === 'diff') {
+    return (
+      <>
+        {lines.map((line, i) => (
+          <span key={i} className={diffLineClass(line)}>
+            {i < lines.length - 1 ? `${line}\n` : line}
+          </span>
+        ))}
+      </>
+    )
+  }
+  return coloured ? <ColouredLines lines={coloured} /> : <>{text}</>
+}
+
+/** A press of the strip over a code block: 24px, its icon 12px, as T3 Code's. */
+const STRIP_BUTTON = 'flex size-6 items-center justify-center rounded-lg p-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
+
+/**
+ * A fenced block in an answer, as T3 Code sets one: as wide as the answer, a faint surface with no
+ * edge, and over its lines a strip that names its language (`text` for one fenced as none) and
+ * holds two presses: wrap its lines to the box, on at first, or keep them whole and scroll, and copy it.
+ */
+function ChatCodeBlock({ lines, language }: { lines: string[]; language: string }) {
+  const [wrap, setWrap] = useState(true)
+  return (
+    <div data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
+      <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3">
+        <span className="font-mono text-[11px] leading-4 chat-label">{language || 'text'}</span>
+        <span className="flex items-center gap-0.5">
+          <button type="button" aria-label="Wrap the lines" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className={cn(STRIP_BUTTON, wrap && 'bg-foreground/[0.03] text-foreground')}>
+            <WrapText className="size-3" aria-hidden />
+          </button>
+          <CopyButton text={lines.join('\n')} label="Copy the code" className={STRIP_BUTTON} />
+        </span>
+      </div>
+      <pre className={cn('overflow-x-auto px-[0.9rem] py-[0.8rem] font-mono text-chat-code', wrap ? '[overflow-wrap:anywhere] whitespace-pre-wrap' : 'whitespace-pre')}>
+        <code>
+          <CodeLines lines={lines} language={language} />
+        </code>
+      </pre>
+    </div>
+  )
+}
+
 function CodeBlock({ lines, language, document, wrap = false }: { lines: string[]; language: string; document: boolean; wrap?: boolean }) {
   const text = lines.join('\n')
-  const known = language === 'diff' ? undefined : languageOfFence(language)
-  const coloured = useHighlightedIn(text, known)
   // In a page, as Claude Code on the web's file preview sets one: as wide as the text, the language
   // it was fenced as beside the copy button, and its lines kept whole, the box scrolling sideways.
   const box = (
@@ -124,15 +145,7 @@ function CodeBlock({ lines, language, document, wrap = false }: { lines: string[
       </div>
       <pre className={cn('py-3 pl-4 text-chat-code', document && !wrap ? 'overflow-x-auto pr-20 whitespace-pre' : cn(document ? 'pr-20' : 'pr-12', 'break-words whitespace-pre-wrap'))}>
         <code>
-          {language === 'diff'
-            ? lines.map((line, i) => (
-                <span key={i} className={diffLineClass(line)}>
-                  {i < lines.length - 1 ? `${line}\n` : line}
-                </span>
-              ))
-            : coloured
-              ? <ColouredLines lines={coloured} />
-              : text}
+          <CodeLines lines={lines} language={language} />
         </code>
       </pre>
     </div>
@@ -288,9 +301,9 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
     margin = Infinity
     fences = []
   }
-  // As Claude Code on the web sets a list: its words 35px in, 3px between two items, and, in a
-  // message, twice the room under it before what follows.
-  const set = cn(compact ? 'ml-6 space-y-1 [&>li]:pl-1' : 'ml-7 space-y-[3px] [&>li]:pl-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
+  // In an answer, as T3 Code sets a list: its words 20px in, 4px between two items. In a page, as
+  // Claude Code on the web's file preview sets one: 35px in, 3px between two items, and twice the room under it.
+  const set = look.chat ? 'pl-5 space-y-1' : cn(compact ? 'ml-6 space-y-1 [&>li]:pl-1' : 'ml-7 space-y-[3px] [&>li]:pl-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
   const closeList = () => {
     closeItem()
     if (items.length === 0) return
@@ -415,15 +428,18 @@ function PageTable({ header, body }: { header: string[]; body: string[][] }) {
  * elements, not a component of its own: the words of a message being written fade in through
  * the elements they are in (`wordsIn`), which a component's would hide.
  */
-function replyTable(header: string[], body: string[][], compact: boolean, key: number): ReactNode {
-  return (
+function replyTable(header: string[], body: string[][], look: Look, key: number): ReactNode {
+  const { compact, chat } = look
+  // As T3 Code sets a cell: 0.75rem at its sides, none at the table's own, and a faint rule under every row.
+  const cell = chat ? 'border-b border-foreground/5 px-3 text-start align-top first:pl-0 last:pr-0' : cn('border-b border-hairline align-top', compact ? 'py-1 pr-3' : 'py-2 pr-6')
+  const table = (
     <div key={key} className="overflow-x-auto">
-      <table className={cn('w-full border-collapse [&_tbody_tr:last-child_td]:border-b-0', compact ? 'text-xs' : 'text-sm')}>
+      <table className={cn('w-full border-collapse', !chat && '[&_tbody_tr:last-child_td]:border-b-0', compact ? 'text-xs' : 'text-sm')}>
         <thead>
           <tr>
-            {header.map((cell, i) => (
-              <th key={i} className={cn('border-b border-hairline text-left font-medium', compact ? 'py-1 pr-3' : 'py-2 pr-6')}>
-                {inline(cell)}
+            {header.map((text, i) => (
+              <th key={i} className={cn(cell, chat ? 'py-[0.55rem] font-semibold' : 'text-left font-medium')}>
+                {inline(text)}
               </th>
             ))}
           </tr>
@@ -432,7 +448,7 @@ function replyTable(header: string[], body: string[][], compact: boolean, key: n
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn('border-b border-hairline align-top', compact ? 'py-1 pr-3' : 'py-2 pr-6')}>
+                <td key={c} className={cn(cell, chat && 'max-w-96 py-[0.45rem] break-words')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -440,6 +456,17 @@ function replyTable(header: string[], body: string[][], compact: boolean, key: n
           ))}
         </tbody>
       </table>
+    </div>
+  )
+  if (!chat) return table
+  const row = (cells: string[]) => `| ${header.map((_, c) => cells[c] ?? '').join(' | ')} |`
+  return (
+    <div key={key}>
+      {table}
+      {/* Under the table, at its end, as T3 Code's: the table as it was written, to paste elsewhere. */}
+      <div className="flex justify-end pt-1">
+        <CopyButton text={[row(header), row(header.map(() => '---')), ...body.map(row)].join('\n')} label="Copy the table" className={STRIP_BUTTON} />
+      </div>
     </div>
   )
 }
@@ -468,7 +495,7 @@ function Heading({ level, text, page = false }: { level: number; text: string; p
 }
 
 function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
-  const { compact, document, wrap = false } = look
+  const { compact, document, wrap = false, chat = false } = look
   const blocks: ReactNode[] = []
   let code: { lines: string[]; language: string } | null = null
   let table: string[] = []
@@ -483,7 +510,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     if (rows.length >= 2 && isTableSeparator(rows[1]!)) {
       const header = tableCells(rows[0]!)
       const body = rows.slice(2).map(tableCells)
-      blocks.push(document ? <PageTable key={key++} header={header} body={body} /> : replyTable(header, body, compact, key++))
+      blocks.push(document ? <PageTable key={key++} header={header} body={body} /> : replyTable(header, body, look, key++))
     } else {
       for (const row of rows) blocks.push(<p key={key++}>{inline(row)}</p>)
     }
@@ -497,7 +524,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
         flushTable()
         code = { lines: [], language: fence[1]!.toLowerCase() }
       } else {
-        blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} />)
+        blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} chat={chat} />)
         code = null
       }
       continue
@@ -525,13 +552,13 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
         blocks.push(<Heading key={key++} level={level} text={heading[2]!} page={wrap} />)
         continue
       }
-      // As Claude Code on the web sets a reply's headings: the first a little larger than the text,
-      // the others its size, none heavier than medium, with room above them.
+      // As T3 Code sets an answer's headings (`chat-h1`…, theme.css): 20px, 18px, 16px, then the
+      // text's size, semibold on tight lines, with 1.25rem above them and 0.5rem under.
       const sizes = compact
         ? ['text-sm', 'text-sm', 'text-xs', 'text-xs', 'text-xs', 'text-xs']
-        : ['text-base', 'text-chat', 'text-chat', 'text-chat', 'text-chat', 'text-chat']
+        : ['chat-h1', 'chat-h2', 'chat-h3', 'chat-h4', 'chat-h4', 'chat-h4']
       blocks.push(
-        <p key={key++} data-heading={slug(heading[2]!)} className={cn(sizes[level - 1], compact ? 'font-semibold' : 'font-medium [&:not(:first-child)]:pt-2')}>
+        <p key={key++} data-heading={slug(heading[2]!)} className={cn(sizes[level - 1], 'font-semibold', !compact && 'mb-2 text-foreground [&:not(:first-child)]:mt-5')}>
           {inline(heading[2]!)}
         </p>,
       )
@@ -572,7 +599,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     blocks.push(<p key={key++}>{inlineLines(paragraph)}</p>)
   }
   flushTable()
-  if (code !== null) blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} />)
+  if (code !== null) blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} chat={chat} />)
   return blocks
 }
 
@@ -586,7 +613,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 const LINK_CLASS = 'text-primary underline underline-offset-2 break-all'
 // A name in the text (a file, a branch, a command) is on a faint fill, so it stands out from the
 // sentence around it, as Claude Code on the web sets one.
-const CODE_CLASS = 'rounded-sm bg-foreground/[0.075] px-1 py-px text-[0.9em]'
+const CODE_CLASS = 'rounded-xs border border-transparent bg-foreground/10 box-decoration-clone px-[0.35em] py-[0.1em] code-inline'
 // `#12` as a link: the issue or pull request of that number, at the project's git host.
 const ISSUE_CLASS = 'whitespace-nowrap rounded-sm bg-primary/10 px-1.5 text-primary hover:bg-primary/15'
 

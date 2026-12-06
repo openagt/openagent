@@ -68,10 +68,10 @@ function standing(rows: readonly SubagentRow[]): string {
   return [working > 0 && `${working} working`, done > 0 && `${done} done`, other > 0 && `${other} failed`].filter(Boolean).join(' · ')
 }
 
-/** The subagents of one stretch of the chat. `lead` is a row the opened list starts with: the session's set-up. `reports`: what each sent when it ended, by its row's key. */
-export function SubagentSteps({ rows, lead, reports, onOpen }: { rows: readonly SubagentRow[]; lead?: ReactNode; reports?: ReadonlyMap<string, string> | undefined; onOpen?: ((key: string) => void) | undefined }) {
+/** The subagents of one stretch of the chat. `reports`: what each sent when it ended, by its row's key. */
+export function SubagentSteps({ rows, reports, onOpen }: { rows: readonly SubagentRow[]; reports?: ReadonlyMap<string, string> | undefined; onOpen?: ((key: string) => void) | undefined }) {
   const [open, setOpen] = useState(false)
-  const only = rows.length === 1 && !lead ? rows[0] : undefined
+  const only = rows.length === 1 ? rows[0] : undefined
   if (only) {
     return (
       <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
@@ -96,7 +96,6 @@ export function SubagentSteps({ rows, lead, reports, onOpen }: { rows: readonly 
       </button>
       {open && (
         <div className="mt-1 flex flex-col rounded-lg border border-border px-2 py-1">
-          {lead && <div className="py-0.5 pl-7">{lead}</div>}
           {rows.map(row => (
             <AgentRow key={row.key} row={row} report={reports?.get(row.key)} onOpen={onOpen} />
           ))}

@@ -20,16 +20,18 @@ const events = [
 ]
 
 // What the agent thought, for a person who asked to see it (Settings), as T3 Code shows it.
-test('each thought is a row of its own where it was thought, parting the steps around it; opened, it is whole', () => {
+test('each thought is a step of its run where it was thought, among the calls around it; opened, it is whole', () => {
   const { container } = render(<EventList events={events} working stick={false} />)
-  // Off: no thought anywhere, and the two commands are one line.
-  expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull()
+  // Off: no thought anywhere, and the two commands are one line (a chat with no coding agent's words for its calls says them as tools).
+  expect(screen.getByRole('button', { name: 'Used 2 tools' })).toBeTruthy()
   expect(container.textContent).not.toContain('mktemp -d')
   act(() => updatePreferences({ showThinking: true }))
-  expect(screen.getAllByRole('button', { name: 'Thought' }).map(row => row.textContent)).toEqual(['First the folder, then the loop.', 'Now the table.'])
-  const text = container.textContent ?? ''
-  expect(text.indexOf('First the folder')).toBeLessThan(text.indexOf('mktemp -d'))
-  expect(text.indexOf('mktemp -d')).toBeLessThan(text.indexOf('Now the table.'))
+  // On: still that one line, the thoughts inside it.
+  expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Used 2 tools' }))
+  const steps = screen.getByRole('group', { name: 'Steps' })
+  expect(Array.from(steps.querySelectorAll('[aria-expanded]')).map(row => row.getAttribute('aria-label'))).toEqual(['Thought', 'Bash mktemp -d', 'Thought', 'Bash ls'])
+  expect(screen.getAllByRole('button', { name: 'Thought' }).map(row => row.firstElementChild!.nextElementSibling!.textContent)).toEqual(['First the folder, then the loop.', 'Now the table.'])
   fireEvent.click(screen.getAllByRole('button', { name: 'Thought' })[0]!)
   expect(screen.getByText(/More of it\./)).toBeTruthy()
   act(() => updatePreferences({ showThinking: false }))
@@ -68,15 +70,20 @@ test('the command a stop cut short reads Stopped, not Failed; one that failed be
   expect(screen.getAllByText('Stopped')).toHaveLength(2)
 })
 
-test('an opened thought says "Thought" and when on its row, and is whole under it once, not twice', () => {
+test('thoughts with no call yet are a row of the chat; opened, the row says "Thought", and when under the pointer, and the thought is whole under it once, not twice', () => {
   const at = '2026-01-01T10:00:00.000Z'
+  // The command is going on: the chat's last row says it, and the thought before it is all of its run.
   const { container } = render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { ...driver({ type: 'thought', text: 'Only the folder first.' }), at }, driver({ type: 'action', label: 'Bash', detail: 'ls', id: 'l1' })]} working stick={false} />)
+  expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull()
   act(() => updatePreferences({ showThinking: true }))
   const row = screen.getByRole('button', { name: 'Thought' })
-  expect(row.textContent).toBe('Only the folder first.')
+  const words = row.querySelector('.truncate')!
+  expect(words.textContent).toBe('Only the folder first.')
+  const time = row.querySelector('.tabular-nums')!
+  expect(time.className).toContain('hidden')
+  expect(time.className).toContain('group-hover/thought:inline')
   fireEvent.click(row)
-  expect(row.textContent).toContain('Thought')
-  expect(row.querySelector('.tabular-nums')).toBeTruthy()
+  expect(words.textContent).toBe('Thought')
   expect(container.textContent!.split('Only the folder first.')).toHaveLength(2)
   act(() => updatePreferences({ showThinking: false }))
 })

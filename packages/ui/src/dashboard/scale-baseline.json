@@ -2,7 +2,7 @@
   "ui-renderer-markdown/dashboard/Markdown.tsx": {
     "leading-[22px]": 1,
     "space-y-2.5": 1,
-    "text-[0.9em]": 2
+    "text-[0.9em]": 1
   },
   "ui/dashboard/components/AgentDetails.tsx": {
     "text-muted-foreground/70": 4

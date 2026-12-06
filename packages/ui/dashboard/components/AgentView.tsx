@@ -149,11 +149,11 @@ export function AgentView({
   // nothing is read for it and the bar waits.
   const working = live === true
 
-  // What was set up for the agent before it began, off its card: the chat's "Initialized session" line.
-  const { workspace, branch, base, driver, model } = card ?? {}
+  // What is set up for the agent before it begins, off its card: the chat's last row says its steps as they go.
+  const { workspace, branch, driver, model } = card ?? {}
   // An agent just started on a host has no card listed yet: the host's name says where it runs.
   const elsewhere = (target !== undefined && target !== 'local') || startedOn !== undefined
-  const setup = useMemo(() => ({ workspace, branch, base, driver, model, elsewhere }), [workspace, branch, base, driver, model, elsewhere])
+  const setup = useMemo(() => ({ workspace, branch, driver, elsewhere }), [workspace, branch, driver, elsewhere])
   // The coding agent the run is on: how its calls read in the chat. And how full this session's
   // context is: the run's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
@@ -226,7 +226,7 @@ export function AgentView({
   // events on screen while the archive is read.
   const [settledFor, setSettledFor] = useState<string | null>(null)
   // Nor before the plugins are in, which draw its texts: on a page just loaded the feed came up
-  // with its frame and no words (an empty message, "Initialized session"), then filled. Held back
+  // with its frame and no words (an empty message), then filled. Held back
   // the same second at most.
   const pluginsIn = useMountedModules().loaded || waitedFor === agentId
   const feedSettled = pluginsIn && (settledFor === agentId || (working && (!replaying || chat.length > 0 || shownSending !== undefined)) || archived !== null || waitedFor === agentId)
@@ -413,7 +413,7 @@ export function AgentView({
         // scroller when the poll lands.
         //
         // Keyed by the run, as the rest of the page is not: what was opened in one agent's chat (its
-        // "Initialized session" line, a run of its steps) is not open in the next one's, and each chat
+        // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
         <IssueLinks.Provider value={issueLinks}>
         <OpenFile.Provider value={onOpenFile}>

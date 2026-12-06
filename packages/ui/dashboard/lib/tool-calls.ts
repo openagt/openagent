@@ -1,6 +1,6 @@
 // How a tool call of the coding agent reads in the chat: a verb, then what it was done to
-// ("Read AGENTS.md", "Ran pnpm test"), and how a run of calls sums up ("Ran 2 commands, edited
-// README.md, used a tool"). A call's words are its coding agent's own (`RunAgent.calls`): each
+// ("Read AGENTS.md", "Ran pnpm test"), and how a run of calls sums up ("Ran 2 commands and
+// changed 3 files"). A call's words are its coding agent's own (`RunAgent.calls`): each
 // agent says how its calls read, and the chat reads those of the run's agent.
 
 import { saidCall, type AgentCalls, type CallKind, type SaidCall } from '@openagt/hooks'
@@ -11,8 +11,6 @@ export interface ToolCall extends SaidCall {
   files?: ChangedFile[]
   /** The lines the call added and removed over all its files. */
   size?: LineCount
-  /** The call failed, as what it gave back said (set by the caller, who has its output). */
-  failed?: true
 }
 
 /** Lines added and removed. */
@@ -65,78 +63,59 @@ export function goingOnWords(calls: AgentCalls | undefined, step: { label: strin
   return writtenWords(call, step.summary, true) ?? [call.doing, call.target].filter(Boolean).join(' ')
 }
 
-/** A run of calls in one line: its parts, and how much its edits changed. */
+/** A run of calls, part by part: "Ran 2 commands", "changed 3 files". */
 export interface CallsSummary {
-  /** "Ran 2 commands", "edited README.md", "used a tool": grey words, the file in brighter ones. */
   parts: SummaryPart[]
-  /** The lines the edits added and removed, when their coding agent said them. */
-  size?: LineCount
 }
 
 export interface SummaryPart {
-  /** The grey words: "Ran 2 commands", "created a file", "edited". */
   words: string
-  /** The one file the edits changed, said by its name. */
-  target?: string
 }
 
-const count = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`)
+const count = (n: number, thing: string): string => `${n} ${thing}${n === 1 ? '' : 's'}`
 
 /**
- * A run of calls in one line, in Claude Code on the web's words: the commands it ran, the files it
- * read, that it searched the code or found files, the files it created and edited, and the tools it
- * used, each said where the agent first did it, with how much the edits changed — "Ran 3 commands, searched code, used a tool", "Read 2
- * files, searched code, found files", "Ran 3 commands, created a file, edited a file, used 2 tools
- * +69 −43". One file changed is said by its name ("edited README.md"). A skill, an MCP server's
+ * A run of calls in one line, in T3 Code's words: the commands it ran, the files it read, that it
+ * searched the code or found files, the files it changed, and the tools it used, each with its
+ * count and said where the agent first did it: "Ran 2 commands and changed 3 files", "Read 1 file
+ * and changed 1 file", "Ran 3 commands, searched code and used 2 tools". A skill, an MCP server's
  * tool and any other step are tools.
  */
 export function callsSummary(calls: readonly ToolCall[]): CallsSummary {
   const of = (kind: CallKind) => calls.filter(call => call.kind === kind)
-  // How many calls of a kind failed, said after its words: "read 2 files (1 failed)".
-  const failed = (kind: CallKind) => {
-    const n = of(kind).filter(call => call.failed).length
-    return n > 0 ? ` (${n} failed)` : ''
-  }
   const edits = of('edit')
   // A file read twice is one file read.
   const read = new Set(of('read').map((call, at) => call.detail ?? at)).size
   const parts: SummaryPart[] = []
-  const summary: CallsSummary = { parts }
   // Where each part's first call stands in the run: the parts are said in the order they were done.
   const began = new Map<SummaryPart, number>()
-  const say = (part: SummaryPart, ...kinds: CallKind[]): void => {
+  const say = (words: string, ...kinds: CallKind[]): void => {
+    const part = { words }
     parts.push(part)
     began.set(part, calls.findIndex(call => kinds.includes(call.kind)))
   }
   const commands = of('command').length
-  if (commands > 0) say({ words: `ran ${count(commands, 'a command', 'commands')}${failed('command')}` }, 'command')
-  if (read > 0) say({ words: `read ${count(read, 'a file', 'files')}${failed('read')}` }, 'read')
-  if (of('search').length > 0) say({ words: `searched code${failed('search')}` }, 'search')
-  if (of('find').length > 0) say({ words: `found files${failed('find')}` }, 'find')
-  if (of('web').length > 0) say({ words: `searched the web${failed('web')}` }, 'web')
+  if (commands > 0) say(`ran ${count(commands, 'command')}`, 'command')
+  if (read > 0) say(`read ${count(read, 'file')}`, 'read')
+  if (of('search').length > 0) say('searched code', 'search')
+  if (of('find').length > 0) say('found files', 'find')
+  if (of('web').length > 0) say('searched the web', 'web')
   if (edits.length > 0) {
-    // A file a later call edited again is the same file: summed as a turn's are.
-    const files = sumEdits(edits.flatMap(call => (call.files ?? []).map(file => ({ path: file.path, added: file.added, removed: file.removed, ...(file.created ? { created: true as const } : {}) }))))
-    const created = files.filter(file => file.created).length
-    if (files.length === 1) say({ words: created === 1 ? 'created' : 'edited', target: files[0]!.name }, 'edit')
-    else if (files.length === 0) say({ words: `edited ${count(edits.length, 'a file', 'files')}` }, 'edit')
-    else {
-      if (created > 0) say({ words: `created ${count(created, 'a file', 'files')}` }, 'edit')
-      if (files.length > created) say({ words: `edited ${count(files.length - created, 'a file', 'files')}` }, 'edit')
-    }
-    if (files.length > 0) summary.size = sizeOf(files)
+    // A file a later call edited again is the same file.
+    const files = new Set(edits.flatMap(call => (call.files ?? []).map(file => file.path))).size
+    say(`changed ${count(files || edits.length, 'file')}`, 'edit')
   }
   const tools = of('skill').length + of('other').length
-  const toolsFailed = [...of('skill'), ...of('other')].filter(call => call.failed).length
-  if (tools > 0) say({ words: `used ${count(tools, 'a tool', 'tools')}${toolsFailed > 0 ? ` (${toolsFailed} failed)` : ''}` }, 'skill', 'other')
+  if (tools > 0) say(`used ${count(tools, 'tool')}`, 'skill', 'other')
   parts.sort((a, b) => began.get(a)! - began.get(b)!)
   if (parts[0]) parts[0].words = parts[0].words.charAt(0).toUpperCase() + parts[0].words.slice(1)
-  return summary
+  return { parts }
 }
 
-/** A run of calls in one line, as plain words: what the line says to a screen reader. */
+/** A run of calls in one line, as plain words: "Ran 3 commands, searched code and used 2 tools". */
 export function summaryWords(summary: CallsSummary): string {
-  return summary.parts.map(part => (part.target === undefined ? part.words : `${part.words} ${part.target}`)).join(', ')
+  const words = summary.parts.map(part => part.words)
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]!}`
 }
 
 /**

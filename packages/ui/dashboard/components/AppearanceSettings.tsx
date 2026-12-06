@@ -59,8 +59,8 @@ export function AppearanceSettings() {
           />
           <ToggleRow
             label="Show what the coding agent thought"
-            description="Inside a run of steps, a row for each thought between them. Off, the panel is the steps the coding agent took and nothing else."
-            checked={preferences.showThinking ?? false}
+            description="Inside a run of steps, a row for each thought between them, as T3 Code has them. Off, the panel is the steps the coding agent took and nothing else."
+            checked={preferences.showThinking ?? true}
             onChange={next => updatePreferences({ showThinking: next })}
           />
           <ToggleRow

@@ -159,7 +159,7 @@ const rowIds = () => [...screen.getByLabelText('Agent output').querySelectorAll(
 const twoFrames = () => act(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 
 describe('the chat of a long run', () => {
-  const SETUP = { workspace: '/repo', branch: 'agent-x', base: 'main', driver: 'claude-code', model: 'opus', elsewhere: false }
+  const SETUP = { workspace: '/repo', branch: 'agent-x', driver: 'claude-code', elsewhere: false }
   const tail = [prompt('nine'), said('answer nine')]
 
   test('asks for the lines before its first row as the reader nears it, with a mark that moves while they are read', async () => {
@@ -221,11 +221,12 @@ describe('the chat of a long run', () => {
     expect(screen.getByText('answer nine')).toBe(reply)
   })
 
-  test('lines that start after the first open no session: no "Initialized session" line under their first prompt', () => {
-    const { rerender } = render(<EventList events={tail} before={window(0, 0, [])} setup={SETUP} stick={false} />)
-    expect(screen.getByText(/Initialized session/)).toBeTruthy()
-    rerender(<EventList events={tail} before={window(800, 8, [])} setup={SETUP} stick={false} />)
-    expect(screen.queryByText(/Initialized session/)).toBeNull()
+  test('lines that start after the first are of a session set up long ago: while its agent works, the last row is "Thinking", no step of a set-up', () => {
+    const { rerender } = render(<EventList events={[prompt('nine')]} before={window(0, 0, [])} setup={SETUP} working stick={false} />)
+    expect(screen.getByRole('status').textContent).toContain('Starting')
+    rerender(<EventList events={[prompt('nine')]} before={window(800, 8, [])} setup={SETUP} working stick={false} />)
+    expect(screen.getByRole('status').textContent).toContain('Thinking')
+    expect(screen.getByRole('status').textContent).not.toContain('Starting')
   })
 
   test('lines cut out of a turn are that turn: nothing moves under a later prompt, and its files count the edits before the cut', () => {

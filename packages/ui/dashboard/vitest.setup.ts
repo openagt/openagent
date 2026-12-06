@@ -22,8 +22,7 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-// A message being written comes in word by word, over frames (`use-steady-text.ts`); a test reads
-// it whole, as a reader who asked for less motion sees it.
+// jsdom has no `matchMedia`: a test sees the page as a reader who asked for less motion does, with nothing moving over frames.
 const media = (query: string, matches: boolean) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {}, onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList
 const matchMedia = window.matchMedia?.bind(window)
 window.matchMedia = (query: string) => (query.includes('prefers-reduced-motion') ? media(query, true) : matchMedia ? matchMedia(query) : media(query, false))

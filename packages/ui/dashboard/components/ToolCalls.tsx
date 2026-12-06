@@ -1,17 +1,16 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind } from '@openagt/hooks'
-import { Brain, ChevronRight, Eye, Globe, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
-import type { FileEdit } from '../lib/turn-changes.js'
+import type { ChangedFile, FileEdit } from '../lib/turn-changes.js'
 import { LinesPill } from './ChangedFiles.js'
+import { OpenChanges } from './WorkRow.js'
 import { cn } from '../lib/utils.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
 import { Markdown } from './Markdown.js'
-import { CROSS_FADE_MS, CrossFade } from './CrossFade.js'
 import { CopyButton } from './ui/copy-button.js'
-import { tokenWords } from './ContextCircle.js'
 import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from '../lib/highlight.js'
 
 /**
@@ -66,7 +65,7 @@ export function Seconds({ since }: { since: string }) {
     return () => clearInterval(tick)
   }, [])
   const ms = now - Date.parse(since)
-  // The first second says nothing, as Claude Code on the web's counter does: "0s", "1s" and then "2s" is a line that has just begun, said as a count.
+  // The first seconds say nothing: "0s", "1s" and then "2s" is a line that has just begun, said as a count.
   if (ms < 2000) return null
   return <span className="shrink-0 tabular-nums">{formatElapsed(ms)}</span>
 }
@@ -86,9 +85,9 @@ export function Dots() {
 // before its words.
 const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: Eye, edit: SquarePen, search: Search, find: Search, web: Globe, skill: Zap, other: Wrench }
 
-// The mark has a column of its own, the words start after it, as T3 Code's rows are laid out; a step that failed has it in red.
+// The mark has a column of its own, the words start after it, as T3 Code's rows are laid out; a step that failed has it in a dim red, and says so to a screen reader by its row's name.
 export function StepIcon({ icon: Icon, failed = false }: { icon: LucideIcon; failed?: boolean }) {
-  return <Icon aria-hidden className={cn('mr-1 size-4 shrink-0', failed ? 'text-danger' : 'opacity-70')} />
+  return <Icon aria-hidden className={cn('mr-1 ml-0.5 size-4 shrink-0', failed ? 'text-danger opacity-30' : 'opacity-70')} />
 }
 
 /** A thought's opening line, for the one row the panel gives it: its first sentence, cut short. */
@@ -102,24 +101,25 @@ const HERE_DOCUMENT = /<<-?\s*['"]?\w/
 
 // What an opened call shows, in the page's code font: what it was given scrolls, as does what it
 // printed, once taller than their limit.
-const CODE = 'max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-chat-code'
+const CODE = 'max-h-80 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono chat-detail'
+// Where an opened call's detail sits under its row, as T3 Code's: a step in from the row's mark.
+const DETAIL = 'mt-0.5 mb-3.5 ml-0.5 flex flex-col gap-1.5'
 
 // One tool call: the verb in grey, what it was done to in dark, on one line. A command the coding
 // agent said in a few words of its own reads as those words ("List project files"), the command
 // itself one click further. With a detail or an output it opens, on a click: the detail whole in a
 // box (a command with "$" in front) and, under it, what the call printed, in a box that scrolls; a
-// call that failed says so, with its exit code when it has one. A call still going on (`live`)
-// reads in the present ("Running"), shimmers, and counts the seconds when it says since when.
+// call that failed has a red mark, and opened, its exit code when it has one.
 function CallLine(call: Call) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
-  const { words, label, opens, kind } = callWords(call, false, useContext(RunCalls), openFile)
+  const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile)
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
   if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
       {/* Under the pointer and opened, the row says when the step was made. */}
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <span className={cn('shrink-0 text-xs tabular-nums', !open && 'hidden group-hover/step:inline')}>{formatClock(call.at)}</span> : true} className="group/step gap-1.5 hover:text-foreground">
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <span className="hidden shrink-0 text-xs tabular-nums group-focus-within/step:inline group-hover/step:inline">{formatClock(call.at)}</span> : true} className="group/step gap-1.5 hover:text-foreground">
         {icon}
         {words}
       </Opens>
@@ -145,10 +145,8 @@ function Opens({ open, label, onToggle, end = false, className, children }: { op
           </button>
         </>
       ) : (
-        // The line of a group has no arrow until the pointer or the keyboard is on it, as T3 Code's has none.
-        <button type="button" aria-expanded={open} aria-label={label} className="flex shrink-0 items-center self-stretch rounded-sm opacity-0 group-hover/status:opacity-100 focus-visible:opacity-100">
-          <Caret open={open} />
-        </button>
+        // The line of a group has no arrow, as T3 Code's has none: its button is the keyboard's and a screen reader's.
+        <button type="button" aria-expanded={open} aria-label={label} className="w-0 shrink-0 self-stretch overflow-hidden rounded-sm focus-visible:w-1" />
       )}
     </div>
   )
@@ -172,46 +170,44 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
 }
 
 /**
- * A call's words on its line: what the agent wrote about it, else the verb and what it was done to,
- * with the lines its edits changed; going on (`live`) in the present ("Running", "Finding all
- * markdown files"), and shimmering, else in the past. `opens` when there is more to see on a click.
+ * A call's words on its line, once it is done: what the agent wrote about it, else the verb and
+ * what it was done to, with the lines its edits changed. `opens` when there is more to see on a click.
  */
-function callWords({ label, detail, whole, summary, output, held }: Call, live: boolean, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
+function callWords({ label, detail, whole, summary, output, held }: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
   const call = toolCall(calls, label, detail, output?.changed)
-  // What the agent wrote about the call: a command's description, a subagent's task. While it goes
-  // on, said as going on ("Finding all markdown files", "Summarizing README"), as Claude Code on the
-  // web's live line says what is being done; a subagent's task the agent wrote only as a noun keeps
-  // the line's own words ("Starting agent …"). Once done, said as done ("Waited 10 seconds then
-  // listed files"), as Claude Code on the web's row says it.
-  const said = writtenWords(call, summary, live)
-  const named = said ?? [live ? call.doing : call.verb, call.target].filter(Boolean).join(' ')
+  // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
+  const said = writtenWords(call, summary, false)
+  const changed = call.kind === 'edit' && call.files !== undefined ? `Changed ${call.files.length} ${call.files.length === 1 ? 'file' : 'files'}` : undefined
+  const named = said ?? changed ?? [call.verb, call.target].filter(Boolean).join(' ')
   const words = (
     <>
       {/* A command that ran is the command itself, in the row's own font, as T3 Code's rows say one; the
           agent's few words for it are the pointer's to read. One that writes a file inline (a
           here-document) is lines of that file, no command to read: it keeps its words. */}
-      {!live && call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? (
+      {call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? (
         <span title={named} className="min-w-0 truncate">{detail}</span>
       ) : said !== undefined ? (
-        <span className={cn('truncate', live && 'text-shimmer')}>{said}</span>
+        <span className="truncate">{said}</span>
+      ) : changed !== undefined ? (
+        // A change is its count, as T3 Code says one; the files are one click further.
+        <span className="truncate">{changed}</span>
+      ) : call.kind === 'read' && call.path !== undefined ? (
+        <span title={call.path} className="truncate">{call.verb} {call.path}</span>
       ) : (
         <>
-          <span className={cn('shrink-0', live && 'text-shimmer')}>{live ? call.doing : call.verb}</span>
+          <span className="shrink-0">{call.verb}</span>
           {call.target !== undefined &&
-            (call.path !== undefined && openFile && !live ? (
+            (call.path !== undefined && openFile ? (
               <FileName name={call.target} path={call.path} openFile={openFile} />
             ) : (
-              <span className={cn('truncate', live ? 'text-shimmer' : !call.plain && 'text-foreground')}>{call.target}</span>
+              <span className={cn('truncate', !call.plain && 'text-foreground')}>{call.target}</span>
             ))}
         </>
       )}
-      {call.size !== undefined && <LinesPill {...call.size} />}
-      {/* A call that failed says so on its row, in red, as Claude Code on the web's does. */}
-      {output?.failed && !live && <span className="shrink-0 text-danger">Failed</span>}
-      {output?.stopped && !live && <span className="shrink-0 opacity-70">Stopped</span>}
+      {output?.stopped && <span className="shrink-0 opacity-70">Stopped</span>}
     </>
   )
-  return { words, label: output?.failed && !live ? `${named}, failed` : output?.stopped && !live ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
+  return { words, label: output?.failed ? `${named}, failed` : output?.stopped ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
 }
 
 /**
@@ -225,6 +221,7 @@ function CallDetail(sent: Call) {
   const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
+  if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
   return (
     <GivenDetail call={call} whole={whole} output={output}>
       {reading && (
@@ -291,9 +288,9 @@ function fileLines(text: string): FileLines | undefined {
 }
 
 /**
- * A read, opened as Claude Code on the web opens one: the file's path on a line of its own (a
- * click opens the file beside the chat), and under it the lines it read, numbered and in the
- * chat's code colours, in a box that scrolls once taller than 400px.
+ * A read, opened: the file's path on a line of its own, grey, as T3 Code's (a click opens the
+ * file beside the chat), and under it the lines it read, numbered and in the chat's code colours,
+ * scrolling once taller than their limit.
  */
 function ReadDetail({ path, read }: { path: string; read: FileLines }) {
   const openFile = useContext(OpenFile)
@@ -301,18 +298,12 @@ function ReadDetail({ path, read }: { path: string; read: FileLines }) {
   // The widest number, and the room after it.
   const width = `${String(read.lines.at(-1)!.number).length}ch`
   return (
-    <div className="mt-1.5 flex flex-col gap-2">
-      {openFile ? (
-        <button type="button" title={`Open ${path}`} onClick={() => openFile(path)} className="min-w-0 truncate text-left text-chat-code text-foreground hover:underline hover:underline-offset-2">
-          {path}
-        </button>
-      ) : (
-        <div className="min-w-0 truncate text-chat-code text-foreground">{path}</div>
-      )}
-      <div aria-label="File" className="max-h-[400px] overflow-auto rounded-lg border border-border py-1.5 font-mono text-chat-code">
+    <div className={DETAIL}>
+      <FilePath path={path} className="text-muted-foreground" />
+      <div aria-label="File" className="max-h-80 overflow-auto font-mono chat-detail">
         {read.lines.map((line, i) => (
           <div key={line.number} className="flex w-max min-w-full whitespace-pre text-foreground">
-            <span className="shrink-0 select-none pr-4 pl-3 text-right tabular-nums text-faint-foreground" style={{ width: `calc(${width} + 1.75rem)` }}>
+            <span className="shrink-0 select-none pr-4 text-right tabular-nums text-faint-foreground" style={{ width: `calc(${width} + 1rem)` }}>
               {line.number}
             </span>
             <span className="pr-3">{coloured?.[i] ? <ColouredLine pieces={coloured[i]} /> : line.text || ' '}</span>
@@ -320,6 +311,42 @@ function ReadDetail({ path, read }: { path: string; read: FileLines }) {
         ))}
       </div>
       {read.rest !== '' && <pre className={cn(CODE, 'text-muted-foreground')}>{read.rest}</pre>}
+    </div>
+  )
+}
+
+/** A file's path on a line of its own, in the detail's code font: a click opens the file beside the chat. */
+function FilePath({ path, className }: { path: string; className?: string }) {
+  const openFile = useContext(OpenFile)
+  const look = cn('min-w-0 truncate text-left font-mono chat-detail', className)
+  return openFile ? (
+    <button type="button" title={`Open ${path}`} onClick={() => openFile(path)} className={cn(look, 'hover:underline hover:underline-offset-2')}>
+      {path}
+    </button>
+  ) : (
+    <div className={look}>{path}</div>
+  )
+}
+
+/**
+ * A change, opened as T3 Code opens one: each file it changed by its path, with the lines it added
+ * and removed, and a press that opens the session's changes beside the chat.
+ */
+function EditDetail({ files }: { files: readonly ChangedFile[] }) {
+  const openChanges = useContext(OpenChanges)
+  return (
+    <div className={cn(DETAIL, 'gap-1')}>
+      {files.map(file => (
+        <div key={file.path} className="flex min-w-0 items-center gap-2">
+          <FilePath path={file.path} className="text-foreground" />
+          <LinesPill added={file.added} removed={file.removed} />
+        </div>
+      ))}
+      {openChanges && (
+        <button type="button" onClick={() => openChanges()} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
+          Open diff
+        </button>
+      )}
     </div>
   )
 }
@@ -334,7 +361,7 @@ function GivenDetail({ call, whole, output, children }: { call: ToolCall; whole:
   const command = call.kind === 'command' && given !== undefined
   const coloured = useHighlightedIn(command ? given : '', command ? 'shellscript' : undefined)
   return (
-    <div className="mt-1 mb-2 flex flex-col gap-1.5">
+    <div className={DETAIL}>
       {given !== undefined && (
         <div className="group/given relative">
           <pre aria-label={command ? 'Command' : 'Detail'} className={cn(CODE, 'pr-10 text-foreground')}>
@@ -349,7 +376,7 @@ function GivenDetail({ call, whole, output, children }: { call: ToolCall; whole:
         </pre>
       )}
       {children}
-      {/* That it failed is on its row; here, the exit code when it has one. */}
+      {/* That it failed is its row's red mark; here, the exit code when it has one. */}
       {output?.failed && output.exitCode !== undefined && <div className="text-xs text-danger">Exit code {output.exitCode}</div>}
     </div>
   )
@@ -364,42 +391,8 @@ export function Caret({ open = false }: { open?: boolean }) {
   )
 }
 
-/**
- * The moving dots in front of what is going on now, at the start of the words' own column, where
- * the line's words start, with the words after them. They are level with the middle of the words'
- * small letters, a pixel and a half under the middle of the line (measured on the page's 14px
- * font), not with the line's middle, which reads as above the words.
- */
-function LiveDots({ leaving = false }: { leaving?: boolean }) {
-  return (
-    <span className={cn('relative top-[1.5px] flex w-[18px] shrink-0 items-center', leaving && 'dots-leave')}>
-      <Dots />
-    </span>
-  )
-}
-
-/**
- * The dots of a line that stops going on (`live` turning false) on the same row: they shrink away
- * while its words cross-fade, so the words glide left into the dots' place rather than jump there,
- * as Claude Code on the web's do (measured: about 30px in 0.2s, with the fade).
- */
-export function LeavingDots({ live }: { live: boolean }) {
-  const [was, setWas] = useState(live)
-  const [leaving, setLeaving] = useState(false)
-  if (was !== live) {
-    setWas(live)
-    setLeaving(!live)
-  }
-  useEffect(() => {
-    if (!leaving) return
-    const timer = setTimeout(() => setLeaving(false), CROSS_FADE_MS + 40)
-    return () => clearTimeout(timer)
-  }, [leaving])
-  if (!live && !leaving) return null
-  return <LiveDots leaving={leaving} />
-}
-
-// What the agent thought between two calls: no row of the chat, one line inside an opened group.
+// What the agent thought between two calls: a step among the others of its run, for a person who
+// asked to see those; thoughts with no call are rows of their own.
 // The line is the thought's own first words rather than the word "Thought", which said nothing and
 // made half the panel's rows read the same; the thought whole is one click further.
 // Opened, its row says "Thought" and when, and the thought is whole under it, as T3 Code's.
@@ -407,12 +400,14 @@ function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="min-w-0">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="flex min-h-6 w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Thought" className="group/thought flex min-h-6 w-full min-w-0 items-center gap-1.5 text-left hover:text-foreground">
         <StepIcon icon={Brain} />
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
         <span className="truncate">{open ? 'Thought' : firstWords(text)}</span>
-        {open && at !== undefined && <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums">{formatClock(at)}</span>}
-        <ChevronRight aria-hidden className={cn('size-3 shrink-0 opacity-70 transition-transform', !(open && at !== undefined) && 'ml-auto', open && 'rotate-90')} />
+        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+          {at !== undefined && <span className="hidden text-xs tabular-nums group-hover/thought:inline group-focus-visible/thought:inline">{formatClock(at)}</span>}
+          <ChevronRight aria-hidden className={cn('size-3 opacity-70 transition-transform', open && 'rotate-90')} />
+        </span>
       </button>
       {open && (
         <div className="mt-1 mb-2 pl-6.5 text-foreground">
@@ -423,18 +418,52 @@ function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
   )
 }
 
-// The last line of the chat while the agent works and no step of it is going on: while it thinks,
-// while its reply streams, while it starts. Moving dots, and the seconds counting from the start of
-// the turn (`since`), so the count goes on from one step to the next. No word stands for what the
-// agent does then, as Claude Code on the web has none ("Thinking" said no more than the dots do);
-// a step going on is said on its own steps row instead (`ToolCalls`), with the seconds after it.
-// The tokens come once the turn has answered something (`tokens`, the caller's to give or not).
-export function LiveLine({ since, tokens }: { since?: string | undefined; tokens?: number | undefined }) {
+/** The command a line of shell runs first, past what it only sets and where it goes: `printf` of `D=$(mktemp -d) && printf …`. */
+export function commandName(command: string): string | undefined {
+  for (const part of command.split(/&&|\|\||[;|\n]/)) {
+    // What it sets first, a value in `$(…)` or in quotes whole: `d=$(mktemp -d)` sets and runs nothing to name.
+    const word = part.trim().replace(/^(\w+=(\$\([^)]*\)|"[^"]*"|'[^']*'|\S*)\s*)+/, '').split(/\s+/)[0]
+    if (word === undefined || word === '') continue
+    if (word !== 'cd') return word
+  }
+  return undefined
+}
+
+// The last row of the chat while the agent works, as T3 Code has one, always there: "Thinking"
+// with its mark while no step is going on (it thinks, it starts, its reply is coming), a band of
+// light passing over the row; and the step going on, its kind's mark and what it is ("Running
+// grep", "Read notes.md"), light passing through its words. No dots and no seconds: the line
+// under the prompt counts the turn. A step going on opens, on a click, to what it was given and
+// what it has printed so far. `label` says something else in its place: the session being set up.
+export function LiveRow({ call, label }: { call?: Call | undefined; label?: string | undefined }) {
+  const [open, setOpen] = useState(false)
+  const said = toolCall(useContext(RunCalls), call?.label ?? '', call?.detail, call?.output?.changed)
+  const words =
+    label ?? (call === undefined ? 'Thinking' : said.kind === 'command' ? `Running ${(call.detail !== undefined ? commandName(call.detail) : undefined) ?? 'a command'}` : said.kind === 'edit' && said.target !== undefined ? said.target : [said.verb, said.target].filter(Boolean).join(' '))
+  const row = (lit: boolean) => (
+    <span className="flex min-h-6 min-w-0 items-center gap-1.5 py-0.5">
+      <Icon aria-hidden className={cn('mr-1 ml-0.5 size-4 shrink-0', !lit && 'opacity-70')} />
+      <span className={cn('min-w-0 truncate', call !== undefined && 'live-shine')}>{words}</span>
+    </span>
+  )
+  const Icon = call === undefined ? Brain : KIND_ICONS[said.kind]
+  if (call === undefined) {
+    return (
+      <div role="status" className="relative w-fit max-w-full min-w-0 overflow-hidden rounded-md font-sans text-sm leading-relaxed text-muted-foreground">
+        {row(false)}
+        {/* The same row in the page's own colour, seen only where the band of light is. */}
+        <span aria-hidden className="live-focus pointer-events-none absolute inset-0 text-foreground select-none">
+          {row(true)}
+        </span>
+      </div>
+    )
+  }
   return (
-    <div role="status" className="relative flex min-w-0 flex-1 items-center gap-2 font-sans text-sm text-muted-foreground">
-      <LiveDots />
-      {since !== undefined && <Seconds since={since} />}
-      {tokens !== undefined && <TokenCount tokens={tokens} />}
+    <div className="min-w-0 flex-1 font-sans text-sm leading-relaxed text-muted-foreground">
+      <button type="button" role="status" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-fit max-w-full min-w-0 cursor-pointer rounded-md text-left">
+        {row(false)}
+      </button>
+      {open && <CallDetail {...call} />}
     </div>
   )
 }
@@ -448,9 +477,9 @@ export function BackgroundLine({ tasks }: { tasks: readonly BackgroundTask[] }) 
   const kind = commands ? 'command' : 'task'
   const what = tasks.length === 1 ? `a background ${kind}` : `${tasks.length} background ${kind}s`
   return (
-    <div role="status" className="relative flex min-w-0 flex-1 items-center gap-2 font-sans text-sm text-muted-foreground">
-      <LiveDots />
-      <span className="shrink-0">Waiting on {what}:</span>
+    <div role="status" className="relative flex min-h-6 min-w-0 flex-1 items-center gap-1.5 py-0.5 font-sans text-sm text-muted-foreground">
+      <StepIcon icon={Terminal} />
+      <span className="live-shine shrink-0">Waiting on {what}:</span>
       <code className="min-w-0 truncate font-mono text-chat-code text-foreground" title={tasks.map(task => task.command ?? task.description ?? task.id).join('\n')}>
         {oldest.command ?? oldest.description ?? oldest.id}
       </code>
@@ -460,141 +489,62 @@ export function BackgroundLine({ tasks }: { tasks: readonly BackgroundTask[] }) 
   )
 }
 
-/** How long a token count takes to count up to its new value. */
-const COUNT_MS = 360
-
-/** A token count that counts up to a new value, fast and then slower, as Claude Code on the web's does. */
-function TokenCount({ tokens }: { tokens: number }) {
-  const [shown, setShown] = useState(() => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? tokens : 0))
-  const from = useRef(shown)
-  useEffect(() => {
-    const start = Math.max(0, from.current)
-    if (start === tokens) return
-    let frame = 0
-    const began = performance.now()
-    const step = (now: number) => {
-      // A frame's time may be a moment before the count began.
-      const t = Math.min(1, Math.max(0, (now - began) / COUNT_MS))
-      const value = Math.round(start + (tokens - start) * (1 - (1 - t) ** 3))
-      from.current = value
-      setShown(value)
-      if (t < 1) frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(frame)
-  }, [tokens])
-  // Nothing to say until it has counted to something.
-  if (shown <= 0) return null
-  return (
-    <span className="flex shrink-0 items-center gap-2 tabular-nums">
-      <span aria-hidden>·</span>
-      {tokenWords(shown)} tokens written
-    </span>
-  )
-}
-
-
-// The agent's steps between two messages, as Claude Code on the web draws them: one grey line
-// counting the commands and naming the file the edits changed with how much ("Ran 2 commands,
-// edited README.md +12 −54"), opening to one bordered panel with a row per step, a line between
-// two rows, each row opening further. `lead` is a row the panel opens with: the session's
-// set-up, before the first turn's steps. A lone call is its own line ("Read AGENTS.md"), opening
-// to its detail, or to the panel when a lead goes with it: the lead, then that detail, the call
-// named once, on the line. A run with no call in it is the thought it holds, for a person who asked
-// to see those, and nothing otherwise.
-export function ToolCalls({ steps, lead, live }: { steps: readonly ToolStep[]; lead?: ReactNode; live?: { call: Call; since?: string | undefined } | undefined }) {
+// The agent's steps between two messages, as T3 Code draws them: one grey line counting them by
+// kind ("Ran 2 commands and changed 3 files"), with no arrow, saying when its last step was taken
+// while the pointer is on it, and opening to a row per step, each row opening further. What the agent thought between
+// two steps is a row among them, where it was thought, for a person who asked to see those. A lone
+// call is its own line ("Read AGENTS.md"), opening to its detail; a lone thought is its own line too.
+// The step going on now is no part of it: the chat's last row says it (`LiveRow`).
+export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
   const agentCalls = useContext(RunCalls)
-  // What the agent thought between two calls is not a step it took, and Claude Code on the web's
-  // panel has none of it. Shown only to a person who asked for it in Settings.
-  const thinking = usePreferences().showThinking === true
+  const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
-  if (calls.length === 0 && !live) {
-    if (shown.length === 0) return null
+  if (shown.length === 0) return null
+  if (calls.length === 0 || (shown.length === 1 && shown[0]!.type === 'thought')) {
     return (
-      <div className="flex min-w-0 flex-1 flex-col gap-3 font-sans text-sm text-muted-foreground">
-        {lead}
+      <div className="flex min-w-0 flex-1 flex-col font-sans text-sm text-muted-foreground">
         {shown.map((step, at) => step.type === 'thought' && <ThoughtLine key={at} text={step.text} at={step.at} />)}
       </div>
     )
   }
-  const summary = callsSummary(calls.map(call => ({ ...toolCall(agentCalls, call.label, call.detail, call.output?.changed), ...(call.output?.failed ? { failed: true as const } : {}) })))
-  const only = !live && shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
-  // The row's words: the call going on now, as going on; once it is done, as Claude Code on the
-  // web's row does, the same row says the steps it took ("Ran 2 commands"), the old words fading
-  // out as the new come in. A row of one call says that call.
-  const going = live ? callWords(live.call, true, agentCalls) : undefined
-  const one = only ? callWords(only, false, agentCalls, openFile) : undefined
-  const words = going?.label ?? one?.label ?? summaryWords(summary)
-  const head = going ? (
-    <CrossFade id={`live:${live!.call.id ?? `${live!.call.label} ${live!.call.detail ?? ''}`}`}>{going.words}</CrossFade>
-  ) : one ? (
-    <CrossFade id="one">{one.words}</CrossFade>
-  ) : (
-    <CrossFade id="steps">
-      <span className="min-w-0 truncate text-left">
-        {summary.parts.map((part, at) => (
-          <Fragment key={at}>
-            <span className="group-hover/status:text-foreground group-has-focus-visible/status:text-foreground">
-              {at > 0 && ', '}
-              {part.words}
-            </span>
-            {part.target !== undefined && <span className="text-foreground"> {part.target}</span>}
-          </Fragment>
-        ))}
-      </span>
-      {summary.size !== undefined && <LinesPill {...summary.size} />}
-    </CrossFade>
-  )
-  const opens = one ? one.opens || lead !== undefined : true
-  const groupAt = [...calls].reverse().find(call => call.at !== undefined)?.at
+  const summary = callsSummary(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed)))
+  const only = shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
+  const one = only ? callWords(only, agentCalls, openFile) : undefined
+  const words = one?.label ?? summaryWords(summary)
+  const head = one ? one.words : <span className="min-w-0 truncate text-left">{words}</span>
+  const opens = one ? one.opens : true
+  const groupAt = [...shown].reverse().find(step => step.at !== undefined)?.at
   // The line's mark: a lone call's own, the kind's when the steps are all of one kind, else a tool.
   const kinds = new Set(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed).kind))
-  const mark = live ? undefined : <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 ? KIND_ICONS[[...kinds][0]!] : Wrench} failed={only?.type === 'action' && only.output?.failed === true} />
+  const mark = <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 ? KIND_ICONS[[...kinds][0]!] : Hammer} failed={only?.type === 'action' && only.output?.failed === true} />
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
-      {/* The pointer anywhere on the line, as wide as the chat, lights its words a step: the
-          grey ones to the file's dimmed white, the file to full white, as Claude Code's do. */}
-      <div className="group/status relative flex items-center gap-2" {...(live ? { role: 'status' } : {})}>
-        <LeavingDots live={live !== undefined} />
+      {/* The pointer anywhere on the line, as wide as the chat, lights its words a step. */}
+      <div className="group/status relative flex items-center gap-2">
         {opens ? (
           // A lone step's arrow stands at the row's end, always there, as T3 Code's; a group's line has none until the pointer is on it.
-          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && !live && (only?.type === 'action' && only.at !== undefined && !lead ? <span className={cn('shrink-0 text-xs tabular-nums', !open && 'hidden group-hover/status:inline')}>{formatClock(only.at)}</span> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && !live && 'flex-1')}>
+          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && (only?.type === 'action' && only.at !== undefined ? <span className="hidden shrink-0 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(only.at)}</span> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && 'flex-1')}>
             {mark}
             {head}
-            {live?.since !== undefined && <Seconds since={live.since} />}
           </Opens>
         ) : (
           <div className="flex min-w-0 items-center gap-1.5 py-0.5">
             {mark}
             {head}
-            {live?.since !== undefined && <Seconds since={live.since} />}
           </div>
         )}
-        {/* An opened group says when its last step was taken, at the line's end, as T3 Code's does. */}
-        {open && !one && !live && groupAt !== undefined && <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums">{formatClock(groupAt)}</span>}
+        {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
+        {!one && groupAt !== undefined && <span className="ml-auto hidden shrink-0 pl-2 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
       </div>
-      {/* The panel: no fill, its edge where the line's words start, a line between two rows. */}
       {open &&
-        (one && only?.type === 'action' && !lead ? (
+        (only?.type === 'action' ? (
           <CallDetail {...only} />
         ) : (
           <div role="group" aria-label="Steps" className="flex flex-col">
-            {lead && <div className="py-1 pl-7">{lead}</div>}
-            {/* A lone call the line already names opens, under the lead, to its detail: its line again would name it twice. */}
-            {shown.map((step, at) => (
-              <div key={at} className="py-1">
-                {step === only ? <CallDetail {...only} /> : step.type === 'action' ? <CallLine {...step} /> : <ThoughtLine text={step.text} at={step.at} />}
-              </div>
-            ))}
-            {live && (
-              <div className="py-1">
-                <div className="flex min-w-0 items-center gap-1.5">{going!.words}</div>
-                <CallDetail {...live.call} />
-              </div>
-            )}
+            {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
           </div>
         ))}
     </div>
