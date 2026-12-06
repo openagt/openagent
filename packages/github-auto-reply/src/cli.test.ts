@@ -1,11 +1,14 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GhRunner } from '@openagt/github'
 import { runCli, USAGE, type CliDeps } from './cli.js'
-import { OWED_ENV, readOwed, updateOwed } from './owed.js'
+import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { listReplies } from './replies.js'
+import replies from './module.js'
+import type { RunContext } from '@openagt/hooks'
 
 // The command the plugin's scheduler row checks GitHub with: JSON on stdout, a line for a person on
 // stderr, an exit code that says refusal or usage error. gh is scripted throughout.
@@ -72,6 +75,31 @@ test("owed lists what the run owes, and owed done clears one by its address, say
     assert.equal((await run(dir, ['owed', 'finished', 'x'], { env })).code, 2)
     const outside = await run(dir, ['owed'])
     assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a run started for a thread owes, from its start, the call it was started for: owed done clears it, though no look has seen the run yet (suleimansh/ticket-platform#23)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-started-'))
+  try {
+    const url = 'https://github.com/o/r/issues/23'
+    const call = `${url}#issuecomment-7465027577`
+    const issue = { id: 'I_23', number: 23, title: 'Mention test', url, author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Something.', createdAt: '2026-12-06T21:00:00Z', comments: { nodes: [{ id: 'IC_1', author: { login: 'rom' }, authorAssociation: 'OWNER', body: '@octo-agent what is the last line of README.md?', createdAt: '2026-12-06T21:11:49Z', url: call }] } }
+    const gh: GhRunner = async args => (args[1] === 'graphql' ? JSON.stringify({ data: { repository: { issues: { nodes: [issue] }, pullRequests: { nodes: [] } } } }) : 'HTTP/2.0 200 OK\n\n[]')
+    // The check tells the scheduler to start a run for the thread: the run has no id yet.
+    const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: '2026-12-06T21:10:00Z', agents: () => ['octo-agent'], calledAs: async () => undefined })
+    assert.deepEqual(told.map(one => ('for' in one ? one.for : one.run)), [url])
+    // The run starts for it, and takes what waited under the thread's address onto its own list.
+    const [step] = replies.hooks['run.step']!
+    const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, env: {}, context: [] } as unknown as RunContext
+    await step!.run(ctx)
+    assert.equal(ctx.env[OWED_ENV], owedPath(dir, 'r23'))
+    assert.deepEqual((await readOwed(owedPath(dir, 'r23'))).map(line => [line.url, line.done]), [[call, undefined]])
+    assert.equal(await stat(owedForPath(dir, url)).then(() => true, () => false), false, 'nothing waits any more')
+    // Its agent answers at once, before any look: the comment is its to clear.
+    const done = await run(dir, ['owed', 'done', call], { env: { [OWED_ENV]: owedPath(dir, 'r23') } })
+    assert.deepEqual([done.code, done.out], [0, { ok: true, open: 0 }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

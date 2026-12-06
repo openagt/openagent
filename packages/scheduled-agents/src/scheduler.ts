@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRun, gitHostEnv, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsPath, readAccounts } from '@openagt/agent-driver'
+import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
@@ -13,6 +13,7 @@ import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
+import { picksSettings } from './picks.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
@@ -127,6 +128,11 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
+    // The picks of the person whose OpenAgent started this scheduler: none outside OpenAgent, where its settings are not handed down.
+    picked: async agent => {
+      const settings = await picksSettings.of()
+      return settings ? pickedFor(settings, agent) : {}
+    },
     spawn: run => spawnRun(repo, run),
     resume: async run => spawnResume(await runHome(repo, run.id), run),
     ...(wiring.stopped ? { stopped: wiring.stopped } : {}),

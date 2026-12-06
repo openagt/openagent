@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { waitingPath } from '@openagt/agent-driver'
 
@@ -34,6 +35,22 @@ export const OWED_ENV = 'OPENAGENT_GITHUB_OWED'
 /** Where the run `id` of `dir` keeps what it owes. */
 export function owedPath(dir: string, id: string): string {
   return join(dirname(waitingPath(dir, id)), `${id}.github-owed.json`)
+}
+
+/**
+ * Where the comments wait that a run started for the thread at `thread`, its address, will owe: the
+ * check writes them as it tells the scheduler to start one, before the run has an id; the run takes
+ * them onto its own list as it starts ({@link takeOwed}), before its agent can answer one.
+ */
+export function owedForPath(dir: string, thread: string): string {
+  return join(dirname(waitingPath(dir, 'for')), `for-${createHash('sha256').update(thread).digest('hex').slice(0, 16)}.github-owed.json`)
+}
+
+/** Move what waits at `from` onto the list at `to`, each comment once, and leave nothing at `from`. */
+export async function takeOwed(from: string, to: string): Promise<void> {
+  const waiting = await readOwed(from)
+  if (waiting.length > 0) await updateOwed(to, lines => owe(lines, waiting))
+  await rm(from, { force: true })
 }
 
 /** What the file at `path` holds; none for no file, or one in a shape not known. */

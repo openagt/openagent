@@ -25,8 +25,7 @@ ${helpRows([
   ['start [--keep-alive]', 'the scheduler on, ticking every minute in its own process; OpenAgent starts it in each project the plugin is on in, for as long as it runs itself'],
   ['stop [--unless-keep-alive]', 'the scheduler off; runs in flight go to the end; with the flag a keep-alive scheduler is left running, as OpenAgent leaves it when it stops'],
   ['status', `the state file with this machine's switches and paces, whether the scheduler's process is alive, and the schedule as the project's files say it now`],
-  ['model <id>', `the model a scheduled run on Claude Code starts on, where neither its command's skill nor you name another (this user)`],
-  ['model <command> <id|skill>', `the model this machine's runs of a scheduled command start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the scheduler's own on Claude Code and the agent's own default on Codex, taken for any name`],
+  ['model <command> <id|skill>', `the model this machine's runs of a scheduled command start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the person's own pick for that agent, with its effort, as their sessions start on, taken for any name`],
   ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model picked for the command goes with either: a model is one agent's. Only Claude's quota can be read: a run on Codex starts without that question`],
   ['offset <points>', 'how far past the spend boundary a run may still start (this user)'],
   ['switch <command> <on|off>', "whether a scheduled command runs on this machine, the command as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this command: from its dashboard, or an agent it started"],
@@ -88,14 +87,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   },
 
   async model(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 1, 2)
+    const { positionals } = parseCommandArgs(args, {}, 2)
     const repo = await project(io.cwd, git)
-    if (positionals.length === 1) {
-      // One word is the scheduler's own model. A command's name, or `skill`, is a model's id forgotten: taken as an id it would be every row's model.
-      const word = positionals[0]!
-      if (word === 'skill' || (await readSchedule(repo)).commands.some(c => c.name === word || c.name.split(' ')[0] === word)) throw new UsageError(`${word} is no model: a command's model is set with model <command> <id|skill>`)
-      return saved(repo, s => ({ ...s, model: word }), git)
-    }
     const [name, to] = positionals as [string, string]
     // Taking a model back needs no scheduled command: one left for a skill that is gone can always be taken back.
     if (to === 'skill') return saved(repo, s => withPick(s, 'models', name, undefined), git)

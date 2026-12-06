@@ -44,7 +44,6 @@ export function EditPanel({
   scheduled,
   opened,
   refused,
-  schedulerModel,
   agents: codingAgents,
   run,
   reload,
@@ -58,8 +57,6 @@ export function EditPanel({
   opened?: OpenedAutomation | undefined
   /** Why the file of a row a person made could not be opened. */
   refused?: string | undefined
-  /** The scheduler's own model: what a run on Claude Code starts on when neither its skill nor a person names another. */
-  schedulerModel: string | undefined
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
   /** Run one command of the scheduler in the project, in turn with the page's other saves. */
@@ -136,7 +133,7 @@ export function EditPanel({
     const { runsOn: _runsOn, model: _model, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
     return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}) }
   })()
-  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would), would.each)}. ` : ''}${runsOnWords(would, schedulerModel, codingAgents)}. ${publishes(would)}.`
+  const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would), would.each)}. ` : ''}${runsOnWords(would, codingAgents)}. ${publishes(would)}.`
 
   const save = async (): Promise<void> => {
     if (problem !== undefined || paced === undefined || count === undefined) return
@@ -326,7 +323,7 @@ export function EditPanel({
         />
       </Section>
       <Section title="What it runs on">
-        <RunsOnFields command={scheduled} schedulerModel={schedulerModel} agents={codingAgents} agent={runsOn.agent} model={runsOn.model} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
+        <RunsOnFields command={scheduled} agents={codingAgents} agent={runsOn.agent} model={runsOn.model} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
       </Section>
       <Section title="What its runs publish">
         <PublishField gitHost={project.remote !== undefined} own={isOwn(scheduled)} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />

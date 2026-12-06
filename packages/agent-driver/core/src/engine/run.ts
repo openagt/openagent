@@ -416,6 +416,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
         ...(project ? { project } : {}),
         // The run's first prompt, also on a resume: what continues it is the agent's (`leg.prompt`).
         prompt: leg.card.intent ?? leg.prompt,
+        ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
         options,
         ...(start.resume ? { resume: start.resume } : {}),
         skills,

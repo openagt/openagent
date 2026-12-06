@@ -117,8 +117,8 @@ describe('the Automations page: its rows', () => {
     expect(screen.getByText('What starts by itself while nobody is at the keyboard.')).toBeTruthy()
     // One project: its scheduler's line stands under the page's own.
     expect(screen.getByText('Scheduler on').className).toMatch(/text-success/)
-    // The scheduler's model, on the coding agent it is a model of, named as the rows name it.
-    await waitFor(() => expect(screen.getByText('Scheduler on').parentElement!.parentElement!.textContent).toMatch(/^Scheduler on·Claude Code, Opus 5.5·/))
+    // No model of the scheduler's own: a row that names none starts on the person's pick, as their sessions do.
+    await waitFor(() => expect(screen.getByText('Scheduler on').parentElement!.parentElement!.textContent).toMatch(/^Scheduler on·Last looked /))
     // Nobody made a row of their own here: one group, the skills'.
     expect(within(gemstack).getAllByRole('region').map(g => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent)).toEqual(["From the project's skills"])
 
@@ -126,7 +126,7 @@ describe('the Automations page: its rows', () => {
     expect(within(cleanupRow).getByText('Write up merged pull requests.')).toBeTruthy()
     // Its line: where it stands, then when it runs and how far its runs publish; its other picks are its panel's.
     expect(within(cleanupRow).getByText('Never ran').parentElement!.textContent).toBe('Never ran·Every day·May commit, pushes nothing')
-    expect(await inForce('/post-merge-cleanup')).toContain('Every day. Claude Code, Opus 5.5. May commit, pushes nothing.')
+    expect(await inForce('/post-merge-cleanup')).toContain('Every day. Claude Code. May commit, pushes nothing.')
     expect(within(cleanupRow).getByRole('switch', { name: 'Run /post-merge-cleanup by itself' }).getAttribute('aria-checked')).toBe('true')
 
     // Nobody switched it on here: Off, whatever its skill says.
@@ -573,7 +573,7 @@ describe('the Automations page: its rows', () => {
     // Said off once, on its line (a person stopped it: OpenAgent starts it as it starts), with the way to start it again, Start it, on a row of its own under it.
     expect(within(other).queryByText(/^The scheduler is off/)).toBeNull()
     const facts = within(other).getByText('Scheduler off').parentElement!.parentElement!
-    expect(facts.textContent).toMatch(/^Scheduler off·[^·]+·Last looked /)
+    expect(facts.textContent).toMatch(/^Scheduler off·Last looked /)
     expect(facts.nextElementSibling!.textContent).toBe('Start itIn a terminal')
     fireEvent.click(within(other).getByRole('button', { name: 'Start it' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['start']))
@@ -676,9 +676,9 @@ describe('the Automations page: its rows', () => {
 
   test('a project with nothing to list says so, the same whether or not its scheduler ever looked: the rows are read from its files; one whose scheduler cannot be read says why, and offers no "New automation"', async () => {
     const answers: Record<string, ModuleCommandResult> = {
-      p1: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, model: 'opus', spendOffset: 7, schedule: [], unreadable: [] } },
+      p1: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, spendOffset: 7, schedule: [], unreadable: [] } },
       p2: { ok: false, error: 'not inside a git repository' },
-      p3: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, model: 'opus', spendOffset: 7, schedule: [], unreadable: [], lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], schedule: [], note: 'no skill of this project schedules a command' } } },
+      p3: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, spendOffset: 7, schedule: [], unreadable: [], lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], schedule: [], note: 'no skill of this project schedules a command' } } },
     }
     const { host } = hostAnswering(projectId => answers[projectId]!)
     show(host, [GEMSTACK, OTHER, { id: 'p3', name: 'third', remote: 'github.com/me/project' }])
@@ -726,12 +726,12 @@ describe("the Edit panel of a skill's row", () => {
     const menu = publish(editor)
     expect(await choices(menu)).toEqual(['As the skill says', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(showing(menu), 'nobody picked here').toBe('Commit')
-    expect(within(editor).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(editor).getByRole('button', { name: 'Save' }))).toBe(true)
     expect(within(editor).getByText('Saved for you, in this project, on this machine. No tracked file changes.')).toBeTruthy()
     await pick(menu, 'Open PR')
     expect(showing(menu)).toBe('Open PR')
-    expect(within(editor).getByText('Every day. Claude Code, Opus 5.5. May open a pull request.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. May open a pull request.')).toBeTruthy()
     // Nothing is saved until Save.
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
@@ -785,7 +785,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Counted from its last start, on any machine that shares this repository.')).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('Time of day'), { target: { value: '10:00' } })
     expect(within(editor).getByText("optional, this machine's time")).toBeTruthy()
-    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', '2d', '10:00']))
@@ -803,7 +803,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(within(editor).getByLabelText('Time of day'), { target: { value: '10:00' } })
     await pick(within(editor).getByLabelText('Unit'), 'hour')
     expect(within(editor).queryByLabelText('Time of day')).toBeNull()
-    expect(within(editor).getByText('Every hour. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every hour. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     const save = within(editor).getByRole('button', { name: 'Save' })
     for (const typed of ['', '0', '1.5']) {
       fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: typed } })
@@ -821,7 +821,7 @@ describe("the Edit panel of a skill's row", () => {
     Object.defineProperty(time, 'validity', { configurable: true, value: { badInput: false } })
     fireEvent.change(time, { target: { value: '09:30' } })
     expect(disabled(save)).toBe(false)
-    expect(within(editor).getByText('Every 2 days at 09:30. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 09:30. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.change(time, { target: { value: '' } })
     expect(within(editor).getByText("optional, this machine's time")).toBeTruthy()
     // A blank time typed part-way sends no change: the field is read again when it is left.
@@ -841,7 +841,7 @@ describe("the Edit panel of a skill's row", () => {
     await pick(within(editor).getByLabelText('Unit'), 'hours')
     await pick(within(editor).getByLabelText('Unit'), 'days')
     expect(disabled(save)).toBe(false)
-    expect(within(editor).getByText('Every 2 days. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     await pick(within(editor).getByLabelText('Unit'), 'months')
     expect(within(editor).getByText("optional, this machine's time; a month counts as 30 days")).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '30' } })
@@ -876,9 +876,9 @@ describe("the Edit panel of a skill's row", () => {
     const editor = await edit('/post-merge-cleanup')
     expect(checked(radio(part(editor, 'When it runs'), 'A wait you set'))).toBe(true)
     expect([(within(editor).getByLabelText('How long') as HTMLInputElement).value, showing(within(editor).getByLabelText('Unit')), (within(editor).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['2', 'days', '10:00'])
-    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     fireEvent.click(radio(part(editor, 'When it runs'), 'As the skill says'))
-    expect(within(editor).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', 'skill']))
     await gone('/post-merge-cleanup')
@@ -889,7 +889,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(part(second, 'When it runs')).getByText('(15 minutes)')).toBeTruthy()
     fireEvent.click(radio(second, 'No wait'))
     expect(checked(radio(second, 'No wait'))).toBe(true)
-    expect(within(second).getByText('When an issue changed. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(second).getByText('When an issue changed. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     await pick(publish(second), 'Open PR')
     fireEvent.click(within(second).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'update-tickets', 'pr']))
@@ -997,7 +997,7 @@ describe("the Edit panel of a skill's row", () => {
     // Passing through the time of day types nothing.
     fireEvent.blur(within(when).getByLabelText('Time of day'))
     expect(picks(when)).toEqual([['As the skill says', true], ['A wait you set', false]])
-    expect(within(editor).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     // A time left half typed is the pick, and still holds Save after another choice and back: its text is still on screen.
     const time = within(when).getByLabelText('Time of day') as HTMLInputElement
     Object.defineProperty(time, 'validity', { configurable: true, value: { badInput: true } })
@@ -1012,7 +1012,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.click(radio(when, 'As the skill says'))
     fireEvent.change(count, { target: { value: '3' } })
     expect(picks(when)).toEqual([['As the skill says', false], ['A wait you set', true]])
-    expect(within(editor).getByText('Every 3 days. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every 3 days. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
     expect(saves(runCommand)).toEqual([['pace', 'post-merge-cleanup', '3d']])
@@ -1086,7 +1086,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(checked(radio(many, 'As the skill says'))).toBe(true)
     expect(within(many).getByText('(up to 2 at once)')).toBeTruthy()
     expect(within(many).getByText('A new one starts only when the row is due, and only while fewer than this are working on any machine that shares this repository.')).toBeTruthy()
-    expect(within(editor).getByText('Every day. Up to 2 at once. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Up to 2 at once. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     // Picking a number starts from the skill's.
     fireEvent.click(radio(many, 'A number you set'))
     expect([checked(radio(many, 'As the skill says')), checked(radio(many, 'A number you set'))]).toEqual([false, true])
@@ -1101,9 +1101,9 @@ describe("the Edit panel of a skill's row", () => {
     // Lowered to one where the skill lets two: the sentence says so, it does not go quiet.
     fireEvent.change(count, { target: { value: '1' } })
     expect(within(many).getByText('agent at once')).toBeTruthy()
-    expect(within(editor).getByText('Every day. One at a time. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. One at a time. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.change(count, { target: { value: '4' } })
-    expect(within(editor).getByText('Every day. Up to 4 at once. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Up to 4 at once. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.click(radio(part(editor, 'When it runs'), 'A wait you set'))
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '3' } })
     await pick(publish(editor), 'Open PR')
@@ -1282,7 +1282,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByRole('button', { name: 'Remove' })).toBeTruthy()
     expect(within(panel).getByText(`Its words and its pace are in a skill file of this project, ${SHOWN.file}: a change to them is yours to commit. The rest is saved on this machine.`)).toBeTruthy()
     // Nothing to save yet.
-    expect(within(panel).getByText('Every 15 minutes at most, when someone commented. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every 15 minutes at most, when someone commented. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
 
     fireEvent.change(within(does).getByLabelText('What the agent is told'), { target: { value: '- Answer in one line.' } })
@@ -1290,7 +1290,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '2' } })
     expect(within(many).getByText('agents at once')).toBeTruthy()
     await pick(publish(panel), 'Open PR')
-    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code, Opus 5.5. May open a pull request.')).toBeTruthy()
+    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code. May open a pull request.')).toBeTruthy()
     const statusReads = call.mock.calls.filter(([, name]) => name === 'status').length
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const saved = await within(own).findByText(/It is a change to a file of yours, in this project, and nothing was committed for you\./)
@@ -1332,9 +1332,9 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByText(/only while fewer than this are working on this machine\./)).toBeTruthy()
     expect(within(panel).queryByText(/any machine that shares this repository/)).toBeNull()
     expect(waitsFor(panel)).toBe('By time alone. It starts again once the wait is over.')
-    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '10:00' } })
-    expect(within(panel).getByText('Every day at 10:00. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(panel).getByText('Every day at 10:00. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
     expect(saves(runCommand)).toEqual([['pace', 'tidy', '1d', '10:00']])
@@ -1458,7 +1458,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(disabled(within(panel).getByLabelText('How long'))).toBe(false)
     expect(disabled(within(panel).getByLabelText('Unit'))).toBe(false)
     expect(within(when).getByText('it starts as soon as there is work')).toBeTruthy()
-    expect(within(panel).getByText('When someone commented. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(panel).getByText('When someone commented. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     unfold(panel)
     const line = within(panel).getByLabelText(/A shell line that prints what is new/)
     fireEvent.change(line, { target: { value: '' } })
@@ -1490,10 +1490,10 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(row('tidy')).getByText('Every day at 10:00')).toBeTruthy()
     const panel = await edit('tidy')
     expect([(within(panel).getByLabelText('How long') as HTMLInputElement).value, showing(within(panel).getByLabelText('Unit')), (within(panel).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['1', 'day', '10:00'])
-    expect(within(panel).getByText('Every day at 10:00. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day at 10:00. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '' } })
-    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
     // The file already says every day: only this machine's pick goes.
@@ -1507,7 +1507,7 @@ describe('the Edit panel of a row a person made', () => {
     const second = await edit('tidy')
     expect([(within(second).getByLabelText('How long') as HTMLInputElement).value, showing(within(second).getByLabelText('Unit')), (within(second).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['2', 'days', '10:00'])
     // Opened, not changed: nothing is to save, and nothing else is held.
-    expect(within(second).getByText('Every 2 days at 10:00. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(second).getByText('Every 2 days at 10:00. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(second).getByRole('button', { name: 'Save' }))).toBe(true)
     expect(disabled(screen.getByRole('button', { name: 'Edit /work-queue' }))).toBe(false)
     fireEvent.change(within(second).getByLabelText('What the agent is told'), { target: { value: 'Tidy up, twice.' } })
@@ -1702,7 +1702,7 @@ describe('the Edit panel of a row a person made', () => {
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('tidy')
-    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     await pick(publish(panel), 'As the prompt says')
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '10:00' } })
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(false)
@@ -1773,16 +1773,16 @@ describe('what a row runs on', () => {
     hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...over } } : args[0] === 'show' ? { ok: true, output: KEPT } : saved()))
   const menu = (panel: HTMLElement, name: 'Agent' | 'Model'): HTMLElement => within(part(panel, 'What it runs on')).getByLabelText(name)
 
-  test("a row's panel says the agent and the model its runs are on: the scheduler's model on Claude Code, the skill's own where it names one, the agent alone on Codex; a pick of the person's is the panel's own choice on a skill's row", async () => {
+  test("a row's panel says the agent and the model its runs are on: the skill's own where it names one, else the agent alone, its runs on the person's own pick; a pick made here is the panel's own choice on a skill's row", async () => {
     const { host } = runs({ models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } }, runsOn: { 'say-pear': 'claude-code' } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     // Named as the agent lists them, once its list is in.
     await waitFor(async () => expect(await inForce('/update-tickets', panel => expect(showing(menu(panel, 'Model'))).toBe('As the skill says (Haiku 5.5)'))).toContain('Claude Code, Haiku 5.5.'))
     expect(await inForce('/post-merge-cleanup', panel => expect(showing(menu(panel, 'Model'))).toBe('Haiku 5.5'))).toContain('Claude Code, Haiku 5.5.')
-    // Picked away from the agent its skill is made for: the scheduler's model, not one the skill named for the other agent.
-    expect(await inForce('/say-pear')).toContain('Claude Code, Opus 5.5.')
-    expect(await inForce('tidy')).toContain('Claude Code, Opus 5.5.')
+    // Picked away from the agent its skill is made for: the person's own pick, not one the skill named for the other agent.
+    expect(await inForce('/say-pear')).toContain('. Claude Code. ')
+    expect(await inForce('tidy')).toContain('. Claude Code. ')
     cleanup()
     // A model picked while the row ran on another agent is none: the row says what it starts on now.
     const moved = runs({ models: { 'post-merge-cleanup': { agent: 'codex', model: 'gpt-5.5' } }, lastTick: { ...STATUS.lastTick, decisions: [{ command: 'post-merge-cleanup', outcome: 'not a command of Codex: its skill is only under .claude/skills, not .agents/skills' }] } })
@@ -1790,7 +1790,7 @@ describe('what a row runs on', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     // What the last look said of an agent the row is no longer on is not said: the files say Claude Code can run it.
     expect(within(row('/post-merge-cleanup')).queryByText(/Cannot start/)).toBeNull()
-    await waitFor(async () => expect(await inForce('/post-merge-cleanup', panel => expect(showing(menu(panel, 'Model'))).toBe("The scheduler's model (Opus 5.5)"))).toContain('Claude Code, Opus 5.5.'))
+    await waitFor(async () => expect(await inForce('/post-merge-cleanup', panel => expect(showing(menu(panel, 'Model'))).toBe('Your pick for new sessions'))).toContain('. Claude Code. '))
     cleanup()
     const plain = runs()
     show(plain.host)
@@ -1827,7 +1827,7 @@ describe('what a row runs on', () => {
     expect(saves(runCommand).slice(1)).toEqual([['model', 'update-tickets', 'skill']])
     // A row with no model of its skill's follows the scheduler's.
     const other = await edit('/post-merge-cleanup')
-    await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe("The scheduler's model (Opus 5.5)"))
+    await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('Your pick for new sessions'))
   })
 
   test("why an agent lists no model is said in its own words, what it puts in backticks set as code", async () => {
@@ -1852,18 +1852,18 @@ describe('what a row runs on', () => {
     // Made for Codex, and in both folders: either agent can run it.
     expect(showing(menu(panel, 'Agent'))).toBe('Codex')
     expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false]])
-    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(["Codex's own default", 'GPT-5.5']))
-    expect(showing(menu(panel, 'Model'))).toBe("Codex's own default")
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'GPT-5.5']))
+    expect(showing(menu(panel, 'Model'))).toBe('Your pick for new sessions')
     expect(within(panel).getByText("How much of Codex's quota is left cannot be read, so its runs start without that check, and their cost is not recorded.")).toBeTruthy()
     expect(within(panel).getByText('Every day. Codex. May commit, pushes nothing. Nothing is changed yet.')).toBeTruthy()
     await pick(menu(panel, 'Model'), 'GPT-5.5')
     expect(showing(menu(panel, 'Model'))).toBe('GPT-5.5')
     await pick(menu(panel, 'Agent'), 'Claude Code')
-    // The model picked was Codex's: Claude Code starts from its own first choice, and its quota can be read.
-    expect(showing(menu(panel, 'Model'))).toBe("The scheduler's model (Opus 5.5)")
-    expect(await choices(menu(panel, 'Model'))).toEqual(["The scheduler's model (Opus 5.5)", 'Opus 5.5', 'Haiku 5.5'])
+    // The model picked was Codex's: Claude Code starts from the person's own pick, and its quota can be read.
+    expect(showing(menu(panel, 'Model'))).toBe('Your pick for new sessions')
+    expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'Opus 5.5', 'Haiku 5.5'])
     expect(within(panel).queryByText(/quota is left cannot be read/)).toBeNull()
-    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5. May commit, pushes nothing.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. May commit, pushes nothing.')).toBeTruthy()
     picks = { runsOn: { 'say-pear': 'claude-code' } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/say-pear')
@@ -1889,7 +1889,7 @@ describe('what a row runs on', () => {
     // Kept on this machine, it is no skill: either agent can run it. Its model was picked by an id the agent does not list.
     expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false]])
     expect(showing(menu(panel, 'Model'))).toBe('claude-opus-9')
-    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(["The scheduler's model (Opus 5.5)", 'Opus 5.5', 'Haiku 5.5', 'claude-opus-9']))
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'Opus 5.5', 'Haiku 5.5', 'claude-opus-9']))
     fireEvent.change(within(panel).getByLabelText('How many agents'), { target: { value: '2' } })
     await pick(menu(panel, 'Agent'), 'Codex')
     await pick(publish(panel), 'As the prompt says')
@@ -2376,7 +2376,7 @@ describe("the rows are the project's files as they stand", () => {
     const made = { command: 'answer-replies', every: '1d', description: 'Answer each new reply.', editable: true }
     const { host } = hostAnswering((_, args) => {
       // No scheduler runs here, and none ever looked: there is no last tick to list anything.
-      if (args[0] === 'status') return { ok: true, output: { ok: true, on: false, keepAlive: false, running: false, model: 'opus', spendOffset: 7, schedule: added ? [...STATUS.schedule, made] : STATUS.schedule, unreadable: [] } }
+      if (args[0] === 'status') return { ok: true, output: { ok: true, on: false, keepAlive: false, running: false, spendOffset: 7, schedule: added ? [...STATUS.schedule, made] : STATUS.schedule, unreadable: [] } }
       if (args[0] === 'add') added = true
       return { ok: true, output: args[0] === 'add' ? { ok: true, command: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } : { ok: true } }
     })

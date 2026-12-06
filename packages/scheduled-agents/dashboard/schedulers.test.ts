@@ -11,7 +11,7 @@ const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 describe('a scheduler row, from what status printed', () => {
   test("each scheduled command carries this machine's switch and publish pick, off until switched on here and commit until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
-    expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, model: 'opus', spendOffset: 7, unreadable: [] })
+    expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, spendOffset: 7, unreadable: [] })
     expect(row.commands).toEqual([
       // Switched on here; nobody picked a level.
       { command: 'post-merge-cleanup', every: '1d', on: true, publish: 'commit', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
@@ -126,7 +126,7 @@ describe('a scheduler row, from what status printed', () => {
   })
 
   test('an answer with no schedule lists no command; a field that is not what the command promises reads as absent', () => {
-    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, model: 'opus', spendOffset: 7.14, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, model: 'opus', spendOffset: 7.14, commands: [], unreadable: [] })
+    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, spendOffset: 7.14, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, spendOffset: 7.14, commands: [], unreadable: [] })
     const odd = schedulerRow(GEMSTACK, {
       on: 'yes',
       spendOffset: 'far',
@@ -321,7 +321,7 @@ describe('in words', () => {
       { command: 'odd', every: '1d', agent: 'cursor', model: '', able: ['codex', 'cursor', 7] },
       { command: 'plain', every: '1d' },
     ]
-    const row = schedulerRow(GEMSTACK, { on: true, running: true, model: 'opus', schedule, runsOn: { review: 'claude-code', 'update-tickets': 'cursor', audit: 'claude-code', gone: 'codex' }, models: { review: { agent: 'claude-code', model: 'sonnet' }, audit: { agent: 'codex', model: 'gpt-5.5' }, 'update-tickets': 'opus', 'codex-only': { agent: 'codex', model: ' ' }, plain: 7 } })
+    const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule, runsOn: { review: 'claude-code', 'update-tickets': 'cursor', audit: 'claude-code', gone: 'codex' }, models: { review: { agent: 'claude-code', model: 'sonnet' }, audit: { agent: 'codex', model: 'gpt-5.5' }, 'update-tickets': 'opus', 'codex-only': { agent: 'codex', model: ' ' }, plain: 7 } })
     expect(row.commands.map(c => [c.command, c.home, c.skillModel, c.skillModelAgent, c.able, c.runsOn, c.model])).toEqual([
       ['update-tickets', 'claude-code', 'haiku', 'claude-code', ['claude-code'], undefined, undefined],
       ['review', 'codex', 'gpt-5.5', 'codex', ['claude-code', 'codex'], 'claude-code', 'sonnet'],
@@ -332,33 +332,33 @@ describe('in words', () => {
     ])
   })
 
-  test("what a row's runs are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else the scheduler's own on Claude Code, and none on another agent; said by the names the agents list", () => {
+  test("what a row's runs are on: the agent picked here, else the one it is made for; the model picked here, else its skill's on the agent the skill is made for, else none named (the person's own pick); said by the names the agents list", () => {
     const agents = [
       { value: 'claude-code', label: 'Claude Code', models: [{ value: 'opus', label: 'Opus 5.5' }, { value: 'haiku', label: 'Haiku 5.5' }] },
       { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5.5', label: 'GPT-5.5' }] },
     ]
     const base = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
     expect([agentOf(base), agentOf({ ...base, runsOn: 'codex' }), agentOf({ ...base, home: 'codex' }), agentOf({ ...base, home: 'codex', runsOn: 'claude-code' })]).toEqual(['claude-code', 'codex', 'codex', 'claude-code'])
-    // Nobody picked and the skill names none: the scheduler's own, on Claude Code.
-    expect([modelOf(base, 'opus'), modelOf(base, undefined), runsOnWords(base, 'opus', agents)]).toEqual(['opus', undefined, 'Claude Code, Opus 5.5'])
+    // Nobody picked and the skill names none: no model is named, the runs start on the person's own pick.
+    expect([modelOf(base), runsOnWords(base, agents)]).toEqual([undefined, 'Claude Code'])
     // The skill names its model, for the agent it is made for.
     const cheap = { ...base, skillModel: 'haiku', skillModelAgent: 'claude-code' as const }
-    expect([modelOf(cheap, 'opus'), runsOnWords(cheap, 'opus', agents)]).toEqual(['haiku', 'Claude Code, Haiku 5.5'])
-    // Switched to Codex here: the skill's model was Claude's, so Codex's own default, and no model is said.
-    expect([modelOf({ ...cheap, runsOn: 'codex' }, 'opus'), runsOnWords({ ...cheap, runsOn: 'codex' }, 'opus', agents)]).toEqual([undefined, 'Codex'])
+    expect([modelOf(cheap), runsOnWords(cheap, agents)]).toEqual(['haiku', 'Claude Code, Haiku 5.5'])
+    // Switched to Codex here: the skill's model was Claude's, so none is said.
+    expect([modelOf({ ...cheap, runsOn: 'codex' }), runsOnWords({ ...cheap, runsOn: 'codex' }, agents)]).toEqual([undefined, 'Codex'])
     // A model picked here wins, on whichever agent.
-    expect(runsOnWords({ ...cheap, model: 'opus' }, 'sonnet', agents)).toBe('Claude Code, Opus 5.5')
-    expect(runsOnWords({ ...cheap, runsOn: 'codex', model: 'gpt-5.5' }, 'opus', agents)).toBe('Codex, GPT-5.5')
-    // Made for Codex with a model of Codex's, and switched to Claude Code here: the scheduler's own.
+    expect(runsOnWords({ ...cheap, model: 'opus' }, agents)).toBe('Claude Code, Opus 5.5')
+    expect(runsOnWords({ ...cheap, runsOn: 'codex', model: 'gpt-5.5' }, agents)).toBe('Codex, GPT-5.5')
+    // Made for Codex with a model of Codex's, and switched to Claude Code here: none is said.
     const forCodex = { ...base, home: 'codex' as const, skillModel: 'gpt-5.5', skillModelAgent: 'codex' as const }
-    // A skill only in Codex's folder that names a model and no agent: the model is Claude Code's, so Codex's own default.
-    expect(runsOnWords({ ...base, home: 'codex', skillModel: 'haiku', skillModelAgent: 'claude-code' }, 'opus', agents)).toBe('Codex')
+    // A skill only in Codex's folder that names a model and no agent: the model is Claude Code's, so none on Codex.
+    expect(runsOnWords({ ...base, home: 'codex', skillModel: 'haiku', skillModelAgent: 'claude-code' }, agents)).toBe('Codex')
     // Tried in the panel on another agent, the model picked here does not go along.
-    expect([modelOf({ ...cheap, model: 'opus' }, 'sonnet', 'codex'), modelOf({ ...cheap, model: 'opus' }, 'sonnet', 'claude-code')]).toEqual([undefined, 'opus'])
-    expect([runsOnWords(forCodex, 'opus', agents), runsOnWords({ ...forCodex, runsOn: 'claude-code' }, 'opus', agents)]).toEqual(['Codex, GPT-5.5', 'Claude Code, Opus 5.5'])
+    expect([modelOf({ ...cheap, model: 'opus' }, 'codex'), modelOf({ ...cheap, model: 'opus' }, 'claude-code')]).toEqual([undefined, 'opus'])
+    expect([runsOnWords(forCodex, agents), runsOnWords({ ...forCodex, runsOn: 'claude-code' }, agents)]).toEqual(['Codex, GPT-5.5', 'Claude Code'])
     // A model its agent does not list, or a list not answered yet, is named by its id.
     expect([modelLabel(agents, 'claude-code', 'haiku'), modelLabel(agents, 'claude-code', 'claude-fable-5'), modelLabel(agents, 'codex', 'haiku'), modelLabel([], 'codex', 'gpt-5.5')]).toEqual(['Haiku 5.5', 'claude-fable-5', 'haiku', 'gpt-5.5'])
-    expect(runsOnWords(base, 'sonnet', [])).toBe('Claude Code, sonnet')
+    expect(runsOnWords(cheap, [])).toBe('Claude Code, haiku')
   })
 
   test("how far a scheduled command publishes, by this machine's pick", () => {

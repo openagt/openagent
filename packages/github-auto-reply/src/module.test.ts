@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import replies, { BRINGS_COMMENTS } from './module.js'
-import { OWED_ENV, owedPath } from './owed.js'
+import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { RunContext } from '@openagt/hooks'
 
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
@@ -45,4 +48,23 @@ test("a run is told, as it starts, that OpenAgent brings it its pull requests' c
   await step!.run(resumed)
   assert.deepEqual(resumed.context, [], 'its conversation has it')
   assert.equal(resumed.env[OWED_ENV], owedPath('/projects/p', 'r1'))
+})
+
+test('a run started for a thread takes, as it starts, the comments that waited under its address; a resume takes none', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-module-'))
+  try {
+    const url = 'https://github.com/o/r/issues/5'
+    const line = { url: `${url}#issuecomment-1`, said: '@rom on #5: /agent go', handed: '2026-12-06T21:00:00.000Z' }
+    await updateOwed(owedForPath(dir, url), () => [line])
+    const [step] = replies.hooks['run.step']!
+    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
+    await step!.run(resumed)
+    assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [], 'a resume takes nothing: its list has what it was handed')
+    const started = { id: 'r5', project: { id: 'p', dir }, for: url, env: {}, context: [] } as unknown as RunContext
+    await step!.run(started)
+    assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [line])
+    assert.deepEqual(await readOwed(owedForPath(dir, url)), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

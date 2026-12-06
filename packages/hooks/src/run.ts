@@ -258,6 +258,8 @@ export interface RunContext {
   readonly project?: ProjectRef
   /** What the person asked: the run's first prompt, also on a resume, which brings its own (`resume`). */
   readonly prompt: string
+  /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
+  readonly for?: string
   readonly options: RunOptions
   /** What a resume brings; none on the run's first start. */
   readonly resume?: RunInput
