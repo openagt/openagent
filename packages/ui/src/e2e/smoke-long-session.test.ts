@@ -197,6 +197,10 @@ test('a long session whose page draws its messages late, the plugins that draw t
 
 test('the jump list of a long session names its every message from the start, and a click on one not read yet reads back to it and goes there', needsChrome, async () => {
   await flow('long-session-jump-list', async page => {
+    // Every turn whole, as in the flow above: folded, the few turns that fit a screen reach back to the first.
+    const turnsOpen = (on: boolean) => page.request.post(`${demo().url}/_rpc/patchPreferences`, { data: [{ turnsOpen: on }] })
+    assert.ok((await turnsOpen(true)).ok())
+    try {
     // Wide enough that the chat leaves room at its left, where the list stands.
     await page.setViewportSize({ width: 1600, height: 800 })
     await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
@@ -229,11 +233,18 @@ test('the jump list of a long session names its every message from the start, an
     await page.waitForTimeout(1000)
     assert.equal(await placeOf(page, 'turn:1'), top, 'the first message stays where the jump left it')
     assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
+    } finally {
+      await turnsOpen(false)
+    }
   }, { callsEach: true })
 })
 
 test("↑ in a long session's box brings back its every message from the start, also the ones whose rows are not read yet", needsChrome, async () => {
   await flow('long-session-sent-messages', async page => {
+    // Every turn whole, as in the flow above: folded, the few turns that fit a screen reach back to the first.
+    const turnsOpen = (on: boolean) => page.request.post(`${demo().url}/_rpc/patchPreferences`, { data: [{ turnsOpen: on }] })
+    assert.ok((await turnsOpen(true)).ok())
+    try {
     await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
     await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the first turn is not read yet')
@@ -251,5 +262,8 @@ test("↑ in a long session's box brings back its every message from the start, 
     await page.keyboard.press('ArrowDown')
     assert.equal(await holds(), 'prompt 2')
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'and no line was read back for it')
+    } finally {
+      await turnsOpen(false)
+    }
   }, { callsEach: true })
 })

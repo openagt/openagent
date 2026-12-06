@@ -714,6 +714,15 @@ describe('EventList session line', () => {
     expect(screen.getByRole('button', { name: 'Initialized session' })).toBeTruthy()
   })
 
+  test('a group of steps, opened, says when its last step was taken at the line\'s end; closed, it has no time', () => {
+    const steps: RunEvent[] = ['10:04:05', '10:04:09'].map((time, n) => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `ls ${n}` }, at: `2026-09-25T${time}.000Z` }))
+    render(<EventList events={[prompt, ...steps, said]} setup={setup} stick={false} working />)
+    const line = () => screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement
+    expect(line().querySelector('.tabular-nums')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
+    expect(line().querySelector('.tabular-nums')?.textContent).toBe(formatClock('2026-09-25T10:04:09.000Z'))
+  })
+
   test('as the first row of a box of steps, opened, its lines have no box of their own; alone, they do; the line of steps has no time', () => {
     const at = '2026-09-25T10:04:05.000Z'
     const call: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls' }, at }
