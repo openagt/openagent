@@ -1,4 +1,4 @@
-import { accountRotation, firstAccountOf, inFolder, modelsAskedOnce } from '@openagt/agent-driver'
+import { inFolder, modelsAskedOnce, modelsOnAccounts } from '@openagt/agent-driver'
 import { defineModule, type RunAgent } from '@openagt/hooks'
 import { CODEX_CALLS } from './calls.js'
 import { CodexDriver, codexReady, type CodexReadyOptions } from './codex.js'
@@ -9,11 +9,11 @@ import { codexLogins } from './logins.js'
  * Codex as a coding agent runs are on (`run.agent`, #2394). A run's sessions have full access: the
  * default sandbox keeps the agent in its workspace, which would stop it pushing its branch and
  * opening its pull request. Its turns take the person's Codex accounts, the list `codex`
- * ({@link codexLogins}), and its models are asked of it on the one its runs take first. `checks` is
+ * ({@link codexLogins}), and its models are asked of it on the one its runs take first, the caller's pick on a team. `checks` is
  * how its CLI and the person's skills are asked, swapped in tests.
  */
 export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 'agentsSkills'> = {}): RunAgent {
-  const models = modelsAskedOnce(() => new CodexDriver({ accounts: accountRotation(codexLogins()) }).listModels(), () => firstAccountOf('codex'))
+  const models = modelsOnAccounts(codexLogins(), accounts => new CodexDriver({ accounts }).listModels())
   // What Codex ships with is the same for every login: asked once, and again after a failure.
   const bundled = modelsAskedOnce(() => new CodexDriver().bundledModels())
   return {

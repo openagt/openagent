@@ -34,15 +34,18 @@ export interface AgentOffered {
   models: AgentModels
 }
 
-/** The coding agents of the distribution, in its order, each with the models it offers: `agents`. */
-export const agents = read(async (_host: RpcComputerHost, _input: object): Promise<AgentOffered[]> =>
+/**
+ * The coding agents of the distribution, in its order, each with the models it offers on the
+ * account its runs take first: on a machine shared by a team, the one the caller picked (#2523).
+ */
+export const agents = read(async (host: RpcComputerHost, _input: object): Promise<AgentOffered[]> =>
   Promise.all(
     (await codingAgents()).map(async agent => ({
       id: agent.id,
       label: agent.label,
       ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
       ...(agent.accounts ? { list: agent.accounts.list } : {}),
-      models: await modelsOf(agent),
+      models: await modelsOf(agent, host.caller ? { caller: host.caller } : {}),
     })),
   ),
 )

@@ -316,6 +316,28 @@ describe('the control under the message box', () => {
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 
+  test("picking another account in the launcher offers that account's models: the models are read again, as the server now asks them on it (#2523)", async () => {
+    const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+    const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
+    let first = 'Free'
+    const listed = () => ({ claude: [], codex: [first, first === 'Free' ? 'Pro' : 'Free'].map(name => ({ name, own: false })), notInstalled: [] })
+    const base = hostFor({ picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => {
+      if (name === 'agents') return Promise.resolve({ ok: true, output: [OFFERED[0], { ...OFFERED[1], models: { models: first === 'Free' ? free : pro } }] })
+      if (name === 'list') return Promise.resolve({ ok: true, output: listed() })
+      return base.callComputer(name, input)
+    })
+    const runComputerCommand = vi.fn(async (args: string[]) => {
+      first = args[2]!
+      return { ok: true as const, output: { ok: true } }
+    })
+    renderWithHost(<Box box="launcher" />, { ...base.host, callComputer, runComputerCommand })
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
+    await openMenu(await screen.findByRole('button', { name: 'Account' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Pro/ }))
+    await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6.2-Sol', '6-Luna', '5.6-Luna']))
+  })
+
   test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open", async () => {
     let limited = true
     const { host: base } = hostFor()

@@ -1,4 +1,4 @@
-import { accountRotation, firstAccountOf, inFolder, modelsAskedOnce, type DriverReadyOptions } from '@openagt/agent-driver'
+import { inFolder, modelsOnAccounts, type DriverReadyOptions } from '@openagt/agent-driver'
 import { defineModule, type RunAgent } from '@openagt/hooks'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
@@ -10,11 +10,11 @@ import { claudeLogins } from './logins.js'
  * Claude Code as a coding agent runs are on (`run.agent`, #2394). A run's sessions bypass its
  * permission prompts: the agent works in the run's own checkout, and nobody is there to approve a
  * tool. Its turns take the person's Claude accounts, the list `claude` ({@link claudeLogins}), and
- * its models are asked of it on the one its runs take first. `checks` is how its CLI is asked,
+ * its models are asked of it on the one its runs take first, the caller's pick on a team. `checks` is how its CLI is asked,
  * swapped in tests.
  */
 export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRoot'> = {}): RunAgent {
-  const models = modelsAskedOnce(() => new ClaudeCodeDriver({ accounts: accountRotation(claudeLogins()) }).listModels(), () => firstAccountOf('claude'))
+  const models = modelsOnAccounts(claudeLogins(), accounts => new ClaudeCodeDriver({ accounts }).listModels())
   return {
     id: 'claude-code',
     label: 'Claude Code',

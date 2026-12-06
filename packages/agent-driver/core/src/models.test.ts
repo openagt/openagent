@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { firstAccountOf, modelsAskedOnce, modelsOf } from './models.js'
-import { accountsPath, addAccount, useFirst } from './accounts/accounts.js'
-import type { DriverModel, RunAgent } from '@openagt/hooks'
+import { OWN_NAME, accountsPath, addAccount, chooseFirst, shareAccount, useFirst } from './accounts/accounts.js'
+import { testLogins } from './accounts/test-logins.js'
+import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */
 function asking(...answers: Array<DriverModel[] | Error>) {
@@ -85,15 +86,57 @@ test("the account a list's runs take first is read from that list", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-first-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
-    const own = firstAccountOf('claude', env)
+    const [claude, codex] = [testLogins('claude'), testLogins('codex')]
+    assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME)
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
     useFirst('Dani', accountsPath('codex', env))
-    assert.equal(firstAccountOf('codex', env), 'Dani ')
-    assert.equal(firstAccountOf('claude', env), own, "not the other list's")
-    addAccount('Rom', 'sk-ant-oat01-rom', accountsPath('claude', env), new Date(), 'rom-account-id')
-    useFirst('Rom', accountsPath('claude', env))
-    assert.equal(firstAccountOf('claude', env), 'Rom rom-account-id')
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, 'Dani')
+    assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME, "not the other list's")
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("on a team, the account a caller's runs take first is the one they picked, not the machine's first (#2523)", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'models-team-'))
+  try {
+    const env = { XDG_CONFIG_HOME: dir }
+    const path = accountsPath('codex', env)
+    const codex = testLogins('codex')
+    const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
+    const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+    addAccount('Suleiman', 'codex-free', path)
+    useFirst('Suleiman', path)
+    addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
+    shareAccount('Rom', true, ROM, path)
+    chooseFirst('Rom', path, SULEIMAN)
+    // The file still says Suleiman's free account first: the machine's order, with nobody calling.
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, 'Suleiman')
+    assert.equal(firstAccountOf(codex, SULEIMAN, env)?.name, 'Rom')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("each account's models are kept apart: a caller on another account reads its own, and back again asks nobody", async () => {
+  const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]
+  const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
+  const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+  const asked: string[] = []
+  const models = modelsAskedOnce(
+    async caller => {
+      asked.push(caller?.login ?? 'nobody')
+      return caller ? pro : free
+    },
+    caller => (caller ? 'Rom' : 'Suleiman'),
+  )
+  assert.deepEqual(await models.read(), free)
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(await models.read(), free)
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(asked, ['nobody', 'brillout'])
+  // A fresh read forgets every account's answer.
+  await models.read({ fresh: true })
+  assert.deepEqual(await models.read({ caller: ROM }), pro)
+  assert.deepEqual(asked, ['nobody', 'brillout', 'nobody', 'brillout'])
 })

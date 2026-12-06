@@ -15,9 +15,14 @@ const BUSY_MS = 2_000
 const MISSING_MS = 8_000
 const SELDOM_MS = 30_000
 
-/** The coding agents with the models each offers; `undefined` until answered. Asked once for the page's life: a menu opened later names the models from its first frame. */
+/**
+ * The coding agents with the models each offers on the account their runs take first; `undefined`
+ * until answered. Asked once for the page's life, so a menu opened later names the models from its
+ * first frame, and again when a pick for every next run is saved: another account picked offers
+ * its own models (#2523).
+ */
 export function useAgentsOffered(host: ModuleHost): AgentOffered[] | undefined {
-  return usePolled<AgentOffered[] | undefined>(() => server(host).agents({}), undefined, 60 * 60_000, [], { remember: 'agent-driver:agents' }).value
+  return usePolled<AgentOffered[] | undefined>(() => server(host).agents({}), undefined, 60 * 60_000, [], { remember: 'agent-driver:agents' }, nextRunAgain).value
 }
 
 /**
