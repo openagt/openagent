@@ -81,7 +81,7 @@ test("a pull request from the fork this machine pushes to is the run's whose bra
   ]
   const cards = [card('r9', undefined, { branch: 'agent-footer' })]
   assert.deepEqual(
-    answersFor(parseThreads(answer(prs), 'agent/r'), cards, 'this-box').map(a => a.text),
+    answersFor(parseThreads(answer(prs), { fork: 'agent/r' }), cards, 'this-box').map(a => a.text),
     ['On your pull request #9 (https://github.com/o/r/pull/9), since your last turn began:\n- The check "test" failed (u-test).'],
   )
   assert.deepEqual(answersFor(parseThreads(answer(prs)), cards, 'this-box'), [], 'no fork pushed to: both are another fork')
@@ -159,6 +159,38 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     broken: [],
     replies: [],
   })
+})
+
+test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent, as /agent does, and a run started for it works as that account; not inside an address or a team's name, nor another login (vikejs/vike#3832)", async () => {
+  const words = [
+    '@Brillout-Agent remove tests',
+    'Thanks, @brillout-agent.',
+    'Ask @brillout-agent-2 instead.',
+    'Mail me at rom@brillout-agent.dev',
+    'cc @vikejs/brillout-agent',
+    'cc @brillout-agents',
+    'Ask @brillout-agent_x',
+  ]
+  const [read] = parseThreads(answer([], [issue(5, { comments: { nodes: words.map((body, i) => comment('rom', body, AFTER, 'OWNER', `C-${i}`)) } })]), { agents: ['brillout-agent', 'nitedani-agent'] })
+  assert.deepEqual(read!.calls.map(c => [c.body, c.named]), [
+    ['@Brillout-Agent remove tests', 'brillout-agent'],
+    ['Thanks, @brillout-agent.', 'brillout-agent'],
+  ])
+  assert.deepEqual(read!.talk.map(c => c.body), words.slice(2))
+  assert.deepEqual(parseThreads(answer([], [issue(5, { body: '@brillout-agent remove tests' })]))[0]!.calls, [], 'no account of OpenAgent named')
+
+  const dir = await mkdtemp(join(tmpdir(), 'replies-named-'))
+  try {
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '@brillout-agent remove tests', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
+    const asked: [string, string | undefined][] = []
+    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), named !== undefined ? { ok: true, login: named } : undefined)
+    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], calledAs }), [
+      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests' },
+    ])
+    assert.deepEqual(asked, [['rom', 'brillout-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('a run is told only what came after it ended, oldest first, under its thread; a thread with nothing new tells nothing', () => {

@@ -116,7 +116,7 @@ test('what has no person behind it works as no teammate’s own account: the own
   assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))
 
-test('a run someone called for on GitHub works as the agent account they added, their runs’ pick among several; someone on no team, or with no account of their own, gets why; off, none is named', async () => {
+test('a run someone called for on GitHub works as the account their call named, on a team only one of theirs, else the agent account they added, their runs’ pick among several; someone on no team, or with no account of their own, gets why; off with none named, none', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
   try {
     const root = join(dir, 'accounts')
@@ -130,9 +130,12 @@ test('a run someone called for on GitHub works as the agent account they added, 
     const where = { team, root, picks }
     // Team mode off: the run works as the account runs use.
     assert.equal(await calledAs('brillout', where), undefined)
+    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent' }, 'the account their call named')
     writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
     assert.deepEqual(await calledAs('Brillout', where), { ok: true, login: 'brillout-agent-2' }, 'the one picked for their runs')
     assert.deepEqual(await calledAs('nitedani', where), { ok: true, login: 'nitedani-agent' })
+    assert.deepEqual(await calledAs('brillout', { ...where, named: 'brillout-agent' }), { ok: true, login: 'brillout-agent' }, 'the one of theirs their call named')
+    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'brillout-agent-2' }, "someone else's named: their own")
     // Rom is on the team with no account of his: one shared with the team is not his to answer as.
     const rom = await calledAs('rom', where)
     assert.equal(rom?.ok, false)
