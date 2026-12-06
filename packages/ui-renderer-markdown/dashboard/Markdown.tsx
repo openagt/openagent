@@ -1,5 +1,5 @@
 import { Fragment, useContext, useState, type ReactNode } from 'react'
-import { ImageIcon, WrapText } from 'lucide-react'
+import { ImageIcon, Terminal, WrapText } from 'lucide-react'
 import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, type UiMarkdownProps } from '@openagt/ui/module'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
@@ -105,17 +105,24 @@ function CodeLines({ lines, language }: { lines: string[]; language: string }) {
 /** A press of the strip over a code block: 24px, its icon 12px, as T3 Code's. */
 const STRIP_BUTTON = 'flex size-6 items-center justify-center rounded-lg p-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
 
+/** The languages a shell runs: their strip shows a terminal, as T3 Code's does, and no word. */
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'shell'])
+
 /**
  * A fenced block in an answer, as T3 Code sets one: as wide as the answer, a faint surface with no
- * edge, and over its lines a strip that names its language (`text` for one fenced as none) and
- * holds two presses: wrap its lines to the box, on at first, or keep them whole and scroll, and copy it.
+ * edge, and over its lines a strip that names its language (`text` for one fenced as none; a
+ * terminal for a shell's, its name said to a screen reader) and holds two presses: wrap its lines to the box, on at first, or keep them whole and scroll, and copy it.
  */
 function ChatCodeBlock({ lines, language }: { lines: string[]; language: string }) {
   const [wrap, setWrap] = useState(true)
   return (
     <div data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
       <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3">
-        <span className="font-mono text-[11px] leading-4 chat-label">{language || 'text'}</span>
+        {SHELLS.has(language) ? (
+          <Terminal role="img" aria-label={language} className="size-3 chat-label" />
+        ) : (
+          <span className="font-mono text-[11px] leading-4 chat-label">{language || 'text'}</span>
+        )}
         <span className="flex items-center gap-0.5">
           <button type="button" aria-label="Wrap the lines" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className={cn(STRIP_BUTTON, wrap && 'bg-foreground/[0.03] text-foreground')}>
             <WrapText className="size-3" aria-hidden />

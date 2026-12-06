@@ -214,18 +214,29 @@ describe('Markdown lists', () => {
   test('a code block in a message is as wide as the message, under a strip that names its language and holds its copy button, which takes the code and says so to a screen reader', async () => {
     const written: string[] = []
     Object.assign(navigator, { clipboard: { writeText: (text: string) => { written.push(text); return Promise.resolve() } } })
-    render(<Markdown text={'```bash\nnpm test\n```'} />)
-    const block = document.querySelector('[data-language="bash"]')!
+    render(<Markdown text={'```ts\nnpm test\n```'} />)
+    const block = document.querySelector('[data-language="ts"]')!
     expect(block.className.split(' ')).toContain('w-full')
     expect(block.className).not.toContain('w-fit')
     // The strip is over the lines: the language at its start, the presses at its end.
     const strip = block.firstElementChild!
     expect(strip.nextElementSibling!.tagName).toBe('PRE')
-    expect(strip.firstElementChild!.textContent).toBe('bash')
+    expect(strip.firstElementChild!.textContent).toBe('ts')
     expect(Array.from(strip.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Wrap the lines', 'Copy the code'])
     fireEvent.click(screen.getByRole('button', { name: 'Copy the code' }))
     await waitFor(() => expect(written).toEqual(['npm test']))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
+  test("a shell's code block shows a terminal in its strip, in place of the language's name, which a screen reader still hears", () => {
+    for (const language of ['bash', 'sh', 'zsh', 'shell']) {
+      render(<Markdown text={`\`\`\`${language}\nnpm test\n\`\`\``} />)
+      const mark = document.querySelector(`[data-language="${language}"]`)!.firstElementChild!.firstElementChild!
+      expect(mark.tagName.toLowerCase()).toBe('svg')
+      expect(mark.getAttribute('aria-label')).toBe(language)
+      expect(mark.closest('div')!.textContent).toBe('')
+      cleanup()
+    }
   })
 
   test('a code block fenced as no language says "text"', () => {
