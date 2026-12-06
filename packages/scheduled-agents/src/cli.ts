@@ -2,7 +2,7 @@ import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { codingAgent, driverFor } from '@openagt/agent-driver'
-import { runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { PUBLISH_PICKS, agentInForce, readState, updateState, withAgent, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOn, type PublishPick, type State } from './state.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent, isAgents } from './names.js'
@@ -221,7 +221,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const { values } = parseCommandArgs(args, { when: { type: 'string' } }, 0)
     if (values.when === undefined || !values.when.trim()) throw new UsageError('try needs --when, the shell line to run')
     const repo = await project(io.cwd, git)
-    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date())) }
+    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(await readSchedule(repo)))) }
   },
 
   async 'write-line'(args, io, git) {

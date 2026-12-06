@@ -18,7 +18,7 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  *     disable-model-invocation: true
  *     schedule:
  *       every: 15m
- *       when: npx @openagt/tickets@0.1 meta | jq …
+ *       when: tickets meta | jq …
  *       waits-for: when an issue changed since the last import
  *     ---
  *
@@ -98,8 +98,6 @@ export interface ScheduledCommand {
   description?: string
   /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each run's checkout, and no checkout needs to hold them. */
   plugin?: string
-  /** The folders of the commands the plugin's skill names: its check runs them by name, as its runs' agents do. */
-  commandDirs?: string[]
   /** Whether the row's check prints one item per run: a run it continues, on that run's own coding agent, model and publish level, or what a new run is for. */
   each?: true
   /**
@@ -137,6 +135,13 @@ export interface Schedule {
   unreadable: Unlisted[]
   /** The names a skill of the project and an automation kept on this machine both have: neither is listed, and this machine's picks under such a name are taken back. */
   clashes?: string[]
+  /**
+   * The folders of the commands every plugin on in the project gives its runs' agents, each once:
+   * a check runs them by name, as a run's agent does. Every skill's, not only those with a row: a
+   * command's check runs another skill's command (`update-tickets` runs `tickets`, a skill with no
+   * row), as its run's agent has every skill's.
+   */
+  commandDirs?: string[]
 }
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
@@ -244,7 +249,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * under it, so the two cannot be told apart.
  */
 export async function readSchedule(repo: string, plugins: (repo: string) => Promise<PluginSkills> = pluginSkills): Promise<Schedule> {
-  const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string; commands?: string[] }>()
+  const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string }>()
   for (const dir of [RUN_SKILLS_DIR, ...HARNESS_SKILL_DIRS.filter(d => d !== RUN_SKILLS_DIR)]) {
     const entries = await readdir(join(repo, dir)).catch(() => [])
     for (const skill of entries) {
@@ -261,15 +266,16 @@ export async function readSchedule(repo: string, plugins: (repo: string) => Prom
   for (const skill of given.skills) {
     if (files.has(skill.name) || !SKILL.test(skill.name)) continue
     const md = await readFile(join(skill.dir, SKILL_FILE), 'utf8').catch(() => undefined)
-    if (md !== undefined) files.set(skill.name, { md, dir: RUN_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin, ...(skill.commands ? { commands: skill.commands } : {}) })
+    if (md !== undefined) files.set(skill.name, { md, dir: RUN_SKILLS_DIR, dirs: AGENTS.map(agent => AGENT_SKILLS_DIR[agent]), plugin: skill.plugin })
   }
-  const schedule: Schedule = { commands: [], unreadable: [] }
+  const commandDirs = [...new Set(given.skills.flatMap(skill => skill.commands ?? []))]
+  const schedule: Schedule = { commands: [], unreadable: [], ...(commandDirs.length > 0 ? { commandDirs } : {}) }
   for (const skill of [...files.keys()].sort()) {
-    const { md, dir, dirs, plugin, commands } = files.get(skill)!
+    const { md, dir, dirs, plugin } = files.get(skill)!
     const read = skillSchedule(skill, md, dir)
     // A shared automation is a skill the tool wrote: its file reads as the tool writes one, alone in its folder where the tool saves them, a folder that is no link.
     const editable = plugin === undefined && automationOf(skill, md) !== undefined && (await standsAlone(repo, skill))
-    schedule.commands.push(...read.commands.map(command => ({ ...command, dirs, ...(plugin !== undefined ? { plugin } : {}), ...(commands ? { commandDirs: commands } : {}), ...(editable ? { editable: true as const } : {}) })))
+    schedule.commands.push(...read.commands.map(command => ({ ...command, dirs, ...(plugin !== undefined ? { plugin } : {}), ...(editable ? { editable: true as const } : {}) })))
     schedule.unreadable.push(...read.unreadable)
   }
   schedule.unreadable.push(...given.unreadable)

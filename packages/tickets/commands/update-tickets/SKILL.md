@@ -6,7 +6,7 @@ schedule:
   every: 15m
   waits-for: when an issue changed or a pull request that closes a ticket merged since the last import, or nothing was imported yet
   when: |-
-    { gh issue list --state all --limit 1 --json number --search "updated:>=$(tickets meta | jq -r .lastImportedAt)"; gh pr list --state merged --limit 100 --json number,body --search "merged:>=$(tickets meta | jq -r .lastImportedAt)" | jq '[.[] | select(.body | test("(?m)^Closes tickets/\\w")) | {number}]'; tickets meta | jq '[select(.lastImportedAt == null) | "first import"]'; } | jq -s add
+    meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt); { gh issue list --state all --limit 1 --json number --search "updated:>=$since"; gh pr list --state merged --limit 100 --json number,body --search "merged:>=$since" | jq '[.[] | select(.body | test("(?m)^Closes tickets/\\w")) | {number}]'; printf '%s\n' "$meta" | jq '[select(.lastImportedAt == null) | "first import"]'; } | jq -s add
 ---
 
 Bring the tickets up to date with the project's issue tracker and its merged pull requests. Nobody will answer you: never ask, decide yourself.

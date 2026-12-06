@@ -10,7 +10,7 @@ export interface PluginSkill {
   /** Its folder, `SKILL.md` and the files beside it. */
   dir: string
   plugin: string
-  /** The folders of the commands it names, which its row's check runs by name, as a run's agent does: on the check's PATH. */
+  /** The folders of the commands it names, which every row's check runs by name, as a run's agent does: on the check's PATH. */
   commands?: string[]
 }
 
