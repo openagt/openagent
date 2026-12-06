@@ -51,14 +51,20 @@ test("start a run on this computer's host, watch it live, and read the recorded 
     assert.equal(meta.driver, 'codex')
     assert.equal(meta.model, 'gpt-5')
 
-    // The run's tool reclaimed the checkout and published nothing: nothing is left to remove,
-    // and the branch is on this machine only.
-    await world.waitRetired(project, agentId)
-    assert.equal(await rpc(onRunCheckout)(project.id, agentId), null)
+    // The run's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
+    // message sent to the run later goes on there, and the branch is on this machine only.
+    await world.waitRecorded(project, agentId)
+    const kept = await rpc(onRunCheckout)(project.id, agentId)
+    assert.ok(kept, 'the checkout stays with the work the run committed')
     assert.ok((await git(project.cwd, 'branch', '--list', `agent-${agentId}`)).includes(`agent-${agentId}`), 'the run\'s branch is still here')
     assert.equal((await git(project.cwd, 'ls-remote', '--heads', 'origin')).includes(`agent-${agentId}`), false, 'and not on origin')
-    // Its project's row then says only what is true of the run: the branch it recorded, and no
-    // checkout to be clean or dirty. Never the user's own checkout's branch and "clean".
+    // Its project's row says what is true of the run: its own checkout, clean, on its branch. Never
+    // the user's own checkout's branch and "clean".
+    assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { checkout: { path: kept, dirty: false }, branch: `agent-${agentId}` })
+    // Remove worktree, in the session's menu, takes it: then only the branch its record names is left to say.
+    const removed = await rpc(callModule)(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
+    assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
+    await world.waitRetired(project, agentId)
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { branch: `agent-${agentId}` })
 
     // The recorded run replays the story the live tail told, and the cross-project surfaces list it.
@@ -118,7 +124,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
   }
 })
 
-test("the Changes and Files panes find a run's work through this computer's host: in its checkout while it works, on its branch once the checkout is reclaimed", async () => {
+test("the Changes and Files panes find a run's work through this computer's host: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -144,10 +150,17 @@ test("the Changes and Files panes find a run's work through this computer's host
     assert.equal(tree['source'], 'checkout')
     assert.ok((tree['files'] as string[]).includes('draft.txt'))
 
-    // Done: it committed its work and its checkout was reclaimed, so its work is read on its branch.
+    // Done: it committed its work, and its checkout stays while that is not merged (#2416): its work is still read there.
     await rm(join(checkout, 'draft.txt'))
     await release(project, agentId)
     await world.waitAgent(project, agentId, 'done')
+    await world.waitRecorded(project, agentId)
+    const kept = await pane('@openagt/ui-pane-changes', 'run', agentId)
+    assert.equal(kept['source'], 'checkout')
+    assert.deepEqual(Object.keys(kept['changes'] as object), ['work.txt'])
+    // The checkout removed (Remove worktree): its work is read on its branch.
+    const removed = await rpc(callModule)(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
+    assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
     const ended = await pane('@openagt/ui-pane-changes', 'run', agentId)
     assert.equal(ended['source'], 'branch')

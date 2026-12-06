@@ -161,3 +161,33 @@ test('a run being resumed holds its lock: its kept checkout still saying waiting
   }
 })
 
+
+test('an ended run whose branch holds work not merged keeps its checkout, until its pull request merged at that commit (#2416)', async () => {
+  const repo = await testRepo()
+  try {
+    const card = await liveRun(repo, 'worked', 'this-box', 999_999, 'done')
+    const checkout = worktreePath(repo, 'worked')
+    await writeFile(join(checkout, 'work.txt'), 'work\n')
+    await git(['add', 'work.txt'], checkout)
+    await git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'work'], checkout)
+    const tip = (await git(['rev-parse', 'HEAD'], checkout)).trim()
+    await writeFile(join(liveDir(checkout), logCardFile('worked')), JSON.stringify({ ...card, pr: { number: 7, url: 'https://git.example/pull/7' } }, null, 2) + '\n')
+    const asked: unknown[][] = []
+    let merged = false
+    const deps = { host: 'this-box', isAlive: () => false, requestMerged: async (...args: unknown[]) => (asked.push(args), merged) }
+    const first = await sweep(repo, { ...deps, now: () => NOW })
+    assert.deepEqual(first.kept, [{ id: 'worked', reason: 'holds-work' }])
+    assert.deepEqual(asked, [[repo, card.branch, 7, tip]])
+    assert.equal((await stat(checkout)).isDirectory(), true)
+    // A minute later the git host is left alone; five minutes later it is asked again, and the request merged.
+    merged = true
+    const soon = await sweep(repo, { ...deps, now: () => new Date(NOW.getTime() + 60_000) })
+    assert.deepEqual(soon.kept, [{ id: 'worked', reason: 'holds-work' }])
+    assert.equal(asked.length, 1)
+    const later = await sweep(repo, { ...deps, now: () => new Date(NOW.getTime() + 6 * 60_000) })
+    assert.deepEqual(later.reclaimed, ['worked'])
+    assert.equal(await stat(checkout).then(() => true, () => false), false)
+  } finally {
+    await removeRepo(repo)
+  }
+})
