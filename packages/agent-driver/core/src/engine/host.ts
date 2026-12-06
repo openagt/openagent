@@ -2,7 +2,7 @@ import { rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
 import { deleteRun, findRun, patchRun } from '../record-store.js'
-import { isRunId, type RunCard, type RunPatch } from '../record.js'
+import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
 import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
@@ -309,6 +309,7 @@ function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: strin
   const options = isMap(caller['options']) ? (caller['options'] as RunOptions) : undefined
   const earlierPrs = Array.isArray(caller['earlierPrs']) ? (caller['earlierPrs'] as unknown[]).filter(isPullRequest) : undefined
   const copyPrs = Array.isArray(caller['copyPrs']) ? (caller['copyPrs'] as unknown[]).filter(isCopyPullRequest) : undefined
+  const setAside = Array.isArray(caller['setAside']) ? (caller['setAside'] as unknown[]).filter(isCommitId) : undefined
   const record = card.status === undefined ? undefined : {
     status: card.status,
     ...(card.startedAt !== undefined ? { startedAt: card.startedAt } : {}),
@@ -324,6 +325,7 @@ function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: strin
     ...(base !== undefined ? { base } : {}),
     ...(baseCommit !== undefined ? { baseCommit } : {}),
     ...(landed !== undefined ? { landed } : {}),
+    ...(setAside?.length ? { setAside } : {}),
   }
   const ended = card.status === 'done' || card.status === 'failed' || card.status === 'stopped'
   return {
@@ -387,8 +389,9 @@ function patchOf(facts: RunFacts): RunPatch | undefined {
   const copyPrs = facts.github?.copyPrs?.filter(isCopyPullRequest).map(({ repo, number, url }) => ({ repo, number, url }))
   const branches = facts['git-branches']
   const landed = branches?.landed !== undefined && branches.baseCommit !== undefined ? { commit: branches.landed, from: branches.baseCommit } : undefined
-  if (!pr && !landed && !copyPrs?.length) return undefined
-  return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs?.length ? { copyPrs } : {}) }
+  const setAside = Array.isArray(branches?.setAside) ? branches.setAside.filter(isCommitId) : undefined
+  if (!pr && !landed && !copyPrs?.length && !setAside?.length) return undefined
+  return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs?.length ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
 }
 
 /** A run's card as it stands: its live one while it has a checkout, its record's once it has none. */

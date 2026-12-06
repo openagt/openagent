@@ -46,9 +46,10 @@ for (const [which, runner] of [['git', git], ['a git without the ahead-behind at
       await commit(path, 'a.md', 'a\n', 'one')
       await commit(path, 'b.md', 'b\n', 'two')
       const [unpushed, nope, main] = await readBranchesAhead(repo, ['agent-a1', 'nope', 'main'], runner)
-      assert.deepEqual(unpushed, { branch: 'agent-a1', exists: true, agent: true, ahead: 2, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0 })
+      const tip = async (branch: string) => (await git(['rev-parse', branch], repo)).trim()
+      assert.deepEqual(unpushed, { branch: 'agent-a1', exists: true, tip: await tip('agent-a1'), agent: true, ahead: 2, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0 })
       assert.deepEqual(nope, { branch: 'nope', exists: false, agent: false, ahead: 0, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0 })
-      assert.deepEqual(main, { branch: 'main', exists: true, agent: false, ahead: 0, hasRemote: true, pushed: true, gone: false, merged: true, uncommitted: 0 })
+      assert.deepEqual(main, { branch: 'main', exists: true, tip: await tip('main'), agent: false, ahead: 0, hasRemote: true, pushed: true, gone: false, merged: true, uncommitted: 0 })
 
       // What its checkout left uncommitted, a new file and a changed one; the project's own folder is no checkout.
       await writeFile(join(path, 'draft.txt'), 'not committed\n')
@@ -122,7 +123,7 @@ test('ahead: a branch pushed to another remote of the repository, as an agent pu
     await commit(repo, 'a.txt', 'a\n', 'a')
     await git(['push', '-q', '-u', 'fork', 'agent-x'], repo)
     const [pushed] = await readBranchesAhead(repo, ['agent-x'], git)
-    assert.deepEqual(pushed, { branch: 'agent-x', exists: true, agent: true, ahead: 1, hasRemote: true, pushed: true, gone: false, merged: false, uncommitted: 0 })
+    assert.deepEqual(pushed, { branch: 'agent-x', exists: true, tip: (await git(['rev-parse', 'agent-x'], repo)).trim(), agent: true, ahead: 1, hasRemote: true, pushed: true, gone: false, merged: false, uncommitted: 0 })
 
     await commit(repo, 'b.txt', 'b\n', 'b')
     const [ahead] = await readBranchesAhead(repo, ['agent-x'], git)
@@ -142,7 +143,7 @@ test('ahead: a repository with no remote has nothing pushed; the command line pr
     const out: string[] = []
     assert.equal(await runCli(['ahead', 'agent-x', 'gone'], { cwd: repo, stdout: l => out.push(l), stderr: () => {} }, git), 0)
     assert.deepEqual(JSON.parse(out.join('')), [
-      { branch: 'agent-x', exists: true, agent: true, ahead: 1, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
+      { branch: 'agent-x', exists: true, tip: (await git(['rev-parse', 'agent-x'], repo)).trim(), agent: true, ahead: 1, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
       { branch: 'gone', exists: false, agent: false, ahead: 0, hasRemote: false, pushed: false, gone: false, merged: false, uncommitted: 0 },
     ])
     const usage: string[] = []

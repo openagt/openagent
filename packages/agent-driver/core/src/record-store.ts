@@ -227,10 +227,11 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
     const files = await locate(data, id, r)
     const card = files ? parseRunCard(await r.read(files.card).catch(() => '')) : undefined
     if (!files || !card) return
-    const { landed, copyPrs, ...facts } = patch
+    const { landed, copyPrs, setAside, ...facts } = patch
     const { branch: _gone, ...branchless } = card
     const withFacts = landed ? { ...branchless, ...facts, caller: { baseCommit: landed.from, ...card.caller, landed: landed.commit } } : { ...card, ...facts }
-    const next = copyPrs ? { ...withFacts, caller: { ...withFacts.caller, copyPrs } } : withFacts
+    const kept = { ...(copyPrs ? { copyPrs } : {}), ...(setAside ? { setAside } : {}) }
+    const next = Object.keys(kept).length > 0 ? { ...withFacts, caller: { ...withFacts.caller, ...kept } } : withFacts
     await r.write(files.card, formatRunCard(next))
     patched = next
   })

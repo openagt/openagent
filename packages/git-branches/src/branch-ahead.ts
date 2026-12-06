@@ -17,6 +17,8 @@ export interface BranchAhead {
   branch: string
   /** The branch exists in the repository. Gone: nothing else is true of it. */
   exists: boolean
+  /** Its last commit, by its full id; none for a branch that is gone. */
+  tip?: string
   /** A branch this package made for an agent (`agent-*`). */
   agent: boolean
   /** How many of its own commits it has beyond the base: the fewer of the counts from the commit the caller named and from the default branch, so neither another branch's work nor what it took in from the default branch is counted. */
@@ -77,6 +79,7 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
     return {
       branch,
       exists: true,
+      tip: local.tip,
       agent: isAgentBranch(branch),
       // The fewer of the two counts: from the named commit and from the default branch.
       ahead: past.length > 0 ? Math.min(...past) : 0,

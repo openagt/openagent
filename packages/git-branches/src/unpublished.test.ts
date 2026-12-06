@@ -82,3 +82,22 @@ test("a session's mark counts its copies of other repositories too: their files 
   await withCopies(new Map(), [run(), { ...withRepos, status: 'working' }], async () => (asked++, ['site']), async () => work.site)
   assert.equal(asked, 0)
 })
+
+test('work the person discarded waits no more, the branch as it was then; a commit made on it since waits again', async () => {
+  const tip = 'a'.repeat(40)
+  const discarded = run({ facts: { 'git-branches': { setAside: [tip] } } })
+  assert.deepEqual(await itemsOf([discarded], counting(branch => ahead({ branch, tip }))), [])
+  assert.deepEqual((await itemsOf([discarded], counting(branch => ahead({ branch, tip: 'b'.repeat(40), ahead: 2 })))).map(item => [item.words, item.detail]), [['Needs push', '2 commits']])
+  // Files left uncommitted since are new work too: they are not the commits that were discarded.
+  assert.deepEqual((await itemsOf([discarded], counting(branch => ahead({ branch, tip, uncommitted: 1 })))).map(item => [item.words, item.detail]), [['Needs commit', '1 file']])
+  // Another run's discard is not this one's.
+  assert.deepEqual((await itemsOf([run({ id: 'r2' }), discarded], counting(branch => ahead({ branch, tip })))).map(item => item.run), ['r2'])
+})
+
+test("a copy's commits the person discarded wait no more either, until a commit is made on it", async () => {
+  const tip = 'c'.repeat(40)
+  const withRepo = (setAside: string[]) => run({ options: { 'git-branches': { repos: [{ name: 'api', from: '/repos/api' }] } }, facts: { 'git-branches': { setAside } } })
+  const held = (sha: string) => ({ pendingFiles: [], commits: [{ sha, short: sha.slice(0, 7), subject: 'x' }], pushed: false, hasRemote: true, merged: false }) as CopyWork
+  assert.equal((await withCopies(new Map(), [withRepo([tip])], async () => ['api'], async () => held(tip))).get('r1'), undefined)
+  assert.deepEqual((await withCopies(new Map(), [withRepo([tip])], async () => ['api'], async () => held('d'.repeat(40)))).get('r1'), { branch: 'agent-add-cart', commits: 1, uncommitted: 0 })
+})

@@ -34,6 +34,7 @@ export function WorkRow({
   pr,
   actions,
   error,
+  setAside = false,
 }: {
   /** The repo's name: the project's, or the copy's in the session's folder. */
   name: string
@@ -49,13 +50,15 @@ export function WorkRow({
   actions?: ReactNode
   /** Why the next step just failed. */
   error?: string | null | undefined
+  /** The person discarded its work: its steps are still offered here, and nothing waits, so the line above the message box leaves it out. */
+  setAside?: boolean | undefined
 }) {
   const state = pr?.state?.toLowerCase()
   const Mark = pr ? (state === 'merged' ? GitMerge : state === 'closed' ? GitPullRequestClosed : state === 'draft' ? GitPullRequestDraft : GitPullRequest) : FileDiff
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
   return (
-    <div data-work-row role="group" aria-label={`${name}: its work`} className="flex flex-col">
+    <div data-work-row {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}: its work`} className="flex flex-col">
       <div className={cn('flex min-h-8 items-center gap-3 rounded-md text-sm', onLine ? 'gap-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
         <Mark className={cn('size-4 shrink-0', pr ? prTone(state as PullRequestState | undefined) : 'text-muted-foreground')} aria-hidden />
         <div className="flex min-w-20 flex-1 items-center gap-2">

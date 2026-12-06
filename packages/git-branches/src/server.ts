@@ -19,7 +19,8 @@ import { currentBranch, worktreeSize } from './worktree.js'
 // git-branches' server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
 // works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the run, which commits its own work), Publish branch,
-// Merge on this machine, a copy's work brought back to its folder, uncommitted work discarded.
+// Merge on this machine, a copy's work brought back to its folder, uncommitted work discarded, and
+// work the person does not want set aside, so it waits on them no more.
 // The session's menu offers Remove worktree for a checkout the run kept. The row above the box
 // says, and in the launcher picks, the branch a run starts from; and a project's folder behind its
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
@@ -200,6 +201,28 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
     return { ok: true, said: 'Discarded the uncommitted changes.' }
   } catch (err) {
     return { ok: false, error: `Could not discard the changes: ${errorMessage(err)}` }
+  }
+})
+
+/**
+ * Discard the work the run's branch holds, or a copy's, as far as waiting goes: the person does not
+ * want it, and it waits on them no more ("Needs push" in every list of what waits). Nothing of it
+ * goes: the run's record keeps the branch's last commit as set aside (`GitBranchesFacts.setAside`),
+ * and the branch, its commits and the session stay, its steps still there to take. A commit made on
+ * the branch since is new work, and waits again.
+ */
+export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
+  const ended = await endedRun(host, agentId)
+  if ('refused' in ended) return ended.refused
+  const at = await workAt(host.root, agentId, ended.run, repo)
+  const tip = (at && (await readHandoff(at).catch(() => undefined)))?.commits[0]?.sha
+  if (tip === undefined) return { ok: false, error: 'This session has no commits to discard.' }
+  const kept = ended.run?.record?.setAside ?? []
+  try {
+    if (!kept.includes(tip)) await host.record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
+    return { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' }
+  } catch (err) {
+    return { ok: false, error: `Could not discard it: ${errorMessage(err)}` }
   }
 })
 
