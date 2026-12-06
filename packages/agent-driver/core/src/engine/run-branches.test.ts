@@ -57,13 +57,13 @@ test('the sentence a run adds after its prompts: none with no publish level, tha
   assert.equal(addedLine(undefined), undefined, 'no level: the prompt as written')
   assert.equal(addedLine('commit'), 'When you finish, if you changed any file, commit your work.')
   assert.equal(addedLine('branch'), 'When you finish, if you changed any file, commit your work, push your branch and open no pull request.')
-  assert.equal(addedLine('pr'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request.')
-  assert.equal(addedLine('merge'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request, set to merge on its own once its checks pass.')
+  assert.equal(addedLine('pr'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
+  assert.equal(addedLine('merge'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
 })
 
 test('a run with a pull request branch: the levels that open a request name it, the others say what they always say', () => {
-  assert.equal(addedLine('pr', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page.')
-  assert.equal(addedLine('merge', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page, set to merge on its own once its checks pass.')
+  assert.equal(addedLine('pr', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
+  assert.equal(addedLine('merge', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
   assert.equal(addedLine('commit', 'login-page'), PUBLISH_LINES.commit)
   assert.equal(addedLine('branch', 'login-page'), PUBLISH_LINES.branch)
   assert.equal(addedLine(undefined, 'login-page'), undefined)

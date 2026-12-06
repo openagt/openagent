@@ -44,5 +44,4 @@ test("the Auto menu's levels: Commit everywhere, Publish branch where the work c
   expect(branch.offered?.({ id: 'p1', name: 'shop', remote: 'github.com/me/shop' })).toBe(true)
   expect(branch.offered?.({ id: 'p1', name: 'shop' })).toBe(false)
   expect(branch.offered?.(undefined)).toBe(true)
-  expect(levels.map(level => level.sentence)).toEqual(['When you finish, if you changed any file, commit your work.', 'When you finish, if you changed any file, commit your work, push your branch and open no pull request.'])
 })

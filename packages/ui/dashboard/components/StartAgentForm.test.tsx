@@ -148,7 +148,6 @@ const level = (module: 'git-branches' | 'github', order: number, id: string, lab
   order,
   label,
   description,
-  sentence: `${label}.`,
   ...(offered ? { offered } : {}),
   package: `@openagt/${module}`,
   module,

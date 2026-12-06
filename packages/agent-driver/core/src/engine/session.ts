@@ -48,12 +48,30 @@ export function detailOf(outcome: RunOutcome): string | undefined {
 const COMMIT_OPENING = 'When you finish, if you changed any file, commit your work'
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
-/** The sentence after a prompt that says how far to take the work, every level starting with the commit; how is the business of the skills in the checkout. */
-export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
+/** How far each level takes the work, every level starting with the commit; how is the business of the skills in the checkout. */
+const LEVEL_LINES: Readonly<Record<Publish, string>> = {
   commit: `${COMMIT_OPENING}.`,
   branch: `${PUBLISH_OPENING} and open no pull request.`,
   pr: `${PUBLISH_OPENING} and open its pull request.`,
   merge: `${PUBLISH_OPENING} and open its pull request, set to merge on its own once its checks pass.`,
+}
+
+/**
+ * What the levels that open a pull request say last (#2526): the sentence asks for no change, it
+ * says where the changes asked for go. An agent told to reply to a discussion on someone else's pull
+ * request read it as a push to change code, and opened a request of its own nobody asked for.
+ */
+const NO_REQUEST_ASKED = 'This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.'
+
+/** Whether a level opens a pull request. */
+const opensRequest = (publish: Publish): boolean => publish === 'pr' || publish === 'merge'
+
+/** The sentence after a prompt that says how far to take the work, in a run with no pull request branch and no copies of repos. */
+export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
+  commit: LEVEL_LINES.commit,
+  branch: LEVEL_LINES.branch,
+  pr: `${LEVEL_LINES.pr} ${NO_REQUEST_ASKED}`,
+  merge: `${LEVEL_LINES.merge} ${NO_REQUEST_ASKED}`,
 }
 
 const OPENS_REQUEST = 'open its pull request'
@@ -85,11 +103,11 @@ export function addedLine(publish: Publish | undefined, prBase?: string, copies?
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
   if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
-  const line = prBase !== undefined ? PUBLISH_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : PUBLISH_LINES[publish]
-  if (copies?.alone === true && folders.length === 0) return `${line} That is for each project you bring in and change, on its own branch there.`
-  if (folders.length === 0) return line
+  const line = prBase !== undefined ? LEVEL_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : LEVEL_LINES[publish]
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
-  return copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
+  const covered =
+    copies?.alone === true && folders.length === 0 ? `${line} That is for each project you bring in and change, on its own branch there.` : folders.length === 0 ? line : copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
+  return opensRequest(publish) ? `${covered} ${NO_REQUEST_ASKED}` : covered
 }
 
 /** The model as a card or a session takes it: named, or left out so the tool starts on its own default. */
