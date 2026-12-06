@@ -128,6 +128,18 @@ describe('Markdown links (#948)', () => {
     expect(document.body.textContent).toContain('Added PROJECT.md and the test.')
   })
 
+  test("a link to a file has the mark of the file's kind before its name, and a link to a folder a folder's", () => {
+    render(<Markdown text={'See [a.ts](src/a.ts#L12), [LICENSE](LICENSE), [Makefile](Makefile), [the UI](packages/ui) and [docs](docs/).'} />)
+    const mark = (name: string) => {
+      const code = screen.getByText(name)
+      expect(code.tagName).toBe('CODE')
+      expect(code.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+      return code.querySelector('[data-folder]') ? 'folder' : code.firstElementChild!.querySelector('svg') ? 'file' : 'none'
+    }
+    expect(['a.ts', 'LICENSE', 'Makefile', 'the UI', 'docs'].map(mark)).toEqual(['file', 'file', 'file', 'folder', 'folder'])
+    expect(document.body.textContent).toContain('See a.ts, LICENSE, Makefile, the UI and docs.')
+  })
+
   test('a javascript: target stays plain text', () => {
     render(<Markdown text={'[click](javascript:alert(1))'} />)
     expect(screen.queryByRole('link')).toBeNull()

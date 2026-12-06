@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, ImageIcon, Terminal, WrapText } from 'lucide-react'
+import { Check, Copy, Folder, ImageIcon, Terminal, WrapText } from 'lucide-react'
 import {
   Checkbox,
   ColouredLines,
@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  FileIcon,
   FileLinks,
   IssueLinks,
   ModuleBlock,
@@ -717,20 +718,42 @@ function InlineCode({ text }: { text: string }) {
   return <code className={CODE_CLASS}>{text}</code>
 }
 
-/** A link to a file (`[a.md](docs/a.md)`): opens it where files open, else its name as code, its path on hover. */
+/** The names with no dot that are files, not folders: `LICENSE`, `Makefile`. */
+const PLAIN_FILES = /^(?:license|licence|copying|notice|authors|readme|changelog|codeowners|[a-z]*file)$/i
+
+/**
+ * Whether a link's path is a folder's: one that ends in a slash, or whose last name has no dot and
+ * is none of the files named so (`LICENSE`). A line or a heading of a file (`#L12`) is no part of it.
+ */
+function isFolder(path: string): boolean {
+  const bare = path.replace(/[#?].*$/, '')
+  if (bare.endsWith('/')) return true
+  const name = bare.slice(bare.lastIndexOf('/') + 1)
+  return name !== '' && name !== '.' && name !== '..' && !name.includes('.') && !PLAIN_FILES.test(name)
+}
+
+/** The mark before a linked path's name, as T3 Code's: a folder's, else the file's kind's, as the panes that list files draw it. */
+function PathMark({ path }: { path: string }) {
+  const at = 'mr-[0.3em] inline-flex size-[1.1em] align-[-0.2em]'
+  return isFolder(path) ? <Folder aria-hidden data-folder className={cn(at, 'opacity-70')} /> : <FileIcon path={path.replace(/[#?].*$/, '')} className={at} />
+}
+
+/** A link to a file or a folder (`[a.md](docs/a.md)`), its mark before its name: opens it where files open, else its name as code, its path on hover. */
 function FileLink({ label, path }: { label: string; path: string }) {
   const open = useContext(FileLinks)?.(path)
-  if (open) return <FileButton label={label} path={path} open={open} />
+  if (open) return <FileButton label={label} path={path} open={open} marked />
   return (
     <code title={path} className={CODE_CLASS}>
+      <PathMark path={path} />
       {label}
     </code>
   )
 }
 
-function FileButton({ label, path, open }: { label: string; path: string; open: () => void }) {
+function FileButton({ label, path, open, marked = false }: { label: string; path: string; open: () => void; marked?: boolean }) {
   return (
     <button type="button" title={`Open ${path}`} onClick={open} className={cn(LINK_CLASS, 'text-left')}>
+      {marked && <PathMark path={path} />}
       {label}
     </button>
   )
