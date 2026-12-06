@@ -6,7 +6,6 @@ import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } fro
 import { usePreferences } from '../lib/preferences.js'
 import type { ChangedFile, FileEdit } from '../lib/file-edits.js'
 import { LinesPill } from './LinesPill.js'
-import { OpenChanges } from './WorkRow.js'
 import { cn } from '../lib/utils.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
 import { Markdown } from './Markdown.js'
@@ -18,6 +17,12 @@ import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from 
  * Given by the agent's page when a module of its project has such a pane; without it the name is text.
  */
 export const OpenFile = createContext<((path: string) => void) | undefined>(undefined)
+
+/**
+ * What an opened edit's "Open diff" does: opens the pane that lists the run's changes, on that file.
+ * Given by the agent's page when a module of its project has such a pane; without it there is no press.
+ */
+export const OpenChange = createContext<((path: string) => void) | undefined>(undefined)
 
 /**
  * How the run's coding agent says its calls (`RunAgent.calls`), given by the page of its run: what
@@ -330,10 +335,10 @@ function FilePath({ path, className }: { path: string; className?: string }) {
 
 /**
  * A change, opened as T3 Code opens one: each file it changed by its path, with the lines it added
- * and removed, and a press that opens the session's changes beside the chat.
+ * and removed, and "Open diff", which opens the session's changes beside the chat on its (first) file.
  */
 function EditDetail({ files }: { files: readonly ChangedFile[] }) {
-  const openChanges = useContext(OpenChanges)
+  const openChange = useContext(OpenChange)
   return (
     <div className={cn(DETAIL, 'gap-1')}>
       {files.map(file => (
@@ -342,8 +347,8 @@ function EditDetail({ files }: { files: readonly ChangedFile[] }) {
           <LinesPill added={file.added} removed={file.removed} />
         </div>
       ))}
-      {openChanges && (
-        <button type="button" onClick={() => openChanges()} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
+      {openChange && files.length > 0 && (
+        <button type="button" onClick={() => openChange(files[0]!.path)} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
           Open diff
         </button>
       )}

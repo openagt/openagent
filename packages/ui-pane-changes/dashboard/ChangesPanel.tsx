@@ -71,6 +71,9 @@ const repoArg = (repo: string | undefined): [] | [string] => (repo !== undefined
 /** Rows in their own shape while the pane is read; `className` sets them on the 16 inset of where they stand. */
 const Reading = ({ className }: { className: string }) => <Waiting shape={<RowShapes rows={3} />} className={className} />
 
+/** The last ask from the chat that was taken: a pane opened again later does not take it a second time. */
+let revealTaken = 0
+
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /** A changed file's lines added and removed, when git counted them: both, as Claude Code writes them, `+1 −0`. */
@@ -447,7 +450,7 @@ function CommitList({ commits, picked, open, onOpen, onPick }: { commits: AgentC
   )
 }
 
-export function ChangesPanel({ projectId, agentId, activity, repo: openedOn, copiesOnly }: UiPaneProps) {
+export function ChangesPanel({ projectId, agentId, activity, reveal, repo: openedOn, copiesOnly }: UiPaneProps) {
   const host = useModuleHost()
   // The run's copies of other repositories: the title's menu offers them after the project.
   const { value: repos } = usePolled<string[]>(agentId ? () => readRepos(host, projectId, agentId) : null, NO_REPOS, 30_000, [projectId, agentId], agentId ? { remember: `changes:repos:${projectId}:${agentId}` } : undefined)
@@ -499,19 +502,33 @@ export function ChangesPanel({ projectId, agentId, activity, repo: openedOn, cop
   // run's list, and another commit's, starts at its own first file.
   const [click, setClick] = useState<{ agentId: string | undefined; sha: string | undefined; path: string; at: number } | null>(null)
   const clicked = click !== null && click.agentId === agentId && click.sha === sha ? click.path : null
+  // A changed file asked for from the chat ("Open diff") is picked as a click on it in "All
+  // changes" is: once for each ask, so a click made in the list after it stands.
+  const revealedAt = reveal?.at
+  const revealedPath = reveal?.path
+  useEffect(() => {
+    if (revealedAt === undefined || revealedPath === undefined || revealedAt <= revealTaken) return
+    revealTaken = revealedAt
+    setCommitClick(null)
+    setClick({ agentId, sha: undefined, path: revealedPath, at: Date.now() })
+    setPeek(false)
+  }, [revealedAt, revealedPath, agentId])
   const all = agentId ? (run && 'changes' in run ? run.changes : NO_CHANGES) : projectChanges
   const changes = commit ? (commitChanges ?? NO_CHANGES) : all
   // One order for the list and the diffs, so the first row is the first diff.
   const paths = useMemo(() => listOrder(Object.keys(changes).sort((a, b) => a.localeCompare(b)), settings.group), [changes, settings.group])
-  const picked = clicked !== null && paths.includes(clicked) ? clicked : paths[0]
+  // A file asked for from the chat may be named by its whole path on disk, where the page does not
+  // know the run's checkout: the listed file that path ends with is the one meant.
+  const meant = clicked === null || paths.includes(clicked) ? clicked : (paths.filter(path => clicked.endsWith(`/${path}`)).sort((a, b) => b.length - a.length)[0] ?? null)
+  const picked = meant !== null && paths.includes(meant) ? meant : paths[0]
 
-  // A click in the list scrolls the diffs to that file's.
+  // A click in the list, or an ask from the chat, scrolls the diffs to that file's.
   const sections = useRef(new Map<string, HTMLElement>())
   const clickedAt = click?.at
   useEffect(() => {
-    if (clickedAt === undefined || clicked === null) return
-    sections.current.get(clicked)?.scrollIntoView({ block: 'start' })
-  }, [clickedAt, clicked])
+    if (clickedAt === undefined || meant === null) return
+    sections.current.get(meant)?.scrollIntoView({ block: 'start' })
+  }, [clickedAt, meant])
   const pick = (path: string) => {
     setClick({ agentId, sha, path, at: Date.now() })
     setPeek(false)

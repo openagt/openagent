@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { commandName, LiveRow, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
+import { commandName, LiveRow, OpenChange, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
-import { OpenChanges } from './WorkRow.js'
 
 // Every chat here is a run's on a coding agent that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })
@@ -353,14 +352,14 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(line.textContent).toBe('Changed 1 file')
   })
 
-  test('an opened edit lists each file by its path with its size, and "Open diff" opens the session\'s changes', () => {
-    const openChanges = vi.fn()
+  test('an opened edit lists each file by its path with its size, and "Open diff" opens the session\'s changes on its first file', () => {
+    const openChange = vi.fn()
     const other = { path: '/ws/a.ts', added: 2, removed: 1 }
     const edits: ToolStep = { type: 'action', label: 'MultiEdit', detail: made.path, id: 'w2', output: { text: 'ok', changed: [made, other] } }
     render(
-      <OpenChanges.Provider value={openChanges}>
+      <OpenChange.Provider value={openChange}>
         <ToolCalls steps={[edits]} />
-      </OpenChanges.Provider>,
+      </OpenChange.Provider>,
     )
     const row = screen.getByRole('button', { expanded: false })
     expect(row.parentElement!.textContent).toBe('Changed 2 files')
@@ -372,7 +371,7 @@ describe('ToolCalls, edits whose files are known', () => {
     // What the tool answered is not said: the files are.
     expect(screen.queryByLabelText('Output')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
-    expect(openChanges).toHaveBeenCalledWith()
+    expect(openChange.mock.calls).toEqual([[made.path]])
   })
 
   test('with no pane of changes to open, an opened edit has no "Open diff"', () => {
