@@ -36,15 +36,41 @@ Total duration (wall): 0s
 Total code changes:    0 lines added, 0 lines removed
 Usage:                 0 input, 0 output, 0 cache read, 0 cache write`
 
-test('parseQuotaReadout reads each window off a real readout (#521)', () => {
-  const quota = parseQuotaReadout(REAL_READOUT)
+/** When the real readout was printed: Jul 14 2026, noon UTC. */
+const READ_AT = Date.UTC(2026, 6, 14, 12)
+
+test('parseQuotaReadout reads each window off a real readout, and when each resets as an epoch (#521, #2535)', () => {
+  const quota = parseQuotaReadout(REAL_READOUT, READ_AT)
   assert.equal(quota.available, true)
   assert.ok(quota.available)
+  // Asia/Jerusalem is UTC+3 in July; the year is the one that puts the reset near the reading.
   assert.deepEqual(quota.windows, [
-    { label: 'Current session', kind: 'session', percentUsed: 2, resetsAtText: 'Jul 15 at 7pm (Asia/Jerusalem)' },
-    { label: 'Current week (all models)', kind: 'week', percentUsed: 24, resetsAtText: 'Jul 18 at 7am (Asia/Jerusalem)' },
-    { label: 'Current week (Fable)', kind: 'week-model', percentUsed: 15, resetsAtText: 'Jul 18 at 7am (Asia/Jerusalem)' },
+    { label: 'Current session', kind: 'session', percentUsed: 2, resetsAtText: 'Jul 15 at 7pm (Asia/Jerusalem)', resetsAt: Date.UTC(2026, 6, 15, 16) },
+    { label: 'Current week (all models)', kind: 'week', percentUsed: 24, resetsAtText: 'Jul 18 at 7am (Asia/Jerusalem)', resetsAt: Date.UTC(2026, 6, 18, 4) },
+    { label: 'Current week (Fable)', kind: 'week-model', percentUsed: 15, resetsAtText: 'Jul 18 at 7am (Asia/Jerusalem)', resetsAt: Date.UTC(2026, 6, 18, 4) },
   ])
+})
+
+test("a full week said as Claude Code 2.1 words it for an added account resets at the time it names: the usage card says when (#2535)", () => {
+  const quota = parseQuotaReadout(['Current week (all models): 100% used · resets Dec 9, 4am (Europe/Budapest)', 'Current week (Fable): 14% used · resets Dec 9, 4am (Europe/Budapest)'].join('\n'), Date.UTC(2026, 11, 6, 21))
+  assert.ok(quota.available)
+  // Europe/Budapest is UTC+1 in December.
+  assert.deepEqual(
+    quota.windows.map(window => [window.kind, window.percentUsed, window.resetsAt]),
+    [
+      ['week', 100, Date.UTC(2026, 11, 9, 3)],
+      ['week-model', 14, Date.UTC(2026, 11, 9, 3)],
+    ],
+  )
+})
+
+test('a reset said as a time from then counts from the moment it was said; words of no known shape give no epoch', () => {
+  const quota = parseQuotaReadout(['Current session: 100% used · resets in 2h 53m', 'Current week (all models): 40% used · resets in 45m', 'Current week (Fable): 5% used · resets soon'].join('\n'), READ_AT)
+  assert.ok(quota.available)
+  assert.deepEqual(
+    quota.windows.map(window => window.resetsAt),
+    [READ_AT + (2 * 60 + 53) * 60_000, READ_AT + 45 * 60_000, undefined],
+  )
 })
 
 test('parseQuotaReadout ignores the behaviour lines that only look like windows (#521)', () => {
@@ -63,10 +89,11 @@ test('parseQuotaReadout keeps reading an account that is burning overage (#521)'
       '',
       'Current session: 80% used · resets in 2h 53m',
     ].join('\n'),
+    READ_AT,
   )
   assert.ok(quota.available)
   assert.deepEqual(quota.windows, [
-    { label: 'Current session', kind: 'session', percentUsed: 80, resetsAtText: 'in 2h 53m' },
+    { label: 'Current session', kind: 'session', percentUsed: 80, resetsAtText: 'in 2h 53m', resetsAt: READ_AT + (2 * 60 + 53) * 60_000 },
   ])
 })
 

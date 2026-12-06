@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -8,6 +8,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
 import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { LeaveQuote } from './prompt-editor/leave-quote.js'
+import { Placeholder, placeholderChanged } from './prompt-editor/placeholder.js'
 import { makeTrigger } from './prompt-editor/suggestion.js'
 import { ScrollArea } from './ui/scroll-area.js'
 import type { SuggestionItem } from './prompt-editor/SuggestionList.js'
@@ -139,8 +140,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], commands, prompts = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false, sent = [] },
   ref,
 ) {
-  const [isEmpty, setIsEmpty] = useState(true)
-
   // The box takes the keyboard as it opens (`autoFocus`, the text it opens with) only while nobody
   // took it since the box was drawn. Its editor comes a moment later, and a control that took the
   // keyboard meanwhile keeps it: the question a session's page opens on, which the keys answer.
@@ -163,6 +162,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   const onChangeRef = useRef(onChange)
   const onSubmitRef = useRef(onSubmit)
   const sentRef = useRef(sent)
+  const placeholderRef = useRef(placeholder)
   useEffect(() => {
     projectsRef.current = projects
     filesRef.current = files
@@ -176,6 +176,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     onChangeRef.current = onChange
     onSubmitRef.current = onSubmit
     sentRef.current = sent
+    placeholderRef.current = placeholder
   })
 
   // The `@`/`#` chips currently in the doc, as their serialized texts. Deleting a chip must also
@@ -213,7 +214,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     applyTemplate(ed, text, focus)
     // setContent emits no update, so the chips are reconciled here too.
     syncMentions(ed)
-    setIsEmpty(ed.isEmpty)
     onChangeRef.current(ed.storage.markdown.getMarkdown())
     return replaced
   }
@@ -235,7 +235,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   const emptyBox = (ed: Editor): void => {
     ed.commands.clearContent()
     syncMentions(ed)
-    setIsEmpty(true)
     onChangeRef.current('')
   }
   // ↑ (`step` -1) and ↓ (+1) through the sent messages, as Claude Code's box and T3 Code's take them: only from an empty box,
@@ -278,6 +277,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       TypedBreak,
       // Backspace on a quote's empty last line takes it out of the quote (#2538).
       LeaveQuote,
+      // The placeholder, on the empty line: in a quote, after its bar.
+      Placeholder.configure({ words: () => placeholderRef.current }),
       // breaks:true keeps a single newline as a hard break, so a saved prompt's line-per-line
       // block survives the markdown round-trip instead of collapsing into one paragraph.
       Markdown.configure({ html: false, linkify: false, breaks: true, transformPastedText: true }),
@@ -357,7 +358,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     ],
     editorProps: {
       // The bare contenteditable needs its textbox semantics spelled out (#948): without them a
-      // screen reader gets an unlabeled editable region, and the placeholder span is decorative.
+      // screen reader gets an unlabeled editable region, and the placeholder drawn on the empty line is decorative.
       attributes: {
         class: 'pe-prose focus:outline-none',
         role: 'textbox',
@@ -393,7 +394,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     },
     onUpdate: ({ editor: ed }) => {
       syncMentions(ed)
-      setIsEmpty(ed.isEmpty)
       onChangeRef.current(ed.storage.markdown.getMarkdown())
     },
   })
@@ -403,10 +403,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       const draft = editor?.getJSON() ?? {}
       recalled.current = null
       if (editor) emptyBox(editor)
-      else {
-        setIsEmpty(true)
-        onChangeRef.current('')
-      }
+      else onChangeRef.current('')
       return draft
     },
     restore: draft => {
@@ -450,10 +447,14 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     loadTemplateInto(editor, initialText, initialFocus && keysUntaken())
   }, [editor, initialText])
 
-  // The placeholder is absolutely positioned, so it must share the editor's padding (`px-2 py-2`)
-  // to sit exactly where the first typed character will (#721). The composer's box is one line tall
-  // when empty, as tall as the submit beside it. One line too: on a phone a long one is cut short,
-  // where a second line would hang out of the box.
+  // The placeholder says new words where the box is given them (a session's box says another once it waits on an answer).
+  useEffect(() => {
+    if (editor) placeholderChanged(editor)
+  }, [editor, placeholder])
+
+  // The composer's box is one line tall when empty, as tall as the submit beside it: the placeholder
+  // is drawn on the empty line itself (`.pe-placeholder`), where the first typed character will be,
+  // one line too: on a phone a long one is cut short, where a second line would hang out of the box.
   return (
     <div className="relative">
       {/* The scroll rides a ScrollArea (#1046) so a long prompt shows our thin overlay bar, not the
@@ -468,11 +469,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       >
         <EditorContent editor={editor} className="w-full bg-transparent not-pointer-coarse:text-sm pointer-coarse:text-base px-2 py-2" />
       </ScrollArea>
-      {isEmpty && (
-        <span className="pointer-events-none absolute truncate not-pointer-coarse:text-sm text-faint-foreground pointer-coarse:text-base inset-x-2 top-2">
-          {placeholder}
-        </span>
-      )}
     </div>
   )
 })

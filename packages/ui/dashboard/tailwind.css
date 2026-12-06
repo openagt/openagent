@@ -519,6 +519,22 @@ html[data-pinned] body {
   padding-left: 0.6rem;
   color: var(--muted-foreground);
 }
+/* The placeholder, on the empty box's one line wherever that line is (`placeholder.ts`): in a quote,
+   after its bar, where the first typed character will be. One line, cut short where it is too long. */
+.pe-prose .pe-placeholder {
+  position: relative;
+}
+.pe-prose .pe-placeholder::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--faint-foreground);
+  pointer-events: none;
+}
 
 /* Token chips. A `data-token` kind tints the pill; all are non-editable atoms. */
 .pe-token {
