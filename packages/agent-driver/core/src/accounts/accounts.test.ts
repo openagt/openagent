@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, nameOwnAccount, OWN_NAME, pickAccount, readAccounts, removeAccount, shownAccounts, useFirst } from './accounts.js'
+import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts, useFirst } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { testLogins } from './test-logins.js'
 
@@ -45,8 +45,8 @@ test('one entry is the person\'s own login: another with no login is no account,
 
 test('the person\'s own login takes a name and can be put after another, but is never removed: the agent has it', withFile(path => {
   addAccount('Dani', 'sk-ant-oat01-dani', path)
-  nameOwnAccount('Rom', path)
-  assert.throws(() => nameOwnAccount('dani', path), /named dani already/)
+  renameAccount(OWN_NAME, 'Rom', path)
+  assert.throws(() => renameAccount('Rom', 'dani', path), /named dani already/)
   useFirst('Dani', path)
   assert.deepEqual(readAccounts(path).map(a => a.name), ['Dani', 'Rom'])
   removeAccount('Rom', path)

@@ -11,7 +11,7 @@ export function testLogins(list: string, more: Partial<AgentLogins> = {}): Agent
     envLogins: [],
     installed: () => Promise.resolve(true),
     ownLoginThere: () => true,
-    ownName: () => Promise.resolve(undefined),
+    whoIs: () => Promise.resolve({}),
     logOut: () => Promise.resolve(),
     signIn: () => Promise.resolve({ ok: false, error: 'This test signs nobody in.' }),
     isSignInCode: code => /^[\w-]{8,}$/.test(code),

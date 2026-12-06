@@ -33,7 +33,8 @@ export async function nameTaken(logins: AgentLogins, name: string, wiring: Login
   if (signedOutAdded(logins, name, wiring)) return undefined
   const accounts = readAccounts(wiring.path(logins.list))
   const own = accounts.find(a => a.login === undefined)
-  const shown = own && own.name === OWN_NAME ? await logins.ownName(wiring.env) : undefined
+  const who = own && own.name === OWN_NAME ? await logins.whoIs(own, wiring.env) : undefined
+  const shown = who?.name ?? who?.email
   return nameRefused(name, shown !== undefined ? [...accounts, { name: shown }] : accounts)
 }
 

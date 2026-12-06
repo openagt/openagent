@@ -55,19 +55,21 @@ function counted(quota: () => Promise<DriverQuota> = () => Promise.resolve(READI
   return { logins, reads: () => reads }
 }
 
-test("the person's own login is there from the environment or Claude Code's own file, and goes by the name the file says: its display name, else its email", () =>
+test("the person's own login is there from the environment or Claude Code's own file, which says who it is: its display name, email and plan", () =>
   inDir(async env => {
     const logins = claudeLogins()
+    const own = { name: 'This computer' }
     assert.deepEqual([logins.list, logins.service], ['claude', 'Claude'])
     assert.equal(logins.ownLoginThere(env), false)
-    assert.equal(await logins.ownName(env), undefined)
+    assert.deepEqual(await logins.whoIs(own, env), {})
     assert.equal(logins.ownLoginThere({ ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), true)
-    await signedInAs(env, { displayName: ' Ada ', emailAddress: 'ada@example.com' })
+    await signedInAs(env, { displayName: ' Ada ', emailAddress: 'ada@example.com', planDisplayName: 'Max' })
     assert.equal(logins.ownLoginThere(env), true)
-    assert.equal(await logins.ownName(env), 'Ada')
+    assert.deepEqual(await logins.whoIs(own, env), { name: 'Ada', email: 'ada@example.com', plan: 'Max' })
     await signedInAs(env, { displayName: ' ', emailAddress: 'ada@example.com' })
-    assert.equal(await logins.ownName(env), 'ada@example.com')
-    assert.equal(await logins.ownName({ ...env, CLAUDE_CONFIG_DIR: join(env['HOME']!, 'elsewhere') }), undefined, 'Claude Code keeps it where CLAUDE_CONFIG_DIR says')
+    assert.equal(logins.ownLoginThere(env), true)
+    assert.deepEqual(await logins.whoIs(own, env), { email: 'ada@example.com' })
+    assert.deepEqual(await logins.whoIs(own, { ...env, CLAUDE_CONFIG_DIR: join(env['HOME']!, 'elsewhere') }), {}, 'Claude Code keeps it where CLAUDE_CONFIG_DIR says')
   }))
 
 /** A stand-in sign-in: signs `uuid` in to the folder it is run with, then reads back what it kept; `false` signs in to none. */

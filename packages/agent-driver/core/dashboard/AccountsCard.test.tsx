@@ -95,12 +95,18 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Details of Ada' }).textContent).toContain('login on Mac')
     expect(screen.queryByRole('button', { name: 'Use Spare first' })).toBeNull()
     await openRow('Spare')
-    expect(screen.getByText('Not used yet. Next in line.')).toBeTruthy()
+    // Opened, it says everything known of it: its place in the order among them.
+    const facts = (name: string) => Object.fromEntries([...screen.getByRole('button', { name: `Details of ${name}` }).closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
+    expect(facts('Spare')).toMatchObject({ Usage: 'Not used yet', Order: '3rd of 4 · next in line' })
     expect(screen.getByRole('button', { name: 'Use Spare first' })).toBeTruthy()
     await openRow('Old')
-    expect(screen.getByText(/^Usage as of /)).toBeTruthy()
+    // What its last run saw, said with when.
+    expect(facts('Old')).toMatchObject({ Usage: '40% of 5 hours', Read: expect.stringMatching(/, by its last run$/) })
     await openRow('Work')
+    expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets /), Order: '1st of 4' })
     expect(screen.queryByRole('button', { name: 'Use Work first' })).toBeNull()
+    await openRow('Ada')
+    expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Order: '2nd of 4 · in use' })
   })
 
   test('an answer an earlier version of the card kept in the browser still draws', async () => {
@@ -417,6 +423,28 @@ describe('AccountsCard', () => {
     renderAdding(() => ({ claude: { noBrowser: true }, codex: { noBrowser: true } }))
     await add('Codex')
     expect(await screen.findByText(/Gives you a code to type at ChatGPT's page/)).toBeTruthy()
+  })
+
+  test("an open row says who the login is at the agent's service and its plan, and renames the account; a teammate's has no field", async () => {
+    const run = renderCard(
+      listed([
+        { name: 'This computer', who: 'Ada', own: true, of: 'ada', mine: true, signedInAs: { name: 'Ada', email: 'ada@example.com', plan: 'Max' } },
+        { name: 'Rom', own: false, of: 'rom', mine: false, shared: true, signedInAs: { email: 'rom@example.com' } },
+      ]),
+    )
+    await openRow('Ada')
+    const facts = Object.fromEntries([...screen.getByRole('button', { name: 'Details of Ada' }).closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
+    expect(facts).toMatchObject({ 'Signed in as': 'Ada · ada@example.com', Plan: 'Max', Whose: 'Yours · not shared', Usage: 'No reading yet' })
+    const field = screen.getByRole('textbox', { name: 'Account name' }) as HTMLInputElement
+    // It opens on the name the row shows; the same name is nothing to save.
+    expect(field.value).toBe('Ada')
+    expect((screen.getByRole('button', { name: 'Rename' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(field, { target: { value: ' Ada at work ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    await waitFor(() => expect(run).toHaveBeenCalledWith(['rename', 'claude', 'This computer', 'Ada at work'], 'account-rotation'))
+    await openRow('Rom')
+    expect(screen.getByRole('button', { name: 'Details of Rom' }).closest('li')!.querySelector('dl')!.textContent).toContain("Signed in asrom@example.comFromAddedWhose@rom's · shared with the team")
+    expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
   })
 
   test('an added account has Remove, and the press runs the command', async () => {

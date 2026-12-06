@@ -1,4 +1,4 @@
-import { readAccounts, shareAccount, shownAccounts, chooseFirst } from './accounts.js'
+import { readAccounts, renameAccount, shareAccount, shownAccounts, chooseFirst } from './accounts.js'
 import { callerFromEnv, ownsIt } from '@openagt/hooks'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { logOut, removeAdded } from './login.js'
@@ -26,6 +26,7 @@ ${helpRows([
   ['remove <claude|codex> <name>', 'take an added account off the list'],
   ['logout <claude|codex>', `log the person's own login out, their terminal too`],
   ['use-first <claude|codex> <name>', 'the account runs try first from now on'],
+  ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
   ['share <claude|codex> <name> <on|off>', "on a machine shared by a team, let everyone's runs use your account, or stop"],
 ])}`
 
@@ -48,7 +49,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** Every command, `add`'s own sign-in process included. */
-const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'use-first', 'share', 'add-worker'])
+const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'use-first', 'rename', 'share', 'add-worker'])
 
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env
@@ -93,6 +94,16 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     } catch (err) {
       return refuse(err instanceof Error ? err.message : String(err))
     }
+  }
+  if (command === 'rename' && argv.length === 4 && name !== undefined) {
+    if (!readAccounts(wiring.path(list)).some(a => a.name === name)) return refuse(`There is no ${list} account named ${name}.`)
+    if (!theirs(name)) return notTheirs(name)
+    try {
+      renameAccount(name, argv[3]!, wiring.path(list))
+    } catch (err) {
+      return refuse(err instanceof Error ? err.message : String(err))
+    }
+    return answer(await listed(logins, wiring))
   }
   if (command === 'add-code' && argv.length === 2) {
     const brought = bringCode(logins, await (io.stdin ?? readStdin)(), wiring)

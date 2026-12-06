@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { PassThrough, Readable } from 'node:stream'
-import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, nameOwnAccount, OWN_NAME, readAccounts, useFirst, UsageLimitError } from '@openagt/agent-driver'
+import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, OWN_NAME, renameAccount, readAccounts, useFirst, UsageLimitError } from '@openagt/agent-driver'
 import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { codexAccountsDir } from './codex-accounts.js'
 import { CodexDriver } from './codex.js'
@@ -106,7 +106,7 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
     const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
     const path = accountsPath('codex', env)
     addAccount('Dani', 'codex-dani', path)
-    nameOwnAccount('Rom', path)
+    renameAccount(OWN_NAME, 'Rom', path)
     const folder = join(codexAccountsDir(env), 'codex-dani')
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'auth.json'), auth('dani', 'ws'))

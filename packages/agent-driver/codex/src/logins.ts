@@ -40,7 +40,19 @@ export function codexLogins(deps: CodexLoginsDeps = {}): AgentLogins {
     envLogins: ENV_LOGINS,
     installed: async () => (await probeCli('codex', ['--version'])).ok,
     ownLoginThere: env => ENV_LOGINS.some(name => env[name]) || existsSync(join(personalCodexHome(env), 'auth.json')),
-    ownName: async env => (await who(personalCodexHome(env))).name,
+    whoIs: async (account, env) => {
+      // An added account's login that names no folder of this package's has nobody to read.
+      const home = (() => {
+        try {
+          return homeOf(account, env)
+        } catch {
+          return undefined
+        }
+      })()
+      if (home === undefined) return {}
+      const { name, email, plan } = await who(home)
+      return { ...(name !== undefined ? { name } : {}), ...(email !== undefined ? { email } : {}), ...(plan !== undefined ? { plan } : {}) }
+    },
     logOut: env => new Promise<void>((resolve, reject) => execFile('codex', ['logout'], { env, timeout: LOG_OUT_MS }, err => (err ? reject(err) : resolve()))),
     async signIn(accounts, said, env) {
       const dir = codexAccountsDir(env)
@@ -63,7 +75,7 @@ export function codexLogins(deps: CodexLoginsDeps = {}): AgentLogins {
     async usage(account, env) {
       const home = homeOf(account, env)
       const known = await who(home)
-      if (known.key === undefined && known.name === undefined) return undefined
+      if (known.key === undefined && known.name === undefined && known.email === undefined) return undefined
       return usage(home).catch(() => undefined)
     },
   }
