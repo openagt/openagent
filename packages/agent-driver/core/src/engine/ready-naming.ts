@@ -126,7 +126,7 @@ export class ReadyNaming {
     signal?.addEventListener('abort', stop)
     const timer = setTimeout(stop, NAMING_TIMEOUT_MS)
     try {
-      return titleOf((await taken.ready.prompt(titlePrompt(prompt))).text)
+      return titleOf((await taken.ready.prompt(titlePrompt(prompt))).text, prompt)
     } catch {
       return undefined
     } finally {

@@ -640,14 +640,14 @@ test("ClaudeCodeDriver caps a session's context as Claude Code's auto-compact wi
   assert.deepEqual(await run({ model: 'claude-opus-5-5' }), [], 'the full window')
 })
 
-test('a session with nothing to do in its folder is started with no tools and no MCP servers', async () => {
-  const run = async (noTools?: boolean): Promise<string[]> => {
-    let captured: string[] = []
-    const spawn: SpawnLike = (_cmd, args) => {
-      captured = [...args]
+test('a session with nothing to do in its folder is started with no tools, no MCP servers and no CLAUDE.md', async () => {
+  const run = async (noTools?: boolean): Promise<{ args: string[]; env: NodeJS.ProcessEnv }> => {
+    let captured: { args: string[]; env: NodeJS.ProcessEnv } = { args: [], env: {} }
+    const spawn: SpawnLike = (_cmd, args, opts) => {
+      captured = { args: [...args], env: opts.env ?? {} }
       return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(_cmd, args, { cwd: '/ws', env: {} })
     }
-    const driver = new ClaudeCodeDriver({ spawn, mcpServers: { memory: { command: 'memory-server' } } })
+    const driver = new ClaudeCodeDriver({ spawn, env: { HOME: '/home/me' }, mcpServers: { memory: { command: 'memory-server' } } })
     const session = await driver.start({ cwd: '/ws', ...(noTools !== undefined ? { noTools } : {}) })
     await session.prompt('go')
     return captured
@@ -655,14 +655,19 @@ test('a session with nothing to do in its folder is started with no tools and no
   // The tools and the servers behind them are most of what such a turn sends, and a model with no
   // tool cannot go looking for the files the words it is naming happen to mention.
   const bare = await run(true)
-  assert.deepEqual(bare.slice(bare.indexOf('--tools'), bare.indexOf('--tools') + 2), ['--tools', ''])
-  assert.ok(bare.includes('--strict-mcp-config'))
-  assert.ok(!bare.includes('--mcp-config'), 'no servers either, so none are written')
+  assert.deepEqual(bare.args.slice(bare.args.indexOf('--tools'), bare.args.indexOf('--tools') + 2), ['--tools', ''])
+  assert.ok(bare.args.includes('--strict-mcp-config'))
+  assert.ok(!bare.args.includes('--mcp-config'), 'no servers either, so none are written')
+  // Nor the person's instructions: a small model naming a run answered from them ("Ubuntu dev box
+  // pnpm") rather than from the words it was given.
+  assert.equal(bare.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
+  assert.equal(bare.env['HOME'], '/home/me', 'the rest of its environment is the driver’s')
   // Every other session is started as it always was.
   const usual = await run()
-  assert.ok(!usual.includes('--tools'))
-  assert.ok(!usual.includes('--strict-mcp-config'))
-  assert.ok(usual.includes('--mcp-config'))
+  assert.ok(!usual.args.includes('--tools'))
+  assert.ok(!usual.args.includes('--strict-mcp-config'))
+  assert.ok(usual.args.includes('--mcp-config'))
+  assert.equal(usual.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], undefined)
 })
 
 test('ClaudeCodeDriver omits --mcp-config when no mcpServers are configured', async () => {
@@ -950,6 +955,7 @@ test('a ready prompt starts claude before its words, writes them when sent, and 
   assert.deepEqual(args.slice(args.indexOf('--model'), args.indexOf('--model') + 2), ['--model', 'haiku'])
   assert.ok(args.includes('--append-system-prompt'))
   assert.deepEqual(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2), ['--tools', ''])
+  assert.equal(spawned[0]!.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1', 'no CLAUDE.md for a session with no tools')
   ready.cancel()
 })
 
