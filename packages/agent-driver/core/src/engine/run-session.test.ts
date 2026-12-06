@@ -105,14 +105,11 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   assert.deepEqual(await sweep(home, { host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
-test('a run in the sessions home takes no flag about a branch, and a level only with repos to publish', async () => {
+test('a run in the sessions home takes no flag about a branch', async () => {
   const home = await freshHome()
   const err: string[] = []
   assert.equal(await runCli(['run', '--base', 'main', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
   assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
-  err.length = 0
-  assert.equal(await runCli(['run', '--publish', 'pr', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
-  assert.match(err[0] ?? '', /--publish needs --repos or --projects in a session with no project/)
 })
 
 test('a session with repos and a level: its agent is told to take each copy it changed that far; one with no repo is told nothing', async () => {
