@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { WHOLE_READ_EVERY_MS, answersFor, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { WHOLE_READ_EVERY_MS, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -42,6 +42,9 @@ const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts
 
 /** The run each answer continues, or what a new run is for. */
 const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
+
+/** The answers as they are told, without what the look keeps of them (what each gives its run, and from when). */
+const told = (answers: Answer[]) => answers.map(({ keys: _keys, since: _since, ...a }) => a)
 
 test("a pull request is the run's that last worked on its branch, when that run is this machine's and has ended; one a run still works on, on any machine, is left to it", () => {
   const threads = parseThreads(answer([1, 2, 3].map(n => pr(n, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } }))))
@@ -148,10 +151,10 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     url: 'https://github.com/o/r/issues/5',
     title: 'Issue 5',
     calls: [
-      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', seen: 'I_5', by: 'rom' },
-      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', seen: 'C-rom', by: 'rom' },
+      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', short: '@rom opened #5: /agent add a README', url: 'https://github.com/o/r/issues/5', seen: 'I_5', by: 'rom' },
+      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
     ],
-    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', seen: 'C-rom', by: 'rom' }],
+    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
     broken: [],
   })
 })
@@ -163,7 +166,7 @@ test('a run is told only what came after it ended, oldest first, under its threa
       pr(2, { comments: { nodes: [comment('rom', '/agent Old news.', BEFORE)] } }),
     ]),
   )
-  assert.deepEqual(answersFor(threads, [card('r1', 1), card('r2', 2), card('r9', 9)], 'this-box'), [
+  assert.deepEqual(told(answersFor(threads, [card('r1', 1), card('r2', 2), card('r9', 9)], 'this-box')), [
     {
       run: 'r1',
       text: ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent First.', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Second.'].join('\n'),
@@ -480,7 +483,7 @@ test("on the agent's own pull request, every maintainer's comment, review and li
       }),
     ]),
   )
-  assert.deepEqual(answersFor(threads, [card('r1', 3820)], 'this-box'), [
+  assert.deepEqual(told(answersFor(threads, [card('r1', 3820)], 'this-box')), [
     {
       run: 'r1',
       text: [
@@ -505,7 +508,7 @@ test("a session with no project that worked on a copy of the project is the run 
     ]),
   )
   const session = card('s1', undefined, { caller: { host: 'this-box', runner: { host: 'this-box' }, copyPrs: [{ repo: 'r', number: 3827, url: 'https://github.com/o/r/pull/3827' }] } })
-  assert.deepEqual(answersFor(threads, [session], 'this-box'), [
+  assert.deepEqual(told(answersFor(threads, [session], 'this-box')), [
     {
       run: 's1',
       text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
@@ -540,7 +543,7 @@ test("a word that lands on the run's own pull request while its turn works wakes
   )
   // It began at 14:00, and its last turn worked from 15:12 to 15:20.
   const turn = (startedAt: string, endedAt: string): RunCard => card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: startedAt, endedAt })
-  assert.deepEqual(answersFor(threads, [turn('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')], 'this-box'), [
+  assert.deepEqual(told(answersFor(threads, [turn('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')], 'this-box')), [
     {
       run: 'r1',
       text: ["On your pull request #3841 (https://github.com/o/r/pull/3841), since your last turn began:", "- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r1):\nWhy? Let's remove?"].join('\n'),
@@ -549,4 +552,84 @@ test("a word that lands on the run's own pull request while its turn works wakes
   ])
   assert.deepEqual(answersFor(threads, [turn('2026-12-06T15:20:10.000Z', '2026-12-06T15:30:00.000Z')], 'this-box'), [], 'the turn it woke was handed it: nothing wakes the run twice')
   assert.deepEqual(answersFor(threads, [card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', endedAt: '2026-12-06T15:20:00.000Z' })], 'this-box'), [], 'a record that says no turn counts from its end')
+})
+
+test("what lands on a working run's thread is queued to it at once, for after its turn, each thing once, as its account's 👀; once the run ended nothing of it is handed again, and what came after a hand and before the turn it woke is queued then, not lost (vikejs/vike#3841)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-queue-'))
+  try {
+    const cache = join(dir, 'replies.json')
+    const lineComment = (id: string, body: string, at: string) => ({ ...comment('brillout', body, at, 'OWNER', id), path: 'src/a.ts', line: 3, url: `https://github.com/o/r/pull/3841#discussion_${id}` })
+    const said: Record<string, unknown>[] = []
+    let red: string | undefined
+    let etag = 0
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]`
+      const checks = red !== undefined ? { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: red, detailsUrl: 'u-test' }] } } } }] } } : {}
+      return JSON.stringify(answer([pr(3841, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-06T15:00:00Z', url: 'u-r', comments: { nodes: said } }] }, ...checks })]))
+    }
+    const reacted: { as: string | undefined; ids: string[] }[] = []
+    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
+    const queued: { run: string; message: { text: string; id: string; later: true; group?: string } }[] = []
+    let takes = true
+    const queue = async (run: RunCard, message: { text: string; id: string; later: true; group?: string }) => (takes && queued.push({ run: run.id, message }), takes)
+    const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
+    // Its turn began at 15:12 and works on.
+    const working = (turnStartedAt: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
+    const ended = (turnStartedAt: string, endedAt: string): RunCard => ({ ...working(turnStartedAt), status: 'done', endedAt })
+    let runs = [working('2026-12-06T15:12:00.000Z')]
+    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, queue })
+    const texts = () => queued.map(q => q.message.text)
+
+    // Asked before the turn began: the turn's prompt had it. Asked at 15:18:34, while it works: queued at once, with a check that turned red meanwhile.
+    said.push(lineComment('r0', 'Use the helper.', '2026-12-06T15:05:00Z'), lineComment('r1', "Why? Let's remove?", '2026-12-06T15:18:34Z'))
+    red = '2026-12-06T15:15:00Z'
+    assert.deepEqual(await look(), [], 'the scheduler is told nothing: the run has it')
+    assert.deepEqual(texts(), ['The check "test" failed on #3841.\nu-test\n\n@brillout on #3841, src/a.ts line 3: Why? Let\'s remove?\nhttps://github.com/o/r/pull/3841#discussion_r1'])
+    assert.equal(queued[0]!.run, 'r1')
+    assert.equal(queued[0]!.message.later, true)
+    assert.equal(queued[0]!.message.group, 'github', 'the next of them joins it while it waits')
+    assert.match(queued[0]!.message.id, /^github-/)
+    assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the run's account")
+
+    // Nothing new: nothing queued again. A second word: only it is queued.
+    assert.deepEqual(await look(), [])
+    assert.equal(queued.length, 1)
+    said.push(lineComment('r2', 'And rename it.', '2026-12-06T15:19:10Z'))
+    await look()
+    assert.deepEqual(texts().slice(1), ['@brillout on #3841, src/a.ts line 3: And rename it.\nhttps://github.com/o/r/pull/3841#discussion_r2'])
+
+    // The person removed the queued prompt, or it was the next turn's prompt: either way the run was given it. Its turn
+    // ended at 15:20 with all of it given: nothing is handed, the red check it may have chosen to leave neither.
+    runs = [ended('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')]
+    assert.deepEqual(await look(), [])
+
+    // A word after it ended is handed, as before. One that lands after that hand and before the turn it woke begins is
+    // queued to that turn, not lost.
+    said.push(lineComment('r3', 'Ping.', '2026-12-06T15:25:00Z'))
+    assert.deepEqual(who(await look()), ['r1'])
+    said.push(lineComment('r4', 'One more.', '2026-12-06T15:25:30Z'))
+    runs = [working('2026-12-06T15:25:40.000Z')]
+    assert.deepEqual(await look(), [])
+    assert.deepEqual(texts().slice(2), ['@brillout on #3841, src/a.ts line 3: One more.\nhttps://github.com/o/r/pull/3841#discussion_r4'], 'the handed word is not queued again')
+
+    // A run that ended as its words came does not have them: they are handed at the next look, once it ended.
+    takes = false
+    said.push(lineComment('r5', 'Last one.', '2026-12-06T15:27:00Z'))
+    assert.deepEqual(await look(), [])
+    takes = true
+    runs = [ended('2026-12-06T15:25:40.000Z', '2026-12-06T15:27:05.000Z')]
+    const handed = await look()
+    assert.deepEqual(handed.map(a => a.text.split('\n').slice(1)), [['- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r5):', 'Last one.']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a working run of another machine is left to it; one of this machine has only what came since its turn began queued, when nothing was given it yet', () => {
+  const threads = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', 'Before.', '2026-12-06T15:00:00Z', 'OWNER', 'IC_0'), comment('rom', 'During.', '2026-12-06T15:18:00Z', 'OWNER', 'IC_1')] } })]))
+  const going = (host: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
+  assert.deepEqual(answersFor(threads, [going('other-box')], 'this-box'), [])
+  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [{ run: 'r1', text: '@rom on #1: During.\nhttps://github.com/o/r/pull/1#c-rom', seen: ['IC_1'], keys: ['IC_1@2026-12-06T15:18:00Z'], since: '2026-12-06T15:12:00.000Z', queue: true }])
+  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
+  assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
