@@ -23,8 +23,12 @@ function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
     { kind: 'output', id: `t${n}c${at}`, text: `printed ${n}.${at}` },
     { kind: 'said', text: `step ${n}.${at} is done` },
   ]).flat()
-  return [{ kind: 'start', prompt: `prompt ${n}` }, ...steps, { kind: 'said', text: `answer ${n}` }, { kind: 'result', text: `answer ${n}` }]
+  const answer = n === 1 ? LINKED_ANSWER : `answer ${n}`
+  return [{ kind: 'start', prompt: `prompt ${n}` }, ...steps, { kind: 'said', text: answer }, { kind: 'result', text: answer }]
 }
+
+/** The first turn's answer: a bare link to a pull request and a link by its words, which the jump list's card says as `#2511` and `the guide`. */
+const LINKED_ANSWER = 'answer 1: opened https://github.com/acme/shop/pull/2511, see [the guide](https://example.com/docs/guides/long-sessions/the-jump-list)'
 
 /** Record a run of twelve such turns, ended, in the demo's project: 1,476 lines. */
 async function recordLongRun(to: Demo): Promise<void> {
@@ -211,7 +215,8 @@ test('the jump list of a long session names its every message from the start, an
 
     // The first, from there.
     await page.mouse.move(at.x + 4, at.y + 1)
-    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1')
+    // Its answer's links by their words, a bare one by its number, not their addresses.
+    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1: opened #2511, see the guide')
     await page.mouse.click(at.x + 4, at.y + 1)
     const top = await underTopBar(page, 'turn:1')
     await page.waitForTimeout(1000)
