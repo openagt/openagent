@@ -39,26 +39,29 @@ export function SetupRows({ children, className }: { children: ReactNode; classN
 
 /**
  * A row of the box's menu or of {@link SetupRows}: what it sets at the left, `children` at the right;
- * on a phone, under it. Its words read "Label: value" to a screen reader.
+ * on a phone, under it. Its words read "Label: value" to a screen reader. `note`: one grey line
+ * under its picks, of what they leave out (an account offered fewer models than its agent has).
  */
-export function SetupRow({ icon, label, children, className }: { icon?: ReactNode; label: string; children: ReactNode; className?: string }) {
+export function SetupRow({ icon, label, children, note, className }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string }) {
   if (useContext(Look) === 'menu')
     return (
-      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', className)}>
+      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
         <span className="text-sm text-muted-foreground">
           {label}
           <span className="sr-only">: </span>
         </span>
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</span>
+        {note !== undefined && <span className="text-xs text-muted-foreground md:col-start-2">{note}</span>}
       </div>
     )
   return (
-    <div data-setup-line={label} className={cn('flex items-center gap-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', className)}>
+    <div data-setup-line={label} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
         {icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4">{icon}</span>}
         {label}
       </span>
       <span className="flex min-w-0 max-w-full shrink-0 items-center">{children}</span>
+      {note !== undefined && <span className="w-full text-end text-xs text-muted-foreground max-md:text-start">{note}</span>}
     </div>
   )
 }

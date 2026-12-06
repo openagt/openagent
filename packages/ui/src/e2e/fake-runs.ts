@@ -102,5 +102,18 @@ const MODELS: Record<string, DriverModel[]> = {
 /** A coding agent's module with its agents scripted as the host's runs are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
 export function readyAgents(module: ModuleDefinition): ModuleDefinition {
   const agents = module.hooks['run.agent'] ?? []
-  return { ...module, hooks: { ...module.hooks, 'run.agent': agents.map(agent => ({ ...agent, ready: async () => ({ problems: [], warnings: [] }), models: async () => MODELS[agent.id] ?? [], saved: async () => ({ effort: () => undefined }) })) } }
+  // An agent whose program ships a list of its own (Codex) ships the scripted one: no model is missing on the demo's account.
+  return {
+    ...module,
+    hooks: {
+      ...module.hooks,
+      'run.agent': agents.map(agent => ({
+        ...agent,
+        ready: async () => ({ problems: [], warnings: [] }),
+        models: async () => MODELS[agent.id] ?? [],
+        ...(agent.shippedModels ? { shippedModels: async () => (MODELS[agent.id] ?? []).length } : {}),
+        saved: async () => ({ effort: () => undefined }),
+      })),
+    },
+  }
 }

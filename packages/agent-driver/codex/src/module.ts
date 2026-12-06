@@ -14,6 +14,8 @@ import { codexLogins } from './logins.js'
  */
 export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 'agentsSkills'> = {}): RunAgent {
   const models = modelsAskedOnce(() => new CodexDriver({ accounts: accountRotation(codexLogins()) }).listModels(), () => firstAccountOf('codex'))
+  // What Codex ships with is the same for every login: asked once, and again after a failure.
+  const bundled = modelsAskedOnce(() => new CodexDriver().bundledModels())
   return {
     id: 'codex',
     label: 'Codex',
@@ -22,6 +24,7 @@ export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 
     calls: CODEX_CALLS,
     accounts: codexLogins(),
     models: opts => models.read(opts),
+    shippedModels: async () => (await bundled.read()).length,
     ready: ({ personal, addedAccount }) => codexReady({ ...checks, personal, addedAccount }),
     driver: ({ env, personal, accounts }) => new CodexDriver({ sandbox: 'danger-full-access', env, personal, ...(accounts ? { accounts } : {}) }),
     // Codex finds a session by its id wherever it is asked; in the folder it ran in, it works where it worked.

@@ -2,12 +2,19 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { panesPage } from './panes.js'
 import { useMountedModules } from './use-modules.js'
 
-// What a row of the chat asks the page's panes to show. A file: a step's file name ("Read
-// index.html") opens the pane that shows the run's files, on that file. A live
+// What a row of the chat asks the page's panes to show. A changed file: an edit's "Open diff" opens
+// the pane that lists what the agent changed, with that file picked. A file: a step's file name
+// ("Read index.html") opens the pane that shows the run's files, on that file. A live
 // screen: its row opens the pane that shows it. A subagent: its row opens the pane of the run's
 // subagents with that one open, its prompt and its transcript. An ask is kept for the page it was made on
 // (`panesPage`), for the page's life; `at` tells one ask from the next for the same thing. The
-// panes act on it (Panes): they know which pane shows files and which a screen.
+// panes act on it (Panes): they know which pane lists changes, which shows files and which a screen.
+
+/** The changed file asked for, by its path in the run's checkout or whole, and which ask it is. */
+export interface RevealedChange {
+  path: string
+  at: number
+}
 
 /** A file asked for, by its path as the agent named it, and which ask it is. */
 export interface RevealedFile {
@@ -51,9 +58,20 @@ function askedFor<Asked extends { at: number }>() {
   }
 }
 
+const changes = askedFor<RevealedChange>()
 const files = askedFor<RevealedFile>()
 const screens = askedFor<RevealedScreen>()
 const subagents = askedFor<RevealedSubagent>()
+
+/** Ask the page with this name for a changed file: the pane that lists changes opens, with it picked. */
+export function revealChange(name: string, path: string): void {
+  changes.ask(name, { path })
+}
+
+/** The changed file last asked for on the page with this name, as reactive state; none when none was. */
+export function useRevealedChange(name: string): RevealedChange | undefined {
+  return changes.useLast(name)
+}
 
 /** Ask the page with this name for a file, by its path as the agent named it: whole, or in the run's checkout. */
 export function revealFile(name: string, path: string): void {
@@ -86,24 +104,27 @@ export function useRevealedSubagent(name: string): RevealedSubagent | undefined 
 }
 
 /**
- * What the rows of a run's chat open beside it, on the run's page: a file a step names and a
- * live screen, each only where a module of the project has a pane that takes it
+ * What the rows of a run's chat open beside it, on the run's page: a changed file, a file a step
+ * names and a live screen, each only where a module of the project has a pane that takes it
  * (without one, that row opens nothing); and a subagent, in the pane of the run's subagents.
  */
 export function usePaneOpeners(projectId: string, agentId: string): {
+  onOpenChange: ((path: string) => void) | undefined
   onOpenFile: ((path: string) => void) | undefined
   onOpenScreen: (() => void) | undefined
   onOpenSubagent: (key: string) => void
 } {
   const panes = useMountedModules().views['chat.pane']
-  const takes = (kind: 'files' | 'screen'): boolean => panes.some(pane => pane[kind] && pane.projects.includes(projectId))
+  const takes = (kind: 'changes' | 'files' | 'screen'): boolean => panes.some(pane => pane[kind] && pane.projects.includes(projectId))
+  const listsChanges = takes('changes')
   const showsFiles = takes('files')
   const showsScreen = takes('screen')
   const page = panesPage(projectId, agentId)
+  const onOpenChange = useMemo(() => (listsChanges ? (path: string) => revealChange(page, path) : undefined), [listsChanges, page])
   const onOpenFile = useMemo(() => (showsFiles ? (path: string) => revealFile(page, path) : undefined), [showsFiles, page])
   const onOpenScreen = useMemo(() => (showsScreen ? () => revealScreen(page) : undefined), [showsScreen, page])
   const onOpenSubagent = useMemo(() => (key: string) => revealSubagent(page, key), [page])
-  return { onOpenFile, onOpenScreen, onOpenSubagent }
+  return { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent }
 }
 
 /** Forget every ask (for tests). */

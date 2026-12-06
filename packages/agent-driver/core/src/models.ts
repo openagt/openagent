@@ -6,8 +6,12 @@ import { accountsPath, pickAccount, readAccounts } from './accounts/accounts.js'
 // changes only with a new CLI version, a new login or another account, and each question starts a
 // CLI, so a menu opened again never waits on one.
 
-/** What one coding agent offers: its models, or why it could not say; `missing` when its CLI is not on the computer, or not one it can run. */
-export type AgentModels = { models: DriverModel[] } | { models: []; error: string; missing?: true }
+/**
+ * What one coding agent offers: its models, and how many its program ships with where it says
+ * (`shipped`, {@link RunAgent.shippedModels}); or why it could not say, `missing` when its CLI is
+ * not on the computer, or not one it can run.
+ */
+export type AgentModels = { models: DriverModel[]; shipped?: number } | { models: []; error: string; missing?: true }
 
 /** An agent's models as asked once per account: `read` answers what it said while its runs take the same account first; `fresh` asks again. */
 export interface ModelsAsked {
@@ -43,11 +47,18 @@ export function firstAccountOf(list: string, env: NodeJS.ProcessEnv = process.en
   return account ? `${account.name} ${account.accountId ?? ''}` : ''
 }
 
-/** What `agent` says it offers, or why it could not say: in words, and whether its program is missing. */
+/**
+ * What `agent` says it offers, and how many models its program ships with when it can say; or why
+ * it could not say: in words, and whether its program is missing.
+ */
 export async function modelsOf(agent: RunAgent, opts: { fresh?: boolean } = {}): Promise<AgentModels> {
   if (!agent.models) return { models: [], error: 'this agent cannot list its models' }
+  const shipped = agent.shippedModels?.().catch(() => undefined)
   return agent.models(opts).then(
-    models => ({ models }),
+    async models => {
+      const count = await shipped
+      return { models, ...(count !== undefined ? { shipped: count } : {}) }
+    },
     (err: unknown) => ({ models: [], error: err instanceof Error ? err.message : String(err), ...(['ENOENT', 'EACCES'].includes(String((err as NodeJS.ErrnoException).code)) ? { missing: true as const } : {}) }),
   )
 }

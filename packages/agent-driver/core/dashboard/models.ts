@@ -21,6 +21,11 @@ export interface AgentOption {
   models: ModelOption[]
   /** Why {@link models} is empty, said in its place: the agent is still being asked, or could not say. */
   modelsNote: string
+  /**
+   * Under its models, where the account is offered fewer than its program ships with (#2523: a free
+   * ChatGPT plan gets two of Codex's eleven): "Codex offers 2 models on this account."
+   */
+  fewerNote?: string
   /** Its program is not on this computer. */
   missing?: true
 }
@@ -36,20 +41,26 @@ export function agentOptions(agents: readonly AgentOffered[] | undefined): Agent
       ...(agent.list !== undefined ? { list: agent.list } : {}),
       models: answer.models.map(m => ({ value: m.id, label: m.name })),
       modelsNote: 'error' in answer ? (answer.missing ? `${agent.label} is not installed.` : answer.error) : 'No models listed',
+      ...(!('error' in answer) && answer.shipped !== undefined && answer.models.length > 0 && answer.models.length < answer.shipped
+        ? { fewerNote: `${agent.label} offers ${answer.models.length} ${answer.models.length === 1 ? 'model' : 'models'} on this account.` }
+        : {}),
       ...('error' in answer && answer.missing ? { missing: true as const } : {}),
     }
   })
 }
 
-/** How many families of models stand in view: the rest are one press away. */
+/** How many models, and of a longer list how many families, stand in view: the rest are one press away. */
 const FAMILIES = 4
 
 /**
- * A row's models (his pick A, 2026-12-01): the newest of each family in view, the first of it in the
- * agent's own order, which is the newest first; every other one under More. A family is a model's
- * name without its version: Opus 5.5 and Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
+ * A row's models (his pick A, 2026-12-01): four or fewer are all in view, with no More (#2523: an
+ * account offered two models of one family had one press and a More of one). Of a longer list, the
+ * newest of each family is in view, the first of it in the agent's own order, which is the newest
+ * first; every other one under More. A family is a model's name without its version: Opus 5.5 and
+ * Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
  */
 export function newestAndMore(models: readonly ModelOption[]): { newest: ModelOption[]; more: ModelOption[] } {
+  if (models.length <= FAMILIES) return { newest: [...models], more: [] }
   const seen = new Set<string>()
   const newest: ModelOption[] = []
   const more: ModelOption[] = []

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { commandName, LiveRow, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
+import { Checkout, commandName, LiveRow, OpenChange, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
-import { OpenChanges } from './WorkRow.js'
 
 // Every chat here is a run's on a coding agent that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })
@@ -21,8 +20,31 @@ describe('ToolCalls', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/repo/AGENTS.md' }]} />)
     const line = screen.getByRole('button', { name: 'Read AGENTS.md' })
     expect(line.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByText('Read /repo/AGENTS.md').className).not.toContain('text-foreground')
+    expect(line.parentElement!.textContent).toBe('Read /repo/AGENTS.md')
+    expect(line.parentElement!.querySelector('.text-foreground')).toBeNull()
     expect(screen.queryByText(/1 file/)).toBeNull()
+  })
+
+  test("a read's row says a file of the session's checkout by its path in the project, one outside whole, its folders cut before its name", () => {
+    const outside = '/home/someone/.claude/projects/a-very-long-folder-name/memory/MEMORY-of-the-session.md'
+    render(
+      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+        <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/home/me/shop/.branches/agent-1/src/app.ts' }]} />
+      </Checkout.Provider>,
+    )
+    expect(screen.getByRole('button', { name: 'Read app.ts' }).parentElement!.textContent).toBe('Read src/app.ts')
+    cleanup()
+    render(
+      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+        <ToolCalls steps={[{ type: 'action', label: 'Read', detail: outside }]} />
+      </Checkout.Provider>,
+    )
+    const path = screen.getByTitle(outside)
+    const [folders, name] = Array.from(path.children) as HTMLElement[]
+    expect(folders!.textContent).toBe('/home/someone/.claude/projects/a-very-long-folder-name/memory/')
+    expect(folders!.className).toContain('truncate')
+    expect(name!.textContent).toBe('MEMORY-of-the-session.md')
+    expect(path.querySelector('[aria-hidden] > .shrink-0')!.textContent).toBe('session.md')
   })
 
   test('a lone call opens to its detail whole, and folds again', () => {
@@ -52,7 +74,7 @@ describe('ToolCalls', () => {
   test('a file that was read opens to its path and its lines, numbered', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/repo/AGENTS.md', id: 't1', output: { text: '1\t# Agents\n2\n3\tRead the docs.\n4' } }]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Read AGENTS.md' }))
-    expect(screen.getByText('/repo/AGENTS.md')).toBeTruthy()
+    expect(screen.getAllByTitle('/repo/AGENTS.md').some(line => line.textContent === '/repo/AGENTS.md')).toBe(true)
     expect(screen.queryByText('$')).toBeNull()
     const file = screen.getByLabelText('File')
     // The empty line after the file's last newline is none of its lines.
@@ -336,6 +358,53 @@ describe('ToolCalls, edits whose files are known', () => {
   const made = { path: '/ws/docs/DESCRIPTION.md', added: 11, removed: 0, created: true as const }
   const write: ToolStep = { type: 'action', label: 'Write', detail: made.path, id: 'w1', output: { text: 'ok', changed: [made] } }
 
+  test("in a session's checkout, an opened edit says its file by its path in the project, and \"Open diff\" asks for that path", () => {
+    const openChange = vi.fn()
+    render(
+      <Checkout.Provider value="/ws">
+        <OpenChange.Provider value={openChange}>
+          <ToolCalls steps={[write]} />
+        </OpenChange.Provider>
+      </Checkout.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
+    expect(screen.getByTitle('docs/DESCRIPTION.md')).toBeTruthy()
+    expect(screen.queryByTitle(made.path)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
+    expect(openChange.mock.calls).toEqual([['docs/DESCRIPTION.md']])
+  })
+
+  test('a file outside the checkout keeps its whole path; a long one gives up its folders first and keeps its name whole', () => {
+    const outside = { path: '/home/someone/notes/a-very-long-folder-name/and-another-one/PLAN-for-the-login-page.md', added: 3, removed: 0 }
+    render(
+      <Checkout.Provider value="/ws">
+        <ToolCalls steps={[{ type: 'action', label: 'Write', detail: outside.path, id: 'w3', output: { text: 'ok', changed: [outside] } }]} />
+      </Checkout.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
+    const line = screen.getByTitle(outside.path)
+    // The folders, cut first; then the name, its ending never cut.
+    const [folders, name] = Array.from(line.children) as HTMLElement[]
+    expect(folders!.textContent).toBe('/home/someone/notes/a-very-long-folder-name/and-another-one/')
+    expect(folders!.className).toContain('truncate')
+    expect(name!.textContent).toBe('PLAN-for-the-login-page.md')
+    expect(line.querySelector('[aria-hidden] > .shrink-0')!.textContent).toBe('in-page.md')
+  })
+
+  test("a read in the session's checkout says its file by its path in the project, and still opens it by the path the agent named", () => {
+    const opened: string[] = []
+    render(
+      <Checkout.Provider value="/ws">
+        <OpenFile.Provider value={path => opened.push(path)}>
+          <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/ws/src/app.ts', id: 'r1', output: { text: '1\tconst a = 1' } }]} />
+        </OpenFile.Provider>
+      </Checkout.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Read app.ts' }))
+    fireEvent.click(screen.getByTitle('Open src/app.ts'))
+    expect(opened).toEqual(['/ws/src/app.ts'])
+  })
+
   test("the folded line counts the commands and the files changed, as T3 Code's does, with no size; the edit's own row says its count, and its size is inside", () => {
     render(<ToolCalls steps={[bash('a'), bash('b'), bash('c'), write]} />)
     const line = screen.getByRole('button', { name: 'Ran 3 commands and changed 1 file' }).parentElement!
@@ -353,32 +422,32 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(line.textContent).toBe('Changed 1 file')
   })
 
-  test('an opened edit lists each file by its path with its size, and "Open diff" opens the session\'s changes', () => {
-    const openChanges = vi.fn()
+  test('an opened edit lists each file by its path with its size, and "Open diff" opens the session\'s changes on its first file', () => {
+    const openChange = vi.fn()
     const other = { path: '/ws/a.ts', added: 2, removed: 1 }
     const edits: ToolStep = { type: 'action', label: 'MultiEdit', detail: made.path, id: 'w2', output: { text: 'ok', changed: [made, other] } }
     render(
-      <OpenChanges.Provider value={openChanges}>
+      <OpenChange.Provider value={openChange}>
         <ToolCalls steps={[edits]} />
-      </OpenChanges.Provider>,
+      </OpenChange.Provider>,
     )
     const row = screen.getByRole('button', { expanded: false })
     expect(row.parentElement!.textContent).toBe('Changed 2 files')
     fireEvent.click(row)
-    const first = screen.getByText(made.path).parentElement!
+    const first = screen.getByTitle(made.path).parentElement!
     expect(first.querySelector('.text-success')!.textContent).toBe('+11')
     expect(first.querySelector('.text-success')!.className).toContain('bg-success/20')
-    expect(screen.getByText(other.path).parentElement!.querySelector('.text-success')!.textContent).toBe('+2')
+    expect(screen.getByTitle(other.path).parentElement!.querySelector('.text-success')!.textContent).toBe('+2')
     // What the tool answered is not said: the files are.
     expect(screen.queryByLabelText('Output')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
-    expect(openChanges).toHaveBeenCalledWith()
+    expect(openChange.mock.calls).toEqual([[made.path]])
   })
 
   test('with no pane of changes to open, an opened edit has no "Open diff"', () => {
     render(<ToolCalls steps={[write]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
-    expect(screen.getByText(made.path)).toBeTruthy()
+    expect(screen.getByTitle(made.path)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
   })
 

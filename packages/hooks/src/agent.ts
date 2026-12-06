@@ -108,6 +108,12 @@ export interface RunAgent {
    */
   models?(opts?: { fresh?: boolean }): Promise<DriverModel[]>
   /**
+   * How many models its program ships with, before an account's own list is fetched (Codex's
+   * bundled catalog): a picker says so when {@link models} offers fewer on the account, as a free
+   * plan's does. Rejects where it cannot say. Absent: its list is the same on every account.
+   */
+  shippedModels?(): Promise<number>
+  /**
    * The model and the effort its own settings on this computer name, the project's in `cwd` and the
    * person's, which `personal.skills` off leaves out: what a run takes where none is picked.
    * `effort` is the one for a model, by its full id. Absent: it has no settings OpenAgent reads.

@@ -106,11 +106,21 @@ export class CodexDriver implements Driver {
     return this.askModels(home !== undefined ? { ...env, CODEX_HOME: home } : env, opts)
   }
 
-  private askModels(env: NodeJS.ProcessEnv, opts: { signal?: AbortSignal }): Promise<DriverModel[]> {
+  /**
+   * The models Codex ships with: the pickable entries (`visibility: list`) of the catalog in its own
+   * program, `codex debug models --bundled`, the same for every login. A login whose catalog lists
+   * fewer (a free ChatGPT plan's two) is offered fewer than Codex has.
+   */
+  bundledModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
+    return this.askModels(this.opts.env ?? process.env, opts, ['--bundled'])
+  }
+
+  private askModels(env: NodeJS.ProcessEnv, opts: { signal?: AbortSignal }, extra: string[] = []): Promise<DriverModel[]> {
     return new Promise<DriverModel[]>((resolvePromise, rejectPromise) => {
       const bin = this.opts.bin ?? 'codex'
       const spawn = this.opts.spawn ?? (nodeSpawn as unknown as SpawnLike)
-      const child = spawn(bin, ['debug', 'models'], { cwd: process.cwd(), env })
+      const asked = ['debug', 'models', ...extra]
+      const child = spawn(bin, asked, { cwd: process.cwd(), env })
       let settled = false
       const settle = (answer: { models: DriverModel[] } | { error: string; code?: string }) => {
         if (settled) return
@@ -136,7 +146,7 @@ export class CodexDriver implements Driver {
       })
       child.on('close', code => {
         const said = oneLine(Buffer.concat(err).toString('utf8'))
-        if (code !== 0) return settle({ error: `\`${bin} debug models\` failed (code ${code})${said ? `: ${said}` : ''}` })
+        if (code !== 0) return settle({ error: `\`${bin} ${asked.join(' ')}\` failed (code ${code})${said ? `: ${said}` : ''}` })
         settle(parseCodexModels(Buffer.concat(out).toString('utf8')))
       })
     })

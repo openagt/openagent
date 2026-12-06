@@ -14,6 +14,7 @@ A word in the prompt picks what the scripted agent does:
 | `ask` | asks "Which way?" and waits for the answer |
 | `hold` | waits for `<checkout>/.openagent/go` before its first turn, so it is certainly still working |
 | `commit` | commits a file, so its branch holds work to push |
+| `edit` | reads the checkout's README.md and adds a line to it: an opened step says the file by its path in the project, and "Open diff" shows the change |
 | `refuse` | the host refuses it, and the page says why |
 | `agents` | its coding agent starts subagents of its own, one of which fails, and it keeps working until it is stopped; with `many`, more of them |
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |

@@ -667,6 +667,14 @@ test('CodexDriver.listModels asks `codex debug models`, and says why when Codex 
   await assert.rejects(new CodexDriver({ bin: '/nonexistent-openagent-test/codex' }).listModels(), { code: 'ENOENT', message: /could not start/ })
 })
 
+test('CodexDriver.bundledModels asks `codex debug models --bundled`: the models Codex ships with, cut to the ones it lists; says why when it cannot', async () => {
+  let asked: readonly string[] = []
+  const models = await new CodexDriver({ spawn: fakeSpawn([CATALOG], args => (asked = args)) }).bundledModels()
+  assert.deepEqual(asked, ['debug', 'models', '--bundled'])
+  assert.equal(models.length, 3)
+  await assert.rejects(new CodexDriver({ spawn: fakeSpawn([], undefined, 2) }).bundledModels(), /`codex debug models --bundled` failed \(code 2\)/)
+})
+
 test('a Codex change to files that finished says each file it changed: lines added and removed, and the files it made', async () => {
   const events: DriverEvent[] = []
   const change = (id: string, changes: unknown[], status = 'completed') => item(false, { type: 'fileChange', id, changes, status })

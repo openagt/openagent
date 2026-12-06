@@ -91,6 +91,8 @@ export interface UiPaneProps {
   agentId?: string
   /** How many events the run's feed has shown: it grows each time the agent does something. Absent on the project's own page. */
   activity?: number
+  /** On a pane that lists what a run changed (`changes`): the changed file a click in the chat asked to see, by its path in the checkout or whole. `at` tells one ask from the next. */
+  reveal?: { path: string; at: number }
   /** On a pane that shows a run's files (`files`): the file a click in the chat asked to see, by its path as the agent named it. `at` tells one ask from the next. */
   show?: { path: string; at: number }
   /** The run's copied repo the pane is opened on, in a tab of its own: its name in the session's folder. Absent: the project. */
@@ -344,7 +346,7 @@ export interface ViewPlaces {
       /** Its name: on its tab, and in the panel's "+" and list. */
       label: string
       icon: UiIcon
-      /** It lists what a run changed: the count of changes in a session's Activity panel opens it. */
+      /** It lists what a run changed: the count of changes in a session's Activity panel opens it, and an edit's "Open diff" in the chat, handing it the file as `reveal`. */
       changes?: true
       /** It shows a run's files: a file named in the chat opens it, handing it the file as `show`. */
       files?: true

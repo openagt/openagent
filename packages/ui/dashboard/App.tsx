@@ -19,7 +19,7 @@ import { PaneLayout, PanesProvider } from './components/Panes.js'
 import { SubagentsPanel } from './components/SubagentsPanel.js'
 import { BackgroundTasksPane } from './components/BackgroundTasksPane.js'
 import { backgroundWait } from './components/EventList.js'
-import { RunCalls } from './components/ToolCalls.js'
+import { Checkout, RunCalls } from './components/ToolCalls.js'
 import { PagesBar, PhoneBar, PhoneBarActions, PhoneBarCount } from './components/PhoneBar.js'
 import { cn } from './lib/utils.js'
 import { usePolled } from './lib/use-async.js'
@@ -848,9 +848,11 @@ export function App() {
                 subagents={
                   hasSubagents ? (
                     <RunCalls.Provider value={runCalls}>
-                      <CallDetailsOf projectId={projectId} agentId={agentId}>
-                        <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={selectedAgent?.status === 'running'} />
-                      </CallDetailsOf>
+                      <Checkout.Provider value={selectedAgent?.workspace}>
+                        <CallDetailsOf projectId={projectId} agentId={agentId}>
+                          <SubagentsPanel projectId={projectId} agentId={agentId} events={events} live={selectedAgent?.status === 'running'} />
+                        </CallDetailsOf>
+                      </Checkout.Provider>
                     </RunCalls.Provider>
                   ) : undefined
                 }

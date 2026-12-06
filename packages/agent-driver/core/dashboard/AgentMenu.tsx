@@ -300,7 +300,7 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
       <SetupRow icon={<Bot aria-hidden />} label="Coding agent">
         <Segmented size="sm" label="Coding agent" value={current?.value ?? null} disabled={busy} options={agents.map(agent => ({ value: agent.value, label: agent.label, ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}) }))} onChange={onAgent} />
       </SetupRow>
-      <SetupRow icon={<Sparkles aria-hidden />} label="Model">
+      <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(current?.fewerNote !== undefined ? { note: current.fewerNote } : {})}>
         {current && current.models.length > 0 ? (
           <ModelRow models={current.models} model={model} busy={busy} onModel={onModel} />
         ) : (
@@ -332,8 +332,8 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
 }
 
 /**
- * The launcher's models (his pick A, 2026-12-01): the newest of each family in view, the others
- * under More, whose press says the model while it is one of them.
+ * The launcher's models (his pick A, 2026-12-01): four or fewer all in view; of more, the newest of
+ * each family in view, the others under More, whose press says the model while it is one of them.
  */
 function ModelRow({ models, model, busy, onModel }: { models: AgentOption['models']; model: string | undefined; busy: boolean; onModel: (model: string) => void }) {
   const { newest, more } = newestAndMore(models)

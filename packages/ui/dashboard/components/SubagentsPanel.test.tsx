@@ -265,7 +265,7 @@ describe('the subagent a row opened', () => {
     expect(screen.getByText('Model claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Its prompt' }).textContent).toContain('Read how the pages are served.\nStart at server.ts.')
     expect(screen.getByText('The pages are served by server.ts.')).toBeTruthy()
-    expect(screen.getByText('Read src/server.ts')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Read server.ts' }).parentElement!.textContent).toMatch(/^Read src\/server\.ts/)
     expect(screen.queryByText('The main agent’s own words.')).toBeNull()
     // It has no page, no Stop and no branch of its own.
     expect(screen.queryByRole('button', { name: 'Open its page' })).toBeNull()

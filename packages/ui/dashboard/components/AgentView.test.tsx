@@ -376,6 +376,46 @@ describe('the feed fills in one step (first visit)', () => {
   })
 })
 
+describe("an opened edit's \"Open diff\" in the chat", () => {
+  const WS = '/repo/.branches/agent-1'
+  const events = [
+    { kind: 'driver', event: { type: 'start', prompt: 'go' } },
+    { kind: 'driver', event: { type: 'action', label: 'Edit', detail: `${WS}/docs/A.md`, id: 'c1' } },
+    { kind: 'driver', event: { type: 'output', id: 'c1', text: 'ok', changed: [{ path: `${WS}/docs/A.md`, added: 2, removed: 1 }] } },
+    { kind: 'driver', event: { type: 'text', text: 'Done.' } },
+    { kind: 'driver', event: { type: 'result', text: 'Done.' } },
+    { kind: 'end', ok: true },
+  ] as RunEvent[]
+  const withPanels = (ui: ReactNode, panes: MountedView<'chat.pane'>[]) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.pane': panes } })}>{ui}</ModulesContext.Provider>
+  const panel = (over: object) => ({ place: 'chat.pane' as const, id: 'changes', label: 'Changes', icon: () => null, View: () => null, package: '@openagt/ui-pane-changes', projects: ['p1'], ...over })
+  const openEdit = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Worked/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
+  }
+
+  test("with a pane that lists changes, it is there and asks this session's page for that file", async () => {
+    const { useRevealedChange, forgetReveals } = await import('../lib/reveal.js')
+    forgetReveals()
+    const Asked = () => <span data-testid="asked">{useRevealedChange('p1/run-1')?.path ?? ''}</span>
+    onAgent.mockResolvedValue(events)
+    render(withPanels(<>{view({ events, card: { status: 'done', workspace: WS } })}<Asked /></>, [panel({ changes: true as const })]))
+    await openEdit()
+    fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
+    expect(screen.getByTestId('asked').textContent).toBe('docs/A.md')
+  })
+
+  test('with no such pane, or one of another project, there is none', async () => {
+    onAgent.mockResolvedValue(events)
+    const { unmount } = render(withPanels(view({ events, card: { status: 'done', workspace: WS } }), [panel({})]))
+    await openEdit()
+    expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
+    unmount()
+    render(withPanels(view({ events, card: { status: 'done', workspace: WS } }), [panel({ changes: true as const, projects: ['p2'] })]))
+    await openEdit()
+    expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
+  })
+})
+
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
   const Notice = ({ agentId, working, host }: UiRunNoticeProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {

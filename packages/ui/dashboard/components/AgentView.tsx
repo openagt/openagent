@@ -20,7 +20,7 @@ import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } fro
 import { AgentFeed } from './AgentFeed.js'
 import { IssueLinks } from '../lib/markdown-links.js'
 import { useProjects } from '../lib/shell-projects.js'
-import { OpenFile, RunCalls } from './ToolCalls.js'
+import { Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
 import { ModuleSlot } from './ModulePageView.js'
@@ -171,7 +171,7 @@ export function AgentView({
   const notices = useMountedModules().views['chat.notice'].filter(notice => notice.projects.includes(projectId))
   // What a row of the chat opens in a pane beside it: a changed file, a file a step names
   // ("Read index.html"), a live screen, a subagent.
-  const { onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
+  const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
   const toggle = useCallback(() => setOpen(o => !o), [])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
@@ -417,6 +417,8 @@ export function AgentView({
         // opens at its own place, not where the one before was left.
         <IssueLinks.Provider value={issueLinks}>
         <OpenFile.Provider value={onOpenFile}>
+        <OpenChange.Provider value={onOpenChange}>
+        <Checkout.Provider value={workspace}>
         <RunCalls.Provider value={ranOn?.calls}>
         <CallDetailsOf projectId={projectId} agentId={agentId}>
         <AgentFeed
@@ -445,6 +447,8 @@ export function AgentView({
         />
         </CallDetailsOf>
         </RunCalls.Provider>
+        </Checkout.Provider>
+        </OpenChange.Provider>
         </OpenFile.Provider>
         </IssueLinks.Provider>
       )}
