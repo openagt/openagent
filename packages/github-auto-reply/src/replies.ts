@@ -36,9 +36,13 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * Only a thread whose run is this machine's and has ended: only this machine holds that run's
  * conversation, and a thread another run still works on is that run's.
  *
- * New, for a run, is after it last ended: no time is kept anywhere. Something that comes while the
- * run still works is found at the first look after it ends; and what came before it ended, the run
- * saw or left, so a red check it chose to leave does not wake it again and again. For a thread no
+ * New, for a run, is after its last turn began, as its record says (`turnStartedAt`): no time is
+ * kept anywhere else. Something that comes while the run still works is found at the first look
+ * after it ends, even if the run looked at the thread as it began (vikejs/vike#3841); what came
+ * before, the run was handed, that turn's prompt, or saw as it began, or left. So nothing wakes it
+ * twice: a red check it chose to leave wakes it at most once, after the turn it turned red in. A
+ * record from before the runner kept that time, or of a run whose agent never started, counts
+ * from its end. For a thread no
  * run is on, new is after the row was switched on on this machine (`--since`): a call made before
  * starts nothing. Without `--since`, no run is started.
  *
@@ -61,7 +65,7 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
  *   agent's own. Also a check that turned red, with no word, nobody writes one; and a conflict with
  *   the base branch, once the base branch moved.
- * All that came since the run ended is handed to it in one wake.
+ * All that came since its last turn began is handed to it in one wake.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
@@ -279,13 +283,14 @@ export type Told = { run: string; text: string } | { for: string; branch?: strin
  */
 export type Answer = Told & { seen: string[]; by?: string; as?: string }
 
-/** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when it ended, its machine, the GitHub account it worked as. */
+/** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when its last turn began and when it ended, its machine, the GitHub account it worked as. */
 interface Ran {
   id: string
   branch?: string
   for?: string
   copyPrs: string[]
   running: boolean
+  turnStartedAt?: string
   endedAt?: string
   host?: string
   as?: string
@@ -302,6 +307,7 @@ function ran(card: RunCard): Ran {
     ...(card.branch !== undefined ? { branch: card.branch } : {}),
     ...(typeof started === 'string' ? { for: started } : {}),
     running: card.status === 'running',
+    ...(card.turnStartedAt !== undefined ? { turnStartedAt: card.turnStartedAt } : {}),
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(typeof host === 'string' ? { host } : {}),
     ...(typeof as === 'string' ? { as } : {}),
@@ -337,8 +343,9 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
     // The agent's own pull request: its run made the branch, and no run was started for the request. Every word of a
     // maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
     const own = thread.kind === 'pull request' && !its.some(r => r.for === thread.url)
-    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], last.endedAt!)
-    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since you ended:`, came), ...(last.as !== undefined ? { as: last.as } : {}) })
+    // Since its last turn began, not since it ended: what came while it worked, it may not have seen.
+    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], last.turnStartedAt ?? last.endedAt!)
+    if (came.length > 0) answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since your last turn began:`, came), ...(last.as !== undefined ? { as: last.as } : {}) })
   }
   return answers
 }

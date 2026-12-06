@@ -66,7 +66,7 @@ test("a pull request is the run's whose branch it is: one the run's record never
   )
   assert.deepEqual(
     answersFor(threads, [card('r7', undefined, { branch: 'agent-footer' })], 'this-box').map(a => a.text),
-    ['On your pull request #7 (https://github.com/o/r/pull/7), since you ended:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Make it bold.'],
+    ['On your pull request #7 (https://github.com/o/r/pull/7), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Make it bold.'],
   )
 })
 
@@ -78,7 +78,7 @@ test("a pull request from the fork this machine pushes to is the run's whose bra
   const cards = [card('r9', undefined, { branch: 'agent-footer' })]
   assert.deepEqual(
     answersFor(parseThreads(answer(prs), 'agent/r'), cards, 'this-box').map(a => a.text),
-    ['On your pull request #9 (https://github.com/o/r/pull/9), since you ended:\n- The check "test" failed (u-test).'],
+    ['On your pull request #9 (https://github.com/o/r/pull/9), since your last turn began:\n- The check "test" failed (u-test).'],
   )
   assert.deepEqual(answersFor(parseThreads(answer(prs)), cards, 'this-box'), [], 'no fork pushed to: both are another fork')
 })
@@ -166,7 +166,7 @@ test('a run is told only what came after it ended, oldest first, under its threa
   assert.deepEqual(answersFor(threads, [card('r1', 1), card('r2', 2), card('r9', 9)], 'this-box'), [
     {
       run: 'r1',
-      text: ['On your pull request #1 (https://github.com/o/r/pull/1), since you ended:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent First.', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Second.'].join('\n'),
+      text: ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent First.', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Second.'].join('\n'),
       seen: ['C-rom', 'C-rom'],
     },
   ])
@@ -190,9 +190,9 @@ test("a run started for a thread is that thread's: an issue's call continues it,
   assert.deepEqual(
     answersFor(threads, cards, 'this-box').map(a => [who([a])[0], a.text.split('\n')[0]]),
     [
-      ['ri', 'On issue #5 (https://github.com/o/r/issues/5), since you ended:'],
-      ['ri', 'On your pull request #31 (https://github.com/o/r/pull/31), since you ended:'],
-      ['rq', 'On pull request #32 (https://github.com/o/r/pull/32), since you ended:'],
+      ['ri', 'On issue #5 (https://github.com/o/r/issues/5), since your last turn began:'],
+      ['ri', 'On your pull request #31 (https://github.com/o/r/pull/31), since your last turn began:'],
+      ['rq', 'On pull request #32 (https://github.com/o/r/pull/32), since your last turn began:'],
     ],
   )
   assert.deepEqual(answersFor(threads, cards, 'this-box').find(a => 'run' in a && a.run === 'rq')?.text.split('\n').slice(1), ['- @rom commented (https://github.com/o/r/pull/1#c-rom):', '/agent fix the test'], "a person's red check, and words there with no call, are none of the agent's")
@@ -256,7 +256,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     const replies = await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ run: 'r1', text: 'On your pull request #1 (https://github.com/o/r/pull/1), since you ended:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?' }], 'the run and its words, as the scheduler reads them')
+    assert.deepEqual(replies, [{ run: 'r1', text: 'On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?' }], 'the run and its words, as the scheduler reads them')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -484,7 +484,7 @@ test("on the agent's own pull request, every maintainer's comment, review and li
     {
       run: 'r1',
       text: [
-        'On your pull request #3820 (https://github.com/o/r/pull/3820), since you ended:',
+        'On your pull request #3820 (https://github.com/o/r/pull/3820), since your last turn began:',
         '- @rom reviewed (u-review):\nMostly good.',
         '- @rom on src/a.ts line 7 (https://github.com/o/r/pull/3820#discussion_r1):\nSuggestion: use `satisfies` here.',
         '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks, one more thing below.',
@@ -508,8 +508,45 @@ test("a session with no project that worked on a copy of the project is the run 
   assert.deepEqual(answersFor(threads, [session], 'this-box'), [
     {
       run: 's1',
-      text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since you ended:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
+      text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
       seen: ['IC_1'],
     },
   ])
+})
+
+test("a word that lands on the run's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {
+  // Its first turn left a red check; the comment that woke its second turn came before that turn began.
+  const threads = parseThreads(
+    answer([
+      pr(3841, {
+        comments: { nodes: [comment('brillout', 'Use the helper.', '2026-12-06T15:05:00Z', 'OWNER', 'IC_1')] },
+        reviews: {
+          nodes: [
+            {
+              id: 'PRR_1',
+              author: { login: 'brillout' },
+              authorAssociation: 'OWNER',
+              body: '',
+              state: 'COMMENTED',
+              submittedAt: '2026-12-06T15:18:34Z',
+              url: 'u-review',
+              comments: { nodes: [{ ...comment('brillout', "Why? Let's remove?", '2026-12-06T15:18:34Z', 'OWNER', 'PRRC_1'), path: 'src/a.ts', line: 3, url: 'https://github.com/o/r/pull/3841#discussion_r1' }] },
+            },
+          ],
+        },
+        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: '2026-12-06T14:20:00Z', detailsUrl: 'u-test' }] } } } }] },
+      }),
+    ]),
+  )
+  // It began at 14:00, and its last turn worked from 15:12 to 15:20.
+  const turn = (startedAt: string, endedAt: string): RunCard => card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: startedAt, endedAt })
+  assert.deepEqual(answersFor(threads, [turn('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')], 'this-box'), [
+    {
+      run: 'r1',
+      text: ["On your pull request #3841 (https://github.com/o/r/pull/3841), since your last turn began:", "- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r1):\nWhy? Let's remove?"].join('\n'),
+      seen: ['PRRC_1'],
+    },
+  ])
+  assert.deepEqual(answersFor(threads, [turn('2026-12-06T15:20:10.000Z', '2026-12-06T15:30:00.000Z')], 'this-box'), [], 'the turn it woke was handed it: nothing wakes the run twice')
+  assert.deepEqual(answersFor(threads, [card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', endedAt: '2026-12-06T15:20:00.000Z' })], 'this-box'), [], 'a record that says no turn counts from its end')
 })
