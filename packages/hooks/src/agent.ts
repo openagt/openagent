@@ -109,11 +109,12 @@ export interface RunAgent {
    */
   models?(opts?: { fresh?: boolean; caller?: TeamCaller }): Promise<DriverModel[]>
   /**
-   * How many models its program ships with, before an account's own list is fetched (Codex's
-   * bundled catalog): a picker says so when {@link models} offers fewer on the account, as a free
-   * plan's does. Rejects where it cannot say. Absent: its list is the same on every account.
+   * The models its program ships with, before an account's own list is fetched (Codex's bundled
+   * catalog), in its own order: a picker greys out the ones {@link models} does not offer on the
+   * account, as a free plan's does not. Rejects where it cannot say. Absent: its list is the same
+   * on every account.
    */
-  shippedModels?(): Promise<number>
+  shippedModels?(): Promise<DriverModel[]>
   /**
    * The model and the effort its own settings on this computer name, the project's in `cwd` and the
    * person's, which `personal.skills` off leaves out: what a run takes where none is picked.

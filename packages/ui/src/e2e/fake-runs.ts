@@ -111,7 +111,7 @@ export function readyAgents(module: ModuleDefinition): ModuleDefinition {
         ...agent,
         ready: async () => ({ problems: [], warnings: [] }),
         models: async () => MODELS[agent.id] ?? [],
-        ...(agent.shippedModels ? { shippedModels: async () => (MODELS[agent.id] ?? []).length } : {}),
+        ...(agent.shippedModels ? { shippedModels: async () => MODELS[agent.id] ?? [] } : {}),
         saved: async () => ({ effort: () => undefined }),
       })),
     },

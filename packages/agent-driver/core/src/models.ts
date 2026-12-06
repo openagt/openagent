@@ -1,4 +1,4 @@
-import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
+import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent, TeamCaller } from '@openagt/hooks'
 import { accountRotation } from './accounts/rotation.js'
 
 // Which models a coding agent offers (`RunAgent.models`), as the agent itself answers. An adapter
@@ -7,11 +7,11 @@ import { accountRotation } from './accounts/rotation.js'
 // CLI, so a menu opened again never waits on one.
 
 /**
- * What one coding agent offers: its models, and how many its program ships with where it says
+ * What one coding agent offers: its models, and the ones its program ships with where it says
  * (`shipped`, {@link RunAgent.shippedModels}); or why it could not say, `missing` when its CLI is
  * not on the computer, or not one it can run.
  */
-export type AgentModels = { models: DriverModel[]; shipped?: number } | { models: []; error: string; missing?: true }
+export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
 /** What a read of an agent's models is for: asked again (`fresh`), and whose runs' first account it is asked on (`caller`, on a machine shared by a team). */
 export interface ModelsRead {
@@ -54,6 +54,21 @@ export function firstAccountOf(logins: AgentLogins, caller: TeamCaller | undefin
   return accountRotation(logins, caller ? { caller } : {}).first(env)
 }
 
+/** The account an agent's models are asked on, as a picker names it: its name, and who it is at the agent's service where the agent says. */
+export interface ModelsAccount {
+  name: string
+  email?: string
+  plan?: string
+}
+
+/** The account {@link modelsOnAccounts} asks `caller`'s models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
+export async function modelsAccountOf(logins: AgentLogins, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv = process.env): Promise<ModelsAccount | undefined> {
+  const account = firstAccountOf(logins, caller, env)
+  if (!account) return undefined
+  const who = await logins.whoIs(account, env).catch((): LoginWho => ({}))
+  return { name: account.name, ...(who.email !== undefined ? { email: who.email } : {}), ...(who.plan !== undefined ? { plan: who.plan } : {}) }
+}
+
 /**
  * An agent's models asked on the account its runs take first, the one its launcher picked for the
  * read's caller: `ask` is given the rotation to ask through, which starts on that account. Two
@@ -70,7 +85,7 @@ export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRot
 }
 
 /**
- * What `agent` says it offers, and how many models its program ships with when it can say; or why
+ * What `agent` says it offers, and the models its program ships with when it can say; or why
  * it could not say: in words, and whether its program is missing.
  */
 export async function modelsOf(agent: RunAgent, opts: ModelsRead = {}): Promise<AgentModels> {
@@ -78,8 +93,8 @@ export async function modelsOf(agent: RunAgent, opts: ModelsRead = {}): Promise<
   const shipped = agent.shippedModels?.().catch(() => undefined)
   return agent.models(opts).then(
     async models => {
-      const count = await shipped
-      return { models, ...(count !== undefined ? { shipped: count } : {}) }
+      const ships = await shipped
+      return { models, ...(ships !== undefined ? { shipped: ships } : {}) }
     },
     (err: unknown) => ({ models: [], error: err instanceof Error ? err.message : String(err), ...(['ENOENT', 'EACCES'].includes(String((err as NodeJS.ErrnoException).code)) ? { missing: true as const } : {}) }),
   )

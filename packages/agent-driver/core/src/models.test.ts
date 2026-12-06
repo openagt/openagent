@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { firstAccountOf, modelsAskedOnce, modelsOf } from './models.js'
+import { firstAccountOf, modelsAccountOf, modelsAskedOnce, modelsOf } from './models.js'
 import { OWN_NAME, accountsPath, addAccount, chooseFirst, shareAccount, useFirst } from './accounts/accounts.js'
 import { testLogins } from './accounts/test-logins.js'
 import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
@@ -72,14 +72,30 @@ test('what an agent says it offers names why it could not say, and marks a progr
   assert.deepEqual(await modelsOf(agent()), { models: [], error: 'this agent cannot list its models' })
 })
 
-test('what an agent offers carries how many models its program ships with, where it can say', async () => {
+test('what an agent offers carries the models its program ships with, where it can say', async () => {
   const luna = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
-  const shipping = (shipped: () => Promise<number>) => ({ ...agent(async () => luna), shippedModels: shipped })
-  assert.deepEqual(await modelsOf(shipping(async () => 11)), { models: luna, shipped: 11 })
+  const bundled = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...luna]
+  const shipping = (shipped: () => Promise<DriverModel[]>) => ({ ...agent(async () => luna), shippedModels: shipped })
+  assert.deepEqual(await modelsOf(shipping(async () => bundled)), { models: luna, shipped: bundled })
   // A bundled list that cannot be read says nothing of it.
   assert.deepEqual(await modelsOf(shipping(async () => Promise.reject(new Error('no --bundled here')))), { models: luna })
   // An agent that could not list its models says why, whatever it ships with.
-  assert.deepEqual(await modelsOf({ ...agent(async () => Promise.reject(new Error('it said no'))), shippedModels: async () => 11 }), { models: [], error: 'it said no' })
+  assert.deepEqual(await modelsOf({ ...agent(async () => Promise.reject(new Error('it said no'))), shippedModels: async () => bundled }), { models: [], error: 'it said no' })
+})
+
+test('the account the models are asked on says who it is at the agent\'s service: its email and plan, where the agent says', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'models-account-'))
+  try {
+    const env = { XDG_CONFIG_HOME: dir }
+    addAccount('Rom', 'codex-pro', accountsPath('codex', env))
+    useFirst('Rom', accountsPath('codex', env))
+    const codex = testLogins('codex', { whoIs: async account => (account.name === 'Rom' ? { email: 'rom@example.com', plan: 'pro' } : {}) })
+    assert.deepEqual(await modelsAccountOf(codex, undefined, env), { name: 'Rom', email: 'rom@example.com', plan: 'pro' })
+    // Who it is that cannot be read leaves its name alone.
+    assert.deepEqual(await modelsAccountOf({ ...codex, whoIs: async () => Promise.reject(new Error('no login')) }, undefined, env), { name: 'Rom' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("the account a list's runs take first is read from that list", () => {
