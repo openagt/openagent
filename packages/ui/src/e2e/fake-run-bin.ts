@@ -25,7 +25,7 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { FakeDriver, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
@@ -168,11 +168,26 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       throw new Error(FAILURE)
     }
     if (prompt.includes('hold') || fansOut || waitsOnCommand) {
+      // Working, it reads its inbox as a real run's turn does: a message at once, one for later held, and said so in its log.
+      const inbox = join(dir, 'inbox.jsonl')
+      const reading = readInbox(
+        inbox,
+        {
+          steer: message => {
+            void log.record({ type: 'steered', text: message.text, id: message.id }).then(() => reading.landed(message.id))
+            return true
+          },
+        },
+        undefined,
+        event => void log.record(event),
+      )
       while (!stop.signal.aborted && !(await exists(join(dir, 'go')))) {
         // Its checkout removed under it (the demo's home gone): nothing is left to release it or to write to.
         if (!(await exists(checkout))) return
         await new Promise(r => setTimeout(r, 50))
       }
+      // What it held goes back to the inbox, for the prompts after its turn.
+      for (const line of await reading.over()) await appendInbox(inbox, line)
     }
     if (prompt.includes('commit') && !continued) {
       await writeFile(join(checkout, 'work.txt'), `${prompt}\n`)

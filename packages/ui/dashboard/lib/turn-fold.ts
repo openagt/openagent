@@ -168,7 +168,7 @@ export function turnWork(events: readonly RunEvent[]): Map<RunEvent | undefined,
 }
 
 /** The events that tell nothing of whether the agent is still at its turn: bookkeeping beside it. */
-const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', 'account', 'session', 'notice'])
+const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', 'account', 'session', 'notice', 'queued', 'unqueued'])
 
 /**
  * Whether the log's last turn has ended, by the log itself: the last thing the agent did after its
