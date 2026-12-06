@@ -20,6 +20,9 @@ const hint = 'text-xs text-muted-foreground'
 /** A field typed into or picked from, on a phone: a finger's 44, as the form's presses. */
 export const PHONE_FIELD = 'max-md:h-11'
 
+/** The model choice that follows the person: a run its row names no model for starts on their own pick for its agent, with its effort, as their sessions do. */
+export const YOUR_PICK = 'Your pick for new sessions'
+
 /**
  * A form's foot: where it is kept, then its presses. It stays in view at the window's foot (on a phone,
  * on the bar of pages) while the form is longer than the window, and what scrolls under it fades out
@@ -432,19 +435,18 @@ export function PublishField({ gitHost, own, pick, disabled, onChange }: { gitHo
   )
 }
 
-/** The model a row's runs start on, while a person picks: the one that follows from its skill and the scheduler (`skill`), or a model's id. */
+/** The model a row's runs start on, while a person picks: the one that follows from its skill and the person's own pick (`skill`), or a model's id. */
 export type ModelDraft = 'skill' | (string & {})
 
 /**
  * "Which agent" and "Which model": the coding agent a row's runs are on, and the model they start
  * on. An agent whose own skills folder does not hold the row's skill cannot run it, and is
  * offered greyed with why. The models are the picked agent's own list; the first choice is the
- * one that follows when nobody picks: what the skill names, else the scheduler's model on Claude
- * Code, else the agent's own default. Picking another agent starts its model from that choice.
+ * one that follows when nobody picks: what the skill names, else the person's own pick for that
+ * agent, as their sessions start on. Picking another agent starts its model from that choice.
  */
 export function RunsOnFields({
   command,
-  schedulerModel,
   agents,
   agent,
   model,
@@ -452,8 +454,6 @@ export function RunsOnFields({
   onChange,
 }: {
   command: Pick<SchedulerCommand, 'skillModel' | 'skillModelAgent' | 'able'>
-  /** The scheduler's own model, which a run on Claude Code starts on when nothing else names one. */
-  schedulerModel: string | undefined
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
   agent: AgentName
@@ -463,7 +463,7 @@ export function RunsOnFields({
 }) {
   const lists = agents.find(a => a.value === agent)
   const listed = lists?.models ?? []
-  const follows = agent === command.skillModelAgent && command.skillModel !== undefined ? `As the skill says (${modelLabel(agents, agent, command.skillModel)})` : agent === DEFAULT_AGENT ? `The scheduler's model${schedulerModel !== undefined ? ` (${modelLabel(agents, agent, schedulerModel)})` : ''}` : `${AGENT_LABELS[agent]}'s own default`
+  const follows = agent === command.skillModelAgent && command.skillModel !== undefined ? `As the skill says (${modelLabel(agents, agent, command.skillModel)})` : YOUR_PICK
   const unable = AGENTS.filter(a => !command.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
   const models = [{ value: 'skill', label: follows }, ...listed, ...(model !== 'skill' && !listed.some(m => m.value === model) ? [{ value: model, label: model }] : [])]

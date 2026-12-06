@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import type { GitRunner, Settings } from '@openagt/hooks'
 import { PUBLISH_LEVELS, type Publish } from '@openagt/agent-driver'
-import { DEFAULT_AGENT, DEFAULT_MODEL, DEFAULT_PUBLISH, DEFAULT_SPEND_OFFSET, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
+import { DEFAULT_AGENT, DEFAULT_PUBLISH, DEFAULT_SPEND_OFFSET, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
 import { sinceNow, type PacePick } from './pace.js'
 import { readPicks, samePicks, savePicks } from './picks.js'
@@ -85,8 +85,6 @@ export interface State {
   on: boolean
   /** Whether the scheduler's process outlives whatever started it. Read by `stop --unless-keep-alive` only, the line a dashboard runs when it closes. */
   keepAlive: boolean
-  /** The model a scheduled run on Claude Code starts on, where neither its command's skill nor a person names another. */
-  model: string
   /** How far past the spend boundary a run may still start, in percentage points. */
   spendOffset: number
   /** The scheduled commands this machine switched on, each with when it was, ISO, kept in OpenAgent's settings. Every command starts switched off: a skill that arrives in a project starts no agent by itself. */
@@ -125,7 +123,7 @@ const PICKS = ['switches', 'publishes', 'paces', 'agents', 'runsOn', 'models'] a
 /** One of the maps the state keeps a person's picks for a command in. */
 export type PickKey = (typeof PICKS)[number]
 
-export const DEFAULT_STATE: State = { on: false, keepAlive: false, model: DEFAULT_MODEL, spendOffset: DEFAULT_SPEND_OFFSET }
+export const DEFAULT_STATE: State = { on: false, keepAlive: false, spendOffset: DEFAULT_SPEND_OFFSET }
 
 export function stateDir(repo: string): string {
   return join(repo, STATE_DIR)
@@ -150,7 +148,8 @@ async function readStateFile(repo: string): Promise<State> {
   if (raw === undefined) return { ...DEFAULT_STATE }
   try {
     const parsed = JSON.parse(raw) as Partial<State>
-    const { switches: _switches, paces: _paces, ...kept } = parsed && typeof parsed === 'object' ? parsed : {}
+    // The scheduler's own model, which its runs once started on, is gone: they start on the person's pick.
+    const { switches: _switches, paces: _paces, model: _model, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown }
     return { ...DEFAULT_STATE, ...kept }
   } catch {
     return { ...DEFAULT_STATE }
@@ -309,18 +308,16 @@ export function agentInForce(state: State, command: Pick<ScheduledCommand, 'name
 }
 
 /**
- * The model a run of a command starts on, on this machine, given the agent it is on: the one a
+ * The model the command names for a run of it on this machine, given the agent it is on: the one a
  * person picked here for that agent; else the one its skill names for that agent
- * ({@link ScheduledCommand.model}); else, on Claude Code, the scheduler's own model. Nothing on
- * any other agent: the run then starts on that agent's own default. A pick made for another agent
- * is no pick: the agent a command runs on can change without a person's doing, when its skill
- * comes to name one or reaches another agent's folder.
+ * ({@link ScheduledCommand.model}). None: the run starts on the person's own pick for that agent,
+ * as their sessions do. A pick made for another agent is no pick: the agent a command runs on can
+ * change without a person's doing, when its skill comes to name one or reaches another agent's folder.
  */
 export function modelInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'agent' | 'model'>, agent: AgentName): string | undefined {
   const pick = state.models?.[command.name]
   if (pick && typeof pick === 'object' && pick.agent === agent && typeof pick.model === 'string' && pick.model.trim()) return pick.model
-  if (command.model !== undefined && agent === (command.agent ?? DEFAULT_AGENT)) return command.model
-  return agent === DEFAULT_AGENT ? state.model : undefined
+  return command.model !== undefined && agent === (command.agent ?? DEFAULT_AGENT) ? command.model : undefined
 }
 
 /** The state with the coding agent of one command picked, or the pick taken back when there is none. The model picked for the command goes with it either way: a model is one agent's. */

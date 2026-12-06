@@ -85,14 +85,14 @@ export function agentOf(command: Pick<SchedulerCommand, 'home' | 'runsOn'>): Age
 }
 
 /**
- * The model a row's runs start on, on this machine, given the agent they are on: the one picked
- * here for that agent; else the one its skill names for that agent; else, on Claude Code, the
- * scheduler's own. Nothing on another agent: its runs start on that agent's own default. The same
- * rule the scheduler follows. `agent` may be one being tried in the panel: the pick, made for the
- * agent the runs are on now, does not go with another.
+ * The model a row names for its runs on this machine, given the agent they are on: the one picked
+ * here for that agent; else the one its skill names for that agent. None: they start on the
+ * person's own pick for that agent, as their sessions do. The same rule the scheduler follows.
+ * `agent` may be one being tried in the panel: the pick, made for the agent the runs are on now,
+ * does not go with another.
  */
-export function modelOf(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'model' | 'skillModel' | 'skillModelAgent'>, schedulerModel: string | undefined, agent: AgentName = agentOf(command)): string | undefined {
-  return (agent === agentOf(command) ? command.model : undefined) ?? (agent === command.skillModelAgent ? command.skillModel : undefined) ?? (agent === DEFAULT_AGENT ? schedulerModel : undefined)
+export function modelOf(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'model' | 'skillModel' | 'skillModelAgent'>, agent: AgentName = agentOf(command)): string | undefined {
+  return (agent === agentOf(command) ? command.model : undefined) ?? (agent === command.skillModelAgent ? command.skillModel : undefined)
 }
 
 /** A coding agent as the page is given it: its name for a run, its label, and the models it lists. */
@@ -112,10 +112,10 @@ export function modelLabel(agents: readonly AgentModels[], agent: AgentName, id:
 /** What a row that also resumes runs says beside its picks: a run it continues keeps its own. */
 export const EACH_KEEPS_OWN = 'A run it continues goes on with the coding agent, model and publish level that started it'
 
-/** What a row's runs are on, for its line: the agent, and the model when one is named ("Claude Code, Opus 5.5"; "Codex"). */
-export function runsOnWords(command: SchedulerCommand, schedulerModel: string | undefined, agents: readonly AgentModels[]): string {
+/** What a row's runs are on, for its line: the agent, and the model when the row names one ("Claude Code, Opus 5.5"; "Codex"). */
+export function runsOnWords(command: SchedulerCommand, agents: readonly AgentModels[]): string {
   const agent = agentOf(command)
-  const model = modelOf(command, schedulerModel, agent)
+  const model = modelOf(command, agent)
   return model === undefined ? AGENT_LABELS[agent] : `${AGENT_LABELS[agent]}, ${modelLabel(agents, agent, model)}`
 }
 
@@ -171,8 +171,6 @@ export interface SchedulerRow {
   keepAlive: boolean
   /** Whether the scheduler's own process is alive on this machine. */
   running: boolean
-  /** The model every scheduled run starts on. */
-  model?: string
   /** How far past the quota boundary the project's scheduled runs may still start, in percentage points. */
   spendOffset?: number
   lastTick?: { at: string; decisions: TickDecision[]; note?: string }
@@ -265,7 +263,6 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     on: state['on'] === true,
     keepAlive: state['keepAlive'] === true,
     running: state['running'] === true,
-    ...(typeof state['model'] === 'string' ? { model: state['model'] } : {}),
     ...(typeof offset === 'number' && Number.isFinite(offset) ? { spendOffset: offset } : {}),
     ...(typeof tick['at'] === 'string' ? { lastTick: { at: tick['at'], decisions, ...(typeof tick['note'] === 'string' ? { note: tick['note'] } : {}) } } : {}),
     commands,

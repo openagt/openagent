@@ -6,8 +6,8 @@ import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
-import { AGENT_LABELS, DEFAULT_AGENT, TICK_MS } from '../src/names.js'
-import { atOnce, atOnceWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, modelLabel, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { TICK_MS } from '../src/names.js'
+import { atOnce, atOnceWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: what starts by itself while nobody is at the keyboard. One part per
 // project the page is given (every project that has this package, or the one picked in the
@@ -190,7 +190,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
       description="What starts by itself while nobody is at the keyboard."
       actions={single ? single.error === undefined && newButton(single.project, true) : projects.length === 1 && newButton(projects[0]!, true, false)}
       // One project's status under the page's line, its height held from the first paint.
-      bar={projects.length === 1 ? single ? <StatusLine row={single} agents={agents} onStart={() => startIn(single.project)} /> : <StatusShape /> : undefined}
+      bar={projects.length === 1 ? single ? <StatusLine row={single} onStart={() => startIn(single.project)} /> : <StatusShape /> : undefined}
     >
       <Slot
         of={{ value: rows, state }}
@@ -218,7 +218,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                   </h2>
                   {single === undefined && row.error === undefined && newButton(row.project, false)}
                 </div>
-                {single === undefined && <StatusLine row={row} agents={agents} onStart={() => startIn(row.project)} className="mb-6" />}
+                {single === undefined && <StatusLine row={row} onStart={() => startIn(row.project)} className="mb-6" />}
                 {creating === row.project.id && (
                   <AutomationForm
                     project={row.project}
@@ -372,7 +372,6 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         scheduled={scheduled}
                                         opened={shown.opened}
                                         refused={shown.refused}
-                                        schedulerModel={row.model}
                                         agents={agents}
                                         run={args => run(row.project, args)}
                                         reload={reload}
@@ -451,7 +450,7 @@ const LINE_PRESS = 'focus-ring relative rounded-sm font-medium hover:underline a
  * failed. The page says it is off here alone. Under the page's line when the page shows one project,
  * else under the project's name.
  */
-function StatusLine({ row, agents, onStart, className }: { row: SchedulerRow; agents: readonly AgentModels[]; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
+function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
   const status = schedulerStatus(row)
   const [commands, setCommands] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -484,7 +483,6 @@ function StatusLine({ row, agents, onStart, className }: { row: SchedulerRow; ag
             <span aria-hidden className="size-1.5 rounded-full bg-current" />
             Scheduler {status.label}
           </span>,
-          row.model && `${AGENT_LABELS[DEFAULT_AGENT]}, ${modelLabel(agents, DEFAULT_AGENT, row.model)}`,
           row.lastTick && row.running && Date.now() - Date.parse(row.lastTick.at) > LATE && (
             <Tooltip>
               <TooltipTrigger render={<span className="text-warning" />}>

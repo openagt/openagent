@@ -25,7 +25,6 @@ export const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] 
 export const STATUS = {
   on: true,
   keepAlive: false,
-  model: 'opus',
   spendOffset: 7,
   running: true,
   pid: 4242,

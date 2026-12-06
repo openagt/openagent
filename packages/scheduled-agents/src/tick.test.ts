@@ -48,7 +48,7 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; publish?: string; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
@@ -91,6 +91,8 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
       seen.markers.splice(seen.markers.findIndex(c => c.id === id), 1)
       seen.withdrawn.push(id)
     },
+    // The person's own pick: Opus on Claude Code, with no effort named, and nothing on Codex, unless a test says otherwise.
+    picked: async agent => (agent === 'claude-code' ? { model: 'opus' } : {}),
     spawn: async run => {
       seen.spawned.push(run)
     },
@@ -176,7 +178,7 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   const marker = seen.markers[0]!
   assert.equal(marker.status, 'running')
   assert.equal(marker.intent, '/work-queue')
-  // On Claude Code, on the scheduler's own model: neither its skill nor a person names another.
+  // On Claude Code, on the person's own pick (Opus here): neither its skill nor a pick made here names another.
   assert.deepEqual([marker.driver, marker.model], ['claude-code', 'opus'])
   // Nobody picked a publish level on this machine: the run commits its work.
   assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'commit' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'commit' }, publish: 'commit' })
@@ -605,7 +607,7 @@ test("a skill that is only in Codex's folder runs on Codex where nobody says oth
   assert.deepEqual(probed, ['codex', 'claude-code'], 'each agent once, however many of its rows would start')
 })
 
-test("the model a run on Claude Code starts on: this machine's pick, else the one its skill names, else the scheduler's own; a skill's model is for the agent the skill is made for, and for no other", async () => {
+test("the model a run starts on: this machine's pick, else the one its skill names, else the person's own for that agent, with their effort, as their sessions start on; a skill's model is for the agent the skill is made for, and for no other", async () => {
   const both = [CLAUDE, CODEX]
   const commands = [
     command('update-tickets', { when: 'a', model: 'haiku' }),
@@ -616,27 +618,30 @@ test("the model a run on Claude Code starts on: this machine's pick, else the on
     // Made for Claude Code with a Claude model, and switched to Codex here: no model is named to Codex.
     command('audit', { when: 'e', dirs: both, model: 'haiku' }),
   ]
-  const { deps: d, seen } = deps({ commands, stateOver: { model: 'sonnet', switches: Object.fromEntries(commands.map(c => [c.name, ON])), models: { 'plan-tickets': { agent: 'claude-code', model: 'opus' } }, runsOn: { review: 'claude-code', audit: 'codex' } } })
+  // The person's own picks: Sonnet at high on Claude Code, an effort alone on Codex. Their effort is for their model: a row on another model gets none.
+  const picked = async (agent: string) => (agent === 'claude-code' ? { model: 'sonnet', effort: 'high' } : { effort: 'medium' })
+  const { deps: d, seen } = deps({ commands, picked, stateOver: { switches: Object.fromEntries(commands.map(c => [c.name, ON])), models: { 'plan-tickets': { agent: 'claude-code', model: 'opus' } }, runsOn: { review: 'claude-code', audit: 'codex' } } })
   const record = await tick(d)
-  assert.deepEqual(seen.spawned.map(({ prompt, driver, model }) => [prompt, driver, model]), [
-    ['/update-tickets', 'claude-code', 'haiku'],
-    ['/plan-tickets', 'claude-code', 'opus'],
-    ['/work-queue', 'claude-code', 'sonnet'],
-    ['/review', 'claude-code', 'sonnet'],
-    ['/audit', 'codex', undefined],
+  assert.deepEqual(seen.spawned.map(({ prompt, driver, model, effort }) => [prompt, driver, model, effort]), [
+    ['/update-tickets', 'claude-code', 'haiku', undefined],
+    ['/plan-tickets', 'claude-code', 'opus', undefined],
+    ['/work-queue', 'claude-code', 'sonnet', 'high'],
+    ['/review', 'claude-code', 'sonnet', 'high'],
+    ['/audit', 'codex', undefined, 'medium'],
   ])
   assert.deepEqual(seen.markers.map(m => m.model), ['haiku', 'opus', 'sonnet', 'sonnet', undefined])
   assert.deepEqual(record.schedule.map(c => [c.command, c.model]), [['update-tickets', 'haiku'], ['plan-tickets', 'haiku'], ['work-queue', undefined], ['review', 'gpt-5.5'], ['audit', 'haiku']])
 })
 
-test('a model picked while a command ran on another agent is not sent to the agent it runs on now: a skill that reached Claude Code\'s folder since starts on the scheduler\'s model, and one that came to name Codex on Codex\'s own', async () => {
+test('a model picked while a command ran on another agent is not sent to the agent it runs on now: each starts on the person\'s own pick for the agent it is on now', async () => {
   const both = ['.claude/skills', '.agents/skills']
   // Picked for Codex when the skill was only in Codex's folder; picked for Claude Code before the skill named Codex.
   const commands = [command('review', { every: every('1d'), dirs: both }), command('audit', { every: every('1d'), dirs: both, agent: 'codex' })]
-  const { deps: d, seen } = deps({ commands, stateOver: { model: 'sonnet', switches: { review: ON, audit: ON }, models: { review: { agent: 'codex', model: 'gpt-5.5' }, audit: { agent: 'claude-code', model: 'opus' } } } })
+  const picked = async (agent: string) => (agent === 'claude-code' ? { model: 'sonnet', effort: 'high' } : { model: 'gpt-6-luna', effort: 'medium' })
+  const { deps: d, seen } = deps({ commands, picked, stateOver: { switches: { review: ON, audit: ON }, models: { review: { agent: 'codex', model: 'gpt-5.5' }, audit: { agent: 'claude-code', model: 'opus' } } } })
   await tick(d)
-  assert.deepEqual(seen.spawned.map(run => [run.prompt, run.driver, run.model]), [['/review', 'claude-code', 'sonnet'], ['/audit', 'codex', undefined]])
-  assert.deepEqual(seen.markers.map(card => [card.driver, card.model]), [['claude-code', 'sonnet'], ['codex', undefined]])
+  assert.deepEqual(seen.spawned.map(run => [run.prompt, run.driver, run.model, run.effort]), [['/review', 'claude-code', 'sonnet', 'high'], ['/audit', 'codex', 'gpt-6-luna', 'medium']])
+  assert.deepEqual(seen.markers.map(card => [card.driver, card.model]), [['claude-code', 'sonnet'], ['codex', 'gpt-6-luna']])
 })
 
 test("Claude's quota is read once per tick however many models its rows start on, and each row is held by its own model's week beside the account's", async () => {

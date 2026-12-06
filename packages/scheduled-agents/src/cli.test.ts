@@ -38,19 +38,15 @@ async function run(cwd: string, ...argv: string[]): Promise<Ran> {
   return { code, out: outLines.length ? JSON.parse(outLines.join('\n')) : undefined, err: errLines.join('\n') }
 }
 
-test('status reads the state; model and offset write it; stop turns it off; every answer is one JSON object', async () => {
+test('status reads the state; offset writes it; stop turns it off; every answer is one JSON object', async () => {
   const repo = await testRepo()
   try {
     const fresh = await run(repo, 'status')
     assert.equal(fresh.code, 0)
-    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, model: 'opus', spendOffset: 100 / 14, running: false, schedule: [], unreadable: [] })
+    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, running: false, schedule: [], unreadable: [] })
 
-    const model = await run(repo, 'model', 'sonnet')
-    assert.equal(model.code, 0)
-    assert.equal((model.out as { model: string }).model, 'sonnet')
     const offset = await run(repo, 'offset', '50')
     assert.equal((offset.out as { spendOffset: number }).spendOffset, 50)
-    assert.equal((await readState(repo)).model, 'sonnet')
     assert.match(await readFile(statePath(repo), 'utf8'), /"spendOffset": 50/)
 
     const stopped = await run(repo, 'stop')
@@ -59,7 +55,7 @@ test('status reads the state; model and offset write it; stop turns it off; ever
 
     // From inside a checkout the same command still acts on the project.
     const nested = await run(join(repo, '.claude'), 'status')
-    assert.equal((nested.out as { model: string }).model, 'sonnet')
+    assert.equal((nested.out as { spendOffset: number }).spendOffset, 50)
   } finally {
     await removeRepo(repo)
   }
@@ -106,7 +102,7 @@ test('stop --unless-keep-alive leaves a keep-alive scheduler running, and stops 
     const stopped = await run(repo, 'stop', '--unless-keep-alive')
     assert.equal(stopped.code, 0)
     assert.equal(stopped.err, '')
-    assert.deepEqual(stopped.out, { ok: true, on: false, keepAlive: false, model: 'opus', spendOffset: 100 / 14, kept: false })
+    assert.deepEqual(stopped.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, kept: false })
 
     // A plain stop stops a keep-alive scheduler too: it is how a person turns the thing off.
     await writeState(repo, { ...DEFAULT_STATE, on: true, keepAlive: true, pid: 2 ** 31 - 1 })
@@ -320,7 +316,7 @@ test("agents writes this machine's number of agents at once for a scheduled comm
   }
 })
 
-test("model writes the scheduler's own model with one word, and with a command and a word the model this machine's runs of that command start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the command's skill, and takes the command's model pick back; `skill` takes either back, for any name", async () => {
+test("model writes, with a command and a word, the model this machine's runs of that command start on; agent writes the coding agent they are on, refused for one whose skills folder does not hold the command's skill, and takes the command's model pick back; `skill` takes either back, for any name", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
@@ -333,17 +329,15 @@ test("model writes the scheduler's own model with one word, and with a command a
     // What the skills say: the agent each is made for, its model when it names one, and who can run it.
     assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])
 
-    // One word: the scheduler's own model, as before. A command and a word: that command's, on this machine.
-    assert.equal(((await run(repo, 'model', 'sonnet')).out as { model: string }).model, 'sonnet')
+    // A command and a model: that command's, on this machine. One word alone sets no model: a run named by none is on the person's own pick.
+    assert.equal((await run(repo, 'model', 'sonnet')).code, 2)
     const cheap = await run(repo, 'model', 'review', 'haiku')
-    assert.deepEqual([cheap.code, (cheap.out as { models: unknown; model: string }).models, (cheap.out as { model: string }).model], [0, { review: { agent: 'claude-code', model: 'haiku' } }, 'sonnet'])
+    assert.deepEqual([cheap.code, (cheap.out as { models: unknown }).models], [0, { review: { agent: 'claude-code', model: 'haiku' } }])
     await run(repo, 'model', 'update-tickets', 'opus')
     assert.deepEqual((await readState(repo)).models, { review: { agent: 'claude-code', model: 'haiku' }, 'update-tickets': { agent: 'claude-code', model: 'opus' } })
     await run(repo, 'model', 'update-tickets', 'skill')
     assert.deepEqual((await readState(repo)).models, { review: { agent: 'claude-code', model: 'haiku' } })
-    // The id forgotten: a command's name, or `skill`, is no model for every row. Refused as a usage error, and the scheduler's model stays.
     for (const word of ['review', 'update-tickets', 'skill']) assert.equal((await run(repo, 'model', word)).code, 2, word)
-    assert.equal((await readState(repo)).model, 'sonnet')
     assert.equal((await run(repo, 'model', 'review', ' ')).code, 2)
     // What the skills say is listed as before: this machine's picks are the state's.
     assert.deepEqual(await listed(), [['review', 'claude-code', undefined, ['claude-code', 'codex']], ['update-tickets', 'claude-code', 'haiku', ['claude-code']]])

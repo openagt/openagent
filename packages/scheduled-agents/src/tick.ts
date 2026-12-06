@@ -57,8 +57,10 @@ export interface TickDeps {
   mint: () => string
   writeMarker: (card: RunCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
+  /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. */
+  picked: (agent: AgentName) => Promise<{ model?: string; effort?: string }>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; publish?: Publish; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }) => Promise<void>
+  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }) => Promise<void>
   /** Continue an ended run in its own process, with the text it is told and the row that resumes it, on the account picked for it; resolves once it is spawned. */
   resume: (run: { id: string; text: string; by: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
@@ -199,9 +201,12 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
  * `resumed` are the row's runs resumed in this tick, in flight with the rest though no record says so yet.
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
-  // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for.
+  // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
+  // the person's own pick for that agent. Their effort goes with their model: an effort is a level of one model.
   const agent = agentInForce(deps.state, command)
-  const model = modelInForce(deps.state, command, agent)
+  const own = await deps.picked(agent).catch(() => ({}) as { model?: string; effort?: string })
+  const model = modelInForce(deps.state, command, agent) ?? own.model
+  const effort = model === own.model ? own.effort : undefined
   if (item && !ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
   // The cap in force: this machine's number for the command, else the skill's, held against its runs in flight.
   const cap = capInForce(deps.state, command)
@@ -254,7 +259,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.

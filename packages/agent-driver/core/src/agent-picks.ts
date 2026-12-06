@@ -34,6 +34,17 @@ function modelSetting(driver: string) {
   })
 }
 
+/**
+ * The person's own model and effort for runs on the coding agent `driver`: the launcher's pick when
+ * it is on that agent (its profile's, as {@link pickedAgent} reads it), else the one kept for that
+ * agent when they last picked it. What a run started for them by no launcher, a scheduler's, is on.
+ */
+export async function pickedFor(settings: Settings, driver: string): Promise<{ model?: string; effort?: string }> {
+  const picked = await pickedAgent(settings)
+  if (picked.driver === driver) return modelPick(picked)
+  return (await settings.get(modelSetting(driver))) ?? {}
+}
+
 /** Save a launcher pick against the profile the person was using. */
 export async function saveAgentPick(settings: Settings, input: AgentPickInput): Promise<AgentPick> {
   const { profile: _profile, ...parsed } = PICKED_AGENT.parse(input) ?? {}

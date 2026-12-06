@@ -50,9 +50,6 @@ export const SKILL_FILE = 'SKILL.md'
 /** How far a run of a scheduled command publishes on a machine where nobody picked a level for it: it commits its work and pushes nothing. */
 export const DEFAULT_PUBLISH = 'commit'
 
-/** The model a scheduled run on Claude Code starts on when the state names none. */
-export const DEFAULT_MODEL = 'opus'
-
 /**
  * How far past the spend boundary unattended work may go, in percentage points: half a day of
  * the week's allowance, the same cushion OpenAgent's daemon used.

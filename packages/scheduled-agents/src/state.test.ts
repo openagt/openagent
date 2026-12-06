@@ -18,13 +18,15 @@ async function repo(): Promise<string> {
   return path
 }
 
-test('no state file reads as the default: off, no keep-alive, opus, the half-day cushion', async () => {
+test('no state file reads as the default: off, no keep-alive, the half-day cushion; the scheduler\'s own model, once kept in it, is read no more', async () => {
   const root = await repo()
   try {
     assert.deepEqual(await readState(root), DEFAULT_STATE)
     assert.equal(DEFAULT_STATE.on, false)
-    assert.equal(DEFAULT_STATE.model, 'opus')
     assert.ok(Math.abs(DEFAULT_STATE.spendOffset - 100 / 14) < 1e-9)
+    await writeState(root, { ...DEFAULT_STATE, on: true })
+    await writeFile(statePath(root), '{"on": true, "model": "opus"}')
+    assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -38,9 +40,9 @@ test('the first write hides the directory from git through the exclude file; a r
     assert.equal((await git(['status', '--porcelain'], root)).trim(), '', 'nothing of the state shows in the project')
     await writeFile(statePath(root), '{"on": true}')
     assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
-    const next = await updateState(root, s => ({ ...s, model: 'sonnet' }))
-    assert.equal(next.model, 'sonnet')
-    assert.equal((await readState(root)).model, 'sonnet')
+    const next = await updateState(root, s => ({ ...s, spendOffset: 50 }))
+    assert.equal(next.spendOffset, 50)
+    assert.equal((await readState(root)).spendOffset, 50)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -138,21 +140,21 @@ test("the cap in force is this machine's number of agents at once, else the skil
   assert.equal(withPick(mine, 'agents', 'plan-tickets', undefined), mine)
 })
 
-test("the coding agent a run is on is this machine's pick, else the one the command is made for; its model is this machine's pick, else its skill's on the agent the skill is made for, else the scheduler's own on Claude Code, and none on any other agent", () => {
+test("the coding agent a run is on is this machine's pick, else the one the command is made for; its model is this machine's pick, else its skill's on the agent the skill is made for; none else, where the run starts on the person's own pick", () => {
   const CLAUDE = '.claude/skills'
   const CODEX = '.agents/skills'
   const both = { name: 'update-tickets', dirs: [CLAUDE, CODEX] }
-  const state = { ...DEFAULT_STATE, model: 'opus' }
-  // Nobody picked, and the skill names nothing: Claude Code, on the scheduler's model.
-  assert.deepEqual([agentInForce(state, both), modelInForce(state, both, 'claude-code')], ['claude-code', 'opus'])
+  const state = DEFAULT_STATE
+  // Nobody picked, and the skill names nothing: Claude Code, on no model the command names.
+  assert.deepEqual([agentInForce(state, both), modelInForce(state, both, 'claude-code')], ['claude-code', undefined])
   // The skill names its model: it goes with the agent the skill is made for, and with no other.
   const cheap = { ...both, model: 'haiku' }
   assert.deepEqual([modelInForce(state, cheap, 'claude-code'), modelInForce(state, cheap, 'codex')], ['haiku', undefined])
   // The skill names Codex: its runs are on Codex, on Codex's own default unless the skill names a model too.
   const forCodex = { ...both, agent: 'codex' as const }
   assert.deepEqual([agentInForce(state, forCodex), modelInForce(state, forCodex, 'codex'), modelInForce(state, { ...forCodex, model: 'gpt-5.5' }, 'codex')], ['codex', undefined, 'gpt-5.5'])
-  // A person switched that row to Claude Code here: the skill's model was for Codex, so the scheduler's own.
-  assert.equal(modelInForce({ ...state, runsOn: { 'update-tickets': 'claude-code' } }, { ...forCodex, model: 'gpt-5.5' }, 'claude-code'), 'opus')
+  // A person switched that row to Claude Code here: the skill's model was for Codex, so none.
+  assert.equal(modelInForce({ ...state, runsOn: { 'update-tickets': 'claude-code' } }, { ...forCodex, model: 'gpt-5.5' }, 'claude-code'), undefined)
   // A skill only in Codex's folder is made for Codex; an automation kept on this machine for Claude Code.
   assert.equal(agentInForce(state, { name: 'review', dirs: [CODEX] }), 'codex')
   assert.equal(agentInForce(state, { name: 'tidy', dirs: ['.scheduler/automations'], text: 'Tidy up.' }), 'claude-code')
