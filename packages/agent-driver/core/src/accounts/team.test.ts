@@ -119,6 +119,31 @@ test("teammates' preferred accounts survive fresh reads without reordering the s
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
   }))
 
+test("a renamed account keeps its place first for whoever put it there; only its owner renames it, to a name no other account has", () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    shareAccount('Suleiman', true, SULEIMAN, path)
+    const logins = testLogins('claude')
+    const run = async (caller: TeamCaller, ...args: string[]) => {
+      const out: string[] = []
+      const err: string[] = []
+      const asThem = { ...env, ...callerEnv(caller) }
+      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(asThem), logins: async () => [logins] } })
+      return { code, out, err }
+    }
+    assert.equal((await run(DANI, 'use-first', 'claude', 'Suleiman')).code, 0)
+    const refused = await run(DANI, 'rename', 'claude', 'Suleiman', 'Sul')
+    assert.equal(refused.code, 1)
+    assert.match(refused.err.join('\n'), /someone else/)
+    assert.match((await run(SULEIMAN, 'rename', 'claude', 'Suleiman', 'dani 2')).err.join('\n'), /named dani 2 already/)
+    const renamed = await run(SULEIMAN, 'rename', 'claude', 'Suleiman', ' Sul ')
+    assert.equal(renamed.code, 0)
+    assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Sul'])
+    assert.equal(JSON.parse((await run(DANI, 'list')).out[0]!).claude[0].name, 'Sul', 'first for Dani still, under its new name')
+    assert.match((await run(DANI, 'rename', 'claude', 'Nobody', 'X')).err.join('\n'), /no claude account named Nobody/)
+  }))
+
 test('a run keeps whom it was started for on its record, and hands it to every step', () => {
   const mark = lasting({ startedFor: SULEIMAN, profile: 'default' })
   assert.deepEqual(mark.startedFor, SULEIMAN)

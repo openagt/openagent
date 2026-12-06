@@ -285,3 +285,39 @@ describe('what the box sends is the text as typed', () => {
     expect(sent()).toBe('keep **this** in ~/a')
   })
 })
+
+describe('the way out of a quote (#2538)', () => {
+  async function renderQuote() {
+    const onChange = vi.fn()
+    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} commands={[]} />)
+    const box = await waitFor(() => {
+      const el = document.querySelector('[role="textbox"]')
+      if (!el) throw new Error('editor not mounted yet')
+      return el as HTMLElement & { editor: Editor }
+    })
+    // A quote, its next line begun with Shift+Enter: the caret on that empty line, in the quote.
+    act(() => void box.editor.chain().setContent({ type: 'doc', content: [{ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 're-run the suites' }] }] }] }).focus('end').run())
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    return { box, sent: () => onChange.mock.calls.at(-1)![0] as string }
+  }
+
+  test("Backspace on the quote's empty last line takes the caret out of the quote, under it", async () => {
+    const { box, sent } = await renderQuote()
+    expect(box.querySelector('blockquote br:not(.ProseMirror-trailingBreak)')).toBeTruthy()
+    fireEvent.keyDown(box, { key: 'Backspace' })
+    expect(box.querySelector('blockquote')?.textContent).toBe('re-run the suites')
+    expect(box.querySelector('blockquote br:not(.ProseMirror-trailingBreak)')).toBeNull()
+    act(() => void box.editor.commands.insertContent({ type: 'text', text: 'then say how it went' }))
+    expect(box.editor.state.selection.$from.depth).toBe(1)
+    expect(sent()).toBe('> re-run the suites\n\nthen say how it went')
+  })
+
+  test("Backspace on a line of the quote with words on it is the editor's own: the line stays in the quote", async () => {
+    const { box } = await renderQuote()
+    act(() => void box.editor.commands.insertContent({ type: 'text', text: 'and the lint' }))
+    fireEvent.keyDown(box, { key: 'Backspace' })
+    expect(box.querySelectorAll('blockquote')).toHaveLength(1)
+    expect(box.querySelector('blockquote')?.textContent).toBe('re-run the suitesand the lint')
+    expect(box.querySelector(':scope > p')).toBeNull()
+  })
+})

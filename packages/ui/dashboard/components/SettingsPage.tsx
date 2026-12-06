@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { PERMISSIONS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
-import { PermissionsSettings } from './Accounts.js'
+import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
+import { AccountsSettings } from './Accounts.js'
 import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
@@ -286,11 +286,11 @@ function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | '
     },
     {
       // Every account OpenAgent's work goes as (his ask, 11-28: in Settings, not a page of its own).
-      id: PERMISSIONS_SETTINGS,
+      id: ACCOUNTS_SETTINGS,
       order: 41,
-      title: 'Permissions',
+      title: 'Accounts',
       icon: KeyRound,
-      body: <PermissionsSettings />,
+      body: <AccountsSettings />,
     },
     {
       id: TEAM_SETTINGS,

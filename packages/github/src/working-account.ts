@@ -47,7 +47,7 @@ export async function accountNamed(user: string | undefined, cwd: string, gh: Gh
   const root = accountsRoot(env)
   const accounts = await listedAccounts(root, cwd, gh)
   if (user !== undefined && !accounts.some(a => a.login === user)) {
-    throw new Refused({ ok: false, reason: 'no-account', login: user }, `OpenAgent has no GitHub account ${user} on this computer: add it in OpenAgent's Permissions`)
+    throw new Refused({ ok: false, reason: 'no-account', login: user }, `OpenAgent has no GitHub account ${user} on this computer: add it in OpenAgent's Settings › Accounts`)
   }
   const login = user ?? runsAccount(accounts, picksPath(env))
   if (login === undefined) throw noAccount()
@@ -66,7 +66,7 @@ export async function accountToken(cwd: string, user: string | undefined, gh: Gh
 }
 
 function noAccount(): Refused {
-  return new Refused({ ok: false, reason: 'no-account' }, `OpenAgent has no GitHub account: add one in OpenAgent's Permissions`)
+  return new Refused({ ok: false, reason: 'no-account' }, `OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts`)
 }
 
 /**
@@ -87,7 +87,7 @@ export async function tokenOf(login: string, dir: string, cwd: string, gh: GhRun
   if (verifiedToken(dir, token, login)) return token
   const whose = (await factsOfToken(token, cwd, gh, login)).login
   if (whose.toLowerCase() !== login.toLowerCase()) {
-    throw new Refused({ ok: false, reason: 'not-that-account', login, whose }, `the login OpenAgent keeps for ${login} is ${whose}'s on GitHub: add ${login} again in OpenAgent's Permissions`)
+    throw new Refused({ ok: false, reason: 'not-that-account', login, whose }, `the login OpenAgent keeps for ${login} is ${whose}'s on GitHub: add ${login} again in OpenAgent's Settings › Accounts`)
   }
   keepVerified(dir, token, login)
   return token

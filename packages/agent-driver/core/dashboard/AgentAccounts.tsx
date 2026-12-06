@@ -2,18 +2,22 @@ import { useState, type ReactNode } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, Facts, cn, useModuleHost } from '@openagt/ui/module'
 import { AccountBar } from './account-bar.js'
-import { longest, runAccounts, useAccounts, type AccountRow, type AccountsView } from './accounts.js'
+import { longest, runAccounts, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
+import { ClaudeLogo, CodexLogo } from './logos.js'
 
 // The accounts runs use, per coding agent, where the run's own places show them: the agent's part
 // of the agent menu under the message box (which one is first), and the usage card (how full each
-// added Claude one is). Adding and removing them is the accounts card's.
+// account is). Adding and removing them is the accounts card's.
 
-/** How long until `until`: "2 h 10 min", "12 min", "20 days". */
-export function freeIn(until: number, now: number): string {
+/** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */
+export function timeUntil(until: number, now: number): string {
   const minutes = Math.max(1, Math.ceil((until - now) / 60_000))
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
-  if (hours >= 48) return `${Math.round(hours / 24)} days`
+  if (hours >= 24) {
+    const days = Math.round(hours / 24)
+    return days === 1 ? '1 day' : `${days} days`
+  }
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
@@ -25,8 +29,23 @@ function clock(at: number): string {
   })
 }
 
-/** That window as a line: "62% this week", "7% this month", with when an added one's was said. */
-function usageWords(account: AccountRow): ReactNode {
+/**
+ * A full window, as a limit is said: when it resets, the one that frees last where several are
+ * full (#2535). The window the bar shows is "full, resets in 3 days"; a shorter one says its name:
+ * "5 h full, resets in 2 h".
+ */
+function fullWords(account: AccountRow, now: number): string | undefined {
+  const full = account.windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
+  const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
+  if (last === undefined) return undefined
+  return `${last === longest(account) ? 'full' : `${last.label} full`}, resets in ${timeUntil(last.resetsAt!, now)}`
+}
+
+/** How the account stands, in a line: at a limit or a full window, when that resets; else how full its longest window is, "62% this week", with when an added one's was said. */
+function usageWords(account: AccountRow, now: number): ReactNode {
+  if (account.state === 'limited' && account.limitedUntil !== undefined) return `limited, resets in ${timeUntil(account.limitedUntil, now)}`
+  const full = fullWords(account, now)
+  if (full !== undefined) return full
   const window = longest(account)
   if (window === undefined) return account.own ? undefined : 'not used yet'
   return <Facts facts={[`${Math.round(window.percent)}% ${window.label === '5 h' ? 'of 5 h' : `this ${window.label}`}`, account.asOf !== undefined && `as of ${clock(account.asOf)}`]} />
@@ -73,21 +92,37 @@ export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: Ac
   )
 }
 
-/** The usage card's rows for the list's added accounts, under the person's own bar: shown only when there are some. */
-export function AddedAccountsUsage({ list, label }: { list: string; /** Whose accounts they are: "Claude". */ label: string }) {
-  const { view } = useAccounts(useModuleHost(), list)
-  const added = view && view.accounts.length > 1 ? view.accounts.filter(a => !a.own) : []
-  if (added.length === 0) return null
+/**
+ * The lists the usage card shows, each account by its agent's mark, so a Claude account is told
+ * from a Codex one (#2535). The person's own Claude login is the card's bar, so only the added
+ * ones are rows; Codex has no bar, so each of its accounts is one, the person's own too.
+ */
+const USAGE_LISTS = [
+  { list: 'claude', label: 'Claude', Logo: ClaudeLogo, ownIsTheBar: true },
+  { list: 'codex', label: 'Codex', Logo: CodexLogo, ownIsTheBar: false },
+] as const
+
+/** The usage card's rows for the accounts, under the person's own bar: shown only when there are some. */
+export function AccountsUsage() {
+  const { views } = useAllAccounts(useModuleHost())
+  const rows = USAGE_LISTS.flatMap(({ list, label, Logo, ownIsTheBar }) => {
+    const view = views?.[list]
+    // The person's own login logged out is no account a run takes.
+    const shown = (view?.accounts ?? []).filter(account => !(account.own && (ownIsTheBar || account.loggedOut)))
+    return shown.map(account => ({ key: `${list}:${account.id}`, label, Logo, account, now: view!.now }))
+  })
+  if (rows.length === 0) return null
   return (
     // Under the person's own bar, a line between them; with no bar of theirs (their login has no reading), the card's first rows.
-    <div className="space-y-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0" aria-label={`Other ${label} accounts`}>
-      {added.map(account => (
-        <div key={account.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-          <span className="w-24 truncate">{account.name}</span>
-          <AccountBar percent={longest(account)?.percent} />
-          <span className="text-xs text-muted-foreground">
-            {account.state === 'limited' && account.limitedUntil !== undefined ? `limited, free in ${freeIn(account.limitedUntil, view!.now)}` : (usageWords(account) ?? '')}
+    <div className="space-y-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0" aria-label="Accounts' usage">
+      {rows.map(({ key, label, Logo, account, now }) => (
+        <div key={key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+          <span className="flex w-28 min-w-0 items-center gap-2">
+            <Logo className="size-3.5 shrink-0 text-muted-foreground" title={label} />
+            <span className="truncate">{account.name}</span>
           </span>
+          <AccountBar percent={longest(account)?.percent} />
+          <span className="text-xs text-muted-foreground">{usageWords(account, now) ?? ''}</span>
         </div>
       ))}
     </div>

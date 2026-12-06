@@ -108,7 +108,7 @@ test("a repository is cloned into the projects folder, over the web, with the pe
     // The rest of the account's environment goes with it: who commits.
     assert.equal(git.calls[1]!.env['GIT_AUTHOR_NAME'], 'octo-agent')
     // An SSH address would use the person's own key: refused, unless the account takes it over the web.
-    assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run }), { ok: false, error: 'OpenAgent reads github.com/ada/keys over SSH only through one of its own accounts, never with your own key. Paste its https:// address, or add an account at github.com in Permissions.' })
+    assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run }), { ok: false, error: 'OpenAgent reads github.com/ada/keys over SSH only through one of its own accounts, never with your own key. Paste its https:// address, or add an account at github.com in Settings › Accounts.' })
     assert.equal(git.calls.length, 2)
     assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run, access }), { ok: true, path: join(home, 'projects', 'keys'), cloned: true })
   } finally {
@@ -170,7 +170,7 @@ test('a clone that fails leaves no folder, and says why in git\'s own last words
 
     assert.deepEqual(await cloneProject('github.com/ada/private', { home, run: failing("Cloning into '/x'...\nfatal: could not read Username for 'https://github.com': terminal prompts disabled\n") }), {
       ok: false,
-      error: "This computer has no account of OpenAgent's that can read github.com/ada/private, or there is no such repository: a private one needs one, added in Permissions. git said: could not read Username for 'https://github.com': terminal prompts disabled",
+      error: "This computer has no account of OpenAgent's that can read github.com/ada/private, or there is no such repository: a private one needs one, added in Settings › Accounts. git said: could not read Username for 'https://github.com': terminal prompts disabled",
     })
     await gone('private')
     assert.deepEqual(await cloneProject('example.com/ada/shop', { home, run: failing("fatal: unable to access 'https://example.com/ada/shop/': Could not resolve host: example.com\n") }), {

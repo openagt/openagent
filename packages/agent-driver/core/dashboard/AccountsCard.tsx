@@ -5,6 +5,7 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
+import { timeUntil } from './AgentAccounts.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
@@ -71,6 +72,10 @@ interface Account {
   /** When an added one was added. */
   added?: string
   limitedUntil?: number
+  /** When that limit was hit. */
+  limitedAt?: number
+  /** Who its login is at the agent's service, where the agent keeps that. */
+  signedInAs?: { name?: string; email?: string; plan?: string }
   /** On a machine shared by a team: whose it is (a GitHub username), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
@@ -81,7 +86,7 @@ interface Account {
 interface Usage {
   name: string
   /** Shortest first. */
-  windows: { window: string; percentUsed: number }[]
+  windows: { window: string; percentUsed: number; resetsAt?: number }[]
   /** When this is what its last run saw, rather than a reading now. */
   at?: number
 }
@@ -117,14 +122,6 @@ async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'
 /** What `list` says beside the accounts: the agents whose program this computer does not have, whose account cannot be added yet. */
 type Listed = { notInstalled?: AgentId[] }
 
-/** How long until `until`, in a few words. */
-function inWords(until: number, now: number): string {
-  const minutes = Math.ceil((until - now) / 60_000)
-  if (minutes < 60) return `${Math.max(minutes, 1)} min`
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
-}
-
 /** What each usage window is called under its ring, and in a sentence. */
 const WINDOWS: Record<string, { label: string; said: string }> = {
   five_hour: { label: '5 h', said: 'of 5 hours' },
@@ -146,11 +143,92 @@ function source(account: Account): string {
   return [whose, account.shared ? 'shared with the team' : where].join(' · ')
 }
 
-/** What is known of an account past its row: what it opens on. */
-function details(account: Account, usage: Usage | undefined, next: boolean): string {
-  const asOf = usage?.at !== undefined ? `Usage as of ${new Date(usage.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.` : undefined
-  const unused = !usage?.windows.length && !account.own ? 'Not used yet.' : undefined
-  return [asOf, unused, next ? 'Next in line.' : undefined].filter(word => word !== undefined).join(' ')
+/** A moment as the open row says it: today's by its time, "9:00 PM"; one within the week around by its day too, "Sat 9:00 PM"; else by its date, "Nov 23, 9:00 PM". */
+function moment(at: number, now: number): string {
+  const time = { hour: 'numeric', minute: '2-digit' } as const
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return new Date(at).toLocaleTimeString(undefined, time)
+  const soon = Math.abs(at - now) < 6 * 24 * 60 * 60_000
+  return new Date(at).toLocaleString(undefined, soon ? { weekday: 'short', ...time } : { month: 'short', day: 'numeric', ...time })
+}
+
+/** "1st", "2nd", "3rd", "4th". */
+function ordinal(at: number): string {
+  const n = at + 1
+  const tens = n % 100
+  return `${n}${tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
+}
+
+/** One fact of the open row: its name, then what is known. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <dt className="w-20 shrink-0 text-faint-foreground">{name}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * Everything known of an account, under its row as it opens (#2529): who its login is at the
+ * agent's service and its plan, where it comes from, whose it is on a team, how full each of its
+ * windows is and when each resets, when that was read, a limit and when it was hit, and its place
+ * in the order runs try them.
+ */
+function AccountFacts({ agent, account, reads, reading, now, place, inUse, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; /** How full the accounts are is still being read. */ reading: boolean; now: number; place: { at: number; of: number }; inUse: boolean; next: boolean }) {
+  const who = account.signedInAs
+  const signedIn = [who?.name, who?.email].filter(Boolean).join(' · ')
+  const from = account.own
+    ? `Your ${agent.account} login${account.computer !== undefined ? ` on ${account.computer}` : ''}`
+    : `Added${account.added !== undefined ? ` ${new Date(account.added).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}`
+  const windows = reads?.windows ?? []
+  return (
+    <dl className="space-y-1 text-xs">
+      <Fact name="Signed in as">{account.signedOut ? <span className="text-warning">Signed out</span> : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
+      {who?.plan !== undefined && <Fact name="Plan">{who.plan}</Fact>}
+      <Fact name="From">{from}</Fact>
+      {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : `@${account.of}'s`, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
+      <Fact name="Usage">
+        {windows.length === 0 ? (
+          <span className="text-muted-foreground">{reading ? 'Reading…' : account.own ? 'No reading yet' : 'Not used yet'}</span>
+        ) : (
+          windows.map(window => (
+            <span key={window.window} className="block">
+              {`${Math.round(window.percentUsed)}% ${WINDOWS[window.window]?.said ?? window.window}`}
+              {window.resetsAt !== undefined && window.resetsAt > now && <span className="text-muted-foreground">{`, resets ${moment(window.resetsAt, now)}`}</span>}
+            </span>
+          ))
+        )}
+      </Fact>
+      {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? `${moment(reads.at, now)}, by its last run` : 'Now'}</Fact>}
+      {isLimited(account, now) && (
+        <Fact name="Limit">
+          <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
+          {account.limitedAt !== undefined && <span className="text-muted-foreground">{`, hit ${moment(account.limitedAt, now)}`}</span>}
+        </Fact>
+      )}
+      {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, inUse ? 'in use' : next ? 'next in line' : undefined].filter(Boolean).join(' · ')}</Fact>}
+    </dl>
+  )
+}
+
+/** The field that names the account anew: its name as shown, saved by the press beside it. */
+function RenameAccount({ shown, busy, onRename }: { shown: string; busy: boolean; onRename: (name: string) => void }) {
+  const [name, setName] = useState(shown)
+  const said = name.trim()
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={event => {
+        event.preventDefault()
+        if (said !== '' && said !== shown) onRename(said)
+      }}
+    >
+      <Input name="account-name" aria-label="Account name" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 max-w-56 grow text-sm" />
+      <Button type="submit" size="sm" variant="secondary" disabled={busy || said === '' || said === shown}>
+        Rename
+      </Button>
+    </form>
+  )
 }
 
 /** Whether a limit keeps an account out now. */
@@ -337,7 +415,7 @@ function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain
               now={now}
               inUse={accounts.length > 1 && free[0] === account}
               next={accounts.length > 1 && free[1] === account}
-              first={index === 0}
+              place={{ at: index, of: accounts.length }}
               open={open?.name === account.name ? open : undefined}
               onOpen={opened => setOpen(opened && { ...opened, name: account.name })}
               onPress={press}
@@ -360,7 +438,7 @@ function AccountRow({
   now,
   inUse,
   next,
-  first,
+  place,
   open,
   onOpen,
   onPress,
@@ -376,8 +454,8 @@ function AccountRow({
   inUse: boolean
   /** Runs go to it next, of two accounts or more. */
   next: boolean
-  /** First in the order already. */
-  first: boolean
+  /** Its place in the order runs try them, of how many: the first is first already. */
+  place: { at: number; of: number }
   /** Undefined while the row is closed. */
   open: Opened | undefined
   onOpen: (open: Opened | undefined) => void
@@ -392,7 +470,6 @@ function AccountRow({
   const shown = account.who ?? account.name
   const isOpen = open !== undefined
   const cancel = useRef<HTMLButtonElement>(null)
-  const more = details(account, reads, next)
   return (
     // A row of the card, as a panel's: 16 in from its edges, its logo on the name's line, lit under the
     // pointer, a hairline from inset to inset over every row but the first. The press covers the row; what
@@ -421,7 +498,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, free in ${inWords(account.limitedUntil!, now)}` : source(account)}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : source(account)}</span>
         </span>
         <MoreHorizontal className={cn('size-4 shrink-0 self-center text-muted-foreground transition-opacity', isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
         {reading ? (
@@ -446,32 +523,38 @@ function AccountRow({
         )}
       </button>
       {isOpen && (
-        // Its presses give way to the question and back: the keyboard stays in the row, on the way out of the question.
-        <FocusHome className="relative space-y-1.5 pt-2 pl-7" landing={cancel}>
-          {open.asking ? (
-            <>
-              <p className="text-xs text-muted-foreground">
-                {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
-              </p>
-              <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-1">
-                <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
-                  {open.asking === 'logout' ? 'Log out' : 'Remove'}
-                </Button>
-                <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
-                  Cancel
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              {more !== '' && <p className="text-xs text-muted-foreground">{more}</p>}
+        <div className="relative space-y-1.5 pt-2 pl-7">
+          <AccountFacts agent={agent} account={account} reads={reads} reading={reading} now={now} place={place} inUse={inUse} next={next} />
+          {/* A teammate's account is theirs to name. */}
+          {account.mine !== false && (
+            <div className="pt-1">
+              <RenameAccount shown={shown} busy={busy} onRename={name => onPress(['rename', agent.id, account.name, name])} />
+            </div>
+          )}
+          {/* Its presses give way to the question and back: the keyboard stays among them, on the way out of the question. */}
+          <FocusHome landing={cancel} className="space-y-1.5">
+            {open.asking ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
+                </p>
+                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-1">
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
+                    {open.asking === 'logout' ? 'Log out' : 'Remove'}
+                  </Button>
+                  <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
+                    Cancel
+                  </Button>
+                </div>
+              </>
+            ) : (
               <div className="-ml-2 flex items-center gap-1">
                 {out && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={`Sign in to ${shown} again`} onClick={event => onSignInAgain(event.currentTarget)}>
                     Sign in again
                   </Button>
                 )}
-                {!first && (
+                {place.at > 0 && (
                   <Button variant="ghost" size="sm" disabled={busy} aria-label={`Use ${shown} first`} onClick={() => onPress(['use-first', agent.id, account.name])}>
                     Use first
                   </Button>
@@ -493,9 +576,9 @@ function AccountRow({
                   </Button>
                 )}
               </div>
-            </>
-          )}
-        </FocusHome>
+            )}
+          </FocusHome>
+        </div>
       )}
     </li>
   )
@@ -719,7 +802,8 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
       .runComputerCommand(args, COMMAND)
       .then(answer => {
         if (!answer.ok) setFailed(answer.error)
-        return reload()
+        // A renamed account's usage goes by its new name.
+        return Promise.all([reload(), reloadUsage()])
       })
       .finally(() => setBusy(false))
   }

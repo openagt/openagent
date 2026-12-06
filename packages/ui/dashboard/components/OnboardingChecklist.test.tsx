@@ -18,14 +18,14 @@ vi.mock('../lib/preferences.js', () => ({
   updatePreferences,
 }))
 /** A module's item about this computer, with the press its package fixes it with. */
-const CONNECT_AGENT = { module: '@openagt/agent-driver', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', detail: 'Sessions run on a coding agent, with your own account.', fix: { label: 'Connect a coding agent…', href: '/permissions' } }
+const CONNECT_AGENT = { module: '@openagt/agent-driver', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', detail: 'Sessions run on a coding agent, with your own account.', fix: { label: 'Connect a coding agent…', href: '/accounts' } }
 /** The projects module's item while this computer has no project yet. */
 const NO_PROJECT_YET = { module: 'projects', kind: 'setup', scope: 'computer', id: 'no-project', words: 'Add your first project', detail: 'A git repo your agents work in, each in its own copy and on its own branch. Your files and your branch stay as they are.', fix: { label: 'Add a project', action: 'add-project' } }
 
 const { OnboardingChecklist } = await import('./OnboardingChecklist.js')
 
 /** What github says while OpenAgent has no GitHub account: a step, its fix a link here. */
-const CONNECT_GITHUB = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', detail: 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.', fix: { label: 'Add a GitHub account', href: '/permissions' } }
+const CONNECT_GITHUB = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', detail: 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.', fix: { label: 'Add a GitHub account', href: '/accounts' } }
 
 beforeEach(() => {
   onAttention.mockResolvedValue({ items: [], whole: true })
@@ -142,7 +142,7 @@ describe('the first steps on the Overview', () => {
     const step = within(row('Connect a coding agent'))
     expect(step.getByText('Sessions run on a coding agent, with your own account.')).toBeTruthy()
     fireEvent.click(step.getByRole('button', { name: 'Connect a coding agent…' }))
-    expect(openPage).toHaveBeenCalledWith('permissions', [])
+    expect(openPage).toHaveBeenCalledWith('accounts', [])
   })
 
   test('what a module says needs setting up on this computer is a step, with its words and its fix', async () => {

@@ -31,7 +31,7 @@ import {
   useAction,
   type UiComposerControlProps,
   type UiSaidEntry,
-  PERMISSIONS_SETTINGS,
+  ACCOUNTS_SETTINGS,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
@@ -225,7 +225,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[
       ...agent,
       account: firstAccount(view),
       severalAccounts: runAccounts(view).length > 1,
-      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(PERMISSIONS_SETTINGS)} onRecheck={recheck} />,
+      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
     }
   })
   return { agents: menuAgents, known }

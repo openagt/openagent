@@ -5,7 +5,7 @@ import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.j
 import { accountsFor } from './team.js'
 
 // OpenAgent's GitHub accounts as the dashboard and the other modules ask for them outside a run:
-// the Permissions page's list, and the accounts a listing of repositories is asked as. gh asks
+// the Accounts page's list, and the accounts a listing of repositories is asked as. gh asks
 // GitHub who each account is (most of a second), so a read is answered at once with the last answer
 // while the accounts are read again behind it; a press that changes them throws the last answer away.
 

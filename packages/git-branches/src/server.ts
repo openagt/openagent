@@ -138,7 +138,7 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(at.cwd, host.gitAccess)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   const byHost = await host.accounts.push(at.cwd, at.branch)
   if (byHost !== undefined) return byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` }
   const pushed = await pushBranchByName(at.cwd, at.branch, git)

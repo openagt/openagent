@@ -24,17 +24,17 @@ async function inDir(body: (env: NodeJS.ProcessEnv, dir: string) => Promise<void
   }
 }
 
-test("the person's own login is there from the environment or the login in their Codex home, and goes by the name Codex keeps", () =>
+test("the person's own login is there from the environment or the login in their Codex home, and is who Codex keeps it is", () =>
   inDir(async env => {
     const own = join(env['HOME']!, '.codex')
-    const logins = codexLogins({ who: home => Promise.resolve(home === own ? { name: 'Ada', key: 'ada/ws' } : {}) })
+    const logins = codexLogins({ who: home => Promise.resolve(home === own ? { name: 'Ada', email: 'ada@example.com', plan: 'pro', key: 'ada/ws' } : {}) })
     assert.deepEqual([logins.list, logins.service], ['codex', 'Codex'])
     assert.equal(logins.ownLoginThere(env), false)
     assert.equal(logins.ownLoginThere({ ...env, CODEX_API_KEY: 'given' }), true)
     await mkdir(own, { recursive: true })
     await writeFile(join(own, 'auth.json'), '{}')
     assert.equal(logins.ownLoginThere(env), true)
-    assert.equal(await logins.ownName(env), 'Ada')
+    assert.deepEqual(await logins.whoIs({ name: 'This computer' }, env), { name: 'Ada', email: 'ada@example.com', plan: 'pro' })
     assert.equal(logins.ownLoginThere({ ...env, CODEX_HOME: join(env['HOME']!, 'other') }), false, 'Codex keeps it where CODEX_HOME says')
   }))
 

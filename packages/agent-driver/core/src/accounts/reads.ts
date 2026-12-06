@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { callerFromEnv, type AgentLogins } from '@openagt/hooks'
+import { callerFromEnv, type AgentLogins, type LoginWho } from '@openagt/hooks'
 import { OWN_NAME, preferredAccount, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
 import { addingNow, type AddingNow } from './adding.js'
 import type { LoginWiring } from './wiring.js'
@@ -8,12 +8,13 @@ import type { LoginWiring } from './wiring.js'
 // card reads through alike.
 
 /** An agent's account as `list` says it. */
-export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; computer?: string }
+export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; computer?: string; signedInAs?: LoginWho }
 
 /**
  * A list's accounts as `list` says them. The person's own says the computer it is a login on, who
  * it is while it goes by no name they gave it, as `who`, and `signedOut` when the agent has no login
- * of theirs: runs skip it then. Commands still take its `name`.
+ * of theirs: runs skip it then. Each one signed in says who it is at the agent's service, as
+ * `signedInAs`, where the agent keeps that. Commands still take its `name`.
  */
 export async function listed(logins: AgentLogins, wiring: LoginWiring): Promise<ListedAccount[]> {
   const path = wiring.path(logins.list)
@@ -22,14 +23,23 @@ export async function listed(logins: AgentLogins, wiring: LoginWiring): Promise<
   const accounts = preferredFirst(shownAccounts(added, caller), preferredAccount(path, caller))
   const there = logins.ownLoginThere(wiring.env)
   const unnamed = (a: ShownAccount): boolean => a.name === OWN_NAME
-  const who = accounts.some(a => a.own && unnamed(a)) ? await logins.ownName(wiring.env) : undefined
   const computer = hostname().replace(/\.local$/i, '')
   // An added one whose login is gone from this computer is signed out too: signed in to again under its name.
   const outOfAdded = (a: ShownAccount): boolean => {
     const account = added.find(one => one.name === a.name && one.login !== undefined)
     return account !== undefined && logins.addedLoginThere?.(account, wiring.env) === false
   }
-  return accounts.map(a => (a.own ? { ...a, computer, ...(unnamed(a) && who !== undefined ? { who } : {}), ...(there ? {} : { signedOut: true as const }) } : outOfAdded(a) ? { ...a, signedOut: true as const } : a))
+  return Promise.all(
+    accounts.map(async (a): Promise<ListedAccount> => {
+      const login = added.find(one => one.name === a.name)
+      const out = a.own ? !there : outOfAdded(a)
+      const who = login && !out ? await logins.whoIs(login, wiring.env).catch((): LoginWho => ({})) : {}
+      const signedInAs = Object.keys(who).length > 0 ? { signedInAs: who } : {}
+      const shown = who.name ?? who.email
+      if (a.own) return { ...a, computer, ...(unnamed(a) && shown !== undefined ? { who: shown } : {}), ...(out ? { signedOut: true as const } : {}), ...signedInAs }
+      return { ...a, ...(out ? { signedOut: true as const } : {}), ...signedInAs }
+    }),
+  )
 }
 
 /** What `list` answers: each list's accounts by its name, in the order runs try them, and the lists whose agent's program this computer does not have. */

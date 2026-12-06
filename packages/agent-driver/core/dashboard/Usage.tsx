@@ -27,7 +27,7 @@ import {
 import type { QuotaView } from '../src/server.js'
 import { notInstalled, loggedOut } from '../src/attention-items.js'
 import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, consumedQuotaMs, paceSharePercent, ONE_DAY_PERCENT, type QuotaTone } from './quota-bar.js'
-import { AddedAccountsUsage } from './AgentAccounts.js'
+import { AccountsUsage } from './AgentAccounts.js'
 import { useAccounts } from './accounts.js'
 import { useAgentStates, useQuota } from './reads.js'
 
@@ -582,7 +582,7 @@ export function Usage({ projects }: UiCardProps) {
           </Slot>
         )}
 
-        <AddedAccountsUsage list="claude" label="Claude" />
+        <AccountsUsage />
 
         {note ? (
           <p className="text-sm text-muted-foreground">

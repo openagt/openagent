@@ -156,7 +156,7 @@ function overSsh(url: string, address: string, opts: CloneOptions): { ok: false;
   const host = address.split('/')[0]!
   const rewritten = accountSettings(opts.access).config.some(([key, value]) => key === `url.https://${host}/.insteadOf` && url.startsWith(value))
   if (rewritten) return undefined
-  return { ok: false, error: `OpenAgent reads ${address} over SSH only through one of its own accounts, never with your own key. Paste its https:// address${opts.access ? '' : `, or add an account at ${host} in Permissions`}.` }
+  return { ok: false, error: `OpenAgent reads ${address} over SSH only through one of its own accounts, never with your own key. Paste its https:// address${opts.access ? '' : `, or add an account at ${host} in Settings › Accounts`}.` }
 }
 
 /** Run git about a repository the way a clone does: over the web only, as the account given or no login, never a question to a person. */
@@ -177,5 +177,5 @@ function askGit(args: readonly string[], opts: CloneOptions, timeoutMs: number):
 function gitRefusal(said: string, address: string, otherwise: string): string {
   const lines = said.split('\n').map(line => line.trim().replace(/^(fatal|error): /i, '')).filter(line => line && !SAID_EVERY_TIME.test(line))
   const words = lines.slice(-2).join(' ') || otherwise
-  return NO_LOGIN.test(said) ? `This computer has no account of OpenAgent's that can read ${address}, or there is no such repository: a private one needs one, added in Permissions. git said: ${words}` : words
+  return NO_LOGIN.test(said) ? `This computer has no account of OpenAgent's that can read ${address}, or there is no such repository: a private one needs one, added in Settings › Accounts. git said: ${words}` : words
 }

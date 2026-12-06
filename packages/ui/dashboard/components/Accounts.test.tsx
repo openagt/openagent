@@ -10,7 +10,7 @@ afterEach(() => {
   forgetRemembered()
 })
 
-describe('the Permissions page', () => {
+describe('the Accounts page', () => {
   test("it has no part of its own: a coding agent's and a git host's accounts are their modules' parts", () => {
     const { container } = render(<AccountsList />)
     expect(screen.queryByRole('region', { name: 'Claude Code' })).toBeNull()
@@ -20,7 +20,7 @@ describe('the Permissions page', () => {
 
   test("it draws the modules' parts; with none, the rest of the page", async () => {
     const part = {
-      place: 'permissions.section' as const,
+      place: 'accounts.section' as const,
       id: 'accounts',
       label: 'Accounts',
       package: 'an-accounts-module',
@@ -29,7 +29,7 @@ describe('the Permissions page', () => {
       View: () => <p>The module's part</p>,
     }
     const { unmount } = render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'permissions.section': [part] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'accounts.section': [part] } })}>
         <AccountsList />
       </ModulesContext.Provider>,
     )

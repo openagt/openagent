@@ -277,7 +277,7 @@ test(
     const none = await run(['env'], { gh: ghWith(), env })
     assert.equal(none.code, 1)
     assert.equal(none.out['reason'], 'no-account')
-    assert.match(none.err, /Permissions/)
+    assert.match(none.err, /Accounts/)
     account(root, 'octo', { id: 1 })
     account(root, 'octo-agent', { id: 42, name: 'Octo Agent' })
     const gh = ghWith()

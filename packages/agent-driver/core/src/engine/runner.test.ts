@@ -321,8 +321,8 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
     assert.deepEqual(await readyToRun(repo, 'claude-code', { agent, gitHostEnv }), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined], 'no account named: the computer\u2019s is asked for')
     // OpenAgent has no account there: refused, in the git host's words, never the person's own login.
-    const none = async () => ({ ok: false as const, error: "OpenAgent has no GitHub account: add one in OpenAgent's Permissions" })
-    assert.deepEqual((await readyToRun(repo, 'claude-code', { agent, gitHostEnv: none })).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Permissions"])
+    const none = async () => ({ ok: false as const, error: "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts" })
+    assert.deepEqual((await readyToRun(repo, 'claude-code', { agent, gitHostEnv: none })).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"])
 
     // The account picked for this session: asked for by its login.
     assert.deepEqual(await readyToRun(repo, 'claude-code', { agent, gitHostEnv, login: 'octo-agent' }), { problems: [], warnings: [] })

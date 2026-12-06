@@ -117,47 +117,54 @@ export function WaitingList({
 }) {
   const { rows, more, projects } = useWaitingRows(items, onOpenAgent, onOpenProject)
   if (rows.length === 0) return empty === undefined ? null : <p className="text-sm text-muted-foreground">{empty}</p>
+  // Wider than a phone, the rows share one grid: what is needed is its first column, as wide as the
+  // widest row's words, a teammate's name in them included ("Rom · Needs merge", #2534), so every
+  // name still starts at one place and no words run under it: 7rem at least, and at most 40% of a
+  // narrow list, where they are cut short before the names are. The rest of a row lays itself out.
   const rowClass =
-    'focus-ring flex w-full items-center overflow-hidden whitespace-nowrap rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/40 md:gap-3 max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0.5'
+    'focus-ring w-full items-center overflow-hidden whitespace-nowrap rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/40 md:col-span-full md:grid md:grid-cols-subgrid md:gap-3 max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-0.5'
   return (
     // Pulled out by the rows' own inset, so their marks start where the heading does.
     <div className="-mx-2">
-      <ul>
+      <ul className="md:grid md:grid-cols-[fit-content(40%)_minmax(0,1fr)]">
         {rows.map(({ key, item, hint, since, href, open }) => {
           const row = (
             <>
               {/* The sidebar's waiting hexagon, in the colour of what is needed; the words quiet, as the sidebar's (his ask, 2026-11-26). */}
-              <span className="flex w-28 shrink-0 items-center gap-2 text-xs text-muted-foreground max-md:w-auto max-md:flex-1">
+              <span className="flex min-w-0 items-center gap-2 md:min-w-28 md:max-w-56 max-md:flex-1">
                 <span className="flex size-4 shrink-0 items-center justify-center">
                   <RunMark status="waiting" className={waitingTone(item)} />
                 </span>
-                {item.words}
+                <span className="truncate text-xs text-muted-foreground">{item.words}</span>
               </span>
-              {/* The name and what it is about give up width, each cut short with an ellipsis: in a
-                  narrow column the row still fits, and nothing scrolls sideways. On a phone each
-                  has a line of its own under what is needed, where, and since when. A request to
-                  merge has its mark after the name, as a sidebar row has it. */}
-              <span className="flex min-w-0 shrink items-center gap-1 md:max-w-[50%] max-md:order-1 max-md:basis-full">
-                <span className="min-w-0 truncate text-foreground">{item.title}</span>
-                {item.mark === 'pull-request' && <PR_OPEN.Icon className={cn('size-3 shrink-0', PR_OPEN.tone)} aria-hidden />}
+              {/* The rest of the row, in a line of its own beside the words; on a phone its parts are the row's own, each placed where it goes. */}
+              <span className="flex min-w-0 items-center gap-3 max-md:contents">
+                {/* The name and what it is about give up width, each cut short with an ellipsis: in a
+                    narrow column the row still fits, and nothing scrolls sideways. On a phone each
+                    has a line of its own under what is needed, where, and since when. A request to
+                    merge has its mark after the name, as a sidebar row has it. */}
+                <span className="flex min-w-0 shrink items-center gap-1 md:max-w-[50%] max-md:order-1 max-md:basis-full">
+                  <span className="min-w-0 truncate text-foreground">{item.title}</span>
+                  {item.mark === 'pull-request' && <PR_OPEN.Icon className={cn('size-3 shrink-0', PR_OPEN.tone)} aria-hidden />}
+                </span>
+                {/* A count is never cut; a question keeps room for its first words. */}
+                <span className={cn('truncate text-muted-foreground md:grow max-md:order-2 max-md:basis-full', item.mark === 'question' ? 'max-md:min-w-0 md:min-w-24' : 'min-w-0 shrink-0')}>{item.detail}</span>
+                {projects && <span className="shrink-0 text-xs text-muted-foreground">{item.projectName}</span>}
+                <span className="min-w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{since}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
               </span>
-              {/* A count is never cut; a question keeps room for its first words. */}
-              <span className={cn('truncate text-muted-foreground md:grow max-md:order-2 max-md:basis-full', item.mark === 'question' ? 'max-md:min-w-0 md:min-w-24' : 'min-w-0 shrink-0')}>{item.detail}</span>
-              {projects && <span className="shrink-0 text-xs text-muted-foreground">{item.projectName}</span>}
-              <span className="min-w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{since}</span>
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             </>
           )
           // A row with nowhere to go is no press: it only says what waits.
           if (open === undefined) {
             return (
-              <li key={key}>
+              <li key={key} className="md:col-span-full md:grid md:grid-cols-subgrid">
                 <div className={cn(rowClass, 'hover:bg-transparent')}>{row}</div>
               </li>
             )
           }
           return (
-            <li key={key}>
+            <li key={key} className="md:col-span-full md:grid md:grid-cols-subgrid">
               <Tooltip>
                 <TooltipTrigger
                   render={
