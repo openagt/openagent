@@ -2,23 +2,23 @@ import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/
 import { forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 
-/** What a run is told as it starts: OpenAgent brings it the comments on its pull requests, so it never looks for them itself. */
+/** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
 
 /**
- * The run's agent is handed where its owed list is, for the command that clears a line of it, on
- * every leg; and told, as the run starts, that OpenAgent brings it its pull requests' comments: one
- * channel, so it never answers a comment twice (vikejs/vike#3841). A resume's conversation has it.
- * A run started for a thread owes, from its start, the comments it was started for: they waited
- * under the thread's address, and the agent may answer one before any look sees the run.
+ * The run's agent is handed where its owed list is, for the command that clears a line of it, and
+ * told that OpenAgent brings it its pull requests' comments, and how it clears one: one channel, so
+ * it never answers a comment twice (vikejs/vike#3841). Said on every leg, the session hands it only
+ * to a conversation that does not have it (#2527): a resume's has it, a fresh one does not. A run
+ * started for a thread owes, from its start, the comments it was started for: they waited under
+ * the thread's address, and the agent may answer one before any look sees the run.
  */
 async function bringsComments(ctx: RunContext): Promise<void> {
   const dir = ctx.project?.dir ?? sessionsHome()
   ctx.env[OWED_ENV] = owedPath(dir, ctx.id)
-  if (ctx.resume !== undefined) return
   ctx.context.push(BRINGS_COMMENTS)
-  if (ctx.for !== undefined) await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
+  if (ctx.resume === undefined && ctx.for !== undefined) await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
 }
 
 /**

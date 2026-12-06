@@ -89,6 +89,8 @@ export class FakeDriverSession implements DriverSession {
     const turn = this.resolveTurn(sent, i)
 
     this.emit(startEvent(text, opts))
+    // The conversation it goes to, said as its turn starts, as a real coding agent says it.
+    this.emit({ type: 'session', sessionId: this.id })
     if (this.config.model !== undefined) this.emit({ type: 'model', model: this.config.model })
     for (const label of turn.actions ?? []) this.emit({ type: 'action', label })
     if (turn.text) this.emit({ type: 'text', text: turn.text })

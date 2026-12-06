@@ -48,7 +48,7 @@ test('FakeDriver emits start, actions, text, result events', async () => {
   assert.equal(turn.sessionId, 'fake-session')
   assert.deepEqual(
     events.map(e => e.type),
-    ['start', 'action', 'action', 'text', 'result'],
+    ['start', 'session', 'action', 'action', 'text', 'result'],
   )
 })
 

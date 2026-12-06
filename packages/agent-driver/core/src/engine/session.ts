@@ -12,6 +12,7 @@ import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
 import { isBareCommand, nameRun } from './title.js'
+import { Told } from './told.js'
 
 /**
  * The agent's session: its turns from the first prompt this process sends to the end of the last
@@ -19,9 +20,11 @@ import { isBareCommand, nameRun } from './title.js'
  * instruction, and the agent publishes its own work, when asked to, through the skills in its
  * checkout. How far it takes its work is the run's publish level, said in one sentence after the
  * prompt: commit the work, and from there push the branch, open its pull request, or set it to
- * merge once its checks pass. The sentence follows every message the agent is sent, a queued one
- * too, and the record keeps it apart from the message. A run with no level gets its prompt as
- * written, and its agent commits only when the prompt asks.
+ * merge once its checks pass. The sentence goes with the first message of the agent's conversation,
+ * and again with a message only once it changed (a new level, a copy more), as every part OpenAgent
+ * hands over besides the person's words does (#2527, {@link Told}); the record keeps it apart from
+ * the message. A run with no level gets its prompt as written, and its agent commits only when the
+ * prompt asks.
  *
  * What reaches the agent from outside comes through the session's inbox: a message written while a
  * turn runs reaches the agent at its next step, and a line still waiting when a turn ends becomes
@@ -77,6 +80,12 @@ export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
 const OPENS_REQUEST = 'open its pull request'
 
 /**
+ * The sentence a conversation told how far to take its work is told once its level is taken away
+ * (Off): the earlier sentence is told once, not with every message, so it would hold on otherwise.
+ */
+export const NO_LEVEL_LINE = 'The earlier sentence on how far to take your work no longer holds: commit, push or open a pull request only when a message asks.'
+
+/**
  * The copies of the repos a run has as context: their folders, and whether they are all the run
  * has to publish, as in a session with no project, or stand beside its checkout of a project.
  */
@@ -89,8 +98,8 @@ export interface Copies {
 }
 
 /**
- * The sentence a run adds after every prompt of its agent, the first and each message after it:
- * that of its publish level, none for a run with none, naming the branch its pull request goes
+ * The sentence a run adds after a prompt of its agent, the first of its conversation and the first
+ * after it changed: that of its publish level, none for a run with none, naming the branch its pull request goes
  * into at a level that opens one. The session sends it after the prompt and writes it down apart
  * from it, so a reader shows the person's words as the person wrote them.
  *
@@ -149,18 +158,22 @@ function queued(line: PromptLine): Queued {
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
  * handed over with the first prompt this process sends, after the text the run was given to attach,
- * and the skills they linked where it works (`RunContext.linked`), said with that prompt. `copies`
- * is the copies of repos the run has, which its publish sentence names.
+ * and the skills they linked where it works (`RunContext.linked`), said with that prompt: each part
+ * the conversation was not told yet ({@link Told}). `copies` is the copies of repos the run has,
+ * which its publish sentence names.
  */
 export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: { context?: readonly string[]; skills?: readonly ListedSkill[] } = {}, copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
   const inbox = inboxPath(workspace)
+  // What the conversation this leg goes on with was told already, kept as each message goes: each part goes once.
+  const told = Told.from(leg.earlier?.diary ?? [], resumeSessionId)
   let end: RunOutcome = { status: 'done' }
   let driverSession: DriverSession | undefined
   try {
     driverSession = await leg.driver.start({
+      onEvent: event => told.heard(event),
       cwd: workspace,
       env,
       ...modelOf(leg.model),
@@ -177,7 +190,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
   if (driverSession?.log) leg.live = driverSession.log
   const naming = nameSession(leg, driverSession, stopped)
   const repos = runRepos(leg, driverSession, copies)
-  const level = publishLevel(leg, driverSession, copies, repos)
+  const level = publishLevel(leg, driverSession, copies, repos, told)
   const unwatch = repos.watch()
   try {
     // The prompts this process owes the agent: the run's own, then the lines that reached the
@@ -187,9 +200,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     let resume = continued
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
-    // Handed over with the run's own prompt only: the first one this process sends.
-    let attached = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])].join('\n\n') || undefined
-    let skills = given.skills !== undefined && given.skills.length > 0 ? [...given.skills] : undefined
+    // Handed over with the first prompt this process sends, each part the conversation does not have yet.
+    const parts = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])]
+    const skills = given.skills ?? []
+    let first = true
     while (driverSession) {
       end = { status: 'done' }
       let failure: unknown
@@ -208,27 +222,32 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           sentCount = i + 1
           await level.take(publish)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
-          const told = given !== undefined ? await repos.add(given) : undefined
+          const where = given !== undefined ? await repos.add(given) : undefined
           // Only the last one drains the inbox: a line written meanwhile comes after these.
           const last = i === queue.length - 1
-          const handed = [attached, told].filter(part => part !== undefined).join('\n\n') || undefined
-          const skillsNow = skills
-          attached = undefined
-          skills = undefined
-          const sent = {
+          const opening = first
+          first = false
+          // What goes with it besides the words: what the conversation was not told yet, or all of it for one that starts afresh.
+          const extras = (): DriverPromptOptions => {
+            const handed = [...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
+            const listed = opening ? told.newSkills(skills) : []
+            return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
+          }
+          const base = {
             ...(last ? { inbox, onInboxLine: level.onInboxLine } : {}),
             ...(resume ? { resume: true } : {}),
-            ...(handed !== undefined ? { attached: handed } : {}),
-            ...(skillsNow !== undefined ? { skills: skillsNow } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
-            ...level.added(),
           }
           const session = driverSession
+          const anew = (): Promise<DriverTurn> => {
+            told.forget()
+            return afresh(session, leg, prompt, { ...base, ...extras() })
+          }
           const turn = fresh
-            ? await afresh(session, leg, prompt, sent)
-            : await session.prompt(prompt, sent).catch((err: unknown) => {
-                if (err instanceof ConversationGoneError) return afresh(session, leg, prompt, sent)
+            ? await anew()
+            : await session.prompt(prompt, { ...base, ...extras() }).catch((err: unknown) => {
+                if (err instanceof ConversationGoneError) return anew()
                 throw err
               })
           fresh = false
@@ -333,7 +352,8 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
 }
 
 /**
- * The sentence after every prompt, and the mark that keeps the level it says: a message can change
+ * The sentence after a prompt, when the conversation was not told it last, and the mark that keeps
+ * the level it says: a message can change
  * the level from there on (`publish` on its inbox line, or on a line queued after the run's last
  * turn), and the record says so then.
  */
@@ -342,10 +362,13 @@ function publishLevel(
   session: DriverSession | undefined,
   copies: Copies | undefined,
   repos: RunRepos,
+  told: Told,
 ): { added(): { added?: string }; take(word: string | undefined): Promise<void>; onInboxLine(line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> } {
-  // Said as things stand when it is sent: a message may have changed the level, or given the session more copies.
+  // Said as things stand when it is sent: a message may have changed the level, or given the session more copies. Only
+  // when the conversation was not told it last: a sentence it has goes again only once it changed.
   const added = (): { added?: string } => {
-    const line = addedLine(leg.mark.publish, leg.mark.prBase, copies)
+    const now = addedLine(leg.mark.publish, leg.mark.prBase, copies) ?? (told.hasSentence() ? NO_LEVEL_LINE : undefined)
+    const line = told.newSentence(now)
     return line !== undefined ? { added: line } : {}
   }
   const take = async (word: string | undefined): Promise<void> => {
@@ -360,13 +383,13 @@ function publishLevel(
     take,
     // A line the driver takes from the inbox is handed here first: a message may say how far the run
     // takes its work from it on, and give the session more repos, copied before it goes, with the line
-    // saying where; every line goes with the sentence in force now, which a line handed over in a
-    // later turn may have changed.
+    // saying where; a line goes with the sentence in force now when the conversation was not told it
+    // last, as a line handed over in a later turn may have changed it.
     onInboxLine: async (line, sent) => {
       if (line.kind === 'message') await take(line.publish)
-      const told = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
+      const where = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
       const { added: _was, attached: _attached, ...rest } = sent
-      return { ...rest, ...added(), ...(told !== undefined ? { attached: told } : {}) }
+      return { ...rest, ...added(), ...(where !== undefined ? { attached: where } : {}) }
     },
   }
 }

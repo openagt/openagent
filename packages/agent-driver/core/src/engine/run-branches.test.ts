@@ -7,7 +7,7 @@ import { findRun, patchRun, readDiary } from '../record-store.js'
 import type { Driver } from '@openagt/hooks'
 import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
-import { addedLine, PUBLISH_LINES } from './session.js'
+import { addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES } from './session.js'
 import { recordRun, runnerMark } from './records.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, wrap, QUESTION, ticking, testModules } from './run-test-support.js'
@@ -87,7 +87,7 @@ test('a pull request branch is on the record for the run\'s whole life: a resume
   }
 })
 
-test('a run with a publish level: its agent is told the sentence, the record keeps the level, and a resumed run is told again; a run with none is told nothing', async () => {
+test('a run with a publish level: its agent is told the sentence, the record keeps the level, and a resume of its conversation is not told it again (#2527); a run with none is told nothing', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
@@ -104,7 +104,8 @@ test('a run with a publish level: its agent is told the sentence, the record kee
 
     const resumed = await resumeRun(repo, { id: first.id, text: 'Go on.', by: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), modules: testModules() })
     assert.equal(resumed.status, 'done')
-    assert.equal(prompts[1], `Go on.\n\n${PUBLISH_LINES.pr}`, 'the resumed run is told its level again')
+    assert.equal(prompts[1], 'Go on.', 'its conversation has the sentence: not told again')
+    assert.equal((await readDiary(repo, first.id))?.filter(line => line.kind === 'start')[1]?.['added'], undefined, 'and its message shows none')
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr', 'and the record still names it')
     // Who resumed it is on the record with the time, and gone with the next resume that names nobody.
     assert.deepEqual(runnerMark((await findRun(repo, first.id))!)?.resumed, { by: 'reply', at: '2026-09-16T18:00:00.000Z' })
@@ -119,23 +120,46 @@ test('a run with a publish level: its agent is told the sentence, the record kee
   }
 })
 
-test('the skills OpenAgent linked where the agent works are said with the first prompt of each of its processes, by name and description; the prompt carries none of them', async () => {
+test('what OpenAgent hands over besides the words goes once in a conversation (#2527): the skills, the text, the sentence with its first message, none with a resume of it, all again in a conversation that starts afresh', async () => {
+  const repo = await testRepo()
+  try {
+    const prompts: string[] = []
+    const listening = (text: string, driver: { sessionId: string; gone?: string[] } = { sessionId: 's-1' }): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], ...driver }).start(opts), async prompt => void prompts.push(prompt)) })
+    const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
+    const first = await runCommand(repo, { prompt: 'Fix the typo', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    assert.equal(first.status, 'waiting')
+    assert.deepEqual(prompts, [`Fix the typo\n\n${found}\n\n${PUBLISH_LINES.commit}`], 'the skills are no words of the prompt')
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening(QUESTION), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
+    assert.equal(prompts[1], 'Go on.')
+    // Its agent no longer has the conversation: the fresh one is told all of it, after where its earlier work is.
+    await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.', { sessionId: 's-2', gone: ['s-1'] }), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
+    assert.equal(prompts.at(-1), `And this.\n\n${earlierWorkLine(first.id, undefined)}\n\n${PUBLISH_LINES.commit}`, 'the text was the first prompt\'s own: what the steps said goes again')
+    const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
+    const skillsOf = (start: { [key: string]: unknown } | undefined) => (start?.['skills'] as { name: string; description?: string }[] | undefined)?.map(skill => skill.name)
+    assert.ok(skillsOf(starts[0])?.includes('branches'), 'the branches skill of every checkout')
+    assert.match((starts[0]?.['skills'] as { description?: string }[])[0]?.description ?? '', /\S/, 'with the line its harness lists it by')
+    assert.equal(starts[1]?.['skills'], undefined, 'a resume of the conversation is not given them again')
+    assert.equal(starts[1]?.['added'], undefined)
+    assert.deepEqual(skillsOf(starts[2]), skillsOf(starts[0]), 'a fresh conversation is')
+    assert.equal(starts[2]?.['added'], PUBLISH_LINES.commit)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a level taken away while the conversation goes on is said once: the earlier sentence would hold on otherwise', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
-    assert.equal(first.status, 'waiting')
-    assert.deepEqual(prompts, ['Fix the typo'])
-    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
-    const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
-    assert.equal(starts.length, 2)
-    for (const start of starts) {
-      const skills = start['skills'] as { name: string; description?: string }[]
-      const branches = skills.find(skill => skill.name === 'branches')
-      assert.ok(branches, 'the branches skill of every checkout')
-      assert.match(branches.description ?? '', /\S/, 'with the line its harness lists it by')
-    }
+    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), modules: testModules() })
+    assert.deepEqual(prompts, [`Fix the typo\n\n${PUBLISH_LINES.pr}`, `Keep it local.\n\n${NO_LEVEL_LINE}`, 'Go on.', `Ship it.\n\n${PUBLISH_LINES.pr}`])
+    const plain = await runCommand(repo, { prompt: 'Read it', driver: listening('Done.'), host: 'this-box', pid: 4246, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: plain.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4247, now: ticking(), modules: testModules() })
+    assert.deepEqual(prompts.slice(4), ['Read it', 'Go on.'], 'a conversation never told a level is told nothing of one')
   } finally {
     await removeRepo(repo)
   }
@@ -158,7 +182,7 @@ test('a run with an attached text: its agent is handed the text with the prompt,
 
     const resumed = await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
     assert.equal(resumed.status, 'done')
-    assert.equal(prompts[1], `Go on.\n\n${PUBLISH_LINES.commit}`, 'the text went with the first prompt alone')
+    assert.equal(prompts[1], 'Go on.', 'the text and the sentence went with the first prompt alone: the conversation has them')
     assert.deepEqual((await readDiary(repo, first.id))?.filter(line => line.kind === 'start').map(line => line['attached']), [found, undefined])
   } finally {
     await removeRepo(repo)

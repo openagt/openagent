@@ -72,7 +72,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     assert.equal(recorded?.caller?.['sessionId'], 's-1')
     assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: mainAt })
     const diary = await readUntimedDiary(repo, outcome.id)
-    assert.deepEqual(diary.map(line => line.kind), ['start', 'said', 'result', 'cost', 'ended'])
+    assert.deepEqual(diary.map(line => line.kind), ['start', 'session', 'said', 'result', 'cost', 'ended'])
     assert.deepEqual(diary.find(l => l.kind === 'said'), { kind: 'said', text: 'Fixed it and committed.' })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
 

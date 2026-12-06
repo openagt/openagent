@@ -74,6 +74,7 @@ export { AGENT_ID_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isS
 export { modelsAskedOnce, firstAccountOf, modelsOf, type AgentModels, type ModelsAsked } from './models.js'
 export { NAME_FILE_ENV, givenName, nameHandOver } from './engine/title.js'
 export { addedLine } from './engine/session.js'
+export { Told } from './engine/told.js'
 // The coding agents' accounts and their rotation (#2394): the lists, the order runs take them in,
 // the limits, and the next free one taking over a turn at a usage limit.
 export {
