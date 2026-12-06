@@ -1437,6 +1437,18 @@ describe('EventList finished turns', () => {
     expect(screen.queryByText('Half way.')).toBeNull()
   })
 
+  test('where the agent used its browser is behind the line with its other steps; in a turn still going on it stays shown', () => {
+    const looked = (seconds: number): RunEvent => ({ kind: 'screen', url: 'http://127.0.0.1:1/?t=x', label: `browser · localhost:3000/${seconds}`, at: at(seconds) })
+    const browsing = [prompt('go', 0), said('Looking at it.', 5), looked(20), ran('one', 30), looked(40), said('All done.', 130)]
+    render(<EventList events={[...browsing, settled(131)]} stick={false} />)
+    expect(screen.queryByText(/^browser ·/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(screen.getAllByText(/^browser ·/).map(row => row.textContent)).toEqual(['browser · localhost:3000/20', 'browser · localhost:3000/40'])
+    cleanup()
+    render(<EventList events={browsing} working stick={false} />)
+    expect(screen.getAllByText(/^browser ·/)).toHaveLength(2)
+  })
+
   test('a turn still going on is shown whole, and one that failed too', () => {
     const { rerender } = render(<EventList events={turn.slice(0, 5)} working stick={false} />)
     expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()

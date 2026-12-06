@@ -1297,7 +1297,8 @@ export function EventList({
       part: parts.partOf.get(e) ?? 0,
       steer: steeredText(e) !== undefined,
       reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
-      steps: steps.has(e),
+      // Where the agent used its browser is a step too: behind the line with the others.
+      steps: steps.has(e) || e.kind === 'screen',
       kept: asked.has(e),
       failure: isFailure(e) || stopped.has(e),
     }),
