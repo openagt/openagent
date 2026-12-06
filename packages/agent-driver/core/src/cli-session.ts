@@ -260,7 +260,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     }
     opts.stop?.addEventListener('abort', onStop, { once: true })
 
-    const reading = opts.inbox !== undefined && parser.steer ? readInbox(opts.inbox, parser, opts.steered) : undefined
+    const reading = opts.inbox !== undefined && parser.steer ? readInbox(opts.inbox, parser, opts.steered, opts.emit) : undefined
 
     child.on('error', err => {
       cleanup()
@@ -355,8 +355,10 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
  * The inbox read while a turn runs: every few hundred milliseconds what waits there is taken, and
  * each message handed to the agent unless it is for later. Send now can move a queued message to
  * the same delivery path. What was taken and never reached the agent is held for the next turn.
+ * Each message held for later is said as it is held, and again as it stops waiting (taken back,
+ * or sent now): the run's log is where its page reads what is queued, from any device.
  */
-function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionOptions['steered']) {
+export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | 'withdraw' | 'hurry' | 'stopTask'>, steered: RunCliSessionOptions['steered'], emit: RunCliSessionOptions['emit']) {
   const taken: PromptLine[] = []
   const landed = new Set<string>()
   const cancelled = new Set<string>()
@@ -367,11 +369,15 @@ function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionO
     const words = steered ? await steered(message) : message.text
     if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, words, ...imagesOf(message) })
   }
+  /** Whether the message `id` waits held for the turn's end. */
+  const queued = (id: string): boolean => taken.some(one => one.kind === 'message' && one.later && one.id === id) && !cancelled.has(id) && !landed.has(id)
   const read = async (): Promise<void> => {
     for (const line of await takeInbox(path)) {
       if (line.kind === 'cancel') {
+        const waited = queued(line.id)
         cancelled.add(line.id)
         parser.withdraw?.(line.id)
+        if (waited) emit({ type: 'unqueued', id: line.id })
         continue
       }
       if (line.kind === 'now') {
@@ -384,6 +390,7 @@ function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionO
             const { later: _later, ...message } = held
             const promoted = { ...message, id: line.id }
             taken[index] = promoted
+            emit({ type: 'unqueued', id: line.id })
             await steer(promoted)
           }
         }
@@ -396,6 +403,7 @@ function readInbox(path: string, parser: AgentCliParser, steered: RunCliSessionO
       // Named, so the agent's reading it can be told apart from its other messages.
       const named = line.kind === 'message' && line.id === undefined ? { ...line, id: randomUUID() } : line
       taken.push(named)
+      if (named.kind === 'message' && named.later && named.id !== undefined) emit({ type: 'queued', id: named.id, text: named.text, ...imagesOf(named) })
       if (named.kind === 'message' && !named.later && named.id !== undefined) await steer({ ...named, id: named.id })
     }
   }
