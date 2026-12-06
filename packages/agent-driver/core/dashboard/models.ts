@@ -41,15 +41,18 @@ export function agentOptions(agents: readonly AgentOffered[] | undefined): Agent
   })
 }
 
-/** How many families of models stand in view: the rest are one press away. */
+/** How many models, and of a longer list how many families, stand in view: the rest are one press away. */
 const FAMILIES = 4
 
 /**
- * A row's models (his pick A, 2026-12-01): the newest of each family in view, the first of it in the
- * agent's own order, which is the newest first; every other one under More. A family is a model's
- * name without its version: Opus 5.5 and Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
+ * A row's models (his pick A, 2026-12-01): four or fewer are all in view, with no More (#2523: an
+ * account offered two models of one family had one press and a More of one). Of a longer list, the
+ * newest of each family is in view, the first of it in the agent's own order, which is the newest
+ * first; every other one under More. A family is a model's name without its version: Opus 5.5 and
+ * Opus 4.8 are one, GPT-6.2-Sol and GPT-6-Sol too.
  */
 export function newestAndMore(models: readonly ModelOption[]): { newest: ModelOption[]; more: ModelOption[] } {
+  if (models.length <= FAMILIES) return { newest: [...models], more: [] }
   const seen = new Set<string>()
   const newest: ModelOption[] = []
   const more: ModelOption[] = []

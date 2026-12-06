@@ -263,7 +263,7 @@ describe('the control under the message box', () => {
   })
 
   test('the models not in view are under More, whose press says the one picked of them; a pick there is as any', async () => {
-    const models = ['Opus 5.5', 'Fable 5.2', 'Opus 4.8', 'Opus 4.7'].map(name => ({ id: name, name }))
+    const models = ['Opus 5.5', 'Fable 5.2', 'Opus 4.8', 'Opus 4.7', 'Opus 4.6'].map(name => ({ id: name, name }))
     const { host } = hostFor({ agents: [{ ...OFFERED[0], models: { models } }], defaults: { 'claude-code': { model: 'Opus 5.5', efforts: {} } } })
     const seen = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} />, host)
@@ -272,12 +272,21 @@ describe('the control under the message box', () => {
     const more = screen.getByRole('button', { name: 'More models' })
     expect([more.textContent, more.hasAttribute('data-checked')]).toEqual(['More', false])
     await openMenu(more)
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Opus 4.8', 'Opus 4.7'])
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Opus 4.8', 'Opus 4.7', 'Opus 4.6'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Opus 4.8' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'Opus 4.8' } })
     const picked = await screen.findByRole('button', { name: 'More models, Opus 4.8 picked' })
     expect([picked.textContent, picked.hasAttribute('data-checked')]).toEqual(['Opus 4.8', true])
     expect(pickedIn('Model')).toBeUndefined()
+  })
+
+  test('an agent that lists four models or fewer has them all in view and no More, two of one family too (#2523)', async () => {
+    const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    renderWithHost(<Box box="launcher" />, host)
+    await waitFor(() => expect(pickedIn('Model')).toBe('6-Luna'))
+    expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna'])
+    expect(screen.queryByRole('button', { name: /^More models/ })).toBeNull()
   })
 
   test("the agent's row of accounts says the one its runs take first; its list puts another first, or adds one", async () => {

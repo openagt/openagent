@@ -332,8 +332,8 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
 }
 
 /**
- * The launcher's models (his pick A, 2026-12-01): the newest of each family in view, the others
- * under More, whose press says the model while it is one of them.
+ * The launcher's models (his pick A, 2026-12-01): four or fewer all in view; of more, the newest of
+ * each family in view, the others under More, whose press says the model while it is one of them.
  */
 function ModelRow({ models, model, busy, onModel }: { models: AgentOption['models']; model: string | undefined; busy: boolean; onModel: (model: string) => void }) {
   const { newest, more } = newestAndMore(models)

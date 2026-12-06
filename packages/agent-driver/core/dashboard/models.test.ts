@@ -60,6 +60,12 @@ describe("a row's models", () => {
     expect(said('GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra', 'GPT-6.1-Sol', 'GPT-6-Luna', 'GPT-5.6-Terra')).toEqual([['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra', 'GPT-6-Luna'], ['GPT-6.1-Sol', 'GPT-5.6-Terra']])
   })
 
+  test('four models or fewer are all in view, with no More, whatever their families', () => {
+    expect(said('GPT-6-Luna', 'GPT-5.6-Luna')).toEqual([['GPT-6-Luna', 'GPT-5.6-Luna'], []])
+    expect(said('Opus 5.5', 'Opus 4.8', 'Opus 4.5', 'Haiku 5.5')).toEqual([['Opus 5.5', 'Opus 4.8', 'Opus 4.5', 'Haiku 5.5'], []])
+    expect(said('Opus 5.5')).toEqual([['Opus 5.5'], []])
+  })
+
   test('a fifth family is under More', () => {
     expect(said('A 1', 'B 1', 'C 1', 'D 1', 'E 1')).toEqual([['A 1', 'B 1', 'C 1', 'D 1'], ['E 1']])
   })
