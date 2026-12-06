@@ -254,8 +254,12 @@ export function AgentView({
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
   const work = useMemo(
-    () => ({ projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }),
-    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.copyPrs],
+    () => {
+      // The ones it opened before the one its record names now, each once: its row names them all, as the sidebar's does.
+      const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
+      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
+    },
+    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
   )
   // The session's Activity panel: where it runs and with what, its context, what it does in the
   // background, and its changes, a row per repo with its next step.

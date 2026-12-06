@@ -24,6 +24,16 @@ describe("a repo's row in the session's changes", () => {
     expect(within(copy).getByRole('alert').textContent).toBe('Could not open the pull request.')
   })
 
+  test('a session that opened more than one pull request names every one, the earlier first, as its row in the sidebar marks them', () => {
+    // Session 2026-12-06T02-39-14-231Z: #2518 merged, then #2521 opened; the Changes row named #2521 alone.
+    render(<WorkRow project name="openagent" branch="agent-x" pr={{ number: 2521, url: 'https://github.com/o/r/pull/2521', state: 'OPEN' }} earlierPrs={[{ number: 2518, url: 'https://github.com/o/r/pull/2518', state: 'merged' }]} />)
+    const row = screen.getByRole('group', { name: 'openagent: its work' })
+    expect(within(row).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['#2518', 'https://github.com/o/r/pull/2518'],
+      ['#2521', 'https://github.com/o/r/pull/2521'],
+    ])
+  })
+
   test("a pull request's mark is in its state's colour: open green, merged purple, closed red; a draft, or one not read yet, grey", () => {
     const tone = (state: string) => {
       const { container, unmount } = render(<WorkRow name="r" branch="b" pr={{ number: 1, url: 'u', state }} />)
