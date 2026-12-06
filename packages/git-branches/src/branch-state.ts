@@ -179,7 +179,8 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
  * A branch that pushes to an address rather than to a remote of the repository keeps no copy of
  * it here: a contributor's pull request checked out with `gh pr checkout` pushes to their fork's
  * branch by its URL. That address is asked, as no one (none of the person's logins: a public
- * repository answers anyone), for a moment at most; one that does not answer has not got it.
+ * repository answers anyone), for a moment at most; one that does not answer has not got it. Its
+ * answer is kept a while ({@link addressTip}): the page reads the branch every few seconds.
  */
 async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: string): Promise<boolean> {
   const ask = soft(git, repo)
@@ -189,14 +190,54 @@ async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: s
   if (to === '' || (await remoteNames(repo, git)).includes(to)) return false
   const merge = (await ask(['config', '--get', `branch.${branch}.merge`])).trim()
   if (merge === '') return false
-  return (await addressTip(git, repo, to, merge)) === tip
+  return (await addressTip(git, repo, to, merge, tip)) === tip
 }
 
 /** How long the address a branch pushes to is waited for: past this, it has not got the tip. */
 const ADDRESS_WAIT_MS = 5_000
 
-/** The commit the repository at `url` has for `ref`, asked with no login and no prompt; none where it did not answer in time. */
-async function addressTip(git: GitRunner, repo: string, url: string, ref: string): Promise<string | undefined> {
+/**
+ * How long what an address answered is taken as its answer: the page reads a session's branch every
+ * few seconds, and each ask goes over the network, up to {@link ADDRESS_WAIT_MS}. The branch's own
+ * new commit is asked at once (the tip is in the key); a push from elsewhere is seen this late.
+ */
+const ADDRESS_KEPT_MS = 30_000
+
+/** What the addresses answered lately, per runner (a test's own is never answered with another's), by repository, address, ref and the tip asked about. */
+const addressAnswers = new WeakMap<GitRunner, Map<string, { at: number; tip: Promise<string | undefined> }>>()
+
+/** When this machine last pushed: an answer kept from before it is no answer. */
+let pushedAt = -Infinity
+
+/**
+ * Forget what every address answered: a push from this machine just changed what one of them may
+ * have, and the next read asks again. Every one, since a push goes from a session's checkout and
+ * its branch is read from the project's folder; pushes are few, and an ask is one `ls-remote`.
+ */
+export function forgetAddressTips(): void {
+  pushedAt = Date.now()
+}
+
+/**
+ * The commit the repository at `url` has for `ref`, asked with no login and no prompt; none where it
+ * did not answer in time. Kept for {@link ADDRESS_KEPT_MS} per repository, address, ref and the
+ * branch's tip, unless this machine pushed since ({@link forgetAddressTips}); asks made while one is going share it.
+ */
+async function addressTip(git: GitRunner, repo: string, url: string, ref: string, branchTip: string): Promise<string | undefined> {
+  let answers = addressAnswers.get(git)
+  if (!answers) addressAnswers.set(git, (answers = new Map()))
+  const now = Date.now()
+  for (const [key, known] of answers) if (now - known.at >= ADDRESS_KEPT_MS) answers.delete(key)
+  const key = JSON.stringify([repo, url, ref, branchTip])
+  const known = answers.get(key)
+  if (known && known.at > pushedAt) return known.tip
+  const tip = askAddress(git, repo, url, ref)
+  answers.set(key, { at: now, tip })
+  return tip
+}
+
+/** Ask the repository at `url` for `ref`, for {@link ADDRESS_WAIT_MS} at most. */
+async function askAddress(git: GitRunner, repo: string, url: string, ref: string): Promise<string | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<undefined>(resolve => {
     timer = setTimeout(() => resolve(undefined), ADDRESS_WAIT_MS)

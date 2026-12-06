@@ -21,6 +21,8 @@ export interface RunRow {
     copies?: string[]
     /** Its pull request merged, as the git host last said, read where the sidebar reads it: the run reads as merged there and here. */
     merged?: boolean
+    /** Every pull request it opened, the earlier ones first and its copies' last, when it opened more than {@link RunCard.pr}: the row names them all, as the sidebar marks them. */
+    prs?: { number: number; url: string; repo?: string }[]
   }
 }
 
@@ -87,7 +89,13 @@ function cardOf(run: ModuleAgent): Omit<RunRow['card'], 'id' | 'startedAt'> {
     ...(run.driver ? { driver: run.driver } : {}),
     ...(run.model ? { model: run.model } : {}),
     ...(run.pr ? { pr: { number: run.pr.number, url: run.pr.url }, ...(run.pr.state === 'merged' ? { merged: true } : {}) } : {}),
+    ...(run.prs && run.prs.length > 1 ? { prs: run.prs.map(({ number, url, repo }) => ({ number, url, ...(repo !== undefined ? { repo } : {}) })) } : {}),
   }
+}
+
+/** A row's pull requests: every one it opened, else the one its card names. */
+function prsOfRow(card: RunRow['card']): { number: number; url: string; repo?: string }[] {
+  return card.prs ?? (card.pr ? [card.pr] : [])
 }
 
 /** What one read of every project gave: the runs, and the projects whose read failed, with why. */
@@ -254,7 +262,8 @@ export function LogsPage({ projects }: UiPageProps) {
   const columns = {
     who: new Set(read.rows.map(row => row.card.person).filter(Boolean)).size > 1,
     agent: read.rows.some(row => row.card.driver !== undefined || row.card.model !== undefined),
-    pr: read.rows.some(row => row.card.pr !== undefined),
+    // As wide as the most pull requests a row names: the rows' numbers line up.
+    prs: Math.max(0, ...read.rows.map(row => prsOfRow(row.card).length)),
   }
   const agents = useCodingAgents()
   const phone = useIsMobile()
@@ -331,13 +340,13 @@ export function LogsPage({ projects }: UiPageProps) {
                           <>
                             {columns.who && <RunPerson person={card.person} account={accountOf(project.id, card.person)} />}
                             {columns.agent && <span className="w-36 truncate max-md:sr-only">{agentSaid(card, agents)}</span>}
-                            {columns.pr && (
-                              <span className="w-12 text-right max-md:sr-only">
-                                {card.pr && (
-                                  <a href={card.pr.url} target="_blank" rel="noreferrer" title={`Pull request #${card.pr.number}`} className="focus-ring relative rounded-sm text-primary hover:underline">
-                                    #{card.pr.number}
+                            {columns.prs > 0 && (
+                              <span className="flex shrink-0 justify-end gap-2 whitespace-nowrap max-md:sr-only" style={{ width: `${columns.prs * 3}rem` }}>
+                                {prsOfRow(card).map(pr => (
+                                  <a key={pr.url} href={pr.url} target="_blank" rel="noreferrer" title={`Pull request #${pr.number}${pr.repo !== undefined ? ` of ${pr.repo}` : ''}`} className="focus-ring relative rounded-sm text-primary hover:underline">
+                                    #{pr.number}
                                   </a>
-                                )}
+                                ))}
                               </span>
                             )}
                           </>

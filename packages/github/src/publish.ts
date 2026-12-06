@@ -1,4 +1,4 @@
-import { pushBranchByName, pushRefusalLine, type PushOutcome } from '@openagt/git-branches'
+import { forgetAddressTips, pushBranchByName, pushRefusalLine, type PushOutcome } from '@openagt/git-branches'
 import type { GitRunner, PushedAs } from '@openagt/hooks'
 import { cliAnswer } from './host-accounts.js'
 import { needsWorkflowScope, type PushTarget } from './fork.js'
@@ -22,6 +22,8 @@ async function forkStep(cwd: string): Promise<PushTarget> {
 async function pushToFork(cwd: string, branch: string, fork: string, git: GitRunner): Promise<PushOutcome> {
   try {
     await git(['push', '--quiet', `https://github.com/${fork}.git`, `refs/heads/${branch}:refs/heads/${branch}`], cwd)
+    // Pushed by its address: what an address was found to have is asked again (`forgetAddressTips`).
+    forgetAddressTips()
     return { ok: true, branch, pushed: true }
   } catch (err) {
     return { ok: false, reason: 'push-failed', branch, detail: err instanceof Error ? err.message : String(err) }

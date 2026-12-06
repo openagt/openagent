@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, noreplyEmail, sameLogin, PERSON_INFO, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { callerNow, noreplyEmail, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -61,8 +61,8 @@ export interface GithubDeps {
   openRequests?: (dir: string) => Promise<OpenPr[]>
   /** The open requests the runs' records name that the listing (`openRequests`) does not have yet (`runRequestsOpen`). */
   runRequests?: (dir: string, runs: readonly RunSummary[], listed: readonly OpenPr[]) => Promise<OpenPr[]>
-  /** The GitHub logins that are the person's own, theirs and OpenAgent's accounts they added: a request of no run waits on them only when one of these opened it. */
-  ownLogins?: (app: AppContext) => Promise<string[]>
+  /** The logins of OpenAgent's own GitHub accounts on this machine that are the person's: a request of no run waits on them only when one of these opened it. */
+  agentLogins?: () => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
@@ -94,7 +94,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const accounts = deps.accounts ?? githubAccounts
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
-  const ownLogins = deps.ownLogins ?? personsLogins
+  const agentLogins = deps.agentLogins ?? (async () => ownLoginsFor(callerNow(), accountLogins(accountsRoot(process.env))))
   /** The requests the run's agent opened on the branches its checkout left since it started: a session sent one task after another opens one on each. */
   const left = (ctx: RunContext) => async (dir: string, branch: string): Promise<PullRequest[]> => {
     const since = started.get(ctx)
@@ -131,16 +131,16 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         if (!(await onGithub(args.project.dir))) return []
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
-        const [open, runs, own] = await Promise.all([
+        const [open, runs, agents] = await Promise.all([
           (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
           app.runs(args.project).catch(() => []),
-          ownLogins(app).catch((): string[] => []),
+          agentLogins().catch((): string[] => []),
           (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
         ])
         // A request a run just opened, which the listing does not have yet, is said as its page says it.
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
         const all = [...open, ...opened]
-        const items = [...requestsWaiting(all, runs, own, await leftByWorkingRuns(all, runs, leftOf)), ...copyRequestsWaiting(runs, requestsRead())]
+        const items = [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf)), ...copyRequestsWaiting(runs, requestsRead())]
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
@@ -317,34 +317,24 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
 }
 
 /**
- * The GitHub logins that are the person's own: on a machine shared by a team, the one they signed
- * in as and OpenAgent's accounts they added (not the ones someone else shares); on a machine of one
- * person, the login their profile was copied from and every account OpenAgent has here.
- */
-async function personsLogins(app: AppContext): Promise<string[]> {
-  const caller = callerNow()
-  const accounts = ownLoginsFor(caller, accountLogins(accountsRoot(process.env)))
-  const login = caller?.login ?? (await app.settings.get(PERSON_INFO).catch(() => undefined))?.login
-  return login !== undefined ? [login, ...accounts] : accounts
-}
-
-/**
  * The project's open pull requests waiting on the person to merge them: a run's, by the requests its
  * record names (its own, and the ones it opened before), else by the branch a run worked on (the
  * newest run on it: a branch name reused by a later run, or a run continued on it, is that run's
  * now), else by a branch a working run's checkout left since it started, opened by its account (`left`, by run: a
  * session sent one task after another opens a request on each task's branch, and its record names them only once it
- * ends; one that checked out a contributor's request to review it moved through the contributor's), where a press of its row goes to the run; and one of no run that one of the
- * person's own logins (`own`) opened, which opens on GitHub. The project's other open requests,
- * someone else's or another agent's, are not the person's to merge: they are left out, and out of
- * the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
+ * ends; one that checked out a contributor's request to review it moved through the contributor's), where a press of its row goes to the run; and one of no run that one of
+ * OpenAgent's own accounts on this machine that are the person's (`agents`: on a machine shared by
+ * a team, the ones they added, else every one) opened, which opens on GitHub. A request is the
+ * person's to merge only where OpenAgent opened it: the project's other open requests, one they
+ * opened by hand with their own login, someone else's, another person's agent's, are left out, and
+ * out of the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
  * branch is not: the agent opened it as a draft so it does not ask reviewers, and nothing else would
  * say the work is there.
  */
-export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], own: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map()): AttentionItem[] {
+export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map()): AttentionItem[] {
   return open.flatMap((pr): AttentionItem[] => {
     const run = runOfRequest(pr, runs, left)
-    if (!run && (pr.isDraft || pr.author === undefined || !own.some(login => sameLogin(login, pr.author ?? '')))) return []
+    if (!run && (pr.isDraft || pr.author === undefined || !agents.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
       {
         kind: 'waiting',

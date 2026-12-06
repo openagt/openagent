@@ -27,6 +27,12 @@ export interface ModuleAgent {
   /** Its pull request, with how it stands as the git host last said (`merged`: the sidebar's merged run), once read. */
   pr?: { number: number; url: string; state?: AgentMeta['prState'] }
   /**
+   * Every pull request of the run, each once, as its row in the sidebar marks them: the ones it
+   * opened before, the one its record names now ({@link pr}), then its copies' of other
+   * repositories (`repo`, the copy's name), each with how it stands once read. Absent with none.
+   */
+  prs?: { number: number; url: string; state?: AgentMeta['prState']; repo?: string }[]
+  /**
    * The project the run is in, by id, when it is not the one its list was asked of: a session with
    * no project listed under a project it has a copy of (`projects-under.ts`). Opened as that one's.
    */
@@ -59,8 +65,18 @@ export function moduleAgentOf(agent: AgentMeta): ModuleAgent {
     ...(agent.driver ? { driver: agent.driver } : {}),
     ...(agent.model ? { model: agent.model } : {}),
     ...(agent.pr ? { pr: { ...agent.pr, ...(agent.prState ? { state: agent.prState } : {}) } } : {}),
+    ...prsOf(agent),
     ...(agent.under ? { in: SESSIONS_ID } : {}),
   }
+}
+
+/** Every pull request of a run, in the order {@link ModuleAgent.prs} says. */
+function prsOf(agent: AgentMeta): Pick<ModuleAgent, 'prs'> {
+  const own = agent.pr
+  const earlier = (agent.earlierPrs ?? []).filter(pr => pr.url !== own?.url).map(({ number, url, state }) => ({ number, url, ...(state ? { state } : {}) }))
+  const copies = (agent.copyPrs ?? []).map(({ number, url, state, repo }) => ({ number, url, repo, ...(state ? { state } : {}) }))
+  const prs = [...earlier, ...(own ? [{ number: own.number, url: own.url, ...(agent.prState ? { state: agent.prState } : {}) }] : []), ...copies]
+  return prs.length > 0 ? { prs } : {}
 }
 
 /** The runs a module asked for, as it sees them. */

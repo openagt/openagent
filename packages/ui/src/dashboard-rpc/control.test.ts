@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,9 +50,13 @@ test("a Stop and what a person says to a run go to the host the run is on: the f
       host: hostNamed('here', () => true),
       otherHosts: async project => (asked.push(project?.id), [down, hostNamed('actions', run => run.id === ON_ACTIONS)]),
     })
+    // Each Stop sent is said in the server's log: the run's record says only that a signal stopped it.
+    const logged = mock.method(console, 'log', () => {})
     assert.deepEqual(await sendStop(id, ON_ACTIONS), { ok: true })
     assert.deepEqual(await sendMessage(id, 'and document it', ON_ACTIONS), { ok: true })
     assert.deepEqual(await sendStop(id, HERE), { ok: true })
+    logged.mock.restore()
+    assert.deepEqual(logged.mock.calls.map(call => call.arguments[0]), [`[openagent] stop: session ${ON_ACTIONS}, pressed in the dashboard`, `[openagent] stop: session ${HERE}, pressed in the dashboard`])
     assert.deepEqual(await sendMessage(id, 'faster', HERE), { ok: true })
     assert.deepEqual(told, [`actions stop ${ON_ACTIONS} in ${id}`, `actions and document it ${ON_ACTIONS}`, `here stop ${HERE} in ${id}`, `here faster ${HERE}`])
     assert.ok(asked.every(project => project === id), "the hosts asked are the run's project's")
