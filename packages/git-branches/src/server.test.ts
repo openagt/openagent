@@ -8,7 +8,7 @@ import { START_FROM } from '@openagt/hooks'
 import { computerRpcHost, rpcHost } from '@openagt/hooks/testing'
 import type { PushedAs } from '@openagt/hooks'
 import { agentBranchName } from './branch-names.js'
-import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, startBranches, startedFrom, startPlaces, worktree } from './server.js'
+import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 import { addWorktree } from './worktree.js'
 
 // What the launcher's start menu reads and saves, against real repositories.
@@ -159,6 +159,58 @@ test('Discard puts the changed files back as the branch has them and deletes the
     assert.match(await readFile(join(at.worktree, 'index.html'), 'utf8'), /Hello, world!/)
     await assert.rejects(() => stat(join(at.worktree, 'new.txt')))
     assert.equal(git(at.worktree, 'branch', '--show-current').trim(), at.branch)
+  } finally {
+    await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
+test('Discard of commits never pushed keeps them all and writes their last one on the record as set aside; a commit made since is new work', async () => {
+  const at = await keptCheckout()
+  try {
+    git(at.worktree, 'add', '-A')
+    git(at.worktree, 'commit', '-q', '-m', 'welcome')
+    const tip = git(at.worktree, 'rev-parse', 'HEAD').trim()
+    const recorded: unknown[] = []
+    let kept: string[] = []
+    const host = rpcHost({
+      root: at.dir,
+      run: async () => ({ record: { status: 'done', branch: at.branch, ...(kept.length > 0 ? { setAside: kept } : {}) }, changedNothing: false }),
+      record: async (_id, facts) => {
+        recorded.push(facts)
+        kept = facts['git-branches']?.setAside ?? kept
+      },
+    })
+    assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, undefined)
+    assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
+    assert.deepEqual(recorded, [{ 'git-branches': { setAside: [tip] } }])
+    // Nothing of it went: the branch is where it was, and its read says it is set aside.
+    assert.equal(git(at.dir, 'rev-parse', at.branch).trim(), tip)
+    assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, true)
+    // Pressed again on the same work, the record is left as it is.
+    await setAside(host, { agentId: 'run1' })
+    assert.equal(recorded.length, 1)
+    // A commit made since is new work: not set aside, and its own discard is kept beside the first.
+    await writeFile(join(at.worktree, 'more.txt'), 'more\n')
+    git(at.worktree, 'add', '-A')
+    git(at.worktree, 'commit', '-q', '-m', 'more')
+    const next = git(at.worktree, 'rev-parse', 'HEAD').trim()
+    assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, undefined)
+    await setAside(host, { agentId: 'run1' })
+    assert.deepEqual(recorded[1], { 'git-branches': { setAside: [tip, next] } })
+  } finally {
+    await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
+test('Discard is refused for a run still going, and for one with no commits of its own, writing nothing', async () => {
+  const at = await keptCheckout()
+  const recorded: unknown[] = []
+  try {
+    const going = rpcHost({ root: at.dir, run: async () => ({ record: { status: 'running', branch: at.branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    assert.deepEqual(await setAside(going, { agentId: 'run1' }), { ok: false, error: 'That session is still going; stop it first.' })
+    const empty = rpcHost({ root: at.dir, run: async () => ({ record: { status: 'done', branch: at.branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    assert.deepEqual(await setAside(empty, { agentId: 'run1' }), { ok: false, error: 'This session has no commits to discard.' })
+    assert.deepEqual(recorded, [])
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }

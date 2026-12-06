@@ -39,22 +39,46 @@ test('the prompt asks for a few words and carries what the person asked, fenced 
 })
 
 test('what the model answered is taken as the name, free of the wrapping a model adds', () => {
-  assert.equal(titleOf('README.md condensing'), 'README.md condensing')
-  assert.equal(titleOf('"Dark mode toggle"'), 'Dark mode toggle')
-  assert.equal(titleOf('Title: Dark mode toggle.'), 'Dark mode toggle')
+  const asked = 'add a dark mode toggle'
+  assert.equal(titleOf('README.md condensing', 'make readme.md shorter'), 'README.md condensing')
+  assert.equal(titleOf('"Dark mode toggle"', asked), 'Dark mode toggle')
+  assert.equal(titleOf('Title: Dark mode toggle.', asked), 'Dark mode toggle')
   // The lead-ins a small model writes when it says what it is doing as well as doing it.
-  assert.equal(titleOf('Session naming: Dark mode toggle'), 'Dark mode toggle')
-  assert.equal(titleOf('Name: Dark mode toggle'), 'Dark mode toggle')
+  assert.equal(titleOf('Session naming: Dark mode toggle', asked), 'Dark mode toggle')
+  assert.equal(titleOf('Name: Dark mode toggle', asked), 'Dark mode toggle')
   // Models like to leave a blank line first: the name is the first line with anything on it.
-  assert.equal(titleOf('\n\nDark mode toggle\n'), 'Dark mode toggle')
+  assert.equal(titleOf('\n\nDark mode toggle\n', asked), 'Dark mode toggle')
+  // A colon of the name's own stays.
+  assert.equal(titleOf('Dashboard: dark mode toggle', asked), 'Dashboard: dark mode toggle')
+})
+
+test('a name says what the work is, never that a name was asked for', () => {
+  // Session 2026-12-06T02-31-01-133Z: Haiku put the naming step's words before the name, and the
+  // session was listed as "Session naming request: machine and package manager check".
+  const asked = 'Small check, change nothing: tell me in two sentences which machine you run on and which package manager to use here.'
+  assert.equal(titleOf('Session naming request: machine and package manager check', asked), 'Machine and package manager check')
+  // The other ways it answered the same words, asked ten times.
+  assert.equal(titleOf('Session naming request: "Machine and package manager check"', asked), 'Machine and package manager check')
+  assert.equal(titleOf('Session name: Machine and package manager check', asked), 'Machine and package manager check')
+  assert.equal(titleOf('Naming session: Machine check', asked), 'Machine check')
+  // Where the naming is in the name itself, there is no name to keep: the run keeps the person's words.
+  assert.equal(titleOf('Machine check naming', asked), undefined)
+  assert.equal(titleOf('Session naming request ignored', asked), undefined)
+  assert.equal(titleOf('Naming session: Session naming probe check', asked), undefined)
+  assert.equal(titleOf('Check the session name: Machine and package manager', asked), undefined)
+  // The same words are the work's own when the person used them.
+  assert.equal(titleOf('Session list sorting', 'sort the sessions in the list by date'), 'Session list sorting')
+  assert.equal(titleOf('Page title fix', 'the page title is wrong'), 'Page title fix')
+  assert.equal(titleOf('Branch naming rules', 'how are branches named here?'), 'Branch naming rules')
 })
 
 test('a sentence is no name, and neither is an empty answer: the run keeps the person\'s words', () => {
+  const asked = 'commit hello.sh'
   // What a coding agent answered when it was asked in the run's own checkout and looked around.
-  assert.equal(titleOf('The file is hello.sh in the branch agent-2026-10-14T06-27-07-791Z, committed'), undefined)
-  assert.equal(titleOf('a'.repeat(MAX_TITLE + 20)), undefined)
-  assert.equal(titleOf('   \n  '), undefined)
-  assert.equal(titleOf('""'), undefined)
+  assert.equal(titleOf('The file is hello.sh in the branch agent-2026-10-14T06-27-07-791Z, committed', asked), undefined)
+  assert.equal(titleOf('a'.repeat(MAX_TITLE + 20), asked), undefined)
+  assert.equal(titleOf('   \n  ', asked), undefined)
+  assert.equal(titleOf('""', asked), undefined)
 })
 
 test('a slash command with at most its mode word is bare: it names the command, not the work', () => {

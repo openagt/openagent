@@ -13,10 +13,12 @@ const work: UiWorkProps = { projectId: 'p1', agentId: 'r1', working: false, ende
 
 /** The repos' rows as the modules draw them: each with its next step's press, or with none. */
 let steps: Record<string, string | undefined> = {}
+/** The repos whose work the person discarded: their steps are still offered. */
+let aside = new Set<string>()
 const Rows = () => (
   <>
     {Object.entries(steps).map(([name, step]) => (
-      <WorkRow key={name} name={name} branch="b" actions={step ? <button type="button" data-next-step>{step}</button> : undefined} />
+      <WorkRow key={name} name={name} branch="b" actions={step ? <button type="button" data-next-step>{step}</button> : undefined} setAside={aside.has(name)} />
     ))}
   </>
 )
@@ -30,7 +32,10 @@ const draw = (props: UiWorkProps = work) => (
 const line = () => screen.getByRole('group', { name: 'Next step', hidden: true }).parentElement!
 const shownRows = () => [...line().querySelectorAll<HTMLElement>('[data-work-row]')].filter(row => !row.hidden).map(row => row.getAttribute('aria-label'))
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  aside = new Set()
+})
 afterEach(cleanup)
 
 describe('the line above the message box', () => {
@@ -76,6 +81,26 @@ describe('the line above the message box', () => {
     screen.getByRole('button', { name: 'Commit' }).removeAttribute('data-next-step')
     await Promise.resolve()
     expect(line().hidden).toBe(true)
+  })
+
+  test('work the person discarded waits on nobody: the line leaves its repo out, though its steps are still offered, and takes it back once it waits again', async () => {
+    steps = { 'oa-newuser': 'Open PR', 'recipe-box': 'Open PR' }
+    aside = new Set(['oa-newuser'])
+    const { rerender } = render(draw())
+    expect(shownRows()).toEqual(['recipe-box: its work'])
+    expect(screen.queryByRole('button', { name: '1 more' })).toBeNull()
+    // Discarded as the line stands: it goes at once, and with nothing else waiting the line goes too.
+    steps = { 'oa-newuser': 'Open PR' }
+    aside = new Set()
+    await act(async () => rerender(draw({ ...work, saving: true })))
+    expect(line().hidden).toBe(false)
+    aside = new Set(['oa-newuser'])
+    await act(async () => rerender(draw()))
+    expect(line().hidden).toBe(true)
+    // New work on it: it waits again.
+    aside = new Set()
+    await act(async () => rerender(draw({ ...work, saving: true })))
+    expect(line().hidden).toBe(false)
   })
 
   test('a step that comes after the line was drawn is read as it comes', async () => {

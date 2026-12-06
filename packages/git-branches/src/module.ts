@@ -307,7 +307,7 @@ async function copyWork(root: string, runId: string, repo: string, git: GitRunne
  * repo a session has: its HEAD and its index.
  */
 async function workStamp(project: ProjectRef | undefined, runs: readonly RunSummary[]): Promise<string> {
-  const said = runs.map(run => [run.id, run.status, run.branch, run.startedAt, run.endedAt, run.pr, run.copyPrs, run.options?.['git-branches'], run.facts?.['git-branches']?.baseCommit, runName(run)])
+  const said = runs.map(run => [run.id, run.status, run.branch, run.startedAt, run.endedAt, run.pr, run.copyPrs, run.options?.['git-branches'], run.facts?.['git-branches']?.baseCommit, run.facts?.['git-branches']?.setAside, runName(run)])
   const finished = new Set(runs.flatMap(run => (run.status === 'working' ? [] : [run.id])))
   const checkouts = project ? (await worktreeDirEntries(project.dir)).filter(entry => finished.has(entry.agentId)).map(entry => entry.path) : []
   const copies = await Promise.all(

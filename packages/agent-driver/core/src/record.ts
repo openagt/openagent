@@ -78,6 +78,8 @@ export type RunPatch = Partial<Pick<RunCard, 'branch' | 'pr'>> & {
   landed?: { commit: string; from: string }
   /** The pull requests of the run's copies of other repositories, kept under the writer's key as `copyPrs`. */
   copyPrs?: { repo: string; number: number; url: string }[]
+  /** The work the person discarded, by the last commit of each branch it was on, kept under the writer's key as `setAside`. */
+  setAside?: string[]
 }
 
 /**
@@ -265,4 +267,9 @@ export function newestFirst<T extends { id: string }>(cards: readonly T[]): T[] 
 export function publicCard(card: RunCard): Omit<RunCard, 'caller'> {
   const { caller: _caller, ...own } = card
   return own
+}
+
+/** A commit's full id, as a record keeps one: 40 hex digits (SHA-1) or 64 (SHA-256). */
+export function isCommitId(value: unknown): value is string {
+  return typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value)
 }

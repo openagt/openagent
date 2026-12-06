@@ -223,7 +223,7 @@ export class ClaudeCodeSession implements DriverSession {
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), resumeId),
         cwd: this.cwd,
-        env: agentEnv(env, this.log),
+        env: this.envOf(env),
         prompt: said,
         ...(sent.added !== undefined ? { added: sent.added } : {}),
         ...(sent.attached !== undefined ? { attached: sent.attached } : {}),
@@ -274,7 +274,7 @@ export class ClaudeCodeSession implements DriverSession {
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system)),
         cwd: this.cwd,
-        env: agentEnv(first ? accountEnv(first, env) : env, this.log),
+        env: this.envOf(first ? accountEnv(first, env) : env),
         prompt: '',
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: makeEmit(this.startOpts.onEvent, 'claude-code'),
@@ -303,6 +303,15 @@ export class ClaudeCodeSession implements DriverSession {
       this.mcpConfigPath = undefined
     }
     return Promise.resolve()
+  }
+
+  /**
+   * The environment of the session's `claude` processes. One with no tools (naming a run) reads no
+   * CLAUDE.md either: the person's own instructions are not the words it is given, and with them a
+   * small model answered from them — "Ubuntu dev box pnpm" for a question about the machine.
+   */
+  private envOf(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return agentEnv(this.startOpts.noTools ? { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1' } : env, this.log)
   }
 
   private buildArgs(system: string, resumeId?: string): string[] {

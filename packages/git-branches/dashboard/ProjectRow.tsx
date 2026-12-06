@@ -62,6 +62,7 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
       summary={ended && known ? <HandoffSummary handoff={handoff} /> : <WorkingSummary projectId={projectId} agentId={agentId} working={working} />}
       pr={pr}
       actions={ended ? <HandoffOffers projectId={projectId} agentId={agentId} again={again} /> : undefined}
+      setAside={ended && handoff?.setAside === true}
     />
   )
 }

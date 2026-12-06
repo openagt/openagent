@@ -15,7 +15,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 // that for the session, so it stays hidden on coming back to it. The steps stay in the Activity
 // panel. A press that leaves nothing to press next (a merge, a pull request set to merge once its
 // checks pass) leaves its words on the line, where the bar was, until the ✕, the next step, or the
-// run's request moving on.
+// run's request moving on. Work the person discarded (its row's `setAside`) waits on nobody: the
+// line leaves it out, and its steps stay in the Activity panel.
 
 /** localStorage key prefix: the step a person hid the line on, for each session. */
 const HIDDEN_KEY = 'oa.next-step-hidden:'
@@ -36,8 +37,8 @@ function hideOn(session: string, step: string): void {
   }
 }
 
-/** The rows of the line with a step waiting: a row whose next step is offered (`HandoffOffers`' press). */
-const waiting = (line: HTMLElement) => [...line.querySelectorAll<HTMLElement>('[data-work-row]')].filter(row => row.querySelector('[data-next-step]') !== null)
+/** The rows of the line with a step waiting: a row whose next step is offered (`HandoffOffers`' press), and whose work the person did not discard. */
+const waiting = (line: HTMLElement) => [...line.querySelectorAll<HTMLElement>('[data-work-row]:not([data-set-aside])')].filter(row => row.querySelector('[data-next-step]') !== null)
 
 export function NextStepLine({ work }: { work: UiWorkProps }) {
   const session = `${work.projectId}/${work.agentId}`
@@ -67,7 +68,7 @@ export function NextStepLine({ work }: { work: UiWorkProps }) {
     // Read and drawn in one go: `read` hides the rows at once, so a line drawn a task later stood empty
     // between the two, its ✕ hiding a step no longer there while the press's words were still to come.
     const observer = new MutationObserver(() => flushSync(read))
-    observer.observe(rows.current, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step'] })
+    observer.observe(rows.current, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step', 'data-set-aside'] })
     return () => observer.disconnect()
   }, [read])
   // What the last press said, while no step waits: once the run's request moves on it is old news.

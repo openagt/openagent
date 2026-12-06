@@ -86,27 +86,45 @@ export function titlePrompt(prompt: string, from: 'ask' | 'report' = 'ask'): str
 }
 
 /**
- * The name out of what the model answered: its first non-empty line, free of the wrapping a model
- * adds on its own (quotes, a trailing stop, a "Title:" lead-in). `undefined` when nothing usable
- * came back, or when what came back is a sentence rather than a name — a run keeps the person's
- * own words then.
+ * The words of a label a small model puts before the name, saying what it is doing as well as
+ * doing it: "Session naming request: Machine and package manager check", "Title: Dark mode toggle".
  */
-export function titleOf(said: string): string | undefined {
+const LABEL_WORD = /^(?:a|the|this|for|coding|sessions?|nam(?:e|ed|ing)|titles?|requests?|suggest(?:ed|ion)|proposed)$/i
+
+/**
+ * The naming step's own words (`TITLE_SYSTEM`, {@link titlePrompt}), each with the forms it takes. A
+ * name that has one the text it names does not was written about being asked for a name, not about
+ * the work: "Machine check naming" for a question about the machine.
+ */
+const NAMING_WORDS = [/\bsessions?\b/i, /\bnam(?:e|es|ed|ing)\b/i, /\btitl(?:e|es|ed|ing)\b/i]
+
+/**
+ * The name out of what the model answered for `named` (the person's words, or the report it was
+ * given): its first non-empty line, free of the wrapping a model adds on its own (quotes, a
+ * trailing stop, a "Session naming:" lead-in). `undefined` when nothing usable came back, when what
+ * came back is a sentence rather than a name, or when it is about the naming rather than the work —
+ * a run keeps the person's own words then.
+ */
+export function titleOf(said: string, named: string): string | undefined {
   const line = said
     .split('\n')
     .map(text => text.trim())
     .find(text => text.length > 0)
   if (line === undefined) return undefined
-  const named = line
-    .replace(/^(?:session\s+)?(?:title|name|naming)\s*:\s*/i, '')
+  const colon = line.indexOf(':')
+  const label = colon > 0 && line.slice(0, colon).trim().split(/\s+/).every(word => LABEL_WORD.test(word))
+  const name = (label ? line.slice(colon + 1) : line)
+    .trim()
     .replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '')
     .replace(/[.。]$/, '')
     .trim()
-  if (named.length === 0) return undefined
+  if (name.length === 0) return undefined
   // A sentence is not a name. Cutting one leaves a row that reads as a broken thought, so the run
   // keeps the person's own words instead.
-  if (named.split(/\s+/).length > MAX_TITLE_WORDS || named.length > MAX_TITLE) return undefined
-  return named
+  if (name.split(/\s+/).length > MAX_TITLE_WORDS || name.length > MAX_TITLE) return undefined
+  if (NAMING_WORDS.some(word => word.test(name) && !word.test(named))) return undefined
+  // What followed a label was written as the rest of a sentence: "Session naming: machine check".
+  return label ? name.charAt(0).toUpperCase() + name.slice(1) : name
 }
 
 /** A session that names runs, and how to end it. */
@@ -217,7 +235,7 @@ export async function nameRun(
     // rather than when the agent's process is gone (`DriverSession.ready`).
     const asked = titlePrompt(opts.prompt, opts.from)
     ready = naming.session.ready?.()
-    return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked)).text)
+    return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked)).text, opts.prompt)
   } catch {
     return undefined
   } finally {

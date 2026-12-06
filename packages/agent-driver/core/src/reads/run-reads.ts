@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { listSessionFolders, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
 import { contextCapOf, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
-import { isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
+import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { findRun, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
 import { liveDir } from '../engine/live-card.js'
@@ -208,7 +208,8 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const branch = at.folder?.branch ?? card.branch
   const baseCommit = text(card, 'baseCommit')
   const landed = text(card, 'landed')
-  const branches: GitBranchesFacts = { ...(baseCommit !== undefined ? { baseCommit } : {}), ...(landed !== undefined ? { landed } : {}) }
+  const setAside = Array.isArray(card.caller?.['setAside']) ? (card.caller['setAside'] as unknown[]).filter(isCommitId) : []
+  const branches: GitBranchesFacts = { ...(baseCommit !== undefined ? { baseCommit } : {}), ...(landed !== undefined ? { landed } : {}), ...(setAside.length > 0 ? { setAside } : {}) }
   const account = text(card, 'gitAccount')
   const earlierPrs = pullRequests(card.caller?.['earlierPrs'])
   const copyPrs = copyPullRequests(card.caller?.['copyPrs'])

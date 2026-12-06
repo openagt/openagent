@@ -366,6 +366,12 @@ test("the runs it lists are the project's records and its runs at work, newest f
     // A copy's pull request a press wrote is kept beside the run's own, and listed with the copy's name.
     await patchRun(repo, third, { copyPrs: [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }] })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs, [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }])
+    // Work the person discarded, by its last commit, a press wrote through the host: listed and found with it; anything that is no commit id is not.
+    const tip = 'a'.repeat(40)
+    await here.record!({ id: third, project }, { 'git-branches': { setAside: [tip, 'not a commit'] } })
+    assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
+    assert.deepEqual((await here.find({ id: third, project }))?.record?.setAside, [tip])
+    assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
     // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
     await patchRun(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })

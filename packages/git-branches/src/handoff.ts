@@ -74,6 +74,8 @@ export interface Handoff {
   pendingFiles?: string[]
   /** A session's copy of a repo with no remote: the folder it was copied from, where its work goes back to, and whether that folder has the branch already. */
   copiedFrom?: { path: string; hasBranch: boolean }
+  /** The person discarded the work at the branch's last commit: it waits on them no more, and its steps are still there to take. */
+  setAside?: true
 }
 
 /** Where a session's work is read: the repository, and the run as it stands there. */
@@ -89,6 +91,8 @@ export interface WorkAt {
   changedNothing: boolean
   /** A copy of a repo: its folder is its own checkout, on the session's branch, where its uncommitted files are. */
   copy?: true
+  /** The last commits of the work the person discarded, as the run's record keeps them (`GitBranchesFacts.setAside`). */
+  setAside?: readonly string[]
 }
 
 /** A copy's name: one folder's own name, never a path, and none of the folder's dot-entries (the run's live record is one). */
@@ -135,9 +139,11 @@ async function isRepository(dir: string): Promise<boolean> {
  * name that is no copy of this session's, or a copy on no branch.
  */
 export async function workAt(root: string, agentId: string, run: RunFound | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+  const setAside = run?.record?.setAside?.length ? { setAside: run.record.setAside } : {}
   if (repo === undefined) {
     const record = run?.record
     return {
+      ...setAside,
       cwd: root,
       ...(record?.branch !== undefined ? { branch: record.branch } : {}),
       ...(record?.baseCommit !== undefined ? { from: record.baseCommit } : {}),
@@ -151,7 +157,7 @@ export async function workAt(root: string, agentId: string, run: RunFound | unde
   const git = deps.git ?? nodeGitRunner()
   const [branch, start] = await Promise.all([git(['branch', '--show-current'], cwd).then(out => out.trim(), () => ''), copyStart(cwd, git)])
   if (!branch) return undefined
-  return { cwd, branch, ...(start !== undefined ? { from: start } : {}), changedNothing: false, copy: true }
+  return { cwd, branch, ...(start !== undefined ? { from: start } : {}), changedNothing: false, copy: true, ...setAside }
 }
 
 /** The files a copy's folder holds uncommitted, by their paths; nothing where git cannot say. */
@@ -193,6 +199,7 @@ export async function readHandoff(at: WorkAt, git: GitRunner = nodeGitRunner()):
     merged: state.merged,
     ...(state.pendingFiles ? { pendingFiles: state.pendingFiles } : {}),
     ...(state.copiedFrom ? { copiedFrom: state.copiedFrom } : {}),
+    ...(commits[0] !== undefined && at.setAside?.includes(commits[0].sha) ? { setAside: true as const } : {}),
   }
   if (at.landed !== undefined) return { ...handoff, landed: true }
   if (!handoff.exists && at.changedNothing) return { ...handoff, unchanged: true }
