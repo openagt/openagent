@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { configFile, isPidAlive, writePrivate, type SpawnLike } from '@openagt/agent-driver'
+import { configFile, isPidAlive, parseResetsAt, writePrivate, type SpawnLike } from '@openagt/agent-driver'
 import type { DriverQuota, DriverQuotaWindow } from '@openagt/hooks'
 import { CLAUDE_ENV_LOGINS } from './claude-accounts.js'
 
@@ -37,6 +37,22 @@ const WINDOW_LINE = /^(.+?):\s+(\d+(?:\.\d+)?)% used(?:\s*·\s*(.+))?$/
 /** Strips the `resets` verb, which is prose framing rather than part of the value. */
 const RESETS_PREFIX = /^resets\s+/
 
+/** A reset said as a time from now: `in 2h 53m`, `in 1h`, `in 45m`, `in 1d 3h`. */
+const RESETS_IN = /^in\s+(?:(\d+)\s*d\s*)?(?:(\d+)\s*h\s*)?(?:(\d+)\s*m(?:in)?)?$/i
+
+/**
+ * When a window resets, as an epoch, from Claude Code's words for it and the moment it said them
+ * (#2535): a date and time (`Dec 9, 4am (Europe/Budapest)`, whose year {@link parseResetsAt}
+ * finds), or a time from then (`in 2h 53m`). None for words of another shape.
+ */
+function resetsAtOf(text: string, at: number): number | undefined {
+  const relative = RESETS_IN.exec(text.trim())
+  if (!relative) return parseResetsAt(text, at)
+  const [, days, hours, minutes] = relative
+  if (days === undefined && hours === undefined && minutes === undefined) return undefined
+  return at + ((Number(days ?? 0) * 24 + Number(hours ?? 0)) * 60 + Number(minutes ?? 0)) * 60_000
+}
+
 function windowKind(label: string): DriverQuotaWindow['kind'] {
   if (/^current session$/i.test(label)) return 'session'
   if (/^current week \(all models\)$/i.test(label)) return 'week'
@@ -50,9 +66,10 @@ function windowKind(label: string): DriverQuotaWindow['kind'] {
  * The agent prints prose, so this is a text parse and a reworded readout is a
  * real failure mode. It fails to `unrecognized` rather than to an empty reading:
  * a silent zero would read as "nothing used" and let a consumption limit run the
- * account dry.
+ * account dry. `at` is when Claude Code printed it: a window's reset, said in
+ * words, is the epoch they name then (`resetsAt`), where they parse.
  */
-export function parseQuotaReadout(text: string): DriverQuota {
+export function parseQuotaReadout(text: string, at: number = Date.now()): DriverQuota {
   const windows: DriverQuotaWindow[] = []
   for (const line of text.split('\n')) {
     const match = WINDOW_LINE.exec(line.trim())
@@ -60,11 +77,13 @@ export function parseQuotaReadout(text: string): DriverQuota {
     const [, label, percent, resets] = match
     if (label === undefined || percent === undefined) continue
     const resetsAtText = resets?.replace(RESETS_PREFIX, '').trim()
+    const resetsAt = resetsAtText ? resetsAtOf(resetsAtText, at) : undefined
     windows.push({
       label,
       kind: windowKind(label),
       percentUsed: Number(percent),
       ...(resetsAtText ? { resetsAtText } : {}),
+      ...(resetsAt !== undefined ? { resetsAt } : {}),
     })
   }
 

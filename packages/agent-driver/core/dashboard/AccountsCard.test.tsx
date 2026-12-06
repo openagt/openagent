@@ -447,6 +447,23 @@ describe('AccountsCard', () => {
     expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
   })
 
+  test('a full account says when it resets as a limited one does, though no run hit its limit yet (#2535)', async () => {
+    const now = Date.now()
+    renderCard(listed([{ name: 'Rom', own: false, limitedUntil: now + 2 * 24 * HOUR + 60_000 }, { name: 'Dani_4', own: false }, { name: 'Dani', own: false }]), {
+      claude: [
+        { name: 'Rom', windows: [{ window: 'seven_day', percentUsed: 100, resetsAt: now + 2 * 24 * HOUR + 60_000 }] },
+        { name: 'Dani_4', windows: [{ window: 'seven_day', percentUsed: 100, resetsAt: now + 54 * HOUR }] },
+        { name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 100, resetsAt: now + 3 * HOUR }, { window: 'seven_day', percentUsed: 30, resetsAt: now + 5 * 24 * HOUR }] },
+      ],
+      codex: [],
+    })
+    const said = (name: string) => screen.getByRole('button', { name: `Details of ${name}` }).querySelector('.mt-1')
+    await waitFor(() => expect(said('Dani_4')?.textContent).toBe('full, resets in 2 days'))
+    expect(said('Dani_4')?.className).toContain('text-warning')
+    expect(said('Rom')?.textContent).toBe('limited, resets in 2 days')
+    expect(said('Dani')?.textContent).toBe('5 h full, resets in 3 h')
+  })
+
   test('an added account has Remove, and the press runs the command', async () => {
     const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, signedOut: true }, { name: 'Here', own: false }]))
     await openRow('Here')

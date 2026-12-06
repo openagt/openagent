@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, Facts, cn, useModuleHost } from '@openagt/ui/module'
 import { AccountBar } from './account-bar.js'
-import { longest, runAccounts, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
+import { longest, runAccounts, useAllAccounts, type AccountRow, type AccountsView, type AccountWindow } from './accounts.js'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 
 // The accounts runs use, per coding agent, where the run's own places show them: the agent's part
@@ -31,20 +31,20 @@ function clock(at: number): string {
 
 /**
  * A full window, as a limit is said: when it resets, the one that frees last where several are
- * full (#2535). The window the bar shows is "full, resets in 3 days"; a shorter one says its name:
- * "5 h full, resets in 2 h".
+ * full (#2535). The longest window, the one a bar or a ring shows, is "full, resets in 3 days"; a
+ * shorter one says its name: "5 h full, resets in 2 h". Shortest first, as an account's are.
  */
-function fullWords(account: AccountRow, now: number): string | undefined {
-  const full = account.windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
+export function fullWords(windows: readonly AccountWindow[], now: number): string | undefined {
+  const full = windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
   const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
   if (last === undefined) return undefined
-  return `${last === longest(account) ? 'full' : `${last.label} full`}, resets in ${timeUntil(last.resetsAt!, now)}`
+  return `${last === windows[windows.length - 1] ? 'full' : `${last.label} full`}, resets in ${timeUntil(last.resetsAt!, now)}`
 }
 
 /** How the account stands, in a line: at a limit or a full window, when that resets; else how full its longest window is, "62% this week", with when an added one's was said. */
 function usageWords(account: AccountRow, now: number): ReactNode {
   if (account.state === 'limited' && account.limitedUntil !== undefined) return `limited, resets in ${timeUntil(account.limitedUntil, now)}`
-  const full = fullWords(account, now)
+  const full = fullWords(account.windows, now)
   if (full !== undefined) return full
   const window = longest(account)
   if (window === undefined) return account.own ? undefined : 'not used yet'

@@ -498,12 +498,12 @@ export interface DriverQuotaWindow {
   percentUsed: number
   /**
    * When the window resets, as the agent worded it (`"Jul 18 at 7am
-   * (Asia/Jerusalem)"`). Prose, not a timestamp: the agent prints no year, so
-   * parsing it to an epoch would be guesswork. {@link DriverRateLimit.resetsAt}
-   * carries the exact epoch for the window it reports on.
+   * (Asia/Jerusalem)"`, `"in 2h 53m"`): no year, and a time from the moment it
+   * was said. {@link DriverRateLimit.resetsAt} carries the exact epoch for the
+   * window it reports on.
    */
   resetsAtText?: string
-  /** When the window resets, epoch milliseconds, where the reading knows it exactly: a turn's rate-limit line does. */
+  /** When the window resets, epoch milliseconds, where the reading knows it: a turn's rate-limit line does, and the agent's words for it when they parse, read at the moment they were said. */
   resetsAt?: number
 }
 

@@ -70,6 +70,11 @@ const COMMAND = 'account-rotation'
 /** How often a list is asked again. */
 const SELDOM_MS = 30_000
 
+/** An account's windows as `usage` says them, as the rows show them: by how long each lasts, shortest first. */
+export function accountWindows(windows: readonly UsageWindow[]): AccountWindow[] {
+  return windows.flatMap(window => (LABELS[window.window] !== undefined ? [{ label: LABELS[window.window]!, percent: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []))
+}
+
 /** A list's rows, from what `list` and `usage` answered for it. */
 export function accountRows(listed: readonly Listed[], used: readonly Used[], now: number): AccountRow[] {
   const rows = listed.map((account): AccountRow => {
@@ -79,7 +84,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       name: account.who ?? account.name,
       own: account.own,
       ...(account.signedOut ? { loggedOut: true as const } : {}),
-      windows: (usage?.windows ?? []).flatMap(window => (LABELS[window.window] !== undefined ? [{ label: LABELS[window.window]!, percent: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : [])),
+      windows: accountWindows(usage?.windows ?? []),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
       ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil } : {}),
     }

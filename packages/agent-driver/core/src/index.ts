@@ -38,6 +38,7 @@ export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsRe
 export { listRuns, listCopiedSessions, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
 export { accountTurn } from './accounts/turn.js'
 export { configFile, writePrivate } from './private-files.js'
+export { parseResetsAt } from './usage/quota-boundary.js'
 // The images a person's messages go with, kept on this computer only.
 export { imagesDir, isImageName, imageFile, imageMediaType, readImage, hasImage, keepImage, type ImageMediaType } from './images.js'
 // The coding agents of the distribution (`run.agent`, #2394): the one a run is on, and the accounts each has.

@@ -5,7 +5,8 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
-import { timeUntil } from './AgentAccounts.js'
+import { fullWords, timeUntil } from './AgentAccounts.js'
+import { accountWindows } from './accounts.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
@@ -465,6 +466,8 @@ function AccountRow({
   busy: boolean
 }) {
   const limited = isLimited(account, now)
+  // A full window keeps it out until it resets as a limit does, said so as one is (#2535).
+  const full = fullWords(accountWindows(reads?.windows ?? []), now)
   // An added account whose login is gone: said, and signed in to again from its open row.
   const out = account.signedOut === true && !account.own
   const shown = account.who ?? account.name
@@ -498,7 +501,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : source(account)}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
         </span>
         <MoreHorizontal className={cn('size-4 shrink-0 self-center text-muted-foreground transition-opacity', isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
         {reading ? (
