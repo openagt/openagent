@@ -411,11 +411,14 @@ async function refuseImages(images: unknown): Promise<void> {
 
 /**
  * The options with no Auto level where it has nothing to act on: a session with no project
- * publishes its copies of repos, and with none it has nothing to publish. The launcher offers the
- * level before its repos are picked, which another module's control does.
+ * publishes its copies of repos, and with none, and no project it may bring in, it has nothing to
+ * publish. The launcher offers the level before its repos are picked, which another module's
+ * control does. One handed projects keeps it: each copy its agent brings in is made ready by it
+ * (github points the copy's pushes at the account's fork) and published as far.
  */
 function withoutIdleLevel(project: ProjectRef | undefined, options: RunOptions): RunOptions {
-  if (project || options.publish === undefined || options['git-branches']?.repos?.length) return options
+  const branches = options['git-branches']
+  if (project || options.publish === undefined || branches?.repos?.length || branches?.projects?.length) return options
   const { publish: _idle, ...rest } = options
   return rest
 }

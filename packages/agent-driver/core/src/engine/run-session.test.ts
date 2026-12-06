@@ -112,7 +112,7 @@ test('a run in the sessions home takes no flag about a branch, and a level only 
   assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
   err.length = 0
   assert.equal(await runCli(['run', '--publish', 'pr', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
-  assert.match(err[0] ?? '', /--publish needs --repos in a session with no project/)
+  assert.match(err[0] ?? '', /--publish needs --repos or --projects in a session with no project/)
 })
 
 test('a session with repos and a level: its agent is told to take each copy it changed that far; one with no repo is told nothing', async () => {
@@ -127,6 +127,8 @@ test('a session with repos and a level: its agent is told to take each copy it c
     assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true }), line)
     assert.equal((await readDiary(home, ID))?.find(entry => entry.kind === 'start')?.['added'], line)
     assert.equal(addedLine('pr', undefined, { folders: [], alone: true }), undefined, 'no project and no repo: nothing to publish')
+    assert.equal(addedLine('pr', undefined, { folders: [], alone: true, bringsIn: true }), `${PUBLISH_LINES.pr} That is for each project you bring in and change, on its own branch there.`, 'projects it may bring in: each one it does')
+    assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true, bringsIn: true }), line, 'one brought in: named as any copy')
     assert.equal(addedLine('commit', undefined, { folders: ['/s/api', '/s/site'], alone: false }), `${PUBLISH_LINES.commit} Do the same in each copied repo you changed, on its own branch there: /s/api, /s/site.`, "in a project: the project's sentence, then the copies")
     assert.equal(addedLine('commit', undefined, { folders: [], alone: false }), PUBLISH_LINES.commit, 'a project with no copy: as before')
   } finally {

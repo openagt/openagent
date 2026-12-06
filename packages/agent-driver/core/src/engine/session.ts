@@ -66,6 +66,8 @@ export interface Copies {
   /** Each copy's folder; more are added while the run goes on ({@link runRepos}). */
   folders: string[]
   alone: boolean
+  /** Whether the agent may bring in projects of the person's itself (`branches add`): each copy it adds is published as far. */
+  bringsIn?: boolean
 }
 
 /**
@@ -76,13 +78,15 @@ export interface Copies {
  *
  * One level holds for all the run works in (his pick, over a level per repo): a run with copies
  * of repos is told to take each one it changed as far, on the copy's own branch. A session with
- * no project and no copy has nothing to publish, and gets no sentence.
+ * no project and no copy is told so of each project it brings in; one that may bring in none has
+ * nothing to publish, and gets no sentence.
  */
 export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies): string | undefined {
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
-  if (copies?.alone === true && folders.length === 0) return undefined
+  if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
   const line = prBase !== undefined ? PUBLISH_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : PUBLISH_LINES[publish]
+  if (copies?.alone === true && folders.length === 0) return `${line} That is for each project you bring in and change, on its own branch there.`
   if (folders.length === 0) return line
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
   return copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`

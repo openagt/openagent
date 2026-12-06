@@ -150,7 +150,7 @@ async function runAgent(ctx: RunContext): Promise<void> {
   await hideLiveDir(workspace).catch(() => {})
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
-  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project }
+  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: (leg.mark.projects?.length ?? 0) > 0 }
   ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
 }
 
