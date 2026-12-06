@@ -1,5 +1,5 @@
 import { projectsUnder } from './projects-under.js'
-import type { Attention, Hooks, WaitingRun } from '@openagt/hooks'
+import { callerNow, sameLogin, type Attention, type Hooks, type TeamCaller, type WaitingRun } from '@openagt/hooks'
 import { readRunEvents, type AgentMeta } from '../store/index.js'
 import { contextRuns, runHostOf } from '../dashboard-rpc/context.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
@@ -42,6 +42,8 @@ export interface WaitingDeps {
   events?: (project: ProjectSummary | undefined, agentId: string) => Promise<RunEvent[] | undefined>
   /** The modules whose `app.attention` is asked (default the distribution's). */
   hooks?: () => Promise<Hooks>
+  /** Who the list is read for (default {@link callerNow}): none on a machine of one person. */
+  caller?: () => TeamCaller | undefined
 }
 
 /**
@@ -114,7 +116,8 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
   const asking = new Set<string>()
   const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, events, undefined, asking))])
   if (!modules.whole) unread()
-  const items: Waiting[] = stillWorking(modules.items, recorded, asking).map(item => ({ ...item, ...inProject }))
+  const whose = whoseWords(recorded ?? [], (deps.caller ?? callerNow)())
+  const items: Waiting[] = stillWorking(modules.items, recorded, asking).map(item => ({ ...whose(item), ...inProject }))
   if (recorded === undefined) unread()
   return { id: project.id, items, whole: sawEverything }
 }
@@ -132,13 +135,32 @@ async function sessionsWaiting(home: string, projects: readonly ProjectSummary[]
   // A session that has a copy of a project waits in that project's list too.
   const runs = (await live) ?? []
   const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
+  const whose = whoseWords(runs, (deps.caller ?? callerNow)())
   return {
     id: SESSIONS_ID,
     items: stillWorking(modules.items, runs, asking).map(item => {
       const under = underOf(item.run)
-      return { ...item, projectId: SESSIONS_ID, projectName: '', ...(under.length > 0 ? { under } : {}) }
+      return { ...whose(item), projectId: SESSIONS_ID, projectName: '', ...(under.length > 0 ? { under } : {}) }
     }),
     whole: modules.whole && (await live) !== undefined,
+  }
+}
+
+/**
+ * An item about a run a teammate started, its words opened with whose it is ("Rom · Needs merge"),
+ * on a machine shared by a team: the list is everyone's, and a row of someone else's session read
+ * as one's own. Who a run is for is the caller it was started for, on its record; a run with none
+ * is from before Team mode, the team owner's. On a machine of one person (no caller) every run is
+ * theirs, and nothing is said.
+ */
+function whoseWords(runs: readonly AgentMeta[], viewer: TeamCaller | undefined): <T extends Attention>(item: T) => T {
+  return item => {
+    const run = viewer && item.scope === 'run' && item.run !== undefined ? runs.find(one => one.id === item.run) : undefined
+    if (!viewer || !run) return item
+    const startedFor = run.options?.caller
+    if (startedFor ? sameLogin(startedFor.login, viewer.login) : viewer.owner) return item
+    const who = startedFor?.name?.trim().split(/\s+/)[0] || (startedFor?.login ?? viewer.teamOwner)
+    return { ...item, words: `${who} · ${item.words}` }
   }
 }
 
