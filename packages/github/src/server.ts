@@ -351,7 +351,8 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
       if (at) await cachedPrStates(at.cwd).catch(() => undefined)
     }),
   ])
-  const leftOn = since !== undefined ? await requestsReadOn(host.root, left, since) : []
+  // Only its account's: a request on a branch it moved through to review it is the contributor's (`openedByAccount`), as its record keeps at its end.
+  const leftOn = since !== undefined ? await requestsReadOn(host.root, left, since, record?.options?.github?.account) : []
   const own = record?.pr ?? current
   // The project's, then each copy's: a session with no project has only its copies'.
   const listed = [...(record?.earlierPrs ?? []), ...leftOn].filter(pr => pr.url !== own?.url)

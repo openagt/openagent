@@ -239,12 +239,13 @@ test("the project's open requests that wait on the person to merge them: a run's
   assert.deepEqual(items[2], { kind: 'waiting', scope: 'project', id: 'https://github.com/o/r/pull/3', words: 'Needs merge', title: 'Request 3', detail: '#3', mark: 'pull-request', since: '2026-08-21T10:00:00Z', fix: { label: 'Open PR #3', href: 'https://github.com/o/r/pull/3' } })
 })
 
-test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the branches its checkout left since it started", async () => {
-  const pr = (number: number, branch: string, createdAt: string) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author: 'me-agent' })
-  const open = [pr(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'), pr(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'), pr(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'), pr(2400, 'agent-old-work', '2026-12-01T10:00:00Z')]
+test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the ones its account opened on the branches its checkout left since it started", async () => {
+  const pr = (number: number, branch: string, createdAt: string, author = 'me-agent') => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author })
+  // #2507 is a contributor's, opened while the session worked, which it checked out to review it and left: not its own, nor the person's.
+  const open = [pr(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'), pr(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'), pr(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'), pr(2400, 'agent-old-work', '2026-12-01T10:00:00Z'), pr(2507, 'codex/literal-hash-fragment-links', '2026-12-05T21:45:00Z', 'a-contributor')]
   const named = (items: readonly { detail?: string; scope?: string; run?: string; title?: string }[]) => items.map(item => [item.detail, item.scope, item.run, item.title])
-  const queued: RunSummary = { id: 'r1', host: 'here', status: 'working', startedAt: '2026-12-05T21:38:42.875Z', prompt: '', title: 'Merged PRs stuck in queue', branch: 'agent-home-button-opens-home', workspace: '/projects/r/.branches/r1' }
-  const left = new Map([['r1', ['agent-merged-pr-leaves-queue', 'agent-session-copies-like-project', 'agent-old-work']]])
+  const queued: RunSummary = { id: 'r1', host: 'here', status: 'working', startedAt: '2026-12-05T21:38:42.875Z', prompt: '', title: 'Merged PRs stuck in queue', branch: 'agent-home-button-opens-home', workspace: '/projects/r/.branches/r1', options: { github: { account: 'Me-Agent' } } }
+  const left = new Map([['r1', ['agent-merged-pr-leaves-queue', 'codex/literal-hash-fragment-links', 'agent-session-copies-like-project', 'agent-old-work']]])
   const expected = [
     ['#2508', 'run', 'r1', 'Merged PRs stuck in queue'],
     ['#2509', 'run', 'r1', 'Merged PRs stuck in queue'],
