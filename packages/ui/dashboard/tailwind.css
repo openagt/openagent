@@ -339,6 +339,46 @@ html[data-pinned] body {
     background-position: 16.667% 0;
   }
 }
+/* The chat's last row while the agent works (ToolCalls.tsx `LiveRow`), as T3 Code's: light passing
+   through the words of the step going on, and, while it thinks, a band of light passing over the
+   row, which shows the same row in the page's own colour where it is. Both in 30 steps over 2.2s. */
+.live-shine {
+  color: transparent;
+  background-image: linear-gradient(to right, transparent, var(--foreground), transparent), linear-gradient(var(--muted-foreground), var(--muted-foreground));
+  background-size:
+    4.5rem 100%,
+    100% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: live-shine 2.2s steps(30) infinite;
+}
+@keyframes live-shine {
+  from {
+    background-position:
+      -4.5rem 0,
+      0 0;
+  }
+  to {
+    background-position:
+      calc(100% + 4.5rem) 0,
+      0 0;
+  }
+}
+.live-focus {
+  mask-image: linear-gradient(to right, transparent 0, #0000001f 0.675rem, #0000008c 1.575rem, black 2.25rem, #0000008c 2.925rem, #0000001f 3.825rem, transparent 4.5rem);
+  mask-size: 4.5rem 100%;
+  mask-repeat: no-repeat;
+  animation: live-focus 2.2s steps(30) infinite;
+}
+@keyframes live-focus {
+  from {
+    mask-position: -4.5rem 0;
+  }
+  to {
+    mask-position: calc(100% + 4.5rem) 0;
+  }
+}
 .dot-wave {
   display: inline-flex;
   gap: 3px;
@@ -371,51 +411,6 @@ html[data-pinned] body {
     transform: translateY(-1px);
   }
 }
-/* Dots that go as their line stops (ToolCalls.tsx `LeavingDots`): their width and the gap after
-   them shrink to nothing with the words' cross-fade, so the words glide into their place. */
-.dots-leave {
-  overflow: hidden;
-  animation: dots-leave 0.16s cubic-bezier(0.2, 0, 0, 1) forwards;
-}
-@keyframes dots-leave {
-  to {
-    width: 0;
-    margin-right: -0.5rem;
-    opacity: 0;
-  }
-}
-.morph-in {
-  animation: morph-in 0.18s cubic-bezier(0.2, 0, 0, 1);
-}
-/* Words that leave as others come in their place: whole until those are readable (a third of
-   morph-in, by when its curve has them three quarters in), then gone by two thirds. */
-.morph-out {
-  animation: morph-out 0.18s linear forwards;
-}
-@keyframes morph-out {
-  0%,
-  33% {
-    opacity: 1;
-  }
-  67%,
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes morph-in {
-  from {
-    opacity: 0;
-    filter: blur(2px);
-    translate: 0 2px;
-  }
-}
-/* A finished turn's copy and time (EventList.tsx) show while the pointer is on any row of the
-   turn, as Claude Code on the web's do: the row they are in, or one above it with no message of
-   the person's between. */
-[data-slot='message-scroller-item']:hover .turn-footer,
-[data-slot='message-scroller-item']:not([data-prompt]):hover ~ :not(:hover ~ [data-prompt] ~ *) .turn-footer {
-  opacity: 1;
-}
 .bubble-in {
   animation: bubble-in 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
@@ -424,11 +419,11 @@ html[data-pinned] body {
 .letter-in {
   animation: letter-in 0.09s linear both;
 }
-/* A message being written (Markdown.tsx), word by word, as Claude Code on the web's. */
-.word-in {
-  animation: word-in 0.5s ease-out both;
+/* A message being written (Markdown.tsx): each block of it comes in out of nothing as it starts, as T3 Code's. */
+[data-markdown][data-streaming] > * {
+  animation: block-in 0.6s ease-out both;
 }
-@keyframes word-in {
+@keyframes block-in {
   from {
     opacity: 0;
   }
@@ -445,27 +440,6 @@ html[data-pinned] body {
     translate: 0 8px;
   }
 }
-/* Words that change in place on the line under the chat (CrossFade.tsx), as Claude Code on the
-   web's change: the old ones fade out rising, the new ones fade in from below, over the same spot,
-   quick at first and slow at the end; what follows the words glides to their new end. */
-.cross-fade-out {
-  animation: cross-fade-out 0.16s cubic-bezier(0.2, 0, 0, 1) forwards;
-}
-@keyframes cross-fade-out {
-  to {
-    opacity: 0;
-    translate: 0 -3px;
-  }
-}
-.cross-fade-in {
-  animation: cross-fade-in 0.16s cubic-bezier(0.2, 0, 0, 1);
-}
-@keyframes cross-fade-in {
-  from {
-    opacity: 0;
-    translate: 0 3px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   /* Every transition is a cut (module/theme.css's motion), in a module's page too. */
   *,
@@ -473,22 +447,23 @@ html[data-pinned] body {
   ::after {
     transition-duration: 0s !important;
   }
-  .cross-fade-out,
-  .dots-leave,
-  .morph-out {
-    display: none;
-  }
   .text-shimmer {
     animation: none;
     background: none;
     color: inherit;
   }
+  .live-shine {
+    animation: none;
+    background: none;
+    color: inherit;
+  }
+  .live-focus {
+    display: none;
+  }
   .dot-wave > span,
-  .morph-in,
   .bubble-in,
   .letter-in,
-  .word-in,
-  .cross-fade-in {
+  [data-markdown][data-streaming] > * {
     animation: none;
   }
 }

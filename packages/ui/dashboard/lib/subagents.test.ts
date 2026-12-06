@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { describe, expect, test } from 'vitest'
-import { arrange, callRow, callSubagents, subagentRows, subagentWait, subagentEvents, stepWords, subagentSteps, type SubagentRow, type SubagentStep } from './subagents.js'
+import { arrange, callRow, callSubagents, subagentRows, subagentWait, subagentEvents, subagentSteps, type SubagentRow } from './subagents.js'
 
 describe('subagentSteps', () => {
   const at = (time: string): RunEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as RunEvent
@@ -8,12 +8,11 @@ describe('subagentSteps', () => {
   const isTurn = (e: RunEvent) => e.kind === 'driver' && e.event.type === 'start'
   /** A subagent of the coding agent's own, started at `startedAt`, and ended at `endedAt` when given. */
   const row = (id: string, startedAt: string, endedAt?: string) => callRow({ id, status: endedAt ? 'ended' : 'working', calls: 0, startedAt, ...(endedAt ? { endedAt } : {}) }, true, startedAt)
-  const placed = (groups: Map<number, SubagentStep[]>) => [...groups].map(([index, steps]) => [index, steps.map(step => step.row.key)])
-  const NO_REPORTS = new Map<string, string>()
+  const placed = (groups: Map<number, SubagentRow[]>) => [...groups].map(([index, rows]) => [index, rows.map(row => row.key)])
 
   test('a subagent goes before the first event written after it started; one started after the last event goes at the end', () => {
     const events = [turn('00:00'), at('02:00'), turn('02:30'), { kind: 'log', message: 'no time' } as RunEvent, turn('04:00')]
-    const groups = subagentSteps(events, [row('d', '2026-10-01T10:09:00.000Z'), row('a', '2026-10-01T10:01:00.000Z'), row('c', '2026-10-01T10:03:00.000Z')], NO_REPORTS, isTurn)
+    const groups = subagentSteps(events, [row('d', '2026-10-01T10:09:00.000Z'), row('a', '2026-10-01T10:01:00.000Z'), row('c', '2026-10-01T10:03:00.000Z')], isTurn)
     expect(placed(groups)).toEqual([
       [1, ['call:a']],
       [4, ['call:c']],
@@ -23,7 +22,7 @@ describe('subagentSteps', () => {
 
   test('the subagents one turn started are one group, at the place of the first of them, in the order they were started', () => {
     const events = [turn('00:00'), at('01:10'), at('01:20'), at('01:40'), turn('02:00'), at('03:00')]
-    const groups = subagentSteps(events, [row('b', '2026-10-01T10:01:30.000Z'), row('a', '2026-10-01T10:01:05.000Z'), row('c', '2026-10-01T10:02:30.000Z')], NO_REPORTS, isTurn)
+    const groups = subagentSteps(events, [row('b', '2026-10-01T10:01:30.000Z'), row('a', '2026-10-01T10:01:05.000Z'), row('c', '2026-10-01T10:02:30.000Z')], isTurn)
     expect(placed(groups)).toEqual([
       [1, ['call:a', 'call:b']],
       [5, ['call:c']],
@@ -34,30 +33,16 @@ describe('subagentSteps', () => {
     const said = (time: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text: 'Both are running.' }, at: `2026-10-01T10:${time}.000Z` })
     const events = [turn('00:00'), at('01:10'), said('01:40'), at('02:40'), said('03:00')]
     const parts = (e: RunEvent) => isTurn(e) || (e.kind === 'driver' && e.event.type === 'text')
-    const groups = subagentSteps(events, [row('a', '2026-10-01T10:01:05.000Z'), row('b', '2026-10-01T10:01:30.000Z'), row('c', '2026-10-01T10:02:30.000Z')], NO_REPORTS, parts)
+    const groups = subagentSteps(events, [row('a', '2026-10-01T10:01:05.000Z'), row('b', '2026-10-01T10:01:30.000Z'), row('c', '2026-10-01T10:02:30.000Z')], parts)
     expect(placed(groups)).toEqual([
       [1, ['call:a', 'call:b']],
       [3, ['call:c']],
     ])
   })
 
-  test('what they sent when they ended goes in the same line, until the agent says something', () => {
-    const said = (time: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text: 'One is back.' }, at: `2026-10-01T10:${time}.000Z` })
-    const parts = (e: RunEvent) => isTurn(e) || (e.kind === 'driver' && e.event.type === 'text')
-    const rows = [row('a', '2026-10-01T10:01:00.000Z', '2026-10-01T10:02:00.000Z'), row('b', '2026-10-01T10:02:30.000Z', '2026-10-01T10:02:40.000Z'), row('c', '2026-10-01T10:02:50.000Z', '2026-10-01T10:02:55.000Z')]
-    const events = [turn('00:00'), said('01:30'), said('04:00')]
-    const steps = subagentSteps(events, rows, new Map([['call:a', 'A found it.'], ['call:b', 'B found it.']]), parts)
-    expect([...steps].map(([index, all]) => [index, all.map(step => `${step.kind}:${step.row.key}`)])).toEqual([
-      [1, ['agent:call:a']],
-      [2, ['message:call:a', 'agent:call:b', 'message:call:b', 'agent:call:c']],
-    ])
-    expect(stepWords(steps.get(2)!)).toBe('Received 2 messages, ran 2 agents')
-    expect(stepWords(steps.get(1)!)).toBe('Ran an agent')
-  })
-
   test('a subagent started just before a prompt is a subagent of the turn it was started in, not of the next', () => {
     const events = [turn('00:00'), at('01:00'), turn('02:00'), at('03:00')]
-    const groups = subagentSteps(events, [row('a', '2026-10-01T10:00:30.000Z'), row('b', '2026-10-01T10:01:30.000Z')], NO_REPORTS, isTurn)
+    const groups = subagentSteps(events, [row('a', '2026-10-01T10:00:30.000Z'), row('b', '2026-10-01T10:01:30.000Z')], isTurn)
     expect(placed(groups)).toEqual([[1, ['call:a', 'call:b']]])
   })
 })

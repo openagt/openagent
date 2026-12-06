@@ -265,7 +265,7 @@ describe('the subagent a row opened', () => {
     expect(screen.getByText('Model claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Its prompt' }).textContent).toContain('Read how the pages are served.\nStart at server.ts.')
     expect(screen.getByText('The pages are served by server.ts.')).toBeTruthy()
-    expect(screen.getByText('server.ts')).toBeTruthy()
+    expect(screen.getByText('Read src/server.ts')).toBeTruthy()
     expect(screen.queryByText('The main agent’s own words.')).toBeNull()
     // It has no page, no Stop and no branch of its own.
     expect(screen.queryByRole('button', { name: 'Open its page' })).toBeNull()
@@ -289,15 +289,11 @@ describe('the subagent a row opened', () => {
     expect(screen.getByText('It left nothing to show.')).toBeTruthy()
   })
 
-  test("one at work that has said nothing yet: its log ends on the chat's moving line under its prompt, counting from its start, and no note", () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-10-01T10:08:43.000Z'))
+  test('one at work that has said nothing yet: its log ends on the chat\u2019s moving row, "Thinking", and no note', () => {
     render(panel({ events: call('toolu_a', 'Find colours written by hand', 0) }))
     act(() => revealSubagent('p1/main', 'call:toolu_a'))
     const log = within(screen.getByRole('region', { name: 'Find colours written by hand' })).getByLabelText('Agent output')
-    expect(within(log).getByRole('status').textContent).toBe('8m 43s')
-    // The time is said once, on that line, and nothing says it has said nothing.
-    expect(within(log).getAllByText(/\d+m \d+s/)).toHaveLength(1)
+    expect(within(log).getByRole('status').textContent).toContain('Thinking')
     expect(within(log).queryByText('It left nothing to show.')).toBeNull()
   })
 

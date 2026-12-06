@@ -767,7 +767,7 @@ export interface UiMarkdownProps {
    * (code, links), for a sentence in a box of its own.
    */
   look?: 'chat' | 'compact' | 'document' | 'page' | 'inline'
-  /** Each word comes in once, as the message is being written. */
+  /** The message is being written: each block of it comes in out of nothing as it starts. */
   fade?: boolean
 }
 

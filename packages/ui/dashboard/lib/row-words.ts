@@ -35,8 +35,8 @@ export function isOpenAgentsPrompt(prompt: string): boolean {
 export function rowWords(e: RunEvent): RowWords | undefined {
   switch (e.kind) {
     case 'end':
-      // A clean end, an end waiting on an answer and a stopped one are no rows at all: the chat
-      // drops them before this is asked. Asked anyway, a stopped one says so.
+      // A clean end and an end waiting on an answer are no rows at all: the chat drops them
+      // before this is asked. A stopped one is the chat's rule, with this word in it.
       if (e.stopped) return { said: 'Stopped' }
       if (e.paused) return { said: 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' }
       // Why it failed is a reason, not a name: it belongs in the sentence, not beside it.

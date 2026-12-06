@@ -238,8 +238,8 @@ export function StartAgentForm({
               </p>
             ))}
             {note === STARTING && startingSaid && !error && (
-              // The chat's own first line (`SessionLine.tsx`), in its words and its look: the page that
-              // opens a moment later goes on saying it.
+              // In the words of the chat's own row while a session is set up (`SessionLine.tsx`): the
+              // page that opens a moment later goes on saying it.
               <p role="status" className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
                 <Dots />
                 <span className="text-shimmer">{note}</span>

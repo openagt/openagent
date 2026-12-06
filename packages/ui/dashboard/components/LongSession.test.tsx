@@ -159,7 +159,7 @@ const rowIds = () => [...screen.getByLabelText('Agent output').querySelectorAll(
 const twoFrames = () => act(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 
 describe('the chat of a long run', () => {
-  const SETUP = { workspace: '/repo', branch: 'agent-x', base: 'main', driver: 'claude-code', model: 'opus', elsewhere: false }
+  const SETUP = { workspace: '/repo', branch: 'agent-x', driver: 'claude-code', elsewhere: false }
   const tail = [prompt('nine'), said('answer nine')]
 
   test('asks for the lines before its first row as the reader nears it, with a mark that moves while they are read', async () => {
@@ -221,19 +221,20 @@ describe('the chat of a long run', () => {
     expect(screen.getByText('answer nine')).toBe(reply)
   })
 
-  test('lines that start after the first open no session: no "Initialized session" line under their first prompt', () => {
-    const { rerender } = render(<EventList events={tail} before={window(0, 0, [])} setup={SETUP} stick={false} />)
-    expect(screen.getByText(/Initialized session/)).toBeTruthy()
-    rerender(<EventList events={tail} before={window(800, 8, [])} setup={SETUP} stick={false} />)
-    expect(screen.queryByText(/Initialized session/)).toBeNull()
+  test('lines that start after the first are of a session set up long ago: while its agent works, the last row is "Thinking", no step of a set-up', () => {
+    const { rerender } = render(<EventList events={[prompt('nine')]} before={window(0, 0, [])} setup={SETUP} working stick={false} />)
+    expect(screen.getByRole('status').textContent).toContain('Starting')
+    rerender(<EventList events={[prompt('nine')]} before={window(800, 8, [])} setup={SETUP} working stick={false} />)
+    expect(screen.getByRole('status').textContent).toContain('Thinking')
+    expect(screen.getByRole('status').textContent).not.toContain('Starting')
   })
 
   test('lines cut out of a turn are that turn: nothing moves under a later prompt, and its files count the edits before the cut', () => {
     const edit = (id: string, path: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text: '', held: true, changed: [{ path: `/repo/${path}`, added: 1, removed: 0 }] } })
     const events = [said('half way'), { kind: 'driver', event: { type: 'action', label: 'Edit', detail: '/repo/b.ts', id: 'e2' } } as RunEvent, edit('e2', 'b.ts'), said('all done'), { kind: 'driver', event: { type: 'result', text: 'all done' } } as RunEvent]
     render(<EventList events={events} before={window(40, 1, [], [prompt('the long one'), edit('e1', 'a.ts')])} setup={SETUP} stick={false} />)
-    // In the order written: with no prompt among them, nothing is the "first turn" to gather under.
-    expect(rowIds().slice(0, 1)).toEqual(['40'])
+    // The turn is over: its line, then what the agent said last. With no prompt among them, nothing is the "first turn" to gather under.
+    expect(rowIds().slice(0, 2)).toEqual(['fold-before', '43'])
     // Both files of the turn, the one edited before the cut too.
     expect(screen.getByText('a.ts')).toBeTruthy()
     expect(screen.getAllByText('b.ts').length).toBeGreaterThan(0)
@@ -249,11 +250,11 @@ describe('a command of a long run', () => {
     expect(read).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
     // Its one line shows at once, and a mark while the rest is read.
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
     expect(screen.getByRole('status', { name: 'Loading the output' })).toBeTruthy()
     await waitFor(() => expect(screen.getByLabelText('Output').textContent).toBe('12 passed'))
     expect(read).toHaveBeenCalledWith('t1', true)
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test\n  --run')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
     expect(screen.queryByRole('status', { name: 'Loading the output' })).toBeNull()
   })
 
@@ -261,7 +262,7 @@ describe('a command of a long run', () => {
     render(<ToolCalls steps={[held]} />, async () => Promise.reject(new Error('gone')))
     fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
     await waitFor(() => expect(screen.getByText('Could not load what it printed.')).toBeTruthy())
-    expect(screen.getByLabelText('Command').textContent).toBe('$ pnpm test')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
   })
 
   test('a call sent whole is shown as it is, and nothing is read', () => {

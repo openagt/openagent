@@ -128,6 +128,7 @@ test('every boolean preference survives a save; the sanitizer cannot silently dr
   const allOn: Record<BooleanKey, boolean> = {
     onboardingDismissed: true,
     showThinking: true,
+    turnsOpen: true,
     recentsPerson: true,
     recentsAgent: true,
   }

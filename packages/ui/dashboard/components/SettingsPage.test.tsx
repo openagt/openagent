@@ -148,6 +148,7 @@ describe('Settings on and off rows', () => {
     const switches = () => screen.getAllByRole('switch').map(each => [each.getAttribute('aria-label'), checked(each)])
     expect(switches()).toEqual([
       ['Show what the coding agent thought', true],
+      ['Keep finished turns open', false],
       ['Set up OpenAgent on the Overview', true],
     ])
     fireEvent.click(row('Show what the coding agent thought'))

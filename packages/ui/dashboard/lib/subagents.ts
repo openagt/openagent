@@ -187,53 +187,35 @@ export function subagentRows(events: readonly RunEvent[], working: boolean): Sub
   return callSubagents(events).map(call => callRow(call, working, fallbackAt))
 }
 
-/** One thing of a stretch of the chat: a subagent started, or a message one sent when it ended. */
-export type SubagentStep = { kind: 'agent'; row: SubagentRow } | { kind: 'message'; row: SubagentRow; text: string }
-
 /**
- * Where a log's subagents go, by index into it: what was started and what ended with nothing between
- * them is one stretch, at the place of the first of it — before the first event written after it, or
- * at the log's end — so it reads as one line. What comes after the agent said something is a stretch
+ * Where a log's subagents go, by index into it: the ones started with nothing between them are
+ * one stretch, at the place of the first of it — before the first event written after it, or at
+ * the log's end — so it reads as one line. One started after the agent said something is a stretch
  * of its own, after those words. `parts` says which events part what is before them from what is
- * after. `reports` holds what each subagent sent when it ended, by its row's key.
+ * after.
  */
-export function subagentSteps(events: readonly RunEvent[], rows: readonly SubagentRow[], reports: ReadonlyMap<string, string>, parts: (e: RunEvent) => boolean): Map<number, SubagentStep[]> {
+export function subagentSteps(events: readonly RunEvent[], rows: readonly SubagentRow[], parts: (e: RunEvent) => boolean): Map<number, SubagentRow[]> {
   const stretchAt: number[] = []
   for (const e of events) stretchAt.push((stretchAt.at(-1) ?? 0) + (parts(e) ? 1 : 0))
-  const place = (step: SubagentStep, time: string) => {
+  const place = (row: SubagentRow) => {
+    const time = row.startedAt
     const when = Date.parse(time)
     const at = events.findIndex(e => e.at !== undefined && Date.parse(e.at) > when)
     const index = at === -1 ? events.length : at
     // The stretch it belongs to: the one the event before it is in.
-    return { step, time, index, stretch: index > 0 ? stretchAt[index - 1]! : 0 }
+    return { row, time, index, stretch: index > 0 ? stretchAt[index - 1]! : 0 }
   }
   const placed = rows
-    .flatMap(row => {
-      const report = reports.get(row.key)
-      return [place({ kind: 'agent', row }, row.startedAt), ...(report !== undefined && row.endedAt !== undefined ? [place({ kind: 'message', row, text: report }, row.endedAt)] : [])]
-    })
+    .map(place)
     .sort((a, b) => a.index - b.index || (a.time < b.time ? -1 : 1))
-  const steps = new Map<number, SubagentStep[]>()
+  const steps = new Map<number, SubagentRow[]>()
   const firstOf = new Map<number, number>()
-  for (const { step, index, stretch } of placed) {
+  for (const { row, index, stretch } of placed) {
     const at = firstOf.get(stretch) ?? index
     firstOf.set(stretch, at)
-    steps.set(at, [...(steps.get(at) ?? []), step])
+    steps.set(at, [...(steps.get(at) ?? []), row])
   }
   return steps
-}
-
-/** What a stretch came to, in words, in the order it happened: "Ran 2 agents, received a message". */
-export function stepWords(steps: readonly SubagentStep[]): string {
-  const agents = steps.filter(step => step.kind === 'agent')
-  const messages = steps.length - agents.length
-  const failed = agents.filter(step => step.row.status === 'failed').length
-  const ran = agents.length === 1 ? 'ran an agent' : `ran ${agents.length} agents`
-  const received = messages === 1 ? 'received a message' : `received ${messages} messages`
-  const parts = [...(agents.length > 0 ? [ran] : []), ...(messages > 0 ? [received] : [])]
-  if (steps[0]?.kind === 'message') parts.reverse()
-  const words = [...parts, ...(failed > 0 ? [`${failed} failed`] : [])].join(', ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 /** What a subagent of the coding agent's own sent when it ended: the last thing it said. */

@@ -29,6 +29,13 @@ export function formatDateTimeShort(value: string | undefined, fallback = '—')
     : fallback
 }
 
+/** When a step of the chat was made, as T3 Code says it: the time alone today ("7:27 PM"), with the day before that ("Nov 26, 6:13 PM"). */
+export function formatClock(value: string | undefined, now: Date = new Date(), fallback = '—'): string {
+  const date = parse(value)
+  if (!date) return fallback
+  return date.toDateString() === now.toDateString() ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : formatDateTimeShort(value, fallback)
+}
+
 /** A timestamp as a local date alone, for the denser table columns. */
 export function formatDate(value: string | undefined, fallback = '—'): string {
   const date = parse(value)

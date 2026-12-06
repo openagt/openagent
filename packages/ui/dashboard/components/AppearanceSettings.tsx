@@ -59,9 +59,15 @@ export function AppearanceSettings() {
           />
           <ToggleRow
             label="Show what the coding agent thought"
-            description="Inside a run of steps, a row for each thought between them. Off, the panel is the steps the coding agent took and nothing else."
-            checked={preferences.showThinking ?? false}
+            description="Inside a run of steps, a row for each thought between them, as T3 Code has them. Off, the panel is the steps the coding agent took and nothing else."
+            checked={preferences.showThinking ?? true}
             onChange={next => updatePreferences({ showThinking: next })}
+          />
+          <ToggleRow
+            label="Keep finished turns open"
+            description="Every step and every text the coding agent wrote on the way stay in the chat. Off, a finished turn is one line, how long it worked, and its answer; the line opens it."
+            checked={preferences.turnsOpen ?? false}
+            onChange={next => updatePreferences({ turnsOpen: next })}
           />
           {/* The Overview's checklist hides with its own ✕, and comes back here. */}
           <ToggleRow
