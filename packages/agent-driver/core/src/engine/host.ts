@@ -191,7 +191,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     },
 
     async start({ project, prompt, images, options: picked, title }) {
-      const given = await reachable(project, withoutIdleLevel(project, picked))
+      const given = await reachable(project, picked)
       refuse(project, given)
       await refuseImages(images)
       // A run whose options name no profile, or no coding agent, is on the ones picked for every next run on this computer.
@@ -407,20 +407,6 @@ function processOf(card: RunCard | undefined): { pid?: number; host?: string } {
 async function refuseImages(images: unknown): Promise<void> {
   const refused = await refusedImages(images)
   if (refused !== undefined) throw new Error(refused)
-}
-
-/**
- * The options with no Auto level where it has nothing to act on: a session with no project
- * publishes its copies of repos, and with none, and no project it may bring in, it has nothing to
- * publish. The launcher offers the level before its repos are picked, which another module's
- * control does. One handed projects keeps it: each copy its agent brings in is made ready by it
- * (github points the copy's pushes at the account's fork) and published as far.
- */
-function withoutIdleLevel(project: ProjectRef | undefined, options: RunOptions): RunOptions {
-  const branches = options['git-branches']
-  if (project || options.publish === undefined || branches?.repos?.length || branches?.projects?.length) return options
-  const { publish: _idle, ...rest } = options
-  return rest
 }
 
 /**

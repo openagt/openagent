@@ -4,7 +4,7 @@ import { findRun } from '../record-store.js'
 import { logDiaryFile } from '../session-log.js'
 import { takeInbox } from '../inbox.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
-import { errorMessage, sessionFolder, liftSkillRules, skillLink } from '@openagt/git-branches'
+import { errorMessage, projectsOf, sessionFolder, liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome, defineModule, RunOrder, type AppContext, type ProjectCleanup, type ProjectRef, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
@@ -150,7 +150,7 @@ async function runAgent(ctx: RunContext): Promise<void> {
   await hideLiveDir(workspace).catch(() => {})
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
-  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: (leg.mark.projects?.length ?? 0) > 0 }
+  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: projectsOf(ctx.env).length > 0 }
   ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
 }
 

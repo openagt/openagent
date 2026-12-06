@@ -244,15 +244,13 @@ test("a run goes no further than its project can reach: with no remote the commi
   }
 })
 
-test('a session with no project and no repo starts with no Auto level: it has nothing to publish; with a repo, or projects it may bring in, the level goes', async () => {
+test("a session with no project keeps its Auto level as the dashboard starts it: the level alone, the projects it may bring in handed by git-branches' step", async () => {
+  // The Home launcher's Start with "Any projects": no repo picked, no projects named; the copies it brings in are made ready by the level.
   const { host: here, runs } = host({ settings: async () => memorySettings() })
   await here.start({ prompt: 'x', options: { publish: 'pr' } })
-  assert.equal(runs[0]?.publish, undefined)
+  assert.equal(runs[0]?.publish, 'pr')
   await here.start({ prompt: 'x', options: { publish: 'pr', 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } } })
   assert.equal(runs[1]?.publish, 'pr')
-  // "Any projects": the copy its agent brings in is made ready by the level (pushed to the account's fork) and published as far.
-  await here.start({ prompt: 'x', options: { publish: 'pr', 'git-branches': { projects: [{ name: 'app', dir: '/me/app' }] } } })
-  assert.equal(runs[2]?.publish, 'pr')
 })
 
 test('a line said to a working run goes to its inbox; one to a run that ended waits, in order, for the resume it asks for; a resume needs a run of the project', async () => {
