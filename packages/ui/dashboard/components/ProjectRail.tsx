@@ -16,7 +16,8 @@ import { ScrollArea } from './ui/scroll-area.js'
 
 // The projects' rail (Suleiman and Rom, 2026-11-27: "projects like Discord's servers"): the
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:
-// the Overview and the sessions with no project, as Discord's Direct Messages are. A project's press shows that project on every page, its sessions in the column
+// the Overview and the sessions with no project, as Discord's Direct Messages are; its press opens
+// the Overview, `/`, from any page (his #2506). A project's press shows that project on every page, its sessions in the column
 // beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
 // the foot, Search, Settings (the one press) and the person's menu. The bar on the left is a picked
 // project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.

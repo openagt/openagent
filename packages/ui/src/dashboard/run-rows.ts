@@ -1,14 +1,17 @@
 import { hostname } from 'node:os'
 import type { AgentMeta } from '../store/index.js'
-import { pullRequestState } from './pr-states.js'
+import { pullRequestState, requestsOfRun } from './pr-states.js'
 
 // A run's row, as the dashboard's lists show it (dashboard-rpc/reads.ts): the run as its host says
 // it, with what the modules read of it beside marked on it (its pull request's state), and whether
 // it is another computer's. Kept apart from the RPCs that serve
 // the rows, since every function an RPC module exports is a call the page can make.
 
-/** How a request stands, as the modules last read it (`pr-states.ts`). */
-type PrStates = { get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string } | undefined }
+/** How a request stands, as the modules last read it (`pr-states.ts`), and the ones read as a run's. */
+type PrStates = {
+  get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string } | undefined
+  ofRun?(id: string): readonly { number: number; url: string; branch?: string }[]
+}
 
 /**
  * What a run's row marks beside its name, for both lists of runs, a project's and all projects'
@@ -17,18 +20,37 @@ type PrStates = { get(url: string): { state: NonNullable<AgentMeta['prState']>; 
  * requests at their git host. The work it left on this machine is a waiting item of the module
  * that says it (`app.attention`), which the row shows from there.
  */
-export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullRequestState }): AgentMeta[] {
-  if (!agents.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return agents
+export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullRequestState, ofRun: requestsOfRun }): AgentMeta[] {
+  const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
+  if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
   const marked = <T extends { url: string }>(pr: T): T & { state?: NonNullable<AgentMeta['prState']> } => {
     const state = known.get(pr.url)?.state
     return state ? { ...pr, state } : pr
   }
-  return agents.map(agent => {
+  return withRead.map(agent => {
     const listed = agent.pr && known.get(agent.pr.url)
     const earlierPrs = agent.earlierPrs?.map(marked)
     const copyPrs = agent.copyPrs?.map(marked)
     return listed || earlierPrs || copyPrs ? { ...agent, ...(listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}) } : {}), ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs ? { copyPrs } : {}) } : agent
   })
+}
+
+/**
+ * A run with the requests a module read as its own (`PullRequestRead.run`) that its record does not
+ * name yet: a working run's, whose record names them once it ends. The one on the branch it is on
+ * is its request, the others the ones it opened before, on the branches it left.
+ */
+function withRunsRequests(agent: AgentMeta, read: readonly { number: number; url: string; branch?: string }[]): AgentMeta {
+  const named = new Set([agent.pr?.url, ...(agent.earlierPrs ?? []).map(pr => pr.url)])
+  const fresh = read.filter(pr => !named.has(pr.url)).sort((a, b) => a.number - b.number)
+  if (fresh.length === 0) return agent
+  const own = agent.pr ? undefined : fresh.find(pr => pr.branch !== undefined && pr.branch === agent.branch)
+  const earlier = fresh.filter(pr => pr !== own).map(({ number, url }) => ({ number, url }))
+  return {
+    ...agent,
+    ...(own ? { pr: { number: own.number, url: own.url } } : {}),
+    ...(earlier.length > 0 ? { earlierPrs: [...(agent.earlierPrs ?? []), ...earlier] } : {}),
+  }
 }
 
 /**

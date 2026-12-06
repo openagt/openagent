@@ -2,6 +2,7 @@ import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
 import { appendInbox, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
+import { watch } from 'node:fs'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
@@ -65,6 +66,8 @@ export interface Copies {
   /** Each copy's folder; more are added while the run goes on ({@link runRepos}). */
   folders: string[]
   alone: boolean
+  /** Whether the agent may bring in projects of the person's itself (`branches add`): each copy it adds is published as far. */
+  bringsIn?: boolean
 }
 
 /**
@@ -75,13 +78,15 @@ export interface Copies {
  *
  * One level holds for all the run works in (his pick, over a level per repo): a run with copies
  * of repos is told to take each one it changed as far, on the copy's own branch. A session with
- * no project and no copy has nothing to publish, and gets no sentence.
+ * no project and no copy is told so of each project it brings in; one that may bring in none has
+ * nothing to publish, and gets no sentence.
  */
 export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies): string | undefined {
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
-  if (copies?.alone === true && folders.length === 0) return undefined
+  if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
   const line = prBase !== undefined ? PUBLISH_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : PUBLISH_LINES[publish]
+  if (copies?.alone === true && folders.length === 0) return `${line} That is for each project you bring in and change, on its own branch there.`
   if (folders.length === 0) return line
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
   return copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
@@ -105,11 +110,14 @@ interface Queued {
   repos?: string[]
   /** The images it goes with, by their names in the image store. */
   images?: string[]
+  /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
+  line?: PromptLine
 }
 
 /** An inbox line as the prompt it becomes, with the level its message carries. */
 function queued(line: PromptLine): Queued {
   return {
+    line,
     prompt: promptOf(line),
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
@@ -152,6 +160,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
   const naming = nameSession(leg, driverSession, stopped)
   const repos = runRepos(leg, driverSession, copies)
   const level = publishLevel(leg, driverSession, copies, repos)
+  const unwatch = repos.watch()
   try {
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
@@ -171,10 +180,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       let held: InboxLine[] = []
       // What the last turn's agent was still running when a restart ended it.
       let cutOff: string[] = []
+      // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
+      let sentCount = 0
       try {
         for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
+          sentCount = i + 1
           await level.take(publish)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
           const told = given !== undefined ? await repos.add(given) : undefined
@@ -229,9 +241,11 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // The card says ended now, so a line written from here on goes to the project's resume
       // hook, which waits for this process. What is in the inbox was written before: this
       // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
-      // one keeps it, for when it goes on (`restart.ts`).
+      // one keeps it, for when it goes on (`restart.ts`), with the prompts this process owed and never sent.
       if (end.status === 'paused') {
-        leg.unread = [...held, ...(await takeInbox(inbox))]
+        // The queue's prompts never sent came first: lines a resume or the inbox owed the agent before this turn took more.
+        const unsent = queue.slice(sentCount).flatMap(each => (each.line !== undefined ? [each.line] : []))
+        leg.unread = [...unsent, ...held, ...(await takeInbox(inbox))]
         leg.cutOff = cutOff
       }
       if (end.status === 'stopped' || stopped.aborted) break
@@ -248,6 +262,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       await live.reopen()
     }
   } finally {
+    unwatch()
     await driverSession?.dispose().catch(() => {})
   }
 
@@ -340,6 +355,11 @@ interface RunRepos {
   add(folders: readonly string[]): Promise<string | undefined>
   /** Take in the copies the agent added itself since. */
   found(): Promise<void>
+  /**
+   * Take each in as the agent adds it, until the answer is called: the session is its project's
+   * from then on, in its lists and its records (`writeRun`'s copies), while its turn goes on.
+   */
+  watch(): () => void
 }
 
 /**
@@ -350,27 +370,53 @@ interface RunRepos {
  */
 function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies | undefined): RunRepos {
   const home = sessionsHome()
+  let looking = Promise.resolve()
   const keep = async (repos: SessionRepo[]): Promise<void> => {
     leg.mark = { ...leg.mark, repos }
     if (copies) copies.folders = repos.map(repo => join(sessionFolder(home, leg.id), repo.name))
     await session?.log?.patch({ caller: { runner: leg.mark, repos } })
   }
   return {
-    async add(folders) {
-      try {
-        const have = leg.mark.repos ?? []
-        const given = await addSessionRepos(home, leg.id, have, folders, leg.here.git)
-        if (given.repos.length > have.length) await keep(given.repos)
-        return given.made.length > 0 ? copiesLine(given.path, agentBranchName(leg.id), given.made) : undefined
-      } catch (err) {
-        return `Context: ${folders.join(', ')} could not be copied into this session: ${errorMessage(err)}`
-      }
+    add(folders) {
+      const added = looking.then(async () => {
+        try {
+          const have = leg.mark.repos ?? []
+          const given = await addSessionRepos(home, leg.id, have, folders, leg.here.git)
+          if (given.repos.length > have.length) await keep(given.repos)
+          return given.made.length > 0 ? copiesLine(given.path, agentBranchName(leg.id), given.made) : undefined
+        } catch (err) {
+          return `Context: ${folders.join(', ')} could not be copied into this session: ${errorMessage(err)}`
+        }
+      })
+      looking = added.then(() => {})
+      return added
     },
-    async found() {
+    found,
+    watch() {
+      // A copy appears in the folder whole, under its own name (`openSessionFolder`): a dot-name is one being made, or no copy.
+      const watcher = (() => {
+        try {
+          return watch(sessionFolder(home, leg.id), (_event, name) => {
+            if (typeof name === 'string' && !name.startsWith('.')) void found()
+          })
+        } catch {
+          // No folder yet: a run in a project has one only once it has copies.
+          return undefined
+        }
+      })()
+      watcher?.on('error', () => watcher.close())
+      return () => watcher?.close()
+    },
+  }
+
+  /** The copies found since, taken in one look after another, and after the repos given meanwhile: two at once would each keep the repos as it found them, one of them without the other's. */
+  function found(): Promise<void> {
+    looking = looking.then(async () => {
       const have = leg.mark.repos ?? []
       const more = await foundCopies(home, leg.id, have, leg.here.git).catch(() => [])
       if (more.length > 0) await keep([...have, ...more])
-    },
+    })
+    return looking
   }
 }
 

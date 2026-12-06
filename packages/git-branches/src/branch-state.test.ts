@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { createCheckout } from './checkout.js'
 import { nameBranch } from './name.js'
-import { parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
+import { forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
 import { runCli } from './cli.js'
 
 // What a branch holds and where it stands (#1774): the caller's read of a finished agent's
@@ -114,6 +114,100 @@ test('show: several branches answer in the order asked; a branch that is gone an
     const usage: string[] = []
     assert.equal(await runCli(['show'], { cwd: repo, stdout: () => {}, stderr: l => usage.push(l) }, git), 2, 'at least one branch')
     assert.match(usage.join('\n'), /at least 1/)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('show: a branch pushed to another remote of the repository, as an agent pushes to its fork, is pushed; origin never has it', async () => {
+  const repo = await repoWithOrigin()
+  try {
+    await git(['init', '-q', '--bare', join(repo, '..', 'fork.git')], repo)
+    await git(['remote', 'add', 'fork', join(repo, '..', 'fork.git')], repo)
+    await git(['switch', '-q', '-c', 'agent-x'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'a')
+    await git(['push', '-q', '-u', 'fork', 'agent-x'], repo)
+    const [pushed] = await readBranchStates(repo, ['agent-x'], git)
+    assert.equal(pushed!.pushed, true, 'the fork has the tip')
+    assert.equal(pushed!.merged, false)
+
+    await commit(repo, 'b.txt', 'b\n', 'b')
+    const [ahead] = await readBranchStates(repo, ['agent-x'], git)
+    assert.equal(ahead!.pushed, false, 'a commit the fork does not have yet')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("show: a contributor's pull request checked out as `gh pr checkout` does, pushing to their fork by its address, is pushed once that address has the tip", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    // Their fork, known by its address only: no remote of the repository, so no copy of its branches here.
+    const theirs = join(repo, '..', 'contributor.git')
+    await git(['init', '-q', '--bare', theirs], repo)
+    await git(['switch', '-q', '-c', 'pr-12'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'their fix')
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    await git(['config', `branch.pr-12.remote`, theirs], repo)
+    await git(['config', `branch.pr-12.pushRemote`, theirs], repo)
+    await git(['config', `branch.pr-12.merge`, 'refs/heads/fix-links'], repo)
+    await commit(repo, 'b.txt', 'b\n', 'review fix')
+    const [ahead] = await readBranchStates(repo, ['pr-12'], git)
+    assert.equal(ahead!.pushed, false, 'the review fix is not on their branch yet')
+
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    // A push to an address writes no ref here, so the read of a moment ago would answer: a runner of its own asks anew.
+    const [pushed] = await readBranchStates(repo, ['pr-12'], (args, cwd) => git(args, cwd))
+    assert.equal(pushed!.pushed, true, 'their branch has the tip')
+    assert.deepEqual(pushed!.commits.map(c => c.subject), ['review fix', 'their fix'])
+
+    // An address that does not answer has not got it.
+    await git(['config', `branch.pr-12.pushRemote`, join(repo, '..', 'nowhere.git')], repo)
+    const [unreached] = await readBranchStates(repo, ['pr-12'], git)
+    assert.equal(unreached!.pushed, false)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("show: what a contributor's fork answered is kept, so the page's reads do not ask its address each time; a new commit, or a push from here, is asked again", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const theirs = join(repo, '..', 'contributor.git')
+    await git(['init', '-q', '--bare', theirs], repo)
+    await git(['switch', '-q', '-c', 'pr-12'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'their fix')
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    await git(['config', `branch.pr-12.remote`, theirs], repo)
+    await git(['config', `branch.pr-12.pushRemote`, theirs], repo)
+    await git(['config', `branch.pr-12.merge`, 'refs/heads/fix-links'], repo)
+    let asked = 0
+    const counting: typeof git = (args, cwd) => {
+      if (args.includes('ls-remote')) asked++
+      return git(args, cwd)
+    }
+    // Each read is one the repository changed for (a config written), so it is read anew, not answered by the one before.
+    let n = 0
+    const read = async () => {
+      await git(['config', 'test.read', String(++n)], repo)
+      return (await readBranchStates(repo, ['pr-12'], counting))[0]!
+    }
+    assert.equal((await read()).pushed, true)
+    assert.equal((await read()).pushed, true)
+    assert.equal((await read()).pushed, true)
+    assert.equal(asked, 1, 'the address was asked once')
+
+    // A new commit is another tip: asked at once, and that answer kept in turn.
+    await commit(repo, 'b.txt', 'b\n', 'review fix')
+    assert.equal((await read()).pushed, false)
+    assert.equal((await read()).pushed, false)
+    assert.equal(asked, 2)
+
+    // Pushed from this machine: what was kept from before is asked again.
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    forgetAddressTips()
+    assert.equal((await read()).pushed, true)
+    assert.equal(asked, 3)
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }

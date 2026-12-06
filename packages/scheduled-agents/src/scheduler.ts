@@ -7,7 +7,7 @@ import { findRun, gitHostEnv, isPidAlive, lockHolder, readyToRun, runIdFrom, spa
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { originUrl, remoteHostOf, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
+import { originUrl, remoteHostOf, sessionsHome, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
 import { CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -85,6 +85,15 @@ export function checkPath(schedule: Pick<Schedule, 'commands'>, path: string | u
   return [...dirs, ...(path ?? '').split(delimiter).filter(dir => dir !== '' && !dirs.includes(dir))].join(delimiter)
 }
 
+/**
+ * Where a run a row's check names goes on: the project, for one of its own; the sessions home for a
+ * session with no project that worked on a copy of it, whose pull request the check found
+ * (`github-auto-reply`), as the session goes on where it was started.
+ */
+export async function runHome(repo: string, id: string): Promise<string> {
+  return (await findRun(repo, id)) !== undefined ? repo : sessionsHome()
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -107,8 +116,8 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     stillOn: async command => isSwitchedOn(await readState(repo), command),
     lastStart: command => lastStart(repo, command, schedule, host),
     inFlight: command => inFlight(repo, command, schedule, host),
-    findRun: id => findRun(repo, id),
-    busy: async id => (await lockHolder(repo, id, isPidAlive)) !== undefined,
+    findRun: async id => (await findRun(repo, id)) ?? (await findRun(sessionsHome(), id).catch(() => undefined)),
+    busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(repo, agent),
     quota: keptQuota(repo),
     // All of the person's accounts on the agent.
@@ -119,7 +128,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
     spawn: run => spawnRun(repo, run),
-    resume: run => spawnResume(repo, run),
+    resume: async run => spawnResume(await runHome(repo, run.id), run),
     ...(wiring.stopped ? { stopped: wiring.stopped } : {}),
     log,
   }

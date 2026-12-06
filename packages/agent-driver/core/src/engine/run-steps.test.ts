@@ -29,11 +29,12 @@ test("a run's steps, in their order: its account, its project's repository, its 
       "projects: make sure the project's repository is here",
       'projects: find the repos the project adds beside its own',
       'git-branches: make the checkout',
-      "github: push to the account's fork where it cannot write to the project",
+      "github: push to the account's fork where it cannot write to the project, from its checkout and its copies of repos",
       'skills: link the skills',
       'projects: tell the agent where its repos are',
       'git-branches: tell the agent its projects',
       'ask: ask the person',
+      'github: note when the agent starts',
       'agent-driver: run the agent',
       'git-branches: read the branch back',
       'github: read the pull request back',
@@ -140,7 +141,8 @@ test('a continued run whose checkout cannot be made is recorded failed, its reco
     assert.equal(first.status, 'done')
     assert.equal(first.branch, 'agent-fix-it')
     const before = await readUntimedDiary(repo, first.id)
-    // The run's branch is checked out somewhere else now: git gives it no second checkout.
+    // The checkout the run kept is gone, and its branch is checked out somewhere else now: git gives it no second checkout.
+    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
     await git(['worktree', 'add', join(elsewhere, 'tree'), 'agent-fix-it'], repo)
 
     const started = { yes: false }

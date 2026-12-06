@@ -4,7 +4,7 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { addProject, addRefusalLine, projectsOf, PROJECTS_ENV } from './add.js'
+import { addProject, addRefusalLine, COPY_READY_ENV, projectsOf, PROJECTS_ENV } from './add.js'
 import { foundCopies } from './session-folder.js'
 import { runCli } from './cli.js'
 
@@ -68,5 +68,31 @@ test('the command reads the projects and the session from its environment, print
     assert.equal(await runCli(['add'], { cwd: tmpdir(), stdout: () => {}, stderr: () => {} }, git), 2)
   } finally {
     process.env = before
+  }
+})
+
+test('a copy the command makes now is made ready as the session was told, in the copy, before it answers: what each step said, or why it failed; a copy the session had already is not made ready again (#2505)', async () => {
+  const at = await place()
+  const before = { ...process.env }
+  try {
+    process.env.XDG_CONFIG_HOME = at.dir
+    process.env.OPENAGENT_PROJECTS = JSON.stringify([{ name: 'shop', dir: at.shop }])
+    process.env.OPENAGENT_SESSION = 'run1'
+    process.env[COPY_READY_ENV] = JSON.stringify([
+      [process.execPath, '-e', 'console.log(JSON.stringify({ fork: "agent/shop", in: process.cwd() }))'],
+      [process.execPath, '-e', 'console.error("GitHub was not reached"); process.exit(1)'],
+    ])
+    const out: string[] = []
+    assert.equal(await runCli(['add', 'shop'], { cwd: tmpdir(), stdout: line => out.push(line), stderr: () => {} }, git), 0)
+    const added = JSON.parse(out.join(''))
+    assert.equal(added.copy, join(at.dir, 'openagent-sessions', 'run1', 'shop'))
+    assert.deepEqual(added.ready, [{ said: { fork: 'agent/shop', in: await realpath(added.copy) } }, { failed: 'GitHub was not reached' }])
+    const again: string[] = []
+    await runCli(['add', 'shop'], { cwd: tmpdir(), stdout: line => again.push(line), stderr: () => {} }, git)
+    assert.equal(JSON.parse(again.join('')).existing, true)
+    assert.equal(JSON.parse(again.join('')).ready, undefined)
+  } finally {
+    process.env = before
+    await rm(at.dir, { recursive: true, force: true })
   }
 })

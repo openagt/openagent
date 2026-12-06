@@ -180,9 +180,12 @@ async function readBranch(ctx: RunContext, git: GitRunner): Promise<void> {
 }
 
 /**
- * The checkout goes once its branch holds everything in it (the branches rule), and the branch
+ * The checkout goes once its branch holds everything in it (the branches rule) and none of that is
+ * work still to merge: a run that committed nothing, or whose work is merged already. The branch
  * stays on this machine: nothing is pushed here, publishing is the agent's when it was asked, the
- * person's otherwise. A dirty tree keeps the checkout, and the sweep tries again later. A waiting
+ * person's otherwise. A dirty tree keeps the checkout, and so does a branch holding work not
+ * merged yet (#2416): a message sent to the run later goes on there, with what it built, and the
+ * sweep takes the checkout once the work is merged. A waiting
  * run keeps it on purpose: the answer resumes the run there; so does one paused while OpenAgent
  * restarted, which goes on there. A session's folder is its work, kept
  * for the person and for the run going on later. A run in a project keeps, of its copies of repos,
@@ -195,7 +198,7 @@ async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
   else if (!ctx.project) facts.reclaimed = { reclaimed: false, reason: SESSION_FOLDER_STAYS }
   else {
     const from = facts.baseCommit
-    const reclaimed = await reclaimWorktree(ctx.project.dir, ctx.workspace, { birthBranch: agentBranchName(ctx.id), ...(from !== undefined ? { from } : {}), git }).catch(
+    const reclaimed = await reclaimWorktree(ctx.project.dir, ctx.workspace, { birthBranch: agentBranchName(ctx.id), ...(from !== undefined ? { from } : {}), keepWork: {}, git }).catch(
       (err: unknown) => ({ ok: false, reason: errorMessage(err) }) as const,
     )
     facts.reclaimed = reclaimed.ok ? { reclaimed: true, ...(reclaimed.branchesDeleted ? { deleted: reclaimed.branchesDeleted } : {}) } : { reclaimed: false, reason: reclaimed.reason }
@@ -304,7 +307,7 @@ async function copyWork(root: string, runId: string, repo: string, git: GitRunne
  * repo a session has: its HEAD and its index.
  */
 async function workStamp(project: ProjectRef | undefined, runs: readonly RunSummary[]): Promise<string> {
-  const said = runs.map(run => [run.id, run.status, run.branch, run.startedAt, run.endedAt, run.pr, run.copyPrs, run.options?.['git-branches'], run.facts?.['git-branches']?.baseCommit, runName(run)])
+  const said = runs.map(run => [run.id, run.status, run.branch, run.startedAt, run.endedAt, run.pr, run.copyPrs, run.options?.['git-branches'], run.facts?.['git-branches']?.baseCommit, run.facts?.['git-branches']?.setAside, runName(run)])
   const finished = new Set(runs.flatMap(run => (run.status === 'working' ? [] : [run.id])))
   const checkouts = project ? (await worktreeDirEntries(project.dir)).filter(entry => finished.has(entry.agentId)).map(entry => entry.path) : []
   const copies = await Promise.all(

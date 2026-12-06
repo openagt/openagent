@@ -51,5 +51,7 @@ export function refusalLine(agentId: string, outcome: Extract<ReclaimOutcome, { 
       return `agent ${agentId}'s checkout is on no branch; kept`
     case 'dirty':
       return `${outcome.branch} has uncommitted work; the checkout was kept`
+    case 'holds-work':
+      return `${outcome.branch} holds work that is not merged; the checkout was kept`
   }
 }

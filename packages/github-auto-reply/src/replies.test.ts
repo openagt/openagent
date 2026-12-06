@@ -495,3 +495,21 @@ test("on the agent's own pull request, every maintainer's comment, review and li
   assert.deepEqual(answersFor(threads, [card('r1', 3820)], 'this-box', SINCE).length, 1, 'with a time too, it continues the run, starts none')
   assert.deepEqual(answersFor(threads, [], 'this-box', SINCE), [], 'no run made its branch: no call, no new run')
 })
+
+test("a session with no project that worked on a copy of the project is the run of the pull request its record names as its copy's: every maintainer's word on it wakes it, as on a run's own (vikejs/vike#3827)", () => {
+  // From the fork this machine's agent pushed to by a remote of its own: no branch of the project's, a fork's.
+  const threads = parseThreads(
+    answer([
+      pr(3827, { isCrossRepository: true, headRepository: { nameWithOwner: 'brillout-agent/r' }, comments: { nodes: [comment('rom', 'Please also handle the server side.', AFTER, 'MEMBER', 'IC_1')] } }),
+      pr(3828, { comments: { nodes: [comment('rom', 'Not yours.', AFTER, 'MEMBER', 'IC_2')] } }),
+    ]),
+  )
+  const session = card('s1', undefined, { caller: { host: 'this-box', runner: { host: 'this-box' }, copyPrs: [{ repo: 'r', number: 3827, url: 'https://github.com/o/r/pull/3827' }] } })
+  assert.deepEqual(answersFor(threads, [session], 'this-box'), [
+    {
+      run: 's1',
+      text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since you ended:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
+      seen: ['IC_1'],
+    },
+  ])
+})

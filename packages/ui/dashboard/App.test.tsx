@@ -1091,7 +1091,7 @@ describe('the project select (#1513)', () => {
     expect(url()).toBe('/app/9-box')
   })
 
-  test('New agent session starts in the picked project; picking another on the launcher moves to its launcher, and all keeps the page', async () => {
+  test('New agent session starts in the picked project; picking another on the launcher moves to its launcher, and Home opens Home', async () => {
     answerTwo()
     window.history.replaceState(null, '', '/site/overview')
     render(<App />)
@@ -1104,7 +1104,7 @@ describe('the project select (#1513)', () => {
     await pick('site', /app/)
     expect(url()).toBe('/app')
     await pick('app', /All projects/)
-    expect(url()).toBe('/app?all')
+    expect(url()).toBe('/')
     expect(await findShown('All projects')).toBeTruthy()
     // Back returns to the launcher with its project picked.
     window.history.back()
@@ -1112,7 +1112,7 @@ describe('the project select (#1513)', () => {
     expect(url()).toBe('/app')
   })
 
-  test('picking another project on an agent\'s page goes to the Overview; on a module page it drops the page\'s own path', async () => {
+  test('picking another project on an agent\'s page goes to the Overview; on a module page it drops the page\'s own path; Home opens Home from any page', async () => {
     answerTwo()
     window.history.replaceState(null, '', '/site/3-s?all')
     render(<App />)
@@ -1129,7 +1129,7 @@ describe('the project select (#1513)', () => {
     window.history.replaceState(null, '', '/site/logs/x')
     render(<App />)
     await pick('site', /All projects/)
-    expect(url()).toBe('/logs')
+    expect(url()).toBe('/')
     // What the page mirrored into the query stays when only the pick changes.
     cleanup()
     window.history.replaceState(null, '', '/app/logs?q=races')
@@ -1137,7 +1137,15 @@ describe('the project select (#1513)', () => {
     await pick('app', /site/)
     expect(url()).toBe('/site/logs?q=races')
     await pick('site', /All projects/)
-    expect(url()).toBe('/logs?q=races')
+    expect(url()).toBe('/')
+    // A session with no project, listed under a project it has a copy of or not, as Rom's #2506 had it: Home is Home there too.
+    for (const address of ['/session/2026-12-05T13-15-02-367Z', '/session/2026-12-05T13-15-02-367Z?in=app', '/site/3-s']) {
+      cleanup()
+      window.history.replaceState(null, '', address)
+      render(<App />)
+      fireEvent.click(within(await screen.findByRole('navigation', { name: 'Projects' })).getByRole('link', { name: /^Home/ }))
+      await waitFor(() => expect(url()).toBe('/'))
+    }
   })
 
   test('a project that is not registered picks nothing', async () => {

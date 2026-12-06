@@ -168,6 +168,33 @@ test("a run whose pull request merged reads as the sidebar's merged run, its num
   expect(within(row('Open request')).getByText(/^Done/)).toBeTruthy()
 })
 
+test('a run that opened more than one pull request names every one, the earlier first, from its record and as the dashboard lists it', async () => {
+  const merged = { number: 2518, url: 'https://github.com/o/r/pull/2518' }
+  const open = { number: 2521, url: 'https://github.com/o/r/pull/2521' }
+  const other = { number: 49, url: 'https://github.com/o/r/pull/49' }
+  const host = hostWith(
+    // Recorded, older than the dashboard lists: its record's every request, as the server part reads them.
+    [
+      { id: 'r1', startedAt: at(now - 2000), endedAt: at(now - 1000), status: 'done', title: 'Two requests', pr: open },
+      { id: 'r2', startedAt: at(now - 4000), endedAt: at(now - 3000), status: 'done', title: 'One request', pr: other },
+      { id: 'r3', startedAt: at(now - 6000), endedAt: at(now - 5000), status: 'done', title: 'Recorded two', pr: open, prs: [merged, open] },
+    ],
+    [
+      { id: 'r1', startedAt: at(now - 2000), endedAt: at(now - 1000), status: 'done', title: 'Two requests', pr: { ...open, state: 'open' }, prs: [{ ...merged, state: 'merged' }, { ...open, state: 'open' }] },
+      { id: 'r2', startedAt: at(now - 4000), endedAt: at(now - 3000), status: 'done', title: 'One request', pr: other, prs: [other] },
+    ],
+  )
+  render(
+    <ModuleHostContext.Provider value={host}>
+      <LogsPage projects={[{ id: 'p1', name: 'alpha', remote: 'github.com/me/project' }]} projectId={null} path={[]} />
+    </ModuleHostContext.Provider>,
+  )
+  const links = (title: string) => within(screen.getAllByText(title)[0]!.closest('li')!).getAllByRole('link').filter(link => link.textContent?.startsWith('#')).map(link => link.textContent)
+  await waitFor(() => expect(links('Two requests')).toEqual(['#2518', '#2521']))
+  expect(links('One request')).toEqual(['#49'])
+  expect(links('Recorded two')).toEqual(['#2518', '#2521'])
+})
+
 test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item there, under a chip of its own first; one whose pull request merged after it was stopped is merged", async () => {
   const open = { number: 50, url: 'https://example.com/pull/50' }
   const landed = { number: 51, url: 'https://example.com/pull/51' }

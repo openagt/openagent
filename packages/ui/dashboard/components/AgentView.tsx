@@ -37,6 +37,7 @@ import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
 import { runPrs } from '../lib/pr-marks.js'
+import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
@@ -89,7 +90,7 @@ export function AgentView({
   /** The live channel's events for this agent — all there is while it runs. */
   events: RunEvent[]
   /** Those events are the end of the run's log (`src/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
-  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier'> | undefined
+  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
   /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
   onOlder?: ((before: number) => void) | undefined
   /** That batch is being read. */
@@ -131,12 +132,14 @@ export function AgentView({
   onBack?: (() => void) | undefined
 }) {
   // The log on screen: the live channel's while the agent works, its archive once it has ended.
-  const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, events }), [before.from, before.turns, before.earlier, events])
+  const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, sent: before.sent, events }), [before.from, before.turns, before.earlier, before.sent, events])
   const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
   // What is read off the whole run and not off its rows (what it spent, its errors, its session):
   // the lines shown, after what the page was sent of the lines before them.
   const whole = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
   const older = useMemo(() => (onOlder && window.from > 0 ? () => onOlder(window.from) : undefined), [onOlder, window.from])
+  // The batch before the place after a line is one that holds it, up to the lines the chat holds.
+  const readBack = useMemo(() => (onOlder ? (place: number) => onOlder(place + 1) : undefined), [onOlder])
   // Where `#12` in an answer leads: the page the first module that links the project's references
   // gives it (`chat.references`), by the project's repository address. With none, `#12` stays text.
   const issueLinks = useIssueLinks(projectId)
@@ -251,8 +254,12 @@ export function AgentView({
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
   const work = useMemo(
-    () => ({ projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }),
-    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.copyPrs],
+    () => {
+      // The ones it opened before the one its record names now, each once: its row names them all, as the sidebar's does.
+      const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
+      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
+    },
+    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
   )
   // The session's Activity panel: where it runs and with what, its context, what it does in the
   // background, and its changes, a row per repo with its next step.
@@ -269,6 +276,8 @@ export function AgentView({
     [shown],
   )
   const openChanges = useOpenChanges()
+  // What the person sent in the session, which ↑ and ↓ bring back into its box.
+  const sent = useMemo(() => sentMessages(window), [window])
   const activity = (
     <OpenChanges.Provider value={openChanges}>
     <ActivityPanel
@@ -381,6 +390,7 @@ export function AgentView({
             // The options as the record keeps them; the launcher's until it is there.
             options={card ? card.options : picks?.options}
             codingAccount={card?.codingAccount}
+            sent={sent}
           />
           )}
         </>
@@ -414,6 +424,7 @@ export function AgentView({
           events={chat}
           before={window}
           onOlder={older}
+          onReadBack={readBack}
           loadingOlder={loadingOlder}
           projectId={projectId}
           agentId={agentId}

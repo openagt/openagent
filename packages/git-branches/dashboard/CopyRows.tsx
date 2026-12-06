@@ -43,6 +43,7 @@ function CopyRow({ projectId, agentId, repo, ended, working, pr }: { projectId: 
       summary={settled ? <HandoffSummary handoff={handoff} /> : <ChangedSoFar handoff={handoff} />}
       pr={pr}
       actions={settled ? <HandoffOffers projectId={projectId} agentId={agentId} repo={repo} again={again} /> : undefined}
+      setAside={settled && handoff.setAside === true}
     />
   )
 }

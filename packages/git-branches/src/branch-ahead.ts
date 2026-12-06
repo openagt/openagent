@@ -17,13 +17,15 @@ export interface BranchAhead {
   branch: string
   /** The branch exists in the repository. Gone: nothing else is true of it. */
   exists: boolean
+  /** Its last commit, by its full id; none for a branch that is gone. */
+  tip?: string
   /** A branch this package made for an agent (`agent-*`). */
   agent: boolean
   /** How many of its own commits it has beyond the base: the fewer of the counts from the commit the caller named and from the default branch, so neither another branch's work nor what it took in from the default branch is counted. */
   ahead: number
   /** The repository has a remote. */
   hasRemote: boolean
-  /** `origin` has the branch at this same tip. */
+  /** A remote has the branch at this same tip: `origin`, or the one the branch pushes to (`git push -u fork`). */
   pushed: boolean
   /** It was pushed with its upstream set and `origin`'s copy is gone since, as after a pull request merged and its branch was deleted. */
   gone: boolean
@@ -54,6 +56,14 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
       if (local && !local.past) local.past = await Promise.all(bases.map(async rev => Number((await ask(['rev-list', '--count', `${rev}..${local.tip}`])).trim())))
     }),
   )
+  // The tip of each branch's own push destination on a remote other than origin, which the refs read leaves out.
+  const pushTips = new Map<string, string | undefined>()
+  await Promise.all(
+    asked.map(async branch => {
+      const to = refs.get(`refs/heads/${branch}`)?.pushedTo
+      if (to !== undefined && !pushTips.has(to)) pushTips.set(to, refs.get(to)?.tip ?? (await commitOf(ask, to)))
+    }),
+  )
   // A `git status` only for a branch whose checkout is still there.
   const uncommitted = new Map<string, number>()
   await Promise.all(
@@ -69,11 +79,12 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
     return {
       branch,
       exists: true,
+      tip: local.tip,
       agent: isAgentBranch(branch),
       // The fewer of the two counts: from the named commit and from the default branch.
       ahead: past.length > 0 ? Math.min(...past) : 0,
       hasRemote,
-      pushed: hasRemote && refs.get(`refs/remotes/origin/${branch}`)?.tip === local.tip,
+      pushed: hasRemote && (refs.get(`refs/remotes/origin/${branch}`)?.tip === local.tip || (local.pushedTo !== undefined && pushTips.get(local.pushedTo) === local.tip)),
       gone: local.gone,
       merged: base !== undefined && past[0] === 0,
       uncommitted: uncommitted.get(branch) ?? 0,
@@ -84,6 +95,8 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
 interface Ref {
   tip: string
   gone: boolean
+  /** Where a local branch pushes, by the remote branch's full name (`refs/remotes/fork/<branch>`), when it has a push destination. */
+  pushedTo?: string
   /** Commits past each base, the default branch's first: absent until counted. */
   past?: number[]
 }
@@ -94,15 +107,15 @@ interface Ref {
  * answers the refs alone, uncounted.
  */
 async function readRefs(ask: (args: string[]) => Promise<string>, bases: readonly string[]): Promise<Map<string, Ref>> {
-  const plain = ['%(refname)', '%(objectname)', '%(upstream:track)']
+  const plain = ['%(refname)', '%(objectname)', '%(upstream:track)', '%(push)']
   const read = (fields: string[]): Promise<string> => ask(['for-each-ref', `--format=${fields.join(SEP)}`, 'refs/heads/', 'refs/remotes/origin/'])
   const counted = await read([...plain, ...bases.map(rev => `%(ahead-behind:${rev})`)])
   const refs = new Map<string, Ref>()
   for (const line of (counted || (await read(plain))).split('\n')) {
-    const [name, tip, track, ...counts] = line.split(SEP)
+    const [name, tip, track, push, ...counts] = line.split(SEP)
     if (!name || !tip) continue
     // `<ahead> <behind>` per base.
-    refs.set(name, { tip, gone: track === '[gone]', ...(counted ? { past: counts.map(count => Number(count.split(' ')[0])) } : {}) })
+    refs.set(name, { tip, gone: track === '[gone]', ...(push ? { pushedTo: push } : {}), ...(counted ? { past: counts.map(count => Number(count.split(' ')[0])) } : {}) })
   }
   return refs
 }

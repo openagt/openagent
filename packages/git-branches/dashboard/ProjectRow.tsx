@@ -19,7 +19,7 @@ import { HandoffSummary } from './HandoffSummary.js'
  * the agent works, or, once it has ended and its branch is read, what the branch holds. A run that
  * changed nothing has no row, nor one whose work landed with no request, or whose branch merged.
  */
-export function ProjectRow({ projectId, agentId, working, ended, saving, projectName, pr }: UiWorkProps) {
+export function ProjectRow({ projectId, agentId, working, ended, saving, projectName, pr, earlierPrs }: UiWorkProps) {
   const host = useModuleHost()
   // The run's checkout, read while it works and again the moment a turn starts or ends.
   const checkout = useWorktree(host, projectId, agentId, working)
@@ -61,7 +61,9 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
       path={checkout?.checkout?.path}
       summary={ended && known ? <HandoffSummary handoff={handoff} /> : <WorkingSummary projectId={projectId} agentId={agentId} working={working} />}
       pr={pr}
+      earlierPrs={earlierPrs}
       actions={ended ? <HandoffOffers projectId={projectId} agentId={agentId} again={again} /> : undefined}
+      setAside={ended && handoff?.setAside === true}
     />
   )
 }

@@ -244,10 +244,11 @@ test("a run goes no further than its project can reach: with no remote the commi
   }
 })
 
-test('a session with no project and no repo starts with no Auto level: it has nothing to publish; with a repo the level goes', async () => {
+test("a session with no project keeps its Auto level as the dashboard starts it: the level alone, the projects it may bring in handed by git-branches' step", async () => {
+  // The Home launcher's Start with "Any projects": no repo picked, no projects named; the copies it brings in are made ready by the level.
   const { host: here, runs } = host({ settings: async () => memorySettings() })
   await here.start({ prompt: 'x', options: { publish: 'pr' } })
-  assert.equal(runs[0]?.publish, undefined)
+  assert.equal(runs[0]?.publish, 'pr')
   await here.start({ prompt: 'x', options: { publish: 'pr', 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } } })
   assert.equal(runs[1]?.publish, 'pr')
 })
@@ -365,6 +366,12 @@ test("the runs it lists are the project's records and its runs at work, newest f
     // A copy's pull request a press wrote is kept beside the run's own, and listed with the copy's name.
     await patchRun(repo, third, { copyPrs: [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }] })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs, [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }])
+    // Work the person discarded, by its last commit, a press wrote through the host: listed and found with it; anything that is no commit id is not.
+    const tip = 'a'.repeat(40)
+    await here.record!({ id: third, project }, { 'git-branches': { setAside: [tip, 'not a commit'] } })
+    assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
+    assert.deepEqual((await here.find({ id: third, project }))?.record?.setAside, [tip])
+    assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
     // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
     await patchRun(repo, first, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })

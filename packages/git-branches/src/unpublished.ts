@@ -32,7 +32,8 @@ export type AheadOf = (branches: readonly string[], from?: string) => Promise<Br
  * and what it leaves there is not the earlier run's.
  *
  * Commits wait when they are the branch's own beyond the base, not in the default branch, never
- * pushed, in a project with a remote to push to. A branch pushed once whose copy on the remote is
+ * pushed, in a project with a remote to push to, and not discarded: the person set the branch aside
+ * at its last commit (`GitBranchesFacts.setAside`), which a commit made since moves on from. A branch pushed once whose copy on the remote is
  * gone since, as a merged pull request's is, left the machine. So did a run with a pull request: its
  * request is what the lists show, and a branch pushed without an upstream reads, once its request
  * merged and the remote's copy went, as never pushed. A pushed branch that waits for a pull request
@@ -72,7 +73,7 @@ export async function unpublishedRuns(runs: readonly RunSummary[], ahead: AheadO
     if (!state || !state.exists || !state.agent) continue
     const uncommitted = run.status === 'waiting' || newest.get(branch) !== run ? 0 : state.uncommitted
     const own = run.pr === undefined && state.ahead > 0 && !state.merged && !state.gone && state.hasRemote
-    const commits = own && !state.pushed ? state.ahead : 0
+    const commits = own && !state.pushed && !isSetAside(run, state.tip) ? state.ahead : 0
     if (uncommitted > 0 || commits > 0) found.set(run.id, { branch, commits, uncommitted })
   }
   return found
@@ -99,7 +100,7 @@ export async function withCopies(found: ReadonlyMap<string, Unpublished>, runs: 
         if (!held) continue
         uncommitted += run.status === 'waiting' ? 0 : (held.pendingFiles?.length ?? 0)
         const requested = run.copyPrs?.some(pr => pr.repo === repo) === true
-        if (!requested && held.hasRemote && !held.pushed && !held.merged) commits += held.commits.length
+        if (!requested && held.hasRemote && !held.pushed && !held.merged && !isSetAside(run, held.commits[0]?.sha)) commits += held.commits.length
       }
       if (uncommitted === 0 && commits === 0) return
       const own = summed.get(run.id)
@@ -107,6 +108,11 @@ export async function withCopies(found: ReadonlyMap<string, Unpublished>, runs: 
     }),
   )
   return summed
+}
+
+/** The person discarded the run's work on a branch at `tip`, its last commit: it waits on them no more, until a commit is made on it. */
+export function isSetAside(run: RunSummary, tip: string | undefined): boolean {
+  return tip !== undefined && run.facts?.['git-branches']?.setAside?.includes(tip) === true
 }
 
 /**

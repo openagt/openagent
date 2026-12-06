@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { FakeDriver } from '../fake.js'
 import { findRun, patchRun, readDiary } from '../record-store.js'
 import type { Driver } from '@openagt/hooks'
+import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
 import { addedLine, PUBLISH_LINES } from './session.js'
 import { recordRun, runnerMark } from './records.js'
@@ -227,9 +228,10 @@ test('a run whose work was landed, continued: its branch is made again from the 
     })
     const first = await runCommand(repo, { prompt: 'Do task one', driver: working('one.txt'), now: () => NOW, modules: testModules() })
     const branch = `agent-${first.id}`
-    // A person merges it on this machine: the default branch has the work, the branch goes, the record keeps its last commit.
+    // A person merges it on this machine: the default branch has the work, the checkout it kept and the branch go, the record keeps its last commit.
     const tip = (await git(['rev-parse', branch], repo)).trim()
     await git(['merge', '-q', '--ff-only', branch], repo)
+    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
     await git(['branch', '-q', '-D', branch], repo)
     assert.equal(await patchRun(repo, first.id, { landed: { commit: tip, from: (await git(['rev-parse', `${tip}^`], repo)).trim() } }), true)
     const landed = await findRun(repo, first.id)
@@ -269,7 +271,7 @@ test('a run in a project with no remote: one that commits nothing loses its empt
         }),
     }
     const worked = await runCommand(repo, { prompt: 'Do the work', driver: working, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
-    assert.deepEqual(worked.checkout, { reclaimed: true })
+    assert.deepEqual(worked.checkout, { reclaimed: false, reason: 'holds-work' }, 'its work is not merged: the checkout stays for a message sent to it later')
     const workedCard = await findRun(repo, worked.id)
     assert.equal(workedCard?.branch, `agent-${worked.id}`)
     assert.equal(workedCard!.caller?.['baseCommit'], startAt)
@@ -297,14 +299,14 @@ test("a run whose commit another run's pushed branch holds keeps its branch: sta
         }),
     })
     const main = await runCommand(repo, { prompt: 'Do the plan', driver: pushedElsewhere('main'), now: () => NOW, modules: testModules() })
-    assert.deepEqual(main.checkout, { reclaimed: true })
+    assert.deepEqual(main.checkout, { reclaimed: false, reason: 'holds-work' })
     const branch = (await findRun(repo, main.id))?.branch
     assert.equal(branch, `agent-${main.id}`, 'the branch is still on the record')
     assert.match(await git(['show', `refs/heads/${branch}:main.txt`], repo), /own work/, 'and still here')
     await assert.rejects(() => git(['rev-parse', '--verify', `refs/remotes/origin/${branch}`], repo), 'and not pushed: publishing is the person\'s call')
 
     const based = await runCommand(repo, { prompt: 'Do the rest', base: branch!, driver: pushedElsewhere('based'), now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
-    assert.deepEqual(based.checkout, { reclaimed: true })
+    assert.deepEqual(based.checkout, { reclaimed: false, reason: 'holds-work' })
     const basedBranch = (await findRun(repo, based.id))?.branch
     assert.equal(basedBranch, `agent-${based.id}`)
     assert.match(await git(['show', `refs/heads/${basedBranch}:based.txt`], repo), /own work/)
@@ -335,14 +337,15 @@ test('a run started from a base, continued on the branch its work is on, keeps t
         }),
     }
     const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: working, now: () => NOW, modules: testModules() })
-    assert.deepEqual(first.checkout, { reclaimed: true })
+    assert.deepEqual(first.checkout, { reclaimed: false, reason: 'holds-work' })
     // A person published the branch; then the record lost its branch's name, and this clone the
-    // branch: only origin still has it.
+    // checkout and the branch: only origin still has it.
     const ended = (await findRun(repo, first.id))!
     const { branch, ...branchless } = ended
     assert.equal(branch, `agent-${first.id}`)
     await recordRun(repo, branchless, (await readDiary(repo, first.id)) ?? [])
     await git(['push', '-q', 'origin', branch!], repo)
+    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
     await git(['branch', '-D', branch!], repo).catch(() => {})
 
     await git(['checkout', '-q', 'agent-plan'], repo)

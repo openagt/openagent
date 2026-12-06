@@ -458,3 +458,61 @@ test('a checkout git cannot remove even by force is not reported as reclaimed (#
     await rm(repo, { recursive: true, force: true })
   }
 })
+
+// #2416: a run's end and the sweep keep a checkout whose branch holds work not merged yet, so a
+// message sent to the run later goes on in it, with what it built.
+
+test('asked to keep work, a checkout whose branch holds a commit not merged is kept (#2416)', async () => {
+  const { repo, path, branch } = await repoWithDirtyWorktree()
+  try {
+    await commitWork(path)
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} }), { ok: false, reason: 'holds-work', branch })
+    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still on disk')
+    assert.deepEqual(await reclaimWorktree(repo, path, ORDINARY), { ok: true }, 'a removal that does not ask goes by the one rule')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('asked to keep work, a checkout whose run committed nothing still goes, its branch with it (#2416)', async () => {
+  const { repo, path, branch } = await repoWithDirtyWorktree()
+  const git = nodeGitRunner()
+  try {
+    await git(['checkout', '--', 'index.html'], path)
+    const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from, keepWork: {} }), { ok: true, branchesDeleted: [branch] })
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('asked to keep work, the checkout goes once the project\'s own default branch holds the work (#2416)', async () => {
+  const { repo, path } = await repoWithDirtyWorktree({ remote: false })
+  const git = nodeGitRunner()
+  try {
+    await commitWork(path)
+    assert.equal((await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} })).ok, false, 'kept while not merged')
+    await git(['merge', '--no-edit', agentBranchName(RUN_ID)], repo)
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: {} }), { ok: true })
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('asked to keep work, the checkout goes once its pull request merged at the branch\'s last commit, and not at an older one (#2416)', async () => {
+  const { repo, path, branch } = await repoWithDirtyWorktree()
+  const git = nodeGitRunner()
+  try {
+    await commitWork(path)
+    const tip = (await git(['rev-parse', 'HEAD'], path)).trim()
+    const asked: string[][] = []
+    // A squash at the git host: git sees no merge. The request merged an older commit: the branch went on since.
+    const mergedAt = (head: string) => async (b: string, t: string) => (asked.push([b, t]), t === head)
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: { merged: mergedAt('0'.repeat(40)) } }), { ok: false, reason: 'holds-work', branch })
+    assert.deepEqual(asked, [[branch, tip]])
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, keepWork: { merged: mergedAt(tip) } }), { ok: true })
+    assert.equal((await git(['rev-parse', branch], repo)).trim(), tip, 'the branch stays, as git cannot tell its work is in')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})

@@ -26,9 +26,24 @@ const offered = (handoff: Handoff | null, repo?: string) => Object.keys(nextStep
 
 describe('nextSteps', () => {
   test('a branch with a remote is offered its push, until it is pushed; the pull request is the git host module’s', () => {
-    expect(nextSteps(worked)).toEqual({ push: { title: 'Pushes agent-fix-footer to origin', rank: 60 } })
+    expect(nextSteps(worked).push).toEqual({ title: 'Pushes agent-fix-footer to origin', rank: 60 })
     expect(nextSteps({ ...worked, pushed: true })).toEqual({})
     expect(nextSteps(null)).toEqual({})
+  })
+
+  test('commits never pushed can be discarded: under the arrow, asked nothing, since nothing of them goes', () => {
+    const steps = nextSteps(worked)
+    expect(Object.keys(steps)).toEqual(['push', 'set-aside'])
+    expect(steps['set-aside']?.rank).toBe(80)
+    expect(steps['set-aside']?.confirm).toBeUndefined()
+    expect(steps['set-aside']?.danger).toBeUndefined()
+    // Once discarded, its steps are still there to take, and the bar says it waits on nobody.
+    const aside = nextSteps({ ...worked, setAside: true })
+    expect(aside.push).toEqual(steps.push)
+    expect(aside['set-aside']).toEqual({ noteOnly: true, note: 'Discarded: it waits on nobody.' })
+    // Work that went somewhere, or has nowhere to go, has nothing to discard.
+    expect(offered({ ...worked, pushed: true })).toEqual([])
+    expect(offered({ ...worked, hasRemote: false })).toEqual(['merge'])
   })
 
   test('work left uncommitted comes first: named, its commit asked of the agent, and its discard under the arrow, asked first', () => {
@@ -88,6 +103,8 @@ describe('the presses', () => {
     await action('only-add').run!(host, copy)
     await action('push').run!(host, copy)
     await action('discard').run!(host, run)
+    await action('set-aside').run!(host, run)
+    await action('set-aside').run!(host, copy)
     expect(asked).toEqual([
       ['commit', { agentId: 'r1' }],
       ['merge', { agentId: 'r1' }],
@@ -95,6 +112,8 @@ describe('the presses', () => {
       ['bring', { agentId: 'r1', repo: 'app' }],
       ['push', { agentId: 'r1', repo: 'app' }],
       ['discard', { agentId: 'r1' }],
+      ['setAside', { agentId: 'r1' }],
+      ['setAside', { agentId: 'r1', repo: 'app' }],
     ])
   })
 
@@ -102,7 +121,7 @@ describe('the presses', () => {
     const { host, asked } = pressing()
     const on = { projectId: 'p1', agentId: 'r-offers' }
     const offers = await Promise.all(handoffActions.map(each => each.offer!(host, on)))
-    expect(offers.map(offer => offer !== undefined)).toEqual(handoffActions.map(each => each.id === 'push'))
+    expect(offers.map(offer => offer !== undefined)).toEqual(handoffActions.map(each => each.id === 'push' || each.id === 'set-aside'))
     expect(asked).toEqual([['handoff', { agentId: 'r-offers' }]])
   })
 })

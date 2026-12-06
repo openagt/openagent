@@ -1,4 +1,4 @@
-import { GitBranchPlus, GitCommitHorizontal, GitMerge, Undo2, Upload } from 'lucide-react'
+import { Archive, GitBranchPlus, GitCommitHorizontal, GitMerge, Undo2, Upload } from 'lucide-react'
 import type { UiActionAt, UiActionResult, UiHost, UiOffer } from '@openagt/ui/module'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Handoff, type Pressed, type WorkOn } from './calls.js'
 
@@ -15,9 +15,14 @@ import { forgetHandoff, mainBranchName, readHandoff, server, type Handoff, type 
 // whose press comes first where it has one, this one then under its arrow. A run that changed
 // nothing offers nothing: silence says it. A reason is said only where something was left behind
 // the person may act on.
+//
+// Commits never published wait on the person ("Needs push") until they go somewhere, or the
+// person discards them (`set-aside`): the work then waits on nobody, and stays as it is, its
+// branch, its commits and its steps, should they want it after all. A commit made since is new
+// work, and waits again.
 
 /** The steps, by the action that offers each. */
-export type StepId = 'commit' | 'discard' | 'merge' | 'only-add' | 'push'
+export type StepId = 'commit' | 'discard' | 'merge' | 'only-add' | 'push' | 'set-aside'
 
 /** What each step offers now, for what the branch holds; a step left out is not offered. */
 export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Record<StepId, UiOffer>> {
@@ -63,7 +68,10 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
     }
   }
   // Published: where the handoff ends here. A pull request is the git host's module's step.
-  return handoff.pushed ? {} : { push: { title: `Pushes ${handoff.branch} to origin`, rank: 60 } }
+  if (handoff.pushed) return {}
+  const push = { title: `Pushes ${handoff.branch} to origin`, rank: 60 }
+  if (handoff.setAside) return { push, 'set-aside': { noteOnly: true, note: 'Discarded: it waits on nobody.' } }
+  return { push, 'set-aside': { title: 'It no longer waits on you. The branch and its commits stay, and Open PR is still here.', rank: 80 } }
 }
 
 /**
@@ -104,5 +112,6 @@ export const handoffActions: UiActionAt<'chat.handoff'>[] = [
   }),
   step('only-add', { label: 'Only add the branch', busyLabel: 'Adding…', icon: GitBranchPlus, run: async (host, on) => pressed(on, await server(host).bring(on.projectId, { agentId: on.agentId, repo: on.repo ?? '' })) }),
   step('push', { label: 'Publish branch', busyLabel: 'Publishing…', icon: Upload, run: async (host, on) => pressed(on, await server(host).push(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
+  step('set-aside', { label: 'Discard', busyLabel: 'Discarding…', icon: Archive, run: async (host, on) => pressed(on, await server(host).setAside(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
   step('discard', { label: 'Discard changes', busyLabel: 'Discarding…', icon: Undo2, run: async (host, on) => pressed(on, await server(host).discard(on.projectId, { agentId: on.agentId, ...(on.repo !== undefined ? { repo: on.repo } : {}) })) }),
 ]

@@ -31,7 +31,7 @@ afterEach(() => {
 
 const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
 const said = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
-const window = (from: number, turns: number, events: RunEvent[], earlier: RunEvent[] = []): LogWindow => ({ from, turns, earlier, events })
+const window = (from: number, turns: number, events: RunEvent[], earlier: RunEvent[] = []): LogWindow => ({ from, turns, earlier, sent: [], events })
 
 /** A stream stub: what the page listens with, to push frames at. */
 function fakeChannel() {

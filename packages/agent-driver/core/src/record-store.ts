@@ -105,6 +105,23 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
   return cards
 }
 
+/**
+ * The sessions with no project that had a copy of the project (`COPIES_DIR`), as their records were
+ * copied into its data, each with the person it is kept under: what works on the project from a
+ * session of no project's, its pull requests among it. Never throws: none is none.
+ */
+export async function listCopiedSessions(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
+  const r = resolveRecordDeps(deps)
+  const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
+  const records = asRecords(r)
+  const cards: ListedRun[] = []
+  for (const run of await runEntries(records, dir)) {
+    const card = await readCard(records, dir, run)
+    if (card) cards.push({ ...card, person: run.person })
+  }
+  return cards
+}
+
 /** Where one run's two files sit, or `undefined` when the run is not there. */
 export async function runFiles(root: string, id: string, deps: RecordDeps = {}): Promise<{ card: string; diary: string } | undefined> {
   const r = resolveRecordDeps(deps)
@@ -210,10 +227,11 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
     const files = await locate(data, id, r)
     const card = files ? parseRunCard(await r.read(files.card).catch(() => '')) : undefined
     if (!files || !card) return
-    const { landed, copyPrs, ...facts } = patch
+    const { landed, copyPrs, setAside, ...facts } = patch
     const { branch: _gone, ...branchless } = card
     const withFacts = landed ? { ...branchless, ...facts, caller: { baseCommit: landed.from, ...card.caller, landed: landed.commit } } : { ...card, ...facts }
-    const next = copyPrs ? { ...withFacts, caller: { ...withFacts.caller, copyPrs } } : withFacts
+    const kept = { ...(copyPrs ? { copyPrs } : {}), ...(setAside ? { setAside } : {}) }
+    const next = Object.keys(kept).length > 0 ? { ...withFacts, caller: { ...withFacts.caller, ...kept } } : withFacts
     await r.write(files.card, formatRunCard(next))
     patched = next
   })

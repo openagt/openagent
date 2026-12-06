@@ -45,7 +45,7 @@ export type MergeOutcome =
   | { ok: false; reason: 'merge-failed'; branch: string; into: string; detail: string }
 
 /** The project's default branch, as a local branch: what origin's HEAD names, else the first local conventional one. */
-async function defaultBranch(repo: string, git: GitRunner): Promise<string | undefined> {
+export async function defaultBranch(repo: string, git: GitRunner): Promise<string | undefined> {
   const head = await git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo).then(out => out.trim().replace(/^origin\//, ''), () => '')
   for (const name of [head, 'main', 'master']) {
     if (name && (await git(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], repo).then(out => out.trim() !== '', () => false))) return name

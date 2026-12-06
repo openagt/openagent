@@ -8,7 +8,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { WorkRowPlace } from './WorkRow.js'
+import { NOTE_CLASS, WorkRowPlace } from './WorkRow.js'
 import { Button, buttonVariants } from './ui/button.js'
 import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -393,14 +393,14 @@ export function HandoffOffers({ projectId, agentId, repo, again }: { projectId: 
     <>
       {/* Why a press was refused, whole: in the line above the message box it is said under the line instead (`NextStepLine`). */}
       {said && !(said.error && place === 'line') && (
-        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('min-w-0 text-xs', said.error ? 'break-words whitespace-pre-line text-danger' : 'truncate text-muted-foreground')}>
+        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
           {said.text}
         </span>
       )}
       {!said &&
         !inPanel &&
         notes.map(each => (
-          <span key={`${each.key}:note`} className="min-w-0 truncate text-xs text-muted-foreground" {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
+          <span key={`${each.key}:note`} className={cn(NOTE_CLASS, 'text-xs text-muted-foreground')} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
             {each.offer.note}
           </span>
         ))}

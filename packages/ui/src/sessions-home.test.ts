@@ -34,7 +34,7 @@ test('a Start with no project goes to the host with none, its home made first, a
       assert.deepEqual(await runtime.onStart('Read the news', {}, SESSIONS_ID), { ok: true, agentId: 'run-1' })
       assert.deepEqual(host.requests.map(request => [request.project, request.prompt, request.options]), [[undefined, 'Read the news', {}]])
       assert.equal((await stat(join(sessionsHome(env), '.openagent'))).isDirectory(), true, 'the home is made for it')
-      // The level is for the repos the session's options give it: the host drops one with none.
+      // The level is for the copies the session has and the ones it brings in (Any projects): it goes as picked.
       assert.equal((await runtime.onStart('x', { publish: 'pr' }, SESSIONS_ID)).ok, true)
       assert.equal(host.requests[1]!.options.publish, 'pr')
       // The account picked for the session, or the computer's: the GitHub step works as it with no project too.

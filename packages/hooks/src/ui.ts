@@ -128,6 +128,8 @@ export interface UiWorkProps extends UiRunProps {
   projectName?: string
   /** The pull request the run's record names, and how it stands as its git host module last read it. */
   pr?: PullRequest & { state?: PullRequestState; title?: string }
+  /** The pull requests it opened before that one, the oldest first, and how each stands: its row names them all, as its row in the sidebar marks them. */
+  earlierPrs?: (PullRequest & { state?: PullRequestState })[]
   /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them and how each stands. */
   copyPrs?: (PullRequest & { repo: string; state?: PullRequestState })[]
 }

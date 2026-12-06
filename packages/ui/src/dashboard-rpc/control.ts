@@ -14,6 +14,7 @@ import type {
 } from '../dashboard/types.js'
 import type { Preferences } from '../registry.js'
 import { isPublishPick, type PublishPick } from '../publish-levels.js'
+import { currentCaller } from '../team/caller.js'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
 // reaches a run through its host (`run.host`, #2394), this computer's unless another host has the
@@ -24,7 +25,9 @@ import { isPublishPick, type PublishPick } from '../publish-levels.js'
  * Stop a live agent (the Stop button), through its host: on this computer, the run's process asks
  * its agent to end the turn where it is, as Esc does in Claude Code; a message continues it. A run
  * still starting is stopped once its card names its process. A run that has nothing to stop here
- * is answered why.
+ * is answered why. Each Stop sent is said in the server's log, with who pressed it on a machine
+ * shared by a team: a run's record says only that a signal stopped it, which a Stop and any other
+ * signal to its process both are.
  */
 export async function sendStop(projectId: string, agentId?: string): Promise<SteerResult> {
   const cwd = await resolveProjectPath(projectId)
@@ -32,6 +35,8 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
   try {
     const run = await runRefAt(projectId, cwd, agentId)
     await (await runHostOf(run)).stop(run)
+    const by = currentCaller()?.login
+    console.log(`[openagent] stop: session ${agentId}, pressed in the dashboard${by !== undefined ? ` by @${by}` : ''}`)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: errorMessage(err) }

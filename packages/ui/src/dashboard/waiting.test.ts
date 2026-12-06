@@ -66,7 +66,7 @@ function summaryOf(meta: AgentMeta): RunSummary {
 
 /**
  * The modules of `base`, with github's on, its projects all on GitHub, their open pull requests
- * `prs`'s, each opened by the person's own login `me` unless it says another: what waits on a pull
+ * `prs`'s, each opened by OpenAgent's account `me` unless it says another: what waits on a pull
  * request is its to say. The project's runs are a host's, as the app lists them to a module
  * (`AppContext.runs`): the test's, by the project's folder.
  */
@@ -75,7 +75,7 @@ const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise
     [
       // A plugin of `base` stays on; github is a core module, on with no row.
       ...(await base()).modules.map(module => (module.plugin ? { module, on: true } : { module })),
-      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), ownLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
+      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), agentLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
       { module: defineModule({ name: 'runs', hooks: { 'run.host': [{ ...fakeHost({ id: 'here' }), list: async project => (await runs(project?.dir)).map(summaryOf) }] } }) },
     ],
     { onError: () => {} },
@@ -502,4 +502,23 @@ test('a session with no project still working waits on nobody either', async () 
   assert.deepEqual(items, [])
   const ended = await buildWaiting([], { hooks, ...waitingDeps({ liveAgents: async () => [runningAgentMeta({ status: 'done' })] }) }, SESSIONS)
   assert.deepEqual(ended.items.map(i => [i.run, i.words]), [['r1', 'Needs push']])
+})
+
+test("on a machine shared by a team, a row of a session someone else started says whose it is; one's own, and every row on a machine of one person, as it was", async () => {
+  const prs = async (): Promise<OpenPr[]> => [
+    { number: 1, title: "Rom's", url: 'u1', isDraft: false, headRefName: 'agent-rom' },
+    { number: 2, title: 'mine', url: 'u2', isDraft: false, headRefName: 'agent-mine' },
+    { number: 3, title: 'before Team mode', url: 'u3', isDraft: false, headRefName: 'agent-old' },
+  ]
+  const team = (login: string, name?: string) => ({ login, ...(name !== undefined ? { name } : {}), owner: login === 'suleimansh', teamOwner: 'suleimansh' })
+  const agents = async () => [
+    doneMeta({ id: 'r1', branch: 'agent-rom', startedAt: '2026-07-16T00:03:00Z', options: { caller: team('brillout', 'Rom Brillout') } }),
+    doneMeta({ id: 'r2', branch: 'agent-mine', startedAt: '2026-07-16T00:02:00Z', options: { caller: team('SuleimanSh', 'Suleiman Shahbari') } }),
+    doneMeta({ id: 'r3', branch: 'agent-old', startedAt: '2026-07-16T00:01:00Z' }),
+  ]
+  const words = async (caller?: ReturnType<typeof team>) => (await build([project('a', '/a')], { prs, liveAgents: noAgents, agents, caller: () => caller })).items.map(i => [i.run, i.words])
+  // Who sees what, and in what order, stays: only the words say whose.
+  assert.deepEqual(await words(team('suleimansh', 'Suleiman Shahbari')), [['r1', 'Rom · Needs merge'], ['r2', 'Needs merge'], ['r3', 'Needs merge']], "a run with no caller is from before Team mode: the team owner's")
+  assert.deepEqual(await words(team('brillout')), [['r1', 'Needs merge'], ['r2', 'Suleiman · Needs merge'], ['r3', 'suleimansh · Needs merge']], 'no name: the login')
+  assert.deepEqual(await words(undefined), [['r1', 'Needs merge'], ['r2', 'Needs merge'], ['r3', 'Needs merge']])
 })

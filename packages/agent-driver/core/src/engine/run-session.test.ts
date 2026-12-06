@@ -105,14 +105,11 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   assert.deepEqual(await sweep(home, { host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
-test('a run in the sessions home takes no flag about a branch, and a level only with repos to publish', async () => {
+test('a run in the sessions home takes no flag about a branch', async () => {
   const home = await freshHome()
   const err: string[] = []
   assert.equal(await runCli(['run', '--base', 'main', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
   assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
-  err.length = 0
-  assert.equal(await runCli(['run', '--publish', 'pr', 'Read the news'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
-  assert.match(err[0] ?? '', /--publish needs --repos in a session with no project/)
 })
 
 test('a session with repos and a level: its agent is told to take each copy it changed that far; one with no repo is told nothing', async () => {
@@ -127,6 +124,8 @@ test('a session with repos and a level: its agent is told to take each copy it c
     assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true }), line)
     assert.equal((await readDiary(home, ID))?.find(entry => entry.kind === 'start')?.['added'], line)
     assert.equal(addedLine('pr', undefined, { folders: [], alone: true }), undefined, 'no project and no repo: nothing to publish')
+    assert.equal(addedLine('pr', undefined, { folders: [], alone: true, bringsIn: true }), `${PUBLISH_LINES.pr} That is for each project you bring in and change, on its own branch there.`, 'projects it may bring in: each one it does')
+    assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true, bringsIn: true }), line, 'one brought in: named as any copy')
     assert.equal(addedLine('commit', undefined, { folders: ['/s/api', '/s/site'], alone: false }), `${PUBLISH_LINES.commit} Do the same in each copied repo you changed, on its own branch there: /s/api, /s/site.`, "in a project: the project's sentence, then the copies")
     assert.equal(addedLine('commit', undefined, { folders: [], alone: false }), PUBLISH_LINES.commit, 'a project with no copy: as before')
   } finally {
@@ -353,6 +352,35 @@ test("a copy the agent adds itself while its turn runs (its `add` command) is th
     const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [{ name: 'repo', from: other }])
+  } finally {
+    await removeRepo(other)
+  }
+})
+
+test("a copy the agent adds while its turn runs is on the session's live record at once, not only once the turn ends: its project lists the session while it works", async () => {
+  const home = await freshHome()
+  const other = await repoWithoutOrigin()
+  try {
+    let during: unknown
+    const driver: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Added it.' }] }).start(opts)
+        return wrap(fake, async () => {
+          await addSessionRepos(sessionsHome(), ID, [], [other])
+          // The turn goes on: the record is read as a list reads it, while it says running.
+          const folder = sessionFolder(sessionsHome(), ID)
+          for (let tries = 0; tries < 100 && during === undefined; tries++) {
+            during = (await readLiveCard(folder, ID))?.caller?.['repos']
+            if (during === undefined) await new Promise(resolve => setTimeout(resolve, 20))
+          }
+        })
+      },
+    }
+    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    assert.equal(outcome.status, 'done')
+    assert.deepEqual(during, [{ name: 'repo', from: other }])
+    assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [{ name: 'repo', from: other }], 'once, at its end too')
   } finally {
     await removeRepo(other)
   }

@@ -6,6 +6,7 @@ import { type RunCard } from '../record.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
+import { requestMerged } from './git-host.js'
 
 /**
  * The belt (#1774): what a run's own process could not do because it died. A scheduler runs it on
@@ -15,7 +16,9 @@ import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
  * record is written `failed` from what it left, and the checkout is reclaimed under the branches
  * rule (a dirty tree stays). A checkout whose card says the run ended is one whose process died
  * between the end and the record, or whose checkout held uncommitted work: recorded when its record
- * does not say that end yet, and reclaimed again; a run that ended `waiting` keeps its checkout for the answer. A running
+ * does not say that end yet, and reclaimed again; a run that ended `waiting` keeps its checkout for the answer, and one
+ * whose branch holds work not merged yet keeps it for the message sent to it later (#2416), until
+ * its work is merged: in the default branch, or its pull request merged at its git host. A running
  * card on the branch from this machine with no checkout behind it is a run that never started:
  * `failed` with the stderr the spawn left, else `stopped`.
  *
@@ -34,6 +37,8 @@ export interface SweepDeps {
   git?: GitRunner
   logs?: RecordDeps
   log?: (line: string) => void
+  /** Whether pull request `number` of `branch` was merged at the project's git host with `tip` as the branch's last commit; the handed-down distribution's answer when absent. */
+  requestMerged?: (repo: string, branch: string, number: number, tip: string) => Promise<boolean>
 }
 
 export interface SweepResult {
@@ -81,7 +86,14 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       result.kept.push({ id: card.id, reason: card.status })
       continue
     }
-    const reclaimed = await reclaimWorktree(repo, entry.path, { birthBranch: agentBranchName(entry.agentId), ...startOf(card), git })
+    const pr = card.pr
+    const reclaimed = await reclaimWorktree(repo, entry.path, {
+      birthBranch: agentBranchName(entry.agentId),
+      ...startOf(card),
+      // The record's request is its branch's: a checkout left on another branch has none to ask about.
+      keepWork: { merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip) },
+      git,
+    })
     if (reclaimed.ok) {
       result.reclaimed.push(card.id)
       await recordBranchGone(repo, card, diary, reclaimed.branchesDeleted, logs)
@@ -105,6 +117,21 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (written.ok) result.recorded.push({ id: card.id, status })
   }
   return result
+}
+
+/** How long a kept checkout's request is left alone once its git host was asked whether it merged: the sweep runs every minute, for every kept checkout. */
+const MERGED_ASKED_EVERY_MS = 5 * 60_000
+
+/** When each kept checkout's request was last asked about, in this process, by project and run. */
+const mergedAsked = new Map<string, number>()
+
+/** Whether the run's request is asked about now: not asked for {@link MERGED_ASKED_EVERY_MS}; noted as asked. */
+function askedNow(repo: string, id: string, now: Date): boolean {
+  const key = `${repo}\0${id}`
+  const last = mergedAsked.get(key)
+  if (last !== undefined && now.getTime() - last < MERGED_ASKED_EVERY_MS) return false
+  mergedAsked.set(key, now.getTime())
+  return true
 }
 
 /** The detail of a run whose process died mid-work. */

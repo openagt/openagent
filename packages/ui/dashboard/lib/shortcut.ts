@@ -38,6 +38,8 @@ export const SHORTCUTS = {
   send: { keys: ['Enter'], where: 'The message box', does: 'Send' },
   newLine: { keys: ['Enter'], shift: true, where: 'The message box', does: 'Start a new line' },
   sendLater: { keys: ['Enter'], mod: true, where: 'The message box', does: 'Send, read by a working agent after its turn' },
+  earlierMessage: { keys: ['ArrowUp'], where: 'The message box', does: "Bring back the session's message sent before, from an empty box" },
+  laterMessage: { keys: ['ArrowDown'], where: 'The message box', does: 'Go back to the message sent after it, then to the empty box' },
   stop: { keys: ['Escape'], where: 'A working agent', does: 'Stop the agent' },
   pick: { keys: ['1-9'], outsideFields: true, where: 'A question', does: 'Pick that answer' },
   answer: { keys: ['Enter'], mod: true, where: 'A question', does: 'Send the answer' },
@@ -80,7 +82,7 @@ export function typedCharacter(event: KeyPress): string | undefined {
 export function shortcutKeys(id: ShortcutId): string[] {
   const shortcut: Shortcut = SHORTCUTS[id]
   const first = shortcut.keys[0]!
-  const key = first === '1-9' ? '1–9' : first === 'Escape' ? 'Esc' : first.length === 1 ? first.toUpperCase() : first
+  const key = first === '1-9' ? '1–9' : first === 'Escape' ? 'Esc' : first === 'ArrowUp' ? '↑' : first === 'ArrowDown' ? '↓' : first.length === 1 ? first.toUpperCase() : first
   return [...(shortcut.mod ? [MOD_KEY] : []), ...(shortcut.shift ? [MAC ? '⇧' : 'Shift'] : []), key]
 }
 

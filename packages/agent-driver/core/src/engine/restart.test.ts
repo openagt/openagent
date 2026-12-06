@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { worktreePath } from '@openagt/git-branches'
-import { FOR_RESTART, restartedPrompt, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { FOR_RESTART, restartedPrompt, type Driver, type DriverSession, type DriverStartOptions, type InboxLine } from '@openagt/hooks'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
@@ -24,8 +24,8 @@ import { NOW, testModules } from './run-test-support.js'
 // This process is the run's process here: it hears the pause as `agent-runner` does.
 listenForPause()
 
-/** An agent that works until asked to stop, and then ends its turn stopped, as agent-driver's drivers do; a message reaches its inbox while it works. */
-function patientDriver(prompted: () => void): Driver {
+/** An agent that works until asked to stop, and then ends its turn stopped, as agent-driver's drivers do; `said` reaches its inbox while it works. */
+function patientDriver(prompted: () => void, said: readonly InboxLine[] = [{ kind: 'message', text: 'Also update the docs.' }]): Driver {
   return {
     id: 'fake',
     start: async (opts: DriverStartOptions): Promise<DriverSession> => {
@@ -36,7 +36,7 @@ function patientDriver(prompted: () => void): Driver {
         ...(fake.log ? { log: fake.log } : {}),
         prompt: async (text, promptOpts) => {
           const turn = await fake.prompt(text, promptOpts)
-          await appendInbox(inboxPath(opts.cwd), { kind: 'message', text: 'Also update the docs.' })
+          for (const line of said) await appendInbox(inboxPath(opts.cwd), line)
           prompted()
           return new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error('no pause within 5s')), 5000)
@@ -88,6 +88,55 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
     assert.deepEqual(await takeInbox(waitingPath(repo, outcome.id)), [])
     assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed, row, "still the row's")
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('messages queued for after the turn outlive two restarts in a row: paused again before the run sent them, they wait for it again', async () => {
+  // Session 2026-12-06T02-39-14-231Z: two messages queued with ⌘Enter, a restart, and a second one while the
+  // run went on with the restart line; the two were in no prompt, the inbox, nor the waiting file after it.
+  const repo = await testRepo()
+  try {
+    const queuedLines: InboxLine[] = [
+      { kind: 'message', text: 'Task one', id: 'q1', later: true },
+      { kind: 'message', text: 'Task two', id: 'q2', later: true },
+    ]
+    const pausedWhile = async (start: (driver: Driver) => Promise<{ id: string; status: string }>, said: readonly InboxLine[]) => {
+      let prompted!: () => void
+      const started = new Promise<void>(resolve => (prompted = resolve))
+      const running = start(patientDriver(() => prompted(), said))
+      await started
+      process.kill(process.pid, PAUSE_SIGNAL)
+      return running
+    }
+    const first = await pausedWhile(driver => runCommand(repo, { prompt: 'Fix the cache', model: 'opus', driver, now: () => NOW, modules: testModules() }), queuedLines)
+    assert.equal(first.status, 'paused')
+    const texts = (lines: readonly InboxLine[]) => lines.map(line => (line.kind === 'message' ? line.text.split('\n')[0] : line.kind))
+    const parked = await takeInbox(waitingPath(repo, first.id))
+    assert.deepEqual(texts(parked), [restartedPrompt([]), 'Task one', 'Task two'])
+    for (const line of parked) await appendInbox(waitingPath(repo, first.id), line)
+
+    // Back, it goes on with the restart line, the two queued behind it; a second restart pauses that first prompt.
+    const second = await pausedWhile(driver => resumeRun(repo, { id: first.id, inbox: true, driver, now: () => NOW, modules: testModules() }), [])
+    assert.equal(second.status, 'paused')
+    const again = await takeInbox(waitingPath(repo, first.id))
+    assert.deepEqual(texts(again), [restartedPrompt([]), 'Task one', 'Task two'], 'the two never sent wait again, behind the new restart line')
+    assert.ok(again.slice(1).every(line => line.kind === 'message' && line.later === true), 'still queued for after the turn')
+    for (const line of again) await appendInbox(waitingPath(repo, first.id), line)
+
+    // Back once more, nothing stopping it: each is sent, once, in order.
+    let sent: string[] = []
+    const going: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }, { text: 'One done.' }, { text: 'Two done.' }], sessionId: 's-1' }).start(opts)
+        sent = fake.prompts
+        return fake
+      },
+    }
+    assert.equal((await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })).status, 'done')
+    assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Task one', 'Task two'])
   } finally {
     await removeRepo(repo)
   }

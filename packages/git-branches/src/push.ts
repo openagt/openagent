@@ -1,3 +1,4 @@
+import { forgetAddressTips } from './branch-state.js'
 import { nodeGitRunner, pushBranch } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
@@ -73,7 +74,10 @@ export async function pushBranchByName(repo: string, branch: string, git: GitRun
 /** Push `branch` to origin, from `repo`: pushed, or git's own line on why not, with the fork its config says is behind. */
 async function push(repo: string, branch: string, git: GitRunner): Promise<PushOutcome> {
   const pushed = await pushBranch(repo, branch, git)
-  if (pushed.ok) return { ok: true, branch, pushed: true }
+  if (pushed.ok) {
+    forgetAddressTips()
+    return { ok: true, branch, pushed: true }
+  }
   const behind = (await git(['config', '--get', FORK_NEEDS_WORKFLOW_SCOPE], repo).catch(() => '')).trim()
   return { ok: false, reason: 'push-failed', branch, detail: pushed.error, ...(behind ? { forkBehind: behind } : {}) }
 }

@@ -165,6 +165,12 @@ export interface GitBranchesFacts {
   copies?: { folder: string; branch: string; made: { name: string; from: string }[] }
   /** Every repo the session has a copy of, where its project adds some beside the ones its options name: what its record keeps. */
   repos?: { name: string; from: string; base?: string }[]
+  /**
+   * The work the person discarded, by the last commit of each branch it was on (the run's own, a
+   * copy's): it no longer waits on them. The branch and its commits stay, and a commit made on it
+   * since is new work, which waits again.
+   */
+  setAside?: string[]
 }
 
 /** A pull request, as a run's facts name it. */
@@ -184,6 +190,14 @@ export interface PullRequestRead {
   title?: string
   /** The branch it is from: a branch with an open request is published, and waits on no push. */
   branch?: string
+  /** Its number, as its git host names it. */
+  number?: number
+  /**
+   * The run whose work it is, by its id, where the module that read it knows: a request a working
+   * run opened, which its record names only once the run ends. The lists of runs mark it on the
+   * run's row from then on: its page, its Changes and its row in the sidebar show it at once.
+   */
+  run?: string
 }
 
 /** A pull request of one of a run's copies of other repositories, by the copy's name in the session's folder. */
@@ -435,6 +449,8 @@ export interface RunFound {
     baseCommit?: string
     /** The last commit of the run's work, once its main agent landed it: its branch is gone, and its work is read here. */
     landed?: string
+    /** The work the person discarded, by the last commit of each branch it was on (`GitBranchesFacts.setAside`). */
+    setAside?: string[]
   }
   /** The run ended on this machine without a pull request and was not landed, so a branch it no longer has held nothing. */
   changedNothing: boolean

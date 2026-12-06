@@ -36,3 +36,13 @@ test("a run's pull request reaches a module with how the git host last said it s
   assert.deepEqual(moduleAgents([run('merged', '2026-10-20T10:00:00.000Z', { pr, prState: 'merged' })])[0]!.pr, { ...pr, state: 'merged' })
   assert.deepEqual(moduleAgents([run('unread', '2026-10-20T10:00:00.000Z', { pr })])[0]!.pr, pr, 'not read yet: no state')
 })
+
+test("every pull request of a run reaches a module, as its row in the sidebar marks them: the earlier ones, its own, its copies'", () => {
+  const own = { number: 2521, url: 'https://github.com/o/r/pull/2521' }
+  const earlier = { number: 2518, url: 'https://github.com/o/r/pull/2518', state: 'merged' as const }
+  const copy = { repo: 'site', number: 4, url: 'https://github.com/o/site/pull/4', state: 'open' as const }
+  const [agent] = moduleAgents([run('two', '2026-12-06T02:39:14.231Z', { pr: own, prState: 'open', earlierPrs: [earlier, { ...own }], copyPrs: [copy] })])
+  assert.deepEqual(agent!.prs, [earlier, { ...own, state: 'open' }, copy], 'each once: the one its record names is not an earlier one too')
+  assert.equal(moduleAgents([run('none', '2026-12-06T02:39:14.231Z')])[0]!.prs, undefined)
+})
+
