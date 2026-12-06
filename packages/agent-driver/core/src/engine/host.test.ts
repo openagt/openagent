@@ -9,10 +9,10 @@ import { patchRun } from '../record-store.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
-import { localHost, type LocalHostDeps } from './host.js'
+import { localHost, queueWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
-import { takeInbox } from '../inbox.js'
+import { appendInbox, takeInbox } from '../inbox.js'
 import { markerCard, writeMarker } from './records.js'
 import { GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
@@ -301,6 +301,36 @@ test('a line that reaches a run as it ends waits with what is left in its inbox,
     assert.deepEqual(resumes, [{ id, inbox: true }])
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [{ kind: 'message', text: 'the docs too' }])
     assert.equal(await readFile(inboxPath(worktreePath(repo, id)), 'utf8').catch(() => ''), '', 'the line was taken back')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a message queued to a run while it works is in its inbox; to a run no process works, nothing is said: an ended run is its caller's; one that ended as it came never gets it, and what came with it waits as a person's does", async () => {
+  const repo = await testRepo()
+  try {
+    const working = '2026-09-16T14-01-00-000Z'
+    const ended = '2026-09-16T14-02-00-000Z'
+    await liveCard(repo, working, 'running', { pid: 4242, host: HERE })
+    await liveCard(repo, ended, 'done', { pid: 4243, host: HERE })
+    const message = { kind: 'message' as const, text: '@rom on #1: Why?', id: 'github-1', later: true as const, group: 'github' }
+    const resumes: SpawnedResume[] = []
+    const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, run: SpawnedResume) => void resumes.push(run) }
+    assert.equal(await queueWhileWorking(repo, working, message, deps), true)
+    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message])
+    assert.equal(await queueWhileWorking(repo, ended, message, deps), false)
+    assert.equal(await readFile(inboxPath(worktreePath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
+    assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [], 'nor waiting for it')
+    assert.equal(await queueWhileWorking(repo, working, message, { ...deps, host: 'laptop' }), false, "another machine's process is not this one's to queue to")
+
+    // Alive at the first look, gone at the second: a person's message that came with it waits for the run's next leg.
+    await writeMarker(repo, markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
+    await appendInbox(inboxPath(worktreePath(repo, working)), { kind: 'message', text: 'the docs too' })
+    let looks = 0
+    assert.equal(await queueWhileWorking(repo, working, message, { ...deps, isAlive: () => looks++ === 0 }), false)
+    assert.deepEqual(await takeInbox(waitingPath(repo, working)), [{ kind: 'message', text: 'the docs too' }])
+    assert.deepEqual(resumes, [{ id: working, inbox: true }])
+    assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
   } finally {
     await removeRepo(repo)
   }
