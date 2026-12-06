@@ -78,6 +78,18 @@ const placeOf = (page: Page, id: string): Promise<number | null> =>
     return row ? Math.round(row.getBoundingClientRect().top - view.getBoundingClientRect().top) : null
   })()`)
 
+/** Wait until the row `id` stands under the chat's top bar, where a jump to it leaves it (as far under it as the jump's offset, 24px): on a slow machine, reading the lines back and drawing them takes seconds. */
+async function underTopBar(page: Page, id: string): Promise<number> {
+  const handle = await page.waitForFunction(`(() => {
+    const view = document.querySelector('${CHAT}')
+    const bar = Number.parseFloat(getComputedStyle(view).scrollPaddingTop) || 0
+    const row = [...view.querySelectorAll('[data-message-id]')].find(each => each.dataset.messageId === ${JSON.stringify(id)})
+    const top = row ? Math.round(row.getBoundingClientRect().top - view.getBoundingClientRect().top) : null
+    return top !== null && top >= bar && top <= bar + 48 ? top : false
+  })()`, undefined, { timeout: 15_000 })
+  return (await handle.jsonValue()) as number
+}
+
 /** Wait until the chat holds more rows than `rows`. */
 const moreRowsThan = (page: Page, rows: number) => page.waitForFunction(`document.querySelector('${CHAT}').querySelectorAll('[data-message-id]').length > ${rows}`)
 
@@ -186,30 +198,24 @@ test('the jump list of a long session names its every message from the start, an
     assert.equal(await rail.getAttribute('data-current'), String(TURNS - 1), 'the message being read is the last')
     const jump = rail.getByRole('button', { name: /^Jump to message/ })
     const at = (await jump.boundingBox())!
-    const chatTop = await page.evaluate<number>(`Number.parseFloat(getComputedStyle(document.querySelector('${CHAT}')).scrollPaddingTop) || 0`)
-
     // A message in the middle: the lines back to it are read, and the chat goes there at once, no glide through the session.
     const sixth = at.y + (at.height * 5) / (TURNS - 1)
     await page.mouse.move(at.x + 4, sixth)
     assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 6\nanswer 6')
     await page.mouse.click(at.x + 4, sixth)
-    await page.getByText('prompt 6', { exact: true }).waitFor()
-    await page.waitForTimeout(300)
-    const middle = await placeOf(page, 'turn:6')
-    assert.ok(middle !== null && middle >= chatTop && middle <= chatTop + 48, `the sixth message stands under the top bar (${middle}px, the bar ${chatTop}px)`)
+    // Read back to it, the chat goes to it, and it stays there as the chat settles.
+    const middle = await underTopBar(page, 'turn:6')
+    await page.waitForTimeout(1000)
+    assert.equal(await placeOf(page, 'turn:6'), middle, 'the sixth message stays where the jump left it')
     assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the turns before it are not read')
 
     // The first, from there.
     await page.mouse.move(at.x + 4, at.y + 1)
     assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1')
     await page.mouse.click(at.x + 4, at.y + 1)
-    await page.getByText('prompt 1', { exact: true }).waitFor()
-    await page.waitForTimeout(300)
-    const top = await placeOf(page, 'turn:1')
-    assert.ok(top !== null && top >= chatTop && top <= chatTop + 48, `the first message stands under the top bar (${top}px, the bar ${chatTop}px)`)
-    assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
-    // And it stays there as the chat settles.
+    const top = await underTopBar(page, 'turn:1')
     await page.waitForTimeout(1000)
     assert.equal(await placeOf(page, 'turn:1'), top, 'the first message stays where the jump left it')
+    assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
   }, { callsEach: true })
 })

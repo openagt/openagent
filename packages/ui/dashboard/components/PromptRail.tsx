@@ -108,11 +108,14 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
     return () => resized.disconnect()
   }, [rail])
 
-  /** `atOnce`: a row just read, as far up as the session is long, is gone to without gliding through all of it. */
+  /**
+   * `atOnce`: a row just read, as far up as the session is long, is gone to without gliding through all of it, also
+   * while the chat glides as its agent works (`scroll-smooth`, which an `auto` scroll follows).
+   */
   const scrollTo = (item: RailItem, atOnce = false): void => {
-    const still = atOnce || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     // The row lands under the page's top bar, a little below the chat's own top room (its column's top padding, 16px).
-    scrollToMessage(item.id, { align: 'start', behavior: still ? 'auto' : 'smooth', scrollMargin: JUMP_OFFSET - 16 })
+    scrollToMessage(item.id, { align: 'start', behavior: atOnce ? 'instant' : still ? 'auto' : 'smooth', scrollMargin: JUMP_OFFSET - 16 })
   }
   // The jump to a message whose row was not read: once it is, to it; read back again when a batch came short of it
   // (another was being read at the click). A message gone from the list is gone from the jump.
@@ -122,18 +125,10 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
     if (going === null) return
     if (!goingTo) return setGoing(null)
     if (goingTo.unread !== undefined) return readBack?.(goingTo.unread)
-    // A frame later: the row the lines just read drew is laid out, and the scroller keeps the place it was at. Then
-    // once more, a frame after: the scroller keeps a row where it stood when a jump began, so that what the chat adds
-    // above it next (its first prompt read, the session's setup line comes over it) does not move it. The first jump
-    // began a whole session away from the row: the second begins at it, and keeps it there.
-    let frame = requestAnimationFrame(() => {
-      scrollTo(goingTo, true)
-      frame = requestAnimationFrame(() => {
-        setGoing(null)
-        scrollTo(goingTo, true)
-      })
-    })
-    return () => cancelAnimationFrame(frame)
+    // Read: its row is drawn, and the chat keeps the reader's place as the lines landed above it (`usePlaceKept`). Gone
+    // to now, in the step that drew it, not a frame later: a frame of a chat this long can take a slow machine long.
+    setGoing(null)
+    scrollTo(goingTo, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `goingTo` by its id and whether it is read: a new list of the same items is no new jump.
   }, [going, goingTo?.unread, unread])
 
