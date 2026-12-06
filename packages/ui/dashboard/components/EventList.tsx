@@ -1,6 +1,7 @@
-import type { ChoiceRequest, ListedSkill, RunEvent } from '@openagt/hooks'
+import type { By, ChoiceRequest, ListedSkill, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
-import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
+import { actWords, byOpenAgent, foldScreenRows, formatRunEvent, isPerson, whoWords, type LogWindow } from '../../src/client.js'
+import { isStopAct, sentBy, whoActed } from '../lib/who-acted.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronRight, CircleStop, Copy, PencilLine } from 'lucide-react'
@@ -450,15 +451,19 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
 // shown from the module that keeps them; one this computer no longer keeps (a record from another
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
-function Prompt({ text, at, sent, images, fresh = false }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean }) {
+// `from`: who sent it, when that is someone else than the person the session is for, named
+// over it with their picture. `resumed`: who went on with the session with it after it was stopped.
+function Prompt({ text, at, sent, images, fresh = false, from, resumed }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; resumed?: By | undefined }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   // Where the images are shown from: the module that keeps them.
   const store = useImageStore()
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
+      {resumed !== undefined && <ChatRule words={actWords('Resumed', resumed)} className="mb-3 self-stretch" />}
+      {from !== undefined && <SentBy by={from} />}
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label="Your message" className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
+      <div role="group" aria-label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
           <Markdown text={text} />
         </div>
@@ -609,16 +614,32 @@ function stepOf(e: RunEvent): ToolStep | undefined {
   return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
-/** Where the person stopped the agent: a rule across the chat with the word in it. */
-function StoppedRule() {
+/** Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when the log says. */
+function StoppedRule({ by }: { by?: By | undefined }) {
+  return <ChatRule words={actWords('Stopped', by)} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
+}
+
+/** A rule across the chat with a few words in it: where the session was stopped, or went on. */
+function ChatRule({ words, icon, className = '' }: { words: string; icon?: ReactNode; className?: string }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3 font-sans text-xs text-muted-foreground">
+    <div className={`flex min-w-0 flex-1 items-center gap-3 font-sans text-xs text-muted-foreground ${className}`}>
       <span className="h-px flex-1 bg-border" />
       <span className="flex items-center gap-1.5">
-        <CircleStop aria-hidden className="size-3.5 opacity-70" />
-        Stopped
+        {icon}
+        {words}
       </span>
       <span className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
+/** Who sent a message, over it: their picture and name, as GitHub has them. OpenAgent is named by why it sent it. */
+function SentBy({ by }: { by: By }) {
+  const avatar = byOpenAgent(by) ? undefined : by.avatar
+  return (
+    <div className="mb-1 flex items-center gap-1.5 pr-1 text-xs text-muted-foreground" title={byOpenAgent(by) ? undefined : `@${by.login}`}>
+      {avatar !== undefined && <img src={avatar} alt="" className="size-4 rounded-full" />}
+      <span>{whoWords(by)}</span>
     </div>
   )
 }
@@ -748,7 +769,7 @@ const NONE_QUEUED: readonly WaitingMessage[] = []
  * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
  */
 function shownAsRow(e: RunEvent): boolean {
-  if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title') return false
+  if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
   if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true
@@ -1048,6 +1069,7 @@ export function EventList({
   evenEdges = false,
   projectId,
   agentId,
+  person,
   onSaid,
   focusNext,
   setup,
@@ -1107,6 +1129,8 @@ export function EventList({
   projectId?: string | undefined
   /** The log's own agent, which an open question's card answers. */
   agentId?: string | undefined
+  /** Whom the session is for, by GitHub username, on a machine shared by a team: a message someone else sent says who. */
+  person?: string | undefined
   /** Told what an answer said to the agent, so the chat can show it at once. */
   onSaid?: ((text: string) => void) | undefined
   /** Given the focus once a question is answered from its card: the message box. */
@@ -1125,6 +1149,13 @@ export function EventList({
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
+  // Who stopped the session where it was stopped, and who went on with it.
+  const acted = useMemo(() => whoActed(events), [events])
+  // A message from someone else than the session's person says who; theirs, nothing.
+  const fromOther = (e: RunEvent): By | undefined => {
+    const by = sentBy(e)
+    return by !== undefined && !isPerson(by, person) ? by : undefined
+  }
   // The lines start after the log's first: they open no run, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
@@ -1434,9 +1465,9 @@ export function EventList({
                   ) : inPlace && sentAnswer ? (
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
-                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} />
+                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={fromOther(e)} resumed={acted.resumedBy.get(e)} />
                   ) : e.kind === 'end' && e.stopped ? (
-                    <StoppedRule />
+                    <StoppedRule by={acted.stoppedBy.get(e)} />
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (

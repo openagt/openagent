@@ -11,6 +11,7 @@ import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
 import { detailOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
+import { stoppedByIn } from './who.js'
 
 /**
  * One run (#1774): one pipeline of steps (`@openagt/hooks`' `run.step`), each the part of a module
@@ -304,6 +305,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
     const model = opts.model ?? card.model
     const effort = opts.effort ?? card.effort
+    // Its agent is told who stopped it, when someone did.
+    const stoppedBy = stoppedByIn(diary)
 
     return runLeg(
       {
@@ -316,6 +319,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         ...capOf(mark.context),
         prompt,
         ...byField(opts.by),
+        ...(stoppedBy !== undefined ? { stoppedBy } : {}),
         ...(queued.length > 0 ? { queued } : {}),
         ...(resume.images !== undefined ? { images: resume.images } : {}),
         earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },

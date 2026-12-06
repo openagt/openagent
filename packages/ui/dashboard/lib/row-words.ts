@@ -1,4 +1,5 @@
 import { limitGoOn, restartOf, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { whoWords } from '../../src/client.js'
 import { formatResetMoment } from './format-date.js'
 
 /**
@@ -52,6 +53,9 @@ export function rowWords(e: RunEvent): RowWords | undefined {
       return { said: 'Pull request', thing: `#${e.number}`, href: e.url }
     case 'log':
       return { said: e.message }
+    // What was done to the session from outside its agent, and who did it, named in the page's own colour.
+    case 'act':
+      return e.by !== undefined ? { said: `${e.act} by`, thing: whoWords(e.by) } : { said: e.act }
     case 'intent':
       return { said: 'Asked for', thing: e.text }
     case 'driver':

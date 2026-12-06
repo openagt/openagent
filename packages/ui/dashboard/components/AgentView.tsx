@@ -431,6 +431,7 @@ export function AgentView({
           loadingOlder={loadingOlder}
           projectId={projectId}
           agentId={agentId}
+          person={card?.options?.caller?.login}
           onSaid={onSending}
           focusNext={() => focusBox.current?.()}
           writing={feedLive ? writing : ''}

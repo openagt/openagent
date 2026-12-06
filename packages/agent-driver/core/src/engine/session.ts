@@ -13,6 +13,7 @@ import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
 import { isBareCommand, nameRun } from './title.js'
 import { Told } from './told.js'
+import { fromLine, stoppedLine } from './who.js'
 
 /**
  * The agent's session: its turns from the first prompt this process sends to the end of the last
@@ -231,8 +232,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const opening = first
           first = false
           // What goes with it besides the words: what the conversation was not told yet, or all of it for one that starts afresh.
+          // Who it is from, when that is not the session's person, and who stopped the run, when its first message goes on after a Stop.
+          const who = [...(opening ? [stoppedLine(leg.stoppedBy)] : []), fromLine(by, leg.mark.startedFor)].filter(line => line !== undefined)
           const extras = (): DriverPromptOptions => {
-            const handed = [...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
+            const handed = [...who, ...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
             const listed = opening ? told.newSkills(skills) : []
             return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
           }
@@ -388,12 +391,14 @@ function publishLevel(
     // A line the driver takes from the inbox is handed here first: a message may say how far the run
     // takes its work from it on, and give the session more repos, copied before it goes, with the line
     // saying where; a line goes with the sentence in force now when the conversation was not told it
-    // last, as a line handed over in a later turn may have changed it.
+    // last, as a line handed over in a later turn may have changed it, and with who it is from when
+    // that is not the session's person.
     onInboxLine: async (line, sent) => {
       if (line.kind === 'message') await take(line.publish)
       const where = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
+      const attached = [fromLine(line.by, leg.mark.startedFor), where].filter(part => part !== undefined).join('\n\n')
       const { added: _was, attached: _attached, ...rest } = sent
-      return { ...rest, ...added(), ...(where !== undefined ? { attached: where } : {}) }
+      return { ...rest, ...added(), ...(attached !== '' ? { attached } : {}) }
     },
   }
 }
