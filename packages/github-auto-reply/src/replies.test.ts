@@ -186,7 +186,7 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
     const asked: [string, string | undefined][] = []
     const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), named !== undefined ? { ok: true, login: named } : undefined)
     assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], calledAs }), [
-      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests' },
+      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
   } finally {
@@ -249,6 +249,7 @@ test('a run is told only what came after it ended, oldest first, under its threa
       run: 'r1',
       text: ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent First.', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Second.'].join('\n'),
       seen: ['C-rom', 'C-rom'],
+      by: 'rom',
     },
   ])
 })
@@ -339,7 +340,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     const replies = await listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?` }], 'the run and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
+    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?`, by: 'rom' }], 'the run and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -466,7 +467,7 @@ test('outside Team mode a new run works as the account runs use: the check names
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
     assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, calledAs: async () => undefined }), [
-      { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README' },
+      { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom' },
     ])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -573,6 +574,7 @@ test("on the agent's own pull request, every maintainer's comment, review and li
         '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks, one more thing below.',
       ].join('\n'),
       seen: ['PRR_1', 'PRRC_1', 'IC_4'],
+      by: 'rom',
     },
   ])
   assert.deepEqual(answersFor(threads, [card('r1', 3820)], 'this-box', SINCE).length, 1, 'with a time too, it continues the run, starts none')
@@ -593,6 +595,7 @@ test("a session with no project that worked on a copy of the project is the run 
       run: 's1',
       text: ['On your pull request #3827 (https://github.com/o/r/pull/3827), since your last turn began:', '- @rom commented (https://github.com/o/r/pull/1#c-rom):\nPlease also handle the server side.'].join('\n'),
       seen: ['IC_1'],
+      by: 'rom',
     },
   ])
 })
@@ -628,6 +631,7 @@ test("a word that lands on the run's own pull request while its turn works wakes
       run: 'r1',
       text: ["On your pull request #3841 (https://github.com/o/r/pull/3841), since your last turn began:", "- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r1):\nWhy? Let's remove?"].join('\n'),
       seen: ['PRRC_1'],
+      by: 'brillout',
     },
   ])
   assert.deepEqual(answersFor(threads, [turn('2026-12-06T15:20:10.000Z', '2026-12-06T15:30:00.000Z')], 'this-box'), [], 'the turn it woke was handed it: nothing wakes the run twice')
@@ -762,6 +766,7 @@ test('a working run of another machine is left to it; one of this machine is han
       owed: [{ url: 'https://github.com/o/r/pull/1#c-rom', said: '@rom on #1: During.' }],
       keys: ['IC_1@2026-12-06T15:18:00Z'],
       since: '2026-12-06T15:12:00.000Z',
+      by: 'rom',
       hand: true,
     },
   ])

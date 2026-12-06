@@ -15,12 +15,18 @@ export function isStopAct(e: RunEvent): boolean {
 }
 
 /**
- * Who stopped each stopped end of the log, by the Stop written in its turn; and who resumed the
- * session, by the message that went on after a stopped or paused end: each by the event its row is.
+ * Who stopped each stopped end of the log, by the Stop written in its turn; who resumed the session,
+ * by the message that went on after a stopped or paused end, or the scheduler's after any end; and
+ * the scheduler that started it, by its first message, when the log has its start (`whole`): each by
+ * the event its row is.
  */
-export function whoActed(events: readonly RunEvent[]): { stoppedBy: Map<RunEvent, By>; resumedBy: Map<RunEvent, By> } {
+export function whoActed(events: readonly RunEvent[], whole = true): { stoppedBy: Map<RunEvent, By>; resumedBy: Map<RunEvent, By>; startedBy: Map<RunEvent, By> } {
   const stoppedBy = new Map<RunEvent, By>()
   const resumedBy = new Map<RunEvent, By>()
+  const startedBy = new Map<RunEvent, By>()
+  const first = whole ? events.find(e => e.kind === 'driver' && e.event.type === 'start') : undefined
+  const firstBy = first !== undefined ? sentBy(first) : undefined
+  if (first !== undefined && firstBy !== undefined && scheduler(firstBy)) startedBy.set(first, firstBy)
   let stop: By | undefined
   let ended: RunEvent | undefined
   for (const e of events) {
@@ -31,10 +37,15 @@ export function whoActed(events: readonly RunEvent[]): { stoppedBy: Map<RunEvent
       stop = undefined
     } else if (e.kind === 'driver' && e.event.type === 'start') {
       const by = e.event.by
-      if (by !== undefined && ended?.kind === 'end' && (ended.stopped || ended.paused)) resumedBy.set(e, by)
+      if (by !== undefined && ended?.kind === 'end' && (ended.stopped || ended.paused || scheduler(by))) resumedBy.set(e, by)
       ended = undefined
       stop = undefined
     }
   }
-  return { stoppedBy, resumedBy }
+  return { stoppedBy, resumedBy, startedBy }
+}
+
+/** Whether `by` is OpenAgent's scheduler. */
+function scheduler(by: By): boolean {
+  return 'openagent' in by && by.openagent === 'scheduler'
 }

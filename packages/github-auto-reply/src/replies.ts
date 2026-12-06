@@ -406,9 +406,10 @@ export const REVIEW_LINE = [
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
  * branch it works on, and the GitHub account it works as, on a machine shared by a team or when the
- * call named it, with the words.
+ * call named it, with the words; and whose words they are (`by`), when they are one person's: the
+ * run's log says the scheduler went on with it, or started it, for them.
  */
-export type Told = { run: string; text: string } | { for: string; branch?: string; gitAccount?: string; text: string }
+export type Told = { run: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string }
 
 /**
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
@@ -544,9 +545,15 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
     const words = toldOwing(last.running ? `New on ${own ? `your ${name}` : name}:` : `On ${own ? `your ${name}` : name}, since your last turn began:`, came)
     const said = { ...words, text: came.some(c => c.commit) ? `${words.text}\n\n${REVIEW_LINE}` : words.text }
-    answers.push({ run: last.id, ...said, ...of, ...(last.running ? { hand: true as const } : {}) })
+    answers.push({ run: last.id, ...said, ...of, ...onePersons(came), ...(last.running ? { hand: true as const } : {}) })
   }
   return answers
+}
+
+/** Whose what came is, when it is all one person's words: none for a red check, a conflict, or several people. */
+function onePersons(came: readonly Came[]): { by?: string } {
+  const first = came[0]?.by
+  return first !== undefined && came.every(c => c.by?.toLowerCase() === first.toLowerCase()) ? { by: first } : {}
 }
 
 /** `given` with `keys` given to `run` too, its window from `since` when it had none. */
@@ -750,7 +757,8 @@ export async function listReplies(
   for (const answer of found) {
     if (!answer.hand || !('run' in answer)) continue
     const card = cards.find(one => one.id === answer.run)
-    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}` }
+    // OpenAgent's scheduler hands them, for whoever wrote them: the run's log says so.
+    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
     if (card === undefined || !(await hand(card, message).catch(() => false))) continue
     given = give(given, answer.run, answer.since!, answer.keys ?? [])
     await markSeen(repo, answer.seen, answer.as, actAs)
@@ -806,7 +814,7 @@ export async function listReplies(
     }),
   )
   await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}) })
-  return answers.map(({ seen: _seen, by: _by, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }) => answer)
+  return answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }) => answer)
 }
 
 /** The quoted lines of a reply, each block of them as one text, its spaces made one. */

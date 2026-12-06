@@ -887,8 +887,8 @@ export interface SessionLog {
   patch(fields: Partial<Omit<LogCard, 'id'>>): Promise<void>
   /** Name the run: its title on the card, and a line in the diary. */
   title(text: string): Promise<void>
-  /** End the log: the card's status and end time, and an `ended` line. */
-  end(status: LogEndStatus, detail?: string): Promise<void>
+  /** End the log: the card's status and end time, and an `ended` line, saying who ended it when that was not its agent (OpenAgent pausing it for an update). */
+  end(status: LogEndStatus, detail?: string, by?: By): Promise<void>
   /** Open an ended log again, for more turns of the same session. */
   reopen(): Promise<void>
   /** Resolves once every write so far has landed. */

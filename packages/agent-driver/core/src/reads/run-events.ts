@@ -59,6 +59,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
         ...(line['status'] === 'waiting' ? { waiting: true } : {}),
         ...(line['status'] === 'paused' ? { paused: true } : {}),
         ...(typeof line['detail'] === 'string' ? { detail: line['detail'] } : {}),
+        ...byField(byOf(line['by'])),
       }
     // An error line with a headline is the agent's own `error` block, from a run recorded before the
     // daemon stopped running agents; any other is agent-driver's, a driver's message.

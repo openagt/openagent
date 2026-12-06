@@ -48,12 +48,12 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; branch?: string; for?: string; row?: string; calledBy?: string; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
   /** The runs a row resumed: which, what it was told, and the row. */
-  resumed: { id: string; text: string; row: string; account?: string }[]
+  resumed: { id: string; text: string; row: string; calledBy?: string; account?: string }[]
 }
 
 /** Every command switched on on this machine, unless the state says otherwise: a command nobody switched on starts nothing. */
@@ -183,7 +183,7 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   // Nobody picked a publish level on this machine: the run commits its work.
   assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'commit' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'commit' }, publish: 'commit' })
   // The run is handed what its check printed; its prompt stays the command alone, as the marker's does.
-  assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', attached: `${FOUND_OPENING}\n["one entry"]` }])
+  assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue' }])
 })
 
 test("a command that would start and whose skill is not where a run's checkout starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the quota are read", async () => {
@@ -344,7 +344,7 @@ test('a command with a word after its folder name: the whole name is what the sw
     { command: 'triage consensual', outcome: 'switched off on this machine' },
   ])
   assert.equal(seen.markers[0]!.intent, '/triage quick')
-  assert.deepEqual(seen.spawned, [{ id: '2026-09-16T14-01-00-000Z', prompt: '/triage quick', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit' }])
+  assert.deepEqual(seen.spawned, [{ id: '2026-09-16T14-01-00-000Z', prompt: '/triage quick', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', row: 'triage quick' }])
   assert.deepEqual(record.schedule, [
     { command: 'triage quick', every: '6h', ...ON_CLAUDE },
     { command: 'triage consensual', every: '7d', ...ON_CLAUDE },
@@ -881,7 +881,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   const odd = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: the check printed no list'])
   const half = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for"'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for", and "by" a username beside either'])
   const quiet = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -947,6 +947,14 @@ test('a new run a check names an account at the git host for works as it: the pe
       ['https://x/issues/6', undefined],
     ],
   )
+})
+
+test("a run a row starts or resumes is the row's, for whose words called for it when the check says: the run's log names them", async () => {
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: '@brillout: /agent go', by: 'brillout' }, { for: 'https://x/issues/6', text: 'a red check' }, { run: 'r1', text: '@rom: why?', by: 'rom' }]), stderr: '' })
+  const { deps: d, seen } = deps({ commands: [replyRow({ cap: 3 })], check, ...records(ended('r1')) })
+  await tick(d)
+  assert.deepEqual(seen.spawned.map(run => [run.for, run.row, run.calledBy]), [['https://x/issues/5', 'reply', 'brillout'], ['https://x/issues/6', 'reply', undefined]])
+  assert.deepEqual(seen.resumed.map(run => [run.id, run.row, run.calledBy]), [['r1', 'reply', 'rom']])
 })
 
 test('a row with each resumes first, then starts: its cap counts the runs it resumed in this tick, and a run the row\'s agent cannot run says so', async () => {

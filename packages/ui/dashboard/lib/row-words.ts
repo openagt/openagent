@@ -1,5 +1,5 @@
 import { limitGoOn, restartOf, type DriverEvent, type RunEvent } from '@openagt/hooks'
-import { whoWords } from '../../src/client.js'
+import { byOpenAgent, whoWords } from '../../src/client.js'
 import { formatResetMoment } from './format-date.js'
 
 /**
@@ -39,7 +39,8 @@ export function rowWords(e: RunEvent): RowWords | undefined {
       // A clean end and an end waiting on an answer are no rows at all: the chat drops them
       // before this is asked. A stopped one is the chat's rule, with this word in it.
       if (e.stopped) return { said: 'Stopped' }
-      if (e.paused) return { said: 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' }
+      // Paused by OpenAgent itself, for an update or to start again: said so when its log says.
+      if (e.paused) return { said: e.by !== undefined && byOpenAgent(e.by) ? `Stopped by ${whoWords(e.by)}: it goes on by itself once OpenAgent is back.` : 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' }
       // Why it failed is a reason, not a name: it belongs in the sentence, not beside it.
       if (!e.ok && !e.waiting) return { said: `Failed — ${e.detail ?? 'unknown error'}` }
       return undefined

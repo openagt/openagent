@@ -1,11 +1,10 @@
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { join } from 'node:path'
 import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
-import { RUNNER_DIR, RUNS_DIR } from './names.js'
+import { updatedPath } from './paused-for.js'
 import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
@@ -54,15 +53,6 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * Where the app, as it pauses a run, says an update is why it restarts: the pause is a signal,
- * which carries no reason. There only for an update: a restart with no update (the machine started
- * again, the service's stop) is said as a restart alone.
- */
-function updatedPath(repo: string, id: string): string {
-  return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.updated`)
-}
-
-/**
  * A paused run's waiting file: the line that OpenAgent restarted first, saying whether an update
  * was why and naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
  * then `lines`, the messages and answers that reached the run and its agent never read, then
@@ -73,7 +63,8 @@ export async function parkForRestart(repo: string, id: string, lines: readonly I
   const before = await takeInbox(waiting)
   const updated = await readFile(updatedPath(repo, id)).then(() => true, () => false)
   await rm(updatedPath(repo, id), { force: true })
-  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, updated) }
+  // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it.
+  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, updated), by: { openagent: updated ? 'update' : 'restart' } }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 

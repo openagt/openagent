@@ -452,16 +452,18 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
-// over it with their picture. `resumed`: who went on with the session with it after it was stopped.
-function Prompt({ text, at, sent, images, fresh = false, from, resumed }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; resumed?: By | undefined }) {
+// over it with their picture. `resumed`: who went on with the session with it after it was stopped,
+// or OpenAgent's scheduler; `started`: the scheduler that started the session with it.
+function Prompt({ text, at, sent, images, fresh = false, from, resumed, started }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; resumed?: By | undefined; started?: By | undefined }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   // Where the images are shown from: the module that keeps them.
   const store = useImageStore()
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
+      {started !== undefined && <ChatRule words={actWords('Started', started)} className="mb-3 self-stretch" />}
       {resumed !== undefined && <ChatRule words={actWords('Resumed', resumed)} className="mb-3 self-stretch" />}
-      {from !== undefined && <SentBy by={from} />}
+      {from !== undefined && started === undefined && resumed === undefined && <SentBy by={from} />}
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
       <div role="group" aria-label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
@@ -633,13 +635,16 @@ function ChatRule({ words, icon, className = '' }: { words: string; icon?: React
   )
 }
 
+/** `words` with a capital first letter: OpenAgent's scheduler named first on its line. */
+const capitalized = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
+
 /** Who sent a message, over it: their picture and name, as GitHub has them. OpenAgent is named by why it sent it. */
 function SentBy({ by }: { by: By }) {
   const avatar = byOpenAgent(by) ? undefined : by.avatar
   return (
     <div className="mb-1 flex items-center gap-1.5 pr-1 text-xs text-muted-foreground" title={byOpenAgent(by) ? undefined : `@${by.login}`}>
       {avatar !== undefined && <img src={avatar} alt="" className="size-4 rounded-full" />}
-      <span>{whoWords(by)}</span>
+      <span>{capitalized(whoWords(by))}</span>
     </div>
   )
 }
@@ -1150,7 +1155,7 @@ export function EventList({
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
   // Who stopped the session where it was stopped, and who went on with it.
-  const acted = useMemo(() => whoActed(events), [events])
+  const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
   // A message from someone else than the session's person says who; theirs, nothing.
   const fromOther = (e: RunEvent): By | undefined => {
     const by = sentBy(e)
@@ -1465,7 +1470,7 @@ export function EventList({
                   ) : inPlace && sentAnswer ? (
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
-                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={fromOther(e)} resumed={acted.resumedBy.get(e)} />
+                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={fromOther(e)} resumed={acted.resumedBy.get(e)} started={acted.startedBy.get(e)} />
                   ) : e.kind === 'end' && e.stopped ? (
                     <StoppedRule by={acted.stoppedBy.get(e)} />
                   ) : message !== null ? (

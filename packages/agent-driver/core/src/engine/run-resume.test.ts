@@ -536,6 +536,18 @@ test("on a machine shared by a team, each message's start says who sent it: the 
   }
 })
 
+test("a run a scheduler's row starts is the scheduler's, for whose comment called for it; a resume its row asks for is the scheduler's too", async () => {
+  const repo = await testRepo()
+  try {
+    const outcome = await runCommand(repo, { prompt: '/reply', row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
+    const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
+    assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test("the agent is told who a message is from when that is not the session's person, and who pressed Stop on its last turn", async () => {
   const repo = await testRepo()
   try {

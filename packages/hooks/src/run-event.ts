@@ -171,9 +171,9 @@ export type RunEvent = { at?: string } & (
    * The agent finished. `ok` is false when it threw. `stopped` marks the common,
    * non-error case where the user interrupted it (the dashboard Stop button /
    * Ctrl+C), so a surface can show "stopped" rather than "failed"; `paused`, that OpenAgent paused
-   * it to start again, and resumes it once it is back.
+   * it to start again, and resumes it once it is back; `by`, who ended it, when its log says (OpenAgent, for an update).
    */
-  | { kind: 'end'; ok: boolean; stopped?: boolean; waiting?: boolean; paused?: boolean; detail?: string }
+  | { kind: 'end'; ok: boolean; stopped?: boolean; waiting?: boolean; paused?: boolean; detail?: string; by?: By }
 )
 
 /** The words of the `act` a Stop writes: the run's `end`, stopped, follows once its agent heard it. */

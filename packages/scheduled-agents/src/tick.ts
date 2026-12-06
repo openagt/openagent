@@ -59,10 +59,10 @@ export interface TickDeps {
   withdrawMarker: (id: string) => Promise<unknown>
   /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. */
   picked: (agent: AgentName) => Promise<{ model?: string; effort?: string }>
-  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }) => Promise<void>
-  /** Continue an ended run in its own process, with the text it is told and the row that resumes it, on the account picked for it; resolves once it is spawned. */
-  resume: (run: { id: string; text: string; row: string; account?: string }) => Promise<void>
+  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it. */
+  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; account?: string; gitAccount?: string }) => Promise<void>
+  /** Continue an ended run in its own process, with the text it is told and the row that resumes it, for whose words when one person's, on the account picked for it; resolves once it is spawned. */
+  resume: (run: { id: string; text: string; row: string; calledBy?: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
   stopped?: () => boolean
   log?: (line: string) => void
@@ -259,7 +259,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.
@@ -284,14 +284,14 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
   const running = (await deps.inFlight(command.name)).map(describe)
   const resumed: string[] = []
   const decided: Decided[] = []
-  for (const { run, text } of named.resumes) {
+  for (const { run, text, by } of named.resumes) {
     const why = await whyNot(run)
     if (typeof why === 'string') {
       decided.push({ outcome: `run ${run} not resumed: ${why}` })
       continue
     }
     try {
-      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(why.account !== undefined ? { account: why.account } : {}) })
+      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(by !== undefined ? { calledBy: by } : {}), ...(why.account !== undefined ? { account: why.account } : {}) })
       running.push(run)
       resumed.push(run)
       decided.push({ outcome: `resumed ${run}`, started: { id: run, at: now.toISOString() } })

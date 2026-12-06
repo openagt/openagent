@@ -77,7 +77,7 @@ test('the line that resumes a paused run says the restart was an update only whe
     // A restart with no update (the machine started again): a restart alone.
     await parkForRestart(repo, 'run-1', [])
     const [plain] = await takeInbox(waitingPath(repo, 'run-1'))
-    assert.deepEqual(plain, { kind: 'message', text: restartedPrompt([]) })
+    assert.deepEqual(plain, { kind: 'message', text: restartedPrompt([]), by: { openagent: 'restart' } })
     assert.doesNotMatch(restartedPrompt([]), /updated/)
 
     // The app paused it for an update (`pauseRuns`, whole in restart-process.test.ts): said, once.
@@ -88,9 +88,10 @@ test('the line that resumes a paused run says the restart was an update only whe
     const text = updated?.kind === 'message' ? updated.text : ''
     assert.match(text, /^OpenAgent restarted \(it was updated\)/)
     assert.deepEqual(restartOf(text), { updated: true, cutOff: ['pnpm dev'] })
+    assert.deepEqual(updated?.kind === 'message' ? updated.by : undefined, { openagent: 'update' }, "OpenAgent's own line, for its update")
     await parkForRestart(repo, 'run-2', [])
     const [next] = await takeInbox(waitingPath(repo, 'run-2'))
-    assert.deepEqual(next, { kind: 'message', text: restartedPrompt([]) }, 'the reason is read once')
+    assert.deepEqual(next, { kind: 'message', text: restartedPrompt([]), by: { openagent: 'restart' } }, 'the reason is read once')
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -111,7 +112,7 @@ test('the line that resumes a paused run names what the restart cut off, and rea
     // Nothing running: the line alone.
     await parkForRestart(repo, 'run-2', [])
     const [alone] = await takeInbox(waitingPath(repo, 'run-2'))
-    assert.deepEqual(alone, { kind: 'message', text: restartedPrompt([]) })
+    assert.deepEqual(alone, { kind: 'message', text: restartedPrompt([]), by: { openagent: 'restart' } })
     assert.deepEqual(restartOf(restartedPrompt([])), { updated: false, cutOff: [] })
     assert.equal(restartOf('Fix the parser.'), undefined)
   } finally {

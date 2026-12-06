@@ -57,6 +57,7 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'ship it', publish: 'pr' }), ['run', '--resume', 'r1', 'ship it', '--publish', 'pr'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'keep it', publish: 'nothing' }), ['run', '--resume', 'r1', 'keep it', '--publish', 'nothing'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply'])
+    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply', calledBy: 'rom' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply', '--called-by', 'rom'])
     // The images a text goes with, each by its name in the image store: one flag apiece.
     const images = [`${'a'.repeat(64)}.png`, `${'b'.repeat(64)}.jpg`]
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'and these?', images }), ['run', '--resume', 'r1', 'and these?', '--image', images[0], '--image', images[1]])
@@ -261,6 +262,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
 test('a spawned run is told its tool, and its model only when it has one', () => {
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', model: 'opus' }), ['run', '/work-queue', '--id', 'r1', '--model', 'opus'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', driver: 'codex' }), ['run', '/work-queue', '--id', 'r1', '--driver', 'codex'])
+  assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', for: 'https://x/issues/5', row: 'reply', calledBy: 'rom' }), ['run', '/reply', '--id', 'r1', '--for', 'https://x/issues/5', '--row', 'reply', '--called-by', 'rom'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', prBase: 'login-page' }), ['run', '/work-queue', '--id', 'r1', '--pr-base', 'login-page'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', publish: 'merge' }), ['run', '/work-queue', '--id', 'r1', '--publish', 'merge'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', mark: true }), ['run', '/work-queue', '--id', 'r1', '--mark'])

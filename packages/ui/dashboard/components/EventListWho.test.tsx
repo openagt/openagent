@@ -47,3 +47,24 @@ test('with nobody named, a Stop is a Stop, and nothing is said of who went on', 
   expect(screen.getByText('Stopped')).toBeTruthy()
   expect(screen.queryByText(/Resumed/)).toBeNull()
 })
+
+test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, gone on with, and paused for an update', () => {
+  const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'brillout' }
+  render(
+    <EventList
+      events={[
+        driver({ type: 'start', prompt: '/reply', by: scheduler }),
+        driver({ type: 'text', text: 'Replied.' }),
+        { kind: 'end', ok: true },
+        driver({ type: 'start', prompt: 'New on your pull request', by: { openagent: 'scheduler', row: 'reply' } }),
+        driver({ type: 'text', text: 'Working.' }),
+        { kind: 'end', ok: false, paused: true, by: { openagent: 'update' } },
+      ]}
+      person="suleimansh"
+      stick={false}
+    />,
+  )
+  expect(screen.getByText("Started by the scheduler, for @brillout's comment")).toBeTruthy()
+  expect(screen.getByText('Resumed by the scheduler')).toBeTruthy()
+  expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
+})

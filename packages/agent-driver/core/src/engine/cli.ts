@@ -2,7 +2,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { errorMessage, nodeGitRunner, sessionsHomeOf, projectRoot, sessionRepos, type SessionProject } from '@openagt/git-branches'
-import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, contextPickOf, type GitRunner } from '@openagt/hooks'
+import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, byOf, callerFromEnv, contextPickOf, type GitRunner } from '@openagt/hooks'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { RunOutcome, RunRequest } from './run.js'
@@ -24,7 +24,7 @@ ${helpRows([
   ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended run: the same record, its session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the run takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
   ['run --resume <id> --inbox', `continue an ended run with what was said to it while no process of it worked, in the order it came; nothing waiting, it does nothing`],
   ['run --detach --resume <id> …', `the same continuing in its own process, answered at once`],
-  ['run --resume <id> … --row <name>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own`],
+  ['run --resume <id> … --row <name>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own; its log says the scheduler went on with it`],
   ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and logged in, and its warnings; what this computer's host answers before a Start`],
   'Options of run:',
   ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed run goes on with it`],
@@ -35,6 +35,8 @@ ${helpRows([
   ['--pr-base <branch>', `with --pr-base, the --publish sentence names <branch> as the branch its pull request goes into, instead of origin's default branch`],
   ['--branch <name>', `with --branch, the run works on <name>, a branch that exists, such as a person's pull request's, instead of a fresh one`],
   ['--for <thread>', `with --for, the run's record names what it was started for, a thread's address on the git host, so the next call there finds it`],
+  ['--row <name>', `with --row, the run is a scheduler's row's, by its name: its log says the scheduler started it (on a resume, went on with it)`],
+  ['--called-by <login>', `with --row, whose words on the git host called for the run, by their username: its log says the scheduler started it (went on with it) for their comment`],
   ['--repos <folders>', `with --repos, each git repository among <folders>, one per line, is copied into the session's folder (below); a branch after a tab on its line is the branch of its origin the copy starts from`],
   ['--projects <json>', `with --projects, a JSON list of { "name", "dir" }, the agent may bring each of those projects into the session itself: \`branches add <name>\` copies one into the session's folder`],
 ])}
@@ -86,6 +88,7 @@ const RUN_FLAGS = {
   branch: { type: 'string' },
   for: { type: 'string' },
   row: { type: 'string' },
+  'called-by': { type: 'string' },
   repos: { type: 'string' },
   projects: { type: 'string' },
 } as const
@@ -137,7 +140,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
     }
     await knownAgent(driver)
-    if (values.row !== undefined && (values.resume === undefined || !values.row.trim())) throw new UsageError("--row names the scheduler's row that resumes a run, with --resume")
+    if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
+    const calledBy = values['called-by']?.trim()
+    if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
     const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
     if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
     if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
@@ -201,6 +206,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(values.model !== undefined ? { model: values.model } : {}),
         ...(values.effort !== undefined ? { effort: values.effort } : {}),
         ...(values.row !== undefined ? { row: values.row } : {}),
+        ...(calledBy !== undefined ? { calledBy } : {}),
         ...(publish !== undefined ? { publish } : noLevel ? { publish: NO_PUBLISH } : {}),
         ...(repos !== undefined ? { repos: repos.map(repo => repo.from) } : {}),
       }
@@ -222,6 +228,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(values['pr-base'] !== undefined ? { prBase: values['pr-base'].trim() } : {}),
       ...(values.branch !== undefined ? { branch: values.branch.trim() } : {}),
       ...(values.for !== undefined ? { for: values.for.trim() } : {}),
+      ...(values.row !== undefined ? { row: values.row } : {}),
+      ...(calledBy !== undefined ? { calledBy } : {}),
       ...(repos !== undefined ? { repos } : {}),
       ...(projects !== undefined ? { projects } : {}),
     }
