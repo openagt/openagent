@@ -66,7 +66,7 @@ function summaryOf(meta: AgentMeta): RunSummary {
 
 /**
  * The modules of `base`, with github's on, its projects all on GitHub, their open pull requests
- * `prs`'s, each opened by the person's own login `me` unless it says another: what waits on a pull
+ * `prs`'s, each opened by OpenAgent's account `me` unless it says another: what waits on a pull
  * request is its to say. The project's runs are a host's, as the app lists them to a module
  * (`AppContext.runs`): the test's, by the project's folder.
  */
@@ -75,7 +75,7 @@ const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise
     [
       // A plugin of `base` stays on; github is a core module, on with no row.
       ...(await base()).modules.map(module => (module.plugin ? { module, on: true } : { module })),
-      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), ownLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
+      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), agentLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
       { module: defineModule({ name: 'runs', hooks: { 'run.host': [{ ...fakeHost({ id: 'here' }), list: async project => (await runs(project?.dir)).map(summaryOf) }] } }) },
     ],
     { onError: () => {} },

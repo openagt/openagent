@@ -219,7 +219,7 @@ test('the people behind commit emails are asked of GitHub for a project on GitHu
   assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)
 })
 
-test("the project's open requests that wait on the person to merge them: a run's goes to the run, by the request its record names or its branch (the newest run on it); one the person's own login opened by hand opens on GitHub; a draft opened by hand is not asking", () => {
+test("the project's open requests that wait on the person to merge them: a run's goes to the run, by the request its record names or its branch (the newest run on it); one of no run that OpenAgent's account opened opens on GitHub, a draft of it is not asking", () => {
   const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, createdAt: '2026-08-21T10:00:00Z', ...over })
   const run = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: 'here', status: 'done', startedAt, prompt: '', ...over })
   const runs = [
@@ -227,7 +227,7 @@ test("the project's open requests that wait on the person to merge them: a run's
     run('r0', '2026-08-19T09:00:00Z', { prompt: 'Make a dark mode', branch: 'agent/dark-mode' }),
     run('r2', '2026-08-20T10:00:00Z', { branch: 'agent/dark-mode' }),
   ]
-  const items = requestsWaiting([pr(1, { author: 'someone' }), pr(2, { isDraft: true, headRefName: 'agent/dark-mode' }), pr(3, { author: 'Me' }), pr(4, { isDraft: true, headRefName: 'mine', author: 'me' })], runs, ['me', 'me-agent'])
+  const items = requestsWaiting([pr(1, { author: 'someone' }), pr(2, { isDraft: true, headRefName: 'agent/dark-mode' }), pr(3, { author: 'Me-Agent' }), pr(4, { isDraft: true, headRefName: 'mine', author: 'me-agent' }), pr(5, { author: 'me' })], runs, ['me-agent'])
   assert.deepEqual(
     items.map(item => [item.id, item.scope, item.run, item.title]),
     [
@@ -264,7 +264,7 @@ test("a session sent one task after another waits on the person with each reques
       openRequests: async () => open,
       requestStates: async () => undefined,
       runRequests: async () => [],
-      ownLogins: async () => ['me-agent'],
+      agentLogins: async () => ['me-agent'],
       branchesSince: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
     }).hooks['app.attention']!({ project: SHOP } as never, { runs: async () => runs } as never)
   assert.deepEqual(named(await attention([queued])), expected)
@@ -273,7 +273,7 @@ test("a session sent one task after another waits on the person with each reques
   assert.equal(asked.length, 1, 'an ended run: its record names them')
 })
 
-test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of their own accounts' does", async () => {
+test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of OpenAgent's accounts of theirs does", async () => {
   const pr = (number: number, author?: string) => ({ number, title: `Request ${number}`, url: `https://github.com/vikejs/vike/pull/${number}`, isDraft: false, createdAt: '2026-12-01T10:00:00Z', ...(author !== undefined ? { author } : {}) })
   const open = [pr(3813, 'nitedani-agent'), pr(3727, 'nitedani-agent'), pr(3257, 'a-contributor'), pr(3800), pr(3820, 'suleimansh-agent')]
   const read: string[][] = []
@@ -281,12 +281,32 @@ test("an open request of no session of the person's, opened by someone else or a
     onGithub: async () => true,
     openRequests: async () => open,
     requestStates: async () => undefined,
-    ownLogins: async () => ['suleimansh', 'suleimansh-agent'],
+    agentLogins: async () => ['suleimansh-agent'],
   }).hooks['app.attention']!
   const items = await attention({ project: SHOP, pullRequestsRead: (prs: readonly { url: string }[]) => read.push(prs.map(one => one.url)) } as never, { runs: async () => [] } as never)
   assert.deepEqual(items.map(item => item.detail), ['#3820'])
   // Every open request is still read: a run's row is marked by it all the same.
   assert.equal(read.at(-1)?.length, open.length)
+})
+
+test("a pull request with no session that the person opened by hand, with their own GitHub login, is not OpenAgent's: it does not wait on them; one OpenAgent's account on this machine opened does", async () => {
+  // #2519, opened from a terminal as suleimansh: "Needs merge" in "Waiting on you", though no session opened it.
+  const dir = mkdtempSync(join(tmpdir(), 'github-own-requests-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = dir
+  try {
+    mkdirSync(join(dir, 'openagent-github', 'suleimansh-agent'), { recursive: true })
+    writeFileSync(join(dir, 'openagent-github', 'suleimansh-agent', 'hosts.yml'), '')
+    const pr = (number: number, author: string) => ({ number, title: `Request ${number}`, url: `https://github.com/openagt/openagent/pull/${number}`, isDraft: false, createdAt: '2026-12-06T03:00:00Z', author })
+    const attention = githubModule({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).hooks['app.attention']!
+    // The person's own login is known here: the one their profile was copied from.
+    const app = { runs: async () => [], settings: { get: async () => ({ login: 'suleimansh' }) } }
+    assert.deepEqual((await attention({ project: SHOP } as never, app as never)).map(item => item.detail), ['#2521'])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("an open request of a session's copy of another repository waits on the person as that session's: its row opens the session", () => {

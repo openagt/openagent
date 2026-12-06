@@ -76,7 +76,7 @@ export const WAITING: NotificationSpec<WaitingItem> = {
   title: (first, count) => (count === 1 ? `Human Queue · ${first.projectName}` : `${count} items in your Human Queue`),
   // Each by what it is about, as the list's rows: the run's name, what it needs, and what that adds (the question, the request's number, the work left).
   label: item => `${item.title ?? item.projectName} — ${item.detail !== undefined ? `${item.words}: ${item.detail}` : item.words}`,
-  // An item about a run opens the run here; one about no run, the page that fixes it (a request opened by hand, on the git host).
+  // An item about a run opens the run here; one about no run, the page that fixes it (a request OpenAgent's account opened with no session, on the git host).
   opens: first => (first.run !== undefined ? { projectId: first.projectId, agentId: first.run } : first.fix !== undefined && 'href' in first.fix ? { url: first.fix.href } : undefined),
 }
 
