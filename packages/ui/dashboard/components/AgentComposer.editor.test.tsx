@@ -16,7 +16,7 @@ vi.mock('../lib/preferences.js', () => ({
 vi.mock('../lib/editors.js', () => ({ useDetectedEditors: () => [] }))
 vi.mock('../rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands: vi.fn(async () => ({ commands: [] })) }))
 vi.mock('../lib/use-project-launcher.js', async importOriginal => ({ ...(await importOriginal<object>()), useProjectLauncher: () => ({ gitHost: true, remote: true }) }))
-vi.mock('./AutoMenu.js', () => ({ AutoMenu: () => null, autoSaid: () => '', autoCovers: () => undefined, useAutoLevels: () => [] }))
+vi.mock('./AutoMenu.js', () => ({ AutoMenu: () => null, autoSaid: () => '', autoEntry: () => undefined, autoCovers: () => undefined, useAutoLevels: () => [] }))
 vi.mock('./ProfileMenu.js', () => ({ ProfileOff: () => null }))
 import { keptDraft } from '../lib/draft-handoff.js'
 

@@ -12,7 +12,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { untilReached } from '../lib/rpc.js'
 import { Button } from './ui/button.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { AutoMenu, autoCovers, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { AutoMenu, autoCovers, autoEntry, autoSaid, useAutoLevels } from './AutoMenu.js'
 import { isPublishPick, type PublishPick } from '../../src/client.js'
 import { useProjectLauncher } from '../lib/use-project-launcher.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
@@ -332,6 +332,7 @@ export function AgentComposer({
         controlBox={controlBox}
         setup={{
           said: setupSaid,
+          short: autoEntry(picked ?? recorded, levels),
           lines: (
             <>
               <AutoMenu publish={picked ?? recorded} levels={levels} onPublish={pick => setPicked(pick === recorded ? null : pick)} covers={autoCovers(noProject)} />

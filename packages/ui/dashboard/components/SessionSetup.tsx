@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import type { UiSaidEntry } from '@openagt/hooks/ui'
 import { cn } from '../lib/utils.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu.js'
@@ -10,6 +11,8 @@ export interface SessionSetup {
   lines: ReactNode
   /** What the lines say with the menu shut, for the menu button's hover. */
   said: string
+  /** What they say on the menu button itself, after the modules' entries: "Open PR". */
+  short?: UiSaidEntry | undefined
   /** One of its lines needs a press before a run can do its work: the menu button's gear is in the warning's colour. */
   warn?: boolean | undefined
 }

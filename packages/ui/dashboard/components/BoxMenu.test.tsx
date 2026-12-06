@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, type ReactNode } from 'react'
-import { Bot, UserRound } from 'lucide-react'
+import { Bot, GitMerge, UserRound } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { hoverTooltip, linePress, openMenu, setupLine } from '../test-utils.js'
@@ -10,7 +10,7 @@ import { ShellProjectsContext } from '../lib/shell-projects.js'
 import type { UiComposerControlProps } from '../module/index.js'
 import { BoxMenu, useBoxMenu } from './BoxMenu.js'
 import type { ControlBox } from './Places.js'
-import { SetupLine, SetupPress, SetupSaid } from './SessionSetup.js'
+import { SetupLine, SetupPress, SetupSaid, type SessionSetup } from './SessionSetup.js'
 import { DropdownMenuItem } from './ui/dropdown-menu.js'
 
 afterEach(() => {
@@ -46,13 +46,13 @@ function ProjectsControl({ pickProject }: UiComposerControlProps) {
 const view = (id: string, at: MountedView<'composer.control'>['at'], View: MountedView<'composer.control'>['View']): MountedView<'composer.control'> => ({ place: 'composer.control', id, at, package: 'a-module', projects: [], computer: true, View })
 const MODULES = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl)] } })
 
-function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false, projects = [SHOP, LOGO], runOn }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; runOn?: ReactNode } = {}) {
+function renderMenu({ box = {}, lines = <span />, said = '', short, warn, busy = false, projects = [SHOP, LOGO], runOn }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; short?: SessionSetup['short']; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; runOn?: ReactNode } = {}) {
   const pickProject = vi.fn()
   const controls: ControlBox = { in: 'launcher', projectId: 'shop-1', options: {}, onChange: () => {}, busy, pickProject, ...box }
   render(
     <ModulesContext.Provider value={MODULES}>
       <ShellProjectsContext.Provider value={projects}>
-        <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} runOn={runOn} />
+        <BoxMenu setup={{ lines, said, short, warn }} controls={controls} busy={busy} runOn={runOn} />
       </ShellProjectsContext.Provider>
     </ModulesContext.Provider>,
   )
@@ -74,6 +74,13 @@ describe('the one button under the box', () => {
     expect(button().textContent).not.toContain('·')
     expect(button().querySelector('.lucide-settings')).toBeTruthy()
     expect(button().querySelector('.lucide-chevron-down')).toBeTruthy()
+  })
+
+  test('what the agent does when it finishes, the caller\'s own entry, after the modules\' (#2526): seen before the Start', async () => {
+    renderMenu({ short: { words: 'Open PR', icon: GitMerge } })
+    await waitFor(() => expect(button().textContent).toBe('SHshopOpus 5.5 LowAdaOpen PR'))
+    expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low · Ada · Open PR')
+    expect([...button().querySelectorAll('[data-said-entry]')].at(-1)!.querySelector('.lucide-git-merge')).toBeTruthy()
   })
 
   test('a project with a logo is marked by it, and named by the name it was given', async () => {

@@ -70,6 +70,7 @@ vi.mock('./Composer.js', async () => {
           </section>
         )}
         <div data-testid="said">{props.setup?.said}</div>
+        <div data-testid="short">{props.setup?.short?.words}</div>
         <div data-testid="notes">{props.notes}</div>
         <button type="button" onClick={() => props.onSubmit('do the thing', { later: false, images: [] })}>
           submit-typed
@@ -314,6 +315,16 @@ describe('StartAgentForm (#1774)', () => {
     prefs.current = { publish: 'merge' }
     render(<StartAgentForm {...props} projectName="gemstack" />)
     await waitFor(() => expect(gearSaid()).toBe('Merge on green'))
+    // And on the button itself, so the person sees it before the Start (#2526).
+    expect(screen.getByTestId('short').textContent).toBe('Merge on green')
+  })
+
+  test('Off adds nothing to the message, and says nothing on the button', async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    prefs.current = { publish: 'nothing' }
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(gearSaid()).toBe('Auto off'))
+    expect(screen.getByTestId('short').textContent).toBe('')
   })
 
   test('a session with no project: the menu has "When it finishes", which goes with the Start', async () => {
