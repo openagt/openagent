@@ -1,12 +1,27 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/hooks'
 import { forgetLooks } from './replies.js'
+import { OWED_ENV, owedPath } from './owed.js'
+
+/** What a run is told as it starts: OpenAgent brings it the comments on its pull requests, so it never looks for them itself. */
+export const BRINGS_COMMENTS =
+  'OpenAgent brings you new comments on your pull requests as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+
+/**
+ * The run's agent is handed where its owed list is, for the command that clears a line of it, on
+ * every leg; and told, as the run starts, that OpenAgent brings it its pull requests' comments: one
+ * channel, so it never answers a comment twice (vikejs/vike#3841). A resume's conversation has it.
+ */
+function bringsComments(ctx: RunContext): void {
+  ctx.env[OWED_ENV] = owedPath(ctx.project?.dir ?? sessionsHome(), ctx.id)
+  if (ctx.resume === undefined) ctx.context.push(BRINGS_COMMENTS)
+}
 
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
  * package's command, `github-auto-reply replies`. What the check keeps in a project's clone goes
- * when the project is removed.
+ * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  */
 export default defineModule({
   name: 'github-auto-reply',
@@ -15,6 +30,7 @@ export default defineModule({
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+    'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
   },
 })

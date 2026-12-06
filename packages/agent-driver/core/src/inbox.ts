@@ -52,7 +52,7 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
 function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['group'] === undefined || typeof v['group'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isImageName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
+  if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isImageName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
   if (v['kind'] === 'stop-task') return typeof v['task'] === 'string' && v['task'] !== ''
@@ -62,19 +62,10 @@ function isInboxLine(value: unknown): value is InboxLine {
 /**
  * The prompts lines make once no turn runs: messages and answers, in order, less every message a
  * later line took back. Taking back, hurrying and stopping a task act on a turn that runs; with none, they are done.
- * Messages for later of one group are one, where the first of them is, as a turn's inbox reader keeps them.
  */
 export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
   const cancelled = new Set(lines.flatMap(line => (line.kind === 'cancel' ? [line.id] : [])))
-  const prompts: PromptLine[] = []
-  for (const line of lines) {
-    if (line.kind !== 'answer' && (line.kind !== 'message' || (line.id !== undefined && cancelled.has(line.id)))) continue
-    const joins = line.kind === 'message' && line.later && line.group !== undefined ? prompts.findIndex(one => one.kind === 'message' && one.later && one.group === line.group) : -1
-    const into = prompts[joins]
-    if (line.kind === 'message' && into?.kind === 'message') prompts[joins] = { ...into, text: `${into.text}\n\n${line.text}` }
-    else prompts.push(line)
-  }
-  return prompts
+  return lines.filter((line): line is PromptLine => line.kind === 'answer' || (line.kind === 'message' && (line.id === undefined || !cancelled.has(line.id))))
 }
 
 /**

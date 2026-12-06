@@ -1,0 +1,26 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { RpcHost } from '@openagt/hooks/rpc'
+import { owedPath, updateOwed } from './owed.js'
+import { owed } from './server.js'
+
+// What a session's page reads of what its run owes on GitHub.
+
+test("a session's page reads what its run owes, in the project's folder; an id that names no run of the project reads nothing", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'owed-server-'))
+  try {
+    const line = { url: 'https://github.com/o/r/pull/1#discussion_r1', said: '@rom on #1, a.ts line 3: Why?', handed: '2026-12-06T15:00:00.000Z' }
+    await updateOwed(owedPath(root, 'r1'), () => [line])
+    // An id from a page that names no run, whose list would be a file of another name: never read.
+    await updateOwed(owedPath(root, '../r1'), () => [line])
+    const host = { root, run: async (id: string) => (id === 'r1' ? {} : undefined) } as unknown as RpcHost
+    assert.deepEqual(await owed(host, { agentId: 'r1' }), [line])
+    assert.deepEqual(await owed(host, { agentId: '../r1' }), [])
+    assert.deepEqual(await owed(host, { agentId: 7 as unknown as string }), [])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { WHOLE_READ_EVERY_MS, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { CLEAR_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -43,8 +44,8 @@ const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts
 /** The run each answer continues, or what a new run is for. */
 const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
 
-/** The answers as they are told, without what the look keeps of them (what each gives its run, and from when). */
-const told = (answers: Answer[]) => answers.map(({ keys: _keys, since: _since, ...a }) => a)
+/** The answers as they are told, without what the look keeps of them (what each gives its run, and from when, and the comments it will owe). */
+const told = (answers: Answer[]) => answers.map(({ keys: _keys, since: _since, owed: _owed, ...a }) => a)
 
 test("a pull request is the run's that last worked on its branch, when that run is this machine's and has ended; one a run still works on, on any machine, is left to it", () => {
   const threads = parseThreads(answer([1, 2, 3].map(n => pr(n, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } }))))
@@ -151,11 +152,12 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     url: 'https://github.com/o/r/issues/5',
     title: 'Issue 5',
     calls: [
-      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', short: '@rom opened #5: /agent add a README', url: 'https://github.com/o/r/issues/5', seen: 'I_5', by: 'rom' },
-      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
+      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', short: '@rom opened #5: /agent add a README', body: '/agent add a README', url: 'https://github.com/o/r/issues/5', seen: 'I_5', by: 'rom' },
+      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', body: '/agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
     ],
-    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
+    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
     broken: [],
+    replies: [],
   })
 })
 
@@ -258,8 +260,8 @@ test('a look asks first whether anything changed, then reads every issue and pul
       if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return '{}'
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
-    const replies = await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ run: 'r1', text: 'On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?' }], 'the run and its words, as the scheduler reads them')
+    const replies = await listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
+    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?\n\n${CLEAR_LINE}` }], 'the run and its words, as the scheduler reads them')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -269,11 +271,11 @@ test('a look asks first whether anything changed, then reads every issue and pul
     assert.deepEqual(repliesArgs().slice(0, 6), ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}'])
 
     calls.length = 0
-    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
+    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r2', 2, {}, 'other-box')], cache: join(dir, 'second.json') }), [])
     assert.deepEqual(calls, [])
     // With a time, a look is made with no run at all: a thread may call the agent.
-    assert.deepEqual(who(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
-    await assert.rejects(listReplies('/repo', { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', runs: async () => [card('r1', 1)], cache }), /not logged in/)
+    assert.deepEqual(who(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'third.json'), since: SINCE })), ['new: https://github.com/o/r/pull/1'])
+    await assert.rejects(listReplies(dir, { gh: async () => { throw new Error('gh: not logged in') }, host: 'this-box', runs: async () => [card('r1', 1)], cache }), /not logged in/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -296,7 +298,7 @@ test("a 👀 is put only once its run really goes on, as that run's account, nev
     const ended = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
     let runs = [ended]
     let now = Date.parse('2026-10-19T12:00:00Z')
-    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
 
     assert.deepEqual(who(await look()), ['r1'])
     assert.deepEqual(reacted, [], 'handed, not taken yet: no 👀')
@@ -321,10 +323,10 @@ test("a 👀 is put only once its run really goes on, as that run's account, nev
     const quick = join(dir, 'quick.json')
     reacted.length = 0
     runs = [card('r1', 1)]
-    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    await listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
     runs = [card('r1', 1, { endedAt: new Date(now + 5_000).toISOString() })]
     now += 15_000
-    await listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
+    await listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
     assert.deepEqual(reacted, [{ as: undefined, args: seenArgs(['PRRC_1']) }])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -337,7 +339,7 @@ test("a look takes the fork this machine pushes to from origin's push address", 
     const gh: GhRunner = async args =>
       args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([pr(9, { isCrossRepository: true, headRepository: { nameWithOwner: 'agent/r' }, comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\n\n[]'
     const git = async (args: string[]) => (args.includes('--push') ? 'https://github.com/agent/r.git\n' : 'https://github.com/o/r.git\n')
-    assert.deepEqual(who(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [card('r9', 9)], cache: join(dir, 'replies.json') })), ['r9'])
+    assert.deepEqual(who(await listReplies(dir, { gh, git, host: 'this-box', runs: async () => [card('r9', 9)], cache: join(dir, 'replies.json') })), ['r9'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -363,7 +365,7 @@ test("on a machine shared by a team, a new run works as the agent account of who
     const asked: string[] = []
     let runs: RunCard[] = []
     const cache = join(dir, 'look.json')
-    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
     const first = await look()
     assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
@@ -385,7 +387,7 @@ test('outside Team mode a new run works as the account runs use: the check names
   const dir = await mkdtemp(join(tmpdir(), 'replies-solo-'))
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
-    assert.deepEqual(await listReplies('/repo', { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, calledAs: async () => undefined }), [
+    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, calledAs: async () => undefined }), [
       { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README' },
     ])
   } finally {
@@ -407,7 +409,7 @@ test('when nothing changed, a look reads nothing more, but for the whole read on
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
-    const look = () => listReplies('/repo', { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
     await look()
     assert.equal(calls.at(-1)?.[1], 'graphql', 'the first look reads it all')
     changed = false
@@ -554,8 +556,8 @@ test("a word that lands on the run's own pull request while its turn works wakes
   assert.deepEqual(answersFor(threads, [card('r1', 3841, { startedAt: '2026-12-06T14:00:00.000Z', endedAt: '2026-12-06T15:20:00.000Z' })], 'this-box'), [], 'a record that says no turn counts from its end')
 })
 
-test("what lands on a working run's thread is queued to it at once, for after its turn, each thing once, as its account's 👀; once the run ended nothing of it is handed again, and what came after a hand and before the turn it woke is queued then, not lost (vikejs/vike#3841)", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'replies-queue-'))
+test("what lands on a working run's thread is handed to it at once, in its turn under way, each thing once, as its account's 👀, and its comments are owed; once the run ended nothing of it is handed again, and what came after a hand and before the turn it woke is handed then, not lost (vikejs/vike#3841)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-hand-'))
   try {
     const cache = join(dir, 'replies.json')
     const lineComment = (id: string, body: string, at: string) => ({ ...comment('brillout', body, at, 'OWNER', id), path: 'src/a.ts', line: 3, url: `https://github.com/o/r/pull/3841#discussion_${id}` })
@@ -569,67 +571,124 @@ test("what lands on a working run's thread is queued to it at once, for after it
     }
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const queued: { run: string; message: { text: string; id: string; later: true; group?: string } }[] = []
+    const queued: { run: string; message: { text: string; id: string; later?: true } }[] = []
     let takes = true
-    const queue = async (run: RunCard, message: { text: string; id: string; later: true; group?: string }) => (takes && queued.push({ run: run.id, message }), takes)
+    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }) => (takes && queued.push({ run: run.id, message }), takes)
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
     // Its turn began at 15:12 and works on.
     const working = (turnStartedAt: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
     const ended = (turnStartedAt: string, endedAt: string): RunCard => ({ ...working(turnStartedAt), status: 'done', endedAt })
     let runs = [working('2026-12-06T15:12:00.000Z')]
-    const look = () => listReplies('/repo', { gh, actAs, host: 'this-box', runs: async () => runs, cache, queue })
+    let clock = Date.parse('2026-12-06T15:18:40Z')
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, hand, now: () => clock })
     const texts = () => queued.map(q => q.message.text)
+    const PR = 'New on your pull request #3841 (https://github.com/o/r/pull/3841):'
+    const url = (id: string) => `https://github.com/o/r/pull/3841#discussion_${id}`
+    const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => `${line.url.slice(-2)}${line.done ? ' done' : ''}${line.woken ? ' woken' : ''}`)
+    /** The agent's reply in the thread of the line comment `to`, as its account, posted with OpenAgent's mark. */
+    const agentReply = (id: string, body: string, at: string, to: string) => ({ id, author: { login: 'brillout-agent' }, authorAssociation: 'NONE', body: `${body}\n\n<!-- openagent -->`, createdAt: at, url: url(id), path: 'src/a.ts', line: 3, replyTo: { url: url(to) } })
 
-    // Asked before the turn began: the turn's prompt had it. Asked at 15:18:34, while it works: queued at once, with a check that turned red meanwhile.
+    // Asked before the turn began: the turn's prompt had it. Asked at 15:18:34, while it works: handed at once, with a check that turned red meanwhile.
     said.push(lineComment('r0', 'Use the helper.', '2026-12-06T15:05:00Z'), lineComment('r1', "Why? Let's remove?", '2026-12-06T15:18:34Z'))
     red = '2026-12-06T15:15:00Z'
     assert.deepEqual(await look(), [], 'the scheduler is told nothing: the run has it')
-    assert.deepEqual(texts(), ['The check "test" failed on #3841.\nu-test\n\n@brillout on #3841, src/a.ts line 3: Why? Let\'s remove?\nhttps://github.com/o/r/pull/3841#discussion_r1'])
+    assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`, '', CLEAR_LINE].join('\n')])
     assert.equal(queued[0]!.run, 'r1')
-    assert.equal(queued[0]!.message.later, true)
-    assert.equal(queued[0]!.message.group, 'github', 'the next of them joins it while it waits')
+    assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
     assert.match(queued[0]!.message.id, /^github-/)
     assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the run's account")
+    assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [{ url: url('r1'), said: "@brillout on #3841, src/a.ts line 3: Why? Let's remove?", handed: '2026-12-06T15:18:40.000Z' }], 'the comment is owed; the red check is not')
 
-    // Nothing new: nothing queued again. A second word: only it is queued.
+    // Nothing new: nothing handed again. A second word: only it is handed.
+    clock = Date.parse('2026-12-06T15:19:00Z')
     assert.deepEqual(await look(), [])
     assert.equal(queued.length, 1)
     said.push(lineComment('r2', 'And rename it.', '2026-12-06T15:19:10Z'))
+    clock = Date.parse('2026-12-06T15:19:15Z')
     await look()
-    assert.deepEqual(texts().slice(1), ['@brillout on #3841, src/a.ts line 3: And rename it.\nhttps://github.com/o/r/pull/3841#discussion_r2'])
+    assert.deepEqual(texts().slice(1), [[PR, `- @brillout on src/a.ts line 3 (${url('r2')}):\nAnd rename it.`, '', CLEAR_LINE].join('\n')])
+    assert.deepEqual(await owed(), ['r1', 'r2'])
 
-    // The person removed the queued prompt, or it was the next turn's prompt: either way the run was given it. Its turn
-    // ended at 15:20 with all of it given: nothing is handed, the red check it may have chosen to leave neither.
+    // The agent answered both in their threads, as its account: both are cleared. Its turn ended at 15:20 with all of it
+    // given and answered: nothing is handed, the red check it may have chosen to leave neither.
+    said.push(agentReply('a1', 'Removed.', '2026-12-06T15:19:30Z', 'r1'), agentReply('a2', 'Renamed.', '2026-12-06T15:19:40Z', 'r2'))
     runs = [ended('2026-12-06T15:12:00.000Z', '2026-12-06T15:20:00.000Z')]
+    clock = Date.parse('2026-12-06T15:20:30Z')
     assert.deepEqual(await look(), [])
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done'])
+    assert.equal((await readOwed(owedPath(dir, 'r1')))[0]!.done?.how, url('a1'), 'cleared by the reply that answered it')
 
     // A word after it ended is handed, as before. One that lands after that hand and before the turn it woke begins is
-    // queued to that turn, not lost.
+    // handed to that turn, not lost; the handed one is owed once the run has it.
     said.push(lineComment('r3', 'Ping.', '2026-12-06T15:25:00Z'))
+    clock = Date.parse('2026-12-06T15:25:10Z')
     assert.deepEqual(who(await look()), ['r1'])
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done'], 'not owed before the run has it')
     said.push(lineComment('r4', 'One more.', '2026-12-06T15:25:30Z'))
     runs = [working('2026-12-06T15:25:40.000Z')]
+    clock = Date.parse('2026-12-06T15:25:50Z')
     assert.deepEqual(await look(), [])
-    assert.deepEqual(texts().slice(2), ['@brillout on #3841, src/a.ts line 3: One more.\nhttps://github.com/o/r/pull/3841#discussion_r4'], 'the handed word is not queued again')
+    assert.deepEqual(texts().slice(2), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`, '', CLEAR_LINE].join('\n')], 'the handed word is not handed again')
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3', 'r4'])
 
-    // A run that ended as its words came does not have them: they are handed at the next look, once it ended.
+    // A run that ended as its words came does not have them: they are handed at the next look, once it ended. It ended
+    // with two comments open: the same wake reminds it of them.
     takes = false
     said.push(lineComment('r5', 'Last one.', '2026-12-06T15:27:00Z'))
+    clock = Date.parse('2026-12-06T15:27:02Z')
     assert.deepEqual(await look(), [])
     takes = true
     runs = [ended('2026-12-06T15:25:40.000Z', '2026-12-06T15:27:05.000Z')]
-    const handed = await look()
-    assert.deepEqual(handed.map(a => a.text.split('\n').slice(1)), [['- @brillout on src/a.ts line 3 (https://github.com/o/r/pull/3841#discussion_r5):', 'Last one.']])
+    clock = Date.parse('2026-12-06T15:27:10Z')
+    assert.deepEqual((await look()).map(a => a.text), [
+      [
+        'On your pull request #3841 (https://github.com/o/r/pull/3841), since your last turn began:',
+        `- @brillout on src/a.ts line 3 (${url('r5')}):\nLast one.`,
+        '',
+        'On GitHub, you were handed these and have not cleared them:',
+        `- @brillout on #3841, src/a.ts line 3: Ping. (${url('r3')})`,
+        `- @brillout on #3841, src/a.ts line 3: One more. (${url('r4')})`,
+        '',
+        CLEAR_LINE,
+      ].join('\n'),
+    ])
+
+    // It goes on with them: the new one is owed, the two it was woken for are marked so. It ends again with all three
+    // open: it is woken for the new one alone, never twice for a comment.
+    runs = [working('2026-12-06T15:27:20.000Z')]
+    clock = Date.parse('2026-12-06T15:27:30Z')
+    assert.deepEqual(await look(), [])
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5'])
+    runs = [ended('2026-12-06T15:27:20.000Z', '2026-12-06T15:30:00.000Z')]
+    clock = Date.parse('2026-12-06T15:30:10Z')
+    assert.deepEqual((await look()).map(a => a.text), [['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`, '', CLEAR_LINE].join('\n')])
+    runs = [working('2026-12-06T15:30:20.000Z')]
+    clock = Date.parse('2026-12-06T15:30:30Z')
+    await look()
+    runs = [ended('2026-12-06T15:30:20.000Z', '2026-12-06T15:31:00.000Z')]
+    clock = Date.parse('2026-12-06T15:31:10Z')
+    assert.deepEqual(await look(), [], 'each open comment woke it once: it is only shown on its page now')
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5 woken'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test('a working run of another machine is left to it; one of this machine has only what came since its turn began queued, when nothing was given it yet', () => {
+test('a working run of another machine is left to it; one of this machine is handed only what came since its turn began, when nothing was given it yet', () => {
   const threads = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', 'Before.', '2026-12-06T15:00:00Z', 'OWNER', 'IC_0'), comment('rom', 'During.', '2026-12-06T15:18:00Z', 'OWNER', 'IC_1')] } })]))
   const going = (host: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
   assert.deepEqual(answersFor(threads, [going('other-box')], 'this-box'), [])
-  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [{ run: 'r1', text: '@rom on #1: During.\nhttps://github.com/o/r/pull/1#c-rom', seen: ['IC_1'], keys: ['IC_1@2026-12-06T15:18:00Z'], since: '2026-12-06T15:12:00.000Z', queue: true }])
+  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [
+    {
+      run: 'r1',
+      text: 'New on your pull request #1 (https://github.com/o/r/pull/1):\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\nDuring.',
+      seen: ['IC_1'],
+      owed: [{ url: 'https://github.com/o/r/pull/1#c-rom', said: '@rom on #1: During.' }],
+      keys: ['IC_1@2026-12-06T15:18:00Z'],
+      since: '2026-12-06T15:12:00.000Z',
+      hand: true,
+    },
+  ])
   assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
   assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
@@ -643,13 +702,64 @@ test("a pull request from the fork of the account its run worked as is that run'
     const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
     const session = (gitAccount?: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T17:23:34.960Z', status: 'running', branch: 'agent-x', caller: { host: 'this-box', ...(gitAccount !== undefined ? { gitAccount } : {}), runner: { host: 'this-box' } } })
     const queued: { run: string; text: string }[] = []
-    const queue = async (run: RunCard, message: { text: string }) => (queued.push({ run: run.id, text: message.text }), true)
-    assert.deepEqual(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [session('suleimansh-agent')], cache: join(dir, 'a.json'), queue }), [])
-    assert.deepEqual(queued, [{ run: 'r1', text: '@suleimansh on #17: Queue test comment: please answer this with the single word received.\nhttps://github.com/o/r/pull/1#c-suleimansh' }], "#17 is the session's own: its comment is queued to it; #18, on another account's fork, is not")
+    const hand = async (run: RunCard, message: { text: string }) => (queued.push({ run: run.id, text: message.text }), true)
+    assert.deepEqual(await listReplies(dir, { gh, git, host: 'this-box', runs: async () => [session('suleimansh-agent')], cache: join(dir, 'a.json'), hand }), [])
+    assert.deepEqual(
+      queued.map(q => `${q.run}: ${q.text.split('\n')[0]}`),
+      ['r1: New on your pull request #17 (https://github.com/o/r/pull/17):'],
+      "#17 is the session's own: its comment is handed to it; #18, on another account's fork, is not",
+    )
     queued.length = 0
-    assert.deepEqual(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [session()], cache: join(dir, 'b.json'), queue }), [])
+    assert.deepEqual(await listReplies(dir, { gh, git, host: 'this-box', runs: async () => [session()], cache: join(dir, 'b.json'), hand }), [])
     assert.deepEqual(queued, [], 'a run that names no account of its own has no fork of its own')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("a comment a run owes is cleared only by its account's exact answer: a link to its address, a quote of it, or a reply in a line comment's own thread after it; nothing looser", () => {
+  const owedUrl = 'https://github.com/o/r/pull/1#discussion_r12'
+  const comment = { at: '2026-12-06T15:00:00Z', body: 'Why does this keep the old helper around? Remove it.', thread: owedUrl }
+  const reply = (body: string, over: Partial<{ by: string; at: string; thread: string }> = {}) => ({ by: 'brillout-agent', body, at: '2026-12-06T15:10:00Z', url: 'u-reply', ...over })
+  const answers = (body: string, over: Partial<{ by: string; at: string; thread: string }> = {}) => answeredBy({ url: owedUrl }, comment, [reply(body, over)], 'brillout-agent') !== undefined
+  assert.equal(answers(`Done in abc123, see ${owedUrl}.`), true, 'a link to it')
+  assert.equal(answers('Done, see https://github.com/o/r/pull/1#discussion_r123.'), false, "another comment's address that starts like it")
+  assert.equal(answers('> Why does this keep the old helper around? Remove it.\n\nRemoved.'), true, 'the whole of it quoted')
+  assert.equal(answers('> Why does this keep the old helper\n> around?\n\nIt is gone.'), true, 'a part of it quoted, over lines')
+  assert.equal(answers('> Remove it.\n\nRemoved.'), false, 'a few words could be any comment')
+  assert.equal(answers('Removed.', { thread: owedUrl }), true, 'a reply in its own thread')
+  assert.equal(answers('Removed.', { thread: owedUrl, at: '2026-12-06T14:00:00Z' }), false, 'a reply in its thread before it was written')
+  assert.equal(answers('Removed.'), false, 'a reply that says nothing of it')
+  assert.equal(answers(`See ${owedUrl}`, { by: 'another-agent' }), false, "another account's")
+  assert.notEqual(answeredBy({ url: owedUrl }, comment, [reply(`See ${owedUrl}`, { by: 'another-agent' })], undefined), undefined, "a run working as the account runs use: any agent's")
+  assert.equal(answeredBy({ url: owedUrl }, undefined, [reply(`See ${owedUrl}`)], 'brillout-agent') !== undefined, true, 'a comment gone from the read is cleared by its link alone')
+  assert.equal(answeredBy({ url: owedUrl }, undefined, [reply('Removed.', { thread: owedUrl })], 'brillout-agent'), undefined)
+})
+
+test("what agents wrote is read apart, with OpenAgent's mark or the agent's line, a line comment's reply with its thread: a person's words never answer for the run", () => {
+  const [read] = parseThreads(
+    answer([
+      pr(1, {
+        comments: { nodes: [comment('brillout-agent', 'Done.\n\n<!-- openagent -->', AFTER, 'NONE', 'IC_1'), comment('rom', 'Looks good, see https://github.com/o/r/pull/1#discussion_r1', AFTER, 'OWNER', 'IC_2')] },
+        reviews: {
+          nodes: [
+            {
+              id: 'PRR_1',
+              author: { login: 'brillout-agent' },
+              authorAssociation: 'NONE',
+              body: '',
+              state: 'COMMENTED',
+              submittedAt: AFTER,
+              url: 'u-r',
+              comments: { nodes: [{ ...comment('brillout-agent', 'Removed.\n\n<!-- openagent -->', AFTER, 'NONE', 'PRRC_2'), path: 'a.ts', line: 3, url: 'u-reply', replyTo: { url: 'https://github.com/o/r/pull/1#discussion_r1' } }] },
+            },
+          ],
+        },
+      }),
+    ]),
+  )
+  assert.deepEqual(read!.replies, [
+    { body: 'Done.\n\n<!-- openagent -->', at: AFTER, by: 'brillout-agent', url: 'https://github.com/o/r/pull/1#c-brillout-agent' },
+    { body: 'Removed.\n\n<!-- openagent -->', at: AFTER, by: 'brillout-agent', url: 'u-reply', thread: 'https://github.com/o/r/pull/1#discussion_r1' },
+  ])
 })

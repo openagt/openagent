@@ -402,15 +402,6 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
       }
       // Named, so the agent's reading it can be told apart from its other messages.
       const named = line.kind === 'message' && line.id === undefined ? { ...line, id: randomUUID() } : line
-      // One of a group still queued takes it after its own words: one message for the turn's end, said again whole.
-      const joins = named.kind === 'message' && named.later && named.group !== undefined ? taken.findIndex(one => one.kind === 'message' && one.group === named.group && one.id !== undefined && queued(one.id)) : -1
-      const into = taken[joins]
-      if (named.kind === 'message' && into?.kind === 'message' && into.id !== undefined) {
-        const joined = { ...into, text: `${into.text}\n\n${named.text}` }
-        taken[joins] = joined
-        emit({ type: 'queued', id: into.id, text: joined.text, ...imagesOf(joined) })
-        continue
-      }
       taken.push(named)
       if (named.kind === 'message' && named.later && named.id !== undefined) emit({ type: 'queued', id: named.id, text: named.text, ...imagesOf(named) })
       if (named.kind === 'message' && !named.later && named.id !== undefined) await steer({ ...named, id: named.id })

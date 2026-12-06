@@ -450,34 +450,6 @@ test('Send now on a message queued for after the turn hands that one to the agen
   assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['r'], 'the other queued one is the prompt after the turn')
 })
 
-test('a message for later of a group joins the one of its group still queued, one message, said again whole; once that one was taken back or sent now, the next starts another', async () => {
-  const { mkdtemp } = await import('node:fs/promises')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
-  const { appendInbox } = await import('./inbox.js')
-  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-group-')), 'inbox.jsonl')
-  const agent = drivenProcess()
-  const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'done' }), steer: () => true, withdraw: () => {} }
-  const said: DriverEvent[] = []
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox })
-  const github = (id: string, text: string) => ({ kind: 'message' as const, text, id, later: true as const, group: 'github' })
-  const queue = () => said.flatMap(e => (e.type === 'queued' ? [`${e.id}: ${e.text}`] : e.type === 'unqueued' ? [`unqueued ${e.id}`] : []))
-  await appendInbox(inbox, github('g1', 'First.'))
-  await appendInbox(inbox, { kind: 'message', text: 'Mine.', id: 'p', later: true })
-  await tick(400)
-  await appendInbox(inbox, github('g2', 'Second.'))
-  await tick(400)
-  assert.deepEqual(queue(), ['g1: First.', 'p: Mine.', 'g1: First.\n\nSecond.'])
-  // Taken back: the next is a message of its own.
-  await appendInbox(inbox, { kind: 'cancel', id: 'g1' })
-  await appendInbox(inbox, github('g3', 'Third.'))
-  await tick(400)
-  assert.deepEqual(queue().slice(3), ['unqueued g1', 'g3: Third.'])
-  agent.exit(0)
-  const done = await turn
-  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? `${line.id}: ${line.text}` : line.kind)), ['p: Mine.', 'g3: Third.'], 'what waits for the turn\'s end: the joined one went with its take-back')
-})
-
 test('the parser is told the turn is over however it ends, so nothing it holds keeps the process alive', async () => {
   const run = (agent: ReturnType<typeof drivenProcess>, over: () => void, signals: AbortSignal[] = []) =>
     runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals, driver: 'agent', parser: { push: () => [], result: () => ({ text: 'done' }), over } })
