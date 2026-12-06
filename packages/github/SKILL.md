@@ -13,7 +13,7 @@ Run the `github` command inside your checkout, which is on your PATH: run it as 
 
 ## Your pull request
 
-Open a pull request only when your task or the person asks for one, or asks you to publish your work. Push your branch first (your branches skill says how), then:
+Open a pull request only when your task or the person asks for one, or asks you to publish your work. Push your branch first, once it is clean: `branches push`, run inside your checkout, or inside the copy of a project you brought in (`branches add`). Your branches skill, where you have one, says more. Then:
 
 ```
 github open --title "<one line naming what the change does>" --body "<what changed, and why>"
