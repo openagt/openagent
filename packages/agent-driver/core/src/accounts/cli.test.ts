@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/hooks'
 import { runAdding, type AddingNow } from './adding.js'
-import { accountsPath, addAccount, markLimited, nameOwnAccount, readAccounts } from './accounts.js'
+import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from './accounts.js'
 import { runCli, USAGE } from './cli.js'
 import { testLogins } from './test-logins.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
@@ -126,7 +126,7 @@ test('add refuses a name that is taken before any browser opens, and adding says
 
 test("add refuses the name the person's own login goes by, before they named it", () =>
   inDir(async env => {
-    const taken = await run(['add', 'claude', 'suleiman'], env, agents({ ownName: () => Promise.resolve('Suleiman') }))
+    const taken = await run(['add', 'claude', 'suleiman'], env, agents({ whoIs: () => Promise.resolve({ name: 'Suleiman' }) }))
     assert.equal(taken.code, 1)
     assert.match(taken.err.join('\n'), /already/)
   }))
@@ -187,14 +187,16 @@ test("remove takes an added account off, and the agent forgets what it kept of i
 test('list says who the own login is while it goes by no given name, and use-first still takes its name', () =>
   inDir(async env => {
     addAccount('Dani', 'sk-ant-oat01-secret', accountsPath('claude', env))
-    const who = agents({ ownName: () => Promise.resolve('Ada') }, { ownLoginThere: () => false })
-    const said = JSON.parse((await run(['list'], env, who)).out[0]!) as Record<string, { name: string; who?: string; signedOut?: true }[]>
+    const who = agents({ whoIs: () => Promise.resolve({ name: 'Ada' }) }, { ownLoginThere: () => false })
+    const said = JSON.parse((await run(['list'], env, who)).out[0]!) as Record<string, { name: string; who?: string; signedOut?: true; signedInAs?: object }[]>
     assert.deepEqual(said['claude']!.map(a => [a.name, a.who]), [['This computer', 'Ada'], ['Dani', undefined]])
+    // Who each login is at its service, the added ones' too: the open row says it.
+    assert.deepEqual(said['claude']!.map(a => a.signedInAs), [{ name: 'Ada' }, { name: 'Ada' }])
     assert.equal(said['claude']![0]!.signedOut, undefined)
     assert.equal(said['codex']![0]!.who, undefined)
     assert.equal(said['codex']![0]!.signedOut, true)
     assert.equal((await run(['use-first', 'claude', 'This computer'], env, who)).code, 0)
-    nameOwnAccount('Me', accountsPath('claude', env))
+    renameAccount(OWN_NAME, 'Me', accountsPath('claude', env))
     const named = JSON.parse((await run(['list'], env, who)).out[0]!) as Record<string, { name: string; who?: string; computer?: string }[]>
     assert.equal(named['claude']![0]!.name, 'Me')
     assert.equal(named['claude']![0]!.who, undefined)

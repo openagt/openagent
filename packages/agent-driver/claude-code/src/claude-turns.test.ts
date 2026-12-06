@@ -4,7 +4,7 @@ import { Readable, Writable } from 'node:stream'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, markLimited, nameOwnAccount, OWN_NAME, readAccounts, usableAccounts, useFirst, removeAccount, UsageLimitError } from '@openagt/agent-driver'
+import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, markLimited, OWN_NAME, renameAccount, readAccounts, usableAccounts, useFirst, removeAccount, UsageLimitError } from '@openagt/agent-driver'
 import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { CLAUDE_TOKEN_ENV, claudeAccountsDir } from './claude-accounts.js'
 import { ClaudeCodeDriver } from './claude-code.js'
@@ -95,7 +95,7 @@ function turns(said: { lines: string[]; code?: number }[], seen: Spawned[]): Spa
 
 test('a turn the account\'s limit stops goes on in the same conversation on the next free account, told so, and the chat says why; each account keeps its windows', withFile(async (path, home) => {
   home.add('Dani', DANI)
-  nameOwnAccount('Rom', path)
+  renameAccount(OWN_NAME, 'Rom', path)
   const seen: Spawned[] = []
   const events: DriverEvent[] = []
   const frees = NOW + 2 * HOUR

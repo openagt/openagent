@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { configFile, writePrivate } from '../private-files.js'
 import { ownedFor, ownerOf, ownsIt, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
 
@@ -92,16 +93,34 @@ export function removeAccount(name: string, path: string): AgentAccount[] {
   return changeAccounts(accounts => accounts.filter(a => a.name !== name || a.login === undefined), path)
 }
 
-/** The person's own login under the name they give it. */
-export function nameOwnAccount(name: string, path: string): AgentAccount[] {
-  return changeAccounts(accounts => {
-    const refused = nameRefused(
-      name,
-      accounts.filter(a => a.login !== undefined),
-    )
+/**
+ * The account named `name` under the name `to` (#2529): an added one, or the person's own, which
+ * goes by who the agent knows them as until they give it one. Refused when `to` is empty or another
+ * account has it. Where a person put it first (`preferredAccount`), it stays first under its new name.
+ */
+export function renameAccount(name: string, to: string, path: string): AgentAccount[] {
+  const said = to.trim()
+  const accounts = changeAccounts(accounts => {
+    if (!accounts.some(a => a.name === name)) throw new Error(`There is no account named ${name}.`)
+    const refused = nameRefused(said, accounts.filter(a => a.name !== name))
     if (refused) throw new Error(refused)
-    return accounts.map(a => (a.login === undefined ? { ...a, name: name.trim() } : a))
+    return accounts.map(a => (a.name === name ? { ...a, name: said } : a))
   }, path)
+  const folder = dirname(path)
+  for (const file of readdirSafe(folder).filter(file => file.startsWith(`${basename(path)}.first-`))) {
+    const at = join(folder, file)
+    if (readFileSync(at, 'utf8') === name) writePrivate(at, said)
+  }
+  return accounts
+}
+
+/** A folder's names; none when it is not there. */
+function readdirSafe(folder: string): string[] {
+  try {
+    return readdirSync(folder)
+  } catch {
+    return []
+  }
 }
 
 /** The account named `name` first: the one runs try first from now on. */

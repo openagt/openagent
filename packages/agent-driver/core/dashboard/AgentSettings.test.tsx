@@ -38,11 +38,11 @@ function open({ picked = {}, states = [] }: { picked?: object; states?: unknown[
 const select = (label: string) => screen.getByRole('combobox', { name: label })
 
 describe('Settings › Coding agent', () => {
-  test('a coding agent that is not installed says so in its row, with the way to Permissions, where it is installed', async () => {
+  test('a coding agent that is not installed says so in its row, with the way to Accounts, where it is installed', async () => {
     const { host } = open({ states: [{ agent: 'claude-code', label: 'Claude Code', ready: false, problem: 'not found', fix: { kind: 'install', command: 'curl …', problem: 'not found' } }] })
     expect(await screen.findByText('Claude Code is not installed on this computer.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('link', { name: 'Install it on Permissions' }))
-    expect(host.openSettings).toHaveBeenCalledWith('permissions')
+    fireEvent.click(screen.getByRole('link', { name: 'Install it in Accounts' }))
+    expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 
   test("the Model row offers the agent's own list, after no pick; each saved by its id, no pick as none", async () => {

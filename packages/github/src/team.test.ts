@@ -139,7 +139,7 @@ test('a run someone called for on GitHub works as the account their call named, 
     // Rom is on the team with no account of his: one shared with the team is not his to answer as.
     const rom = await calledAs('rom', where)
     assert.equal(rom?.ok, false)
-    assert.match(rom && !rom.ok ? rom.why : '', /@rom has no GitHub account for their agents on this OpenAgent: no run was started\. Add one in Permissions/)
+    assert.match(rom && !rom.ok ? rom.why : '', /@rom has no GitHub account for their agents on this OpenAgent: no run was started\. Add one in Settings › Accounts/)
     const stranger = await calledAs('passer-by', where)
     assert.match(stranger && !stranger.ok ? stranger.why : '', /@passer-by is not on the team of this OpenAgent/)
   } finally {

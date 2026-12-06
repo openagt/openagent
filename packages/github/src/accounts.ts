@@ -340,7 +340,7 @@ export function runsAccountDir(env: NodeJS.ProcessEnv = process.env): { login: s
 
 /** Runs use `login` from now on: an account OpenAgent has. */
 export function useForRuns(login: string, accounts: readonly GhAccount[], path: string = picksPath()): void {
-  if (!accounts.some(a => a.login === login)) throw new Error(`OpenAgent has no GitHub account ${login}: add it in Permissions first`)
+  if (!accounts.some(a => a.login === login)) throw new Error(`OpenAgent has no GitHub account ${login}: add it in Settings › Accounts first`)
   const picks = readPicks(path)
   writePicks(path, { ...picks, runs: { ...picks.runs, [HOST]: login } })
 }

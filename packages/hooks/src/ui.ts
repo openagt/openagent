@@ -172,8 +172,8 @@ export interface UiPromptSaveProps {
  */
 export const PROJECT_SETTINGS = 'project'
 
-/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(PERMISSIONS_SETTINGS)`. */
-export const PERMISSIONS_SETTINGS = 'permissions'
+/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(ACCOUNTS_SETTINGS)`. */
+export const ACCOUNTS_SETTINGS = 'accounts'
 
 /** The Settings entry of Team mode, the dashboard's own: `openSettings(TEAM_SETTINGS)`. */
 export const TEAM_SETTINGS = 'team'
@@ -439,8 +439,8 @@ export interface ViewPlaces {
     }
     props: UiSettingsProps
   }
-  /** A part of the Permissions page, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
-  'permissions.section': {
+  /** A part of the Accounts page, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
+  'accounts.section': {
     entry: {
       /** Which part this is among the module's own, for the shell's key. */
       id: string

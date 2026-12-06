@@ -100,7 +100,7 @@ interface StartedRun {
 const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: null, at: 0 }
 
 // The dashboard shell (#405 phase 2): the sidebar | the main pane | the panes beside it. The main
-// pane is the page the address names: the Overview, a module's page, the Agents or Permissions
+// pane is the page the address names: the Overview, a module's page, the Agents or Accounts
 // page, a project's "New agent session" page (ProjectHome), or one session's own view (AgentView),
 // live or finished — the same frame either way (#1026). Everything over the wire is
 // `POST /_rpc/<name>`. A projection of the files each run's own tool writes: its card and its diary.

@@ -174,7 +174,7 @@ export function testLogins(list: string): AgentLogins {
   const none = (): never => {
     throw new Error("these tests ask nothing of an agent's logins")
   }
-  return { list, service: list, envLogins: [], installed: async () => true, ownLoginThere: () => true, ownName: async () => undefined, logOut: none, signIn: none, isSignInCode: () => false, forget: none, usage: async () => undefined }
+  return { list, service: list, envLogins: [], installed: async () => true, ownLoginThere: () => true, whoIs: async () => ({}), logOut: none, signIn: none, isSignInCode: () => false, forget: none, usage: async () => undefined }
 }
 
 /**

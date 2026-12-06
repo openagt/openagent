@@ -1,5 +1,5 @@
 import { CalendarClock, Bell, Blocks, Bot, Code, FolderGit2, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
-import { PERMISSIONS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, useModuleHost, useProjects, useViewsAt } from '@openagt/ui/module'
+import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, useModuleHost, useProjects, useViewsAt } from '@openagt/ui/module'
 import { TIPS, type TipId } from '../src/seen.js'
 
 /** The guide to writing a plugin: the hooks package's own words. */
@@ -52,7 +52,7 @@ export function useTips(projectId: string | undefined): Tip[] {
   })
   const places: Record<TipId, Pick<Tip, 'press' | 'href' | 'go'> | undefined> = {
     team: settings('Open Team', TEAM_SETTINGS),
-    'agent-account': settings('Add the account', PERMISSIONS_SETTINGS),
+    'agent-account': settings('Add the account', ACCOUNTS_SETTINGS),
     profiles: settings('Open Profiles', 'profiles'),
     plugins: settings('Open Plugins', PLUGINS_SETTINGS),
     automations: automationsOn ? { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') } : settings('Switch on', PLUGINS_SETTINGS),

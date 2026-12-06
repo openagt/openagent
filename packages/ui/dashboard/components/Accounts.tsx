@@ -3,14 +3,13 @@ import { SentenceShape, Slot } from './ui/slot.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { ModuleSlot } from './ModulePageView.js'
 
-// The Permissions page: every account OpenAgent's agents work with, in one place. An agent can
+// The Accounts page: every account OpenAgent's agents work with, in one place. An agent can
 // reach what its accounts can, and nothing else is a permission. Every part of the page is a
-// module's (`permissions.section`): the coding agents' accounts, where an agent with no account has
+// module's (`accounts.section`): the coding agents' accounts, where an agent with no account has
 // a row that adds one, and the git hosts'.
 
-/** The Permissions page. */
-/** Settings › Permissions (his ask, 11-28: Profiles and Permissions belong in Settings). */
-export function PermissionsSettings() {
+/** Settings › Accounts (his ask, 11-28: Profiles and Permissions belong in Settings; named Accounts since #2528). */
+export function AccountsSettings() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">The accounts your agents work with: what an agent can reach is what these accounts can.</p>
@@ -29,12 +28,12 @@ export function AccountsList() {
 }
 
 /**
- * The modules' parts of the page (`permissions.section`), in their order. While the modules load,
+ * The modules' parts of the page (`accounts.section`), in their order. While the modules load,
  * they wait in the room of one part's emptiest answer: its heading and one sentence.
  */
 function ModuleSections() {
   const { views, loaded } = useMountedModules()
-  const sections = views['permissions.section']
+  const sections = views['accounts.section']
   return (
     <Slot of={{ value: sections, state: sections.length > 0 || loaded ? 'fresh' : 'unknown' }} shape={<CardShape />}>
       {sections =>

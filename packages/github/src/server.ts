@@ -14,7 +14,7 @@ import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from '
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
 
 // github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
-// OpenAgent's own GitHub accounts, for the Permissions page and every place that picks one: read,
+// OpenAgent's own GitHub accounts, for the Accounts page and every place that picks one: read,
 // picked for runs, forgotten, added by a login in the browser, and gh installed for them. A press
 // runs this package's own command in this process, never one a page sent. The accounts are this
 // computer's and no project's: the dashboard calls these in no project of its own.
@@ -209,7 +209,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   if (!read || !offered.open || read.at.branch === undefined) return { ok: false, error: offered.pr ? `This session already has PR #${offered.pr.number}.` : 'This session has no work to open a pull request for.' }
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, host.gitAccess)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
   const pushed = await pushAsAccount(cwd, branch, git)
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushed.error}` }
@@ -239,7 +239,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const read = await readRunPr(host.root, agentId, ended.run, repo)
   if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(read.at.cwd, host.gitAccess)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)

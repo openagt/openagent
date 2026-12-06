@@ -22,7 +22,7 @@ import {
 import { AccountFix, useAddAccount } from './AddAccount.js'
 import { missingWords, server, useAccounts, type AccountsRead, type Pressed } from './calls.js'
 
-// GitHub's part of the Permissions page (`permissions.section`): "Git host accounts", OpenAgent's
+// GitHub's part of the Accounts page (`accounts.section`): "Git host accounts", OpenAgent's
 // own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there, the
 // one runs use). Its rows are as the coding agents' accounts are, and no account is a row that adds
 // one (his pick). The accounts are OpenAgent's, added here: the person's own gh and its logins are
@@ -31,7 +31,7 @@ import { missingWords, server, useAccounts, type AccountsRead, type Pressed } fr
 /** What the part says while gh cannot be asked, and the room it waits in. */
 const UNREAD = 'GitHub could not be asked for its accounts.'
 
-/** The Permissions page's GitHub accounts, with the press that adds another. */
+/** The Accounts page's GitHub accounts, with the press that adds another. */
 export function AccountsSection() {
   const { accounts, state, reload } = useAccounts()
   const adding = useAddAccount(reload)

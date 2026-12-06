@@ -85,7 +85,7 @@ as the profile has them until a pick there. The picks are the run's options (`pl
 project skills not picked are left out of its checkout with git's sparse checkout, nothing
 committed. The record keeps them, and a resume goes on with them. **GitHub account**
 (`@openagt/github`) picks the account every next run on this computer works as on GitHub, else the
-one runs use (Permissions › Use for runs); a profile can name its own. The run works as it, and its
+one runs use (Accounts › Use for runs); a profile can name its own. The run works as it, and its
 record keeps it.
 
 Before a Start, the launcher asks the host's check, for the picked coding agent: its

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:f
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { probeCli } from '@openagt/agent-driver'
-import type { AgentAccount, AgentLogins, DriverQuota, UsageWindow } from '@openagt/hooks'
+import type { AgentAccount, AgentLogins, DriverQuota, LoginWho, UsageWindow } from '@openagt/hooks'
 import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, personalClaudeDir } from './claude-accounts.js'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { claudeUsagePath, keptClaudeReading, readClaudeQuota } from './claude-code-quota.js'
@@ -40,18 +40,23 @@ function readingWindows(quota: DriverQuota): UsageWindow[] | undefined {
   return windows.length > 0 ? windows : undefined
 }
 
-/** The person's own name as Claude Code knows it: its account's display name, else its email. */
-function ownNameIn(env: NodeJS.ProcessEnv): string | undefined {
+/** Where Claude Code keeps the person's own login: where CLAUDE_CONFIG_DIR says, else the home. */
+function ownDir(env: NodeJS.ProcessEnv): string {
+  return env['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir()
+}
+
+/** Who the login kept in `dir` is, as Claude Code keeps it after a browser login: its account's display name, email and plan. */
+function whoIn(dir: string): LoginWho {
   try {
-    const account = (
-      JSON.parse(readFileSync(join(env['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json'), 'utf8')) as {
-        oauthAccount?: { displayName?: unknown; emailAddress?: unknown }
-      }
-    ).oauthAccount
-    const name = typeof account?.displayName === 'string' && account.displayName.trim() ? account.displayName.trim() : account?.emailAddress
-    return typeof name === 'string' && name.trim() ? name.trim() : undefined
+    const account = (JSON.parse(readFileSync(join(dir, '.claude.json'), 'utf8')) as { oauthAccount?: Record<string, unknown> }).oauthAccount ?? {}
+    const said = (key: string): string | undefined => {
+      const value = account[key]
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+    }
+    const [name, email, plan] = [said('displayName'), said('emailAddress'), said('planDisplayName')]
+    return { ...(name !== undefined ? { name } : {}), ...(email !== undefined ? { email } : {}), ...(plan !== undefined ? { plan } : {}) }
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -95,14 +100,17 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const now = deps.now ?? Date.now
   /** Whether an added account's folder keeps a login: none for one signed out, nor for one with no folder here. */
   const addedLoginThere = (account: AgentAccount, env: NodeJS.ProcessEnv): boolean => isFolderAccount(account) && folderAccountId(accountFolder(account, env)) !== undefined
-  const ownLoginThere = (env: NodeJS.ProcessEnv): boolean => CLAUDE_ENV_LOGINS.some(name => env[name]) || ownNameIn(env) !== undefined
+  const ownLoginThere = (env: NodeJS.ProcessEnv): boolean => {
+    const who = whoIn(ownDir(env))
+    return CLAUDE_ENV_LOGINS.some(name => env[name]) || who.name !== undefined || who.email !== undefined
+  }
   return {
     list: 'claude',
     service: 'Claude',
     envLogins: CLAUDE_ENV_LOGINS,
     installed: async () => (await probeCli('claude', ['--version'])).ok,
     ownLoginThere,
-    ownName: env => Promise.resolve(ownNameIn(env)),
+    whoIs: (account, env) => Promise.resolve(account.login === undefined ? whoIn(ownDir(env)) : isFolderAccount(account) ? whoIn(accountFolder(account, env)) : {}),
     async logOut(env) {
       await claudeLogOut(env)
       // What was read of the login is not the next one's.

@@ -1,5 +1,5 @@
 // github's UI part: the package's `./dashboard` export. OpenAgent's own GitHub accounts, on the
-// Permissions page (`permissions.section`), with the dialog that adds one, which also fixes "Connect
+// Accounts page (`accounts.section`), with the dialog that adds one, which also fixes "Connect
 // GitHub" wherever its Node part says it (`attention.fix`); the account a run works as, a line of
 // the gear's menu under the message box (`composer.control` at `setup`), with the levels of the
 // Auto menu that open a pull request (`composer.auto`) and the branch it goes into; the repos its accounts
@@ -43,7 +43,7 @@ export default defineUiModule({
   name: 'github',
   hooks: {
     'ui.view': [
-      { place: 'permissions.section', id: 'accounts', label: 'Git host accounts', View: AccountsSection },
+      { place: 'accounts.section', id: 'accounts', label: 'Git host accounts', View: AccountsSection },
       { place: 'composer.control', id: 'account', at: 'setup', order: 80, View: AccountControl },
       { place: 'composer.control', id: 'pr-base', at: 'setup', order: 85, View: PrBaseControl },
       { place: 'chat.labels', id: 'prs', order: 90, View: RunPrs },
@@ -84,7 +84,7 @@ export default defineUiModule({
             })),
             ...(read.loading ? { loading: true } : {}),
             ...(read.unreached ? { unreached: 'GitHub did not answer: some repos are missing.' } : {}),
-            ...(read.noAccount ? { hint: 'To list your repos here, add your agent’s GitHub account in Permissions.' } : {}),
+            ...(read.noAccount ? { hint: 'To list your repos here, add your agent’s GitHub account in Settings › Accounts.' } : {}),
           }
         },
       },

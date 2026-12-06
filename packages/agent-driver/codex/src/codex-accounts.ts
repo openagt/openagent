@@ -71,8 +71,11 @@ export async function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv, 
 
 /** Who a Codex home is logged in as, as its login says: a name to show, and what tells two logins apart. */
 export interface CodexWho {
-  /** The person's name, else their email. */
+  /** The person's name. */
   name?: string
+  email?: string
+  /** The ChatGPT plan the login is on: `plus`, `pro`, `team`. */
+  plan?: string
   /** The person and the workspace together: the same in two homes is the same account. */
   key?: string
 }
@@ -87,10 +90,16 @@ export async function codexWho(home: string): Promise<CodexWho> {
     if (part === undefined) return {}
     const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as Record<string, unknown>
     const openai = (claims['https://api.openai.com/auth'] ?? {}) as Record<string, unknown>
-    const name = [claims['name'], claims['email']].find((value): value is string => typeof value === 'string' && value.trim() !== '')
+    const said = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined)
+    const [name, email, plan] = [said(claims['name']), said(claims['email']), said(openai['chatgpt_plan_type'])]
     const user = openai['chatgpt_user_id'] ?? claims['sub']
     const workspace = openai['chatgpt_account_id']
-    return { ...(name !== undefined ? { name: name.trim() } : {}), ...(typeof user === 'string' ? { key: `${user}/${typeof workspace === 'string' ? workspace : ''}` } : {}) }
+    return {
+      ...(name !== undefined ? { name } : {}),
+      ...(email !== undefined ? { email } : {}),
+      ...(plan !== undefined ? { plan } : {}),
+      ...(typeof user === 'string' ? { key: `${user}/${typeof workspace === 'string' ? workspace : ''}` } : {}),
+    }
   } catch {
     return {}
   }

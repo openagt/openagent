@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { UsageWindow } from '@openagt/hooks'
-import { accountsPath, addAccount, noteWindows } from './accounts.js'
+import { accountsPath, addAccount, noteWindows, renameAccount } from './accounts.js'
 import { testLogins } from './test-logins.js'
 import { USAGE_FRESH_MS, usageNow } from './usage.js'
 import { loginWiring } from './wiring.js'
@@ -60,6 +60,26 @@ test("a page is answered at once: first with what each account's last run saw, t
     await new Promise(resolve => setImmediate(resolve))
     assert.deepEqual(dani(await usageNow(wiring, key))?.windows, [{ window: 'five_hour', percentUsed: 30 }])
     assert.equal(readings, 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('an account renamed since the last reading is what its last run saw, under its new name, until the next reading', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'account-rotation-usage-now-'))
+  try {
+    const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
+    const path = accountsPath('codex', env)
+    addAccount('Dani', 'codex-dani', path)
+    noteWindows('Dani', [{ window: 'five_hour', percentUsed: 10, resetsAt: NOW + 3_600_000 }], NOW - 60_000, path)
+    const codex = testLogins('codex', { usage: async account => (account.login === undefined ? undefined : [{ window: 'five_hour', percentUsed: 20 }]) })
+    const wiring = { ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve([codex]) }
+    const key = 'test-renamed'
+    await usageNow(wiring, key)
+    await new Promise(resolve => setImmediate(resolve))
+    renameAccount('Dani', 'Dani W', path)
+    const names = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[] }[]).map(account => [account.name, account.windows[0]?.percentUsed])
+    assert.deepEqual(names(await usageNow(wiring, key)), [['This computer', undefined], ['Dani W', 10]])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

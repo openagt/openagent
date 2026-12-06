@@ -996,6 +996,15 @@ export interface SignInSaid {
   signal?: AbortSignal
 }
 
+/** Who a login is at its agent's service, what the agent keeps of it (#2529): each part where it is known. */
+export interface LoginWho {
+  /** The person's name there. */
+  name?: string
+  email?: string
+  /** The plan the account is on, as the service names it: `Max`, `pro`. */
+  plan?: string
+}
+
 /** What a sign-in came to: the login an added account keeps, or why there is none. */
 export type SignedIn = { ok: true; login: string } | { ok: false; error: string }
 
@@ -1011,8 +1020,8 @@ export interface AgentLogins {
   installed(): Promise<boolean>
   /** Whether the agent has a login of the person's own in `env`, from what it keeps: quick enough to ask before each turn, as asking the agent is not. */
   ownLoginThere(env: NodeJS.ProcessEnv): boolean
-  /** Who the person's own login is, as the agent knows them; none when it has no login of theirs, or keeps no name. */
-  ownName(env: NodeJS.ProcessEnv): Promise<string | undefined>
+  /** Who a login is at the agent's service, as the agent keeps it: the person's own (an account with no `login`) or an added one's. Empty where it keeps nothing of it: no login there. */
+  whoIs(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<LoginWho>
   /** Log the person's own login out, with the agent's own logout: their terminal is logged out with it. */
   logOut(env: NodeJS.ProcessEnv): Promise<void>
   /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` already is refused, where the agent can tell who an account is. */

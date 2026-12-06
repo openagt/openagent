@@ -97,7 +97,7 @@ test('Escape in a question over a working run closes the question and stops noth
   }, { callsEach: true })
 })
 
-test("a git account forgotten from its row in Settings › Permissions leaves the keyboard in Settings", needsChrome, async () => {
+test("a git account forgotten from its row in Settings › Accounts leaves the keyboard in Settings", needsChrome, async () => {
   await flow('forget-account', async page => {
     let forgotten = false
     const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
@@ -108,7 +108,7 @@ test("a git account forgotten from its row in Settings › Permissions leaves th
     )
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/forget`, route => ((forgotten = true), route.fulfill(answer({ ok: true }))))
     await page.reload()
-    await page.goto(`${new URL(page.url()).origin}/?settings=permissions`)
+    await page.goto(`${new URL(page.url()).origin}/?settings=accounts`)
     await page.getByRole('button', { name: 'More for @bob' }).click()
     await page.getByRole('menuitem', { name: 'Remove' }).click()
     await page.getByRole('group', { name: 'Remove @bob' }).getByRole('button', { name: 'Remove' }).click()

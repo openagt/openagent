@@ -49,6 +49,7 @@ export {
   type SessionLog,
   type SessionLogOptions,
   type SignedIn,
+  type LoginWho,
   type SignInSaid,
   type UsageWindow,
   type WrittenCard,

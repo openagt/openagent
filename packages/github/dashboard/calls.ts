@@ -37,7 +37,7 @@ export function missingWords(read: AccountsRead): string {
 /**
  * OpenAgent's GitHub accounts, read again at the pace the last answer calls for. The answer is
  * kept in this browser too: a place that opens later (the gear's menu, the next load's
- * Permissions) shows it from its first frame, never empty while the same question is asked again.
+ * Accounts) shows it from its first frame, never empty while the same question is asked again.
  */
 export function useAccounts(): { accounts: AccountsRead | undefined; state: ReadState; reload: () => Promise<void> } {
   const host = useModuleHost()

@@ -80,7 +80,7 @@ export {
   changeAccounts,
   addAccount,
   removeAccount,
-  nameOwnAccount,
+  renameAccount,
   useFirst,
   isLimited,
   usableAccounts,

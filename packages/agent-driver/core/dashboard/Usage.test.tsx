@@ -37,7 +37,7 @@ let added: { id: string; name: string; own: boolean }[] = []
 let agentState: Record<string, unknown> = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }
 vi.mock('./reads.js', () => ({ useQuota: () => view, useAgentStates: () => ({ states: [agentState], reload: async () => {} }) }))
 vi.mock('./accounts.js', () => ({ useAccounts: () => ({ view: { accounts: added } }) }))
-vi.mock('./AgentAccounts.js', () => ({ AddedAccountsUsage: () => null }))
+vi.mock('./AgentAccounts.js', () => ({ AccountsUsage: () => null }))
 
 const { Usage } = await import('./Usage.js')
 

@@ -30,7 +30,7 @@ import { server, useAccounts, type AccountsRead } from './calls.js'
 //
 // In the launcher its list picks the account every next run on this computer works as (the
 // catalog's `PICKED_GITHUB_ACCOUNT`, which a run reads where its options name none), or adds one;
-// with none picked, the one runs use (Permissions › Use for runs). With no account, the line says
+// with none picked, the one runs use (Accounts › Use for runs). With no account, the line says
 // so, and its press adds one. In a session it says the account its record keeps: a run recorded
 // before that was kept says it was not. In a profile's editor it is the profile's account, or none,
 // whatever the computer uses.

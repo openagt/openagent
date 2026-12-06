@@ -20,7 +20,7 @@ async function inDir(body: (dir: string) => Promise<void>): Promise<void> {
 
 /** A login as Codex keeps it, for a person in a workspace. */
 function auth(user: string, workspace: string, name?: string): string {
-  const claims = { sub: `auth0|${user}`, email: `${user}@example.com`, ...(name !== undefined ? { name } : {}), 'https://api.openai.com/auth': { chatgpt_user_id: user, chatgpt_account_id: workspace } }
+  const claims = { sub: `auth0|${user}`, email: `${user}@example.com`, ...(name !== undefined ? { name } : {}), 'https://api.openai.com/auth': { chatgpt_user_id: user, chatgpt_account_id: workspace, chatgpt_plan_type: 'pro' } }
   const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
   return JSON.stringify({ auth_mode: 'chatgpt', tokens: { id_token: `${part({ alg: 'none' })}.${part(claims)}.sig`, access_token: 'a', refresh_token: 'r', account_id: workspace } })
 }
@@ -106,7 +106,7 @@ test('a turn on an added account runs from a home with its own login and the con
     assert.equal(await readlink(join(home, 'config.toml')), join(base, 'config.toml'))
   }))
 
-test('who a Codex home is logged in as: the name, else the email; one person in one workspace is one account', () =>
+test('who a Codex home is logged in as: the name, the email and the plan, each where it is said; one person in one workspace is one account', () =>
   inDir(async dir => {
     const write = async (name: string, text: string) => (await mkdir(join(dir, name)), writeFile(join(dir, name, 'auth.json'), text))
     await write('a', auth('dani', 'ws-1', 'Dani'))
@@ -114,8 +114,8 @@ test('who a Codex home is logged in as: the name, else the email; one person in 
     await write('c', auth('dani', 'ws-2'))
     await write('d', 'not json')
     const [a, b, c, d] = await Promise.all(['a', 'b', 'c', 'd'].map(name => codexWho(join(dir, name))))
-    assert.equal(a!.name, 'Dani')
-    assert.equal(b!.name, 'dani@example.com')
+    assert.deepEqual([a!.name, a!.email, a!.plan], ['Dani', 'dani@example.com', 'pro'])
+    assert.deepEqual([b!.name, b!.email], [undefined, 'dani@example.com'])
     assert.equal(a!.key, b!.key)
     assert.notEqual(a!.key, c!.key)
     assert.deepEqual(d, {})

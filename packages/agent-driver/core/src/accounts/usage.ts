@@ -69,8 +69,17 @@ export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageA
   const last = lastReadings.get(key)
   const old = last?.usage === undefined || wiring.now() - last.at >= USAGE_FRESH_MS
   const taking = last?.taking ?? (old ? takeReading(wiring, key) : undefined)
-  const shown = last?.usage ?? (await recordedUsage(wiring))
+  const recorded = await recordedUsage(wiring)
+  const shown = last?.usage === undefined ? recorded : sameAccounts(last.usage, recorded)
   return taking ? ({ ...shown, reading: true } as UsageAnswer) : shown
+}
+
+/**
+ * The last reading for the accounts there are now: one it does not name (added, or renamed since,
+ * #2529) is what its last run saw until the next reading; one no longer there is left out.
+ */
+function sameAccounts(reading: Record<string, AccountUsage[]>, recorded: Record<string, AccountUsage[]>): Record<string, AccountUsage[]> {
+  return Object.fromEntries(Object.entries(recorded).map(([list, now]) => [list, now.map(account => reading[list]?.find(read => read.name === account.name) ?? account)]))
 }
 
 /** Take a reading now (`readUsage`), kept as the caller's last once taken; `recheck` takes one anew, and it is kept too. */
