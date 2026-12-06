@@ -187,7 +187,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
   }
 })
 
-test("the skills the plugins on in the project give its runs schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, and what could not be read of the plugins' is said", async () => {
+test("the skills the plugins on in the project give its runs schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no row's too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-plugins-'))
   const packages = await mkdtemp(join(tmpdir(), 'scheduler-plugin-packages-'))
   const write = async (root: string, name: string, frontMatter: string): Promise<string> => {
@@ -197,10 +197,10 @@ test("the skills the plugins on in the project give its runs schedule commands t
   }
   try {
     const skills = [
-      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  when: npx queue\n'), plugin: 'queue' },
+      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  when: npx queue\n'), plugin: 'queue', commands: ['/pkgs/queue/bin'] },
       { name: 'update-tickets', dir: await write(join(packages, 'tickets'), 'update-tickets', 'schedule:\n  every: 15m\n'), plugin: 'tickets' },
-      // A plugin's skill that schedules nothing, and one whose folder holds no skill file: neither gives a command.
-      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets' },
+      // A plugin's skill that schedules nothing, and one whose folder holds no skill file: neither gives a command. The first's command is still a check's: update-tickets' runs `tickets`.
+      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', commands: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
       { name: 'gone', dir: join(packages, 'gone'), plugin: 'gone' },
     ]
     const plugins = async (at: string) => {
@@ -215,6 +215,7 @@ test("the skills the plugins on in the project give its runs schedule commands t
         { name: 'work-queue', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE, AGENTS], plugin: 'queue' },
       ],
       unreadable: [{ skill: "the browser plugin's skills", reason: 'no skills today' }],
+      commandDirs: ['/pkgs/queue/bin', '/pkgs/tickets/bin'],
     })
     const queue = (await readSchedule(repo, plugins)).commands.find(c => c.name === 'work-queue')!
     assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a run on either agent')

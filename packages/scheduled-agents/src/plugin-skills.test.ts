@@ -35,7 +35,7 @@ test("the plugins' skills are read off the distribution handed down, as a run's 
   }
 })
 
-test("a plugin's skill that names its command is read with the folder of that command: its row's check runs it by name", async () => {
+test("a plugin's skill that names its command is read with the folder of that command: every row's check runs it by name", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-command-')))
   try {
     const pkg = join(dir, 'replies')

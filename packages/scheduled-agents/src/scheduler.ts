@@ -79,11 +79,24 @@ interface Wiring {
 
 /**
  * The PATH a check runs with: the folders of the commands the plugins' skills name first, as on their runs' agents', so a
- * check runs `github-auto-reply` by name, never through `npx`, which looks on npm, where it is not.
+ * check runs `github-auto-reply` or `tickets` by name, never through `npx`, which looks on npm, where it is not.
  */
-export function checkPath(schedule: Pick<Schedule, 'commands'>, path: string | undefined): string {
-  const dirs = [...new Set(schedule.commands.flatMap(command => command.commandDirs ?? []))]
+export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string | undefined): string {
+  const dirs = schedule.commandDirs ?? []
   return [...dirs, ...(path ?? '').split(delimiter).filter(dir => dir !== '' && !dirs.includes(dir))].join(delimiter)
+}
+
+/**
+ * A check run as a tick runs it, the same for a person trying a line: as the account runs work as
+ * at the git host, never the person's own `gh`, with the plugins' commands on its PATH. With no
+ * account to go as, nothing is asked.
+ */
+export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
+  return async (repo, shell, timeoutMs, lastRun, switchedOn) => {
+    const account = await gitHostEnv(repo)
+    if (!account.ok) return { ok: false, stdout: '', stderr: account.error }
+    return runCheck(repo, shell, timeoutMs, lastRun, switchedOn, { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) })
+  }
 }
 
 /**
@@ -108,12 +121,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     now,
     sweep: () => sweep(repo, { host, isAlive: isPidAlive, now, git, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
-    // As the account runs work as at the git host: never the person's own `gh`. With none, nothing is asked.
-    check: async (shell, lastRun, switchedOn) => {
-      const account = await gitHostEnv(repo)
-      if (!account.ok) return { ok: false, stdout: '', stderr: account.error }
-      return runCheck(repo, shell, checkMs, lastRun, switchedOn, { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) })
-    },
+    check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo), command),
     lastStart: command => lastStart(repo, command, schedule, host),
     inFlight: command => inFlight(repo, command, schedule, host),

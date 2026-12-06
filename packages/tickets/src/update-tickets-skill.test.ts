@@ -22,15 +22,21 @@ async function whenCheck(): Promise<string> {
   return block.join('\n')
 }
 
-/** Runs the check against a tracker with nothing changed (`gh` lists nothing) and tickets with the given meta and list, and returns what it printed. */
-async function due(meta: object, tickets: object[]): Promise<unknown> {
+/**
+ * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists `changed`
+ * and tickets with the given meta and list, and returns what it printed. With no meta, `tickets`
+ * fails as a command the shell cannot find does.
+ */
+async function due(meta: object | undefined, tickets: object[], changed: object[] = []): Promise<unknown> {
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
-    await writeFile(join(bin, 'gh'), '#!/bin/sh\necho "[]"\n')
-    await writeFile(join(bin, 'tickets'), `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
+    // The search the check asks for decides what `gh` finds: none since a time that is no time.
+    await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'updated:>=20'*) echo '${JSON.stringify(changed)}' ;;\n  *) echo '[]' ;;\nesac\n`)
     await chmod(join(bin, 'gh'), 0o755)
+    const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
+    await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
-    const { stdout } = await promisify(execFile)('bash', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) } })
+    const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) } })
     return JSON.parse(stdout)
   } finally {
     await rm(bin, { recursive: true, force: true })
@@ -45,6 +51,12 @@ test('a project whose tickets were never imported is due for an update, whether 
   assert.notDeepEqual(await due({}, [TICKET]), [])
   assert.notDeepEqual(await due({}, []), [])
   assert.deepEqual(await due({ lastImportedAt: '2026-12-03T10:00:00Z' }, [TICKET]), [], 'once imported, an update waits for a change on the tracker')
+})
+
+test('an issue changed since the last import is due; a check that cannot read the last import fails, never saying there is no work', async () => {
+  assert.deepEqual(await due({ lastImportedAt: '2026-12-03T10:00:00Z' }, [], [{ number: 27 }]), [{ number: 27 }])
+  // With no `tickets` on its PATH, the check asked the tracker for what changed since no time, which is nothing: three days of new issues went unseen.
+  await assert.rejects(due(undefined, []), (err: { code?: number; stderr?: string }) => err.code !== 0 && /tickets/.test(err.stderr ?? ''))
 })
 
 test("the first update over tickets written here matches the tracker to them instead of refusing", async () => {
