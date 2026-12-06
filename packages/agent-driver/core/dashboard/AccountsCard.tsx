@@ -5,6 +5,7 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
+import { timeUntil } from './AgentAccounts.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
@@ -116,14 +117,6 @@ async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'
 
 /** What `list` says beside the accounts: the agents whose program this computer does not have, whose account cannot be added yet. */
 type Listed = { notInstalled?: AgentId[] }
-
-/** How long until `until`, in a few words. */
-function inWords(until: number, now: number): string {
-  const minutes = Math.ceil((until - now) / 60_000)
-  if (minutes < 60) return `${Math.max(minutes, 1)} min`
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
-}
 
 /** What each usage window is called under its ring, and in a sentence. */
 const WINDOWS: Record<string, { label: string; said: string }> = {
@@ -421,7 +414,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, free in ${inWords(account.limitedUntil!, now)}` : source(account)}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : source(account)}</span>
         </span>
         <MoreHorizontal className={cn('size-4 shrink-0 self-center text-muted-foreground transition-opacity', isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
         {reading ? (

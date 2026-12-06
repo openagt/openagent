@@ -15,6 +15,8 @@ export interface AccountWindow {
   label: string
   /** How much of it is gone, 0-100. */
   percent: number
+  /** When it resets, epoch ms, when the reading said. */
+  resetsAt?: number
 }
 
 /** One account as the menu and the usage card show it. */
@@ -39,7 +41,7 @@ export interface AccountRow {
 
 export interface AccountsView {
   accounts: AccountRow[]
-  /** When it was read, so "free in 2 h" is counted from the same now. */
+  /** When it was read, so "resets in 2 h" is counted from the same now. */
   now: number
 }
 
@@ -77,7 +79,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       name: account.who ?? account.name,
       own: account.own,
       ...(account.signedOut ? { loggedOut: true as const } : {}),
-      windows: (usage?.windows ?? []).flatMap(window => (LABELS[window.window] !== undefined ? [{ label: LABELS[window.window]!, percent: window.percentUsed }] : [])),
+      windows: (usage?.windows ?? []).flatMap(window => (LABELS[window.window] !== undefined ? [{ label: LABELS[window.window]!, percent: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : [])),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
       ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil } : {}),
     }

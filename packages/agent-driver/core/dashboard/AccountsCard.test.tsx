@@ -86,7 +86,7 @@ describe('AccountsCard', () => {
     await screen.findByRole('button', { name: 'Details of Ada' })
     await waitFor(() => expect(ring('Ada', 'week')).toBe('61'))
     expect(ring('Ada', '5 h')).toBe('2')
-    expect(screen.getByText('limited, free in 3 h')).toBeTruthy()
+    expect(screen.getByText('limited, resets in 3 h')).toBeTruthy()
     expect(ring('Old', '5 h')).toBe('40')
     expect(within(screen.getByRole('region', { name: 'Codex' })).getByRole('meter', { name: 'month' }).getAttribute('aria-valuenow')).toBe('10')
     // Work is at its limit, so Ada is the one runs take.
