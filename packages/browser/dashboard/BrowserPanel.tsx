@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, CornerDownRight, MousePointer2, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, CornerDownRight, Globe, MousePointer2, RotateCw } from 'lucide-react'
 import { Button, Input, PaneNote, useModuleHost, type UiPaneProps } from '@openagt/ui/module'
 import { KEPT_LINES } from '../src/console.js'
 import type { ScreenInput } from '../src/screen.js'
@@ -17,6 +17,17 @@ const MOVE_EVERY_MS = 60
 const TAP_SLACK = 8
 /** localStorage key that is there while this person keeps the console open. */
 const CONSOLE_OPEN_KEY = 'oa.browser-console'
+
+/** What the pane shows while the session has no browser, as T3 Code's empty browser: a globe, its title, and a grey sentence under them. */
+function NoBrowser() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 self-stretch p-6 text-center">
+      <Globe aria-hidden className="mb-2 size-6 text-muted-foreground" />
+      <p className="text-sm">No browser yet</p>
+      <p className="max-w-xs text-xs text-muted-foreground">No browser is open in this session. When the agent opens one, it shows here, live.</p>
+    </div>
+  )
+}
 
 /**
  * The Browser pane: the browser the session's agent opened, live. The address bar (back, forward,
@@ -76,6 +87,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
         <Input
           name="page-address"
           aria-label="Address"
+          placeholder="Search or enter URL"
           className="h-7 min-w-0 flex-1 text-sm"
           spellCheck={false}
           autoComplete="off"
@@ -115,7 +127,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
           />
         </Hand>
         {live && agent && picture && <AgentPointer at={agent.at} n={agent.n} canvas={canvas} picture={picture} />}
-        {!live && <PaneNote>No browser is open in this session. When the agent opens one, it shows here, live.</PaneNote>}
+        {!live && <NoBrowser />}
       </div>
       {live && <Console lines={lines} />}
     </div>

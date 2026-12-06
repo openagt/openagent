@@ -3,7 +3,7 @@ import { ChevronRight, X } from 'lucide-react'
 import { useIsMobile } from '../lib/use-mobile.js'
 import type { RunEvent } from '@openagt/hooks'
 import { panesPage } from '../lib/panes.js'
-import { revealSubagent, useRevealedSubagent } from '../lib/reveal-change.js'
+import { revealSubagent, useRevealedSubagent } from '../lib/reveal.js'
 import { arrange, subagentRows, subagentTranscript, type SubagentRow } from '../lib/subagents.js'
 import { formatElapsed } from '../lib/format-date.js'
 import { anyModelName, useAgents } from '../lib/agents.js'
@@ -317,7 +317,7 @@ function Shown({ row, events, onClose }: { row: SubagentRow; events: readonly Ru
 /**
  * What the subagent was told, as a message, and what it runs on ("Model …", as its card says it). One
  * that did not end well says how.
- * How long it has worked is the log's own moving line at its end, as the chat says it.
+ * How long it has worked is the log's own "Working for" line under it, from its start, as the chat says it under a prompt.
  */
 function PaneHead({ row }: { row: SubagentRow }) {
   const models = useAgents()

@@ -166,3 +166,24 @@ export function turnWork(events: readonly RunEvent[]): Map<RunEvent | undefined,
   close()
   return work
 }
+
+/** The events that tell nothing of whether the agent is still at its turn: bookkeeping beside it. */
+const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', 'account', 'session', 'notice'])
+
+/**
+ * Whether the log's last turn has ended, by the log itself: the last thing the agent did after its
+ * prompt is settling its turn (`result`), or the run's end. Until then the turn is shown whole,
+ * whatever else says the agent stopped (a list of runs read late, a message on its way that the run already took).
+ */
+export function lastTurnEnded(events: readonly RunEvent[]): boolean {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind === 'end') return true
+    if (e.kind !== 'driver') continue
+    if (e.event.type === 'result') return true
+    if (ASIDE.has(e.event.type)) continue
+    // The prompt with nothing after it, a line, a call, a wait on work in the background: the turn goes on.
+    return false
+  }
+  return false
+}

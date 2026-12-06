@@ -20,8 +20,7 @@ export interface LogWindow {
   /**
    * Of the lines before `from`, the ones a page counts or reads and draws no row for: the session's
    * boundaries and ids, what each turn cost, its errors, each turn's end (without its text); and,
-   * of the turn `from` cuts through, its prompt and the files its edits changed (without what the
-   * calls printed). Whatever else was before is asked for with {@link olderFrom}.
+   * of the turn `from` cuts through, its prompt. Whatever else was before is asked for with {@link olderFrom}.
    */
   earlier: RunEvent[]
   /**
@@ -110,10 +109,7 @@ function readEarlier(event: RunEvent, inTurn: boolean): RunEvent | undefined {
   const driven = event.event
   if (driven.type === 'error') return event
   if (driven.type === 'result') return driven.text === '' ? event : { ...event, event: { ...driven, text: '' } }
-  if (!inTurn) return undefined
-  if (driven.type === 'start') return event
-  if (driven.type === 'output' && driven.changed !== undefined && driven.changed.length > 0) return withoutLongTexts(event)
-  return undefined
+  return inTurn && driven.type === 'start' ? event : undefined
 }
 
 /** The messages sent before `before`, each with how the agent's last words before the next message start. */

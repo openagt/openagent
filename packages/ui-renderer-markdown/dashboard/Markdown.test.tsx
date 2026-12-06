@@ -45,12 +45,63 @@ describe('Markdown tables (#869)', () => {
     expect(container.querySelector('[data-markdown]')?.hasAttribute('data-streaming')).toBe(false)
   })
 
-  test("an answer's table has a press under it that copies it as it was written", () => {
-    const written: string[] = []
-    Object.assign(navigator, { clipboard: { writeText: (text: string) => (written.push(text), Promise.resolve()) } })
+  /** What the table's copy menu wrote to the clipboard: each item's parts, by type, read as text (a PNG as its blob's type). */
+  async function copiedAs(choice: string): Promise<Record<string, string>[]> {
+    const written: Record<string, string>[] = []
+    class Item {
+      constructor(readonly parts: Record<string, Blob | Promise<Blob>>) {}
+    }
+    Object.assign(globalThis, { ClipboardItem: Item })
+    const read = async (type: string, part: Blob | Promise<Blob>) => [type, type.startsWith('image/') ? (await part).type : await (await part).text()]
+    Object.assign(navigator, {
+      clipboard: {
+        write: async (items: Item[]) => {
+          for (const item of items) written.push(Object.fromEntries(await Promise.all(Object.entries(item.parts).map(([type, part]) => read(type, part)))))
+        },
+      },
+    })
+    render(<Markdown text={'| name | says |\n| --- | --- |\n| `a.ts` | **one**, <two> |\n| b "c" | three |'} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: choice }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+    return written
+  }
+
+  test("an answer's table has a press under it that opens a menu of the ways to copy it", async () => {
     render(<Markdown text={'| col a | col b |\n| --- | --- |\n| one | two |'} />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy the table' }))
-    expect(written).toEqual(['| col a | col b |\n| --- | --- |\n| one | two |'])
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy as CSV', 'Copy as HTML', 'Copy as PNG'])
+  })
+
+  test('Copy as CSV takes the words the table shows, a cell with a comma or a quote quoted', async () => {
+    expect(await copiedAs('Copy as CSV')).toEqual([{ 'text/plain': 'name,says\na.ts,"one, <two>"\n"b ""c""",three' }])
+  })
+
+  test('Copy as HTML takes a plain table of its words, as a table to a rich text and as its markup to a plain one', async () => {
+    const html = '<table><thead><tr><th>name</th><th>says</th></tr></thead><tbody><tr><td>a.ts</td><td>one, &lt;two&gt;</td></tr><tr><td>b "c"</td><td>three</td></tr></tbody></table>'
+    expect(await copiedAs('Copy as HTML')).toEqual([{ 'text/html': html, 'text/plain': html }])
+  })
+
+  test('Copy as PNG takes a picture of the table, its words drawn where they stand', async () => {
+    const drawn: string[] = []
+    const calls = { fillText: (text: string) => void drawn.push(text), measureText: () => ({ fontBoundingBoxDescent: 3 }) }
+    // Any other call of the canvas's draws nothing, and its settings are taken.
+    const context = new Proxy(calls, { get: (target, name) => (name in target ? target[name as keyof typeof target] : () => undefined), set: () => true })
+    const stubs: [object, string, unknown][] = [
+      [HTMLCanvasElement.prototype, 'getContext', () => context],
+      [HTMLCanvasElement.prototype, 'toBlob', (done: (blob: Blob) => void) => done(new Blob([''], { type: 'image/png' }))],
+      [Range.prototype, 'getClientRects', () => [new DOMRect(0, 0, 10, 16)]],
+      [Range.prototype, 'getBoundingClientRect', () => new DOMRect(0, 0, 10, 16)],
+    ]
+    const was = stubs.map(([on, name]) => Object.getOwnPropertyDescriptor(on, name))
+    for (const [on, name, value] of stubs) Object.defineProperty(on, name, { value, configurable: true, writable: true })
+    try {
+      expect(await copiedAs('Copy as PNG')).toEqual([{ 'image/png': 'image/png' }])
+      expect(drawn).toEqual(['name', 'says', 'a.ts', 'one', ',', '<two>', 'b', '"c"', 'three'])
+    } finally {
+      stubs.forEach(([on, name], i) => (was[i] ? Object.defineProperty(on, name, was[i]) : Reflect.deleteProperty(on, name)))
+    }
   })
 })
 
@@ -75,6 +126,18 @@ describe('Markdown links (#948)', () => {
     expect(name.getAttribute('title')).toBe('/Users/me/repo/PROJECT.md')
     expect(screen.getByText('the test').getAttribute('title')).toBe('src/a.test.ts')
     expect(document.body.textContent).toContain('Added PROJECT.md and the test.')
+  })
+
+  test("a link to a file has the mark of the file's kind before its name, and a link to a folder a folder's", () => {
+    render(<Markdown text={'See [a.ts](src/a.ts#L12), [LICENSE](LICENSE), [Makefile](Makefile), [the UI](packages/ui) and [docs](docs/).'} />)
+    const mark = (name: string) => {
+      const code = screen.getByText(name)
+      expect(code.tagName).toBe('CODE')
+      expect(code.firstElementChild!.getAttribute('aria-hidden')).toBe('true')
+      return code.querySelector('[data-folder]') ? 'folder' : code.firstElementChild!.querySelector('svg') ? 'file' : 'none'
+    }
+    expect(['a.ts', 'LICENSE', 'Makefile', 'the UI', 'docs'].map(mark)).toEqual(['file', 'file', 'file', 'folder', 'folder'])
+    expect(document.body.textContent).toContain('See a.ts, LICENSE, Makefile, the UI and docs.')
   })
 
   test('a javascript: target stays plain text', () => {
@@ -214,18 +277,29 @@ describe('Markdown lists', () => {
   test('a code block in a message is as wide as the message, under a strip that names its language and holds its copy button, which takes the code and says so to a screen reader', async () => {
     const written: string[] = []
     Object.assign(navigator, { clipboard: { writeText: (text: string) => { written.push(text); return Promise.resolve() } } })
-    render(<Markdown text={'```bash\nnpm test\n```'} />)
-    const block = document.querySelector('[data-language="bash"]')!
+    render(<Markdown text={'```ts\nnpm test\n```'} />)
+    const block = document.querySelector('[data-language="ts"]')!
     expect(block.className.split(' ')).toContain('w-full')
     expect(block.className).not.toContain('w-fit')
     // The strip is over the lines: the language at its start, the presses at its end.
     const strip = block.firstElementChild!
     expect(strip.nextElementSibling!.tagName).toBe('PRE')
-    expect(strip.firstElementChild!.textContent).toBe('bash')
+    expect(strip.firstElementChild!.textContent).toBe('ts')
     expect(Array.from(strip.querySelectorAll('button')).map(button => button.getAttribute('aria-label'))).toEqual(['Wrap the lines', 'Copy the code'])
     fireEvent.click(screen.getByRole('button', { name: 'Copy the code' }))
     await waitFor(() => expect(written).toEqual(['npm test']))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
+  test("a shell's code block shows a terminal in its strip, in place of the language's name, which a screen reader still hears", () => {
+    for (const language of ['bash', 'sh', 'zsh', 'shell']) {
+      render(<Markdown text={`\`\`\`${language}\nnpm test\n\`\`\``} />)
+      const mark = document.querySelector(`[data-language="${language}"]`)!.firstElementChild!.firstElementChild!
+      expect(mark.tagName.toLowerCase()).toBe('svg')
+      expect(mark.getAttribute('aria-label')).toBe(language)
+      expect(mark.closest('div')!.textContent).toBe('')
+      cleanup()
+    }
   })
 
   test('a code block fenced as no language says "text"', () => {

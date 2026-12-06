@@ -1,10 +1,8 @@
-import type { RunEvent } from '@openagt/hooks'
-
-// The files an agent's edits changed, turn by turn, off the log: each edit's own account of what
-// it did to its file (the `changed` of a tool call's output), summed for each file of a turn.
+// The files an agent's edits changed, off the log: each edit's own account of what it did to its
+// file (the `changed` of a tool call's output), summed for each file, as a step of edits says them.
 // A file changed by a shell command is no edit and is not here: the Changes pane lists it.
 
-/** One file a turn's edits changed. */
+/** One file the edits changed. */
 export interface ChangedFile {
   /** The file's path in the agent's checkout, as the Changes pane names it. */
   path: string
@@ -12,7 +10,7 @@ export interface ChangedFile {
   name: string
   added: number
   removed: number
-  /** An edit of the turn made the file. */
+  /** One of the edits made the file. */
   created: boolean
 }
 
@@ -36,15 +34,6 @@ export function inCheckout(path: string, workspace: string | undefined): string 
 export function inProject(path: string, workspace: string | undefined): boolean {
   const root = workspace?.replace(/\/+$/, '')
   return root === undefined || !path.startsWith('/') || path.startsWith(`${root}/`)
-}
-
-/** What an event says its tool call changed, if it is the output of one that changed a file. */
-function changedBy(e: RunEvent): readonly FileEdit[] {
-  return e.kind === 'driver' && e.event.type === 'output' ? (e.event.changed ?? []) : []
-}
-
-function isPrompt(e: RunEvent): boolean {
-  return e.kind === 'driver' && e.event.type === 'start'
 }
 
 /** What one edit says it did to one file, as its coding agent reports it. */
@@ -71,47 +60,4 @@ export function sumEdits(edits: readonly FileEdit[], workspace?: string | undefi
     files.set(path, { ...file, added: file.added + edit.added, removed: file.removed + edit.removed, created: file.created || edit.created === true })
   }
   return [...files.values()].map(file => (file.created ? { ...file, added: Math.max(0, file.added - file.removed), removed: 0 } : file))
-}
-
-/** The events that tell nothing of whether the agent is still at its turn: bookkeeping beside it. */
-const ASIDE = new Set(['tokens', 'context', 'thinking', 'rate-limit', 'model', 'account', 'session', 'notice'])
-
-/**
- * Whether the log's last turn has ended, by the log itself: the last thing the agent did after its
- * prompt is settling its turn (`result`), or the run's end. The card of a turn's files closes the
- * turn, so it waits for this, whatever else says the agent stopped (a list of runs read late, a
- * message on its way that the run already took): drawn before, it stood at the chat's end with the
- * agent's new lines coming in above it (2026-12-03), while the Changes pane lists the files live.
- */
-export function lastTurnEnded(events: readonly RunEvent[]): boolean {
-  for (let at = events.length - 1; at >= 0; at--) {
-    const e = events[at]!
-    if (e.kind === 'end') return true
-    if (e.kind !== 'driver') continue
-    if (e.event.type === 'result') return true
-    if (ASIDE.has(e.event.type)) continue
-    // The prompt with nothing after it, a line, a call, a wait on work in the background: the turn goes on.
-    return false
-  }
-  return false
-}
-
-/**
- * The files each turn's edits changed (see {@link sumEdits}): `ended` under the prompt that ended
- * the turn, `last` for the turn no prompt has ended yet. A turn that changed no file of the project has no entry.
- */
-export function turnChanges(events: readonly RunEvent[], workspace: string | undefined): { ended: Map<RunEvent, ChangedFile[]>; last: ChangedFile[] } {
-  const ended = new Map<RunEvent, ChangedFile[]>()
-  let turn: FileEdit[] = []
-  for (const e of events) {
-    if (isPrompt(e)) {
-      // A turn whose edits were all outside the checkout (the agent's notes in its home folder) changed no file of the project: no entry.
-      const files = sumEdits(turn, workspace)
-      if (files.length > 0) ended.set(e, files)
-      turn = []
-      continue
-    }
-    turn.push(...changedBy(e))
-  }
-  return { ended, last: sumEdits(turn, workspace) }
 }

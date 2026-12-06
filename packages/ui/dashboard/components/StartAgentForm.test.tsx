@@ -235,15 +235,19 @@ describe('StartAgentForm (#1774)', () => {
     }
   })
 
-  test('while the start is asked for, the form says "Starting session", the chat\'s own first line, and nothing once it answers', async () => {
+  test('while the start is asked for, the form says nothing of it, no dots and no words: the log\'s own last row says it', async () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     let answer!: (result: { agentId: string }) => void
     start.mockReturnValue(new Promise(resolve => (answer = resolve)))
-    render(<StartAgentForm {...props} />)
+    const { container } = render(<StartAgentForm {...props} />)
+    act(() => (composerProps.current.onLoaded as (label: string, replaced: boolean) => void)('footer', false))
     fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Starting session'))
-    answer({ agentId: 'r1' })
-    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    // Long past the moment a start used to be said in.
+    await act(() => new Promise(resolve => setTimeout(resolve, 400)))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(container.querySelector('.dot-wave')).toBeNull()
+    await act(async () => answer({ agentId: 'r1' }))
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   test('on the Overview the notes hang under the box\'s row: the page\'s own line is right above the box, and a note there would be drawn across it', async () => {
@@ -261,18 +265,6 @@ describe('StartAgentForm (#1774)', () => {
     act(() => (composerProps.current.onLoaded as (label: string, replaced: boolean) => void)('footer', false))
     expect(screen.getByRole('status').textContent).toBe('footer loaded — review or edit, then Start')
     expect(screen.getByRole('status').parentElement!.dataset.testid).toBe('notes')
-  })
-
-  test('a start refused in a moment is not preceded by a flash of "Starting session"', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
-    let answer!: (result: undefined) => void
-    start.mockReturnValue(new Promise(resolve => (answer = resolve)))
-    render(<StartAgentForm {...props} />)
-    fireEvent.click(screen.getByText('submit-typed'))
-    await act(async () => {})
-    expect(screen.queryByText('Starting session')).toBeNull()
-    await act(async () => answer(undefined))
-    expect(screen.queryByText('Starting session')).toBeNull()
   })
 
   test('a refused start gives the prompt the focus, however Start was pressed: typing goes on in it', async () => {

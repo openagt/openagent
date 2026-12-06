@@ -276,74 +276,6 @@ describe('ChangesPanel commits', () => {
 })
 
 // A changed file asked for from the chat (the row of a file at the end of a turn).
-describe('ChangesPanel, a file asked for from the chat', () => {
-  // Each ask is later than every one before it, across the tests too.
-  let asks = 1000
-  const ask = (path: string) => ({ path, at: ++asks })
-  const pressed = () => within(list()).getAllByRole('button').filter(row => row.getAttribute('aria-pressed') === 'true').map(row => row.textContent)
-
-  test('the file asked for is the one picked, not the first; a later click in the list stands; a new ask picks again', async () => {
-    const first = ask('src/app.ts')
-    const { rerender } = render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={first} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-    await waitFor(() => expect(readDiff).toHaveBeenCalledWith(expect.anything(), 'p1', 'src/app.ts', 'run-1', undefined, false))
-    fireEvent.click(row(/new\.ts/))
-    rerender(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={first} activity={1} />)
-    expect(row(/new\.ts/).getAttribute('aria-pressed')).toBe('true')
-    rerender(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={ask('src/app.ts')} activity={1} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-  })
-
-  test('an ask already taken is not taken again by a pane opened later', async () => {
-    const taken = ask('src/new.ts')
-    const first = render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={taken} />)
-    await waitFor(() => expect(row(/new\.ts/).getAttribute('aria-pressed')).toBe('true'))
-    first.unmount()
-    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={taken} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-  })
-
-  test('with a commit picked, the ask goes back to "All changes" and picks the file there', async () => {
-    const commit = { sha: 'b'.repeat(40), short: 'bbbbbbb', subject: 'Change the app', at: '2026-10-04T10:00:00.000Z' }
-    readCommits.mockResolvedValue([commit])
-    readCommit.mockResolvedValue({ 'src/app.ts': { status: 'modified', committed: true } })
-    const { rerender } = render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Change the app/ }))
-    await waitFor(() => expect(screen.getByText('bbbbbbb Change the app')).toBeTruthy())
-    rerender(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={ask('src/new.ts')} />)
-    await waitFor(() => expect(screen.getByTitle(NOT_MERGED)).toBeTruthy())
-    expect(pressed().some(text => text?.includes('new.ts'))).toBe(true)
-  })
-
-  test('a file asked for that the list does not hold leaves the first file picked', async () => {
-    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={ask('gone.md')} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-  })
-
-  test('an ask for all of them ("See all"): "All changes" from its first diff, a file clicked before or a commit picked forgotten', async () => {
-    const commit = { sha: 'c'.repeat(40), short: 'ccccccc', subject: 'Change the app', at: '2026-10-04T10:00:00.000Z' }
-    readCommits.mockResolvedValue([commit])
-    readCommit.mockResolvedValue({ 'src/app.ts': { status: 'modified', committed: true } })
-    const { rerender } = render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
-    fireEvent.click(await waitFor(() => row(/new\.ts/)))
-    expect(row(/new\.ts/).getAttribute('aria-pressed')).toBe('true')
-    const scrolled = vi.spyOn(Element.prototype, 'scrollTo')
-    rerender(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={{ at: ++asks }} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-    expect(scrolled.mock.contexts).toEqual([screen.getByLabelText('Diffs')])
-    expect(scrolled.mock.calls).toEqual([[{ top: 0 }]])
-    fireEvent.click(screen.getByRole('button', { name: /Change the app/ }))
-    await waitFor(() => expect(screen.getByText('ccccccc Change the app')).toBeTruthy())
-    rerender(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={{ at: ++asks }} />)
-    await waitFor(() => expect(screen.getByTitle(NOT_MERGED)).toBeTruthy())
-  })
-
-  test('a file asked for by its whole path on disk is the listed file that path ends with', async () => {
-    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={ask('/repo/.branches/agent-1/src/app.ts')} />)
-    await waitFor(() => expect(row(/app\.ts/).getAttribute('aria-pressed')).toBe('true'))
-  })
-})
-
 describe('ChangesPanel, as Claude Code on the web draws it', () => {
   test('each file shows its lines added and removed, a count of none too: in the list, and at the end of its diff\'s bar', async () => {
     readRun.mockResolvedValue({ source: 'checkout', changes: { 'src/app.ts': { status: 'modified', committed: true, added: 3, removed: 0 } }, merged: false, from: 'main', to: 'agent-x' })
@@ -496,12 +428,6 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     fireEvent.click(screen.getByLabelText('The pane’s settings'))
     fireEvent.click(await screen.findByText('Refresh'))
     await waitFor(() => expect(readDiff).toHaveBeenCalledTimes(6))
-  })
-
-  test('a file asked for from the chat is scrolled to', async () => {
-    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
-    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} reveal={{ path: 'old.txt', at: 99_999 }} />)
-    await waitFor(() => expect(scrolled.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'old.txt' })))
   })
 })
 

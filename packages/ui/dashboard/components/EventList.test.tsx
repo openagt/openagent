@@ -106,6 +106,20 @@ describe('EventList conversation rows', () => {
     expect(screen.queryByText('agent')).toBeNull()
   })
 
+  test("a message sent after an answer stands 18 under it: the rows' 12 apart and 6 of its own", () => {
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'first' } },
+      { kind: 'driver', event: { type: 'text', text: 'Answered.' } },
+      { kind: 'driver', event: { type: 'result', text: 'Answered.' } },
+      { kind: 'driver', event: { type: 'start', prompt: 'second' } },
+    ]
+    render(<EventList events={events} stick={false} />)
+    const rows = screen.getAllByLabelText('Your message').map(box => box.closest('[data-message-id]')!)
+    expect(rows[0]!.closest('[data-slot="message-scroller-content"]')!.className.split(' ')).toContain('gap-3')
+    expect(rows[1]!.className.split(' ')).toContain('mt-1.5')
+    expect(rows[1]!.className).not.toMatch(/(^| )mt-3( |$)/)
+  })
+
   test('no row wears a label saying its kind, and the rows sit in one centered column', () => {
     const events: RunEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'go' } },
@@ -1423,6 +1437,18 @@ describe('EventList finished turns', () => {
     expect(screen.queryByText('Half way.')).toBeNull()
   })
 
+  test('where the agent used its browser is behind the line with its other steps; in a turn still going on it stays shown', () => {
+    const looked = (seconds: number): RunEvent => ({ kind: 'screen', url: 'http://127.0.0.1:1/?t=x', label: `browser · localhost:3000/${seconds}`, at: at(seconds) })
+    const browsing = [prompt('go', 0), said('Looking at it.', 5), looked(20), ran('one', 30), looked(40), said('All done.', 130)]
+    render(<EventList events={[...browsing, settled(131)]} stick={false} />)
+    expect(screen.queryByText(/^browser ·/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(screen.getAllByText(/^browser ·/).map(row => row.textContent)).toEqual(['browser · localhost:3000/20', 'browser · localhost:3000/40'])
+    cleanup()
+    render(<EventList events={browsing} working stick={false} />)
+    expect(screen.getAllByText(/^browser ·/)).toHaveLength(2)
+  })
+
   test('a turn still going on is shown whole, and one that failed too', () => {
     const { rerender } = render(<EventList events={turn.slice(0, 5)} working stick={false} />)
     expect(screen.queryByRole('button', { name: /^Worked/ })).toBeNull()
@@ -1455,8 +1481,8 @@ describe('EventList finished turns', () => {
   })
 })
 
-// A row for each file a turn's edits changed, at the end of the turn.
-describe('EventList changed files', () => {
+// A turn that edited files ends on its answer, as T3 Code's: no card of the files under it; the Changes pane counts them.
+describe('EventList a turn that edited files', () => {
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
   const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
   const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Done.' } }
@@ -1467,70 +1493,18 @@ describe('EventList changed files', () => {
     { kind: 'driver', event: { type: 'action', label: 'Edit', detail: path, id } },
     { kind: 'driver', event: { type: 'output', id, text: 'ok', changed: [{ path, added, removed }] } },
   ]
-  const rows = () => screen.queryAllByRole('list', { name: 'Files changed' }).map(list => list.textContent)
 
-  test('an ended turn\'s files are a row each right after its last row, before the next prompt; the last turn\'s close the chat', () => {
-    const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), { ...said }, prompt('more'), ...edit('c2', `${WS}/src/b.ts`, 5, 0), { ...said }, settled]
-    render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
-    // Each ended turn is its line and what the agent said last; the steps are behind the line.
-    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-turn:2', 'turn:2', 'fold-turn:2', '7', 'changes-last'])
-    // Opened, the first turn's work opens with the session's set-up: no row of its own.
-    fireEvent.click(screen.getAllByRole('button', { name: /^Worked/ })[0]!)
-    expect(ids().slice(0, 4)).toEqual(['turn:1', 'fold-turn:1', '1', '3'])
-    expect(rows()).toEqual(['A.md+2 −1', 'b.ts+5 −0'])
-  })
-
-  test('a turn that ended on its files has its copy and time under their card, as Claude Code puts them, and none under what was said', () => {
+  test('has no card of its files: each turn is its line and its answer, the answer with its copy and time under it', () => {
     const at = '2026-09-25T10:04:05.000Z'
-    const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), { ...said, at }, prompt('more'), ...edit('c2', `${WS}/b.ts`, 5, 0), { ...said, at }, settled]
+    const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), { ...said, at }, prompt('more'), ...edit('c2', `${WS}/src/b.ts`, 5, 0), { ...said, at }, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
-    const rowOf = (id: string) => document.querySelector(`[data-message-id="${id}"]`) as HTMLElement
-    for (const id of ['changes-turn:2', 'changes-last']) {
-      expect(within(rowOf(id)).getByRole('button', { name: 'Copy this message' })).toBeTruthy()
-      expect(rowOf(id).querySelector('time')?.getAttribute('datetime')).toBe(at)
+    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'turn:2', 'fold-turn:2', '7'])
+    expect(screen.queryByRole('list', { name: 'Files changed' })).toBeNull()
+    for (const id of ['3', '7']) {
+      const row = document.querySelector(`[data-message-id="${id}"]`) as HTMLElement
+      expect(within(row).getByRole('button', { name: 'Copy this message' })).toBeTruthy()
+      expect(row.querySelector('time')?.getAttribute('datetime')).toBe(at)
     }
-    for (const id of ['3', '7']) expect(within(rowOf(id)).queryByRole('button', { name: 'Copy this message' })).toBeNull()
-  })
-
-  test('while the agent works on a turn, that turn\'s files are not listed yet', () => {
-    const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
-    const { rerender } = render(<EventList events={events} working stick={false} />)
-    expect(rows()).toEqual([])
-    rerender(<EventList events={events} stick={false} />)
-    expect(rows()).toHaveLength(1)
-  })
-
-  test("a turn's card closes it: drawn only once its log says it ended, whatever said the agent stopped, never with its new lines coming in above it", () => {
-    // The page read the agent as stopped (a list of runs read late) while its turn went on: the card stood at the
-    // chat's end and each new line came in above it, reading as a finished message with text inserted before it.
-    const going = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, ...edit('c2', `${WS}/b.ts`, 1, 0)]
-    const { rerender } = render(<EventList events={going} stick={false} />)
-    expect(rows()).toEqual([])
-    rerender(<EventList events={[...going, { kind: 'driver', event: { type: 'text', text: 'Now the tests.' } }]} stick={false} />)
-    expect(rows()).toEqual([])
-    // The turn settles: its card closes the chat, under its last words.
-    const ended = [...going, { kind: 'driver', event: { type: 'text', text: 'Now the tests.' } } as RunEvent, settled]
-    rerender(<EventList events={ended} stick={false} />)
-    expect(rows()).toHaveLength(1)
-    expect(rows()[0]).toMatch(/A\.md\+2 −1.*b\.ts\+1 −0/)
-    expect(ids().at(-1)).toBe('changes-last')
-    // A message on its way whose run already began its turn: that turn's files wait for its end too.
-    rerender(<EventList events={[...ended, prompt('and more'), ...edit('c3', `${WS}/c.ts`, 3, 0)]} sending="and more" working stick={false} />)
-    expect(ids().filter(id => id?.startsWith('changes-'))).toEqual(['changes-turn:2'])
-  })
-
-  test('a message just sent leaves the ended turn\'s files where they were, above it: they do not go and come back', () => {
-    const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
-    const { rerender } = render(<EventList events={events} stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last'])
-    rerender(<EventList events={events} sending="and more" working stick={false} />)
-    // Under the message, the line of the turn that began: "Working for".
-    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-last', 'turn:2', 'fold-turn:2'])
-    expect(rows()).toEqual(['A.md+2 −1'])
-    // Its own prompt line arrives: the same rows, above it.
-    rerender(<EventList events={[...events, prompt('and more')]} working stick={false} />)
-    expect(ids()).toEqual(['turn:1', 'fold-turn:1', '3', 'changes-turn:2', 'turn:2'])
-    expect(rows()).toEqual(['A.md+2 −1'])
   })
 
   test("the folded line of the turn's calls counts the commands and the files changed; inside, the edit says its count", () => {
@@ -1541,21 +1515,6 @@ describe('EventList changed files', () => {
     expect(line.textContent).toBe('Ran 1 command and changed 1 file')
     fireEvent.click(line)
     expect(screen.getByRole('button', { name: 'Changed 1 file' }).parentElement!.textContent).toBe('Changed 1 file')
-  })
-
-  test('a turn that edited no file has no such row', () => {
-    render(<EventList events={[prompt('go'), said]} stick={false} />)
-    expect(rows()).toEqual([])
-  })
-
-  test('a click on a file\'s row asks for the file by its path in the checkout; with no way to show it the row is no button', () => {
-    const onOpenChange = vi.fn()
-    const events = [prompt('go'), ...edit('c1', `${WS}/docs/A.md`, 2, 1), said, settled]
-    const { rerender } = render(<EventList events={events} setup={{ workspace: WS }} onOpenChange={onOpenChange} stick={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Show the change to A.md' }))
-    expect(onOpenChange.mock.calls).toEqual([['docs/A.md']])
-    rerender(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
-    expect(screen.queryByRole('button', { name: 'Show the change to A.md' })).toBeNull()
   })
 })
 

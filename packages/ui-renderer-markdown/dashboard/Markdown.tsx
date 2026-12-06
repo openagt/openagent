@@ -1,6 +1,27 @@
-import { Fragment, useContext, useState, type ReactNode } from 'react'
-import { ImageIcon, WrapText } from 'lucide-react'
-import { Checkbox, ColouredLines, CopyButton, FileLinks, IssueLinks, ModuleBlock, addressIn, cn, languageOfFence, useHighlightedIn, type UiMarkdownProps } from '@openagt/ui/module'
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, Copy, Folder, ImageIcon, Terminal, WrapText } from 'lucide-react'
+import {
+  Checkbox,
+  ColouredLines,
+  CopyButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  FileIcon,
+  FileLinks,
+  IssueLinks,
+  ModuleBlock,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  addressIn,
+  cn,
+  languageOfFence,
+  useHighlightedIn,
+  type UiMarkdownProps,
+} from '@openagt/ui/module'
+import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -105,17 +126,24 @@ function CodeLines({ lines, language }: { lines: string[]; language: string }) {
 /** A press of the strip over a code block: 24px, its icon 12px, as T3 Code's. */
 const STRIP_BUTTON = 'flex size-6 items-center justify-center rounded-lg p-0 text-muted-foreground hover:bg-foreground/5 hover:text-foreground'
 
+/** The languages a shell runs: their strip shows a terminal, as T3 Code's does, and no word. */
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'shell'])
+
 /**
  * A fenced block in an answer, as T3 Code sets one: as wide as the answer, a faint surface with no
- * edge, and over its lines a strip that names its language (`text` for one fenced as none) and
- * holds two presses: wrap its lines to the box, on at first, or keep them whole and scroll, and copy it.
+ * edge, and over its lines a strip that names its language (`text` for one fenced as none; a
+ * terminal for a shell's, its name said to a screen reader) and holds two presses: wrap its lines to the box, on at first, or keep them whole and scroll, and copy it.
  */
 function ChatCodeBlock({ lines, language }: { lines: string[]; language: string }) {
   const [wrap, setWrap] = useState(true)
   return (
     <div data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
       <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3">
-        <span className="font-mono text-[11px] leading-4 chat-label">{language || 'text'}</span>
+        {SHELLS.has(language) ? (
+          <Terminal role="img" aria-label={language} className="size-3 chat-label" />
+        ) : (
+          <span className="font-mono text-[11px] leading-4 chat-label">{language || 'text'}</span>
+        )}
         <span className="flex items-center gap-0.5">
           <button type="button" aria-label="Wrap the lines" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className={cn(STRIP_BUTTON, wrap && 'bg-foreground/[0.03] text-foreground')}>
             <WrapText className="size-3" aria-hidden />
@@ -459,15 +487,66 @@ function replyTable(header: string[], body: string[][], look: Look, key: number)
     </div>
   )
   if (!chat) return table
-  const row = (cells: string[]) => `| ${header.map((_, c) => cells[c] ?? '').join(' | ')} |`
   return (
-    <div key={key}>
+    <div key={key} data-reply-table>
       {table}
-      {/* Under the table, at its end, as T3 Code's: the table as it was written, to paste elsewhere. */}
+      {/* Under the table, at its end, as T3 Code's: a menu of the ways to take it elsewhere. */}
       <div className="flex justify-end pt-1">
-        <CopyButton text={[row(header), row(header.map(() => '---')), ...body.map(row)].join('\n')} label="Copy the table" className={STRIP_BUTTON} />
+        <TableCopy />
       </div>
     </div>
+  )
+}
+
+/** What each way of copying a table puts on the clipboard, by the type it is pasted as. */
+const COPIES: { label: string; items: (table: HTMLTableElement) => Record<string, string | Promise<Blob>> }[] = [
+  { label: 'Copy as CSV', items: table => ({ 'text/plain': asCsv(tableRows(table)) }) },
+  // The markup both as a table to a rich text and as its words to a plain one.
+  { label: 'Copy as HTML', items: table => ({ 'text/html': asHtml(tableRows(table)), 'text/plain': asHtml(tableRows(table)) }) },
+  // The picture is drawn while the clipboard waits, so the press is still what lets it be written.
+  { label: 'Copy as PNG', items: table => ({ 'image/png': tableImage(table) }) },
+]
+
+/**
+ * The copy press under a reply's table, as T3 Code's: it opens a small menu, CSV, HTML or a PNG of
+ * the table as it is drawn, and a check for a beat once the clipboard has it.
+ */
+function TableCopy() {
+  const press = useRef<HTMLButtonElement>(null)
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const copy = (items: (table: HTMLTableElement) => Record<string, string | Promise<Blob>>) => {
+    const table = press.current?.closest('[data-reply-table]')?.querySelector('table')
+    if (!table || !navigator.clipboard?.write) return
+    const parts = Object.entries(items(table)).map(([type, part]) => [type, typeof part === 'string' ? new Blob([part], { type }) : part] as const)
+    void navigator.clipboard.write([new ClipboardItem(Object.fromEntries(parts))]).then(
+      () => {
+        setCopied(true)
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => setCopied(false), 1500)
+      },
+      () => undefined,
+    )
+  }
+  const Icon = copied ? Check : Copy
+  const label = copied ? 'Copied' : 'Copy the table'
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger render={<DropdownMenuTrigger render={<button ref={press} type="button" aria-label={label} className={cn(STRIP_BUTTON, copied && 'text-success')} />} />}>
+          <Icon className="size-3" aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {COPIES.map(({ label, items }) => (
+          <DropdownMenuItem key={label} onClick={() => copy(items)}>
+            {label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -639,20 +718,42 @@ function InlineCode({ text }: { text: string }) {
   return <code className={CODE_CLASS}>{text}</code>
 }
 
-/** A link to a file (`[a.md](docs/a.md)`): opens it where files open, else its name as code, its path on hover. */
+/** The names with no dot that are files, not folders: `LICENSE`, `Makefile`. */
+const PLAIN_FILES = /^(?:license|licence|copying|notice|authors|readme|changelog|codeowners|[a-z]*file)$/i
+
+/**
+ * Whether a link's path is a folder's: one that ends in a slash, or whose last name has no dot and
+ * is none of the files named so (`LICENSE`). A line or a heading of a file (`#L12`) is no part of it.
+ */
+function isFolder(path: string): boolean {
+  const bare = path.replace(/[#?].*$/, '')
+  if (bare.endsWith('/')) return true
+  const name = bare.slice(bare.lastIndexOf('/') + 1)
+  return name !== '' && name !== '.' && name !== '..' && !name.includes('.') && !PLAIN_FILES.test(name)
+}
+
+/** The mark before a linked path's name, as T3 Code's: a folder's, else the file's kind's, as the panes that list files draw it. */
+function PathMark({ path }: { path: string }) {
+  const at = 'mr-[0.3em] inline-flex size-[1.1em] align-[-0.2em]'
+  return isFolder(path) ? <Folder aria-hidden data-folder className={cn(at, 'opacity-70')} /> : <FileIcon path={path.replace(/[#?].*$/, '')} className={at} />
+}
+
+/** A link to a file or a folder (`[a.md](docs/a.md)`), its mark before its name: opens it where files open, else its name as code, its path on hover. */
 function FileLink({ label, path }: { label: string; path: string }) {
   const open = useContext(FileLinks)?.(path)
-  if (open) return <FileButton label={label} path={path} open={open} />
+  if (open) return <FileButton label={label} path={path} open={open} marked />
   return (
     <code title={path} className={CODE_CLASS}>
+      <PathMark path={path} />
       {label}
     </code>
   )
 }
 
-function FileButton({ label, path, open }: { label: string; path: string; open: () => void }) {
+function FileButton({ label, path, open, marked = false }: { label: string; path: string; open: () => void; marked?: boolean }) {
   return (
     <button type="button" title={`Open ${path}`} onClick={open} className={cn(LINK_CLASS, 'text-left')}>
+      {marked && <PathMark path={path} />}
       {label}
     </button>
   )

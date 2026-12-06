@@ -15,7 +15,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu.js'
 import { onDocs } from '../rpc/reads.js'
 import { closePanes, paneSizes, paneSizesOwner, panesPage, setActivePane, setPaneOpen, setPaneSizes, setPanelExpanded, setPanelShown, useActivePane, useOpenPanes, usePanelExpanded, usePanelShown } from '../lib/panes.js'
-import { useRevealedChange, useRevealedFile, useRevealedScreen, useRevealedSubagent, type RevealedChange, type RevealedFile } from '../lib/reveal-change.js'
+import { useRevealedFile, useRevealedScreen, useRevealedSubagent, type RevealedFile } from '../lib/reveal.js'
 import { isMobileScreen, useIsMobile } from '../lib/use-mobile.js'
 import { useNarrow } from '../lib/use-narrow.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -86,7 +86,6 @@ interface PanesValue {
   /** The panel fills the page. */
   expanded: boolean
   panelProps: UiPaneProps | undefined
-  reveal: RevealedChange | undefined
   show: RevealedFile | undefined
   docs: WorkspaceDoc[]
   docsLoaded: boolean
@@ -96,7 +95,7 @@ interface PanesValue {
   counts: Record<string, ReactNode>
 }
 
-const NO_PANES: PanesValue = { page: '', enabled: false, panes: [], open: [], active: undefined, shown: false, expanded: false, panelProps: undefined, reveal: undefined, show: undefined, docs: [], docsLoaded: false, background: null, counts: {} }
+const NO_PANES: PanesValue = { page: '', enabled: false, panes: [], open: [], active: undefined, shown: false, expanded: false, panelProps: undefined, show: undefined, docs: [], docsLoaded: false, background: null, counts: {} }
 
 const PanesContext = createContext<PanesValue>(NO_PANES)
 
@@ -243,9 +242,6 @@ export function PanesProvider({
     return () => window.removeEventListener('keydown', onKey)
   }, [shown, panes, page])
 
-  // A changed file asked for from the chat: the pane that lists changes is opened, and takes the file.
-  const reveal = useRevealedChange(page)
-  useOpenOnAsk(page, reveal?.at, panes.find(pane => pane.panel?.changes)?.id)
   // A file asked for from the chat: the pane that shows the run's files is opened, and takes the file.
   const show = useRevealedFile(page)
   useOpenOnAsk(page, show?.at, panes.find(pane => pane.panel?.files)?.id)
@@ -265,8 +261,8 @@ export function PanesProvider({
   )
 
   const value = useMemo<PanesValue>(
-    () => ({ page, enabled: shown !== null, panes, open, active, shown: panelShown, expanded, panelProps, reveal, show, docs, docsLoaded, background: background ?? null, counts: counts ?? {} }),
-    [page, shown, panes, open, active, panelShown, expanded, panelProps, reveal, show, docs, docsLoaded, background, counts],
+    () => ({ page, enabled: shown !== null, panes, open, active, shown: panelShown, expanded, panelProps, show, docs, docsLoaded, background: background ?? null, counts: counts ?? {} }),
+    [page, shown, panes, open, active, panelShown, expanded, panelProps, show, docs, docsLoaded, background, counts],
   )
   return <PanesContext.Provider value={value}>{children}</PanesContext.Provider>
 }
@@ -409,7 +405,7 @@ function EmptyPanel() {
 
 /** What one tab shows, under a row of its own where the pane puts its title and its presses (`PaneTitle`, `PaneActions`). */
 function TabBody({ pane }: { pane: Pane }) {
-  const { panelProps, reveal, show, docs, docsLoaded, background } = useContext(PanesContext)
+  const { panelProps, show, docs, docsLoaded, background } = useContext(PanesContext)
   const [title, setTitle] = useState<HTMLElement | null>(null)
   const [actions, setActions] = useState<HTMLElement | null>(null)
   const slots = useMemo(() => ({ title, actions }), [title, actions])
@@ -430,7 +426,6 @@ function TabBody({ pane }: { pane: Pane }) {
               <pane.panel.View
                 {...panelProps}
                 {...(pane.repo !== undefined ? { repo: pane.repo } : {})}
-                {...(pane.panel.changes && reveal && pane.repo === undefined ? { reveal } : {})}
                 {...(pane.panel.files && show && pane.repo === undefined ? { show } : {})}
               />
             </PaneHeaderContext.Provider>
