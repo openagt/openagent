@@ -25,6 +25,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ImageTiles } from './ImageTiles.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems, type RailRow } from '../lib/prompt-rail.js'
+import { isOwnMessage } from '../lib/sent-messages.js'
 import { useImageStore } from '../lib/box-images.js'
 import {
   MessageScroller,
@@ -1260,7 +1261,7 @@ export function EventList({
   // first the ones before the lines the chat holds, known by the ids their rows will have once they are read.
   const rail = railItems([
     ...(before?.sent ?? []).flatMap((one): RailRow[] => {
-      const own = (one.turn === undefined || !isOpenAgentsPrompt(one.text)) && answeredQuestion(one.text) === undefined
+      const own = isOwnMessage(one.text, one.turn !== undefined)
       const said: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
       return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...said] : said
     }),
@@ -1268,7 +1269,7 @@ export function EventList({
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
-      const own = (isTurnBoundary(e) || steered !== undefined) && answeredQuestion(message) === undefined
+      const own = (isTurnBoundary(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
       return own ? { id: idOf(e), sent: message } : isTurnBoundary(e) ? null : { said: message }
     }),
   ])

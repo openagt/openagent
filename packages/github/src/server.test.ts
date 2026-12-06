@@ -24,7 +24,7 @@ test("a run's copies' pull requests are its own too, after the project's: a sess
   assert.deepEqual(await runPrs(copiesOnly, { agentId: RUN }), [{ number: 9, url: copy.url }])
 })
 
-test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones on the branches it left; the dashboard is told they are its own", async () => {
+test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; the dashboard is told they are its own", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'run-prs-'))
   try {
     const git = (at: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: at } })
@@ -32,13 +32,16 @@ test("a working session's requests are read off its checkout, as soon as each is
     git('2026-12-05T21:38:00Z', 'remote', 'add', 'origin', 'https://github.com/o/shop.git')
     git('2026-12-05T21:38:00Z', 'commit', '-q', '--allow-empty', '-m', 'first')
     git('2026-12-05T21:57:00Z', 'switch', '-q', '-c', 'agent-session-copies-like-project')
+    // A contributor's request, checked out to review it, and left.
+    git('2026-12-05T22:01:00Z', 'switch', '-q', '-c', 'codex/literal-hash-fragment-links')
     git('2026-12-05T22:10:00Z', 'switch', '-q', '-c', 'agent-home-button-opens-home')
-    const request = (number: number, branch: string, createdAt: string): Request => ({ number, url: `https://github.com/o/shop/pull/${number}`, state: 'open', title: `Request ${number}`, draft: false, branch, head: '', createdAt })
+    const request = (number: number, branch: string, createdAt: string, author = 'me-agent'): Request => ({ number, url: `https://github.com/o/shop/pull/${number}`, state: 'open', title: `Request ${number}`, draft: false, branch, head: '', createdAt, author })
     const listed = [
       request(2400, 'agent-session-copies-like-project', '2026-12-01T10:00:00Z'),
       request(2508, 'agent-merged-pr-leaves-queue', '2026-12-05T21:51:44Z'),
       request(2509, 'agent-session-copies-like-project', '2026-12-05T22:10:01Z'),
       request(2510, 'agent-home-button-opens-home', '2026-12-05T22:13:53Z'),
+      request(2507, 'codex/literal-hash-fragment-links', '2026-12-05T21:45:00Z', 'a-contributor'),
       { ...request(7, 'agent-merged-pr-leaves-queue', '2026-12-05T21:52:00Z'), url: 'https://github.com/someone/else/pull/7' },
     ]
     // The project's requests, and the branch's, as this process last read them.
@@ -46,7 +49,7 @@ test("a working session's requests are read off its checkout, as soon as each is
     await cachedPrStates(dir, gitHost)
     await cachedPrsForBranch(dir, 'agent-home-button-opens-home', gitHost)
     const told: PullRequestRead[][] = []
-    const record = { status: 'running', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home' }
+    const record = { status: 'running', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home', options: { github: { account: 'Me-Agent' } } }
     const working = rpcHost({ root: dir, run: async () => ({ checkout: dir, ...found(record) }), pullRequestsRead: prs => void told.push([...prs]) })
     assert.deepEqual(await runPrs(working, { agentId: RUN }), [
       { number: 2508, url: 'https://github.com/o/shop/pull/2508', state: 'open' },

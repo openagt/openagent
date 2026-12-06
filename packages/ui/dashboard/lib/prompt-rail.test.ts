@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { currentItem, itemAt, markCount, markOf, plainWords, railHeight, railItems, topPercent, turnInView } from './prompt-rail.js'
+import { currentItem, itemAt, markCount, markOf, plainWords, railHeight, railItems, shortLink, topPercent, turnInView } from './prompt-rail.js'
 
 describe('the jump list at the chat\'s left (#2503)', () => {
   test("has each message the person sent, with the agent's last words of its turn; words before the first message are no one's", () => {
@@ -32,5 +32,22 @@ describe('the jump list at the chat\'s left (#2503)', () => {
   test("says a message's words without its markdown, on one line", () => {
     expect(plainWords('## Fix **the** `login`\n\n- see [the issue](https://x/1)\n```ts\nconst a = 1\n```')).toBe('Fix the login see the issue const a = 1')
     expect(plainWords('keep snake_case_names and 2 * 3 * 4')).toBe('keep snake_case_names and 2 * 3 * 4')
+  })
+
+  test("says a link by its words, and a bare one short: a pull request or an issue by its number, a commit by its hash, else its site and path", () => {
+    expect(plainWords('Opened https://github.com/acme/openagent/pull/2511. See [the guide](https://example.com/docs/guide) and <https://github.com/acme/openagent/issues/7>')).toBe(
+      'Opened #2511. See the guide and #7',
+    )
+    expect(plainWords('Opened [https://github.com/acme/openagent/pull/2511](https://github.com/acme/openagent/pull/2511)')).toBe('Opened #2511')
+    // An answer's start can end inside a link's address.
+    expect(plainWords('Done, see [the pull request](https://github.com/acme/open')).toBe('Done, see the pull request')
+    expect(shortLink('https://github.com/acme/openagent/pull/2511#discussion_r123')).toBe('#2511')
+    expect(shortLink('https://github.com/acme/openagent/pull/2511/files')).toBe('github.com/…/files')
+    expect(shortLink('https://gitlab.com/acme/shop/-/merge_requests/12')).toBe('!12')
+    expect(shortLink('https://github.com/acme/openagent/commit/78daf3e8148dccdf5095c2f94fd7c86c0d3dd5c2')).toBe('78daf3e')
+    expect(shortLink('https://www.example.com/docs/')).toBe('example.com/docs')
+    expect(shortLink('https://docs.example.com/guides/agents/long-sessions/the-jump-list?tab=2')).toBe('docs.example.com/…/the-jump-list')
+    expect(shortLink('https://example.com/a/this-is-a-very-long-last-part-of-the-path')).toBe('example.com/…/this-is-a-very-long-last-part-o…')
+    expect(shortLink('https://github.com/acme/openagent')).toBe('github.com/acme/openagent')
   })
 })

@@ -23,8 +23,12 @@ function turn(n: number): Array<{ kind: string } & Record<string, unknown>> {
     { kind: 'output', id: `t${n}c${at}`, text: `printed ${n}.${at}` },
     { kind: 'said', text: `step ${n}.${at} is done` },
   ]).flat()
-  return [{ kind: 'start', prompt: `prompt ${n}` }, ...steps, { kind: 'said', text: `answer ${n}` }, { kind: 'result', text: `answer ${n}` }]
+  const answer = n === 1 ? LINKED_ANSWER : `answer ${n}`
+  return [{ kind: 'start', prompt: `prompt ${n}` }, ...steps, { kind: 'said', text: answer }, { kind: 'result', text: answer }]
 }
+
+/** The first turn's answer: a bare link to a pull request and a link by its words, which the jump list's card says as `#2511` and `the guide`. */
+const LINKED_ANSWER = 'answer 1: opened https://github.com/acme/shop/pull/2511, see [the guide](https://example.com/docs/guides/long-sessions/the-jump-list)'
 
 /** Record a run of twelve such turns, ended, in the demo's project: 1,476 lines. */
 async function recordLongRun(to: Demo): Promise<void> {
@@ -211,11 +215,34 @@ test('the jump list of a long session names its every message from the start, an
 
     // The first, from there.
     await page.mouse.move(at.x + 4, at.y + 1)
-    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1')
+    // Its answer's links by their words, a bare one by its number, not their addresses.
+    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1: opened #2511, see the guide')
     await page.mouse.click(at.x + 4, at.y + 1)
     const top = await underTopBar(page, 'turn:1')
     await page.waitForTimeout(1000)
     assert.equal(await placeOf(page, 'turn:1'), top, 'the first message stays where the jump left it')
     assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
+  }, { callsEach: true })
+})
+
+test("↑ in a long session's box brings back its every message from the start, also the ones whose rows are not read yet", needsChrome, async () => {
+  await flow('long-session-sent-messages', async page => {
+    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
+    assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the first turn is not read yet')
+
+    const box = page.getByRole('textbox', { name: 'Message', exact: true })
+    const holds = () => box.innerText().then(text => text.trim())
+    await box.click()
+    for (let n = TURNS; n >= 1; n--) {
+      await page.keyboard.press('ArrowUp')
+      assert.equal(await holds(), `prompt ${n}`)
+    }
+    // The first is the oldest: ↑ again keeps it.
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await holds(), 'prompt 1')
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await holds(), 'prompt 2')
+    assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'and no line was read back for it')
   }, { callsEach: true })
 })

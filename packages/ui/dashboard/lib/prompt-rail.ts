@@ -90,12 +90,46 @@ export function turnInView(tops: readonly number[], index: number, viewTop: numb
   return top < viewBottom && next > viewTop
 }
 
-/** The words of a message or an answer as the card says them: its markdown's marks out, one line. */
+/** A bare link as the card says it, at most this long: a full address would take one of its three lines. */
+const LINK_CHARS = 32
+
+/**
+ * A bare link as the card says it: a pull request, an issue or a merge request by its number (`#2511`, `!12`), a
+ * commit by its short hash, anything else by its site and path, the path's middle left out where it is long.
+ */
+export function shortLink(url: string): string {
+  let address: URL
+  try {
+    address = new URL(url)
+  } catch {
+    return url
+  }
+  const path = address.pathname.replace(/\/+$/, '')
+  const numbered = /\/(?:pulls?|issues|-\/merge_requests)\/(\d+)$/.exec(path)
+  if (numbered) return `${path.includes('merge_requests') ? '!' : '#'}${numbered[1]}`
+  const commit = /\/commits?\/([0-9a-f]{7,40})$/i.exec(path)
+  if (commit) return commit[1]!.slice(0, 7)
+  const site = address.hostname.replace(/^www\./, '')
+  const whole = `${site}${path}`
+  if (whole.length <= LINK_CHARS) return whole
+  const last = path.slice(path.lastIndexOf('/') + 1)
+  return `${site}/…/${last.length > LINK_CHARS ? `${last.slice(0, LINK_CHARS - 1)}…` : last}`
+}
+
+/** The words of a message or an answer as the card says them: its markdown's marks out, a link by its words or a bare one short (`shortLink`), one line. */
 export function plainWords(markdown: string): string {
   return markdown
     .replace(/```[^\n]*\n?/g, ' ')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    // A link an answer's start cuts off before its address ends.
+    .replace(/!?\[([^\]]*)\]\([^)]*$/, '$1')
+    // Bare, or in angle brackets; the stop after one is the sentence's.
+    .replace(/<?\bhttps?:\/\/[^\s<>()[\]]+>?/g, link => {
+      const url = link.replace(/^<|>$/g, '')
+      const trail = /[.,;:!?'"]+$/.exec(url)?.[0] ?? ''
+      return shortLink(url.slice(0, url.length - trail.length)) + trail
+    })
     .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
     .replace(/(\*\*|__|~~|`)/g, '')
     .replace(/(^|\W)[*_](\S[^*_]*?)[*_](?=\W|$)/g, '$1$2')

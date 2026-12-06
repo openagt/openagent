@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sameLogin, PERSON_INFO, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
-import { cachedOpenPrs, cachedPrStates, mergeLookup, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
+import { cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -332,9 +332,9 @@ async function personsLogins(app: AppContext): Promise<string[]> {
  * The project's open pull requests waiting on the person to merge them: a run's, by the requests its
  * record names (its own, and the ones it opened before), else by the branch a run worked on (the
  * newest run on it: a branch name reused by a later run, or a run continued on it, is that run's
- * now), else by a branch a working run's checkout left since it started (`left`, by run: a session
- * sent one task after another opens a request on each task's branch, and its record names them only
- * once it ends), where a press of its row goes to the run; and one of no run that one of the
+ * now), else by a branch a working run's checkout left since it started, opened by its account (`left`, by run: a
+ * session sent one task after another opens a request on each task's branch, and its record names them only once it
+ * ends; one that checked out a contributor's request to review it moved through the contributor's), where a press of its row goes to the run; and one of no run that one of the
  * person's own logins (`own`) opened, which opens on GitHub. The project's other open requests,
  * someone else's or another agent's, are not the person's to merge: they are left out, and out of
  * the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
@@ -367,7 +367,7 @@ function runOfRequest(pr: OpenPr, runs: readonly RunSummary[], left: ReadonlyMap
   const branch = pr.headRefName
   return (
     newest.find(one => one.pr?.url === pr.url || one.earlierPrs?.some(earlier => earlier.url === pr.url)) ??
-    (branch !== undefined ? (newest.find(one => one.branch === branch) ?? newest.find(one => left.get(one.id)?.includes(branch) && openedSince(pr, one.startedAt))) : undefined)
+    (branch !== undefined ? (newest.find(one => one.branch === branch) ?? newest.find(one => left.get(one.id)?.includes(branch) && openedSince(pr, one.startedAt) && openedByAccount(pr.author, one.options?.github?.account))) : undefined)
   )
 }
 
@@ -378,11 +378,11 @@ function openedSince(pr: OpenPr, since: string): boolean {
 
 /**
  * The branches each working run's checkout left since it started, by run, read only when an open
- * request opened since one started is of no run otherwise: the ones its record will name once it ends.
+ * request its account opened since one started is of no run otherwise: the ones its record will name once it ends.
  */
 async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
   const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined)
-  if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt)) && !runOfRequest(pr, runs))) return new Map()
+  if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt) && openedByAccount(pr.author, run.options?.github?.account)) && !runOfRequest(pr, runs))) return new Map()
   return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt).catch(() => [])] as const)))
 }
 
@@ -430,7 +430,7 @@ async function requestsOpenedOn(dir: string, { branches, since, author }: { bran
   if ((await homeUrlFor(dir).catch(() => undefined)) === undefined) return []
   const listed = await listRequests(dir, { since })
   return listed
-    .filter(pr => branches.includes(pr.branch) && (author === undefined || (pr.author !== undefined && sameLogin(pr.author, author))))
+    .filter(pr => branches.includes(pr.branch) && openedByAccount(pr.author, author))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(pr => ({ number: pr.number, url: pr.url }))
 }

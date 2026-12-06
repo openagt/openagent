@@ -22,7 +22,7 @@ vi.mock('../rpc/agents.js', () => ({
 vi.mock('../rpc/reads.js', () => ({
   onAgent: async (...args: unknown[]) => {
     const log = await (onAgent as (...args: unknown[]) => Promise<unknown>)(...args)
-    return Array.isArray(log) ? { from: 0, turns: 0, earlier: [], events: log } : log
+    return Array.isArray(log) ? { from: 0, turns: 0, earlier: [], sent: [], events: log } : log
   },
   onBridgeQuestion,
   onBridgeEvents,

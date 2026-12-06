@@ -273,7 +273,7 @@ export function AgentView({
   )
   const openChanges = useOpenChanges()
   // What the person sent in the session, which ↑ and ↓ bring back into its box.
-  const sent = useMemo(() => sentMessages(whole), [whole])
+  const sent = useMemo(() => sentMessages(window), [window])
   const activity = (
     <OpenChanges.Provider value={openChanges}>
     <ActivityPanel

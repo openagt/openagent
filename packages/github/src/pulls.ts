@@ -1,7 +1,7 @@
 import { cachedRead, invalidate, type Cached } from './cache.js'
 import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
-import type { PullRequestRead, RunSummary } from '@openagt/hooks'
+import { sameLogin, type PullRequestRead, type RunSummary } from '@openagt/hooks'
 import type { MergeLookup } from '@openagt/hooks/rpc'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
@@ -88,11 +88,20 @@ export function requestsRead(): PullRequestRead[] {
 }
 
 /**
- * The requests of the repository at `cwd` read here that were opened from any of `branches` at or
- * after `since`, oldest first: what a working run opened on the branches its checkout left, which
- * its record names only once it ends. None for a repository that is not on GitHub.
+ * Whether a request opened on a branch a run's checkout left is the run's: one its account (`account`, a login)
+ * opened. A session that checks out a contributor's request to review it moves through that request's branch, and
+ * the request is the contributor's. Any is, for a run whose account is not known.
  */
-export async function requestsReadOn(cwd: string, branches: readonly string[], since: string): Promise<{ number: number; url: string }[]> {
+export function openedByAccount(author: string | undefined, account: string | undefined): boolean {
+  return account === undefined || (author !== undefined && sameLogin(author, account))
+}
+
+/**
+ * The requests of the repository at `cwd` read here that were opened from any of `branches` at or
+ * after `since`, by `account` when one is given ({@link openedByAccount}), oldest first: what a working run opened on
+ * the branches its checkout left, which its record names only once it ends. None for a repository that is not on GitHub.
+ */
+export async function requestsReadOn(cwd: string, branches: readonly string[], since: string, account?: string): Promise<{ number: number; url: string }[]> {
   if (branches.length === 0) return []
   const home = await homeUrlFor(cwd).catch(() => undefined)
   if (home === undefined) return []
@@ -100,7 +109,7 @@ export async function requestsReadOn(cwd: string, branches: readonly string[], s
   const from = Date.parse(since)
   return [...newest.values()]
     .map(({ request }) => request)
-    .filter(request => request.url.toLowerCase().startsWith(prefix) && branches.includes(request.branch) && Date.parse(request.createdAt) >= from)
+    .filter(request => request.url.toLowerCase().startsWith(prefix) && branches.includes(request.branch) && Date.parse(request.createdAt) >= from && openedByAccount(request.author, account))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(request => ({ number: request.number, url: request.url }))
 }
