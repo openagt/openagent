@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { open, owe, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, branchesSince, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042): the
@@ -215,6 +215,8 @@ export interface Thread {
   fork?: true
   /** Another fork's pull request: the account that owns that fork, and the branch there. A run that worked as that account made it. */
   head?: { owner: string; branch: string }
+  /** A pull request's opening: when, and by whom, by GitHub login. */
+  opened?: { at: string; by?: string }
   /** The maintainers' words that call the agent. */
   calls: Came[]
   /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review. */
@@ -319,7 +321,9 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
     const owner = head?.split('/')[0]
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...said, broken })
+    const openedAt = text(pr['createdAt'])
+    const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken })
   }
   return threads
 }
@@ -362,8 +366,11 @@ const keyOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
 interface Ran {
   id: string
   branch?: string
+  /** The branches a working run's checkout had out since it started, as its reflog says: the agent may have made its own, or renamed its branch. */
+  movedThrough: readonly string[]
   for?: string
-  copyPrs: string[]
+  /** The pull requests its record names as its own: the one it opened, the ones before it, its copies'. */
+  prs: string[]
   running: boolean
   startedAt: string
   turnStartedAt?: string
@@ -372,14 +379,19 @@ interface Ran {
   as?: string
 }
 
-function ran(card: RunCard): Ran {
+/** A run as the check reads it: its card, and for one that works here, the branches its checkout had out since it started. */
+export type ReadRun = RunCard & { movedThrough?: readonly string[] }
+
+const urls = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [])
+
+function ran(card: ReadRun): Ran {
   const started = card.caller?.['for']
   const host = card.caller?.['host']
   const as = card.caller?.['gitAccount']
-  const copyPrs = card.caller?.['copyPrs']
   return {
     id: card.id,
-    copyPrs: Array.isArray(copyPrs) ? copyPrs.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [],
+    movedThrough: card.movedThrough ?? [],
+    prs: [...(card.pr !== undefined ? [card.pr.url] : []), ...urls(card.caller?.['earlierPrs']), ...urls(card.caller?.['copyPrs'])],
     ...(card.branch !== undefined ? { branch: card.branch } : {}),
     ...(typeof started === 'string' ? { for: started } : {}),
     running: card.status === 'running',
@@ -397,7 +409,19 @@ const cameAfter = (came: Came[], since: string): Came[] => came.filter(c => Date
 const told = (head: string, came: Came[]): { text: string; seen: string[] } => ({ text: [head, ...came.map(c => `- ${c.line}`)].join('\n'), seen: came.flatMap(c => (c.seen !== undefined ? [c.seen] : [])) })
 
 /** Whether another fork's pull request is the run's: it is on the run's branch, on the fork of the account the run worked as. */
-const pushedFrom = (thread: Thread, run: Ran): boolean => thread.head !== undefined && run.as !== undefined && run.branch === thread.head.branch && run.as.toLowerCase() === thread.head.owner.toLowerCase()
+const pushedFrom = (thread: Thread, run: Ran): boolean => thread.head !== undefined && run.as !== undefined && onBranchOf(thread, run, thread.head.branch) && run.as.toLowerCase() === thread.head.owner.toLowerCase()
+
+/**
+ * Whether the pull request `thread`, from `branch`, is on a branch of the run's: its own, or one its
+ * checkout had out since it started, for a request opened since then by its account (none known:
+ * any), as its page tells a working run's requests. A branch it only passed through (`main`, say) is
+ * no claim on someone else's request.
+ */
+function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
+  if (run.branch === branch) return true
+  if (!run.movedThrough.includes(branch) || thread.opened === undefined || Date.parse(thread.opened.at) < Date.parse(run.startedAt)) return false
+  return run.as === undefined || thread.opened.by?.toLowerCase() === run.as.toLowerCase()
+}
 
 /** What a run is told after the comments it is handed: how it says one is answered. */
 export const CLEAR_LINE = 'Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
@@ -422,11 +446,11 @@ const withClearing = (answer: Pick<Answer, 'text' | 'owed' | 'wake'>): string =>
  * nothing given, since its last turn began, as its record says, for one recorded before the runner
  * kept that time since its start while it works and since its end once it ended.
  */
-export function answersFor(threads: Thread[], cards: RunCard[], host: string, since?: string, given: readonly Given[] = []): Answer[] {
+export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: string, since?: string, given: readonly Given[] = []): Answer[] {
   const runs = cards.map(ran)
   const answers: Answer[] = []
   for (const thread of threads) {
-    const its = runs.filter(r => r.for === thread.url || r.copyPrs.includes(thread.url) || (thread.branch !== undefined && r.branch === thread.branch) || pushedFrom(thread, r))
+    const its = runs.filter(r => r.for === thread.url || r.prs.includes(thread.url) || (thread.branch !== undefined && onBranchOf(thread, r, thread.branch)) || pushedFrom(thread, r))
     const going = its.filter(r => r.running)
     if (going.some(r => r.host !== host)) continue
     const last = going[0] ?? its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
@@ -577,17 +601,28 @@ export async function listReplies(
     owed?: (run: string) => string
     /** A run's card as it stands while it works, given where its runs work: its record's, with its live card over it. */
     working?: (dir: string, card: RunCard) => Promise<RunCard>
+    /** The branches the checkout at `folder` had out since `since`, as its reflog says. */
+    movedThrough?: (folder: string, since: string) => Promise<string[]>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the sessions with no project that worked on a copy of it, whose folders are in the sessions home.
   const copies = new Set<string>()
   const listed = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo)).map(card => (copies.add(card.id), card))]))()
   const dirOf = (run: string) => (copies.has(run) ? sessionsHome() : repo)
+  const host = deps.host ?? hostname()
   // A working run's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
-  const cards = await Promise.all(listed.map(card => (deps.working ?? workingCard)(dirOf(card.id), card)))
+  // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19): a
+  // working run of this machine is read with every branch its checkout had out since it started, as its page reads it.
+  const cards: ReadRun[] = await Promise.all(
+    listed.map(async listed => {
+      const card = await (deps.working ?? workingCard)(dirOf(listed.id), listed)
+      const folder = card.caller?.['workspace']
+      if (card.status !== 'running' || card.caller?.['host'] !== host || typeof folder !== 'string') return card
+      return { ...card, movedThrough: await (deps.movedThrough ?? ((at, since) => branchesSince(at, since)))(folder, card.startedAt).catch(() => []) }
+    }),
+  )
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
-  const host = deps.host ?? hostname()
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)
   const now = (deps.now ?? Date.now)()

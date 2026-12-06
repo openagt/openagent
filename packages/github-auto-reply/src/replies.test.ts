@@ -831,3 +831,47 @@ test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("ticket-platform#19: a working run whose agent renamed its branch and opened its pull request from there is handed the comment mid-turn, its checkout's branches read as its page reads them; a branch it only passed through claims no one else's request; an ended run is its record's requests' too", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-tp19-'))
+  try {
+    const repo = 'https://github.com/suleimansh/ticket-platform'
+    const request = (number: number, over: Record<string, unknown>, said: Record<string, unknown>[]) => pr(number, { url: `${repo}/pull/${number}`, comments: { nodes: said }, ...over })
+    const asked = (number: number, at: string) => ({ ...comment('suleimansh', 'Mid-turn comment: please answer with the single word received.', at, 'OWNER', `IC_${number}`), url: `${repo}/pull/${number}#issuecomment-${number}` })
+    let prs: Record<string, unknown>[] = []
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(answer(prs)))
+    const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
+    const id = '2026-12-06T19-00-57-263Z'
+    // While it works: its record the marker, no branch; its live card the branch it was born on and its checkout.
+    const marker: RunCard = { id, startedAt: '2026-12-06T19:00:57.533Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
+    const working = async (_dir: string, card: RunCard): Promise<RunCard> => (card.status === 'running' ? { ...card, branch: `agent-${id}`, turnStartedAt: card.startedAt, caller: { ...card.caller, workspace: `/projects/tp/.branches/agent-${id}` } } : card)
+    // Its reflog: the agent renamed its branch at 19:01:04, then checked main out a moment.
+    const asks: string[] = []
+    const movedThrough = async (folder: string, since: string) => (asks.push(`${folder} since ${since}`), [`agent-${id}`, 'agent-mid-turn-test', 'main'])
+    const handed: string[] = []
+    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
+    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working, movedThrough })
+
+    // #19 from its fork, on the branch it renamed to, opened at 19:01:10; asked at 19:01:40. A person's request from
+    // main, and one of its account's from main opened before it started: not its.
+    const fromFork = { isCrossRepository: true, headRefName: 'agent-mid-turn-test', headRepository: { nameWithOwner: 'suleimansh-agent/ticket-platform' }, author: { login: 'suleimansh-agent' }, createdAt: '2026-12-06T19:01:10Z' }
+    prs = [
+      request(19, fromFork, [asked(19, '2026-12-06T19:01:40Z')]),
+      request(20, { headRefName: 'main', author: { login: 'someone' }, createdAt: '2026-12-06T19:02:00Z' }, [asked(20, '2026-12-06T19:02:10Z')]),
+      request(21, { headRefName: 'main', author: { login: 'suleimansh-agent' }, createdAt: '2026-12-06T18:00:00Z' }, [asked(21, '2026-12-06T19:02:20Z')]),
+    ]
+    assert.deepEqual(await look('a.json', [marker], '2026-12-06T19:02:30Z'), [])
+    assert.deepEqual(handed, [`New on your pull request #19 (${repo}/pull/19):`], '#19 alone, mid-turn')
+    assert.deepEqual(asks, [`/projects/tp/.branches/agent-${id} since 2026-12-06T19:00:57.533Z`])
+    assert.deepEqual((await readOwed(owedPath(dir, id))).map(line => line.url), [`${repo}/pull/19#issuecomment-19`])
+
+    // Ended, its record names the request it opened: one on a branch it left (#22, before it renamed again) is its own too.
+    handed.length = 0
+    prs = [request(22, { ...fromFork, headRefName: 'agent-first-try' }, [asked(22, '2026-12-06T19:08:00Z')])]
+    const ended: RunCard = { ...marker, status: 'done', branch: 'agent-mid-turn-test', endedAt: '2026-12-06T19:07:20.242Z', turnStartedAt: '2026-12-06T19:07:12.315Z', pr: { number: 19, url: `${repo}/pull/19` }, caller: { ...marker.caller, earlierPrs: [{ number: 22, url: `${repo}/pull/22` }] } }
+    assert.deepEqual(who(await look('b.json', [ended], '2026-12-06T19:08:30Z')), [id])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
