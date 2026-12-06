@@ -14,7 +14,7 @@ import { mergeBranch } from './merge.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
 import { pushBranchByName } from './push.js'
-import { currentBranch, worktreeSize } from './worktree.js'
+import { currentBranch, deleteBranch, worktreeSize } from './worktree.js'
 
 // git-branches' server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
@@ -158,6 +158,12 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
+  // The run's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
+  if (!merged.deleted && isAgentBranch(branch)) {
+    const git = nodeGitRunner()
+    const reclaimed = await reclaimAgent(host.root, agentId, git, ended.run?.record?.baseCommit).catch(() => undefined)
+    if (reclaimed?.ok && (reclaimed.branchesDeleted?.includes(branch) || (await deleteBranch(host.root, branch, git)))) merged.deleted = true
+  }
   if (!merged.deleted) return { ok: true, said }
   try {
     // Its work is read from the commit it landed as once the branch is gone, measured from where it began.

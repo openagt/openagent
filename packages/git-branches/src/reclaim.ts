@@ -1,4 +1,5 @@
 import { nodeGitRunner, originDefaultBranch } from './git.js'
+import { defaultBranch } from './merge.js'
 import type { GitRunner } from '@openagt/hooks'
 import { isAgentBranch } from './branch-names.js'
 import {
@@ -20,8 +21,13 @@ import {
  * uncommitted work is kept, until a person commits or deletes it. And nothing is pushed:
  * publishing a branch is a person's call, never a cleanup's.
  *
+ * A finished run's checkout is kept while its branch holds work that is not merged (#2416): a
+ * message sent to the run later goes on in it, with what it built. That is asked for (`keepWork`)
+ * by a run's end and by the sweep, which try again later; a person's own removal goes by the one
+ * rule alone.
+ *
  * What the caller knows and git does not comes in as options: the branch the checkout was created
- * on, and the commit its branch was made at.
+ * on, the commit its branch was made at, and whether its pull request was merged.
  */
 export interface ReclaimOptions {
   /**
@@ -35,6 +41,12 @@ export interface ReclaimOptions {
    * commit past it holds nothing of its own.
    */
   from?: string
+  /**
+   * Keep the checkout while its branch holds work of its own that is not merged: not in origin's
+   * default branch, nor in the project's own. `merged` answers for a merge git cannot see here, a
+   * pull request squashed at its git host: whether the branch, at this last commit, was merged.
+   */
+  keepWork?: { merged?: (branch: string, tip: string) => Promise<boolean> }
   /** Run once removal is decided, just before the checkout goes: stop what serves the tree. */
   beforeRemove?: () => Promise<void>
   git?: GitRunner
@@ -48,6 +60,8 @@ export type ReclaimRefusal =
   | 'no-branch'
   /** The tree holds uncommitted work. */
   | 'dirty'
+  /** The branch holds work that is not merged, and the caller keeps such a checkout (`keepWork`). */
+  | 'holds-work'
 
 export type ReclaimOutcome =
   | {
@@ -62,7 +76,7 @@ export type ReclaimOutcome =
   | { ok: false; reason: 'not-a-worktree' | 'no-branch' }
   | {
       ok: false
-      reason: 'dirty'
+      reason: 'dirty' | 'holds-work'
       /** The branch the checkout is on. */
       branch: string
     }
@@ -88,7 +102,9 @@ export async function reclaimWorktree(repo: string, path: string, opts: ReclaimO
   // can sit on the user's own branch (one was found on `main`), and deleting that is not this
   // code's call even when it holds nothing — git's refusal to delete a checked-out branch must
   // never be the guard.
-  const emptyBranch = isAgentBranch(branch) && (await branchHoldsNothing(repo, branch, opts.from, git))
+  const holdsNothing = await branchHoldsNothing(repo, branch, opts.from, git)
+  const emptyBranch = isAgentBranch(branch) && holdsNothing
+  if (opts.keepWork && !holdsNothing && !(await workMerged(repo, branch, opts.keepWork.merged, git))) return { ok: false, reason: 'holds-work', branch }
 
   // The birth branch (#1657) is judged before anything is deleted: the containment reads both refs.
   // Only a branch the package minted: the rule that guards the checkout's own branch guards this one.
@@ -143,6 +159,20 @@ async function branchHoldsNothing(repo: string, branch: string, from: string | u
   }
   const main = await originDefaultBranch(repo, git)
   return main !== undefined && (await isAncestor(repo, tip, `refs/remotes/${main}`, git))
+}
+
+/**
+ * Whether a branch's work is merged where git cannot tell by origin's default branch: the project's
+ * own default branch holds it (merged on this machine, in a project with no remote), or the caller
+ * says its pull request was merged at the branch's last commit. Work committed after that merge is
+ * not merged.
+ */
+async function workMerged(repo: string, branch: string, merged: ((branch: string, tip: string) => Promise<boolean>) | undefined, git: GitRunner): Promise<boolean> {
+  const tip = await git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`], repo).then(out => out.trim(), () => '')
+  if (tip === '') return false
+  const into = await defaultBranch(repo, git)
+  if (into !== undefined && into !== branch && (await isAncestor(repo, tip, `refs/heads/${into}`, git))) return true
+  return merged !== undefined && (await merged(branch, tip).catch(() => false))
 }
 
 /** Whether `inner` is `outer` or an ancestor of it — everything on it is on `outer` too. False on any doubt. */

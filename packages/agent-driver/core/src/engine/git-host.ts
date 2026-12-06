@@ -49,6 +49,17 @@ export async function takesRequests(remote: string, accounts?: GitAccounts): Pro
   return (rows ?? []).some(row => row.host === host)
 }
 
+/**
+ * Whether pull request `number` of `branch` was merged at the project's git host with `tip` as the
+ * branch's last commit: what tells a finished run's work merged where git cannot, a request
+ * squashed there. Not merged while the host is still being asked, where it does not say which
+ * commit it merged, and where no module answers for the project's repository.
+ */
+export async function requestMerged(repo: string, branch: string, number: number, tip: string, accounts?: GitAccounts): Promise<boolean> {
+  const lookup = await (accounts ?? (await handedDownAccounts()))?.mergeCommit(repo, branch, number)
+  return lookup !== undefined && !lookup.pending && lookup.commit !== undefined && lookup.head === tip
+}
+
 /** Whether a module answers for the git host of the project at `repo`; a session with no project may reach one all the same. */
 export async function hasGitHost(repo: string, accounts?: GitAccounts): Promise<boolean> {
   if ((await sessionsHomeOf(repo)) !== undefined) return true

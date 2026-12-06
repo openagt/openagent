@@ -141,7 +141,8 @@ test('a continued run whose checkout cannot be made is recorded failed, its reco
     assert.equal(first.status, 'done')
     assert.equal(first.branch, 'agent-fix-it')
     const before = await readUntimedDiary(repo, first.id)
-    // The run's branch is checked out somewhere else now: git gives it no second checkout.
+    // The checkout the run kept is gone, and its branch is checked out somewhere else now: git gives it no second checkout.
+    await git(['worktree', 'remove', worktreePath(repo, first.id)], repo)
     await git(['worktree', 'add', join(elsewhere, 'tree'), 'agent-fix-it'], repo)
 
     const started = { yes: false }
