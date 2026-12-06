@@ -57,13 +57,13 @@ test('the sentence a run adds after its prompts: none with no publish level, tha
   assert.equal(addedLine(undefined), undefined, 'no level: the prompt as written')
   assert.equal(addedLine('commit'), 'When you finish, if you changed any file, commit your work.')
   assert.equal(addedLine('branch'), 'When you finish, if you changed any file, commit your work, push your branch and open no pull request.')
-  assert.equal(addedLine('pr'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request.')
-  assert.equal(addedLine('merge'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request, set to merge on its own once its checks pass.')
+  assert.equal(addedLine('pr'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
+  assert.equal(addedLine('merge'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
 })
 
 test('a run with a pull request branch: the levels that open a request name it, the others say what they always say', () => {
-  assert.equal(addedLine('pr', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page.')
-  assert.equal(addedLine('merge', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page, set to merge on its own once its checks pass.')
+  assert.equal(addedLine('pr', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
+  assert.equal(addedLine('merge', 'login-page'), 'When you finish, if you changed any file, commit your work, push your branch and open its pull request into the branch login-page, set to merge on its own once its checks pass. This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.')
   assert.equal(addedLine('commit', 'login-page'), PUBLISH_LINES.commit)
   assert.equal(addedLine('branch', 'login-page'), PUBLISH_LINES.branch)
   assert.equal(addedLine(undefined, 'login-page'), undefined)
@@ -114,6 +114,28 @@ test('a run with a publish level: its agent is told the sentence, the record kee
     const plain = await runCommand(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
     assert.equal(prompts[3], 'Fix the typo', 'no level: the prompt as written')
     assert.deepEqual((await findRun(repo, plain.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('the skills OpenAgent linked where the agent works are said with the first prompt of each of its processes, by name and description; the prompt carries none of them', async () => {
+  const repo = await testRepo()
+  try {
+    const prompts: string[] = []
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    assert.equal(first.status, 'waiting')
+    assert.deepEqual(prompts, ['Fix the typo'])
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
+    const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
+    assert.equal(starts.length, 2)
+    for (const start of starts) {
+      const skills = start['skills'] as { name: string; description?: string }[]
+      const branches = skills.find(skill => skill.name === 'branches')
+      assert.ok(branches, 'the branches skill of every checkout')
+      assert.match(branches.description ?? '', /\S/, 'with the line its harness lists it by')
+    }
   } finally {
     await removeRepo(repo)
   }

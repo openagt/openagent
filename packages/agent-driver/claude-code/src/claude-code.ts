@@ -8,7 +8,7 @@ import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredWords } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverQuota, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -227,6 +227,7 @@ export class ClaudeCodeSession implements DriverSession {
         prompt: said,
         ...(sent.added !== undefined ? { added: sent.added } : {}),
         ...(sent.attached !== undefined ? { attached: sent.attached } : {}),
+        ...(sent.skills !== undefined ? { skills: sent.skills } : {}),
         ...(sent.images !== undefined ? { images: sent.images } : {}),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
@@ -234,7 +235,7 @@ export class ClaudeCodeSession implements DriverSession {
         parser: talking(parser, promptSent(said, sent), sent.images),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
-        ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredWords(line, sent) } : {}),
+        ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent) } : {}),
       })
     // The id we captured may outlive what the CLI will resume (#778): its retention, a cleared
     // history, another machine. There is no way to ask first, so the turn tries, and a gone

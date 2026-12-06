@@ -69,14 +69,14 @@ export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
 }
 
 /**
- * What a message the person sent while a turn runs is sent as: their words and the sentence after
- * them the caller says it goes with ({@link DriverPromptOptions.onInboxLine}), as the same message
- * sent after the turn would be.
+ * What a message the person sent while a turn runs is sent as: their words and what the caller says
+ * it goes with ({@link DriverPromptOptions.onInboxLine}), as the same message sent after the turn
+ * would be; and the caller's parts of it apart, for the `steered` event to name.
  */
-export async function steeredWords(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<string> {
-  const { attached: _attached, images: _images, ...rest } = sent
-  const further = sent.onInboxLine ? await sent.onInboxLine(line, rest) : rest
-  return promptSent(line.text, further)
+export async function steeredMessage(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<{ words: string; attached?: string; added?: string }> {
+  const { attached: _attached, skills: _skills, images: _images, ...rest } = sent
+  const further: DriverPromptOptions = sent.onInboxLine ? await sent.onInboxLine(line, rest) : rest
+  return { words: promptSent(line.text, further), ...(further.attached !== undefined ? { attached: further.attached } : {}), ...(further.added !== undefined ? { added: further.added } : {}) }
 }
 
 /** The images an inbox line goes with, as a prompt's options name them: none for a line without. */
@@ -116,7 +116,7 @@ export async function finishTurn(
   }
   let last = turn
   // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images.
-  const { attached: _attached, images: _images, ...rest } = opts
+  const { attached: _attached, skills: _skills, images: _images, ...rest } = opts
   let further: DriverPromptOptions = rest
   for (;;) {
     const [line, ...after] = promptLines(waiting)

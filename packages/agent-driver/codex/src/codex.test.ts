@@ -946,11 +946,11 @@ function talkedParser() {
   return { parser, written, answer }
 }
 
-test('a message handed over mid-turn is turn/steer on the turn under way, and has landed once Codex took it', () => {
+test('a message handed over mid-turn is turn/steer on the turn under way, and has landed once Codex took it, the sentence after it named apart', () => {
   const { parser, written, answer } = talkedParser()
-  assert.equal(parser.steer({ id: 'm1', text: 'Also the README.', words: 'Also the README.\n\nCommit your work.' }), true)
+  assert.equal(parser.steer({ id: 'm1', text: 'Also the README.', words: 'Also the README.\n\nCommit your work.', added: 'Commit your work.' }), true)
   assert.deepEqual(written.at(-1), { id: written.at(-1)!['id'], method: 'turn/steer', params: { threadId: 'thread-1', expectedTurnId: 'turn-1', input: [{ type: 'text', text: 'Also the README.\n\nCommit your work.', text_elements: [] }] } })
-  assert.deepEqual(answer({}), [{ type: 'steered', text: 'Also the README.', id: 'm1' }])
+  assert.deepEqual(answer({}), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
 })
 
 test('a steer Codex refuses (its turn ended meanwhile) is not the turn’s failure: the message waits for the turn’s end', () => {

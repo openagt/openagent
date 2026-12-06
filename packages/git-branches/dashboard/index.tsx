@@ -21,9 +21,6 @@ import { ProjectRow } from './ProjectRow.js'
 import { ReposControl } from './ReposControl.js'
 import { StartControl } from './StartControl.js'
 
-/** The sentence a level adds to the prompt, every level starting with the commit. */
-const COMMIT_OPENING = 'When you finish, if you changed any file, commit your work'
-
 /**
  * Remove the checkout a finished run kept, beside its size on disk: only what is committed may
  * go, and its branch stays. Not offered while the run works, nor for a run with no checkout left.
@@ -65,14 +62,13 @@ export default defineUiModule({
     ],
     'ui.action': [...handoffActions, removeWorktree, updateFolder],
     'ui.option': [
-      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'It commits its work on its branch.', sentence: `${COMMIT_OPENING}.` },
+      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'It commits its work on its branch.' },
       {
         place: 'composer.auto',
         id: 'branch',
         order: 20,
         label: 'Publish branch',
         description: 'It commits and pushes its branch.',
-        sentence: `${COMMIT_OPENING}, push your branch and open no pull request.`,
         // Without a remote nothing can be published; a session with no project publishes its copies, wherever each is.
         offered: project => project === undefined || project.remote !== undefined,
       },

@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
 import { type GitRunner, defineModule, RunOrder, sessionsHome, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { givenSkills } from './given.js'
 import { leavingOut } from './left-out.js'
 
 /**
@@ -18,6 +19,9 @@ import { leavingOut } from './left-out.js'
  * Their commands (a skill's `command`, and the branches skill's own) are on the agent's PATH, from
  * the folders of the packages that ship them: never in the checkout, whose `node_modules/.bin` the
  * project's package manager rewrites on every install (`command-link.ts`).
+ *
+ * The ones it linked, the agent is told of with its first prompt (`ctx.linked`), and a reader of the
+ * run sees them there (#2527).
  *
  * Then the skills of the run's copies of other repositories (their own `.claude/skills` and
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
@@ -40,6 +44,8 @@ async function linkSkills(ctx: RunContext, git: GitRunner): Promise<void> {
   ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...links]), ctx.env['PATH'] ?? process.env['PATH'])
   if (!ctx.project) await linkSkillsInFolder(workspace, links, git)
   else await relinkCheckout(ctx.project.dir, workspace, { skills: links, without: leavingOut(ctx.options.skills?.project, git) }, git)
+  // What the agent is given of them, said with its first prompt: a checkout of a project has the branches skill too.
+  ctx.linked.push(...(await givenSkills(workspace, ctx.project ? [OWN_SKILL, ...links] : links)))
   const fromCopies = await copySkills(ctx.id, sessionsHome())
   if (fromCopies.length === 0) return
   if (!ctx.project) await linkSkillsInFolder(workspace, fromCopies, git)

@@ -151,7 +151,7 @@ async function runAgent(ctx: RunContext): Promise<void> {
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
   const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: projectsOf(ctx.env).length > 0 }
-  ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
+  ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, { context: ctx.context, skills: ctx.linked }, copies)
 }
 
 /**

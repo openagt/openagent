@@ -1,5 +1,5 @@
 import type { TeamCaller } from './team.js'
-import type { DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
+import type { DriverReadiness, ListedSkill, InboxLine, Question, RunAgent } from './agent.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
 import type { Settings } from './settings.js'
@@ -267,6 +267,12 @@ export interface RunContext {
   readonly skills: readonly RunSkill[]
   /** What the steps before `RunOrder.RUN` tell the agent: handed over with the first prompt the run's process sends, after an empty line each. */
   readonly context: string[]
+  /**
+   * The skills OpenAgent linked where the agent works at `RunOrder.SKILLS` (the modules', not the
+   * project's own nor its copies' of other repos): said with the first prompt the run's process
+   * sends, so a reader of the run sees what the agent was given (#2527).
+   */
+  readonly linked: ListedSkill[]
   /**
    * Variables the run works with, added at `RunOrder.ACCOUNTS`: the account it works as at its git
    * host, say. Its agent's environment gets them, and so does the run's own git (its checkout's

@@ -25,11 +25,12 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { FakeDriver, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
-import { agentBranchName, attachCheckout, createCheckout, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
+import { agentBranchName, attachCheckout, createCheckout, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
+import { givenSkills } from '@openagt/skills'
 
 const QUESTION = { title: 'Which way?', options: [{ label: 'Left', detail: 'the short way' }, { label: 'Right' }], recommended: 'Left' }
 
@@ -50,9 +51,9 @@ const MORE_SUBAGENTS = ['Order table contrast', 'Dark images for the avatars', '
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 /** What a `background` run does before it holds: its prompt, the test run it leaves going in the background, and its wait on it. */
-async function startInBackground(prompt: string, log: SessionLog): Promise<void> {
+async function startInBackground(prompt: string, log: SessionLog, extras: PromptExtras): Promise<void> {
   const command = 'pnpm test > /tmp/test.log 2>&1; echo exit=$?'
-  await log.record(startEvent(prompt, {}))
+  await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Bash', detail: command, summary: 'Run the whole suite', id: 'toolu_tests' })
   await log.record({ type: 'output', id: 'toolu_tests', text: 'Command running in background with ID: b1. You will be notified when it completes.' })
   await log.record({ type: 'text', text: 'The whole suite takes about 15 minutes. I will check its result when it finishes.' })
@@ -60,10 +61,10 @@ async function startInBackground(prompt: string, log: SessionLog): Promise<void>
 }
 
 /** What an `edit` run's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
-async function editReadme(prompt: string, log: SessionLog, checkout: string): Promise<string> {
+async function editReadme(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras): Promise<string> {
   const readme = join(checkout, 'README.md')
   const was = await readFile(readme, 'utf8')
-  await log.record(startEvent(prompt, {}))
+  await log.record(startEvent(prompt, extras))
   await log.record({ type: 'action', label: 'Read', detail: readme, id: 'toolu_read' })
   await log.record({ type: 'output', id: 'toolu_read', text: was.split('\n').map((line, at) => `${at + 1}\t${line}`).join('\n') })
   await log.record({ type: 'action', label: 'Edit', detail: readme, id: 'toolu_edit' })
@@ -78,9 +79,9 @@ async function editReadme(prompt: string, log: SessionLog, checkout: string): Pr
  * What an `agents` run does before it holds: its prompt, a word on the plan, and its coding agent's
  * own subagents (each a `subagent` event and the steps it took).
  */
-async function startSubagents(prompt: string, log: SessionLog, signal: AbortSignal): Promise<() => Promise<void>> {
+async function startSubagents(prompt: string, log: SessionLog, signal: AbortSignal, extras: PromptExtras): Promise<() => Promise<void>> {
   const write = (event: DriverEvent) => log.record(event)
-  await write(startEvent(prompt, {}))
+  await write(startEvent(prompt, extras))
   // A look of its own first: a thought and two reads, one steps line in the chat.
   await write({ type: 'thought', text: 'Find the tokens first' })
   await write({ type: 'action', label: 'Read', detail: 'src/theme/tokens.css', id: 'toolu_own_read' })
@@ -141,13 +142,20 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   process.on('SIGINT', () => stop.abort())
   process.on('SIGTERM', () => stop.abort())
 
+  const { id: _id, ...startCard } = card
+  // The sentence its level adds after every prompt, and the skills linked in its checkout, said with the first, as agent-runner says them.
+  const publish = card.caller?.['publish']
+  const added = addedLine(isPublish(publish) ? publish : undefined)
+  const skills = await givenSkills(checkout, [OWN_SKILL])
+  const extras = { ...(added !== undefined ? { added } : {}), ...(skills.length > 0 ? { skills } : {}) }
+  // It answers the person's words: what OpenAgent sent after them is not theirs.
+  const words = (said: string): string => (added !== undefined && said.endsWith(`\n\n${added}`) ? said.slice(0, -added.length - 2) : said)
   const driver = new FakeDriver({
     respond: (said, index) => {
-      if (index === 0 && !continued && said.includes('ask')) return `I need a decision.\n\n\`\`\`${QUESTION_TAG}\n${JSON.stringify(QUESTION)}\n\`\`\`\n`
-      return `done: ${said}`
+      if (index === 0 && !continued && words(said).includes('ask')) return `I need a decision.\n\n\`\`\`${QUESTION_TAG}\n${JSON.stringify(QUESTION)}\n\`\`\`\n`
+      return `done: ${words(said)}`
     },
   })
-  const { id: _id, ...startCard } = card
   const driverSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
   const log = driverSession.log!
   // The name its starter asked for, taken beside the first turn as agent-runner takes it: the page
@@ -158,9 +166,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   let status: LogEndStatus = 'done'
   let lastText = ''
   const fansOut = prompt.includes('agents') && !continued
-  const told = fansOut ? await startSubagents(prompt, log, stop.signal) : undefined
+  const told = fansOut ? await startSubagents(prompt, log, stop.signal, extras) : undefined
   const waitsOnCommand = prompt.includes('background') && !continued
-  if (waitsOnCommand) await startInBackground(prompt, log)
+  if (waitsOnCommand) await startInBackground(prompt, log, extras)
   const ended = told?.()
   try {
     if (prompt.includes('fails')) {
@@ -174,11 +182,11 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
         inbox,
         {
           steer: message => {
-            void log.record({ type: 'steered', text: message.text, id: message.id }).then(() => reading.landed(message.id))
+            void log.record({ type: 'steered', text: message.text, id: message.id, ...(message.added !== undefined ? { added: message.added } : {}) }).then(() => reading.landed(message.id))
             return true
           },
         },
-        undefined,
+        async line => ({ words: line.text, ...(added !== undefined ? { added } : {}) }),
         event => void log.record(event),
       )
       while (!stop.signal.aborted && !(await exists(join(dir, 'go')))) {
@@ -204,8 +212,8 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       lastText = 'All 665 tests pass.'
     }
     const edits = prompt.includes('edit') && !continued
-    if (edits) lastText = await editReadme(prompt, log, checkout)
-    if (!fansOut && !waitsOnCommand && !edits) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    if (edits) lastText = await editReadme(prompt, log, checkout, extras)
+    if (!fansOut && !waitsOnCommand && !edits) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }

@@ -112,6 +112,8 @@ test('a run in the sessions home takes no flag about a branch', async () => {
   assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
 })
 
+const PR_OPENING = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request.'
+
 test('a session with repos and a level: its agent is told to take each copy it changed that far; one with no repo is told nothing', async () => {
   const home = await freshHome()
   const repo = await repoWithoutOrigin()
@@ -120,11 +122,13 @@ test('a session with repos and a level: its agent is told to take each copy it c
     const outcome = await runCommand(home, { prompt: 'Fix it', publish: 'pr', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
     assert.equal(outcome.status, 'done')
     const copy = join(sessionFolder(home, ID), 'repo')
-    const line = `${PUBLISH_LINES.pr} That is for each copied repo you changed, on its own branch there: ${copy}.`
+    // The level's sentence, what it covers, then what a level that opens a pull request says last.
+    const [opening, last] = [PR_OPENING, PUBLISH_LINES.pr.slice(PR_OPENING.length + 1)]
+    const line = `${opening} That is for each copied repo you changed, on its own branch there: ${copy}. ${last}`
     assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true }), line)
     assert.equal((await readDiary(home, ID))?.find(entry => entry.kind === 'start')?.['added'], line)
     assert.equal(addedLine('pr', undefined, { folders: [], alone: true }), undefined, 'no project and no repo: nothing to publish')
-    assert.equal(addedLine('pr', undefined, { folders: [], alone: true, bringsIn: true }), `${PUBLISH_LINES.pr} That is for each project you bring in and change, on its own branch there.`, 'projects it may bring in: each one it does')
+    assert.equal(addedLine('pr', undefined, { folders: [], alone: true, bringsIn: true }), `${opening} That is for each project you bring in and change, on its own branch there. ${last}`, 'projects it may bring in: each one it does')
     assert.equal(addedLine('pr', undefined, { folders: [copy], alone: true, bringsIn: true }), line, 'one brought in: named as any copy')
     assert.equal(addedLine('commit', undefined, { folders: ['/s/api', '/s/site'], alone: false }), `${PUBLISH_LINES.commit} Do the same in each copied repo you changed, on its own branch there: /s/api, /s/site.`, "in a project: the project's sentence, then the copies")
     assert.equal(addedLine('commit', undefined, { folders: [], alone: false }), PUBLISH_LINES.commit, 'a project with no copy: as before')

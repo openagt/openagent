@@ -194,6 +194,7 @@ export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> &
     prompt: '',
     options: {},
     context: [],
+    linked: [],
     skills: [],
     env: {},
     facts: {},

@@ -25,9 +25,6 @@ import { PrBaseControl } from './PrBaseControl.js'
 import { RunPrs } from './RunPrLabels.js'
 import { RepoOwnersSettings } from './RepoOwners.js'
 
-/** The sentence the levels that open a pull request add to the prompt, as git-branches' levels open theirs. */
-const PUBLISH_OPENING = 'When you finish, if you changed any file, commit your work, push your branch'
-
 /** Whether a project is offered the levels that open a pull request: its origin is on GitHub. A session with no project publishes its copies, wherever each is. */
 const onGithub = (project: { remote?: string | undefined } | undefined) => project === undefined || project.remote?.split('/')[0] === 'github.com'
 
@@ -53,14 +50,13 @@ export default defineUiModule({
     ],
     'ui.action': [addAccount, ...handoffActions, ...menuActions],
     'ui.option': [
-      { place: 'composer.auto', id: 'pr', order: 30, label: 'Open PR', description: 'It commits, pushes its branch and opens a pull request.', sentence: `${PUBLISH_OPENING} and open its pull request.`, offered: onGithub },
+      { place: 'composer.auto', id: 'pr', order: 30, label: 'Open PR', description: 'It commits, pushes its branch and opens a pull request.', offered: onGithub },
       {
         place: 'composer.auto',
         id: 'merge',
         order: 40,
         label: 'Merge on green',
         description: 'It commits, pushes its branch and opens a pull request set to merge once its checks pass.',
-        sentence: `${PUBLISH_OPENING} and open its pull request, set to merge on its own once its checks pass.`,
         offered: onGithub,
       },
       { place: 'chat.references', id: 'issues', issue: (project, number) => (project.remote?.split('/')[0] === 'github.com' ? `https://${project.remote}/issues/${number}` : undefined) },

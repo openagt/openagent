@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -48,12 +48,30 @@ export function detailOf(outcome: RunOutcome): string | undefined {
 const COMMIT_OPENING = 'When you finish, if you changed any file, commit your work'
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
-/** The sentence after a prompt that says how far to take the work, every level starting with the commit; how is the business of the skills in the checkout. */
-export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
+/** How far each level takes the work, every level starting with the commit; how is the business of the skills in the checkout. */
+const LEVEL_LINES: Readonly<Record<Publish, string>> = {
   commit: `${COMMIT_OPENING}.`,
   branch: `${PUBLISH_OPENING} and open no pull request.`,
   pr: `${PUBLISH_OPENING} and open its pull request.`,
   merge: `${PUBLISH_OPENING} and open its pull request, set to merge on its own once its checks pass.`,
+}
+
+/**
+ * What the levels that open a pull request say last (#2526): the sentence asks for no change, it
+ * says where the changes asked for go. An agent told to reply to a discussion on someone else's pull
+ * request read it as a push to change code, and opened a request of its own nobody asked for.
+ */
+const NO_REQUEST_ASKED = 'This asks you to change nothing: it only says where the changes you were asked for go. If they belong on an existing pull request you cannot push to, open none: say so and wait.'
+
+/** Whether a level opens a pull request. */
+const opensRequest = (publish: Publish): boolean => publish === 'pr' || publish === 'merge'
+
+/** The sentence after a prompt that says how far to take the work, in a run with no pull request branch and no copies of repos. */
+export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
+  commit: LEVEL_LINES.commit,
+  branch: LEVEL_LINES.branch,
+  pr: `${LEVEL_LINES.pr} ${NO_REQUEST_ASKED}`,
+  merge: `${LEVEL_LINES.merge} ${NO_REQUEST_ASKED}`,
 }
 
 const OPENS_REQUEST = 'open its pull request'
@@ -85,11 +103,11 @@ export function addedLine(publish: Publish | undefined, prBase?: string, copies?
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
   if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
-  const line = prBase !== undefined ? PUBLISH_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : PUBLISH_LINES[publish]
-  if (copies?.alone === true && folders.length === 0) return `${line} That is for each project you bring in and change, on its own branch there.`
-  if (folders.length === 0) return line
+  const line = prBase !== undefined ? LEVEL_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : LEVEL_LINES[publish]
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
-  return copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
+  const covered =
+    copies?.alone === true && folders.length === 0 ? `${line} That is for each project you bring in and change, on its own branch there.` : folders.length === 0 ? line : copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
+  return opensRequest(publish) ? `${covered} ${NO_REQUEST_ASKED}` : covered
 }
 
 /** The model as a card or a session takes it: named, or left out so the tool starts on its own default. */
@@ -129,12 +147,12 @@ function queued(line: PromptLine): Queued {
  * The agent's session in `workspace`, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
- * person, when it does. `context` is what the steps before had to tell the agent
- * (`RunContext.context`): handed over with the first prompt this process sends, after the text
- * the run was given to attach. `copies` is the copies of repos the run has, which its publish
- * sentence names.
+ * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
+ * handed over with the first prompt this process sends, after the text the run was given to attach,
+ * and the skills they linked where it works (`RunContext.linked`), said with that prompt. `copies`
+ * is the copies of repos the run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, context: readonly string[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: { context?: readonly string[]; skills?: readonly ListedSkill[] } = {}, copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
@@ -170,7 +188,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
     // Handed over with the run's own prompt only: the first one this process sends.
-    let attached = [...(leg.attached !== undefined ? [leg.attached] : []), ...context].join('\n\n') || undefined
+    let attached = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])].join('\n\n') || undefined
+    let skills = given.skills !== undefined && given.skills.length > 0 ? [...given.skills] : undefined
     while (driverSession) {
       end = { status: 'done' }
       let failure: unknown
@@ -193,11 +212,14 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           // Only the last one drains the inbox: a line written meanwhile comes after these.
           const last = i === queue.length - 1
           const handed = [attached, told].filter(part => part !== undefined).join('\n\n') || undefined
+          const skillsNow = skills
           attached = undefined
+          skills = undefined
           const sent = {
             ...(last ? { inbox, onInboxLine: level.onInboxLine } : {}),
             ...(resume ? { resume: true } : {}),
             ...(handed !== undefined ? { attached: handed } : {}),
+            ...(skillsNow !== undefined ? { skills: skillsNow } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...level.added(),

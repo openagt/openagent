@@ -375,7 +375,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
     driver: 'agent',
     parser,
     inbox,
-    steered: async line => `${line.text}\n\nCommit your work.`,
+    steered: async line => ({ words: `${line.text}\n\nCommit your work.`, added: 'Commit your work.' }),
   })
   await appendInbox(inbox, { kind: 'message', text: 'Now.', id: 'a' })
   await appendInbox(inbox, { kind: 'message', text: 'Never mind.', id: 'c' })
@@ -387,7 +387,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   await appendInbox(inbox, { kind: 'stop-task', task: 'b6pgvzpj0' })
   await tick(400)
   assert.deepEqual(steered.map(m => m.id), ['a', 'c', 'd'], 'every message not for later went to the agent')
-  assert.deepEqual(steered[0], { id: 'a', text: 'Now.', words: 'Now.\n\nCommit your work.' })
+  assert.deepEqual(steered[0], { id: 'a', text: 'Now.', words: 'Now.\n\nCommit your work.', added: 'Commit your work.' }, 'the sentence after it is named apart, for the parser to say when it landed')
   assert.deepEqual(withdrawn, ['c'])
   assert.equal(hurried, 1)
   assert.deepEqual(stoppedTasks, ['b6pgvzpj0'], 'a task\'s ■ goes to the agent, and is no prompt of its own')
@@ -419,7 +419,7 @@ test('Send now on a message queued for after the turn hands that one to the agen
     hurry: () => hurried++,
   }
   const said: DriverEvent[] = []
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return `${line.text} (steered)` } })
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return { words: `${line.text} (steered)` } } })
   const queue = () => said.flatMap(e => (e.type === 'queued' ? [`queued ${e.id}: ${e.text}`] : e.type === 'unqueued' ? [`unqueued ${e.id}`] : []))
   await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })

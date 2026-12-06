@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
-import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredWords } from '@openagt/agent-driver'
+import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Options for {@link CodexDriver}. */
@@ -310,6 +310,7 @@ export class CodexSession implements DriverSession {
         prompt: text,
         ...(opts.added !== undefined ? { added: opts.added } : {}),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
+        ...(opts.skills !== undefined ? { skills: opts.skills } : {}),
         ...(opts.images !== undefined ? { images: opts.images } : {}),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
@@ -317,7 +318,7 @@ export class CodexSession implements DriverSession {
         parser,
         driver: 'codex',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
-        ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredWords(line, opts) } : {}),
+        ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts) } : {}),
       })
     // A conversation Codex no longer has (its rollout deleted, or never written on this machine) is
     // refused before the turn starts: the caller's to go on without.

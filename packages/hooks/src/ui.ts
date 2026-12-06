@@ -573,8 +573,8 @@ export type UiAction = { [P in ActionPlace]: UiActionAt<P> }[ActionPlace]
 /** The option places, by name: what an option there is. */
 export interface OptionPlaces {
   /**
-   * The Auto menu's levels: how far a run takes its work, each with the sentence its pick adds to
-   * the prompt. The option's id is the level it picks (`RunOptions.publish`); a project is offered
+   * The Auto menu's levels: how far a run takes its work (the sentence each adds to the prompt is
+   * agent-driver's, `PUBLISH_LINES`). The option's id is the level it picks (`RunOptions.publish`); a project is offered
    * it where `offered` says so (a pull request where the project is on the module's git host), and a session with no project
    * (`project` none) where its copies of repos may be.
    */
@@ -582,7 +582,6 @@ export interface OptionPlaces {
     label: string
     /** What the menu says under the label: what the agent does when it finishes. */
     description?: string
-    sentence: string
     offered?(project: UiProject | undefined): boolean
   }
   /**

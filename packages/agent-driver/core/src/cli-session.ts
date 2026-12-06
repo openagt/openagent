@@ -3,7 +3,7 @@ import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent } from './session-support.js'
 import { appendInbox, imagesOf, takeInbox } from './inbox.js'
-import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, type DriverEvent, type DriverTurn, type ListedSkill, type InboxLine, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each
@@ -63,12 +63,11 @@ export interface AgentCliParser {
    */
   converse?(io: CliIo): void
   /**
-   * Hand the agent a message while its turn runs, for it to read between two of its steps: `words`
-   * is what it is sent, `text` the person's own part of it, `id` its name. The parser emits a
-   * `steered` event with the text and the id once the agent read it. False when the turn takes none
-   * now: it has not begun, or it is over.
+   * Hand the agent a message while its turn runs, for it to read between two of its steps. The
+   * parser emits a `steered` event with all of it but `words` once the agent read it. False when the
+   * turn takes none now: it has not begun, or it is over.
    */
-  steer?(message: { id: string; text: string; words: string; images?: string[] }): boolean
+  steer?(message: SteeredMessage): boolean
   /** Take back a message {@link steer} handed over that the agent has not read yet. */
   withdraw?(id: string): void
   /** Let the messages handed over reach the agent now: what it is running goes on in the background. */
@@ -97,6 +96,20 @@ export interface CliIo {
   end(): void
 }
 
+/**
+ * A message handed to the agent while its turn runs: `words` is what it is sent, `text` the person's
+ * own part of it, `attached` and `added` the caller's (what it handed over with it, the sentence it
+ * put after it), `id` its name.
+ */
+export interface SteeredMessage {
+  id: string
+  text: string
+  words: string
+  images?: string[]
+  attached?: string
+  added?: string
+}
+
 /** How to run one agent-CLI invocation. */
 export interface RunCliSessionOptions {
   bin: string
@@ -108,6 +121,8 @@ export interface RunCliSessionOptions {
   added?: string
   /** The text the caller hands over with the prompt; the `start` event names it apart. */
   attached?: string
+  /** The skills the caller gave the agent with the prompt; the `start` event names them. */
+  skills?: ListedSkill[]
   /** The images the prompt goes with, by their names in the image store; the `start` event names them. The parser hands them to the agent. */
   images?: string[]
   /** What goes to the CLI's stdin, for a CLI that reads the prompt wrapped. Default the prompt with the attached text and the added sentence after it. Unused when the parser converses. */
@@ -127,8 +142,8 @@ export interface RunCliSessionOptions {
    * the agent could not take, is on the turn's `held`.
    */
   inbox?: string
-  /** What a message read from the inbox is sent as. Default its text. */
-  steered?: (line: Extract<InboxLine, { kind: 'message' }>) => Promise<string>
+  /** What a message read from the inbox is sent as, and what of it is the caller's. Default its text alone. */
+  steered?: (line: Extract<InboxLine, { kind: 'message' }>) => Promise<Pick<SteeredMessage, 'words' | 'attached' | 'added'>>
 }
 
 /**
@@ -366,8 +381,8 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
   let over = false
   const steer = async (message: Extract<PromptLine, { kind: 'message' }> & { id: string }) => {
     if (over || cancelled.has(message.id)) return
-    const words = steered ? await steered(message) : message.text
-    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, words, ...imagesOf(message) })
+    const sent = steered ? await steered(message) : { words: message.text }
+    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...imagesOf(message) })
   }
   /** Whether the message `id` waits held for the turn's end. */
   const queued = (id: string): boolean => taken.some(one => one.kind === 'message' && one.later && one.id === id) && !cancelled.has(id) && !landed.has(id)

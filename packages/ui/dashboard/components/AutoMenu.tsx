@@ -1,5 +1,5 @@
 import { GitMerge } from 'lucide-react'
-import type { UiProject } from '@openagt/hooks/ui'
+import type { UiProject, UiSaidEntry } from '@openagt/hooks/ui'
 import type { PublishPick } from '../../src/client.js'
 import { pickIn } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
@@ -37,6 +37,16 @@ export function autoPickIn(saved: PublishPick | undefined, levels: readonly Auto
 /** The level in the words the menu button's hover says: "Off" alone would not say what is off. */
 export function autoSaid(publish: PublishPick, levels: readonly AutoLevel[]): string {
   return publish === 'nothing' ? 'Auto off' : (levels.find(level => level.id === publish)?.label ?? publish)
+}
+
+/**
+ * The level on the menu button itself, after the model and the account (#2526): a person sees what
+ * the agent is told to do with its work before the Start, without opening the menu. Off adds nothing
+ * to the message, so it says nothing there either.
+ */
+export function autoEntry(publish: PublishPick, levels: readonly AutoLevel[]): UiSaidEntry | undefined {
+  const level = publish === 'nothing' ? undefined : levels.find(one => one.id === publish)
+  return level ? { words: level.label, icon: GitMerge } : undefined
 }
 
 // The "When it finishes" row of the box's menu, under the session's own lines: how far the agent

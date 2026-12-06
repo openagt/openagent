@@ -52,6 +52,10 @@ test("a run's skills are linked into its checkout for every coding agent, with t
     assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
     assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the run leaves out is out of its checkout')
     assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
+    // What the agent is told it was given, with its first prompt: the branches skill, and each module's linked where a harness looks
+    // (tickets in Claude Code's folder, where the project keeps none of its own).
+    assert.deepEqual(ctx.linked.map(skill => skill.name), ['branches', 'queue', 'tickets'])
+    assert.match(ctx.linked[0]!.description ?? '', /\S/)
   } finally {
     await rm(base, { recursive: true, force: true })
   }

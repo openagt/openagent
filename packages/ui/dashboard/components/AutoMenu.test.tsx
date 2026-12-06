@@ -65,7 +65,6 @@ describe('useAutoLevels', () => {
     place: 'composer.auto',
     id,
     label,
-    sentence: `${label}.`,
     ...(offered ? { offered } : {}),
     package: '@me/git',
     module: 'git',

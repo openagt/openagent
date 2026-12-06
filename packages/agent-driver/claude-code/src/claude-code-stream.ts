@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import { type CliIo, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
@@ -181,7 +181,7 @@ export class StreamJsonParser {
   /** The turn's `result` said it succeeded. */
   private succeeded = false
   /** The messages handed over while the turn runs and not read yet, by the uuid each went with. */
-  private readonly steering = new Map<string, { id: string; text: string; images?: string[] }>()
+  private readonly steering = new Map<string, Omit<SteeredMessage, 'words'>>()
   /** The tasks the agent waits on now, by their id: what Send now puts in the background. */
   private readonly foreground = new Set<string>()
   /** Send now came before any call the agent waits on: the next one goes in the background. */
@@ -219,11 +219,11 @@ export class StreamJsonParser {
    * Hand the agent a message while its turn runs: Claude Code queues it and reads it at its next
    * step, then says so by repeating it (`--replay-user-messages`) under the uuid it was sent with.
    */
-  steer(message: { id: string; text: string; words: string; images?: string[] }): boolean {
+  steer(message: SteeredMessage): boolean {
     if (!this.io || this.answered || this.stopping) return false
     const uuid = randomUUID()
-    const images = message.images !== undefined && message.images.length > 0 ? { images: message.images } : {}
-    this.steering.set(uuid, { id: message.id, text: message.text, ...images })
+    const { words: _words, images, ...said } = message
+    this.steering.set(uuid, { ...said, ...(images !== undefined && images.length > 0 ? { images } : {}) })
     this.io.write(JSON.stringify({ type: 'user', message: { role: 'user', content: userContent(message.words, message.images) }, parent_tool_use_id: null, uuid }))
     return true
   }
@@ -459,7 +459,7 @@ export class StreamJsonParser {
       const landed = typeof uuid === 'string' ? this.steering.get(uuid) : undefined
       if (landed === undefined) return announced
       this.steering.delete(uuid as string)
-      return [...announced, { type: 'steered', text: landed.text, id: landed.id, ...(landed.images !== undefined ? { images: landed.images } : {}) }]
+      return [...announced, { type: 'steered', ...landed }]
     }
     if (type === 'user') return [...announced, ...this.handleResults(obj)]
     // A subagent's message being written is not the agent's: only its whole message is shown, as the subagent's.

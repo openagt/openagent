@@ -420,6 +420,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
         ...(start.resume ? { resume: start.resume } : {}),
         skills,
         context: [],
+        linked: [],
         env: {},
         facts: start.facts,
         signal: stop.signal,

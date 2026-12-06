@@ -57,7 +57,7 @@ export async function readProjectSkills(root: string, ref?: string): Promise<Pro
 }
 
 /** The YAML front matter of a markdown file as a map; none, or one that does not parse, is empty. */
-function frontMatter(text: string): Record<string, unknown> {
+export function frontMatter(text: string): Record<string, unknown> {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
   if (!match) return {}
   try {
