@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Bot, Folder, GitBranch, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/hooks'
-import { EnvironmentRow, repoPath } from './EnvironmentRow.js'
+import { ActivityPart as Part, EnvironmentRow, repoPath } from './EnvironmentRow.js'
 import { lasted, useNow } from './BackgroundTasksPane.js'
 import { StopTask } from './StopTask.js'
 import type { UiWorkProps } from '../module/index.js'
@@ -19,20 +19,11 @@ import { useIsMobile } from '../lib/use-mobile.js'
 
 // A session's Activity panel, as Claude Code on the web has its details: where the session runs
 // and with what (its Environment: the machine, the project, the copied repos, the branch), how full
-// its context is, what it does in the background while it does, and its changes, a row per repo
+// its context is, what it does in the background while it does, the modules' parts (`chat.activity`:
+// what it owes on GitHub), and its changes, a row per repo
 // with its next step (the modules' `chat.work` rows). It stands beside the chat while the side
 // panel is closed; with the side panel open it is a pop-over from the top bar's list icon, and on a
 // phone a sheet (AgentView).
-
-/** One part of the panel: its name, over its rows. */
-function Part({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <section aria-label={name} className="flex flex-col border-border not-first:border-t not-first:pt-4">
-      <h3 className="mb-1.5 flex h-5 items-center text-xs font-medium">{name}</h3>
-      {children}
-    </section>
-  )
-}
 
 /** A subagent working now, as the panel lists it. */
 export interface WorkingSubagent {
@@ -158,6 +149,7 @@ export function ActivityPanel({
           {finished > 0 && <p className="text-xs text-muted-foreground">{`${finished} finished`}</p>}
         </Part>
       )}
+      <ViewsAt place="chat.activity" projectId={work.projectId} props={{ projectId: work.projectId, agentId: work.agentId, working: work.working }} label="session's activity" />
       <Part name="Changes">
         <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
         {/* No row says anything: the session has no work to hand off. */}

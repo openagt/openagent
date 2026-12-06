@@ -367,12 +367,13 @@ async function waitFor(dir: string, id: string, lines: readonly InboxLine[], spa
 }
 
 /**
- * Queue a message for after the turn (`later`, as a person's ⌘Enter does) to the run `id` of `dir`
- * only while a process of it works on this computer: whether its inbox has it. When none works,
- * nothing is said to the run: what goes on with an ended run is its caller's. A run that ended as the
- * message came never gets it; whatever came with it waits for the run's next leg, as a person's does.
+ * Hand a message to the run `id` of `dir` while a process of it works on this computer, as a person's
+ * Enter does: its agent reads it at its next step, in the turn under way (one the agent cannot take
+ * now waits for the turn's end, and goes as the next prompt). Whether its inbox has it. When none
+ * works, nothing is said to the run: what goes on with an ended run is its caller's. A run that ended
+ * as the message came never gets it; whatever came with it waits for the run's next leg, as a person's does.
  */
-export async function queueWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string; later: true }, deps: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> = {}): Promise<boolean> {
+export async function handWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, deps: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> = {}): Promise<boolean> {
   const said = await intoInbox(dir, id, message, deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
   if (said === 'taken') return true
   if (said !== 'idle') await waitFor(dir, id, said.left.filter(line => !(line.kind === 'message' && line.id === message.id)), deps.spawnResume)

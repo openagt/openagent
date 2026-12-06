@@ -2,6 +2,7 @@ import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLi
 import { errorMessage } from '@openagt/git-branches'
 import { ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { listReplies } from './replies.js'
+import { clear, open, OWED_ENV, readOwed, updateOwed } from './owed.js'
 
 /**
  * The command the plugin's scheduler row checks GitHub with (#2394): what came for this machine's
@@ -15,6 +16,8 @@ export const USAGE = `usage: github-auto-reply <command>
 
 ${helpRows([
   ['replies [--since <iso>]', `what came on the open issues and pull requests this machine's agents worked on, since each agent ended: maintainers' words that call the agent with /agent; on an agent's own pull request (one whose branch a run of this machine made) every maintainer's comment, review and line comment, /agent or not, checks that turned red and a conflict once the base branch moved; never an agent's own words, nor anyone's but a maintainer's; [{ run, text }], one per run, read from the project's run records; with --since, also [{ for, text, branch?, gitAccount? }] for each open issue or pull request no run was on, where a maintainer called the agent since then: the check of the plugin's scheduler row. On a machine shared by a team, such a run works as the GitHub account the last caller added in Permissions (gitAccount); a caller on no team or with no account starts none, and nothing is put on the thread. Each comment and review handed gets 👀 once its run really goes on with it, put as that run's GitHub account, never a person's; one not taken yet (the row's cap held, no quota) is handed again at the next look. An account that cannot write to the project pushes to its fork (git remote set-url --push origin <fork>): that fork's pull requests are then this machine's`],
+  ['owed', `in a run: the comments OpenAgent handed the run that are not cleared yet, [{ url, said, handed }]`],
+  ['owed done <address> [--how <text>]', `in a run: clear the comment at <address> (its address on GitHub, as the run was handed it): it is answered, or what it asks is done; --how says how, when no reply of yours links to it. A reply of yours in its thread, or one that links to it or quotes it, clears it by itself`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
@@ -55,6 +58,29 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       throw new Refused({ ok: false, reason: 'git-host-failed', detail }, `the pull requests could not be read: ${detail}`)
     }
   },
+  owed: async (args, { env }) => {
+    const { values, positionals } = parseCommandArgs(args, { how: { type: 'string' } }, 0, 2)
+    const path = owedFile(env)
+    if (positionals.length === 0) {
+      if (values.how !== undefined) throw new UsageError('--how goes with owed done')
+      return open(await readOwed(path)).map(({ url, said, handed }) => ({ url, said, handed }))
+    }
+    const [what, url] = positionals
+    if (what !== 'done' || url === undefined) throw new UsageError('owed done <address>: the comment\'s address, as you were handed it')
+    if (!open(await readOwed(path)).some(line => line.url === url)) {
+      const owed = open(await readOwed(path)).map(line => line.url)
+      throw new Refused({ ok: false, reason: 'not-owed', owed }, owed.length > 0 ? `no open comment is at ${url}; these are: ${owed.join(', ')}` : `no open comment is at ${url}: nothing is owed`)
+    }
+    const lines = await updateOwed(path, lines => clear(lines, url, new Date().toISOString(), values.how ?? 'done'))
+    return { ok: true, open: open(lines).length }
+  },
+}
+
+/** The run's owed list, as its environment names it: none outside a run OpenAgent started with the plugin on. */
+function owedFile(env: NodeJS.ProcessEnv): string {
+  const path = env[OWED_ENV]
+  if (path === undefined || path === '') throw new Refused({ ok: false, reason: 'not-in-a-run' }, `owed runs in a session OpenAgent started with GitHub replies on: ${OWED_ENV} names no list`)
+  return path
 }
 
 /** Run the CLI: `argv` is everything after the program name. Resolves to the exit code. */

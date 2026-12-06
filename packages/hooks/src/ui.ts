@@ -377,6 +377,12 @@ export interface ViewPlaces {
    * shell's `EnvironmentRow`.
    */
   'chat.environment': { entry: { id: string; order?: number }; props: UiRunProps }
+  /**
+   * Parts of a session's Activity panel, after its background tasks and before its changes, by
+   * `order`: github-auto-reply's comments the run owes on GitHub. Each draws its own name over its
+   * rows, with the shell's `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
+   */
+  'chat.activity': { entry: { id: string; order?: number }; props: UiRunProps }
   /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
   'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
   /** Words at the end of the row above a session's message box: github's pull request labels. */

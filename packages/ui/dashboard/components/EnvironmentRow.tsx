@@ -2,7 +2,17 @@ import type { ComponentType, ReactNode } from 'react'
 import type { PullRequestState } from '@openagt/hooks'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
-// The rows of a session's Activity panel (ActivityPanel), which the modules draw theirs with too.
+// The parts and rows of a session's Activity panel (ActivityPanel), which the modules draw theirs with too.
+
+/** One part of the panel: its name, over its rows. */
+export function ActivityPart({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section aria-label={name} className="flex flex-col border-border not-first:border-t not-first:pt-4">
+      <h3 className="mb-1.5 flex h-5 items-center text-xs font-medium">{name}</h3>
+      {children}
+    </section>
+  )
+}
 
 /**
  * A row of the Environment, as Claude Code's: its icon, what it names, and at its end what it

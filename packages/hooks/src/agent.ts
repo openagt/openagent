@@ -589,7 +589,7 @@ export type DriverEvent =
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
-   * from. Said again, with the whole text, when a line of the same `group` joined it.
+   * from.
    */
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
@@ -773,11 +773,9 @@ export type InboxLine =
    * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}).
    * `options` are what the session box's controls changed for it and the messages after it, one
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
-   * session's folder before the message is sent, handing the agent the line saying where. `group`,
-   * on a message for later: one of the same group still queued takes its text after its own, one
-   * message for the turn's end, rather than a second one beside it.
+   * session's folder before the message is sent, handing the agent the line saying where.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; group?: string; images?: string[]; options?: RunOptions }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; options?: RunOptions }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. */
   | { kind: 'answer'; question: string; answer: string }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */

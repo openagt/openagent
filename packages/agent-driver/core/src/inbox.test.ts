@@ -260,20 +260,3 @@ test('promptLines keeps messages and answers in order, less what a later line to
     ],
   )
 })
-
-test('promptLines makes the messages for later of one group one, where the first is: the next prompt has them all', async () => {
-  const { promptLines } = await import('./inbox.js')
-  assert.deepEqual(
-    promptLines([
-      { kind: 'message', text: '@rom on #1: Why?', id: 'g1', later: true, group: 'github' },
-      { kind: 'message', text: 'mine', id: 'p', later: true },
-      { kind: 'message', text: '@rom on #1: And this.', id: 'g2', later: true, group: 'github' },
-      { kind: 'message', text: 'ungrouped', id: 'q', later: true },
-    ]),
-    [
-      { kind: 'message', text: '@rom on #1: Why?\n\n@rom on #1: And this.', id: 'g1', later: true, group: 'github' },
-      { kind: 'message', text: 'mine', id: 'p', later: true },
-      { kind: 'message', text: 'ungrouped', id: 'q', later: true },
-    ],
-  )
-})
