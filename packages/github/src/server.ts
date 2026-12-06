@@ -26,6 +26,12 @@ export type { Carries, PrHandoff } from './handoff.js'
 /** What a press answered: done, with what it did in a few words, or why not, in words for the person. */
 export type Pressed = { ok: true; said?: string } | { ok: false; error: string }
 
+/** A press's answer, and once it did what it did, its words in the session's log, by whoever pressed it: "Branch pushed by Rom". */
+async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: string, pressed: P): Promise<P> {
+  if (pressed.ok) await host.note(agentId, act)
+  return pressed
+}
+
 /** OpenAgent's GitHub accounts, and the projects on GitHub, by name: what uses them. */
 export interface AccountsRead extends GithubAccounts {
   projects: string[]
@@ -229,7 +235,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   // The run's request is on its record; a copy's is kept beside it, one per copy, the newest.
   if (repo === undefined) await host.record(agentId, { github: { pr: { number: request.number, url: request.url } } })
   else await host.record(agentId, { github: { copyPrs: [...(ended.run?.record?.copyPrs ?? []).filter(pr => pr.repo !== repo), { repo, number: request.number, url: request.url }] } }).catch(() => {})
-  return { ok: true, said: `Opened ${draft ? 'draft ' : ''}PR #${request.number}.`, number: request.number }
+  return noted(host, agentId, `${draft ? 'Draft pull request' : 'Pull request'} #${request.number} opened`, { ok: true, said: `Opened ${draft ? 'draft ' : ''}PR #${request.number}.`, number: request.number })
 })
 
 /** Push the commits the run's open request does not have yet: the branch, as an account of OpenAgent's, where Open PR pushed it. */
@@ -243,7 +249,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)
-  return pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushed.error}` }
+  return noted(host, agentId, 'Pull request updated', pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushed.error}` })
 })
 
 /**
@@ -273,7 +279,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   if (outcome === 'merged' && read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'MERGED' })
   // Merged into the project's main branch: its folder comes up to it with the merge, where it can.
   if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, host.gitAccess) }).catch(() => false)
-  return { ok: true, said: outcome === 'merged' ? `Merged PR #${pr.number}.` : `PR #${pr.number} merges when its checks pass.` }
+  return noted(host, agentId, outcome === 'merged' ? `Pull request #${pr.number} merged` : `Pull request #${pr.number} set to merge when its checks pass`, { ok: true, said: outcome === 'merged' ? `Merged PR #${pr.number}.` : `PR #${pr.number} merges when its checks pass.` })
 })
 
 /**
@@ -292,7 +298,7 @@ export const closePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   watched.delete(pr.url)
   if (!closed.ok) return { ok: false, error: `Could not close the pull request: ${closed.error}` }
   if (read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'CLOSED' })
-  return { ok: true, said: `Closed PR #${pr.number}.` }
+  return noted(host, agentId, `Pull request #${pr.number} closed`, { ok: true, said: `Closed PR #${pr.number}.` })
 })
 
 /** The project's page on GitHub; none for a project whose origin is not there. */

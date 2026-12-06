@@ -4,7 +4,8 @@ import { contextRun, runHostOf } from '../dashboard-rpc/context.js'
 
 import { runRefAt } from '../distribution-hooks.js'
 import { withAgentLock } from '../agent-locks.js'
-import { LOCAL_HOST, type InboxLine } from '@openagt/hooks'
+import { LOCAL_HOST, byField, type InboxLine, type RunAct } from '@openagt/hooks'
+import { callerPerson } from '../team/caller.js'
 
 /**
  * What a person says to a run (#1774): their own words, their answer to the question the run
@@ -57,6 +58,21 @@ export async function sayToRun(projectId: string, cwd: string, agentId: string, 
  * Throws why it was not said.
  */
 export async function sayForModule(projectId: string, cwd: string, agentId: string, line: InboxLine): Promise<void> {
-  const said = await withAgentLock(agentLockKey(cwd, agentId), async () => (await startedElsewhere(projectId, agentId)) ?? sayToRun(projectId, cwd, agentId, line))
+  // A message or an answer a press says is the person's who pressed it: the line says who, unless it does already.
+  const by = line.kind === 'message' || line.kind === 'answer' ? byField(line.by ?? callerPerson()) : {}
+  const said = await withAgentLock(agentLockKey(cwd, agentId), async () => (await startedElsewhere(projectId, agentId)) ?? sayToRun(projectId, cwd, agentId, { ...line, ...by }))
   if (!said.ok) throw new Error(said.error)
+}
+
+/**
+ * Write in a run's log what was done to it from outside its agent, through its host (`RunHost.note`):
+ * nothing on a host that keeps no log. Never throws: what was done is done whether it is written or not.
+ */
+export async function noteOnRun(projectId: string, cwd: string, agentId: string, act: RunAct): Promise<void> {
+  try {
+    const run = await runRefAt(projectId, cwd, agentId)
+    await (await runHostOf(run)).note?.(run, act)
+  } catch {
+    // Unwritten: the press it says still did what it did.
+  }
 }

@@ -1,6 +1,6 @@
 import { errorMessage, moreRepos, sessionsHomeOf, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { contextCapOf, startingContext, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller } from '@openagt/hooks'
+import { contextCapOf, startingContext, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
@@ -11,6 +11,7 @@ import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
 import { detailOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
+import { stoppedByIn } from './who.js'
 
 /**
  * One run (#1774): one pipeline of steps (`@openagt/hooks`' `run.step`), each the part of a module
@@ -83,6 +84,10 @@ export interface RunRequest {
   branch?: string
   /** What the run is started for (`run --for`), kept on its mark: a thread on the git host, by its address. */
   for?: string
+  /** The scheduler's row that starts it (`run --row`): its log says the scheduler started it. */
+  row?: string
+  /** Whose words on the git host called for it (`run --called-by`), by their username: its log says the scheduler started it for them. */
+  calledBy?: string
   /** The repos a session has as context (`run --repos`), each copied into its folder; kept on its mark. */
   repos?: SessionRepo[]
   /** The person's projects the session may bring in itself (`run --projects`), by name and folder; kept on its mark. */
@@ -177,6 +182,8 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
         ...capOf(mark.context),
         prompt: opts.prompt,
+        // The run's first prompt is from the scheduler's row that started it, else from the person it was started for.
+        ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}),
         ...(opts.marked ? { marked: true } : {}),
@@ -200,8 +207,12 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   answer?: string
   /** How far the run takes its work from here on: a level, or `null` for none; the level its record names when absent. */
   publish?: Publish | null
-  /** Who resumes the run, kept on its mark with the time: a scheduler's row, which counts the run as its own from then on. */
-  by?: string
+  /** The scheduler's row that resumes the run, kept on its mark with the time: it counts the run as its own from then on. */
+  row?: string
+  /** Who the text or the answer is from: a person, or OpenAgent itself; the scheduler, for a resume its row asks for. */
+  by?: By
+  /** Whose words on the git host the scheduler's row resumes it for (`run --resume --called-by`), by their username. */
+  calledBy?: string
   /** The model this leg starts on; the record's own when absent. */
   model?: string
   /** How hard the model may think on this leg; the record's own when absent. */
@@ -263,7 +274,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const previous = runnerMark(card)
     if (!previous) throw new Error(`run ${opts.id} is not this tool's`)
     // A run paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
-    const resumed = opts.by !== undefined ? { by: opts.by, at: here.clock() } : card.status === 'paused' ? previous.resumed : undefined
+    const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock() } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
     // What waited for the run: a process before this one took it, or it goes on with it.
@@ -273,8 +284,11 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...publishOf(first) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...publishOf(first), ...byField(first.by) }
     }
+
+    // A resume its scheduler's row asks for is the scheduler's.
+    if (opts.by === undefined && opts.row !== undefined) opts = { ...opts, by: scheduled(opts.row, opts.calledBy) }
 
     let prompt: string
     let resume: RunInput
@@ -282,11 +296,11 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       const question = [...diary].reverse().find(line => line.kind === 'question')
       const title = typeof question?.['title'] === 'string' ? (question['title'] as string) : 'your question'
       prompt = continuationPrompt(title, opts.answer)
-      resume = { answer: opts.answer }
+      resume = { answer: opts.answer, ...byField(opts.by) }
     } else if (opts.text) {
       // A run stopped before its agent took its own prompt never had it: it goes first, the words after it.
       prompt = card.intent !== undefined && !diary.some(line => line.kind === 'start') ? `${card.intent}\n\n${opts.text}` : opts.text
-      resume = { text: opts.text, ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}) }
+      resume = { text: opts.text, ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}), ...byField(opts.by) }
     } else {
       throw new Error('a text or an answer is needed to resume a run')
     }
@@ -300,6 +314,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
     const model = opts.model ?? card.model
     const effort = opts.effort ?? card.effort
+    // Its agent is told who stopped it, when someone did.
+    const stoppedBy = stoppedByIn(diary)
 
     return runLeg(
       {
@@ -311,6 +327,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         ...(effort !== undefined ? { effort } : {}),
         ...capOf(mark.context),
         prompt,
+        ...byField(opts.by),
+        ...(stoppedBy !== undefined ? { stoppedBy } : {}),
         ...(queued.length > 0 ? { queued } : {}),
         ...(resume.images !== undefined ? { images: resume.images } : {}),
         earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },
@@ -320,6 +338,11 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       { modules: opts.modules, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
+}
+
+/** The scheduler's row `row` as who did something to a run, for `calledBy`'s words when someone's called for it. */
+function scheduled(row: string, calledBy: string | undefined): By {
+  return { openagent: 'scheduler', row, ...(calledBy !== undefined ? { for: calledBy } : {}) }
 }
 
 /** The cap a leg's session holds, as its mark keeps the run's pick: none for the model's full window. */

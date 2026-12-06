@@ -229,6 +229,7 @@ export class ClaudeCodeSession implements DriverSession {
         ...(sent.attached !== undefined ? { attached: sent.attached } : {}),
         ...(sent.skills !== undefined ? { skills: sent.skills } : {}),
         ...(sent.images !== undefined ? { images: sent.images } : {}),
+        ...(sent.by !== undefined ? { by: sent.by } : {}),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),

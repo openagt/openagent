@@ -59,6 +59,7 @@ export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWor
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
 export { sessionsHome } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, noreplyEmail, ownedFor, ownerOf, ownsIt, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
+export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, type By, type OpenAgentDid, type Person } from './by.js'
 export { TEAM_FILE, mayEnter, readTeam, teamPath, teammateOf, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
 export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
@@ -103,12 +104,13 @@ export {
   type RunReadiness,
   type RunSummary,
   type RunsWanted,
+  type RunAct,
   type RunHost,
   type RunFound,
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
-export { answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
+export { STOPPED_ACT, answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export {
   PERSON,

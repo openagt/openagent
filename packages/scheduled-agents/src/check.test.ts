@@ -64,10 +64,16 @@ test('the items a row with each printed: each run with its words, a run named tw
   })
   // The first branch named holds, a later item's for the same thing too.
   assert.deepEqual(eachItems('[{"for":"pr 6","text":"a"},{"for":"pr 6","text":"b","branch":"fix"},{"for":"pr 6","text":"c","branch":"other"}]'), { resumes: [], starts: [{ for: 'pr 6', text: 'a\n\nb\n\nc', branch: 'fix' }] })
+  // Whose words an item is: kept while every one of an item named twice is the same person's.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"run":"r1","text":"c","by":"rom"},{"run":"r1","text":"d","by":"dani"}]'), {
+    resumes: [{ run: 'r1', text: 'c\n\nd' }],
+    starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }],
+  })
+  assert.equal(typeof eachItems('[{"for":"issue 5","text":"a","by":"two words"}]'), 'string', 'by is a username')
   for (const nothing of ['', '[]', 'null']) assert.deepEqual(eachItems(nothing), { resumes: [], starts: [] })
   assert.equal(eachItems('r1'), 'the check printed no JSON')
   assert.equal(eachItems('{"run":"r1","text":"x"}'), 'the check printed no list')
-  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for"'
+  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for", and "by" a username beside either'
   for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"run":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}']) assert.equal(eachItems(`[${item}]`), odd, item)
   // The account a new run works as at the git host: the last one named for the same thing.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent"},{"for":"issue 5","text":"b","gitAccount":"brillout-agent"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', gitAccount: 'brillout-agent' }] })

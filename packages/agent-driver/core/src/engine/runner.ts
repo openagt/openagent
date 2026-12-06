@@ -65,6 +65,8 @@ export function runArgs(run: SpawnedRun): string[] {
   if (run.prBase !== undefined) args.push('--pr-base', run.prBase)
   if (run.branch !== undefined) args.push('--branch', run.branch)
   if (run.for !== undefined) args.push('--for', run.for)
+  if (run.row !== undefined) args.push('--row', run.row)
+  if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
   // One argument, the folders one per line, each with the branch its copy starts from after a tab: the process reads them as the start did.
   if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.map(repo => (repo.base !== undefined ? `${repo.from}\t${repo.base}` : repo.from)).join('\n')}`)
   // One argument, the projects as JSON: names may hold anything.
@@ -98,8 +100,10 @@ export interface SpawnedResume {
   answer?: string
   model?: string
   effort?: string
-  /** Who resumes the run (`run --resume --by`), kept on its mark. */
-  by?: string
+  /** The scheduler's row that resumes the run (`run --resume --row`), kept on its mark. */
+  row?: string
+  /** Whose words on the git host that row resumes it for (`run --resume --called-by`), by their username. */
+  calledBy?: string
   /** How far the run takes its work from here on (`run --resume --publish`): a level, or `nothing`; its record's level when absent. */
   publish?: Publish | typeof NO_PUBLISH
   /** The account it goes on with, by name, among the ones its coding agent may use: put in its environment ({@link ACCOUNT_ENV}). */
@@ -119,7 +123,8 @@ export function resumeArgs(run: SpawnedResume): string[] {
   if (run.answer !== undefined) args.push('--answer', run.answer)
   if (run.model !== undefined) args.push('--model', run.model)
   if (run.effort !== undefined) args.push('--effort', run.effort)
-  if (run.by !== undefined) args.push('--by', run.by)
+  if (run.row !== undefined) args.push('--row', run.row)
+  if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
   if (run.publish !== undefined) args.push('--publish', run.publish)
   if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.join('\n')}`)
   return args
@@ -287,7 +292,8 @@ export async function resumeProject(
     ...(opts.answer !== undefined ? { answer: opts.answer } : {}),
     ...(opts.model !== undefined ? { model: opts.model } : {}),
     ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
-    ...(opts.by !== undefined ? { by: opts.by } : {}),
+    ...(opts.row !== undefined ? { row: opts.row } : {}),
+    ...(opts.calledBy !== undefined ? { calledBy: opts.calledBy } : {}),
     ...(opts.publish !== undefined ? { publish: publishChange(opts.publish) ?? null } : {}),
     ...(opts.repos !== undefined && opts.repos.length > 0 ? { repos: opts.repos } : {}),
     driver: (deps.driverFor ?? driverFor)(agent, opts.id, setup, accounts, previous?.startedFor),

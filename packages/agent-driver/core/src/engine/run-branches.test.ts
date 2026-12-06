@@ -102,12 +102,12 @@ test('a run with a publish level: its agent is told the sentence, the record kee
     assert.equal(started?.['added'], PUBLISH_LINES.pr, 'and the sentence apart from it')
     assert.deepEqual(recorded?.caller?.['runner'], { host: 'this-box', pid: 4242, publish: 'pr', context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
 
-    const resumed = await resumeRun(repo, { id: first.id, text: 'Go on.', by: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), modules: testModules() })
+    const resumed = await resumeRun(repo, { id: first.id, text: 'Go on.', row: 'reply', driver: listening('Done.'), host: 'this-box', pid: 4243, now: () => new Date('2026-09-16T18:00:00.000Z'), modules: testModules() })
     assert.equal(resumed.status, 'done')
     assert.equal(prompts[1], 'Go on.', 'its conversation has the sentence: not told again')
     assert.equal((await readDiary(repo, first.id))?.filter(line => line.kind === 'start')[1]?.['added'], undefined, 'and its message shows none')
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr', 'and the record still names it')
-    // Who resumed it is on the record with the time, and gone with the next resume that names nobody.
+    // The row that resumed it is on the record with the time, and gone with the next resume that names nobody.
     assert.deepEqual(runnerMark((await findRun(repo, first.id))!)?.resumed, { by: 'reply', at: '2026-09-16T18:00:00.000Z' })
     await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.resumed, undefined)

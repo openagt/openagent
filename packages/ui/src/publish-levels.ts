@@ -39,3 +39,17 @@ export function pickIn(saved: PublishPick | undefined, offered: readonly Publish
 export function publishLevelOf(pick: PublishPick): PublishLevel | undefined {
   return pick === 'nothing' ? undefined : pick
 }
+
+/** Each pick by the name the session box's "When it finishes" gives it: what a session's log says it was set to. */
+export const PUBLISH_PICK_LABELS: Readonly<Record<PublishPick, string>> = {
+  nothing: 'Off',
+  commit: 'Commit',
+  branch: 'Publish branch',
+  pr: 'Open PR',
+  merge: 'Merge on green',
+}
+
+/** What a session's log says of a pick changed: the words before "by" and who. */
+export function pickedAct(pick: PublishPick): string {
+  return `“When it finishes” set to ${PUBLISH_PICK_LABELS[pick]}`
+}

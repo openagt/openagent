@@ -32,6 +32,12 @@ export type { StartFrom } from '@openagt/hooks'
 /** What a press answered: done, with what it did in a few words, or why not, in words for the person. */
 export type Pressed = { ok: true; said?: string } | { ok: false; error: string }
 
+/** A press's answer, and once it did what it did, its words in the session's log, by whoever pressed it: "Branch pushed by Rom". */
+async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: string, pressed: P): Promise<P> {
+  if (pressed.ok) await host.note(agentId, act)
+  return pressed
+}
+
 /** Whether the page named a run: an id is a path segment in every read here, so nothing that climbs out of a folder is one. */
 function isRunId(id: unknown): id is string {
   return typeof id === 'string' && isSafeAgentId(id)
@@ -139,10 +145,11 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(at.cwd, host.gitAccess)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
   const byHost = await host.accounts.push(at.cwd, at.branch)
-  if (byHost !== undefined) return byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` }
+  if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
   const pushed = await pushBranchByName(at.cwd, at.branch, git)
-  return pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` }
+  return noted(host, agentId, act, pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` })
 })
 
 /**
@@ -159,6 +166,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
+  await host.note(agentId, `Merged into ${merged.into}`)
   // The run's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
   if (!merged.deleted && isAgentBranch(branch)) {
     const git = nodeGitRunner()
@@ -187,7 +195,7 @@ export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge 
   const at = await workAt(host.root, agentId, undefined, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This copy is on no branch to bring.' }
   const brought = await bringBranch(at.cwd, at.branch, andMerge ? { merge: true } : {})
-  return brought.ok ? { ok: true } : { ok: false, error: `${andMerge ? 'Could not merge the branch' : 'Could not add the branch'}: ${bringRefusalLine(brought)}` }
+  return noted(host, agentId, andMerge ? `${repo} merged into its folder` : `${repo}'s branch added to its folder`, brought.ok ? { ok: true } : { ok: false, error: `${andMerge ? 'Could not merge the branch' : 'Could not add the branch'}: ${bringRefusalLine(brought)}` })
 })
 
 /**
@@ -204,7 +212,7 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
   try {
     await git(['reset', '--quiet', '--hard', 'HEAD'], checkout)
     await git(['clean', '--quiet', '-fd'], checkout)
-    return { ok: true, said: 'Discarded the uncommitted changes.' }
+    return noted(host, agentId, repo !== undefined ? `${repo}'s uncommitted changes discarded` : 'Uncommitted changes discarded', { ok: true, said: 'Discarded the uncommitted changes.' })
   } catch (err) {
     return { ok: false, error: `Could not discard the changes: ${errorMessage(err)}` }
   }
@@ -226,7 +234,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const kept = ended.run?.record?.setAside ?? []
   try {
     if (!kept.includes(tip)) await host.record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
-    return { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' }
+    return noted(host, agentId, repo !== undefined ? `${repo}'s work set aside` : 'Work set aside', { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
   } catch (err) {
     return { ok: false, error: `Could not discard it: ${errorMessage(err)}` }
   }
@@ -251,7 +259,7 @@ export const removeCheckout = act(async (host: RpcHost, { agentId }: { agentId: 
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const removed = await reclaimAgent(host.root, agentId, nodeGitRunner(), ended.run?.record?.baseCommit).catch((err: unknown) => ({ ok: false as const, reason: 'failed' as const, detail: errorMessage(err) }))
-  if (removed.ok) return { ok: true, said: 'Removed the worktree.' }
+  if (removed.ok) return noted(host, agentId, 'Worktree removed', { ok: true, said: 'Removed the worktree.' })
   return { ok: false, error: `Could not remove the worktree: ${'detail' in removed ? removed.detail : refusalLine(agentId, removed)}` }
 })
 

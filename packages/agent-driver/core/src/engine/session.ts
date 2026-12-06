@@ -7,12 +7,14 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, byField, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
 import { isBareCommand, nameRun } from './title.js'
 import { Told } from './told.js'
+import { fromLine, stoppedLine } from './who.js'
+import { pausedFor } from './paused-for.js'
 
 /**
  * The agent's session: its turns from the first prompt this process sends to the end of the last
@@ -139,6 +141,8 @@ interface Queued {
   images?: string[]
   /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
   line?: PromptLine
+  /** Who it is from. */
+  by?: By
 }
 
 /** An inbox line as the prompt it becomes, with the level its message carries. */
@@ -149,6 +153,7 @@ function queued(line: PromptLine): Queued {
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
     ...imagesOf(line),
+    ...byField(line.by),
   }
 }
 
@@ -196,7 +201,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     let resume = continued
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
@@ -216,7 +221,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, repos: given, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
@@ -228,8 +233,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const opening = first
           first = false
           // What goes with it besides the words: what the conversation was not told yet, or all of it for one that starts afresh.
+          // Who it is from, when that is not the session's person, and who stopped the run, when its first message goes on after a Stop.
+          const who = [...(opening ? [stoppedLine(leg.stoppedBy)] : []), fromLine(by, leg.mark.startedFor)].filter(line => line !== undefined)
           const extras = (): DriverPromptOptions => {
-            const handed = [...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
+            const handed = [...who, ...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
             const listed = opening ? told.newSkills(skills) : []
             return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
           }
@@ -238,6 +245,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
+            ...byField(by),
           }
           const session = driverSession
           const anew = (): Promise<DriverTurn> => {
@@ -276,7 +284,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       if (!live) break
       // The ended line leaves out a reason the diary already holds: the agent's error line, written
       // just before its process exited, says it, so the ended line says only that the agent exited.
-      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end))
+      // A pause is OpenAgent's: its log says why it paused the run.
+      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? await pausedFor(leg.repo, leg.id) : undefined)
       await live.settled()
 
       // The card says ended now, so a line written from here on goes to the project's resume
@@ -384,12 +393,14 @@ function publishLevel(
     // A line the driver takes from the inbox is handed here first: a message may say how far the run
     // takes its work from it on, and give the session more repos, copied before it goes, with the line
     // saying where; a line goes with the sentence in force now when the conversation was not told it
-    // last, as a line handed over in a later turn may have changed it.
+    // last, as a line handed over in a later turn may have changed it, and with who it is from when
+    // that is not the session's person.
     onInboxLine: async (line, sent) => {
       if (line.kind === 'message') await take(line.publish)
       const where = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
+      const attached = [fromLine(line.by, leg.mark.startedFor), where].filter(part => part !== undefined).join('\n\n')
       const { added: _was, attached: _attached, ...rest } = sent
-      return { ...rest, ...added(), ...(where !== undefined ? { attached: where } : {}) }
+      return { ...rest, ...added(), ...(attached !== '' ? { attached } : {}) }
     },
   }
 }

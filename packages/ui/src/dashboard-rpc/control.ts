@@ -1,4 +1,4 @@
-import { agentLockKey, sayToRun, startedElsewhere, type SteerResult } from '../dashboard/run-inbox.js'
+import { agentLockKey, noteOnRun, sayToRun, startedElsewhere, type SteerResult } from '../dashboard/run-inbox.js'
 export type { SteerResult }
 import { openInApp, type OpenTarget, type OpenResult } from '../dashboard/open-in-app.js'
 import { contextPreferences, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
@@ -13,8 +13,9 @@ import type {
   StartAgentResult,
 } from '../dashboard/types.js'
 import type { Preferences } from '../registry.js'
-import { isPublishPick, type PublishPick } from '../publish-levels.js'
-import { currentCaller } from '../team/caller.js'
+import { isPublishPick, pickedAct, type PublishPick } from '../publish-levels.js'
+import { callerPerson } from '../team/caller.js'
+import { byField } from '@openagt/hooks'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
 // reaches a run through its host (`run.host`, #2394), this computer's unless another host has the
@@ -25,18 +26,17 @@ import { currentCaller } from '../team/caller.js'
  * Stop a live agent (the Stop button), through its host: on this computer, the run's process asks
  * its agent to end the turn where it is, as Esc does in Claude Code; a message continues it. A run
  * still starting is stopped once its card names its process. A run that has nothing to stop here
- * is answered why. Each Stop sent is said in the server's log, with who pressed it on a machine
- * shared by a team: a run's record says only that a signal stopped it, which a Stop and any other
- * signal to its process both are.
+ * is answered why. Who pressed it, on a machine shared by a team, goes in the run's log: a
+ * signal to its process says nothing of who sent it. Each Stop sent is said in the server's log too.
  */
 export async function sendStop(projectId: string, agentId?: string): Promise<SteerResult> {
   const cwd = await resolveProjectPath(projectId)
   if (!cwd || !agentId || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
   try {
     const run = await runRefAt(projectId, cwd, agentId)
-    await (await runHostOf(run)).stop(run)
-    const by = currentCaller()?.login
-    console.log(`[openagent] stop: session ${agentId}, pressed in the dashboard${by !== undefined ? ` by @${by}` : ''}`)
+    const by = callerPerson()
+    await (await runHostOf(run)).stop(run, byField(by))
+    console.log(`[openagent] stop: session ${agentId}, pressed in the dashboard${by !== undefined ? ` by @${by.login}` : ''}`)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: errorMessage(err) }
@@ -51,7 +51,8 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
  * its work from these words on, `nothing` for no level: the run reads it from the inbox line, or
  * its host resumes it with it. `options` are what the session box's controls changed for these
  * words on (a repo to copy into the session's folder, say): its host takes them with the message.
- * `id` names the message for {@link withdrawMessage} and for the run's word that it landed.
+ * `id` names the message for {@link withdrawMessage} and for the run's word that it landed. On a
+ * machine shared by a team, the line says who sent it, and the run's log who changed its pick.
  */
 export async function sendMessage(projectId: string, text: string, agentId?: string, publish?: PublishPick | null, sent?: { id?: string; later?: boolean; images?: string[]; options?: RunOptions }): Promise<SteerResult> {
   const message = text.trim()
@@ -67,7 +68,12 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   const later = sent?.later === true
   const cwd = await resolveProjectPath(projectId)
   if (!cwd || !agentId || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
-  return (await startedElsewhere(projectId, agentId)) ?? sayToRun(projectId, cwd, agentId, { kind: 'message', text: message, ...(level !== undefined ? { publish: level } : {}), ...(id !== undefined ? { id } : {}), ...(later ? { later: true as const } : {}), ...(images.length > 0 ? { images } : {}), ...(options !== undefined ? { options } : {}) })
+  const elsewhere = await startedElsewhere(projectId, agentId)
+  if (elsewhere) return elsewhere
+  // Who sent it goes with it, and who changed the session's "When it finishes" with it goes in its log.
+  const by = callerPerson()
+  if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })
+  return sayToRun(projectId, cwd, agentId, { kind: 'message', text: message, ...(level !== undefined ? { publish: level } : {}), ...(id !== undefined ? { id } : {}), ...(later ? { later: true as const } : {}), ...(images.length > 0 ? { images } : {}), ...(options !== undefined ? { options } : {}), ...byField(by) })
 }
 
 /** A run's options as a call may carry them: one plain object per module. */

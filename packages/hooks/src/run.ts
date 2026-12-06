@@ -1,4 +1,5 @@
 import type { TeamCaller } from './team.js'
+import type { By } from './by.js'
 import type { DriverReadiness, ListedSkill, InboxLine, Question, RunAgent } from './agent.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
@@ -240,6 +241,8 @@ export type RunStatus = 'working' | RunOutcome['status']
 export interface RunInput {
   text?: string
   answer?: string
+  /** Who said it: a person, or OpenAgent itself ({@link InboxLine}'s `by`). */
+  by?: By
   /** With a message: how far the run takes its work from it on, when the person changed it: a level, or `nothing`. */
   publish?: Publish | 'nothing'
   /** With a message: the images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
@@ -481,6 +484,12 @@ export const LOCAL_HOST = 'here'
  * cloud session. What a host refuses (a run that already ended, a coding agent
  * that cannot start) throws, its message in words for the person.
  */
+/** What was done to a run from outside its agent, as its log keeps it (`RunEvent`'s `act`). */
+export interface RunAct {
+  act: string
+  by?: By
+}
+
 export interface RunHost {
   /** What a run's options and records name it by. */
   id: string
@@ -498,8 +507,17 @@ export interface RunHost {
    * as `resume` does.
    */
   steer(run: RunRef, line: InboxLine): Promise<void>
-  /** Stop a working run: politely, letting the agent end its turn where it is; with `force`, at once. */
-  stop(run: RunRef, opts?: { force?: boolean }): Promise<void>
+  /**
+   * Stop a working run: politely, letting the agent end its turn where it is; with `force`, at once.
+   * `by`, who stopped it, goes in its log (`STOPPED_ACT`), on a host that keeps one.
+   */
+  stop(run: RunRef, opts?: { force?: boolean; by?: By }): Promise<void>
+  /**
+   * Write in a run's log what was done to it from outside its agent, and by whom (a press on its
+   * page: a push, a merge): the `act` its page shows where it happened. None for a host that keeps
+   * no log of its own.
+   */
+  note?(run: RunRef, act: RunAct): Promise<void>
   /**
    * Delete a run that is not working: its checkout, whatever it holds, and its record, so no list
    * has it any more. Its branch and their commits stay: they are git's. None for a host whose runs

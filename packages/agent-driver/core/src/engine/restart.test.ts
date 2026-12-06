@@ -64,7 +64,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.ok(existsSync(worktreePath(repo, outcome.id)))
     const card = (await findRun(repo, outcome.id))!
     assert.equal(card.status, 'paused')
-    assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL })
+    assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
     // The sweep finds it ended and keeps its checkout, as it keeps a waiting run's.
     const swept = await sweep(repo, { host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })

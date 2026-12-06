@@ -4,7 +4,7 @@ import { readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
-import { findRun, readDiary } from '../record-store.js'
+import { appendDiary, findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
 import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
@@ -508,6 +508,84 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'also add a test'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['added']), [PUBLISH_LINES.commit, undefined], 'the sentence goes once: the conversation has it (#2527)')
     assert.deepEqual(diary.filter(l => l.kind === 'said').map(l => l['text']), ['First turn done.', 'Second turn done.'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("on a machine shared by a team, each message's start says who sent it: the run's first prompt its person, a line from its inbox whoever wrote it, a resume whoever said it", async () => {
+  const repo = await testRepo()
+  try {
+    const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, teamOwner: 'suleimansh' }
+    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
+    const chatty: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'First turn done.' }, { text: 'Second turn done.' }] }).start(opts)
+        return wrap(fake, async () => {
+          if (fake.prompts.length === 0) await appendInbox(inboxPath(opts.cwd), { kind: 'message', text: 'also add a test', by: rom })
+        })
+      },
+    }
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', by: rom, driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, modules: testModules() })
+    const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
+    assert.deepEqual(starts.map(l => l['by']), [{ login: 'suleimansh', name: 'Suleiman Shahbari' }, rom, rom])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a run a scheduler's row starts is the scheduler's, for whose comment called for it; a resume its row asks for is the scheduler's too", async () => {
+  const repo = await testRepo()
+  try {
+    const outcome = await runCommand(repo, { prompt: '/reply', row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
+    const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
+    assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("the agent is told who a message is from when that is not the session's person, and who pressed Stop on its last turn", async () => {
+  const repo = await testRepo()
+  try {
+    const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, teamOwner: 'suleimansh' }
+    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
+    let sent: string[] = []
+    const chatty: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'First turn done.' }, { text: 'Second turn done.' }] }).start(opts)
+        sent = fake.prompts
+        return wrap(fake, async () => {
+          if (fake.prompts.length === 0) await appendInbox(inboxPath(opts.cwd), { kind: 'message', text: 'also add a test', by: rom })
+        })
+      },
+    }
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, modules: testModules() })
+    assert.equal(outcome.status, 'done')
+    const from = 'This message is from Rom (@brillout), not from Suleiman Shahbari (@suleimansh), whom this session was started for.'
+    const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
+    assert.deepEqual(starts.map(l => l['by']), [{ login: 'suleimansh', name: 'Suleiman Shahbari' }, rom], "the run's first prompt is its person's, the next Rom's")
+    assert.deepEqual(starts.map(l => l['attached']), [undefined, from], "the agent is told Rom's is not its person's")
+    assert.equal(sent[1], promptSent('also add a test', { attached: from }))
+
+    // Rom pressed Stop on the run's last turn (its host wrote so, `RunHost.stop`); Suleiman goes on with it.
+    await appendDiary(repo, outcome.id, [{ kind: 'act', act: 'Stopped', by: rom, at: NOW.toISOString() }, { kind: 'ended', status: 'stopped', at: NOW.toISOString() }])
+    let resumed: string[] = []
+    const going: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Going on.' }] }).start(opts)
+        resumed = fake.prompts
+        return fake
+      },
+    }
+    await resumeRun(repo, { id: outcome.id, text: 'Go on, the stop was not meant.', by: { login: 'suleimansh', name: 'Suleiman Shahbari' }, driver: going, now: () => NOW, modules: testModules() })
+    assert.deepEqual(resumed, [promptSent('Go on, the stop was not meant.', { attached: 'Rom (@brillout) pressed Stop on your last turn.' })], 'who stopped it, and nothing of whom it is from: its person')
+    assert.deepEqual((await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start').at(-1)?.['by'], { login: 'suleimansh', name: 'Suleiman Shahbari' })
   } finally {
     await removeRepo(repo)
   }

@@ -1,0 +1,70 @@
+import type { RunEvent } from '@openagt/hooks'
+import { afterEach, expect, test, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+
+vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
+vi.mock('../rpc/preferences.js', () => ({ onPreferences: async () => ({}), patchPreferences: async (patch: object) => patch }))
+const { EventList } = await import('./EventList.js')
+
+afterEach(cleanup)
+
+// Who did what on a session shared by a team, as its chat says it.
+const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', avatar: 'https://avatars.example.com/s' }
+const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/r' }
+const events: RunEvent[] = [
+  driver({ type: 'start', prompt: 'Fix the rounding', by: suleiman }),
+  driver({ type: 'text', text: 'Looking.' }),
+  driver({ type: 'steered', text: 'Keep the currency symbol.', id: 'm1', by: rom }),
+  driver({ type: 'text', text: 'Running the tests.' }),
+  { kind: 'act', act: 'Stopped', by: rom },
+  { kind: 'end', ok: false, stopped: true },
+  driver({ type: 'start', prompt: 'Go on: the stop was not meant.', by: suleiman }),
+  driver({ type: 'text', text: 'Done.' }),
+  { kind: 'end', ok: true },
+  { kind: 'act', act: 'Merged into main', by: rom },
+]
+
+test("a message someone else sent names them over it, with their picture; the session's person's messages name nobody", () => {
+  const { container } = render(<EventList events={events} person="SuleimanSh" stick={false} />)
+  expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(2)
+  expect(screen.getByRole('group', { name: 'Message from Rom' }).parentElement?.textContent).toContain('Rom')
+  expect(container.querySelector('img[src="https://avatars.example.com/r"]')).toBeTruthy()
+  expect(container.querySelector('img[src="https://avatars.example.com/s"]')).toBeNull()
+})
+
+test('a Stop says who pressed it, the message that went on says who resumed the session, and a press on it says who pressed it', () => {
+  const { container } = render(<EventList events={events} person="suleimansh" stick={false} />)
+  expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+  expect(screen.getByText('Resumed by Suleiman')).toBeTruthy()
+  expect(container.textContent).toContain('Merged into main byRom')
+  // The Stop's own line is its rule, not a row of its own.
+  expect(container.textContent?.match(/Stopped/g)).toHaveLength(1)
+})
+
+test('with nobody named, a Stop is a Stop, and nothing is said of who went on', () => {
+  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true }, driver({ type: 'start', prompt: 'on' })]} stick={false} />)
+  expect(screen.getByText('Stopped')).toBeTruthy()
+  expect(screen.queryByText(/Resumed/)).toBeNull()
+})
+
+test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, gone on with, and paused for an update', () => {
+  const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'brillout' }
+  render(
+    <EventList
+      events={[
+        driver({ type: 'start', prompt: '/reply', by: scheduler }),
+        driver({ type: 'text', text: 'Replied.' }),
+        { kind: 'end', ok: true },
+        driver({ type: 'start', prompt: 'New on your pull request', by: { openagent: 'scheduler', row: 'reply' } }),
+        driver({ type: 'text', text: 'Working.' }),
+        { kind: 'end', ok: false, paused: true, by: { openagent: 'update' } },
+      ]}
+      person="suleimansh"
+      stick={false}
+    />,
+  )
+  expect(screen.getByText("Started by the scheduler, for @brillout's comment")).toBeTruthy()
+  expect(screen.getByText('Resumed by the scheduler')).toBeTruthy()
+  expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
+})

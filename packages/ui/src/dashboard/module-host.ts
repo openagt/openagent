@@ -1,15 +1,15 @@
 import { pathToFileURL } from 'node:url'
-import { currentCaller } from '../team/caller.js'
+import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import type { GitAccounts, Hooks, ProjectRef, RunFacts, RunFound, RunQuestion, InboxLine } from '@openagt/hooks'
+import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunFound, type RunQuestion, type InboxLine } from '@openagt/hooks'
 import { rpcKind, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
 // (the settings, the registered projects, OpenAgent's accounts at the git hosts, the modules'
 // accounts and the app's word to the modules; for a project's module, the project's folder and the
 // project, where its runs have their work, the questions they wait on, a line said to one, what a
-// press did written down on one's record, how pull requests stand as the module read them,
+// press did written down on one's record and in its log, how pull requests stand as the module read them,
 // and what the modules on give its runs) and the one way a function is
 // called. Where a run's work is, is its host's to say; what a module makes of it is its own.
 
@@ -32,6 +32,8 @@ export interface ServerHostDeps extends ComputerHostDeps {
   say: (agentId: string, line: InboxLine) => Promise<void>
   /** Write down on a run's record what a module's press did, in its slice of the run's facts; throws why it is not written. */
   record: (agentId: string, facts: RunFacts) => Promise<void>
+  /** Write in a run's log what a module's press did to it, and by whom; never throws. */
+  note: (agentId: string, act: RunAct) => Promise<void>
   /** The modules on in the project, with what each gives its runs. */
   modulesOn: (opts?: { every?: boolean }) => Promise<ModuleOn[]>
 }
@@ -82,6 +84,11 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
       if (typeof agentId !== 'string' || !isRunId(agentId)) throw new Error('unknown session')
       if (typeof facts !== 'object' || facts === null || Array.isArray(facts)) throw new Error('facts are written as one slice per module')
       return deps.record(agentId, facts)
+    },
+    // Who pressed is the call's caller, never the module's to say.
+    async note(agentId: string, act: string): Promise<void> {
+      if (typeof agentId !== 'string' || !isRunId(agentId) || typeof act !== 'string' || act.trim() === '') return
+      await deps.note(agentId, { act, ...byField(callerPerson()) })
     },
     pullRequestsRead: prs => pullRequestsRead(Array.isArray(prs) ? prs : []),
     mergeCommit: (branch: string, number: number) => deps.accounts.mergeCommit(root, branch, number),

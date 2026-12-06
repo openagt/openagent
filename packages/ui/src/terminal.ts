@@ -1,4 +1,5 @@
 import { pickedIds } from './events.js'
+import { actWords } from './by-words.js'
 import type { ChoiceOption, RunEvent } from '@openagt/hooks'
 import type { DriverEvent, DriverRateLimit } from '@openagt/hooks'
 
@@ -20,6 +21,8 @@ export function formatRunEvent(event: RunEvent): string {
       return `◆ ${event.label}`
     case 'log':
       return `  ${event.message}`
+    case 'act':
+      return `◆ ${actWords(event.act, event.by)}`
     case 'error':
       return `✗ ${event.headline}${event.detail ? `\n    ${event.detail.replace(/\n/g, '\n    ')}` : ''}`
     case 'settled':

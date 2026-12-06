@@ -1,7 +1,7 @@
 import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
-import type { DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import type { By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
 
 /**
  * The session's log: two files at a directory the caller gives, written as the agent works, in
@@ -200,14 +200,14 @@ export class FileSessionLog implements SessionLog {
   }
 
   /** Close the log: the `ended` line and the card's status and end time. */
-  end(status: LogEndStatus, detail?: string): Promise<void> {
+  end(status: LogEndStatus, detail?: string, by?: By): Promise<void> {
     const at = this.clock()
     this.card = { ...this.card, status, endedAt: at }
     // A run stopped mid-message leaves its pieces unfinished: they go, like the message.
     this.partial = undefined
     return this.queue(async () => {
       await this.clearLive()
-      await appendFile(this.diaryPath, JSON.stringify({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), at }) + '\n')
+      await appendFile(this.diaryPath, JSON.stringify({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at }) + '\n')
       await this.writeCard()
     })
   }

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { logCardFile } from '../session-log.js'
-import { patchRun } from '../record-store.js'
+import { patchRun, readDiary } from '../record-store.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
@@ -349,8 +349,10 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
     await liveCard(repo, id, 'running', { pid: child.pid, host: HERE })
+    // Listened for first: the Stop writes who sent it after its signals, by when the process may be gone.
+    const exited = new Promise(resolve => child.once('exit', resolve))
     await here.stop({ id, project }, { force: true })
-    await new Promise(resolve => child.once('exit', resolve))
+    await exited
     // The run's process takes either signal as the next one (`run.ts`): two, of two kinds so that neither is lost to the other, in whatever order they land.
     assert.deepEqual(said.split('\n').filter(Boolean).sort(), ['SIGINT', 'SIGTERM', 'up'], 'asked to end its turn, then ended at once')
 
@@ -360,6 +362,41 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
     await liveCard(repo, id, 'running', { pid: 4242, host: 'laptop' })
     await assert.rejects(here.stop({ id, project }), /This run is on laptop/)
     await assert.rejects(here.stop({ id: '2026-09-16T15-00-00-000Z', project }), /It has not started yet/)
+  } finally {
+    child.kill('SIGKILL')
+    await removeRepo(repo)
+  }
+})
+
+test("who stopped a run, and what a press did to it, are written in its log: its checkout's diary while it works, its record once it ended", async () => {
+  const repo = await testRepo()
+  const child = spawn(process.execPath, ['-e', 'process.on("SIGINT", () => process.exit(0)); setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  try {
+    const project = projectAt(repo)
+    const { host: here } = host()
+    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
+    const id = '2026-09-16T14-01-00-000Z'
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', worktreePath(repo, id), 'main'], repo)
+    await liveCard(repo, id, 'running', { pid: child.pid, host: HERE })
+    await here.stop({ id, project }, { by: rom })
+    const live = (await readFile(join(liveDir(worktreePath(repo, id)), `${id}.jsonl`), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as Record<string, unknown>)
+    assert.deepEqual(live.map(({ at: _at, ...line }) => line), [{ kind: 'act', act: 'Stopped', by: rom }], 'the signal says nothing of who sent it: the diary does')
+
+    // Ended, its checkout gone: the record's diary has it.
+    const ended = '2026-09-16T14-05-00-000Z'
+    await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
+    await here.note!({ id: ended, project }, { act: 'Merged into main', by: rom })
+    const kept = (await readDiary(repo, ended))?.find(line => line.kind === 'act')
+    assert.equal(kept?.['act'], 'Merged into main')
+    assert.deepEqual(kept?.['by'], rom)
+    const read: unknown[] = []
+    const stop = new AbortController()
+    for await (const event of here.events!({ id: ended, project }, stop.signal)) {
+      if (event.kind === 'stream-sync') break
+      if (event.kind === 'act') read.push({ ...event, at: undefined })
+    }
+    stop.abort()
+    assert.deepEqual(read, [{ kind: 'act', act: 'Merged into main', by: rom, at: undefined }], 'and the page reads it as an event of the run')
   } finally {
     child.kill('SIGKILL')
     await removeRepo(repo)

@@ -1,4 +1,5 @@
 import type { DriverEvent } from './agent.js'
+import type { By } from './by.js'
 
 // A run's timeline, as its host streams it (`RunHost.events`): the events a page replays and
 // follows, whatever wrote the run's diary.
@@ -104,6 +105,13 @@ export type RunEvent = { at?: string } & (
   /** An OpenAgent-level log line. */
   | { kind: 'log'; message: string }
   /**
+   * Something done to the session from outside its agent, by `by` when that is known: its
+   * words say what, as a reader shows them before "by" and who ({@link STOPPED_ACT}, "Pushed",
+   * "Merged into main"). Written into the session's diary by whoever did it, never by its agent:
+   * what a person's message or answer did is said by its own `start` or `steered`.
+   */
+  | { kind: 'act'; act: string; by?: By }
+  /**
    * Something went wrong that only the user can fix (#1500), reported by the agent itself
    * through an `error` block rather than left in prose the reader has to notice. The headline
    * is the first line, the detail is the rest.
@@ -163,10 +171,13 @@ export type RunEvent = { at?: string } & (
    * The agent finished. `ok` is false when it threw. `stopped` marks the common,
    * non-error case where the user interrupted it (the dashboard Stop button /
    * Ctrl+C), so a surface can show "stopped" rather than "failed"; `paused`, that OpenAgent paused
-   * it to start again, and resumes it once it is back.
+   * it to start again, and resumes it once it is back; `by`, who ended it, when its log says (OpenAgent, for an update).
    */
-  | { kind: 'end'; ok: boolean; stopped?: boolean; waiting?: boolean; paused?: boolean; detail?: string }
+  | { kind: 'end'; ok: boolean; stopped?: boolean; waiting?: boolean; paused?: boolean; detail?: string; by?: By }
 )
+
+/** The words of the `act` a Stop writes: the run's `end`, stopped, follows once its agent heard it. */
+export const STOPPED_ACT = 'Stopped'
 
 /**
  * The end-of-replay marker (#1383): a host's stream of a run sends it once, after the events the
