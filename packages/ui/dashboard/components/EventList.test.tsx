@@ -1557,6 +1557,25 @@ describe('EventList changed files', () => {
     expect(ids().filter(id => id?.startsWith('changes-'))).toEqual(['changes-turn:2'])
   })
 
+  test('a turn whose last words are still coming in word by word has no card of its files and no copy yet: they come once the words are all there', async () => {
+    // Seen on experiment (12-06): the card of the turn's files stood under an answer whose text was still growing above it.
+    const media = window.matchMedia
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
+    const long = 'All five tasks are done and pushed. '.repeat(12)
+    const answer: RunEvent = { kind: 'driver', event: { type: 'text', text: long }, at: '2026-09-25T10:04:05.000Z' }
+    const going = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1)]
+    // The answer is written on the live line; then the turn settles while its words are still coming.
+    const { rerender } = render(<EventList events={going} working writing={long} setup={{ workspace: WS }} stick={false} />)
+    rerender(<EventList events={[...going, answer, { kind: 'driver', event: { type: 'result', text: long } }]} setup={{ workspace: WS }} stick={false} />)
+    const copies = () => screen.queryAllByRole('button', { name: 'Copy this message' }).length
+    const before = copies()
+    expect(rows()).toEqual([])
+    await waitFor(() => expect(rows()).toEqual(['A.md+2 −1']), { timeout: 4000 })
+    // The answer's own copy, under its card.
+    expect(copies()).toBe(before + 1)
+    window.matchMedia = media
+  })
+
   test('a message just sent leaves the ended turn\'s files where they were, above it: they do not go and come back', () => {
     const events = [prompt('go'), ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     const { rerender } = render(<EventList events={events} stick={false} />)

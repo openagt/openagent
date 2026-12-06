@@ -1314,7 +1314,8 @@ export function EventList({
       last = { row: e, text: said.join('\n\n') }
     } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
   }
-  if (last && !working && sending === undefined) {
+  // The last turn's copy and time wait for its words: a message still coming in word by word has not ended on the page.
+  if (last && !working && sending === undefined && !typing) {
     if (changes.last.length === 0) footers.set(last.row, last.text)
     else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
@@ -1542,9 +1543,10 @@ export function EventList({
                 <Writing text={written} />
               </MessageScrollerItem>
             )}
-            {/* The last turn's files, once it has ended: while the agent works the list still grows,
-                and the Changes pane shows it. With a message just sent they are above that message, in the rows. */}
-            {!working && sending === undefined && lastEnded && changes.last.length > 0 && (
+            {/* The last turn's files, once it has ended and its last words are all there: while the agent works the
+                list still grows, and the Changes pane shows it; under words still coming in they would stand before
+                the answer's end. With a message just sent they are above that message, in the rows. */}
+            {!working && sending === undefined && !typing && lastEnded && changes.last.length > 0 && (
               <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
                 <TurnFiles files={changes.last} onOpen={onOpenChange} footer={filesFooters.get(null)} />
               </MessageScrollerItem>
