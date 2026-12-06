@@ -9,17 +9,19 @@ export interface RailItem {
   text: string
   /** What the agent said last in the turn the message opened; none while it has said nothing. */
   answer?: string
+  /** Its row is not read yet, in a long session whose chat holds only its end: the place of its line in the log, which a jump reads back to first. */
+  unread?: number
 }
 
-/** A row of the chat, as the list reads it: the person's message, the agent's words, or neither. */
-export type RailRow = { id: string; sent: string } | { said: string } | null
+/** A row of the chat, as the list reads it: the person's message (with `unread`, one of the lines before the chat's), the agent's words, or neither. */
+export type RailRow = { id: string; sent: string; unread?: number } | { said: string } | null
 
 /** The list's items, in the chat's order, from its rows: each message the person sent, with the agent's last words before the next. */
 export function railItems(rows: Iterable<RailRow>): RailItem[] {
   const items: RailItem[] = []
   for (const row of rows) {
     if (row === null) continue
-    if ('sent' in row) items.push({ id: row.id, text: row.sent })
+    if ('sent' in row) items.push({ id: row.id, text: row.sent, ...(row.unread !== undefined ? { unread: row.unread } : {}) })
     else if (items.length > 0) items[items.length - 1]!.answer = row.said
   }
   return items

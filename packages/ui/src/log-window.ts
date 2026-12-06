@@ -24,8 +24,27 @@ export interface LogWindow {
    * calls printed). Whatever else was before is asked for with {@link olderFrom}.
    */
   earlier: RunEvent[]
+  /**
+   * The messages the person sent before `from`, oldest first: the page's jump list names every message of the
+   * session from the start, also the ones whose rows are not read yet, and a click reads back to one (#2503).
+   */
+  sent: SentBefore[]
   events: RunEvent[]
 }
+
+/** A message sent before a window: a prompt, or one the agent read between two steps. */
+export interface SentBefore {
+  /** The place of its line in the whole log. */
+  at: number
+  /** A prompt's turn: how many prompts the log holds up to it, this one too. None for a message read between two steps. */
+  turn?: number
+  text: string
+  /** How the agent's last words before the next message start, up to {@link ANSWER_CHARS}; none while it said nothing. */
+  answer?: string
+}
+
+/** What a jump list's card says of an answer at most: three lines of it. */
+const ANSWER_CHARS = 300
 
 /** What opens a stream of a run's events: where the window it replays starts. Its events follow. */
 export type LogWindowStart = Omit<LogWindow, 'events'> & { kind: 'stream-window' }
@@ -97,6 +116,26 @@ function readEarlier(event: RunEvent, inTurn: boolean): RunEvent | undefined {
   return undefined
 }
 
+/** The messages sent before `before`, each with how the agent's last words before the next message start. */
+function sentBefore(events: readonly RunEvent[], before: number): SentBefore[] {
+  const sent: SentBefore[] = []
+  let turn = 0
+  let last: SentBefore | undefined
+  for (const [at, event] of events.entries()) {
+    if (event.kind !== 'driver') continue
+    const driven = event.event
+    const text = driven.type === 'start' ? driven.prompt : driven.type === 'steered' ? driven.text : undefined
+    if (text !== undefined) {
+      if (driven.type === 'start') turn++
+      // The messages after `before` are the window's own; the last one before it may still be answered in it.
+      if (at >= before) break
+      last = { at, ...(driven.type === 'start' ? { turn } : {}), text }
+      sent.push(last)
+    } else if (last && driven.type === 'text' && driven.subagent === undefined && driven.text.trim() !== '') last.answer = driven.text.slice(0, ANSWER_CHARS)
+  }
+  return sent
+}
+
 /** The lines of a log from `from` on, as a page is sent them. */
 export function windowOf(events: readonly RunEvent[], from: number = olderFrom(events)): LogWindow {
   const start = Math.max(0, Math.min(Math.trunc(from) || 0, events.length))
@@ -114,7 +153,7 @@ export function windowOf(events: readonly RunEvent[], from: number = olderFrom(e
     const read = readEarlier(events[at]!, cut >= 0 && at >= cut)
     if (read) earlier.push(read)
   }
-  return { from: start, turns, earlier, events: events.slice(start).map(withoutLongTexts) }
+  return { from: start, turns, earlier, sent: sentBefore(events, start), events: events.slice(start).map(withoutLongTexts) }
 }
 
 /** The batch of lines before `before`, as a page is sent it when its reader scrolls up to them: up to `upTo`, where the lines the page holds start. */
@@ -125,7 +164,7 @@ export function windowBefore(events: readonly RunEvent[], before: number, upTo: 
 }
 
 /** A window that holds nothing: a run with no line, or none read yet. */
-export const NO_WINDOW: LogWindow = { from: 0, turns: 0, earlier: [], events: [] }
+export const NO_WINDOW: LogWindow = { from: 0, turns: 0, earlier: [], sent: [], events: [] }
 
 /**
  * `window` with the lines `other` holds before it: one log's lines by their places, so two windows
@@ -134,7 +173,7 @@ export const NO_WINDOW: LogWindow = { from: 0, turns: 0, earlier: [], events: []
  */
 export function reachingBack(window: LogWindow, other: LogWindow | null | undefined): LogWindow {
   if (!other || other.events.length === 0 || other.from >= window.from || other.from + other.events.length < window.from) return window
-  return { from: other.from, turns: other.turns, earlier: other.earlier, events: [...other.events.slice(0, window.from - other.from), ...window.events] }
+  return { from: other.from, turns: other.turns, earlier: other.earlier, sent: other.sent, events: [...other.events.slice(0, window.from - other.from), ...window.events] }
 }
 
 /** What a call was given, whole, and what it printed: what a page holds back until the call's row is opened. */

@@ -14,6 +14,8 @@ import { useMessageScroller } from './ui/message-scroller.js'
 // go through the messages, Home and End to the first and the last, Enter jumps, Esc closes the
 // card. Not on a touch screen (a phone): there is no pointer to hover it with. Where the chat
 // leaves room at its left the rail always stands there; in a narrow chat it shows under the pointer.
+// A long session's chat opens on its end: the rail names its every message from the start all the
+// same, and a jump to one whose row is not read yet reads the lines back to it, then goes there.
 
 /** The room at the chat's left from which the rail always stands, in pixels. */
 const STANDING_ROOM = 48
@@ -45,11 +47,13 @@ function rowsOf(view: HTMLElement, items: readonly RailItem[]): (HTMLElement | n
   return items.map(item => byId.get(item.id) ?? null)
 }
 
-export function PromptRail({ items, viewport, byHand }: {
+export function PromptRail({ items, viewport, byHand, readBack }: {
   items: readonly RailItem[]
   viewport: RefObject<HTMLDivElement | null>
   /** Tells the chat a jump is the person's own scrolling: a chat that follows its end stops following it, as at a wheel. */
   byHand?: (() => void) | undefined
+  /** Read the chat's lines back to the one at the place an item's `unread` says: a jump to a message whose row is not read yet. */
+  readBack?: ((place: number) => void) | undefined
 }) {
   const { scrollToMessage } = useMessageScroller()
   const [active, setActive] = useState<number | null>(null)
@@ -57,6 +61,8 @@ export function PromptRail({ items, viewport, byHand }: {
   const [room, setRoom] = useState(0)
   const [height, setHeight] = useState(0)
   const [rail, setRail] = useState<HTMLDivElement | null>(null)
+  // The message a jump goes to once its row is read, by its id.
+  const [going, setGoing] = useState<string | null>(null)
 
   // Which message is being read, and which turns are in view: read again as the chat scrolls or its rows change.
   useEffect(() => {
@@ -66,7 +72,8 @@ export function PromptRail({ items, viewport, byHand }: {
     const read = (): void => {
       frame = 0
       const viewTop = view.getBoundingClientRect().top
-      const tops = rowsOf(view, items).map(row => (row ? row.getBoundingClientRect().top - viewTop : Number.NaN))
+      // A row not read yet is above the chat's first.
+      const tops = rowsOf(view, items).map((row, at) => (row ? row.getBoundingClientRect().top - viewTop : items[at]!.unread !== undefined ? -Infinity : Number.NaN))
       if (tops.some(Number.isNaN)) return
       const area = readArea(view)
       const end = view.scrollHeight - view.scrollTop
@@ -101,6 +108,35 @@ export function PromptRail({ items, viewport, byHand }: {
     return () => resized.disconnect()
   }, [rail])
 
+  /** `atOnce`: a row just read, as far up as the session is long, is gone to without gliding through all of it. */
+  const scrollTo = (item: RailItem, atOnce = false): void => {
+    const still = atOnce || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    // The row lands under the page's top bar, a little below the chat's own top room (its column's top padding, 16px).
+    scrollToMessage(item.id, { align: 'start', behavior: still ? 'auto' : 'smooth', scrollMargin: JUMP_OFFSET - 16 })
+  }
+  // The jump to a message whose row was not read: once it is, to it; read back again when a batch came short of it
+  // (another was being read at the click). A message gone from the list is gone from the jump.
+  const goingTo = going !== null ? items.find(item => item.id === going) : undefined
+  const unread = items.filter(item => item.unread !== undefined).length
+  useEffect(() => {
+    if (going === null) return
+    if (!goingTo) return setGoing(null)
+    if (goingTo.unread !== undefined) return readBack?.(goingTo.unread)
+    // A frame later: the row the lines just read drew is laid out, and the scroller keeps the place it was at. Then
+    // once more, a frame after: the scroller keeps a row where it stood when a jump began, so that what the chat adds
+    // above it next (its first prompt read, the session's setup line comes over it) does not move it. The first jump
+    // began a whole session away from the row: the second begins at it, and keeps it there.
+    let frame = requestAnimationFrame(() => {
+      scrollTo(goingTo, true)
+      frame = requestAnimationFrame(() => {
+        setGoing(null)
+        scrollTo(goingTo, true)
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `goingTo` by its id and whether it is read: a new list of the same items is no new jump.
+  }, [going, goingTo?.unread, unread])
+
   if (items.length < RAIL_MIN_ITEMS) return null
 
   const count = items.length
@@ -122,9 +158,10 @@ export function PromptRail({ items, viewport, byHand }: {
 
   const jump = (item: RailItem): void => {
     byHand?.()
-    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-    // The row lands under the page's top bar, a little below the chat's own top room (its column's top padding, 16px).
-    scrollToMessage(item.id, { align: 'start', behavior: still ? 'auto' : 'smooth', scrollMargin: JUMP_OFFSET - 16 })
+    if (item.unread === undefined || !readBack) {
+      setGoing(null)
+      scrollTo(item)
+    } else setGoing(item.id)
   }
   const underPointer = (event: MouseEvent<HTMLElement>): number | null => {
     const box = event.currentTarget.getBoundingClientRect()

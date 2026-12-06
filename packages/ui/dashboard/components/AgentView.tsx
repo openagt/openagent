@@ -90,7 +90,7 @@ export function AgentView({
   /** The live channel's events for this agent — all there is while it runs. */
   events: RunEvent[]
   /** Those events are the end of the run's log (`src/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
-  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier'> | undefined
+  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
   /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
   onOlder?: ((before: number) => void) | undefined
   /** That batch is being read. */
@@ -132,12 +132,14 @@ export function AgentView({
   onBack?: (() => void) | undefined
 }) {
   // The log on screen: the live channel's while the agent works, its archive once it has ended.
-  const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, events }), [before.from, before.turns, before.earlier, events])
+  const channel = useMemo<LogWindow>(() => ({ from: before.from, turns: before.turns, earlier: before.earlier, sent: before.sent, events }), [before.from, before.turns, before.earlier, before.sent, events])
   const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
   // What is read off the whole run and not off its rows (what it spent, its errors, its session):
   // the lines shown, after what the page was sent of the lines before them.
   const whole = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
   const older = useMemo(() => (onOlder && window.from > 0 ? () => onOlder(window.from) : undefined), [onOlder, window.from])
+  // The batch before the place after a line is one that holds it, up to the lines the chat holds.
+  const readBack = useMemo(() => (onOlder ? (place: number) => onOlder(place + 1) : undefined), [onOlder])
   // Where `#12` in an answer leads: the page the first module that links the project's references
   // gives it (`chat.references`), by the project's repository address. With none, `#12` stays text.
   const issueLinks = useIssueLinks(projectId)
@@ -418,6 +420,7 @@ export function AgentView({
           events={chat}
           before={window}
           onOlder={older}
+          onReadBack={readBack}
           loadingOlder={loadingOlder}
           projectId={projectId}
           agentId={agentId}
