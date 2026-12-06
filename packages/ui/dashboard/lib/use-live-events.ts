@@ -165,7 +165,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           buffer = undefined
           if (replay.length > 0) onScreen = true
           // The lines held before the replay's first stay: it is the same log.
-          show(key, reachingBack({ from: start.from, turns: start.turns, earlier: start.earlier, events: replay }, page.current.window))
+          show(key, reachingBack({ from: start.from, turns: start.turns, earlier: start.earlier, sent: start.sent, events: replay }, page.current.window))
         }
         // The deadline swaps what the replay has brought, once it has brought at least what is on
         // screen. With nothing brought yet the feed on screen stays, and the deadline runs again from

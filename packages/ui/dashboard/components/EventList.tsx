@@ -984,15 +984,18 @@ export function EventList({
   onOpenScreen,
   before,
   onOlder,
+  onReadBack,
   loadingOlder = false,
 }: {
   events: RunEvent[]
   /** `events` are the end of a longer log (`src/log-window.ts`): where they start in it, how many
    *  prompts are before them, and what is read of the lines before them (the prompt and the edits
    *  of the turn they start in). The rows keep their ids as the lines before them are read. */
-  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier'> | undefined
+  before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
   /** Read the lines before `events`: called as the reader nears the first row. */
   onOlder?: (() => void) | undefined
+  /** Read the lines back to the one at `place` in the whole log: a jump to a message whose row is not read yet. */
+  onReadBack?: ((place: number) => void) | undefined
   /** Those lines are being read: a small moving mark stands over the first row. */
   loadingOlder?: boolean
   /** The message the agent is writing, as far as it has got: the agent's row after the last, drawn
@@ -1253,16 +1256,22 @@ export function EventList({
     if (changes.last.length === 0) footers.set(last.row, last.text)
     else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
   }
-  // The jump list at the chat's left (#2503): each message the person sent, with the agent's last words of its turn.
-  const rail = railItems(
-    [...listed].map((e): RailRow => {
+  // The jump list at the chat's left (#2503): each message the person sent, with the agent's last words of its turn;
+  // first the ones before the lines the chat holds, known by the ids their rows will have once they are read.
+  const rail = railItems([
+    ...(before?.sent ?? []).flatMap((one): RailRow[] => {
+      const own = (one.turn === undefined || !isOpenAgentsPrompt(one.text)) && answeredQuestion(one.text) === undefined
+      const said: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
+      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...said] : said
+    }),
+    ...[...listed].map((e): RailRow => {
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
       const own = (isTurnBoundary(e) || steered !== undefined) && answeredQuestion(message) === undefined
       return own ? { id: idOf(e), sent: message } : isTurnBoundary(e) ? null : { said: message }
     }),
-  )
+  ])
   // The open question the keys answer: the newest.
   const asking = [...shown].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
   // The question the chat opened on, which takes the focus from the message box; one asked later does not.
@@ -1428,7 +1437,7 @@ export function EventList({
             {tail}
           </MessageScrollerContent>
         </MessageScrollerViewport>
-        <PromptRail items={rail} viewport={viewport} byHand={() => scrollKeyed.current?.()} />
+        <PromptRail items={rail} viewport={viewport} byHand={() => scrollKeyed.current?.()} readBack={onReadBack} />
         <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
       </MessageScroller>
       {/* After the scroller, so the rows are measured and its own opening place is already applied. */}

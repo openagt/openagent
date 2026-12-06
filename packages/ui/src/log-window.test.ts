@@ -92,6 +92,23 @@ test('what the page counts of the lines before its window comes with it: each tu
   assert.equal(earlier.length, 16, 'no prompt, no call, no message of the turns before')
 })
 
+test('a window comes with every message sent before it: its place, its turn, and how the agent\'s last words before the next start', () => {
+  const { from, sent } = windowOf(LOG)
+  assert.equal(sent.length, 8)
+  assert.ok(sent.every(one => one.at < from))
+  assert.deepEqual(sent[0], { at: 0, turn: 1, text: 'prompt 1', answer: 'answer 1' })
+  assert.deepEqual(sent[7], { at: 700, turn: 8, text: 'prompt 8', answer: 'answer 8' })
+
+  const steer = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'steered', text } })
+  const log = [prompt('fix it'), said('looking'), steer('the logout too'), said('y'.repeat(400)), call('c1'), prompt('open a PR'), said('opened')]
+  // The window starts in the second message's turn: its answer is in the window, and is cut.
+  assert.deepEqual(windowOf(log, 4).sent, [{ at: 0, turn: 1, text: 'fix it', answer: 'looking' }, { at: 2, text: 'the logout too', answer: 'y'.repeat(300) }])
+  assert.deepEqual(windowOf(log, 0).sent, [])
+  // The batch before a place says the ones before itself, and two windows joined say the earlier one's.
+  assert.deepEqual(windowBefore(LOG, 200).sent, [])
+  assert.deepEqual(reachingBack(windowOf(LOG), windowBefore(LOG, 800, 800)).sent.map(one => one.at), [0, 100, 200, 300, 400, 500])
+})
+
 test('a window that cuts a turn comes with that turn\'s prompt and the files it changed before the cut', () => {
   const log = [...turn(1, 5), prompt('the long one'), call('e1'), edited('e1', 'src/a.ts'), call('p1'), printed('p1'), said('half way'), call('p2'), printed('p2')]
   const at = log.findIndex(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text === 'half way')
