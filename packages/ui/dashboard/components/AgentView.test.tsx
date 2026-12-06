@@ -401,7 +401,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
     render(withPanels(<>{view({ events, card: { status: 'done', workspace: WS } })}<Asked /></>, [panel({ changes: true as const })]))
     await openEdit()
     fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
-    expect(screen.getByTestId('asked').textContent).toBe(`${WS}/docs/A.md`)
+    expect(screen.getByTestId('asked').textContent).toBe('docs/A.md')
   })
 
   test('with no such pane, or one of another project, there is none', async () => {

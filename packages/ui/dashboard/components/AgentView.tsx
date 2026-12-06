@@ -20,7 +20,7 @@ import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } fro
 import { AgentFeed } from './AgentFeed.js'
 import { IssueLinks } from '../lib/markdown-links.js'
 import { useProjects } from '../lib/shell-projects.js'
-import { OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
+import { Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
 import { ModuleSlot } from './ModulePageView.js'
@@ -418,6 +418,7 @@ export function AgentView({
         <IssueLinks.Provider value={issueLinks}>
         <OpenFile.Provider value={onOpenFile}>
         <OpenChange.Provider value={onOpenChange}>
+        <Checkout.Provider value={workspace}>
         <RunCalls.Provider value={ranOn?.calls}>
         <CallDetailsOf projectId={projectId} agentId={agentId}>
         <AgentFeed
@@ -446,6 +447,7 @@ export function AgentView({
         />
         </CallDetailsOf>
         </RunCalls.Provider>
+        </Checkout.Provider>
         </OpenChange.Provider>
         </OpenFile.Provider>
         </IssueLinks.Provider>

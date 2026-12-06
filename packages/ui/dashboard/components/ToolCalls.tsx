@@ -4,7 +4,8 @@ import type { AgentCalls, BackgroundTask, CallKind } from '@openagt/hooks'
 import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
-import type { ChangedFile, FileEdit } from '../lib/file-edits.js'
+import { inCheckout, type ChangedFile, type FileEdit } from '../lib/file-edits.js'
+import { PathCut } from './MiddleCut.js'
 import { LinesPill } from './LinesPill.js'
 import { cn } from '../lib/utils.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
@@ -17,6 +18,12 @@ import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from 
  * Given by the agent's page when a module of its project has such a pane; without it the name is text.
  */
 export const OpenFile = createContext<((path: string) => void) | undefined>(undefined)
+
+/**
+ * Where the run's checkout is on disk, given by the page of its run: a step says a file in it by its
+ * path inside it (`src/app.ts`), as the project names it, and any other file by its whole path.
+ */
+export const Checkout = createContext<string | undefined>(undefined)
 
 /**
  * What an opened edit's "Open diff" does: opens the pane that lists the run's changes, on that file.
@@ -118,7 +125,7 @@ const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 function CallLine(call: Call) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
-  const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile)
+  const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile, useContext(Checkout))
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
   if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
@@ -176,9 +183,10 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
 
 /**
  * A call's words on its line, once it is done: what the agent wrote about it, else the verb and
- * what it was done to, with the lines its edits changed. `opens` when there is more to see on a click.
+ * what it was done to, with the lines its edits changed. A read says its file by its path in the
+ * run's `checkout`, else whole, its folders cut before its name. `opens` when there is more to see on a click.
  */
-function callWords({ label, detail, whole, summary, output, held }: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
+function callWords({ label, detail, whole, summary, output, held }: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
   const call = toolCall(calls, label, detail, output?.changed)
   // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
   const said = writtenWords(call, summary, false)
@@ -197,7 +205,12 @@ function callWords({ label, detail, whole, summary, output, held }: Call, calls:
         // A change is its count, as T3 Code says one; the files are one click further.
         <span className="truncate">{changed}</span>
       ) : call.kind === 'read' && call.path !== undefined ? (
-        <span title={call.path} className="truncate">{call.verb} {call.path}</span>
+        <span className="flex min-w-0">
+          <span className="shrink-0 whitespace-pre">{call.verb} </span>
+          <span title={inCheckout(call.path, checkout)} className="flex min-w-0">
+            <PathCut path={inCheckout(call.path, checkout)} />
+          </span>
+        </span>
       ) : (
         <>
           <span className="shrink-0">{call.verb}</span>
@@ -320,16 +333,23 @@ function ReadDetail({ path, read }: { path: string; read: FileLines }) {
   )
 }
 
-/** A file's path on a line of its own, in the detail's code font: a click opens the file beside the chat. */
+/**
+ * A file's path on a line of its own, in the detail's code font: inside the run's checkout, the path
+ * there (`src/app.ts`); else the whole path. Too long for its line, its folders are cut first, then
+ * the middle of its name, so the name's ending stays. A click opens the file beside the chat.
+ */
 function FilePath({ path, className }: { path: string; className?: string }) {
   const openFile = useContext(OpenFile)
-  const look = cn('min-w-0 truncate text-left font-mono chat-detail', className)
+  const shown = inCheckout(path, useContext(Checkout))
+  const look = cn('flex min-w-0 text-left font-mono chat-detail', className)
   return openFile ? (
-    <button type="button" title={`Open ${path}`} onClick={() => openFile(path)} className={cn(look, 'hover:underline hover:underline-offset-2')}>
-      {path}
+    <button type="button" title={`Open ${shown}`} onClick={() => openFile(path)} className={cn(look, 'hover:underline hover:underline-offset-2')}>
+      <PathCut path={shown} />
     </button>
   ) : (
-    <div className={look}>{path}</div>
+    <div title={shown} className={look}>
+      <PathCut path={shown} />
+    </div>
   )
 }
 
@@ -339,6 +359,7 @@ function FilePath({ path, className }: { path: string; className?: string }) {
  */
 function EditDetail({ files }: { files: readonly ChangedFile[] }) {
   const openChange = useContext(OpenChange)
+  const checkout = useContext(Checkout)
   return (
     <div className={cn(DETAIL, 'gap-1')}>
       {files.map(file => (
@@ -348,7 +369,7 @@ function EditDetail({ files }: { files: readonly ChangedFile[] }) {
         </div>
       ))}
       {openChange && files.length > 0 && (
-        <button type="button" onClick={() => openChange(files[0]!.path)} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
+        <button type="button" onClick={() => openChange(inCheckout(files[0]!.path, checkout))} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
           Open diff
         </button>
       )}
@@ -504,6 +525,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
   const agentCalls = useContext(RunCalls)
+  const checkout = useContext(Checkout)
   const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
@@ -517,7 +539,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   }
   const summary = callsSummary(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed)))
   const only = shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
-  const one = only ? callWords(only, agentCalls, openFile) : undefined
+  const one = only ? callWords(only, agentCalls, openFile, checkout) : undefined
   const words = one?.label ?? summaryWords(summary)
   const head = one ? one.words : <span className="min-w-0 truncate text-left">{words}</span>
   const opens = one ? one.opens : true
