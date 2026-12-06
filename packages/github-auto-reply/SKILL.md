@@ -1,16 +1,16 @@
 ---
 name: reply
-description: "Answer where a maintainer calls you with /agent or @ and your GitHub account, on an issue or a pull request; and on your own pull request, every maintainer's comment and review, checks that turned red and a conflict with its base branch."
+description: "Answer where a maintainer calls you with /agent or @ and your GitHub account, on an issue or a pull request; and on your own pull request, every maintainer's comment and review, commits a maintainer pushed, checks that turned red and a conflict with its base branch."
 disable-model-invocation: true
 schedule:
   each: true
   agents: 4
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
-  waits-for: when a maintainer wrote /agent or @ and an agent's GitHub account on an issue or a pull request, or commented on or reviewed a pull request an agent of this machine opened, or that pull request has a red check or a conflict
+  waits-for: when a maintainer wrote /agent or @ and an agent's GitHub account on an issue or a pull request, or commented on, reviewed or pushed to a pull request an agent of this machine opened, or that pull request has a red check or a conflict
 ---
 
-What follows the command says why you are here: a maintainer called you with /agent, or with @ and your GitHub account, on an issue or a pull request; or on a pull request of yours (one your branch is the branch of) a maintainer commented, reviewed or commented on a line, /agent or not, as people do with whoever opened a pull request, or it has a red check or conflicts with its base branch. Nobody will answer you here: never ask, decide yourself.
+What follows the command says why you are here: a maintainer called you with /agent, or with @ and your GitHub account, on an issue or a pull request; or on a pull request of yours (one your branch is the branch of) a maintainer commented, reviewed or commented on a line, /agent or not, as people do with whoever opened a pull request, or pushed commits to it, or it has a red check or conflicts with its base branch. Nobody will answer you here: never ask, decide yourself.
 
 First read the whole issue or pull request again, its discussion and a pull request's changes, not only what is below: a comment may answer an earlier one, and one may already be answered. If it cannot be read, show an error to the user saying why and stop.
 

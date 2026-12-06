@@ -78,8 +78,12 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
- *   agent's own. Also a check that turned red, with no word, nobody writes one; and a conflict with
- *   the base branch, once the base branch moved.
+ *   agent's own. Also a check that turned red, with no word, nobody writes one; a conflict with
+ *   the base branch, once the base branch moved; and commits someone else pushed to its branch, a
+ *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, as
+ *   nitedani/mergeworthy does: not the agent's own, one OpenAgent's account wrote or committed or
+ *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
+ *   no time of a push: a commit counts from when it was made.
  * All that is new for an ended run is handed to it in one wake.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
@@ -130,6 +134,15 @@ interface Handed {
 /** The open issues, and the open pull requests, one GitHub call reads, newest change first. */
 export const REPLIES_LIMIT = 50
 
+/** A pull request's last commits the read has: those a maintainer pushed while its run was away are among them. */
+const COMMITS_LIMIT = 30
+
+/** An agent's commit, whoever's name is on it: Claude Code's trailer. */
+const AGENT_TRAILER = /^co-authored-by:\s*claude\b/im
+
+/** GitHub's own committer, of what is made on its site: the person is the commit's author. */
+const WEB_FLOW = 'web-flow'
+
 /** The authors whose words count: those who can write to the repository. */
 const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
@@ -177,6 +190,9 @@ const QUERY = `query($owner: String!, $name: String!) {
             ... on StatusContext { context state createdAt targetUrl }
           } } } } }
         }
+        recent: commits(last: ${COMMITS_LIMIT}) {
+          nodes { url commit { abbreviatedOid committedDate messageHeadline messageBody parents { totalCount } author { user { login } } committer { user { login } } } }
+        }
       }
     }
   }
@@ -205,6 +221,8 @@ interface Came {
   thread?: string
   /** The OpenAgent account a call named, by its login: the one a run started for it works as. */
   named?: string
+  /** A commit someone else pushed, which the agent reviews. */
+  commit?: true
 }
 
 /** What an agent wrote on a thread, as a reply that may answer what it was handed: who, what, when, and a line comment's thread. */
@@ -236,6 +254,8 @@ export interface Thread {
   talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
+  /** A pull request's commits someone else pushed, no agent: what wakes the agent on its own pull request to review them. */
+  pushed: Came[]
   /** What agents wrote there, posted with OpenAgent's mark: what clears what a run owes. */
   replies: Reply[]
 }
@@ -312,7 +332,7 @@ export function parseThreads(output: unknown, { fork, agents = [] }: { fork?: st
   const threads: Thread[] = []
   const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
   for (const issue of nodes(repository?.['issues'])) {
-    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [] })
+    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [] })
   }
   for (const pr of nodes(repository?.['pullRequests'])) {
     if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') continue
@@ -340,15 +360,47 @@ export function parseThreads(output: unknown, { fork, agents = [] }: { fork?: st
     const base = pr['baseRef'] as Node | null | undefined
     const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
     if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
+    const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
     const owner = head?.split('/')[0]
     const openedAt = text(pr['createdAt'])
     const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken })
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed })
   }
   return threads
 }
+
+/**
+ * A commit of pull request `number` as someone else pushed it, by whom: none for an agent's, one of
+ * OpenAgent's accounts `agents` wrote or committed or with the agent's trailer, for a merge, and for
+ * one GitHub names nobody for.
+ */
+function pushedBy(node: Node, number: number, agents: readonly string[]): Came[] {
+  const commit = node['commit'] as Node | null | undefined
+  const url = text(node['url'])
+  const at = text(commit?.['committedDate'])
+  const sha = text(commit?.['abbreviatedOid'])
+  if (!commit || !url || !at || !sha) return []
+  const of = (who: string) => text(((commit[who] as Node | null | undefined)?.['user'] as Node | null | undefined)?.['login'])
+  const [wrote, committed] = [of('author'), of('committer')]
+  const agent = (login: string | undefined) => login !== undefined && agents.some(one => one.toLowerCase() === login.toLowerCase())
+  const merge = Number((commit['parents'] as Node | null | undefined)?.['totalCount'] ?? 1) > 1
+  if (merge || agent(wrote) || agent(committed) || AGENT_TRAILER.test(text(commit['messageBody']) ?? '')) return []
+  const who = wrote ?? (committed !== WEB_FLOW ? committed : undefined)
+  if (who === undefined) return []
+  const headline = text(commit['messageHeadline']) ?? ''
+  return [{ at, line: `@${who} pushed ${sha} "${headline}" (${url})`, short: `@${who} pushed ${sha} to #${number}: ${headline}`, url, by: who, commit: true }]
+}
+
+/** What a run is told after commits someone else pushed to its pull request: how it reviews them, as nitedani/mergeworthy does. */
+export const REVIEW_LINE = [
+  'Review the commits above on your own, as the author of a pull request reads what a maintainer adds to it, and answer there.',
+  "Bring them into your branch first, from your pull request's branch wherever it is (your fork's, when you push to one), with a merge, never a rebase, and read each one (`git show <sha>`).",
+  'Then post one comment: a table, oldest first, `| Commit | What it does, and the idea behind it | Rating |`, one short sentence each, rated N/10.',
+  'Rate each commit for itself: 10/10 when nothing in it could be better, however small, also a move, a rename or a step a later commit finishes or replaces; 9/10 for a nit;',
+  'lower only for what it gets wrong. A rating below 10 carries its reason beside it, `9/10 (drops the unit of the timeout)`, and under the table, the exact fix of each.',
+].join(' ')
 
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
@@ -492,11 +544,12 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const had = given.find(g => g.run === last.id)
     // Since its window began, not since it ended: what came while it worked, it may not have seen.
     const from = had?.since ?? last.turnStartedAt ?? (last.running ? last.startedAt : last.endedAt!)
-    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], from).filter(c => !had?.keys.includes(keyOf(c)))
+    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken, ...thread.pushed] : [])], from).filter(c => !had?.keys.includes(keyOf(c)))
     if (came.length === 0) continue
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
-    if (last.running) answers.push({ run: last.id, ...toldOwing(`New on ${own ? `your ${name}` : name}:`, came), ...of, hand: true })
-    else answers.push({ run: last.id, ...toldOwing(`On ${own ? `your ${name}` : name}, since your last turn began:`, came), ...of })
+    const words = toldOwing(last.running ? `New on ${own ? `your ${name}` : name}:` : `On ${own ? `your ${name}` : name}, since your last turn began:`, came)
+    const said = { ...words, text: came.some(c => c.commit) ? `${words.text}\n\n${REVIEW_LINE}` : words.text }
+    answers.push({ run: last.id, ...said, ...of, ...(last.running ? { hand: true as const } : {}) })
   }
   return answers
 }
