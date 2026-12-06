@@ -1340,6 +1340,8 @@ export function EventList({
       </MessageScrollerItem>
     ) : null
   const workingLine = (e: RunEvent): ReactNode => (e === lastPrompt && livePart === 0 ? liveItem(idOf(e)) : null)
+  // A log whose prompt is its head (a subagent's) has the line under the head, from its start: before its first words too.
+  const headLine = working && startedAt !== undefined && head !== undefined && lastPrompt === undefined ? liveItem('head') : null
   const wokenLine = (): ReactNode => (lastPrompt !== undefined && livePart > 0 ? liveItem(`${idOf(lastPrompt)}:${livePart}`) : null)
 
   return (
@@ -1375,6 +1377,7 @@ export function EventList({
                 {head}
               </MessageScrollerItem>
             )}
+            {headLine}
             {listed.map((e, i, rows) => {
               const steered = steeredText(e)
               const message = steered ?? textOf(e)

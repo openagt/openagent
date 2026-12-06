@@ -297,6 +297,28 @@ describe('the subagent a row opened', () => {
     expect(within(log).queryByText('It left nothing to show.')).toBeNull()
   })
 
+  test('one at work counts how long it has worked under its prompt from its start, "Working for", before its first words and after them', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-10-01T10:00:08.000Z'))
+    const started: RunEvent[] = [
+      { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Map the pages', id: 'toolu_a' }, at: '2026-10-01T10:00:00.000Z' },
+      { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages', prompt: 'Read how the pages are served.' }, at: '2026-10-01T10:00:00.000Z' },
+    ]
+    const { rerender } = render(panel({ events: started }))
+    act(() => revealSubagent('p1/main', 'call:toolu_a'))
+    const log = () => within(screen.getByRole('region', { name: 'Map the pages' })).getByLabelText('Agent output')
+    expect(within(log()).getByText('Working for 8s')).toBeTruthy()
+    // Under its prompt, before anything it did.
+    const line = within(log()).getByText('Working for 8s')
+    expect(within(log()).getByRole('region', { name: 'Its prompt' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    act(() => vi.advanceTimersByTime(3000))
+    expect(within(log()).getByText('Working for 11s')).toBeTruthy()
+    rerender(panel({ events: [...started, { kind: 'driver', event: { type: 'action', label: 'Read', detail: 'src/server.ts', id: 'toolu_b', subagent: 'toolu_a' }, at: '2026-10-01T10:00:09.000Z' }, { kind: 'driver', event: { type: 'text', text: 'The pages are served by server.ts.', subagent: 'toolu_a' }, at: '2026-10-01T10:00:10.000Z' }] }))
+    expect(within(log()).getAllByText(/^Work(ing|ed) for/).map(found => found.textContent)).toEqual(['Working for 11s'])
+    rerender(panel({ events: [...started, { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'ended', name: 'Map the pages' }, at: '2026-10-01T10:00:20.000Z' }] }))
+    expect(within(log()).queryByText(/^Working for/)).toBeNull()
+  })
+
   test("its log takes the room its scroller keeps for a scroll bar off its right padding: it reads that room's width", () => {
     const outer = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(564)
     const inner = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(554)
