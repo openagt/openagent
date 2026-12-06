@@ -4,5 +4,6 @@
 // the readers the shell's message box uses for the commands and skills it offers, until the box's
 // controls are the modules' own.
 export { readProjectSkills, type ProjectSkill } from './project-skills.js'
+export { givenSkills } from './given.js'
 export { leavingOut, leftOutSkillPaths, projectSkillNames } from './left-out.js'
 export { skillsOn, startBranch, type OnBranch, type StartBranch } from './on-branch.js'

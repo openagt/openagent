@@ -1,6 +1,6 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
-import { type AgentCliParser, type CliIo, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
+import { type AgentCliParser, type CliIo, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
@@ -281,14 +281,14 @@ export class CodexAppServerParser implements AgentCliParser {
    * way, and the agent reads it at its next step. Taken, it has landed; refused (the turn ended
    * meanwhile), it waits for the turn's end with the rest.
    */
-  steer(message: { id: string; text: string; words: string; images?: string[] }): boolean {
+  steer(message: SteeredMessage): boolean {
     // Idle on its sub agents, the agent has no turn to add to: the message waits for the session's end.
     if (this.ended || this.stopping || this.idle || this.sessionId === undefined || this.turnId === undefined) return false
-    const images = message.images !== undefined && message.images.length > 0 ? { images: message.images } : {}
+    const { words, images, ...said } = message
     this.request(
       'turn/steer',
-      { threadId: this.sessionId, expectedTurnId: this.turnId, input: userInput(message.words, message.images) },
-      () => [{ type: 'steered', text: message.text, id: message.id, ...images }],
+      { threadId: this.sessionId, expectedTurnId: this.turnId, input: userInput(words, images) },
+      () => [{ type: 'steered', ...said, ...(images !== undefined && images.length > 0 ? { images } : {}) }],
       () => [],
     )
     return true

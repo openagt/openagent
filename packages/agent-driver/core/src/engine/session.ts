@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -147,12 +147,12 @@ function queued(line: PromptLine): Queued {
  * The agent's session in `workspace`, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
- * person, when it does. `context` is what the steps before had to tell the agent
- * (`RunContext.context`): handed over with the first prompt this process sends, after the text
- * the run was given to attach. `copies` is the copies of repos the run has, which its publish
- * sentence names.
+ * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
+ * handed over with the first prompt this process sends, after the text the run was given to attach,
+ * and the skills they linked where it works (`RunContext.linked`), said with that prompt. `copies`
+ * is the copies of repos the run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, context: readonly string[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: { context?: readonly string[]; skills?: readonly ListedSkill[] } = {}, copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
@@ -188,7 +188,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
     // Handed over with the run's own prompt only: the first one this process sends.
-    let attached = [...(leg.attached !== undefined ? [leg.attached] : []), ...context].join('\n\n') || undefined
+    let attached = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])].join('\n\n') || undefined
+    let skills = given.skills !== undefined && given.skills.length > 0 ? [...given.skills] : undefined
     while (driverSession) {
       end = { status: 'done' }
       let failure: unknown
@@ -211,11 +212,14 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           // Only the last one drains the inbox: a line written meanwhile comes after these.
           const last = i === queue.length - 1
           const handed = [attached, told].filter(part => part !== undefined).join('\n\n') || undefined
+          const skillsNow = skills
           attached = undefined
+          skills = undefined
           const sent = {
             ...(last ? { inbox, onInboxLine: level.onInboxLine } : {}),
             ...(resume ? { resume: true } : {}),
             ...(handed !== undefined ? { attached: handed } : {}),
+            ...(skillsNow !== undefined ? { skills: skillsNow } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...level.added(),

@@ -1,4 +1,4 @@
-import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
+import type { ChoiceRequest, ListedSkill, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, type LogWindow } from '../../src/client.js'
 import { answeredQuestion, type QuestionAnswered } from '@openagt/hooks'
@@ -358,8 +358,9 @@ function isTall(text: string): boolean {
 // with: a box as wide as the question's card was, the question and the answer under it in grey, as
 // Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
 // The questions answered with it (`next`) follow it in the same box, each with its answer.
-function Answer({ question, answer, next = [] }: QuestionAnswered & { next?: QuestionAnswered[] | undefined }) {
-  return (
+// `sent`: what OpenAgent sent the agent with it, its own words for the answer first (#2527).
+function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: Sent | undefined }) {
+  const box = (
     <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
       {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
         <Fragment key={at}>
@@ -367,6 +368,13 @@ function Answer({ question, answer, next = [] }: QuestionAnswered & { next?: Que
           {each.answer !== undefined ? <div className="text-muted-foreground">{each.answer}</div> : <div className="italic text-muted-foreground">Skipped</div>}
         </Fragment>
       ))}
+    </div>
+  )
+  if (sent === undefined) return box
+  return (
+    <div className="flex w-full min-w-0 flex-col items-start">
+      {box}
+      <SentWith sent={sent} className="items-start" />
     </div>
   )
 }
@@ -437,12 +445,12 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
 // whose it is; the place and the box do. A long one is cut short with "Show more" under it. The
 // time it was sent and its copy sit under the box and show while the pointer is on the message;
 // their line is always there, so nothing moves when they show.
-// `attached`: what the run handed the agent with this message, folded under the box.
+// `sent`: what OpenAgent sent the agent with this message besides the person's words, folded under the box.
 // `images`: the images it went with, by their names, as tiles in a row over the box, at its right;
 // shown from the module that keeps them; one this computer no longer keeps (a record from another
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
-function Prompt({ text, at, attached, images, fresh = false }: { text: string; at?: string | undefined; attached?: string | undefined; images?: string[] | undefined; fresh?: boolean }) {
+function Prompt({ text, at, sent, images, fresh = false }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   // Where the images are shown from: the module that keeps them.
@@ -460,7 +468,7 @@ function Prompt({ text, at, attached, images, fresh = false }: { text: string; a
           </button>
         )}
       </div>
-      {attached !== undefined && <Attached text={attached} />}
+      {sent !== undefined && <SentWith sent={sent} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
       <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
@@ -493,17 +501,62 @@ export interface WaitingMessage extends Waiting {
   images?: string[] | undefined
 }
 
-// What the run handed the agent with a message, after it: a scheduled run carries what its
-// command's check printed. Folded, since it can be long; opened, the text shows as it was sent.
-function Attached({ text }: { text: string }) {
+/**
+ * What OpenAgent sent the agent with a message besides the person's words (#2527): its own words for
+ * an answer (`said`); the text it handed over with it (`attached`: where the pushes go, what a
+ * scheduled run's check printed, where copied repos are); the sentence it put after it (`added`: how
+ * far to take the work); and the skills it gave the agent where it works (`skills`).
+ */
+export interface Sent {
+  said?: string | undefined
+  attached?: string | undefined
+  added?: string | undefined
+  skills?: ListedSkill[] | undefined
+}
+
+/** What a prompt's event says OpenAgent sent with it; none when it sent nothing but the words. */
+export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
+  const event = e.event
+  const sent: Sent = {
+    ...(answered && event.type === 'start' ? { said: event.prompt } : {}),
+    ...(event.attached !== undefined ? { attached: event.attached } : {}),
+    ...(event.added !== undefined ? { added: event.added } : {}),
+    ...(event.type === 'start' && event.skills !== undefined && event.skills.length > 0 ? { skills: event.skills } : {}),
+  }
+  return Object.keys(sent).length > 0 ? sent : undefined
+}
+
+// What OpenAgent sent the agent with a message, after it, folded, since it can be long; opened,
+// the text after the person's words as the agent read it, then the skills it was given, each by the
+// name and the line its harness lists it by.
+function SentWith({ sent, className }: { sent: Sent; className?: string }) {
   const [open, setOpen] = useState(false)
+  const text = [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
   return (
-    <div className="mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground">
+    <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 hover:text-foreground">
         <span>Sent with this message</span>
         <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
       </button>
-      {open && <pre className="mt-1 max-h-80 w-full overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border px-3 py-2 text-left font-mono text-foreground">{text}</pre>}
+      {open && (
+        <div className="mt-1 flex max-h-80 w-full flex-col gap-2 overflow-auto rounded-lg border border-border px-3 py-2 text-left">
+          {text !== '' && <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>}
+          {sent.skills !== undefined && (
+            <section aria-label="Skills">
+              <h4 className="font-medium text-foreground">Skills</h4>
+              <ul className="mt-0.5 flex flex-col gap-1">
+                {sent.skills.map(skill => (
+                  <li key={skill.name}>
+                    <span className="font-mono text-foreground">{skill.name}</span>
+                    {skill.description !== undefined && <span>: {skill.description}</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -1377,11 +1430,11 @@ export function EventList({
                 {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
                 {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
                   {answer ? (
-                    <Answer {...answer} />
+                    <Answer {...answer} sent={sentWith(e, true)} />
                   ) : inPlace && sentAnswer ? (
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
-                    <Prompt text={message} at={at} attached={e.kind === 'driver' && e.event.type === 'start' ? e.event.attached : undefined} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} />
+                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} />
                   ) : e.kind === 'end' && e.stopped ? (
                     <StoppedRule />
                   ) : message !== null ? (

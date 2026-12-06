@@ -19,11 +19,11 @@ function recordingIo(): CliIo & { lines: Record<string, unknown>[] } {
 
 const push = (parser: StreamJsonParser, line: Record<string, unknown>) => parser.push(JSON.stringify(line))
 
-test('a message handed over mid-turn goes as a user line with its own uuid, and lands when the CLI repeats that uuid', () => {
+test('a message handed over mid-turn goes as a user line with its own uuid, and lands when the CLI repeats that uuid, the sentence after it named apart', () => {
   const parser = new StreamJsonParser()
   const io = recordingIo()
   parser.talk(io)
-  assert.equal(parser.steer({ id: 'm1', text: 'Also the README.', words: 'Also the README.\n\nCommit your work.' }), true)
+  assert.equal(parser.steer({ id: 'm1', text: 'Also the README.', words: 'Also the README.\n\nCommit your work.', added: 'Commit your work.' }), true)
   const sent = io.lines[0]!
   assert.equal(sent['type'], 'user')
   assert.deepEqual(sent['message'], { role: 'user', content: 'Also the README.\n\nCommit your work.' })
@@ -31,7 +31,7 @@ test('a message handed over mid-turn goes as a user line with its own uuid, and 
   assert.equal(typeof uuid, 'string')
   // The CLI repeats its own lines too: the prompt, a background task's note. Not the person's.
   assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid: 'other', message: { role: 'user', content: 'Do the task.' }, session_id: 's1' }).filter(e => e.type !== 'session'), [])
-  assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid, message: { role: 'user', content: 'Also the README.\n\nCommit your work.' }, session_id: 's1' }), [{ type: 'steered', text: 'Also the README.', id: 'm1' }])
+  assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid, message: { role: 'user', content: 'Also the README.\n\nCommit your work.' }, session_id: 's1' }), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
   // Said once.
   assert.deepEqual(push(parser, { type: 'user', isReplay: true, uuid, message: { role: 'user', content: 'x' }, session_id: 's1' }), [])
 })

@@ -628,16 +628,20 @@ describe('EventList, the session being set up', () => {
   const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
   const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
-  test('a prompt with a sentence added after it shows the person\'s words alone', () => {
+  test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent with this message" under them opens to the sentence (#2527)', () => {
     const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: 'When you finish, if you changed any file, commit your work.' } }
     const { container } = render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('Fix the typo')).toBeTruthy()
     expect(container.textContent).not.toContain('When you finish')
+    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
+    expect(container.querySelector('pre')?.textContent).toBe('When you finish, if you changed any file, commit your work.')
   })
 
-  test('a prompt with a text attached shows the person\'s words alone, and "Sent with this message" under them opens to the text as it was sent; a prompt with none has no such line', () => {
+  test('"Sent with this message" opens to all OpenAgent sent after the person\'s words, in the order the agent read it, and the skills it gave the agent; a prompt with none has no such line', () => {
     const found = 'What the check printed is below.\n[{"url":"https://example.test/1"}]'
-    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: '/answer-comments', attached: found, added: 'When you finish, if you changed any file, commit your work.' } }
+    const added = 'When you finish, if you changed any file, commit your work.'
+    const skills = [{ name: 'branches', description: 'Where your work goes.' }, { name: 'logs' }]
+    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: '/answer-comments', attached: found, added, skills } }
     const { container } = render(<EventList events={[handed, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('/answer-comments')).toBeTruthy()
     expect(container.textContent).not.toContain('What the check printed')
@@ -646,9 +650,26 @@ describe('EventList, the session being set up', () => {
     expect(opens[0]!.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(opens[0]!)
     expect(opens[0]!.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('pre')?.textContent).toBe(found)
+    expect(container.querySelector('pre')?.textContent).toBe(`${found}\n\n${added}`)
+    expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branches: Where your work goes.', 'logs'])
     fireEvent.click(opens[0]!)
     expect(container.querySelector('pre')).toBeNull()
+  })
+
+  test('a message read mid-turn says what went with it too: the sentence after it', () => {
+    const added = 'When you finish, if you changed any file, commit your work.'
+    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
+    expect(container.querySelector('pre')?.textContent).toBe(added)
+  })
+
+  test("an answer to the agent's question says OpenAgent's own words for it, and what went after them", () => {
+    const words = continuationPrompt('Which way?', 'Left')
+    const added = 'When you finish, if you changed any file, commit your work.'
+    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
+    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
+    expect(container.querySelector('pre')?.textContent).toBe(`${words}\n\n${added}`)
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {

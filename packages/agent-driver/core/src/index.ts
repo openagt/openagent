@@ -1,5 +1,5 @@
 export { toolQuestion, toolQuestions } from './question.js'
-export { appendInbox, takeInbox, promptOf, promptLines, steeredWords, finishTurn } from './inbox.js'
+export { appendInbox, takeInbox, promptOf, promptLines, steeredMessage, finishTurn } from './inbox.js'
 export { attachLog, logCardFile, logDiaryFile, logLiveFile, agentEnv, DIARY_ENV } from './session-log.js'
 export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyOptions } from './ready.js'
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
@@ -49,6 +49,7 @@ export {
   type AgentCliParser,
   type CliIo,
   type RunCliSessionOptions,
+  type SteeredMessage,
   type SpawnLike,
   type SpawnedProcess,
 } from './cli-session.js'
@@ -71,6 +72,7 @@ export { AGENT_ID_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isS
 // The models a coding agent offers, as its adapter asks it once per account.
 export { modelsAskedOnce, firstAccountOf, modelsOf, type AgentModels, type ModelsAsked } from './models.js'
 export { NAME_FILE_ENV, givenName, nameHandOver } from './engine/title.js'
+export { addedLine } from './engine/session.js'
 // The coding agents' accounts and their rotation (#2394): the lists, the order runs take them in,
 // the limits, and the next free one taking over a turn at a usage limit.
 export {

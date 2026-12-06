@@ -119,6 +119,28 @@ test('a run with a publish level: its agent is told the sentence, the record kee
   }
 })
 
+test('the skills OpenAgent linked where the agent works are said with the first prompt of each of its processes, by name and description; the prompt carries none of them', async () => {
+  const repo = await testRepo()
+  try {
+    const prompts: string[] = []
+    const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    assert.equal(first.status, 'waiting')
+    assert.deepEqual(prompts, ['Fix the typo'])
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
+    const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
+    assert.equal(starts.length, 2)
+    for (const start of starts) {
+      const skills = start['skills'] as { name: string; description?: string }[]
+      const branches = skills.find(skill => skill.name === 'branches')
+      assert.ok(branches, 'the branches skill of every checkout')
+      assert.match(branches.description ?? '', /\S/, 'with the line its harness lists it by')
+    }
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a run with an attached text: its agent is handed the text with the prompt, before the publish sentence; the record keeps the bare prompt and the text apart; a resumed run is not handed it again', async () => {
   const repo = await testRepo()
   try {
