@@ -219,3 +219,25 @@ test('the jump list of a long session names its every message from the start, an
     assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
   }, { callsEach: true })
 })
+
+test("↑ in a long session's box brings back its every message from the start, also the ones whose rows are not read yet", needsChrome, async () => {
+  await flow('long-session-sent-messages', async page => {
+    await page.goto(`${demo().url}/${demo().project.id}/${RUN}`)
+    await page.getByText(`answer ${TURNS}`, { exact: true }).waitFor()
+    assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'the first turn is not read yet')
+
+    const box = page.getByRole('textbox', { name: 'Message', exact: true })
+    const holds = () => box.innerText().then(text => text.trim())
+    await box.click()
+    for (let n = TURNS; n >= 1; n--) {
+      await page.keyboard.press('ArrowUp')
+      assert.equal(await holds(), `prompt ${n}`)
+    }
+    // The first is the oldest: ↑ again keeps it.
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await holds(), 'prompt 1')
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await holds(), 'prompt 2')
+    assert.equal(await page.getByText('prompt 1', { exact: true }).count(), 0, 'and no line was read back for it')
+  }, { callsEach: true })
+})
