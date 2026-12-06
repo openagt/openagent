@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { createCheckout } from './checkout.js'
 import { nameBranch } from './name.js'
-import { parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
+import { forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
 import { runCli } from './cli.js'
 
 // What a branch holds and where it stands (#1774): the caller's read of a finished agent's
@@ -165,6 +165,49 @@ test("show: a contributor's pull request checked out as `gh pr checkout` does, p
     await git(['config', `branch.pr-12.pushRemote`, join(repo, '..', 'nowhere.git')], repo)
     const [unreached] = await readBranchStates(repo, ['pr-12'], git)
     assert.equal(unreached!.pushed, false)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("show: what a contributor's fork answered is kept, so the page's reads do not ask its address each time; a new commit, or a push from here, is asked again", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const theirs = join(repo, '..', 'contributor.git')
+    await git(['init', '-q', '--bare', theirs], repo)
+    await git(['switch', '-q', '-c', 'pr-12'], repo)
+    await commit(repo, 'a.txt', 'a\n', 'their fix')
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    await git(['config', `branch.pr-12.remote`, theirs], repo)
+    await git(['config', `branch.pr-12.pushRemote`, theirs], repo)
+    await git(['config', `branch.pr-12.merge`, 'refs/heads/fix-links'], repo)
+    let asked = 0
+    const counting: typeof git = (args, cwd) => {
+      if (args.includes('ls-remote')) asked++
+      return git(args, cwd)
+    }
+    // Each read is one the repository changed for (a config written), so it is read anew, not answered by the one before.
+    let n = 0
+    const read = async () => {
+      await git(['config', 'test.read', String(++n)], repo)
+      return (await readBranchStates(repo, ['pr-12'], counting))[0]!
+    }
+    assert.equal((await read()).pushed, true)
+    assert.equal((await read()).pushed, true)
+    assert.equal((await read()).pushed, true)
+    assert.equal(asked, 1, 'the address was asked once')
+
+    // A new commit is another tip: asked at once, and that answer kept in turn.
+    await commit(repo, 'b.txt', 'b\n', 'review fix')
+    assert.equal((await read()).pushed, false)
+    assert.equal((await read()).pushed, false)
+    assert.equal(asked, 2)
+
+    // Pushed from this machine: what was kept from before is asked again.
+    await git(['push', '-q', theirs, 'pr-12:fix-links'], repo)
+    forgetAddressTips()
+    assert.equal((await read()).pushed, true)
+    assert.equal(asked, 3)
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }

@@ -42,7 +42,7 @@ export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, more
 export { folderName, isCopyName, nameRepos, type SessionRepo } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'
 export { bringBranch, type BringOutcome, type BringRefusal } from './bring.js'
-export { readBranchStates, parseCommits, parseNumstat, parsePorcelain, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
+export { readBranchStates, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
 export { readBranchesAhead, type BranchAhead } from './branch-ahead.js'
 export { runCli, USAGE, type CliIo } from './cli.js'
 export { CLI_BIN_DIR } from './bin-dir.js'
