@@ -16,9 +16,6 @@
   "ui/dashboard/components/FadeWhileStale.tsx": {
     "duration-300": 1
   },
-  "ui/dashboard/components/ToolCalls.tsx": {
-    "max-h-[400px]": 1
-  },
   "ui/dashboard/components/prompt-editor/SuggestionList.tsx": {
     "rounded": 1
   },

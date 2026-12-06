@@ -103,7 +103,7 @@ const HERE_DOCUMENT = /<<-?\s*['"]?\w/
 // printed, once taller than their limit.
 const CODE = 'max-h-80 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono chat-detail'
 // Where an opened call's detail sits under its row, as T3 Code's: a step in from the row's mark.
-const DETAIL = 'mt-0.5 mb-3.5 ml-0.5 flex flex-col gap-1.5'
+const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 
 // One tool call: the verb in grey, what it was done to in dark, on one line. A command the coding
 // agent said in a few words of its own reads as those words ("List project files"), the command
