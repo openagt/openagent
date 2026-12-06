@@ -574,6 +574,32 @@ describe('a message sent while the agent works', () => {
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
 
+  test("one the run's log says it holds is in the bar on a page that never queued it, another device's or a check's, with its send now, edit and remove; not in the chat", async () => {
+    sendNow.mockClear()
+    withdrawMessage.mockClear()
+    edited.length = 0
+    const queued = (id: string, text: string) => ({ kind: 'driver', event: { type: 'queued', id, text } }) as RunEvent
+    const events = [start('go'), text, queued('g1', '@brillout on #3841, src/a.ts line 3: Why?'), queued('p1', 'from the phone'), queued('g1', "@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?")]
+    const { rerender } = render(view({ live: true, events }))
+    const bar = () => screen.getByRole('region', { name: 'Queued messages' })
+    expect(within(bar()).getByText('2 messages queued')).toBeTruthy()
+    expect(within(bar()).getAllByRole('listitem').map(row => row.textContent)).toEqual(["@brillout on #3841, src/a.ts line 3: Why? @brillout on #3841: Let's remove?", 'from the phone'])
+    expect(queuedBoxes()).toHaveLength(0)
+    expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go'])
+    fireEvent.click(within(within(bar()).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Send now' }))
+    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1', 'p1')
+    await waitFor(() => expect(within(bar()).getAllByRole('listitem')).toHaveLength(1))
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Edit' }))
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', 'g1')
+    expect(edited).toEqual(["@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?"])
+    expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
+    // Removed on another device: the log says it is no longer queued.
+    rerender(view({ live: true, events: [...events, queued('p2', 'one more')] }))
+    expect(within(bar()).getAllByRole('listitem').map(row => row.textContent)).toEqual(['one more'])
+    rerender(view({ live: true, events: [...events, queued('p2', 'one more'), { kind: 'driver', event: { type: 'unqueued', id: 'p2' } } as RunEvent] }))
+    expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
+  })
+
   test('a queued message the agent read is in the chat where it landed, and the bar has it no more', () => {
     const { rerender } = render(view({ live: true, events: [start('go'), text] }))
     fireEvent.click(screen.getByText('queue-later'))

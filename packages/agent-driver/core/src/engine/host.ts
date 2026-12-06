@@ -136,12 +136,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     return { title: name, started: id => nameStarted(id, name), failed: () => stop.abort() }
   }
 
-  /** Whether the run's live card says it is working, here, under a process that is alive. */
-  const working = async (dir: string, id: string): Promise<boolean> => {
-    const card = await liveCard(await checkoutOf(dir, id), id)
-    const { pid, host } = processOf(card)
-    return card?.status === 'running' && pid !== undefined && host === here && isAlive(pid)
-  }
+  const working = (dir: string, id: string): Promise<boolean> => workingHere(dir, id, here, isAlive)
 
   /**
    * The run's card once it names the run's process, or says it ended. A run just started has
@@ -218,20 +213,9 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     async steer(run, line) {
       if (line.kind === 'message') await refuseImages(line.images)
       const dir = placeOf(run.project)
-      let lines: InboxLine[] = [line]
-      if (await working(dir, run.id)) {
-        const inbox = inboxPath(await checkoutOf(dir, run.id))
-        await appendInbox(inbox, line)
-        if (await working(dir, run.id)) return
-        // The run ended while the line was on its way, into an inbox nobody reads: what is still there waits instead.
-        lines = await takeInbox(inbox)
-      }
-      // No process of the run works: the lines wait, in the order they came, and one resume sends them all, after what
-      // waited before them. A process of the run that is ending its turn, or a resume already on its way, takes them
-      // first, in that order. One resume each, waiting on the run's lock, went in whatever order the lock let them.
-      const waiting = waitingPath(dir, run.id)
-      for (const each of lines) await appendInbox(waiting, each)
-      if (promptLines(lines).length > 0) await detachResume(dir, { id: run.id, inbox: true }, deps.spawnResume ? { spawn: deps.spawnResume } : {})
+      const said = await intoInbox(dir, run.id, line, here, isAlive)
+      // No process of the run works: the line waits, and a resume sends it.
+      await waitFor(dir, run.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
     },
 
     async stop(run, opts = {}) {
@@ -350,6 +334,51 @@ function isCopyPullRequest(value: unknown): value is { repo: string; number: num
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
+/** Whether the run's live card says it is working, on `here`, under a process that is alive. */
+async function workingHere(dir: string, id: string, here: string, isAlive: (pid: number) => boolean): Promise<boolean> {
+  const card = await liveCard(await checkoutOf(dir, id), id)
+  const { pid, host } = processOf(card)
+  return card?.status === 'running' && pid !== undefined && host === here && isAlive(pid)
+}
+
+/**
+ * Put `line` in the inbox of the run `id` of `dir` while a process of it works on `here`: `taken`
+ * once it is there and the process still works; `idle` when none works, and nothing was written.
+ * A run that ended while the line was on its way left it in an inbox nobody reads: what is there
+ * is taken back, `left`, for the caller to have wait for the run's next leg.
+ */
+async function intoInbox(dir: string, id: string, line: InboxLine, here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
+  if (!(await workingHere(dir, id, here, isAlive))) return 'idle'
+  const inbox = inboxPath(await checkoutOf(dir, id))
+  await appendInbox(inbox, line)
+  if (await workingHere(dir, id, here, isAlive)) return 'taken'
+  return { left: await takeInbox(inbox) }
+}
+
+/**
+ * Lines for a run no process of which works: they wait, in the order they came, and one resume sends them all, after
+ * what waited before them. A process of the run that is ending its turn, or a resume already on its way, takes them
+ * first, in that order. One resume each, waiting on the run's lock, went in whatever order the lock let them.
+ */
+async function waitFor(dir: string, id: string, lines: readonly InboxLine[], spawn: typeof spawnResume | undefined): Promise<void> {
+  const waiting = waitingPath(dir, id)
+  for (const each of lines) await appendInbox(waiting, each)
+  if (promptLines(lines).length > 0) await detachResume(dir, { id, inbox: true }, spawn ? { spawn } : {})
+}
+
+/**
+ * Queue a message for after the turn (`later`, as a person's ⌘Enter does) to the run `id` of `dir`
+ * only while a process of it works on this computer: whether its inbox has it. When none works,
+ * nothing is said to the run: what goes on with an ended run is its caller's. A run that ended as the
+ * message came never gets it; whatever came with it waits for the run's next leg, as a person's does.
+ */
+export async function queueWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string; later: true }, deps: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> = {}): Promise<boolean> {
+  const said = await intoInbox(dir, id, message, deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
+  if (said === 'taken') return true
+  if (said !== 'idle') await waitFor(dir, id, said.left.filter(line => !(line.kind === 'message' && line.id === message.id)), deps.spawnResume)
+  return false
+}
+
 function placeOf(project: ProjectRef | undefined): string {
   return project?.dir ?? sessionsHome()
 }

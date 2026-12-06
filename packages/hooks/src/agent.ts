@@ -586,6 +586,14 @@ export type DriverEvent =
    * turn, so a reader shows it here, where it landed.
    */
   | { type: 'steered'; text: string; id?: string; images?: string[] }
+  /**
+   * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
+   * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
+   * from. Said again, with the whole text, when a line of the same `group` joined it.
+   */
+  | { type: 'queued'; id: string; text: string; images?: string[] }
+  /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
+  | { type: 'unqueued'; id: string }
   /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. */
   | { type: 'start'; prompt: string; attached?: string; added?: string; images?: string[] }
   /**
@@ -765,9 +773,11 @@ export type InboxLine =
    * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}).
    * `options` are what the session box's controls changed for it and the messages after it, one
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
-   * session's folder before the message is sent, handing the agent the line saying where.
+   * session's folder before the message is sent, handing the agent the line saying where. `group`,
+   * on a message for later: one of the same group still queued takes its text after its own, one
+   * message for the turn's end, rather than a second one beside it.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; options?: RunOptions }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; group?: string; images?: string[]; options?: RunOptions }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. */
   | { kind: 'answer'; question: string; answer: string }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */

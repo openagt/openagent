@@ -38,6 +38,7 @@ import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
 import { runPrs } from '../lib/pr-marks.js'
 import { sentMessages } from '../lib/sent-messages.js'
+import { queuedInLog } from '../lib/queued-log.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
@@ -631,11 +632,18 @@ function useMessagesOnTheirWay(
     ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), 'Could not send it now.'), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
-  // The ones queued with ⌘Enter are in the bar over the box (`QueuedBar.tsx`); a send now of one has the
-  // run hand it to the agent at its next step, and it waits in the chat as the others do until it is read.
+  // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the run's log says
+  // it holds, wherever they were queued from (another device, a check of the project's: GitHub's comments), and
+  // the ones this page queued with ⌘Enter that the log has not said yet. A send now of one has the run hand it to
+  // the agent at its next step; this page's own then waits in the chat as the others do until it is read.
   const queuedNow = useAction(`${agentId}:queued`)
-  const queuedRows: QueuedRow[] = unread
-    .filter(message => message.later)
+  const logged = useMemo(() => queuedInLog(shown), [shown])
+  // Taken back or sent from this page: gone from the bar at once, not when the log says so a moment later.
+  const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set())
+  useEffect(() => setHandled(new Set()), [agentId])
+  const handle = (id: string) => setHandled(was => new Set([...was, id]))
+  const ownRows: QueuedRow[] = unread
+    .filter(message => message.later && !logged.said.has(message.id))
     .map(message => ({
       id: message.id,
       text: message.text,
@@ -646,6 +654,35 @@ function useMessagesOnTheirWay(
       onEdit: () => takeBack(message, true),
       onRemove: () => takeBack(message, false),
     }))
+  const loggedRows: QueuedRow[] = logged.queued
+    .filter(message => !handled.has(message.id))
+    .map(message => {
+      const own = queued.find(other => other.id === message.id)
+      return {
+        id: message.id,
+        text: message.text,
+        onSendNow: () =>
+          void queuedNow.run(() => sendNow(projectId, agentId, message.id), 'Could not send it now.').then(done => {
+            if (!done.ok) return
+            handle(message.id)
+            if (own) setQueued(was => was.map(other => (other.id === message.id ? { ...other, later: false } : other)))
+          }),
+        onEdit: () => {
+          handle(message.id)
+          if (own) takeBack(own, true)
+          else {
+            void withdrawMessage(projectId, agentId, message.id)
+            editInBox.current?.(message.text, message.images)
+          }
+        },
+        onRemove: () => {
+          handle(message.id)
+          if (own) takeBack(own, false)
+          else void withdrawMessage(projectId, agentId, message.id)
+        },
+      }
+    })
+  const queuedRows = [...loggedRows, ...ownRows]
   return {
     // A run just started writes its prompt line only once its record is saved and its checkout made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect

@@ -541,7 +541,7 @@ export function backgroundFinished(told: readonly RunEvent[]): number {
     const ids = e.event.tasks.map(task => task.id)
     if (last === undefined) {
       // The agent woke after it: what it waits on is not known.
-      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && after.event.type !== 'notice' && after.event.type !== 'background')) return 0
+      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
       last = new Set(ids)
     }
     for (const id of ids) seen.add(id)
@@ -692,10 +692,11 @@ const NONE_QUEUED: readonly WaitingMessage[] = []
  * only when the quota is running low or used up; the agent reports it after every turn,
  * "allowed" included. The name the session was given is not a row: it is the name, written where
  * a name goes — the top bar and the rail — and a line announcing it read as a step the agent took.
+ * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
  */
 function shownAsRow(e: RunEvent): boolean {
   if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title') return false
-  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background')) return false
+  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true
 }

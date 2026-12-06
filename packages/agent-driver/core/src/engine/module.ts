@@ -166,6 +166,7 @@ async function freshCard(leg: Leg, workspace: string, branch: string | undefined
   return carried(marked, {
     id: leg.id,
     startedAt: leg.card.startedAt,
+    turnStartedAt: leg.card.startedAt,
     status: 'running',
     intent: leg.prompt,
     driver: leg.driver.id,
@@ -194,13 +195,13 @@ function carried(marked: RunCard | undefined, card: RunCard): RunCard {
 
 /**
  * A continued run's card: its record written running again over the ended one, so every reader
- * sees the run in flight, with this leg's mark. What the leg that ended left in the inbox it did
+ * sees the run in flight, with this leg's mark and when it began. What the leg that ended left in the inbox it did
  * not take is never this leg's to send.
  */
 async function reopenedCard(leg: Leg, workspace: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<RunCard> {
   const { here, mark } = leg
   await takeInbox(inboxPath(workspace))
-  const running: RunCard = { ...leg.card, status: 'running', caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
+  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: here.clock(), caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
   delete running.endedAt
   // A level taken away by this resume is no longer the run's, for its readers either.
   if (mark.publish === undefined) delete running.caller?.['publish']
