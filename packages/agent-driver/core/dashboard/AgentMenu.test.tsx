@@ -289,6 +289,20 @@ describe('the control under the message box', () => {
     expect(screen.queryByRole('button', { name: /^More models/ })).toBeNull()
   })
 
+  test('an account offered fewer models than Codex ships with says how many in a grey line under the Model row; none when nothing is missing', async () => {
+    const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: 11 } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    const { unmount } = renderWithHost(<Box box="launcher" />, host)
+    const note = await screen.findByText('Codex offers 2 models on this account.')
+    expect(note.className).toContain('text-muted-foreground')
+    expect(note.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Model')
+    unmount()
+    const { host: whole } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: 2 } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
+    renderWithHost(<Box box="launcher" />, whole)
+    await waitFor(() => expect(pickedIn('Model')).toBe('6-Luna'))
+    expect(screen.queryByText(/offers \d+ models? on this account/)).toBeNull()
+  })
+
   test("the agent's row of accounts says the one its runs take first; its list puts another first, or adds one", async () => {
     const { host, runComputerCommand } = hostFor()
     renderWithHost(<Box box="launcher" />, host)

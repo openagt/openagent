@@ -21,6 +21,11 @@ export interface AgentOption {
   models: ModelOption[]
   /** Why {@link models} is empty, said in its place: the agent is still being asked, or could not say. */
   modelsNote: string
+  /**
+   * Under its models, where the account is offered fewer than its program ships with (#2523: a free
+   * ChatGPT plan gets two of Codex's eleven): "Codex offers 2 models on this account."
+   */
+  fewerNote?: string
   /** Its program is not on this computer. */
   missing?: true
 }
@@ -36,6 +41,9 @@ export function agentOptions(agents: readonly AgentOffered[] | undefined): Agent
       ...(agent.list !== undefined ? { list: agent.list } : {}),
       models: answer.models.map(m => ({ value: m.id, label: m.name })),
       modelsNote: 'error' in answer ? (answer.missing ? `${agent.label} is not installed.` : answer.error) : 'No models listed',
+      ...(!('error' in answer) && answer.shipped !== undefined && answer.models.length > 0 && answer.models.length < answer.shipped
+        ? { fewerNote: `${agent.label} offers ${answer.models.length} ${answer.models.length === 1 ? 'model' : 'models'} on this account.` }
+        : {}),
       ...('error' in answer && answer.missing ? { missing: true as const } : {}),
     }
   })

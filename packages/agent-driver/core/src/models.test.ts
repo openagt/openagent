@@ -71,6 +71,16 @@ test('what an agent says it offers names why it could not say, and marks a progr
   assert.deepEqual(await modelsOf(agent()), { models: [], error: 'this agent cannot list its models' })
 })
 
+test('what an agent offers carries how many models its program ships with, where it can say', async () => {
+  const luna = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
+  const shipping = (shipped: () => Promise<number>) => ({ ...agent(async () => luna), shippedModels: shipped })
+  assert.deepEqual(await modelsOf(shipping(async () => 11)), { models: luna, shipped: 11 })
+  // A bundled list that cannot be read says nothing of it.
+  assert.deepEqual(await modelsOf(shipping(async () => Promise.reject(new Error('no --bundled here')))), { models: luna })
+  // An agent that could not list its models says why, whatever it ships with.
+  assert.deepEqual(await modelsOf({ ...agent(async () => Promise.reject(new Error('it said no'))), shippedModels: async () => 11 }), { models: [], error: 'it said no' })
+})
+
 test("the account a list's runs take first is read from that list", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-first-'))
   try {

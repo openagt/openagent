@@ -30,6 +30,16 @@ describe('agentOptions', () => {
     expect([codex?.modelsNote, codex?.missing]).toEqual(['Codex is not installed.', true])
   })
 
+  test('an account offered fewer models than its program ships with has a line saying how many; none when nothing is missing or the bundled list was not read', () => {
+    const luna = { models: [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }] }
+    const of = (models: object) => agentOptions([{ id: 'codex', label: 'Codex', models } as never])[0]!.fewerNote
+    expect(of({ ...luna, shipped: 11 })).toBe('Codex offers 2 models on this account.')
+    expect(of({ models: [luna.models[0]], shipped: 11 })).toBe('Codex offers 1 model on this account.')
+    expect(of({ ...luna, shipped: 2 })).toBeUndefined()
+    expect(of(luna)).toBeUndefined()
+    expect(of({ models: [], error: 'not logged in' })).toBeUndefined()
+  })
+
   test('before the agents answer, there are none', () => {
     expect(agentOptions(undefined)).toEqual([])
   })
