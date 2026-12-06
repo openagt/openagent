@@ -84,7 +84,14 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
 
 /** How every request read here stands, as the newest read of each says: what the lists of runs mark each run's requests by (`pullRequestsRead`). */
 export function requestsRead(): PullRequestRead[] {
-  return [...newest.values()].map(({ request }) => ({ url: request.url, number: request.number, state: listedStateOf(request), ...(request.title ? { title: request.title } : {}), ...(request.branch ? { branch: request.branch } : {}) }))
+  return [...newest.values()].map(({ request }) => ({
+    url: request.url,
+    number: request.number,
+    state: listedStateOf(request),
+    ...(request.title ? { title: request.title } : {}),
+    ...(request.branch ? { branch: request.branch } : {}),
+    ...(request.additions !== undefined && request.deletions !== undefined ? { additions: request.additions, deletions: request.deletions } : {}),
+  }))
 }
 
 /**
@@ -112,6 +119,11 @@ export async function requestsReadOn(cwd: string, branches: readonly string[], s
     .filter(request => request.url.toLowerCase().startsWith(prefix) && branches.includes(request.branch) && Date.parse(request.createdAt) >= from && openedByAccount(request.author, account))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map(request => ({ number: request.number, url: request.url }))
+}
+
+/** The request at `url` as the newest read here said it; none for one not read. */
+export function requestAt(url: string): GitHostRequest | undefined {
+  return newest.get(url)?.request
 }
 
 /** A request as the newest read says it: the newest word on the same address, else as it was read. */

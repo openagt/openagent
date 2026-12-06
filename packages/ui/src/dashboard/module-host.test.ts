@@ -66,6 +66,12 @@ test("what a press did is written down on a run by its id alone, as a module's f
   assert.deepEqual(written, [['r1', { github: { pr: { number: 5, url: 'https://github.com/o/r/pull/5' } } }]])
   host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/5', state: 'merged', title: 'A fix' }])
   assert.deepEqual(pullRequestState('https://github.com/o/r/pull/5'), { state: 'merged', title: 'A fix' })
+  // Its branch and its own lines added and taken out, where the read said them.
+  host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', branch: 'agent-b', additions: 12, deletions: 3 }])
+  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', branch: 'agent-b', diff: { additions: 12, deletions: 3 } })
+  // A later read that does not count them (the list of what waits on the person) leaves them as they were.
+  host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', title: 'B' }])
+  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', title: 'B', diff: { additions: 12, deletions: 3 } })
 })
 
 test('a function is called with the host and the input, and whatever goes wrong answers an error; whether it reads or acts is its own word', async () => {

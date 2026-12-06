@@ -57,6 +57,7 @@ describe('the presses', () => {
     if (name === 'pullRequest') return { ok: true, output: read }
     if (name === 'openPr') return { ok: true, output: { ok: true, said: 'Opened PR #7.', number: 7 } }
     if (name === 'closePr') return { ok: true, output: { ok: true, said: 'Closed PR #7.' } }
+    if (name === 'mergePr') return { ok: true, output: { ok: true, said: 'Merged PR #7.' } }
     if (name === 'home') return { ok: true, output: { url: 'https://github.com/o/r' } }
     if (name === 'repositoryOffer') return { ok: true, output: { repository: 'octo/shop' } }
     return { ok: false, error: `no ${name} here` }
@@ -78,6 +79,18 @@ describe('the presses', () => {
     call.mockClear()
     await action('open-pr').offer!(host, on)
     expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { agentId: 'r1' })
+  })
+
+  test("an earlier request's row asks for that request by its number, and its Merge PR and Close act on it alone", async () => {
+    read = { pr: { ...PR, number: 2515 }, merge: true }
+    const on = { projectId: 'p1', agentId: 'r1', pr: 2515 }
+    expect(await action('merge-pr').offer!(host, on)).toMatchObject({ rank: 20 })
+    expect(await action('open-pr').offer!(host, on)).toBeUndefined()
+    expect(call).toHaveBeenCalledWith('p1', 'pullRequest', { agentId: 'r1', pr: 2515 })
+    await action('merge-pr').run!(host, on)
+    expect(call).toHaveBeenLastCalledWith('p1', 'mergePr', { agentId: 'r1', pr: 2515 })
+    await action('close-pr').run!(host, on)
+    expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { agentId: 'r1', pr: 2515 })
   })
 
   test("an open request's Close closes the run's request, or a copy's", async () => {

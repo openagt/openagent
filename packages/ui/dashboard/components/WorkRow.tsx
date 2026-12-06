@@ -6,8 +6,9 @@ import { prTone } from './EnvironmentRow.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 
 // A repo's row in the Changes of a session's Activity panel, drawn by the module whose work it is
-// (`chat.work`): the project's first, then one per copy of a repo the session holds work in, each
-// read and taken further alike.
+// (`chat.work`): one per pull request of the project the session opened before its last, the oldest
+// first, then the project's, then one per copy of a repo the session holds work in, each read and
+// taken further alike.
 
 /**
  * Where the rows are drawn: the Activity panel's Changes, or the line above the message box, which
@@ -39,23 +40,21 @@ export function WorkRow({
   path,
   summary,
   pr,
-  earlierPrs = [],
   actions,
   error,
   setAside = false,
 }: {
-  /** The repo's name: the project's, or the copy's in the session's folder. */
+  /** The repo's name: the project's, or the copy's in the session's folder. With its request's number, the row's name: a session's requests of one repo each have a row. */
   name: string
   /** The session's own project. */
   project?: boolean
-  branch: string
+  /** The branch, said in the name's hover. */
+  branch?: string | undefined
   /** Where the work is on this computer, said with the branch's whole name in its hover. */
   path?: string | undefined
   /** What the branch holds, in a phrase. */
   summary?: ReactNode
   pr?: { number: number; url: string; state?: string | undefined; title?: string | undefined } | undefined
-  /** The pull requests opened before {@link pr}, the oldest first: named before it, each with its state in its hover, so the row says every one the work went into. */
-  earlierPrs?: readonly { number: number; url: string; state?: string | undefined }[] | undefined
   /** The next step (Commit, Open PR, Merge), or the words that stand where it would be. */
   actions?: ReactNode
   /** Why the next step just failed. */
@@ -68,10 +67,10 @@ export function WorkRow({
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
   return (
-    <div data-work-row {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}: its work`} className="flex flex-col">
+    <div data-work-row {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
       <div className={cn('flex min-h-8 items-center gap-3 rounded-md text-sm', onLine ? 'gap-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
         <Mark className={cn('size-4 shrink-0', pr ? prTone(state as PullRequestState | undefined) : 'text-muted-foreground')} aria-hidden />
-        {/* The repo, its requests and what its branch holds take their own width; the words beside the press have
+        {/* The repo, its request and what its branch holds take their own width; the words beside the press have
             what is left. Short of room, the name is cut, and nothing is drawn over anything else. */}
         <div className="flex min-w-0 shrink items-center gap-2">
           <Tooltip>
@@ -89,15 +88,6 @@ export function WorkRow({
             </TooltipTrigger>
             <TooltipContent className="whitespace-pre-line">{[project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')}</TooltipContent>
           </Tooltip>
-          {earlierPrs.map(earlier => {
-            const was = earlier.state?.toLowerCase()
-            return (
-              <Tooltip key={earlier.url}>
-                <TooltipTrigger render={<a href={earlier.url} target="_blank" rel="noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" />}>{`#${earlier.number}`}</TooltipTrigger>
-                <TooltipContent>{[`PR #${earlier.number}`, was].filter(Boolean).join(' · ')}</TooltipContent>
-              </Tooltip>
-            )
-          })}
           {pr && (
             <Tooltip>
               <TooltipTrigger render={<a href={pr.url} target="_blank" rel="noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" />}>{`#${pr.number}`}</TooltipTrigger>

@@ -140,6 +140,17 @@ describe('once the agent has ended', () => {
     expect(call).toHaveBeenCalledWith('p1', 'handoff', { agentId: id })
   })
 
+  test("beside the requests the session opened before, the row says its own request's lines, not the branch's, which would count theirs too; its step is still offered", async () => {
+    // Session 2026-12-06T02-39-14-231Z: #2518 merged, then #2521 opened on the same branch, which held both: +449 −68.
+    handoff = { ...PUSHED, insertions: 449, deletions: 68 }
+    draw({ pr: { number: 2521, url: 'https://x/pull/2521', state: 'open', diff: { additions: 120, deletions: 9 } }, earlierPrs: [{ number: 2518, url: 'https://x/pull/2518', state: 'merged', diff: { additions: 329, deletions: 59 } }] })
+    expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
+    expect(row()!.getAttribute('aria-label')).toBe('This project #2521: its work')
+    expect(within(row()!).getByText('120 lines added, 9 removed')).toBeTruthy()
+    expect(within(row()!).queryByRole('link', { name: '#2518' })).toBeNull()
+    expect(within(row()!).queryByLabelText('1 commit · 1 file · pushed')).toBeNull()
+  })
+
   test('a run whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
     for (const state of ['merged', 'closed'] as const) {
       handoff = { ...PUSHED, merged: state === 'merged' }
@@ -232,7 +243,7 @@ describe('once the agent has ended', () => {
     await waitFor(() => expect(row()).toBeTruthy())
     expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-add-hello2')
     expect(within(row()!).getByRole('link', { name: '#7' })).toBeTruthy()
-    expect(row()!.getAttribute('aria-label')).toBe('This project: its work')
+    expect(row()!.getAttribute('aria-label')).toBe('This project #7: its work')
   })
 
   test('a message sent to the ended agent takes the next step out of the row at once; its end offers it again', async () => {

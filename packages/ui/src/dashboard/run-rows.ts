@@ -9,7 +9,7 @@ import { pullRequestState, requestsOfRun } from './pr-states.js'
 
 /** How a request stands, as the modules last read it (`pr-states.ts`), and the ones read as a run's. */
 type PrStates = {
-  get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string } | undefined
+  get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number } } | undefined
   ofRun?(id: string): readonly { number: number; url: string; branch?: string }[]
 }
 
@@ -23,15 +23,17 @@ type PrStates = {
 export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullRequestState, ofRun: requestsOfRun }): AgentMeta[] {
   const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
   if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
-  const marked = <T extends { url: string }>(pr: T): T & { state?: NonNullable<AgentMeta['prState']> } => {
-    const state = known.get(pr.url)?.state
-    return state ? { ...pr, state } : pr
+  // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
+  const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'branch' | 'diff'> => {
+    const read = known.get(pr.url)
+    return read ? { ...pr, state: read.state, ...(read.diff ? { diff: read.diff } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr
   }
   return withRead.map(agent => {
     const listed = agent.pr && known.get(agent.pr.url)
-    const earlierPrs = agent.earlierPrs?.map(marked)
-    const copyPrs = agent.copyPrs?.map(marked)
-    return listed || earlierPrs || copyPrs ? { ...agent, ...(listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}) } : {}), ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs ? { copyPrs } : {}) } : agent
+    const earlierPrs = agent.earlierPrs?.map(pr => marked(pr, true))
+    const copyPrs = agent.copyPrs?.map(pr => marked(pr))
+    const own = listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}), ...(listed.diff ? { prDiff: listed.diff } : {}) } : {}
+    return listed || earlierPrs || copyPrs ? { ...agent, ...own, ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs ? { copyPrs } : {}) } : agent
   })
 }
 

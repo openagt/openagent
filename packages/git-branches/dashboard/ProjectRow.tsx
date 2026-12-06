@@ -1,11 +1,13 @@
 import { useMemo, useRef } from 'react'
-import { HandoffOffers, ViewsAt, WorkRow, useModuleHost, type UiWorkProps } from '@openagt/ui/module'
+import { DiffStat, HandoffOffers, ViewsAt, WorkRow, useModuleHost, type UiWorkProps } from '@openagt/ui/module'
 import { handoffSays, useHandoff, useWorktree } from './calls.js'
 import { Committing } from './Committing.js'
 import { HandoffSummary } from './HandoffSummary.js'
 
 // The project's row in the panel of a session's work above its message box (`chat.work`, before
-// the copies' rows): the run's branch, what it holds, its pull request and the next step.
+// the copies' rows): the run's branch, what it holds, its pull request and the next step. The
+// requests the session opened before that one each have a row of their own, before it (github's):
+// all the work not in a request yet (files left uncommitted, commits not pushed) is this row's.
 //
 // While the run works the row is read off its checkout (its branch, clean or dirty), and says
 // what the modules' summaries say (`chat.summary`: the Changes pane's count) and "Committing…"
@@ -19,7 +21,7 @@ import { HandoffSummary } from './HandoffSummary.js'
  * the agent works, or, once it has ended and its branch is read, what the branch holds. A run that
  * changed nothing has no row, nor one whose work landed with no request, or whose branch merged.
  */
-export function ProjectRow({ projectId, agentId, working, ended, saving, projectName, pr, earlierPrs }: UiWorkProps) {
+export function ProjectRow({ projectId, agentId, working, ended, saving, projectName, pr, earlierPrs = [] }: UiWorkProps) {
   const host = useModuleHost()
   // The run's checkout, read while it works and again the moment a turn starts or ends.
   const checkout = useWorktree(host, projectId, agentId, working)
@@ -59,9 +61,17 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
       name={projectName || 'This project'}
       branch={branch}
       path={checkout?.checkout?.path}
-      summary={ended && known ? <HandoffSummary handoff={handoff} /> : <WorkingSummary projectId={projectId} agentId={agentId} working={working} />}
+      summary={
+        // Beside the requests opened before it, the branch's count would be theirs too: the row's request says its own.
+        earlierPrs.length > 0 && pr?.diff ? (
+          <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />
+        ) : ended && known ? (
+          <HandoffSummary handoff={handoff} />
+        ) : (
+          <WorkingSummary projectId={projectId} agentId={agentId} working={working} />
+        )
+      }
       pr={pr}
-      earlierPrs={earlierPrs}
       actions={ended ? <HandoffOffers projectId={projectId} agentId={agentId} again={again} /> : undefined}
       setAside={ended && handoff?.setAside === true}
     />
