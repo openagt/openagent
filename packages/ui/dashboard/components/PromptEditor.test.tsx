@@ -321,3 +321,40 @@ describe('the way out of a quote (#2538)', () => {
     expect(box.querySelector(':scope > p')).toBeNull()
   })
 })
+
+describe('the placeholder is drawn on the empty line, where the first typed character will be', () => {
+  async function renderBox(placeholder?: string) {
+    const box = (words?: string) => <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} {...(words !== undefined ? { placeholder: words } : {})} />
+    const { rerender } = render(box(placeholder))
+    const el = await waitFor(() => {
+      const found = document.querySelector('[role="textbox"]')
+      if (!found) throw new Error('editor not mounted yet')
+      return found as HTMLElement & { editor: Editor }
+    })
+    const said = () => [...el.querySelectorAll('.pe-placeholder')].map(line => [line.parentElement === el ? 'box' : line.parentElement!.tagName.toLowerCase(), line.getAttribute('data-placeholder')])
+    return { el, said, rerender: (words: string) => rerender(box(words)) }
+  }
+
+  test('on the empty box\'s line; gone once anything is typed', async () => {
+    const { el, said } = await renderBox()
+    await waitFor(() => expect(said()).toEqual([['box', 'Describe what to do…']]))
+    act(() => void el.editor.commands.insertContent({ type: 'text', text: 'x' }))
+    expect(said()).toEqual([])
+  })
+
+  test('an empty quote says it on its own line, after its bar (#2538): the box has no other placeholder', async () => {
+    const { el, said } = await renderBox()
+    act(() => void el.editor.commands.setContent({ type: 'doc', content: [{ type: 'blockquote', content: [{ type: 'paragraph' }] }] }))
+    expect(said()).toEqual([['blockquote', 'Describe what to do…']])
+    // A quote with a line in it is no empty box.
+    act(() => void el.editor.commands.insertContent({ type: 'text', text: 're-run the suites' }))
+    expect(said()).toEqual([])
+  })
+
+  test('new words given to the box are said at once', async () => {
+    const { said, rerender } = await renderBox('Message the agent…')
+    await waitFor(() => expect(said()).toEqual([['box', 'Message the agent…']]))
+    rerender('Or answer in your own words…')
+    await waitFor(() => expect(said()).toEqual([['box', 'Or answer in your own words…']]))
+  })
+})
