@@ -15,6 +15,8 @@
 //             can act on a run that is certainly still working;
 //   "ask"     the first turn ends on a question, so the run ends `waiting`;
 //   "commit"  the run commits a file, so its branch holds work to push;
+//   "edit"    the run's coding agent reads the checkout's README.md and adds a line to it, each a
+//             call that names the file by its whole path, as Claude Code's do;
 //   "agents"  the run's coding agent starts subagents of its own, one of which fails, and the run
 //             keeps working until it is stopped; "many" starts more of them;
 //   "background" the run's coding agent leaves the test run going in the background and waits on
@@ -55,6 +57,21 @@ async function startInBackground(prompt: string, log: SessionLog): Promise<void>
   await log.record({ type: 'output', id: 'toolu_tests', text: 'Command running in background with ID: b1. You will be notified when it completes.' })
   await log.record({ type: 'text', text: 'The whole suite takes about 15 minutes. I will check its result when it finishes.' })
   await log.record({ type: 'background', tasks: [{ id: 'b1', description: 'Run the whole suite', command, since: new Date().toISOString() }] })
+}
+
+/** What an `edit` run's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
+async function editReadme(prompt: string, log: SessionLog, checkout: string): Promise<string> {
+  const readme = join(checkout, 'README.md')
+  const was = await readFile(readme, 'utf8')
+  await log.record(startEvent(prompt, {}))
+  await log.record({ type: 'action', label: 'Read', detail: readme, id: 'toolu_read' })
+  await log.record({ type: 'output', id: 'toolu_read', text: was.split('\n').map((line, at) => `${at + 1}\t${line}`).join('\n') })
+  await log.record({ type: 'action', label: 'Edit', detail: readme, id: 'toolu_edit' })
+  await writeFile(readme, `${was.trimEnd()}\n\nEdited by the demo's agent.\n`)
+  await log.record({ type: 'output', id: 'toolu_edit', text: `The file ${readme} has been updated.`, changed: [{ path: readme, added: 2, removed: 0 }] })
+  const said = 'Added a line to README.md.'
+  await log.record({ type: 'text', text: said })
+  return said
 }
 
 /**
@@ -171,7 +188,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       await log.record({ type: 'text', text: 'All 665 tests pass.' })
       lastText = 'All 665 tests pass.'
     }
-    if (!fansOut && !waitsOnCommand) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    const edits = prompt.includes('edit') && !continued
+    if (edits) lastText = await editReadme(prompt, log, checkout)
+    if (!fansOut && !waitsOnCommand && !edits) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }
