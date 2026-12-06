@@ -313,7 +313,7 @@ describe('the control under the message box', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
-    expect(host.openSettings).toHaveBeenCalledWith('permissions')
+    expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 
   test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open", async () => {

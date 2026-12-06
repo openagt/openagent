@@ -160,7 +160,7 @@ describe('AccountsCard', () => {
     expect(codex.textContent).not.toContain('codex login')
   })
 
-  test("with no account at all the first agent's press is the page's primary on the Permissions page, and no press is on the Overview, where the page has its own", async () => {
+  test("with no account at all the first agent's press is the page's primary on the Accounts page, and no press is on the Overview, where the page has its own", async () => {
     renderCard(listed([], []))
     const claude = await screen.findByRole('button', { name: 'Add a Claude account' })
     const codex = screen.getByRole('button', { name: 'Add a Codex account' })

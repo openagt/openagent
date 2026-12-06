@@ -60,7 +60,7 @@ import { COMMENT_MARK, branchesSince, calledAs, nodeGhRunner, pushFork, type Cal
  * Without `--since`, no run is started.
  *
  * On a machine shared by a team (Team mode), a run started for a thread works as the agent account
- * of the person who called the agent (the last call's writer): the one they added in Permissions,
+ * of the person who called the agent (the last call's writer): the one they added in Settings › Accounts,
  * the one they picked for their runs when they added several. Someone not on the team, or with no
  * account of their own here, starts no run, and nothing is put on the thread: there is no agent
  * account of theirs to say it with. A run continued for a thread goes on as the account it worked

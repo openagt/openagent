@@ -55,7 +55,7 @@ export interface GithubDeps {
   reach?: () => Promise<GitAccess | undefined>
   /** Where the checkout at `cwd` pushes as the account in `env`, its fork made ready where the account cannot write to the project (`fork.ts`): a run's, and a person's Publish branch. */
   pushTarget?: (cwd: string, env: Record<string, string>) => Promise<PushTarget>
-  /** OpenAgent's GitHub accounts and gh's own state, as the Permissions page lists them. */
+  /** OpenAgent's GitHub accounts and gh's own state, as the Accounts page lists them. */
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
   openRequests?: (dir: string) => Promise<OpenPr[]>
@@ -118,7 +118,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         push: async (dir, branch) => {
           if (!(await onGithub(dir))) return undefined
           const access = await reach()
-          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Permissions.' }
+          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
           return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
         },
       },
@@ -285,7 +285,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
     const login = teamLogin(caller, picked ?? keptOk, all)
     if (login === undefined) {
       if (!ctx.project) return
-      throw new Error(`You have no GitHub account on this machine: add yours in Permissions, or ask @${caller.teamOwner} to share one.`)
+      throw new Error(`You have no GitHub account on this machine: add yours in Settings › Accounts, or ask @${caller.teamOwner} to share one.`)
     }
     const working = await workAs(dir, login, commitsIn)
     // Its commits are by its person, as GitHub knows them; the account they go out as commits them.

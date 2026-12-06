@@ -57,7 +57,7 @@ export type CalledAs = { ok: true; login: string } | { ok: false; why: string }
 
 /**
  * The account a run works as that `writer`, a GitHub user, called for on a thread (`/agent`), on a
- * machine shared by a team: the agent account they added in Permissions, the one they picked for
+ * machine shared by a team: the agent account they added in Settings › Accounts, the one they picked for
  * their runs when they added several. Why no run starts for someone not on the team, or with no
  * account of their own here. None while Team mode is off: the run works as the account runs use.
  */
@@ -71,7 +71,7 @@ export async function calledAs(writer: string, where: { team?: string; root?: st
   const own = ownLoginsFor(caller, accountLogins(where.root ?? accountsRoot()), where.picks ?? picksPath())
   const picked = picks.runsFor[caller.login.toLowerCase()]
   const login = (picked !== undefined ? own.find(one => sameLogin(one, picked)) : undefined) ?? own[0]
-  if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Permissions, then write /agent again.` }
+  if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Settings › Accounts, then write /agent again.` }
   return { ok: true, login }
 }
 

@@ -4,7 +4,7 @@ import { Button, CopyButton, DIALOG_PRESSES_CLASS, Dialog, FixAction, Linked, NO
 import { missingWords, server, useAccounts, type AccountsRead } from './calls.js'
 
 // Adding an account of OpenAgent's on GitHub, the same dialog wherever one is added (his pick
-// over a code shown in each place's own layout): the Permissions page, the Overview's first steps,
+// over a code shown in each place's own layout): the Accounts page, the Overview's first steps,
 // the account in the gear's menu under the message box. It installs gh where it is missing, asks
 // gh for a code, shows it while the person signs in on GitHub, and closes on the account once it
 // is there. Closing it gives the login up.

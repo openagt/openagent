@@ -102,11 +102,11 @@ describe('useRoute', () => {
       act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'permissions' }))
+      act(() => result.current.go({ projectId: null, agentId: null, page: 'accounts' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
       act(() => result.current.go({ ...result.current.route, settings: 'general' }, { keepQuery: true }))
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'permissions', settings: 'profile' }, { keepQuery: true }))
+      act(() => result.current.go({ projectId: null, agentId: null, page: 'accounts', settings: 'profile' }, { keepQuery: true }))
       expect(scrollTo).not.toHaveBeenCalled()
     } finally {
       vi.restoreAllMocks()

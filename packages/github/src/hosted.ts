@@ -40,7 +40,7 @@ export interface HostedRead {
   /**
    * On a machine shared by a team, the person has no account of OpenAgent's to list their own
    * repositories as: signing in reads only who they are, so theirs are listed once they add one in
-   * Permissions (or the owner shares one).
+   * Accounts (or the owner shares one).
    */
   noAccount?: true
 }

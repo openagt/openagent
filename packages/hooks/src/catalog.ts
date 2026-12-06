@@ -117,7 +117,7 @@ export const PICKED_PROFILE = defineSetting<string | undefined>({
 /**
  * github's: the GitHub account every next run started on this computer works as where its options
  * name none, one of OpenAgent's own, by its login, picked under the message box; the one runs use
- * (Permissions › Use for runs) when unset, or when it names an account this computer no longer has.
+ * (Accounts › Use for runs) when unset, or when it names an account this computer no longer has.
  */
 export const PICKED_GITHUB_ACCOUNT = defineSetting<string | undefined>({
   key: 'github.account',

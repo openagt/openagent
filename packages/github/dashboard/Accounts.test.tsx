@@ -5,7 +5,7 @@ import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { AccountsRead } from './calls.js'
 import { AccountsSection } from './Accounts.js'
 
-// GitHub's part of the Permissions page, "Git host accounts", its module's calls as a test
+// GitHub's part of the Accounts page, "Git host accounts", its module's calls as a test
 // answers them: `accounts` is what gh says now.
 
 const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({

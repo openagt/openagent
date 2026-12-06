@@ -132,7 +132,7 @@ test('on a machine shared by a team, each person is shown what their accounts an
       assert.deepEqual(await readOwners(rom), ['brillout'])
       assert.deepEqual(await readOwners(owner), ['vikejs'], 'his owners are his own, the machine’s untouched')
       assert.deepEqual(await shown(rom), ['github.com/brillout/vike-plus'])
-      // His sign-in reads only who he is: the picker tells him to add an account of his in Permissions.
+      // His sign-in reads only who he is: the picker tells him to add an account of his in Settings › Accounts.
       assert.equal((await readHosted(rom)).noAccount, true)
       assert.equal((await readHosted(owner)).noAccount, undefined)
       // An account its owner shares: listed for him too.

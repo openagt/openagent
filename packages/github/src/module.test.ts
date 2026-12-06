@@ -397,7 +397,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
     assert.deepEqual(run.facts.github, { account: 'suleiman-bot' })
     await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller, github: { account: 'dani-bot' } } })), /@dani-bot is not your GitHub account here/)
     const stranger = { login: 'jo-dev', owner: false, teamOwner: 'nitedani' }
-    await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: stranger } })), /You have no GitHub account on this machine: add yours in Permissions, or ask @nitedani to share one/)
+    await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: stranger } })), /You have no GitHub account on this machine: add yours in Settings › Accounts, or ask @nitedani to share one/)
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before

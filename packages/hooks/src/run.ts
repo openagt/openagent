@@ -70,7 +70,7 @@ export interface AgentDriverOptions {
   effort?: string
   /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
   context?: ContextPick
-  /** The Claude accounts the run's turns take, in order, as the Permissions page names them; every one of the computer's when none of them is on it. */
+  /** The Claude accounts the run's turns take, in order, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]

@@ -95,7 +95,7 @@ test('a run whose account cannot be used is recorded failed, saying why, and not
   try {
     const { deps, calls } = world({}, {
       github: async () => {
-        throw new Error("OpenAgent has no GitHub account: add one in OpenAgent's Permissions")
+        throw new Error("OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts")
       },
     })
     const card = await runTurn(repo, { id: ID, prompt: 'go' }, deps)

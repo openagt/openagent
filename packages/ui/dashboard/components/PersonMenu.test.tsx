@@ -90,13 +90,13 @@ describe('PersonMenu', () => {
 describe('PersonMenu: what is missing', () => {
   test('something runs need is missing: a dot on the picture, and the menu says first what fixes it, opening where it is fixed', async () => {
     onPerson.mockResolvedValue({ name: 'Ada Lovelace', login: 'ada' })
-    onAttention.mockResolvedValue({ items: [{ kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add your GitHub account again…', href: '/permissions' }, module: 'github' }], whole: true })
+    onAttention.mockResolvedValue({ items: [{ kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add your GitHub account again…', href: '/accounts' }, module: 'github' }], whole: true })
     const onSettings = vi.fn()
     const { container } = render(<PersonMenu onSettings={onSettings} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace: settings, something is missing' }))
     expect(container.ownerDocument.querySelector('[data-testid="missing-dot"]')).toBeTruthy()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Add your GitHub account again…' }))
-    expect(openPage).toHaveBeenCalledWith('permissions', [])
+    expect(openPage).toHaveBeenCalledWith('accounts', [])
     expect(onSettings).not.toHaveBeenCalled()
   })
 
@@ -114,7 +114,7 @@ describe('PersonMenu: what is missing', () => {
 describe('PersonMenu: what a module offers here', () => {
   test("a coding agent's newer version: a blue dot on the picture, and its update in the menu, said in full under the pointer; with something missing too, the dot is that one's", async () => {
     onPerson.mockResolvedValue({ name: 'Ada Lovelace' })
-    const update = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', detail: 'Codex 0.172.0 is out. This computer has 0.171.0.', fix: { label: 'Update Codex to 0.172.0', href: '/permissions' }, module: 'agent-driver' }
+    const update = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', detail: 'Codex 0.172.0 is out. This computer has 0.171.0.', fix: { label: 'Update Codex to 0.172.0', href: '/accounts' }, module: 'agent-driver' }
     // A note with nothing to press, and one about a project, are not the menu's.
     const quiet = { kind: 'note', scope: 'computer', id: 'kept', words: 'Records kept here', module: 'store-filesystem' }
     onAttention.mockResolvedValue({ items: [update, quiet], whole: true })
