@@ -231,11 +231,11 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     for (const line of lines) assert.equal(new Date(line.at).toISOString(), line.at, `a time on ${line.kind}`)
     assert.equal(lines.at(-1).at, card.endedAt, 'the ended line and the card agree on the end')
     const diary = lines.map(({ at: _at, ...line }) => line)
-    assert.deepEqual(diary.map(l => l.kind), ['start', 'action', 'said', 'result', 'cost', 'start', 'said', 'result', 'question', 'ended'])
-    assert.deepEqual(diary[2], { kind: 'said', text: 'Working.' })
-    assert.deepEqual(diary[4], { kind: 'cost', usd: 0.5 })
-    assert.equal(diary[8].title, 'Ship it?')
-    assert.deepEqual(diary[9], { kind: 'ended', status: 'done' })
+    assert.deepEqual(diary.map(l => l.kind), ['start', 'session', 'action', 'said', 'result', 'cost', 'start', 'session', 'said', 'result', 'question', 'ended'])
+    assert.deepEqual(diary[3], { kind: 'said', text: 'Working.' })
+    assert.deepEqual(diary[5], { kind: 'cost', usd: 0.5 })
+    assert.equal(diary[10].title, 'Ship it?')
+    assert.deepEqual(diary[11], { kind: 'ended', status: 'done' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

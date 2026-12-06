@@ -344,7 +344,7 @@ export interface DriverPromptOptions {
   onInboxLine?: (line: PromptLine, sent: DriverPromptOptions) => Promise<DriverPromptOptions>
   /**
    * A sentence the caller adds after the prompt, and after every inbox line this prompt goes on
-   * to send: the agent reads the two as one message, the sentence after an empty line. The `start`
+   * to send unless {@link onInboxLine} answers otherwise: the agent reads the two as one message, the sentence after an empty line. The `start`
    * event names it apart from the prompt, so a reader can show who said what.
    */
   added?: string

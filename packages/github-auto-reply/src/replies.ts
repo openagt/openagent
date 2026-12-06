@@ -499,9 +499,6 @@ function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
   return run.as === undefined || thread.opened.by?.toLowerCase() === run.as.toLowerCase()
 }
 
-/** What a run is told after the comments it is handed: how it says one is answered. */
-export const CLEAR_LINE = 'Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
-
 /** The comments among what came, that the run owes once it has them: a person's words, with their address. */
 const owing = (came: Came[]): Owing[] => came.flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, said: c.short }] : []))
 
@@ -510,9 +507,6 @@ const toldOwing = (head: string, came: Came[]): { text: string; seen: string[]; 
   const owed = owing(came)
   return { ...told(head, came), ...(owed.length > 0 ? { owed } : {}) }
 }
-
-/** The words, and how the run clears a comment when they hand it one or remind it of one. */
-const withClearing = (answer: Pick<Answer, 'text' | 'owed' | 'wake'>): string => (answer.owed !== undefined || answer.wake !== undefined ? `${answer.text}\n\n${CLEAR_LINE}` : answer.text)
 
 /**
  * For each thread with something new: its run, when that run is this machine's, and the words it is
@@ -756,7 +750,7 @@ export async function listReplies(
   for (const answer of found) {
     if (!answer.hand || !('run' in answer)) continue
     const card = cards.find(one => one.id === answer.run)
-    const message = { kind: 'message' as const, text: withClearing(answer), id: `github-${randomUUID()}` }
+    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}` }
     if (card === undefined || !(await hand(card, message).catch(() => false))) continue
     given = give(given, answer.run, answer.since!, answer.keys ?? [])
     await markSeen(repo, answer.seen, answer.as, actAs)
@@ -792,8 +786,8 @@ export async function listReplies(
     if (its !== undefined) toScheduler[at] = { ...its, text: `${its.text}\n\n${reminder}`, wake }
     else toScheduler.push({ run: card.id, text: reminder, seen: [], wake, ...(as !== undefined ? { as } : {}) })
   }
-  // A new run is told how it clears a comment by the module, as it starts.
-  const answers = (await asCallers(toScheduler, deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))).map(answer => ('run' in answer ? { ...answer, text: withClearing(answer) } : answer))
+  // How a comment is cleared, a run is told by the module, once in its conversation (BRINGS_COMMENTS), not with each comment.
+  const answers = await asCallers(toScheduler, deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))
   // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it.
   // A run to start for a thread has no id yet: what it will owe waits under the thread's address, and the run takes it as it starts.
   for (const answer of answers) {

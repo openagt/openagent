@@ -25,12 +25,15 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { FakeDriver, Told, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
 import { agentBranchName, attachCheckout, createCheckout, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { givenSkills } from '@openagt/skills'
+
+/** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
+const FAKE_SESSION = 'fake-session'
 
 const QUESTION = { title: 'Which way?', options: [{ label: 'Left', detail: 'the short way' }, { label: 'Right' }], recommended: 'Left' }
 
@@ -143,13 +146,15 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   process.on('SIGTERM', () => stop.abort())
 
   const { id: _id, ...startCard } = card
-  // The sentence its level adds after every prompt, and the skills linked in its checkout, said with the first, as agent-runner says them.
+  // The sentence its level adds, and the skills linked in its checkout, as agent-runner hands them: what the conversation does not have yet.
+  const told = Told.from(continued ? ((await readDiary(repo, id)) ?? []) : [], FAKE_SESSION)
   const publish = card.caller?.['publish']
-  const added = addedLine(isPublish(publish) ? publish : undefined)
-  const skills = await givenSkills(checkout, [OWN_SKILL])
+  const level = addedLine(isPublish(publish) ? publish : undefined)
+  const added = told.newSentence(level)
+  const skills = told.newSkills(await givenSkills(checkout, [OWN_SKILL]))
   const extras = { ...(added !== undefined ? { added } : {}), ...(skills.length > 0 ? { skills } : {}) }
   // It answers the person's words: what OpenAgent sent after them is not theirs.
-  const words = (said: string): string => (added !== undefined && said.endsWith(`\n\n${added}`) ? said.slice(0, -added.length - 2) : said)
+  const words = (said: string): string => (level !== undefined && said.endsWith(`\n\n${level}`) ? said.slice(0, -level.length - 2) : said)
   const driver = new FakeDriver({
     respond: (said, index) => {
       if (index === 0 && !continued && words(said).includes('ask')) return `I need a decision.\n\n\`\`\`${QUESTION_TAG}\n${JSON.stringify(QUESTION)}\n\`\`\`\n`
@@ -166,10 +171,10 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   let status: LogEndStatus = 'done'
   let lastText = ''
   const fansOut = prompt.includes('agents') && !continued
-  const told = fansOut ? await startSubagents(prompt, log, stop.signal, extras) : undefined
+  const subagents = fansOut ? await startSubagents(prompt, log, stop.signal, extras) : undefined
   const waitsOnCommand = prompt.includes('background') && !continued
   if (waitsOnCommand) await startInBackground(prompt, log, extras)
-  const ended = told?.()
+  const ended = subagents?.()
   try {
     if (prompt.includes('fails')) {
       await log.record({ type: 'error', message: FAILURE })
@@ -182,11 +187,16 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
         inbox,
         {
           steer: message => {
-            void log.record({ type: 'steered', text: message.text, id: message.id, ...(message.added !== undefined ? { added: message.added } : {}) }).then(() => reading.landed(message.id))
+            const landed = { type: 'steered' as const, text: message.text, id: message.id, ...(message.added !== undefined ? { added: message.added } : {}) }
+            told.heard(landed)
+            void log.record(landed).then(() => reading.landed(message.id))
             return true
           },
         },
-        async line => ({ words: line.text, ...(added !== undefined ? { added } : {}) }),
+        async line => {
+          const now = told.newSentence(level)
+          return { words: line.text, ...(now !== undefined ? { added: now } : {}) }
+        },
         event => void log.record(event),
       )
       while (!stop.signal.aborted && !(await exists(join(dir, 'go')))) {

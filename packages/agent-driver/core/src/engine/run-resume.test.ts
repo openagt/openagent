@@ -12,7 +12,7 @@ import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
 import { acquireRunLock, releaseRunLock, waitingPath } from './run-lock.js'
 import { resumeRun, runCommand } from './run.js'
-import { AFRESH_NOTICE, earlierWorkLine, PUBLISH_LINES, STOPPED_DETAIL } from './session.js'
+import { AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_DETAIL } from './session.js'
 import { recordRun, runnerMark } from './records.js'
 import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeGitHost, fakeGithub, wrap, QUESTION, committingDriver, ticking, testModules, type GitHost } from './run-test-support.js'
@@ -234,7 +234,7 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
     assert.equal(waiting?.caller?.['sessionId'], 's-ask')
     assert.equal(waiting?.turnStartedAt, NOW.toISOString(), 'its turn began as it did')
     const before = await readUntimedDiary(repo, first.id)
-    assert.deepEqual(before.map(l => l.kind), ['start', 'said', 'result', 'question', 'ended'])
+    assert.deepEqual(before.map(l => l.kind), ['start', 'session', 'said', 'result', 'question', 'ended'])
     assert.deepEqual(before.at(-1), { kind: 'ended', status: 'waiting' })
 
     // A message written to the inbox before the turn ended would have been drained; here nothing waited.
@@ -266,7 +266,7 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
     assert.equal(done?.startedAt, NOW.toISOString(), 'the start is the original one')
     assert.equal(done?.turnStartedAt, new Date(NOW.getTime() + 3_600_000).toISOString(), 'its last turn began as the answer resumed it: what came on its threads since, its agent may not have seen')
     const after = await readUntimedDiary(repo, first.id)
-    assert.deepEqual(after.map(l => l.kind), ['start', 'said', 'result', 'question', 'ended', 'start', 'said', 'result', 'ended'], 'the diary goes on from where it stopped')
+    assert.deepEqual(after.map(l => l.kind), ['start', 'session', 'said', 'result', 'question', 'ended', 'start', 'session', 'said', 'result', 'ended'], 'the diary goes on from where it stopped')
     assert.deepEqual(after.at(-1), { kind: 'ended', status: 'done' })
     const resumePrompt = after.find((l, i) => l.kind === 'start' && i > 4)
     assert.equal(resumePrompt?.['prompt'], 'You paused to ask: "Ship it?". The user chose: Approve. Continue with that decision.')
@@ -362,7 +362,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
 
     const after = await readUntimedDiary(repo, first.id)
     const resumed = after.slice(after.findIndex(l => l.kind === 'ended') + 1)
-    assert.deepEqual(resumed.map(l => l.kind), ['notice', 'start', 'said', 'result', 'ended'], 'nothing of the refused try is in the diary')
+    assert.deepEqual(resumed.map(l => l.kind), ['notice', 'start', 'session', 'said', 'result', 'ended'], 'nothing of the refused try is in the diary')
     assert.equal(resumed[0]?.['message'], AFRESH_NOTICE)
     assert.equal(resumed[1]?.['prompt'], '/reply a comment came', 'the words as they were said, the pointer apart')
     assert.equal(resumed[1]?.['attached'], pointer)
@@ -490,7 +490,7 @@ test('a run that opens another pull request keeps the one before among its earli
   }
 })
 
-test('a line already in the inbox when the turn ends becomes the next turn of the same run, told the run\'s sentence like the first', async () => {
+test('a line already in the inbox when the turn ends becomes the next turn of the same run, which has the run\'s sentence from the first', async () => {
   const repo = await testRepo()
   try {
     const chatty: Driver = {
@@ -506,7 +506,7 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
     assert.equal(outcome.status, 'done')
     const diary = await readUntimedDiary(repo, outcome.id)
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'also add a test'])
-    assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['added']), [PUBLISH_LINES.commit, PUBLISH_LINES.commit], 'the sentence is written apart from each message')
+    assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['added']), [PUBLISH_LINES.commit, undefined], 'the sentence goes once: the conversation has it (#2527)')
     assert.deepEqual(diary.filter(l => l.kind === 'said').map(l => l['text']), ['First turn done.', 'Second turn done.'])
   } finally {
     await removeRepo(repo)
@@ -534,8 +534,8 @@ test('a message that says how far to take the work changes the run\'s level from
     assert.deepEqual(starts.map(l => [l['prompt'], l['added']]), [
       ['fix the typo', PUBLISH_LINES.commit],
       ['ship it', PUBLISH_LINES.pr],
-      // `nothing` takes the level away: the words go as written.
-      ['and keep this one local', undefined],
+      // `nothing` takes the level away: said once, as the earlier sentence was.
+      ['and keep this one local', NO_LEVEL_LINE],
     ])
     const record = await findRun(repo, outcome.id)
     assert.equal(runnerMark(record!)?.publish, undefined, 'the record says the level it ended at')
@@ -579,9 +579,10 @@ test('a resume can give the run a new level, or take its level away; its record 
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr')
     assert.equal((await findRun(repo, first.id))?.caller?.['publish'], 'pr')
     await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
-    assert.equal(prompts[2], `Go on.\n\n${PUBLISH_LINES.pr}`, 'no level given: the one it was given last')
+    assert.equal(prompts[2], 'Go on.', 'no level given: the one it was given last, which its conversation has')
+    assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr')
     await resumeRun(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), modules: testModules() })
-    assert.equal(prompts[3], 'Keep it local.', 'its level taken away: the words as written')
+    assert.equal(prompts[3], `Keep it local.\n\n${NO_LEVEL_LINE}`, 'its level taken away: said once, as its earlier sentence was')
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, undefined)
     assert.equal((await findRun(repo, first.id))?.caller?.['publish'], undefined)
   } finally {
@@ -618,7 +619,7 @@ test('a line written after the last turn took the inbox, while the card still sa
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: true })
     const diary = await readUntimedDiary(repo, outcome.id)
-    assert.deepEqual(diary.map(l => l.kind), ['start', 'said', 'result', 'ended', 'start', 'said', 'result', 'ended'])
+    assert.deepEqual(diary.map(l => l.kind), ['start', 'session', 'said', 'result', 'ended', 'start', 'session', 'said', 'result', 'ended'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'one more thing'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['attached']), ['Found:\n["one entry"]', undefined], 'what was handed over went with the run\'s own prompt, not with the late line')
     assert.equal((await findRun(repo, outcome.id))?.status, 'done')

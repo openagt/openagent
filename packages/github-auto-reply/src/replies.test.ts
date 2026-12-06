@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { CLEAR_LINE, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -339,7 +339,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
       return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     const replies = await listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1), card('r2', 2)], cache })
-    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?\n\n${CLEAR_LINE}` }], 'the run and its words, as the scheduler reads them')
+    assert.deepEqual(replies, [{ run: 'r1', text: `On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why?` }], 'the run and its words, as the scheduler reads them: how it clears one is its conversation\'s already')
     assert.deepEqual(calls.map(c => c.slice(0, 3)), [
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
@@ -670,7 +670,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     said.push(lineComment('r0', 'Use the helper.', '2026-12-06T15:05:00Z'), lineComment('r1', "Why? Let's remove?", '2026-12-06T15:18:34Z'))
     red = '2026-12-06T15:15:00Z'
     assert.deepEqual(await look(), [], 'the scheduler is told nothing: the run has it')
-    assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`, '', CLEAR_LINE].join('\n')])
+    assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`].join('\n')])
     assert.equal(queued[0]!.run, 'r1')
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
     assert.match(queued[0]!.message.id, /^github-/)
@@ -684,7 +684,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     said.push(lineComment('r2', 'And rename it.', '2026-12-06T15:19:10Z'))
     clock = Date.parse('2026-12-06T15:19:15Z')
     await look()
-    assert.deepEqual(texts().slice(1), [[PR, `- @brillout on src/a.ts line 3 (${url('r2')}):\nAnd rename it.`, '', CLEAR_LINE].join('\n')])
+    assert.deepEqual(texts().slice(1), [[PR, `- @brillout on src/a.ts line 3 (${url('r2')}):\nAnd rename it.`].join('\n')])
     assert.deepEqual(await owed(), ['r1', 'r2'])
 
     // The agent answered both in their threads, as its account: both are cleared. Its turn ended at 15:20 with all of it
@@ -706,7 +706,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     runs = [working('2026-12-06T15:25:40.000Z')]
     clock = Date.parse('2026-12-06T15:25:50Z')
     assert.deepEqual(await look(), [])
-    assert.deepEqual(texts().slice(2), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`, '', CLEAR_LINE].join('\n')], 'the handed word is not handed again')
+    assert.deepEqual(texts().slice(2), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3', 'r4'])
 
     // A run that ended as its words came does not have them: they are handed at the next look, once it ended. It ended
@@ -726,8 +726,6 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
         'On GitHub, you were handed these and have not cleared them:',
         `- @brillout on #3841, src/a.ts line 3: Ping. (${url('r3')})`,
         `- @brillout on #3841, src/a.ts line 3: One more. (${url('r4')})`,
-        '',
-        CLEAR_LINE,
       ].join('\n'),
     ])
 
@@ -739,7 +737,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5'])
     runs = [ended('2026-12-06T15:27:20.000Z', '2026-12-06T15:30:00.000Z')]
     clock = Date.parse('2026-12-06T15:30:10Z')
-    assert.deepEqual((await look()).map(a => a.text), [['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`, '', CLEAR_LINE].join('\n')])
+    assert.deepEqual((await look()).map(a => a.text), [['On GitHub, you were handed these and have not cleared them:', `- @brillout on #3841, src/a.ts line 3: Last one. (${url('r5')})`].join('\n')])
     runs = [working('2026-12-06T15:30:20.000Z')]
     clock = Date.parse('2026-12-06T15:30:30Z')
     await look()
