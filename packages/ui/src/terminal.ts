@@ -59,6 +59,10 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  › prompt: ${truncate(event.prompt, 140)}`
     case 'steered':
       return `  › message: ${truncate(event.text, 140)}`
+    case 'queued':
+      return `  › queued: ${truncate(event.text, 140)}`
+    case 'unqueued':
+      return `  › no longer queued`
     // Normally consumed by telemetry before it reaches a stream (#1322); rendered anyway so a
     // stray one reads as what it is rather than crashing the formatter.
     case 'session':

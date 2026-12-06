@@ -399,7 +399,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   assert.ok(events.some(e => e.type === 'steered' && e.id === 'a'), 'the landing is said')
 })
 
-test('Send now on a message queued for after the turn hands that one to the agent at its next step; another queued, or one taken back, stays back', async () => {
+test('Send now on a message queued for after the turn hands that one to the agent at its next step; another queued, or one taken back, stays back; the log says each as it waits and as it stops waiting', async () => {
   const { mkdtemp } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
@@ -418,13 +418,16 @@ test('Send now on a message queued for after the turn hands that one to the agen
     withdraw: () => {},
     hurry: () => hurried++,
   }
-  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return `${line.text} (steered)` } })
+  const said: DriverEvent[] = []
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, steered: async line => { assert.equal(line.later, undefined); return `${line.text} (steered)` } })
+  const queue = () => said.flatMap(e => (e.type === 'queued' ? [`queued ${e.id}: ${e.text}`] : e.type === 'unqueued' ? [`unqueued ${e.id}`] : []))
   await appendInbox(inbox, { kind: 'message', text: 'After the turn.', id: 'q', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Not this one.', id: 'x', later: true })
   await appendInbox(inbox, { kind: 'cancel', id: 'x' })
   await tick(400)
   assert.deepEqual(steered, [], 'queued: they wait for the turn to end')
+  assert.deepEqual(queue(), ['queued q: After the turn.', 'queued r: Also after.', 'queued x: Not this one.', 'unqueued x'], 'each is said as it is held, and the one taken back as it goes: its page reads them from the log')
   await appendInbox(inbox, { kind: 'now' })
   await tick(400)
   assert.deepEqual(steered, [], 'a Send now of the others hands no queued one over')
@@ -438,6 +441,7 @@ test('Send now on a message queued for after the turn hands that one to the agen
     { id: 'enter', words: 'Plain Enter. (steered)' },
   ], 'the promoted message takes the same path as Enter')
   assert.equal(hurried, 1, 'only the separate action on messages already in chat backgrounds tools')
+  assert.deepEqual(queue().slice(4), ['unqueued q'], 'sent now, it waits no longer, once; one taken back is not said again')
   agent.say('read q')
   agent.say('read enter')
   await tick()

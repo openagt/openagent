@@ -72,6 +72,8 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     // agent's session id, and the question a turn ended on as the gate the dashboard shows.
     case 'start':
     case 'steered':
+    case 'queued':
+    case 'unqueued':
     case 'action':
     case 'output':
     case 'thought':

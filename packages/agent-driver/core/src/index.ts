@@ -44,6 +44,7 @@ export { imagesDir, isImageName, imageFile, imageMediaType, readImage, hasImage,
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export {
   runCliSession,
+  readInbox,
   AgentExitError,
   type AgentCliParser,
   type CliIo,
