@@ -26,7 +26,7 @@ import { LostStreamNotice } from './LostStreamNotice.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
-import { usePaneOpeners } from '../lib/reveal-change.js'
+import { usePaneOpeners } from '../lib/reveal.js'
 import { agentOf, cappedWindow, modelContextWindow, useAgents } from '../lib/agents.js'
 import { ContextCircle } from './ContextCircle.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
@@ -171,7 +171,7 @@ export function AgentView({
   const notices = useMountedModules().views['chat.notice'].filter(notice => notice.projects.includes(projectId))
   // What a row of the chat opens in a pane beside it: a changed file, a file a step names
   // ("Read index.html"), a live screen, a subagent.
-  const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
+  const { onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
   const toggle = useCallback(() => setOpen(o => !o), [])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
@@ -441,7 +441,6 @@ export function AgentView({
           {...(going ? {} : { stick: false })}
           setup={setup}
           onOpenSubagent={onOpenSubagent}
-          onOpenChange={onOpenChange}
           onOpenScreen={onOpenScreen}
         />
         </CallDetailsOf>

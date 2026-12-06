@@ -109,13 +109,13 @@ test('a window comes with every message sent before it: its place, its turn, and
   assert.deepEqual(reachingBack(windowOf(LOG), windowBefore(LOG, 800, 800)).sent.map(one => one.at), [0, 100, 200, 300, 400, 500])
 })
 
-test('a window that cuts a turn comes with that turn\'s prompt and the files it changed before the cut', () => {
+test('a window that cuts a turn comes with that turn\'s prompt, and none of its steps before the cut', () => {
   const log = [...turn(1, 5), prompt('the long one'), call('e1'), edited('e1', 'src/a.ts'), call('p1'), printed('p1'), said('half way'), call('p2'), printed('p2')]
   const at = log.findIndex(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text === 'half way')
   const window = windowOf(log, at)
   assert.equal(window.turns, 2)
   const ofTurn = window.earlier.filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output'))
-  assert.deepEqual(ofTurn, [prompt('the long one'), { kind: 'driver', event: { type: 'output', id: 'e1', text: '', held: true, changed: [{ path: 'src/a.ts', added: 2, removed: 1 }] } }])
+  assert.deepEqual(ofTurn, [prompt('the long one')])
 })
 
 test('a page opens on the turn a usage limit stopped, not on the prompt OpenAgent went on with on another account', () => {

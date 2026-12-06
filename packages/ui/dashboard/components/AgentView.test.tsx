@@ -376,40 +376,6 @@ describe('the feed fills in one step (first visit)', () => {
   })
 })
 
-describe('a changed file\'s row in the chat', () => {
-  const WS = '/repo/.branches/agent-1'
-  const events = [
-    { kind: 'driver', event: { type: 'start', prompt: 'go' } },
-    { kind: 'driver', event: { type: 'action', label: 'Edit', detail: `${WS}/docs/A.md`, id: 'c1' } },
-    { kind: 'driver', event: { type: 'output', id: 'c1', text: 'ok', changed: [{ path: `${WS}/docs/A.md`, added: 2, removed: 1 }] } },
-    { kind: 'driver', event: { type: 'text', text: 'Done.' } },
-    { kind: 'end', ok: true },
-  ] as RunEvent[]
-  const withPanels = (ui: ReactNode, panes: MountedView<'chat.pane'>[]) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.pane': panes } })}>{ui}</ModulesContext.Provider>
-  const panel = (over: object) => ({ place: 'chat.pane' as const, id: 'changes', label: 'Changes', icon: () => null, View: () => null, package: '@openagt/ui-pane-changes', projects: ['p1'], ...over })
-
-  test('with a pane that lists changes, a click asks this agent\'s page for the file by its path in the checkout', async () => {
-    const { useRevealedChange, forgetRevealedChanges } = await import('../lib/reveal-change.js')
-    forgetRevealedChanges()
-    const Asked = () => <span data-testid="asked">{useRevealedChange('p1/run-1')?.path ?? ''}</span>
-    onAgent.mockResolvedValue(events)
-    render(withPanels(<>{view({ events, card: { status: 'done', workspace: WS } })}<Asked /></>, [panel({ changes: true as const })]))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show the change to A.md' }))
-    expect(screen.getByTestId('asked').textContent).toBe('docs/A.md')
-  })
-
-  test('with no such pane, or one of another project, the row is there and is no button', async () => {
-    onAgent.mockResolvedValue(events)
-    const { unmount } = render(withPanels(view({ events, card: { status: 'done', workspace: WS } }), [panel({})]))
-    expect((await screen.findByRole('list', { name: 'Files changed' })).textContent).toBe('A.md+2 −1')
-    expect(screen.queryByRole('button', { name: 'Show the change to A.md' })).toBeNull()
-    unmount()
-    render(withPanels(view({ events, card: { status: 'done', workspace: WS } }), [panel({ changes: true as const, projects: ['p2'] })]))
-    await screen.findByRole('list', { name: 'Files changed' })
-    expect(screen.queryByRole('button', { name: 'Show the change to A.md' })).toBeNull()
-  })
-})
-
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
   const Notice = ({ agentId, working, host }: UiRunNoticeProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {

@@ -16,9 +16,7 @@ import { AskedQuestion } from './AskedQuestion.js'
 import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/use-modules.js'
 import { Markdown } from './Markdown.js'
 import { SessionLine, type SessionSetup } from './SessionLine.js'
-import { ChangedFiles } from './ChangedFiles.js'
-import { lastTurnEnded, turnChanges, type ChangedFile } from '../lib/turn-changes.js'
-import { stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
+import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { BackgroundLine, Caret, Dots, LiveRow, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
@@ -381,19 +379,6 @@ function Glide({ working, onGlide }: { working: boolean; onGlide: (glide: boolea
     return () => cancelAnimationFrame(frame)
   }, [working, onGlide])
   return null
-}
-
-// The row of a turn's files: 20px under what the agent said, as Claude Code puts its card of them.
-const FILES_ROW = 'group/row -mx-1.5 mt-2 flex items-start gap-2 rounded-sm px-1.5'
-
-// A turn's files, and under them the turn's copy and time when the turn ended on them.
-function TurnFiles({ files, onOpen, footer }: { files: readonly ChangedFile[]; onOpen?: ((path?: string) => void) | undefined; footer?: { text: string; at: string | undefined } | undefined }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <ChangedFiles files={files} onOpen={onOpen} />
-      {footer && <ReplyFooter text={footer.text} at={footer.at} />}
-    </div>
-  )
 }
 
 // A message sent while the agent works that it has not read yet, as Claude Code on the web keeps
@@ -1013,7 +998,6 @@ export function EventList({
   focusNext,
   setup,
   onOpenSubagent,
-  onOpenChange,
   onOpenScreen,
   before,
   onOlder,
@@ -1077,9 +1061,6 @@ export function EventList({
   setup?: SessionSetup | undefined
   /** Open a subagent beside the chat, by its row's key: what a subagent's row does on a click. */
   onOpenSubagent?: ((key: string) => void) | undefined
-  /** Show a changed file's change: what the row of a file at the end of a turn does on a click;
-   *  with no path, all of them ("See all"). Without it, the rows are no buttons. */
-  onOpenChange?: ((path?: string) => void) | undefined
   /** Show the run's live screen: what the row of a live screen does on a click. Without it, the
    *  row is a line of text. */
   onOpenScreen?: (() => void) | undefined
@@ -1090,16 +1071,13 @@ export function EventList({
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
-  // The files each turn's edits changed: a row for each at the end of the turn, once it has ended.
-  const workspace = setup?.workspace
   // The lines start after the log's first: they open no run, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
-  // Of the turn they start in: its prompt and the files its edits changed before them.
+  // Of the turn they start in: its prompt.
   const earlier = before?.earlier
-  const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(e => e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'output')) : []), [cut, earlier])
-  const changes = useMemo(() => turnChanges(cutTurn.length > 0 ? [...cutTurn, ...events] : events, workspace), [cutTurn, events, workspace])
-  // The last turn's files are its closing card: drawn once the log says that turn ended, never while it goes on.
+  const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(isTurnBoundary) : []), [cut, earlier])
+  // Whether the last turn ended, by the log: until it has, it is shown whole.
   const lastEnded = useMemo(() => lastTurnEnded(events), [events])
   // A prompt is known by its turn, so the message being sent is the row its own line becomes; any
   // other row by its line's place in the whole log, so it stays the same row when the lines before it are read.
@@ -1230,11 +1208,8 @@ export function EventList({
   // the web's copy takes them; a turn that said nothing but a question, the question. Claude Code
   // puts the pair under the question the turn ended on too, open or answered, shown while the
   // pointer is on the turn. An answer to the agent's question goes on the same turn, as it does there. The turn going on has none until it ends: the agent has not
-  // finished saying it. A turn that changed files ends on their card: the pair goes under it, as
-  // Claude Code puts it under its card of the turn's files. Keyed by the prompt the turn ended at;
-  // the last turn's by `null`.
+  // finished saying it.
   const footers = new Map<RunEvent, string>()
-  const filesFooters = new Map<RunEvent | null, { text: string; at: string | undefined }>()
   let last: { row: RunEvent; text: string } | undefined
   let said: string[] = []
   for (const e of shown) {
@@ -1242,10 +1217,7 @@ export function EventList({
     const choiceRow = choiceRows?.rows.get(e)
     if (isTurnBoundary(e)) {
       if (message !== null && answeredQuestion(message)) continue
-      if (last) {
-        if (changes.ended.has(e)) filesFooters.set(e, { text: last.text, at: last.row.at })
-        else footers.set(last.row, last.text)
-      }
+      if (last) footers.set(last.row, last.text)
       last = undefined
       said = []
     } else if (message !== null) {
@@ -1254,10 +1226,7 @@ export function EventList({
     } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
   }
   // The last turn's copy and time wait for its words: a message still coming in word by word has not ended on the page.
-  if (last && !working && sending === undefined) {
-    if (changes.last.length === 0) footers.set(last.row, last.text)
-    else if (lastEnded) filesFooters.set(null, { text: last.text, at: last.row.at })
-  }
+  if (last && !working && sending === undefined) footers.set(last.row, last.text)
   // The jump list at the chat's left (#2503): each message the person sent, with the agent's last words of its turn;
   // first the ones before the lines the chat holds, known by the ids their rows will have once they are read.
   const rail = railItems([
@@ -1400,18 +1369,6 @@ export function EventList({
               const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
               return (
                 <Fragment key={idOf(e)}>
-                {changes.ended.has(e) && (
-                  <MessageScrollerItem messageId={`changes-${idOf(e)}`} className={FILES_ROW}>
-                    <TurnFiles files={changes.ended.get(e)!} onOpen={onOpenChange} footer={filesFooters.get(e)} />
-                  </MessageScrollerItem>
-                )}
-                {/* A message just sent ends the last turn as its own prompt line will: the turn's
-                    files stay above it, where they were, and do not go and come back. */}
-                {e === sent && lastEnded && changes.last.length > 0 && (
-                  <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
-                    <TurnFiles files={changes.last} onOpen={onOpenChange} />
-                  </MessageScrollerItem>
-                )}
                 {i === 0 && !isTurnBoundary(e) && foldLine(foldByPrompt.get(undefined))}
                 {foldLine(foldByFirst.get(e))}
                 {e === liveFirst && wokenLine()}
@@ -1481,14 +1438,6 @@ export function EventList({
             {written && (
               <MessageScrollerItem messageId="writing" className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
                 <Writing text={written} />
-              </MessageScrollerItem>
-            )}
-            {/* The last turn's files, once it has ended and its last words are all there: while the agent works the
-                list still grows, and the Changes pane shows it; under words still coming in they would stand before
-                the answer's end. With a message just sent they are above that message, in the rows. */}
-            {!working && sending === undefined && lastEnded && changes.last.length > 0 && (
-              <MessageScrollerItem messageId="changes-last" className={FILES_ROW}>
-                <TurnFiles files={changes.last} onOpen={onOpenChange} footer={filesFooters.get(null)} />
               </MessageScrollerItem>
             )}
             {/* The moving row's place is kept when it has nothing to say (a message being written,

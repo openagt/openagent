@@ -5,14 +5,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: () => new Promise(() => {}), onNamesRuns: () => new Promise(() => {}) }))
 
 const { SubagentsPanel } = await import('./SubagentsPanel.js')
-const { forgetRevealedChanges, revealSubagent } = await import('../lib/reveal-change.js')
+const { forgetReveals, revealSubagent } = await import('../lib/reveal.js')
 const { SAMPLE_CALLS, hoverTooltip, phoneScreen } = await import('../test-utils.js')
 const { RunCalls } = await import('./ToolCalls.js')
 const { FocusHome } = await import('../lib/focus-home.js')
 const { PaneHeaderContext } = await import('./PaneHeader.js')
 
 beforeEach(() => {
-  forgetRevealedChanges()
+  forgetReveals()
 })
 afterEach(() => {
   cleanup()

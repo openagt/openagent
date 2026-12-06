@@ -17,14 +17,14 @@ const { PaneLayout, PanesProvider, PaneToggles, TopBar } = await import('./Panes
 const { forgetRemembered } = await import('../lib/use-async.js')
 const { forgetPanes, setPaneOpen } = await import('../lib/panes.js')
 const { shortcutKeys } = await import('../lib/shortcut.js')
-const { forgetRevealedChanges, revealChange, revealFile, revealScreen, revealSubagent } = await import('../lib/reveal-change.js')
+const { forgetReveals, revealFile, revealScreen, revealSubagent } = await import('../lib/reveal.js')
 
 const Icon = () => <svg aria-hidden />
 // The installed modules' panes, as the Files module and the browser skill bring them: each shows what it was given.
 const shown = vi.fn()
 type MountedPanel = MountedView<'chat.pane'>
 const FILES: MountedPanel = { place: 'chat.pane', id: 'files', label: 'Files', icon: Icon, files: true, View: (props: UiPaneProps) => (shown(props), <div>the files</div>), package: '@openagt/ui-pane-files', projects: ['p1'] }
-const CHANGES: MountedPanel = { place: 'chat.pane', id: 'changes', label: 'Changes', icon: Icon, changes: true, View: (props: UiPaneProps) => <div>changes: {props.reveal?.path ?? 'none asked'}</div>, package: '@openagt/ui-pane-changes', projects: ['p1'] }
+const CHANGES: MountedPanel = { place: 'chat.pane', id: 'changes', label: 'Changes', icon: Icon, changes: true, View: () => <div>changes</div>, package: '@openagt/ui-pane-changes', projects: ['p1'] }
 const BROWSER: MountedPanel = { place: 'chat.pane', id: 'browser', label: 'Browser', icon: Icon, screen: true, View: () => <div>the browser</div>, package: '@openagt/browser', projects: ['p1'] }
 const mounted = (panes: MountedPanel[]): MountedModules => mountedOf({ views: { 'chat.pane': panes } })
 
@@ -71,7 +71,7 @@ function render(ui: ReactElement, panels: MountedPanel[] = [CHANGES, FILES, BROW
 
 beforeEach(() => {
   forgetPanes()
-  forgetRevealedChanges()
+  forgetReveals()
   forgetRemembered()
   shown.mockClear()
   onDocs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# plan' }])
@@ -339,26 +339,19 @@ describe('how the room is shared', () => {
 })
 
 describe('asked for from the chat', () => {
-  test('a changed file opens the Changes tab and hands it the file; another page\'s ask opens nothing here', () => {
-    render(<Page />)
-    act(() => revealChange('p1/r2', 'x.ts'))
-    expect(panel()).toBeNull()
-    act(() => revealChange('p1/r1', 'src/a.ts'))
-    expect(tabs()).toEqual(['Changes'])
-    expect(within(body()!).getByText('changes: src/a.ts')).toBeTruthy()
-  })
-
   test('each ask opens the tab once: closed since, it stays closed on coming back to the page', () => {
     const { rerender } = render(<Page />)
-    act(() => revealChange('p1/r1', 'src/a.ts'))
-    fireEvent.click(screen.getByRole('button', { name: 'Close Changes' }))
+    act(() => revealFile('p1/r1', 'src/a.ts'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close Files' }))
     rerender(<Page agentId="r2" />)
     rerender(<Page />)
     expect(tabs()).toEqual([])
   })
 
-  test('a file opens the Files tab and hands it the file as the agent named it', () => {
+  test('a file opens the Files tab and hands it the file as the agent named it; another page\'s ask opens nothing here', () => {
     render(<Page />)
+    act(() => revealFile('p1/r2', 'x.ts'))
+    expect(panel()).toBeNull()
     act(() => revealFile('p1/r1', './src/a.ts'))
     expect(tabs()).toEqual(['Files'])
     expect((shown.mock.lastCall![0] as UiPaneProps).show?.path).toBe('./src/a.ts')
@@ -372,7 +365,7 @@ describe('asked for from the chat', () => {
 
   test('with no pane that takes it, nothing opens', () => {
     render(<Page />, [FILES])
-    act(() => revealChange('p1/r1', 'src/a.ts'))
+    act(() => revealScreen('p1/r1'))
     expect(panel()).toBeNull()
   })
 })
