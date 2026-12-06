@@ -88,6 +88,20 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+test('with no browser yet, the pane shows a globe, "No browser yet" and its sentence in grey under it; the address box hints "Search or enter URL"', async () => {
+  const world = dashboard()
+  render(show(world.host))
+  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  const title = screen.getByText('No browser yet')
+  const sentence = screen.getByText('No browser is open in this session. When the agent opens one, it shows here, live.')
+  expect(title.previousElementSibling!.tagName.toLowerCase()).toBe('svg')
+  expect(title.previousElementSibling!.getAttribute('class')).toContain('lucide-globe')
+  expect(title.nextElementSibling).toBe(sentence)
+  expect(sentence.className).toContain('text-muted-foreground')
+  expect(title.className).not.toContain('text-muted-foreground')
+  expect(screen.getByLabelText('Address').getAttribute('placeholder')).toBe('Search or enter URL')
+})
+
 test('the pane shows the browser live: the address, the picture, and the mouse goes to the page where it was moved', async () => {
   const world = dashboard()
   render(show(world.host))
