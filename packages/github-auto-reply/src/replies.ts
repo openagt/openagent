@@ -35,8 +35,10 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * A thread's run is the run that last worked on it: one started for it, or, on a pull request, one
  * whose branch is the request's, as the run's record keeps it, whoever opened the request, the
  * run's agent with any tool or a person, and whether the run could tell its pull request or not.
- * The request's branch is on the project's repository, or on the fork this machine pushes to (an
- * account that cannot write to the project pushes there); another fork's is someone else's. A
+ * The request's branch is on the project's repository, on the fork this machine pushes to, or on
+ * the fork of the account the run worked as (an account that cannot write to the project pushes
+ * to its fork: a session pushes there from its own checkout, its project's clone none the wiser);
+ * any other fork's is someone else's. A
  * session with no project that worked on a copy of the project (its record copied into the
  * project's data) is the run of each request its record names as its copies' (`copyPrs`): its own
  * branch is its copy's, which its record does not keep.
@@ -195,6 +197,8 @@ export interface Thread {
   branch?: string
   /** Whether the pull request comes from another fork. */
   fork?: true
+  /** Another fork's pull request: the account that owns that fork, and the branch there. A run that worked as that account made it. */
+  head?: { owner: string; branch: string }
   /** The maintainers' words that call the agent. */
   calls: Came[]
   /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review. */
@@ -292,7 +296,8 @@ export function parseThreads(output: unknown, fork?: string): Thread[] {
     if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
     const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
     const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const } : { branch: pr['headRefName'] }), ...said, broken })
+    const owner = head?.split('/')[0]
+    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...said, broken })
   }
   return threads
 }
@@ -364,6 +369,9 @@ const cameAfter = (came: Came[], since: string): Came[] => came.filter(c => Date
 
 const told = (head: string, came: Came[]): { text: string; seen: string[] } => ({ text: [head, ...came.map(c => `- ${c.line}`)].join('\n'), seen: came.flatMap(c => (c.seen !== undefined ? [c.seen] : [])) })
 
+/** Whether another fork's pull request is the run's: it is on the run's branch, on the fork of the account the run worked as. */
+const pushedFrom = (thread: Thread, run: Ran): boolean => thread.head !== undefined && run.as !== undefined && run.branch === thread.head.branch && run.as.toLowerCase() === thread.head.owner.toLowerCase()
+
 /** One thing queued to a working run, on one line, its link on the next: the agent answers there. */
 const queued = (came: Came): string => (came.url !== undefined ? `${came.short}\n${came.url}` : came.short)
 
@@ -379,7 +387,7 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
   const runs = cards.map(ran)
   const answers: Answer[] = []
   for (const thread of threads) {
-    const its = runs.filter(r => r.for === thread.url || r.copyPrs.includes(thread.url) || (thread.branch !== undefined && r.branch === thread.branch))
+    const its = runs.filter(r => r.for === thread.url || r.copyPrs.includes(thread.url) || (thread.branch !== undefined && r.branch === thread.branch) || pushedFrom(thread, r))
     const going = its.filter(r => r.running)
     if (going.some(r => r.host !== host)) continue
     const last = going[0] ?? its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]

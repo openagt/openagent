@@ -633,3 +633,23 @@ test('a working run of another machine is left to it; one of this machine has on
   assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
   assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
 })
+
+test("a pull request from the fork of the account its run worked as is that run's, though this machine's clone pushes to the project itself: the run's checkout pushed there; a fork of another account with the same branch is not (suleimansh/ticket-platform#17)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-account-fork-'))
+  try {
+    const fromFork = (number: number, owner: string) => pr(number, { isCrossRepository: true, headRefName: 'agent-x', headRepository: { nameWithOwner: `${owner}/ticket-platform` }, comments: { nodes: [comment('suleimansh', 'Queue test comment: please answer this with the single word received.', '2026-12-06T17:24:02Z', 'OWNER', `IC_${number}`)] } })
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([fromFork(17, 'suleimansh-agent'), fromFork(18, 'someone')])) : 'HTTP/2.0 200 OK\n\n[]')
+    // The project's clone reads and pushes the project; only the session's own checkout pushes to the fork.
+    const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
+    const session = (gitAccount?: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T17:23:34.960Z', status: 'running', branch: 'agent-x', caller: { host: 'this-box', ...(gitAccount !== undefined ? { gitAccount } : {}), runner: { host: 'this-box' } } })
+    const queued: { run: string; text: string }[] = []
+    const queue = async (run: RunCard, message: { text: string }) => (queued.push({ run: run.id, text: message.text }), true)
+    assert.deepEqual(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [session('suleimansh-agent')], cache: join(dir, 'a.json'), queue }), [])
+    assert.deepEqual(queued, [{ run: 'r1', text: '@suleimansh on #17: Queue test comment: please answer this with the single word received.\nhttps://github.com/o/r/pull/1#c-suleimansh' }], "#17 is the session's own: its comment is queued to it; #18, on another account's fork, is not")
+    queued.length = 0
+    assert.deepEqual(await listReplies('/repo', { gh, git, host: 'this-box', runs: async () => [session()], cache: join(dir, 'b.json'), queue }), [])
+    assert.deepEqual(queued, [], 'a run that names no account of its own has no fork of its own')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
