@@ -56,21 +56,24 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
 export type CalledAs = { ok: true; login: string } | { ok: false; why: string }
 
 /**
- * The account a run works as that `writer`, a GitHub user, called for on a thread (`/agent`), on a
- * machine shared by a team: the agent account they added in Settings › Accounts, the one they picked for
- * their runs when they added several. Why no run starts for someone not on the team, or with no
- * account of their own here. None while Team mode is off: the run works as the account runs use.
+ * The account a run works as that `writer`, a GitHub user, called for on a thread (`/agent`, or
+ * `@` and the login of one of OpenAgent's accounts, `named`). On a machine shared by a team: the
+ * account they named when it is theirs, else the agent account they added in Settings › Accounts, the one
+ * they picked for their runs when they added several; why no run starts for someone not on the
+ * team, or with no account of their own here. While Team mode is off, the account they named; none
+ * when they named none: the run works as the account runs use.
  */
-export async function calledAs(writer: string, where: { team?: string; root?: string; picks?: string } = {}): Promise<CalledAs | undefined> {
+export async function calledAs(writer: string, where: { named?: string; team?: string; root?: string; picks?: string } = {}): Promise<CalledAs | undefined> {
   const team = await readTeam(where.team ?? teamPath(process.env))
-  if (!team.on) return undefined
+  if (!team.on) return where.named !== undefined ? { ok: true, login: where.named } : undefined
   const caller = teammateOf(team, writer)
   if (!caller) return { ok: false, why: `@${writer} is not on the team of this OpenAgent, so it has no GitHub account of theirs to work as: no run was started.` }
   const picks = readTeamPicks(where.picks ?? picksPath())
   // Theirs alone: an account someone else shares with the team is not the caller's to answer as.
   const own = ownLoginsFor(caller, accountLogins(where.root ?? accountsRoot()), where.picks ?? picksPath())
   const picked = picks.runsFor[caller.login.toLowerCase()]
-  const login = (picked !== undefined ? own.find(one => sameLogin(one, picked)) : undefined) ?? own[0]
+  const choose = (wanted: string | undefined) => (wanted !== undefined ? own.find(one => sameLogin(one, wanted)) : undefined)
+  const login = choose(where.named) ?? choose(picked) ?? own[0]
   if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Settings › Accounts, then write /agent again.` }
   return { ok: true, login }
 }

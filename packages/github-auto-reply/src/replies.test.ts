@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { CLEAR_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { CLEAR_LINE, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -81,7 +81,7 @@ test("a pull request from the fork this machine pushes to is the run's whose bra
   ]
   const cards = [card('r9', undefined, { branch: 'agent-footer' })]
   assert.deepEqual(
-    answersFor(parseThreads(answer(prs), 'agent/r'), cards, 'this-box').map(a => a.text),
+    answersFor(parseThreads(answer(prs), { fork: 'agent/r' }), cards, 'this-box').map(a => a.text),
     ['On your pull request #9 (https://github.com/o/r/pull/9), since your last turn began:\n- The check "test" failed (u-test).'],
   )
   assert.deepEqual(answersFor(parseThreads(answer(prs)), cards, 'this-box'), [], 'no fork pushed to: both are another fork')
@@ -157,8 +157,84 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     ],
     talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
     broken: [],
+    pushed: [],
     replies: [],
   })
+})
+
+test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent, as /agent does, and a run started for it works as that account; not inside an address or a team's name, nor another login (vikejs/vike#3832)", async () => {
+  const words = [
+    '@Brillout-Agent remove tests',
+    'Thanks, @brillout-agent.',
+    'Ask @brillout-agent-2 instead.',
+    'Mail me at rom@brillout-agent.dev',
+    'cc @vikejs/brillout-agent',
+    'cc @brillout-agents',
+    'Ask @brillout-agent_x',
+  ]
+  const [read] = parseThreads(answer([], [issue(5, { comments: { nodes: words.map((body, i) => comment('rom', body, AFTER, 'OWNER', `C-${i}`)) } })]), { agents: ['brillout-agent', 'nitedani-agent'] })
+  assert.deepEqual(read!.calls.map(c => [c.body, c.named]), [
+    ['@Brillout-Agent remove tests', 'brillout-agent'],
+    ['Thanks, @brillout-agent.', 'brillout-agent'],
+  ])
+  assert.deepEqual(read!.talk.map(c => c.body), words.slice(2))
+  assert.deepEqual(parseThreads(answer([], [issue(5, { body: '@brillout-agent remove tests' })]))[0]!.calls, [], 'no account of OpenAgent named')
+
+  const dir = await mkdtemp(join(tmpdir(), 'replies-named-'))
+  try {
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '@brillout-agent remove tests', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
+    const asked: [string, string | undefined][] = []
+    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), named !== undefined ? { ok: true, login: named } : undefined)
+    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], calledAs }), [
+      { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests' },
+    ])
+    assert.deepEqual(asked, [['rom', 'brillout-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+/** A commit of pull request `pr` as GitHub answers it: by `author`, committed by `committer` (the author when not said), one parent unless said. */
+function commit(pr: number, sha: string, author: string | null, at: string, over: { committer?: string | null; body?: string; parents?: number; headline?: string } = {}): Record<string, unknown> {
+  const user = (login: string | null) => (login === null ? null : { login })
+  return { url: `https://github.com/o/r/pull/${pr}/commits/${sha}`, commit: { abbreviatedOid: sha, committedDate: at, messageHeadline: over.headline ?? 'minor refactor', messageBody: over.body ?? '', parents: { totalCount: over.parents ?? 1 }, author: { user: user(author) }, committer: { user: user(over.committer !== undefined ? over.committer : author) } } }
+}
+
+test("commits someone else pushed to the agent's own pull request wake it to review each, in a table rated 0 to 10, as mergeworthy does; never its own (an account of OpenAgent's wrote or committed it, or Claude's trailer), a merge, what came before, nor on a pull request it was called on (vikejs/vike#3841)", () => {
+  const recent = (pr: number) => ({
+    recent: {
+      nodes: [
+        commit(pr, 'aaa0001', 'rom', BEFORE),
+        commit(pr, 'aaa0002', 'rom', AFTER, { headline: 'comment' }),
+        commit(pr, 'aaa0003', 'rom', AFTER, { committer: 'brillout-agent' }),
+        commit(pr, 'aaa0004', 'Brillout-Agent', AFTER),
+        commit(pr, 'aaa0005', 'rom', AFTER, { body: 'Why.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>' }),
+        commit(pr, 'aaa0006', 'rom', AFTER, { parents: 2 }),
+        commit(pr, 'aaa0007', null, AFTER, { committer: 'web-flow' }),
+        commit(pr, 'aaa0008', 'dani', AFTER, { committer: 'web-flow', headline: 'Apply suggestion' }),
+      ],
+    },
+  })
+  const threads = parseThreads(answer([pr(1, recent(1)), pr(2, recent(2))]), { agents: ['brillout-agent'] })
+  assert.deepEqual(threads[0]!.pushed.map(c => c.short), ['@rom pushed aaa0001 to #1: minor refactor', '@rom pushed aaa0002 to #1: comment', '@dani pushed aaa0008 to #1: Apply suggestion'])
+  const answers = answersFor(threads, [card('r1', 1), forThread('r2', 'https://github.com/o/r/pull/2', { branch: 'b2' })], 'this-box')
+  assert.deepEqual(told(answers), [
+    {
+      run: 'r1',
+      text: [
+        'On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:',
+        '- @rom pushed aaa0002 "comment" (https://github.com/o/r/pull/1/commits/aaa0002)',
+        '- @dani pushed aaa0008 "Apply suggestion" (https://github.com/o/r/pull/1/commits/aaa0008)',
+        '',
+        REVIEW_LINE,
+      ].join('\n'),
+      seen: [],
+    },
+  ])
+  assert.match(REVIEW_LINE, /\| Commit \| What it does, and the idea behind it \| Rating \|/)
+  // Its own push wakes nothing: only its own commits came.
+  const own = parseThreads(answer([pr(1, { recent: { nodes: [commit(1, 'bbb0001', 'brillout-agent', AFTER)] } })]), { agents: ['brillout-agent'] })
+  assert.deepEqual(answersFor(own, [card('r1', 1)], 'this-box'), [])
 })
 
 test('a run is told only what came after it ended, oldest first, under its thread; a thread with nothing new tells nothing', () => {
