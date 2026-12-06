@@ -24,7 +24,7 @@ ${helpRows([
   ['run --resume <id> [<text>] [--answer <label>] [--publish <commit|branch|pr|merge|nothing>]', `continue an ended run: the same record, its session resumed; the text as the next prompt, or the answer to the question it ended on; with --publish, the run takes its work that far from here on, or, with nothing, only as far as its prompts ask; at its record's level without it`],
   ['run --resume <id> --inbox', `continue an ended run with what was said to it while no process of it worked, in the order it came; nothing waiting, it does nothing`],
   ['run --detach --resume <id> …', `the same continuing in its own process, answered at once`],
-  ['run --resume <id> … --by <who>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own`],
+  ['run --resume <id> … --row <name>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own`],
   ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and logged in, and its warnings; what this computer's host answers before a Start`],
   'Options of run:',
   ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed run goes on with it`],
@@ -85,7 +85,7 @@ const RUN_FLAGS = {
   'pr-base': { type: 'string' },
   branch: { type: 'string' },
   for: { type: 'string' },
-  by: { type: 'string' },
+  row: { type: 'string' },
   repos: { type: 'string' },
   projects: { type: 'string' },
 } as const
@@ -137,7 +137,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
     }
     await knownAgent(driver)
-    if (values.by !== undefined && (values.resume === undefined || !values.by.trim())) throw new UsageError('--by names who resumes a run, with --resume')
+    if (values.row !== undefined && (values.resume === undefined || !values.row.trim())) throw new UsageError("--row names the scheduler's row that resumes a run, with --resume")
     const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
     if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
     if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
@@ -200,7 +200,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(images.length > 0 ? { images } : {}),
         ...(values.model !== undefined ? { model: values.model } : {}),
         ...(values.effort !== undefined ? { effort: values.effort } : {}),
-        ...(values.by !== undefined ? { by: values.by } : {}),
+        ...(values.row !== undefined ? { row: values.row } : {}),
         ...(publish !== undefined ? { publish } : noLevel ? { publish: NO_PUBLISH } : {}),
         ...(repos !== undefined ? { repos: repos.map(repo => repo.from) } : {}),
       }

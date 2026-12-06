@@ -7,6 +7,7 @@
 import type { AgentCalls } from './calls.js'
 import type { RunOptions } from './run.js'
 import type { TeamCaller } from './team.js'
+import type { By } from './by.js'
 
 /**
  * The **driver** seam: the one abstraction a coding-agent CLI is wrapped behind.
@@ -368,6 +369,8 @@ export interface DriverPromptOptions {
    * line this prompt goes on to send carries them; a line brings its own. The `start` event names them.
    */
   images?: string[]
+  /** Who the prompt is from: a person, or OpenAgent itself. The `start` event names them; the agent is told only what the caller hands over. */
+  by?: By
   /**
    * The question a turn's last message ends on, as the caller reads it (the block a skill taught
    * the agent), for a turn whose agent asked with no tool of its own; absent, a message asks
@@ -598,9 +601,9 @@ export type DriverEvent =
    * A message the person sent while the agent worked reached it now, between two of its steps:
    * `id` is the one its inbox line carried. The agent read it with what it was doing, in the same
    * turn, so a reader shows it here, where it landed. `attached` and `added` are what the caller
-   * handed over with it and put after it, as a `start` event names them.
+   * handed over with it and put after it, as a `start` event names them, and `by` who sent it.
    */
-  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; added?: string }
+  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; added?: string; by?: By }
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
@@ -609,8 +612,8 @@ export type DriverEvent =
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. */
-  | { type: 'start'; prompt: string; attached?: string; added?: string; skills?: ListedSkill[]; images?: string[] }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}). */
+  | { type: 'start'; prompt: string; attached?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down
@@ -788,11 +791,13 @@ export type InboxLine =
    * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}).
    * `options` are what the session box's controls changed for it and the messages after it, one
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
-   * session's folder before the message is sent, handing the agent the line saying where.
+   * session's folder before the message is sent, handing the agent the line saying where. `by` is
+   * who sent it: a person signed in, on a machine shared by a team, or OpenAgent itself; the
+   * `start` or `steered` event it becomes says so.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; options?: RunOptions }
-  /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. */
-  | { kind: 'answer'; question: string; answer: string }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; options?: RunOptions; by?: By }
+  /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. `by` as on a message. */
+  | { kind: 'answer'; question: string; answer: string; by?: By }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
   | { kind: 'cancel'; id: string }
   /**

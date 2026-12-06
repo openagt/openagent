@@ -3,11 +3,12 @@
 // told, and the host a server part's function is handed.
 import { StoreOrder } from './order.js'
 import type { InboxLine } from './agent.js'
+import { byField, type By } from './by.js'
 import type { GitAccounts } from './account.js'
 import type { AppContext } from './app.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunFeedEvent } from './run-event.js'
-import type { RunContext, RunFound, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
+import type { RunAct, RunContext, RunFound, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
 import { settingsIn, type Settings } from './settings.js'
 import { chainStore, changesOf, checkPath, isUnder, scopeKey, type Scope, type Store, type StoreBackend } from './store.js'
 
@@ -91,7 +92,9 @@ export interface FakeHost extends RunHost {
   readonly resumed: readonly { id: string; input: RunInput }[]
   /** The lines said to a working run, in order. */
   readonly steered: readonly { id: string; line: InboxLine }[]
-  readonly stopped: readonly { id: string; force: boolean }[]
+  readonly stopped: readonly { id: string; force: boolean; by?: By }[]
+  /** What was done to a run from outside its agent, as its log would keep it ({@link RunHost.note}). */
+  readonly noted: readonly { id: string; act: RunAct }[]
   events(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
   /** A run's next event: its streams get it. */
   emit(id: string, event: RunFeedEvent): void
@@ -106,7 +109,8 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
   const requests: RunRequest[] = []
   const resumed: { id: string; input: RunInput }[] = []
   const steered: { id: string; line: InboxLine }[] = []
-  const stopped: { id: string; force: boolean }[] = []
+  const stopped: { id: string; force: boolean; by?: By }[] = []
+  const noted: { id: string; act: RunAct }[] = []
   const places = new Map<string, RunFound>()
   let next = 1
   const runOf = (id: string) => {
@@ -136,6 +140,7 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
     resumed,
     steered,
     stopped,
+    noted,
     async start(request) {
       requests.push(request)
       const id = `run-${next++}`
@@ -146,12 +151,15 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
     resume,
     async steer(run, line) {
       if (runOf(run.id).summary.status === 'working') steered.push({ id: run.id, line })
-      else if (line.kind === 'message') await resume(run, { text: line.text })
-      else if (line.kind === 'answer') await resume(run, { answer: line.answer })
+      else if (line.kind === 'message') await resume(run, { text: line.text, ...byField(line.by) })
+      else if (line.kind === 'answer') await resume(run, { answer: line.answer, ...byField(line.by) })
     },
     async stop({ id }, stopOpts) {
-      stopped.push({ id, force: stopOpts?.force ?? false })
+      stopped.push({ id, force: stopOpts?.force ?? false, ...byField(stopOpts?.by) })
       end(id, 'stopped')
+    },
+    async note({ id }, act) {
+      noted.push({ id, act })
     },
     async list(project, wanted = {}) {
       return [...runs.values()]
@@ -244,7 +252,8 @@ export function fakeApp(given: Partial<AppContext> = {}): AppContext {
 /**
  * The host a function of a project's module is handed, for the module's server tests: the project
  * `project` at `/work/project`, settings in memory, and no run, merge, question or account known,
- * and every line said and every landing written down refused, unless `given` says how it answers.
+ * every line said and every landing written down refused, and what a press did noted nowhere,
+ * unless `given` says how it answers.
  */
 export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
   return {
@@ -261,6 +270,7 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     record: async () => {
       throw new Error('no run of this test keeps a record')
     },
+    note: async () => {},
     pullRequestsRead: () => {},
     modulesOn: async () => [],
     ...given,

@@ -25,15 +25,15 @@ export function makeEmit(onEvent: ((event: DriverEvent) => void) | undefined, dr
   }
 }
 
-/** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it, the sentence added after it, the skills given with it. */
-export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'added' | 'skills' | 'images'>
+/** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it, the sentence added after it, the skills given with it, who it is from. */
+export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'added' | 'skills' | 'images' | 'by'>
 
 /** What the agent is sent: the prompt, then the caller's attached text, then its added sentence, each after an empty line when there is one. */
 export function promptSent(prompt: string, extras: PromptExtras): string {
   return [prompt, extras.attached, extras.added].filter(part => part !== undefined).join('\n\n')
 }
 
-/** The `start` event of a prompt: the prompt as written, the attached text, the added sentence, the skills and the images named apart. */
+/** The `start` event of a prompt: the prompt as written, the attached text, the added sentence, the skills and the images named apart, and who it is from. */
 export function startEvent(prompt: string, extras: PromptExtras): Extract<DriverEvent, { type: 'start' }> {
   return {
     type: 'start',
@@ -42,6 +42,7 @@ export function startEvent(prompt: string, extras: PromptExtras): Extract<Driver
     ...(extras.added !== undefined ? { added: extras.added } : {}),
     ...(extras.skills !== undefined && extras.skills.length > 0 ? { skills: extras.skills } : {}),
     ...(extras.images !== undefined && extras.images.length > 0 ? { images: extras.images } : {}),
+    ...(extras.by !== undefined ? { by: extras.by } : {}),
   }
 }
 

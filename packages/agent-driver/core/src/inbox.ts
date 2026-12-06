@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { continuationPrompt } from '@openagt/hooks'
+import { byField, byOf, continuationPrompt } from '@openagt/hooks'
 import { promptSent } from './session-support.js'
 import { isImageName } from './images.js'
 import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
@@ -52,6 +52,7 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
 function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
+  if (v['by'] !== undefined && byOf(v['by']) === undefined) return false
   if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isImageName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
@@ -74,7 +75,7 @@ export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
  * would be; and the caller's parts of it apart, for the `steered` event to name.
  */
 export async function steeredMessage(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<{ words: string; attached?: string; added?: string }> {
-  const { attached: _attached, skills: _skills, images: _images, ...rest } = sent
+  const { attached: _attached, skills: _skills, images: _images, by: _by, ...rest } = sent
   const further: DriverPromptOptions = sent.onInboxLine ? await sent.onInboxLine(line, rest) : rest
   return { words: promptSent(line.text, further), ...(further.attached !== undefined ? { attached: further.attached } : {}), ...(further.added !== undefined ? { added: further.added } : {}) }
 }
@@ -115,8 +116,8 @@ export async function finishTurn(
     return asked
   }
   let last = turn
-  // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images.
-  const { attached: _attached, skills: _skills, images: _images, ...rest } = opts
+  // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images and who sent it.
+  const { attached: _attached, skills: _skills, images: _images, by: _by, ...rest } = opts
   let further: DriverPromptOptions = rest
   for (;;) {
     const [line, ...after] = promptLines(waiting)
@@ -128,7 +129,7 @@ export async function finishTurn(
     waiting = [...after, ...(await takeInbox(opts.inbox))]
     if (line.kind === 'message' && line.id !== undefined && waiting.some(other => other.kind === 'cancel' && other.id === line.id)) continue
     // Sent as one prompt alone: what comes meanwhile waits behind what waits already, and goes after it, in order.
-    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...imagesOf(line) })
+    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...imagesOf(line), ...byField(line.by) })
     last = sent
     if (last.stopped) return last
     waiting = [...waiting, ...(held ?? []), ...(await takeInbox(opts.inbox))]

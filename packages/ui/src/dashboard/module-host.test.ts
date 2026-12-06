@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
+import { asCaller } from '../team/caller.js'
 
 /** The app a host is made of in a test: settings in memory, no account, and a lifecycle that tells nobody. */
 const SETTINGS: AppOfHost = { settings: memorySettings(), gitAccess: async () => undefined, lifecycle: computerRpcHost().lifecycle }
@@ -23,6 +24,7 @@ const NO_RUNS: ServerHostDeps = {
   record: async () => {
     throw new Error('unknown session')
   },
+  note: async () => {},
   modulesOn: async () => [],
 }
 
@@ -72,6 +74,16 @@ test("what a press did is written down on a run by its id alone, as a module's f
   // A later read that does not count them (the list of what waits on the person) leaves them as they were.
   host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', title: 'B' }])
   assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', title: 'B', diff: { additions: 12, deletions: 3 } })
+})
+
+test("what a press did goes in the run's log by whoever pressed it, the call's caller; a string that is no run's id, or no words, writes nothing", async () => {
+  const noted: unknown[][] = []
+  const host = (): ReturnType<typeof serverHost> => serverHost('/p', SETTINGS, { ...NO_RUNS, note: async (...args) => void noted.push(args) })
+  await asCaller({ login: 'brillout', name: 'Rom', owner: false, teamOwner: 'suleimansh' }, () => host().note('r1', 'Branch pushed'))
+  await host().note('r2', 'Merged into main')
+  await host().note('../etc', 'Branch pushed')
+  await host().note('r3', '  ')
+  assert.deepEqual(noted, [['r1', { act: 'Branch pushed', by: { login: 'brillout', name: 'Rom' } }], ['r2', { act: 'Merged into main' }]], 'on a machine of one person, by nobody named')
 })
 
 test('a function is called with the host and the input, and whatever goes wrong answers an error; whether it reads or acts is its own word', async () => {

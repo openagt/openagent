@@ -55,6 +55,12 @@ export interface RpcHost extends RpcComputerHost {
    */
   say(agentId: string, line: InboxLine): Promise<void>
   /**
+   * Write in a run's log what a press of the module's did to it, in words that go before "by" and
+   * who (`Pushed`, `Merged into main`): the person who pressed it is the call's caller. Never
+   * throws: a press that did what it did is not undone by a log that could not say so.
+   */
+  note(agentId: string, act: string): Promise<void>
+  /**
    * Write down on a run's record what the module found out about it once the run had ended, in the
    * module's own slice of its facts (`RunFacts`): what a press did that every surface reads off the
    * record, such as the pull request it opened, or the commit a branch landed as once it is gone.

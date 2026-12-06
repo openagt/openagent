@@ -4,6 +4,7 @@
 // node:fs/http, …) into the browser bundle. Types come from the root entry.
 export { isPublishPick, pickIn, type PublishPick } from './publish-levels.js'
 export { formatRunEvent } from './terminal.js'
+export { actWords, byOpenAgent, isPerson, whoWords } from './by-words.js'
 export { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, fontFace, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
 // What every list calls a run, so the same run never goes by two names.
 export { runName } from './run-name.js'

@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog } from '@openagt/hooks'
+import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog, By } from '@openagt/hooks'
 import { isPidAlive } from './run-lock.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
@@ -78,6 +78,8 @@ export interface Leg {
   readonly queued?: readonly PromptLine[]
   /** A text handed to the agent with that prompt alone (`run --attach`). */
   readonly attached?: string
+  /** Who that prompt is from: the person the run was started for, or who said what continues it. */
+  readonly by?: By
   /** The images that prompt goes with, by their names in the image store (`run --image`). */
   readonly images?: string[]
   /** The record this leg goes on from, for a continued run; none for a fresh one. */

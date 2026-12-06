@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, byField, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -139,6 +139,8 @@ interface Queued {
   images?: string[]
   /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
   line?: PromptLine
+  /** Who it is from. */
+  by?: By
 }
 
 /** An inbox line as the prompt it becomes, with the level its message carries. */
@@ -149,6 +151,7 @@ function queued(line: PromptLine): Queued {
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
     ...imagesOf(line),
+    ...byField(line.by),
   }
 }
 
@@ -196,7 +199,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     let resume = continued
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
@@ -216,7 +219,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, repos: given, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
@@ -238,6 +241,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
+            ...byField(by),
           }
           const session = driverSession
           const anew = (): Promise<DriverTurn> => {

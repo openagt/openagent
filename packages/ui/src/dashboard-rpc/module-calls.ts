@@ -8,7 +8,7 @@ import type { ProjectRef, RunFacts, RunFound, RunQuestion, RunRef } from '@opena
 import type { ModuleOn } from '@openagt/hooks/rpc'
 import { readRunEvents } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
-import { sayForModule } from '../dashboard/run-inbox.js'
+import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
 
 // A module's functions (`@openagt/hooks/rpc`), which the page calls at `/_rpc/<module>/<name>`
 // (rpc-serve.ts) and no other way: this file is none of the RPCs the page calls by name.
@@ -37,6 +37,7 @@ export async function callModule(projectId: string | null, pkg: string, name: st
     questions: agentId => runQuestions(projectId, root, agentId),
     say: (agentId, line) => sayForModule(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
+    note: (agentId, act) => noteOnRun(projectId, root, agentId, act),
     modulesOn: async opts => modulesOn(await project(), opts?.every === true),
   })
   return callModuleFunction(module.server, name, host, input)

@@ -377,7 +377,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
     inbox,
     steered: async line => ({ words: `${line.text}\n\nCommit your work.`, added: 'Commit your work.' }),
   })
-  await appendInbox(inbox, { kind: 'message', text: 'Now.', id: 'a' })
+  await appendInbox(inbox, { kind: 'message', text: 'Now.', id: 'a', by: { login: 'brillout', name: 'Rom' } })
   await appendInbox(inbox, { kind: 'message', text: 'Never mind.', id: 'c' })
   await appendInbox(inbox, { kind: 'message', text: 'Unread.', id: 'd' })
   await appendInbox(inbox, { kind: 'cancel', id: 'c' })
@@ -387,7 +387,7 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   await appendInbox(inbox, { kind: 'stop-task', task: 'b6pgvzpj0' })
   await tick(400)
   assert.deepEqual(steered.map(m => m.id), ['a', 'c', 'd'], 'every message not for later went to the agent')
-  assert.deepEqual(steered[0], { id: 'a', text: 'Now.', words: 'Now.\n\nCommit your work.', added: 'Commit your work.' }, 'the sentence after it is named apart, for the parser to say when it landed')
+  assert.deepEqual(steered[0], { id: 'a', text: 'Now.', words: 'Now.\n\nCommit your work.', added: 'Commit your work.', by: { login: 'brillout', name: 'Rom' } }, 'the sentence after it is named apart, and who sent it, for the parser to say when it landed')
   assert.deepEqual(withdrawn, ['c'])
   assert.equal(hurried, 1)
   assert.deepEqual(stoppedTasks, ['b6pgvzpj0'], 'a task\'s ■ goes to the agent, and is no prompt of its own')

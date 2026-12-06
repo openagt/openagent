@@ -53,7 +53,7 @@ interface Seen {
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
   /** The runs a row resumed: which, what it was told, and the row. */
-  resumed: { id: string; text: string; by: string; account?: string }[]
+  resumed: { id: string; text: string; row: string; account?: string }[]
 }
 
 /** Every command switched on on this machine, unless the state says otherwise: a command nobody switched on starts nothing. */
@@ -804,7 +804,7 @@ test('a row with each continues the run its check names: the command and the wor
   const { deps: d, seen } = deps({ commands: [reply], ...printing(['r1', 'Someone asked: why this name?']), ...records(ended('r1')) })
   const record = await tick(d)
   assert.deepEqual(record.decisions, [{ command: 'reply', outcome: 'resumed r1', run: 'r1' }])
-  assert.deepEqual(seen.resumed, [{ id: 'r1', text: `/reply\n\n${RESUMED_OPENING}\nSomeone asked: why this name?`, by: 'reply' }])
+  assert.deepEqual(seen.resumed, [{ id: 'r1', text: `/reply\n\n${RESUMED_OPENING}\nSomeone asked: why this name?`, row: 'reply' }])
   assert.deepEqual([seen.markers, seen.spawned], [[], []])
 
   assert.equal(record.schedule[0]!.each, true)
@@ -910,7 +910,7 @@ test('a row with each runs its real check through the shell: the run id it print
   const reply = replyRow({ when: `printf '[{"run":"%s","text":"since %s"}]' r1 "$LAST_RUN"` })
   const { deps: d, seen } = deps({ commands: [reply], check: (shell, lastRun) => runCheck(process.cwd(), shell, 10_000, lastRun), ...records(ended('r1')) })
   await tick(d)
-  assert.deepEqual(seen.resumed, [{ id: 'r1', text: `/reply\n\n${RESUMED_OPENING}\nsince 2026-09-16T12:00:00Z`, by: 'reply' }])
+  assert.deepEqual(seen.resumed, [{ id: 'r1', text: `/reply\n\n${RESUMED_OPENING}\nsince 2026-09-16T12:00:00Z`, row: 'reply' }])
 })
 
 /** What the pretend check prints: each new run with what it is for, and its branch when one is given. */

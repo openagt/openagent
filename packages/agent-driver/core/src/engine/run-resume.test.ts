@@ -513,6 +513,29 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
   }
 })
 
+test("on a machine shared by a team, each message's start says who sent it: the run's first prompt its person, a line from its inbox whoever wrote it, a resume whoever said it", async () => {
+  const repo = await testRepo()
+  try {
+    const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, teamOwner: 'suleimansh' }
+    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
+    const chatty: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'First turn done.' }, { text: 'Second turn done.' }] }).start(opts)
+        return wrap(fake, async () => {
+          if (fake.prompts.length === 0) await appendInbox(inboxPath(opts.cwd), { kind: 'message', text: 'also add a test', by: rom })
+        })
+      },
+    }
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', by: rom, driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, modules: testModules() })
+    const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
+    assert.deepEqual(starts.map(l => l['by']), [{ login: 'suleimansh', name: 'Suleiman Shahbari' }, rom, rom])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a message that says how far to take the work changes the run\'s level from it on: the sentence after it and every later one, and the record', async () => {
   const repo = await testRepo()
   try {

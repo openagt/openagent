@@ -43,7 +43,7 @@ export interface RunnerMark extends Lasting {
   host: string
   /** The run's process on that machine, while it runs. */
   pid?: number
-  /** Who resumed the run last, and when (`run --resume --by`): a scheduler's row, which counts the run as its own from then on. Not kept past the next resume. */
+  /** Who resumed the run last, and when (`run --resume --row`): a scheduler's row, which counts the run as its own from then on. Not kept past the next resume. */
   resumed?: { by: string; at: string }
 }
 

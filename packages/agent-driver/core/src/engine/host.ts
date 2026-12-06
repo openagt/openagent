@@ -1,11 +1,13 @@
-import { rm, stat } from 'node:fs/promises'
+import { appendFile, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
+import { join } from 'node:path'
 import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
-import { deleteRun, findRun, patchRun } from '../record-store.js'
+import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
+import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT } from '@openagt/hooks'
 import { sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, runEvents, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, runProfile } from './profile.js'
@@ -234,6 +236,13 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
         // Gone between the look and the signal.
         throw new Error('Its process had already ended.')
       }
+      // The signal says nothing of who sent it: the run's log does, before the end its process writes.
+      await noteOn(placeOf(run.project), run.id, { act: STOPPED_ACT, ...byField(opts.by) }, logs)
+    },
+
+    async note(run, act) {
+      if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
+      await noteOn(placeOf(run.project), run.id, act, logs)
     },
 
     async delete(run) {
@@ -334,6 +343,19 @@ function isCopyPullRequest(value: unknown): value is { repo: string; number: num
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
+/**
+ * Write in a run's log what was done to it from outside its agent (`RunHost.note`): in the diary of
+ * its checkout while it has one, which its process copies onto its record as each leg ends; and on
+ * its record too, once it ended, when no process of it will. Never throws: the deed is done.
+ */
+async function noteOn(dir: string, id: string, act: RunAct, logs: RecordDeps): Promise<void> {
+  const line = { kind: 'act', ...act, at: new Date().toISOString() }
+  const folder = await ownFolder(dir, id).catch(() => undefined)
+  if (folder !== undefined) await appendFile(join(liveDir(folder.path), logDiaryFile(id)), JSON.stringify(line) + '\n').catch(() => {})
+  const live = folder !== undefined ? await liveCard(folder.path, id) : undefined
+  if (live?.status !== 'running') await appendDiary(dir, id, [line], logs).catch(() => false)
+}
+
 /** Whether the run's live card says it is working, on `here`, under a process that is alive. */
 async function workingHere(dir: string, id: string, here: string, isAlive: (pid: number) => boolean): Promise<boolean> {
   const card = await liveCard(await checkoutOf(dir, id), id)

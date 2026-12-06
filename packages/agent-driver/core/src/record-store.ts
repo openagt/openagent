@@ -248,6 +248,35 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
 }
 
 /**
+ * Add lines at the end of a run's diary, as kept in the project's data: what was done to a run that
+ * has ended, from outside it (`RunHost.note`). True when its diary has them now; false when there
+ * is no such run.
+ */
+export async function appendDiary(root: string, id: string, lines: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<boolean> {
+  const r = resolveRecordDeps(deps)
+  let card: RunCard | undefined
+  const result = await r.funnel(root, async data => {
+    card = undefined
+    const files = await locate(data, id, r)
+    if (!files) return
+    await r.write(files.diary, formatDiary([...parseDiary(await r.read(files.diary).catch(() => '')), ...lines]))
+    card = parseRunCard(await r.read(files.card).catch(() => ''))
+  })
+  kept.delete(root)
+  const found: RunCard | undefined = card
+  if (found === undefined) return false
+  for (const copy of await copiedInto(root, found, r)) {
+    await r.funnel(copy, async data => {
+      const person = await copyEntry(data, id, r)
+      if (person === undefined) return
+      const diary = join(data, COPIES_DIR, person, runDiaryFile(id))
+      await r.write(diary, formatDiary([...parseDiary(await r.read(diary).catch(() => '')), ...lines]))
+    })
+  }
+  return result.ok
+}
+
+/**
  * Delete a run: its card, its diary, and any other file named after its id that another package
  * keeps beside them (`<id>.<anything>`). Answers whether it was there.
  */

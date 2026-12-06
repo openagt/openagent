@@ -62,7 +62,7 @@ export interface TickDeps {
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; account?: string; gitAccount?: string }) => Promise<void>
   /** Continue an ended run in its own process, with the text it is told and the row that resumes it, on the account picked for it; resolves once it is spawned. */
-  resume: (run: { id: string; text: string; by: string; account?: string }) => Promise<void>
+  resume: (run: { id: string; text: string; row: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
   stopped?: () => boolean
   log?: (line: string) => void
@@ -291,7 +291,7 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
       continue
     }
     try {
-      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), by: command.name, ...(why.account !== undefined ? { account: why.account } : {}) })
+      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(why.account !== undefined ? { account: why.account } : {}) })
       running.push(run)
       resumed.push(run)
       decided.push({ outcome: `resumed ${run}`, started: { id: run, at: now.toISOString() } })

@@ -1,4 +1,4 @@
-import type { ChoiceOption, DriverEvent, RunEvent } from '@openagt/hooks'
+import { byField, byOf, type ChoiceOption, type DriverEvent, type RunEvent } from '@openagt/hooks'
 import type { AnyDiaryLine } from '../record.js'
 
 /**
@@ -28,6 +28,7 @@ const EVENT_KINDS: Record<RunEvent['kind'], true> = {
   'session-update': true,
   screen: true,
   log: true,
+  act: true,
   error: true,
   'pull-request': true,
   branch: true,
@@ -70,8 +71,14 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     }
     // The lines agent-driver's own log writes (its `session-log.ts`): a driver event per kind, the
     // agent's session id, and the question a turn ended on as the gate the dashboard shows.
+    // Who sent a message is read as far as it names someone: a diary is a file anyone with the project can write.
     case 'start':
-    case 'steered':
+    case 'steered': {
+      const { kind, by, ...rest } = line
+      return { kind: 'driver', event: { type: kind, ...rest, ...byField(byOf(by)) } as DriverEvent }
+    }
+    case 'act':
+      return typeof line['act'] === 'string' && line['act'] !== '' ? { kind: 'act', act: line['act'], ...byField(byOf(line['by'])) } : undefined
     case 'queued':
     case 'unqueued':
     case 'action':

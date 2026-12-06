@@ -312,6 +312,7 @@ export class CodexSession implements DriverSession {
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.skills !== undefined ? { skills: opts.skills } : {}),
         ...(opts.images !== undefined ? { images: opts.images } : {}),
+        ...(opts.by !== undefined ? { by: opts.by } : {}),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, opts.signal),
