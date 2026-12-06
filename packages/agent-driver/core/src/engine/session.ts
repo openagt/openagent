@@ -110,11 +110,14 @@ interface Queued {
   repos?: string[]
   /** The images it goes with, by their names in the image store. */
   images?: string[]
+  /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
+  line?: PromptLine
 }
 
 /** An inbox line as the prompt it becomes, with the level its message carries. */
 function queued(line: PromptLine): Queued {
   return {
+    line,
     prompt: promptOf(line),
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
@@ -177,10 +180,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       let held: InboxLine[] = []
       // What the last turn's agent was still running when a restart ended it.
       let cutOff: string[] = []
+      // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
+      let sentCount = 0
       try {
         for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
+          sentCount = i + 1
           await level.take(publish)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
           const told = given !== undefined ? await repos.add(given) : undefined
@@ -235,9 +241,11 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // The card says ended now, so a line written from here on goes to the project's resume
       // hook, which waits for this process. What is in the inbox was written before: this
       // process's to send. A stopped run was stopped on purpose; what reached it is dropped. A paused
-      // one keeps it, for when it goes on (`restart.ts`).
+      // one keeps it, for when it goes on (`restart.ts`), with the prompts this process owed and never sent.
       if (end.status === 'paused') {
-        leg.unread = [...held, ...(await takeInbox(inbox))]
+        // The queue's prompts never sent came first: lines a resume or the inbox owed the agent before this turn took more.
+        const unsent = queue.slice(sentCount).flatMap(each => (each.line !== undefined ? [each.line] : []))
+        leg.unread = [...unsent, ...held, ...(await takeInbox(inbox))]
         leg.cutOff = cutOff
       }
       if (end.status === 'stopped' || stopped.aborted) break
