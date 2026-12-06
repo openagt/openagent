@@ -1,0 +1,34 @@
+import { strict as assert } from 'node:assert'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { worktreePath } from '@openagt/git-branches'
+import { git, removeRepo, testRepo } from '../engine/test-repo.js'
+import { liveDir } from '../engine/live-card.js'
+import { logCardFile } from '../session-log.js'
+import type { RunCard } from '../record.js'
+import { workingCard } from './run-reads.js'
+
+// A working run as a reader that tells runs by their branch reads it (ticket-platform#18).
+
+test("a working run's first leg is read with its live card over its record: the marker names no branch, the live card does; a run that ended is its record", async () => {
+  const repo = await testRepo()
+  try {
+    const id = '2026-12-06T18-30-18-952Z'
+    const checkout = worktreePath(repo, id)
+    await git(['worktree', 'add', '-b', `agent-${id}`, checkout], repo)
+    await mkdir(liveDir(checkout), { recursive: true })
+    await writeFile(join(liveDir(checkout), logCardFile(id)), JSON.stringify({ id, startedAt: '2026-12-06T18:30:19.200Z', turnStartedAt: '2026-12-06T18:30:19.200Z', status: 'running', branch: `agent-${id}`, caller: { host: 'experiment', pid: 560348, workspace: checkout } }))
+    // The marker as the run wrote it as it started: running, the account it works as, no branch.
+    const marker: RunCard = { id, startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'experiment', gitAccount: 'suleimansh-agent' } }
+    const read = await workingCard(repo, marker)
+    assert.equal(read.branch, `agent-${id}`)
+    assert.equal(read.turnStartedAt, '2026-12-06T18:30:19.200Z')
+    assert.equal(read.caller?.['gitAccount'], 'suleimansh-agent', "what only the record knows stays")
+    const ended: RunCard = { ...marker, status: 'done', endedAt: '2026-12-06T18:35:42.000Z', branch: `agent-${id}` }
+    assert.equal(await workingCard(repo, ended), ended)
+    assert.deepEqual(await workingCard(repo, { ...marker, id: '2026-12-06T18-40-00-000Z' }), { ...marker, id: '2026-12-06T18-40-00-000Z' }, 'no folder: its record')
+  } finally {
+    await removeRepo(repo)
+  }
+})

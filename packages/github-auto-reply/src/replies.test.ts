@@ -619,11 +619,11 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.equal((await readOwed(owedPath(dir, 'r1')))[0]!.done?.how, url('a1'), 'cleared by the reply that answered it')
 
     // A word after it ended is handed, as before. One that lands after that hand and before the turn it woke begins is
-    // handed to that turn, not lost; the handed one is owed once the run has it.
+    // handed to that turn, not lost.
     said.push(lineComment('r3', 'Ping.', '2026-12-06T15:25:00Z'))
     clock = Date.parse('2026-12-06T15:25:10Z')
     assert.deepEqual(who(await look()), ['r1'])
-    assert.deepEqual(await owed(), ['r1 done', 'r2 done'], 'not owed before the run has it')
+    assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3'], 'owed as it is handed: the run may answer it before a look sees it took it (ticket-platform#18)')
     said.push(lineComment('r4', 'One more.', '2026-12-06T15:25:30Z'))
     runs = [working('2026-12-06T15:25:40.000Z')]
     clock = Date.parse('2026-12-06T15:25:50Z')
@@ -762,4 +762,72 @@ test("what agents wrote is read apart, with OpenAgent's mark or the agent's line
     { body: 'Done.\n\n<!-- openagent -->', at: AFTER, by: 'brillout-agent', url: 'https://github.com/o/r/pull/1#c-brillout-agent' },
     { body: 'Removed.\n\n<!-- openagent -->', at: AFTER, by: 'brillout-agent', url: 'u-reply', thread: 'https://github.com/o/r/pull/1#discussion_r1' },
   ])
+})
+
+test("ticket-platform#18: a first leg's comment is handed mid-turn, its run read with its live card, which names its branch; a comment told the scheduler is owed at once; an open line wakes no run its account wrote on since, nor one the last look just handed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-tp18-'))
+  try {
+    const prUrl = 'https://github.com/suleimansh/ticket-platform/pull/18'
+    const said: Record<string, unknown>[] = []
+    let etag = 0
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]`
+      if (args[3]!.startsWith('query=mutation')) return '{}'
+      return JSON.stringify(answer([pr(18, { url: prUrl, isCrossRepository: true, headRefName: 'agent-r1', headRepository: { nameWithOwner: 'suleimansh-agent/ticket-platform' }, comments: { nodes: said } })]))
+    }
+    const git = async () => 'https://github.com/suleimansh/ticket-platform.git\n'
+    const asked = (at: string, n: number) => ({ ...comment('suleimansh', 'Owed test comment: please answer this with the single word received.', at, 'OWNER', `IC_${n}`), url: `${prUrl}#issuecomment-${n}` })
+    const received = (at: string) => ({ ...comment('suleimansh-agent', 'received\n\n<!-- openagent -->', at, 'NONE', 'IC_9'), url: `${prUrl}#issuecomment-9` })
+    // The record of a first leg while it works: the marker written as it started, which names no branch. Its live card does.
+    const marker: RunCard = { id: 'r1', startedAt: '2026-12-06T18:30:19.200Z', status: 'running', caller: { host: 'this-box', gitAccount: 'suleimansh-agent', runner: { host: 'this-box' } } }
+    const working = async (_dir: string, card: RunCard): Promise<RunCard> => (card.status === 'running' ? { ...card, branch: 'agent-r1', turnStartedAt: card.turnStartedAt ?? card.startedAt } : card)
+    const ended = (endedAt: string, turnStartedAt = marker.startedAt): RunCard => ({ ...marker, status: 'done', branch: 'agent-r1', turnStartedAt, endedAt })
+    const handed: string[] = []
+    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text), true)
+    let runs: RunCard[] = [marker]
+    let clock = 0
+    const look = (cache: string) => {
+      const at = (iso: string) => ((clock = Date.parse(iso)), listReplies(dir, { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => clock, working }))
+      return at
+    }
+    const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => `${line.url.split('#')[1]}${line.done ? ' done' : ''}${line.woken ? ' woken' : ''}`)
+
+    // 1. Asked at 18:31:03, while the first leg works: handed at once, and owed.
+    said.push(asked('2026-12-06T18:31:03Z', 1))
+    const first = look('first.json')
+    assert.deepEqual(await first('2026-12-06T18:31:10Z'), [])
+    assert.deepEqual(handed.map(text => text.split('\n')[0]), [`New on your pull request #18 (${prUrl}):`])
+    assert.deepEqual(await owed(), ['issuecomment-1'])
+
+    // 3a. Its turn ends at 18:31:20 with the line open. The look right after the one that handed it wakes nothing: the
+    // agent may be answering; the next one does, once.
+    runs = [ended('2026-12-06T18:31:20.000Z')]
+    assert.deepEqual(await first('2026-12-06T18:31:25Z'), [], 'handed by the last look: not yet')
+    assert.deepEqual((await first('2026-12-06T18:31:40Z')).map(a => a.text.split('\n')[0]), ['On GitHub, you were handed these and have not cleared them:'])
+
+    // 2. On another look's cache, a comment that came once the run ended is told the scheduler, and owed as it is
+    // told: the agent that answers it and clears it before any look sees it took it finds it there.
+    said.length = 0
+    await rm(owedPath(dir, 'r1'))
+    said.push(asked('2026-12-06T18:36:00Z', 2))
+    runs = [ended('2026-12-06T18:35:42.000Z')]
+    const second = look('second.json')
+    assert.deepEqual(who(await second('2026-12-06T18:36:33Z')), ['r1'])
+    assert.deepEqual(await owed(), ['issuecomment-2'])
+    // Not taken yet (the row's cap is held): told again as it was, never as one it owes since it ended.
+    assert.deepEqual((await second('2026-12-06T18:36:34Z')).map(a => a.text.includes('have not cleared')), [false])
+    assert.deepEqual((await second('2026-12-06T18:36:37Z')).map(a => a.text.includes('have not cleared')), [false], 'a look later too: it was handed after the run ended')
+
+    // 3b. It went on, answered with a plain "received" at 18:36:43 and ended without clearing it: no rule reads that
+    // reply as the answer, but its account wrote there since the comment came, so it is not woken for it.
+    runs = [{ ...marker, turnStartedAt: '2026-12-06T18:36:35.000Z' }]
+    assert.deepEqual(await second('2026-12-06T18:36:40Z'), [])
+    said.push(received('2026-12-06T18:36:43Z'))
+    runs = [ended('2026-12-06T18:36:50.000Z', '2026-12-06T18:36:35.000Z')]
+    assert.deepEqual(await second('2026-12-06T18:36:55Z'), [])
+    assert.deepEqual(await second('2026-12-06T18:37:10Z'), [], 'nor later')
+    assert.deepEqual(await owed(), ['issuecomment-2'], 'still open on its page: the agent clears it')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

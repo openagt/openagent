@@ -79,6 +79,18 @@ export async function liveCard(folder: string, id: string): Promise<RunCard | un
   return raw === undefined ? undefined : parseRunCard(raw)
 }
 
+/**
+ * A run's card as it stands while it works: its record's, with the live card in its folder over it
+ * ({@link standing}). A first leg's record is the marker written as it started until it ends, which
+ * names no branch yet: a reader that tells a run by its branch reads this one. `dir` is where the
+ * project's runs work, or the sessions home. A run that does not work is its record.
+ */
+export async function workingCard(dir: string, card: RunCard): Promise<RunCard> {
+  if (card.status !== 'running') return card
+  const folder = await folderOf(dir, card.id)
+  return (folder && standing(card, await liveCard(folder.path, card.id))) ?? card
+}
+
 /** What reading a host's runs works with. */
 export interface RunReadsDeps {
   /** The host's id, which its summaries name. */

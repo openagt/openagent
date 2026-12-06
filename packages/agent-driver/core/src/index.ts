@@ -93,5 +93,5 @@ export {
 export { accountRotation, UsageLimitError, type AccountsOption } from './accounts/rotation.js'
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'
-export { summaryOf, standing, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'
+export { summaryOf, standing, workingCard, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'
 export { fromDiaryLine, eventsOf } from './reads/run-events.js'
