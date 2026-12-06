@@ -15,7 +15,6 @@ import { promptWithContext } from '../lib/use-context-set.js'
 import { keepDraft, keepDraftImages, stashPendingDraft } from '../lib/draft-handoff.js'
 import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
 import { Composer, type ComposerHandle } from './Composer.js'
-import { Dots } from './ToolCalls.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { shortcut } from '../lib/shortcut.js'
 import { useIsMobile } from '../lib/use-mobile.js'
@@ -24,10 +23,6 @@ import { cn } from '../lib/utils.js'
 import { useAttention } from '../lib/use-attention.js'
 import { SetupItemsLine } from './Attention.js'
 
-/** The note while the start is asked for: what the chat's first line says next. */
-const STARTING = 'Starting session'
-/** How long a start is asked for before the note says so: a refusal in less is not preceded by a flash of it. */
-const STARTING_SAID_AFTER_MS = 300
 
 
 // Start a run in the selected project (#405): a free-text box, where `/` lists the project's
@@ -84,13 +79,6 @@ export function StartAgentForm({
   toggleContext: (path: string) => void
 }) {
   const [note, setNote] = useState<string | null>(null)
-  const [startingSaid, setStartingSaid] = useState(false)
-  useEffect(() => {
-    setStartingSaid(false)
-    if (note !== STARTING) return
-    const timer = setTimeout(() => setStartingSaid(true), STARTING_SAID_AFTER_MS)
-    return () => clearTimeout(timer)
-  }, [note])
   const { busy, error, reset, start } = useStartAgent()
   const composerRef = useRef<ComposerHandle>(null)
   const phone = useIsMobile()
@@ -140,8 +128,10 @@ export function StartAgentForm({
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
+  // While the start is asked for, the form says nothing of it: the run's page, a moment later, says
+  // what goes on in its log's last row ("Starting Claude Code").
   const submit = async (text: string, { images }: { images: string[] }) => {
-    setNote(STARTING)
+    setNote(null)
     const { publish: _publish, ...unpublished } = startPicks(preferences)
     const withImages = images.length > 0 ? { images } : {}
     const result = await start(projectId, promptWithContext(text, noProject ? [] : [...context]), {
@@ -152,7 +142,6 @@ export function StartAgentForm({
       ...(noProject ? { ...unpublished, publish: publishPick } : startPicks(preferences)),
       ...(host ? { host: host.id } : {}),
     })
-    setNote(null)
     if (result) {
       // Show the run in the Runs rail immediately (#405): its tool writes the run's card a beat
       // later, so seed an optimistic row with the typed prompt until the real one takes over.
@@ -237,15 +226,7 @@ export function StartAgentForm({
                 </span>
               </p>
             ))}
-            {note === STARTING && startingSaid && !error && (
-              // In the words of the chat's own row while a session is set up (`SessionLine.tsx`): the
-              // page that opens a moment later goes on saying it.
-              <p role="status" className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
-                <Dots />
-                <span className="text-shimmer">{note}</span>
-              </p>
-            )}
-            {note !== STARTING && note && !error && <p role="status" className="px-2 text-xs text-muted-foreground">{note}</p>}
+            {note && !error && <p role="status" className="px-2 text-xs text-muted-foreground">{note}</p>}
           </>
         }
       />
