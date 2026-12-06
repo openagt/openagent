@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { handWhileWorking, listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
+import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
 import { open, owe, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
@@ -121,8 +121,7 @@ interface Handed {
   /** What a run is given by it once it is taken ({@link Given}), and from when its window counts. */
   keys?: string[]
   since?: string
-  /** The comments the run owes once it is taken, and the ones it was woken for. */
-  owed?: Owing[]
+  /** The comments it reminds the run it owes: once it is taken, the run was woken for them. */
   wake?: string[]
 }
 
@@ -335,13 +334,13 @@ export type Told = { run: string; text: string } | { for: string; branch?: strin
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
  * none), with the account that puts it: a continued run's own. A new run's, who called last. For a
  * run, what it is given, by {@link keyOf}, and from when its window of what is new counts, and the
- * comments it will owe once it has them (`owed`). `hand`: the run works, and its words are handed to
+ * comments it owes from when they are handed (`owed`). `hand`: the run works, and its words are handed to
  * it at once, in its turn under way, never told the scheduler. `wake`: the comments it owes still, by
  * their addresses, that the words remind it of: it ended with them open.
  */
 export type Answer = Told & { seen: string[]; by?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[] }
 
-/** A comment a run will owe once it has it: its address, and it on one line. */
+/** A comment a run owes once it is handed it: its address, and it on one line. */
 export type Owing = Pick<OwedLine, 'url' | 'said'>
 
 /**
@@ -506,7 +505,7 @@ function isHanded(value: unknown): value is Handed {
   return (
     typeof h === 'object' && h !== null && (typeof h.run === 'string' || typeof h.for === 'string') && Array.isArray(h.seen) && h.seen.every(id => typeof id === 'string') && typeof h.at === 'number' && (h.as === undefined || typeof h.as === 'string') &&
     (h.keys === undefined || (Array.isArray(h.keys) && h.keys.every(key => typeof key === 'string'))) && (h.since === undefined || typeof h.since === 'string') &&
-    (h.owed === undefined || (Array.isArray(h.owed) && h.owed.every(one => typeof one?.url === 'string' && typeof one.said === 'string'))) && (h.wake === undefined || (Array.isArray(h.wake) && h.wake.every(url => typeof url === 'string')))
+    (h.wake === undefined || (Array.isArray(h.wake) && h.wake.every(url => typeof url === 'string')))
   )
 }
 
@@ -553,10 +552,12 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
  * scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
  * since then too. What an earlier look handed and a run has taken since gets its 👀 first, each as
  * its run's account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs
- * use), and its comments go on the run's owed list. What came for a run that works is not told the
- * scheduler: it is handed to the run at once (`hand`), in its turn under way, owed and given its 👀
- * as it is. A whole read clears what a run's account answered of what it owes ({@link answeredBy}),
- * and a run that ended with a comment open is woken for it, once. Throws when GitHub cannot answer.
+ * use). A working run is read as it stands, its live card over its record. What came for a run that
+ * works is not told the scheduler: it is handed to the run at once (`hand`), in its turn under way,
+ * owed and given its 👀 as it is; what is told the scheduler for an ended run is owed as it is told.
+ * A whole read clears what a run's account answered of what it owes ({@link answeredBy}); a run that
+ * ended with a comment open is woken for it once, unless a look has not seen it yet or its account
+ * wrote on its thread since it came. Throws when GitHub cannot answer.
  */
 export async function listReplies(
   repo: string,
@@ -574,12 +575,16 @@ export async function listReplies(
     hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
+    /** A run's card as it stands while it works, given where its runs work: its record's, with its live card over it. */
+    working?: (dir: string, card: RunCard) => Promise<RunCard>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the sessions with no project that worked on a copy of it, whose folders are in the sessions home.
   const copies = new Set<string>()
-  const cards = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo)).map(card => (copies.add(card.id), card))]))()
+  const listed = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo)).map(card => (copies.add(card.id), card))]))()
   const dirOf = (run: string) => (copies.has(run) ? sessionsHome() : repo)
+  // A working run's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
+  const cards = await Promise.all(listed.map(card => (deps.working ?? workingCard)(dirOf(card.id), card)))
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
   const host = deps.host ?? hostname()
@@ -588,7 +593,7 @@ export async function listReplies(
   const now = (deps.now ?? Date.now)()
   const cache = deps.cache ?? (await lookedPath(repo))
   const looked = await readLooked(cache)
-  /** The run has the comments `owed`, handed at `at`, and was woken for the ones of `wake`. */
+  /** The run is handed the comments `owed` at `at`, and was woken for the ones of `wake`. */
   const oweTo = async (run: string, owed: readonly Owing[], at: number, wake: readonly string[] = []): Promise<void> => {
     if (owed.length === 0 && wake.length === 0) return
     const handed = new Date(at).toISOString()
@@ -606,7 +611,7 @@ export async function listReplies(
     await markSeen(repo, handed.seen, handed.as, actAs)
     if (handed.run === undefined) continue
     if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
-    await oweTo(handed.run, handed.owed ?? [], handed.at, handed.wake)
+    await oweTo(handed.run, [], handed.at, handed.wake)
   }
   const kept = { ...(given.length > 0 ? { given } : {}) }
   // Nothing to resume or hand to, no thread to start for and nothing waiting asks GitHub nothing.
@@ -641,7 +646,7 @@ export async function listReplies(
   }
   const toScheduler = found.filter(answer => !answer.hand)
   // What this machine's runs owe: what their account answered since is cleared; a run that ended with a comment open is woken for it, once.
-  const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk])
+  const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk].map(came => ({ came, thread })))
   const replies = threads.flatMap(thread => thread.replies)
   for (const card of mine) {
     const as = typeof card.caller?.['gitAccount'] === 'string' ? card.caller['gitAccount'] : undefined
@@ -649,12 +654,18 @@ export async function listReplies(
     if (open(before).length === 0) continue
     // What its account answered, by the comment's address: written over the list as it is now, so a line the agent cleared meanwhile stays as it said.
     const answered = new Map(open(before).flatMap(line => {
-      const reply = answeredBy(line, comments.find(c => c.url === line.url), replies, as)
+      const reply = answeredBy(line, comments.find(c => c.came.url === line.url)?.came, replies, as)
       return reply === undefined ? [] : [[line.url, { at: reply.at, how: reply.url ?? 'replied' }] as const]
     }))
     const standing = answered.size === 0 ? before : await updateOwed(owedOf(card.id), lines => lines.map(line => (line.done === undefined && answered.has(line.url) ? { ...line, done: answered.get(line.url)! } : line)))
     if (card.status === 'running' || card.endedAt === undefined) continue
-    const owes = open(standing).filter(line => line.woken === undefined)
+    // Woken once for a line it had before it ended, that a look has seen since (one handed by the last look may be answered
+    // in a moment), and that its account wrote nothing on since it came: such a reply may answer it in words no rule reads.
+    const owes = open(standing).filter(line => {
+      const on = comments.find(c => c.came.url === line.url)
+      const repliedSince = on !== undefined && on.thread.replies.some(reply => (as === undefined || reply.by?.toLowerCase() === as.toLowerCase()) && Date.parse(reply.at) > Date.parse(on.came.at))
+      return line.woken === undefined && Date.parse(line.handed) < Date.parse(card.endedAt!) && looked.wholeAt !== undefined && Date.parse(line.handed) < looked.wholeAt && !repliedSince
+    })
     if (owes.length === 0) continue
     const reminder = ['On GitHub, you were handed these and have not cleared them:', ...owes.map(line => `- ${line.said} (${line.url})`)].join('\n')
     const wake = owes.map(line => line.url)
@@ -664,6 +675,8 @@ export async function listReplies(
     else toScheduler.push({ run: card.id, text: reminder, seen: [], wake, ...(as !== undefined ? { as } : {}) })
   }
   const answers = (await asCallers(toScheduler, deps.calledAs ?? (writer => calledAs(writer)))).map(answer => ({ ...answer, text: withClearing(answer) }))
+  // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it.
+  for (const answer of answers) if ('run' in answer) await oweTo(answer.run, answer.owed ?? [], now)
   const handed = answers.map(
     (a): Handed => ({
       ...('run' in a ? { run: a.run } : { for: a.for }),
@@ -672,7 +685,6 @@ export async function listReplies(
       at: now,
       ...(a.keys !== undefined ? { keys: a.keys } : {}),
       ...(a.since !== undefined ? { since: a.since } : {}),
-      ...(a.owed !== undefined ? { owed: a.owed } : {}),
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
