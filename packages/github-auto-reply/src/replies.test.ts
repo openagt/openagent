@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { WHOLE_READ_EVERY_MS, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { WHOLE_READ_EVERY_MS, answersFor, type Answer, forgetLooks, goneFrom, listReplies, noLongerAsked, parseThreads, repliesArgs, seenArgs } from './replies.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -151,11 +151,18 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     url: 'https://github.com/o/r/issues/5',
     title: 'Issue 5',
     calls: [
-      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', short: '@rom opened #5: /agent add a README', url: 'https://github.com/o/r/issues/5', seen: 'I_5', by: 'rom' },
-      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
+      { at: BEFORE, line: '@rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', short: '@rom opened #5: /agent add a README', body: '/agent add a README', url: 'https://github.com/o/r/issues/5', seen: 'I_5', by: 'rom' },
+      { at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', body: '/agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
     ],
-    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
+    talk: [{ at: AFTER, line: '@rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' }],
     broken: [],
+    // Everyone's words, a passer-by's too: what tells whether the run's account answered one.
+    written: [
+      { by: 'rom', at: BEFORE, body: '/agent add a README' },
+      { by: 'rom', at: AFTER, body: '/agent in English.' },
+      { by: 'rom', at: AFTER, body: 'Thanks.' },
+      { by: 'someone', at: AFTER, body: '/agent please' },
+    ],
   })
 })
 
@@ -584,7 +591,7 @@ test("what lands on a working run's thread is queued to it at once, for after it
     said.push(lineComment('r0', 'Use the helper.', '2026-12-06T15:05:00Z'), lineComment('r1', "Why? Let's remove?", '2026-12-06T15:18:34Z'))
     red = '2026-12-06T15:15:00Z'
     assert.deepEqual(await look(), [], 'the scheduler is told nothing: the run has it')
-    assert.deepEqual(texts(), ['The check "test" failed on #3841.\nu-test\n\n@brillout on #3841, src/a.ts line 3: Why? Let\'s remove?\nhttps://github.com/o/r/pull/3841#discussion_r1'])
+    assert.deepEqual(texts(), ['The check "test" failed on #3841.\nu-test\n\n@brillout on #3841, src/a.ts line 3: Why? Let\'s remove?\nhttps://github.com/o/r/pull/3841#discussion_r1\n\nAnswer only what you have not answered yet.'])
     assert.equal(queued[0]!.run, 'r1')
     assert.equal(queued[0]!.message.later, true)
     assert.equal(queued[0]!.message.group, 'github', 'the next of them joins it while it waits')
@@ -596,7 +603,7 @@ test("what lands on a working run's thread is queued to it at once, for after it
     assert.equal(queued.length, 1)
     said.push(lineComment('r2', 'And rename it.', '2026-12-06T15:19:10Z'))
     await look()
-    assert.deepEqual(texts().slice(1), ['@brillout on #3841, src/a.ts line 3: And rename it.\nhttps://github.com/o/r/pull/3841#discussion_r2'])
+    assert.deepEqual(texts().slice(1), ['@brillout on #3841, src/a.ts line 3: And rename it.\nhttps://github.com/o/r/pull/3841#discussion_r2\n\nAnswer only what you have not answered yet.'])
 
     // The person removed the queued prompt, or it was the next turn's prompt: either way the run was given it. Its turn
     // ended at 15:20 with all of it given: nothing is handed, the red check it may have chosen to leave neither.
@@ -610,7 +617,7 @@ test("what lands on a working run's thread is queued to it at once, for after it
     said.push(lineComment('r4', 'One more.', '2026-12-06T15:25:30Z'))
     runs = [working('2026-12-06T15:25:40.000Z')]
     assert.deepEqual(await look(), [])
-    assert.deepEqual(texts().slice(2), ['@brillout on #3841, src/a.ts line 3: One more.\nhttps://github.com/o/r/pull/3841#discussion_r4'], 'the handed word is not queued again')
+    assert.deepEqual(texts().slice(2), ['@brillout on #3841, src/a.ts line 3: One more.\nhttps://github.com/o/r/pull/3841#discussion_r4\n\nAnswer only what you have not answered yet.'], 'the handed word is not queued again')
 
     // A run that ended as its words came does not have them: they are handed at the next look, once it ended.
     takes = false
@@ -629,7 +636,89 @@ test('a working run of another machine is left to it; one of this machine has on
   const threads = parseThreads(answer([pr(1, { comments: { nodes: [comment('rom', 'Before.', '2026-12-06T15:00:00Z', 'OWNER', 'IC_0'), comment('rom', 'During.', '2026-12-06T15:18:00Z', 'OWNER', 'IC_1')] } })]))
   const going = (host: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt: '2026-12-06T15:12:00.000Z', status: 'running', branch: 'b1', caller: { host, runner: { host } } })
   assert.deepEqual(answersFor(threads, [going('other-box')], 'this-box'), [])
-  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [{ run: 'r1', text: '@rom on #1: During.\nhttps://github.com/o/r/pull/1#c-rom', seen: ['IC_1'], keys: ['IC_1@2026-12-06T15:18:00Z'], since: '2026-12-06T15:12:00.000Z', queue: true }])
+  assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box'), [{ run: 'r1', text: '@rom on #1: During.\nhttps://github.com/o/r/pull/1#c-rom\n\nAnswer only what you have not answered yet.', parts: [{ key: 'IC_1@2026-12-06T15:18:00Z', text: '@rom on #1: During.\nhttps://github.com/o/r/pull/1#c-rom' }], seen: ['IC_1'], keys: ['IC_1@2026-12-06T15:18:00Z'], since: '2026-12-06T15:12:00.000Z', queue: true }])
   assert.deepEqual(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T15:12:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }]), [], 'given: never again')
   assert.deepEqual(who(answersFor(threads, [going('this-box')], 'this-box', undefined, [{ run: 'r1', since: '2026-12-06T14:30:00.000Z', keys: ['IC_1@2026-12-06T15:18:00Z'] }])), ['r1'], 'its window began before this turn: what it was not given since is new')
+})
+
+/** A line comment on pull request 3841, in the thread `root` began, or beginning one. */
+const lineSaid = (id: string, login: string, body: string, at: string, root?: string, association = 'OWNER') => ({ ...comment(login, body, at, association, id), path: 'src/a.ts', line: 3, url: `https://github.com/o/r/pull/3841#discussion_${id}`, ...(root !== undefined ? { replyTo: { id: root } } : {}) })
+const onPr = (lines: Record<string, unknown>[], comments: Record<string, unknown>[] = []) => answer([pr(3841, { comments: { nodes: comments }, reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-06T15:00:00Z', url: 'u-r', comments: { nodes: lines } }] } })])
+
+test("what no longer asks a run anything: a line comment its account answered in that comment's thread, a comment it answered with words that link or quote it, one written anew, and one GitHub knows no more; never someone else's answer, one that only fell out of the read, or a red check", async () => {
+  const at = (minute: number) => `2026-12-06T15:${String(minute).padStart(2, '0')}:00Z`
+  const threads = parseThreads(
+    onPr(
+      [
+        lineSaid('r1', 'brillout', 'Why?', at(10)),
+        lineSaid('r1a', 'brillout-agent', 'Because the API needs it.', at(11), 'r1', 'NONE'),
+        lineSaid('r2', 'brillout', 'Rename it?', at(12)),
+        lineSaid('r2a', 'rom', 'Agreed.', at(13), 'r2', 'MEMBER'),
+        lineSaid('r3', 'brillout', 'Edited words.', at(14)),
+      ],
+      [comment('brillout', 'Add a test.', at(15), 'OWNER', 'IC_1'), comment('brillout', 'And docs.', at(16), 'OWNER', 'IC_2'), { ...comment('brillout-agent', '> Add a test.\n\nDone in 3f2a.', at(17), 'NONE', 'IC_3'), url: 'u-3' }],
+    ),
+  )
+  const asked: string[][] = []
+  const gone = async (ids: string[]) => (asked.push(ids), new Set(['r4']))
+  const keys = ['r1@' + at(10), 'r2@' + at(12), 'r3@2026-12-06T15:13:30Z', 'r4@' + at(9), 'r5@' + at(8), 'IC_1@' + at(15), 'IC_2@' + at(16), 'The check "test" failed (u-test).@' + at(5)]
+  assert.deepEqual(await noLongerAsked(threads, keys, 'brillout-agent', gone), ['r1@' + at(10), 'r3@2026-12-06T15:13:30Z', 'IC_1@' + at(15), 'r4@' + at(9)])
+  assert.deepEqual(asked, [['r4', 'r5']], 'GitHub is asked only of the ids the read had none of')
+  assert.deepEqual(await noLongerAsked(threads, keys.slice(0, 2), undefined, gone), [], 'a run that names no account answered nothing')
+})
+
+test('which ids GitHub knows no more is read from the one call that asks of them all; any other failure throws', async () => {
+  const gh: GhRunner = async args => {
+    if (args.at(-1)!.includes('"PRRC_gone"')) throw new Error("gh: Could not resolve to a node with the global id of 'PRRC_gone'")
+    if (args.at(-1)!.includes('"down"')) throw new Error('gh: HTTP 502')
+    return '{}'
+  }
+  assert.deepEqual([...(await goneFrom(gh, '/repo')(['PRRC_here', 'PRRC_gone']))], ['PRRC_gone'])
+  assert.deepEqual([...(await goneFrom(gh, '/repo')(['PRRC_here']))], [])
+  await assert.rejects(goneFrom(gh, '/repo')(['down']), /502/)
+})
+
+test("each look takes out of a working run's queued GitHub message what its account answered meanwhile and what is gone, once; a comment it answered before any look is never queued (vikejs/vike#3841)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-drop-'))
+  try {
+    let lines: Record<string, unknown>[] = []
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(onPr(lines)))
+    const queued: { text: string; parts?: { key: string }[]; note?: string }[] = []
+    const dropped: { group: string; keys: readonly string[] }[] = []
+    const run: RunCard = { id: 'r1', startedAt: '2026-12-06T15:00:00.000Z', turnStartedAt: '2026-12-06T15:00:00.000Z', status: 'running', branch: 'b3841', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } }
+    const look = () =>
+      listReplies('/repo', {
+        gh,
+        actAs: async () => async () => '{}',
+        host: 'this-box',
+        runs: async () => [run],
+        cache: join(dir, 'replies.json'),
+        queue: async (_run, message) => (queued.push(message), true),
+        drop: async (_run, group, keys) => void dropped.push({ group, keys }),
+        gone: async ids => new Set(ids.filter(id => id === 'r4817910313')),
+      })
+    lines = [lineSaid('r1', 'brillout', 'Why?', '2026-12-06T15:10:00Z'), lineSaid('r4817910313', 'brillout', 'Remove it?', '2026-12-06T15:11:00Z'), lineSaid('r3', 'brillout', 'Typo.', '2026-12-06T15:12:00Z')]
+    await look()
+    assert.deepEqual(queued.map(m => m.parts?.map(p => p.key)), [['r1@2026-12-06T15:10:00Z', 'r4817910313@2026-12-06T15:11:00Z', 'r3@2026-12-06T15:12:00Z']])
+    assert.equal(queued[0]!.note, 'Answer only what you have not answered yet.')
+    assert.match(queued[0]!.text, /\n\nAnswer only what you have not answered yet\.$/, 'one plain line, at its end')
+    assert.deepEqual(dropped, [])
+
+    // The agent read the pull request on its own and answered "Why?" in its thread; "Remove it?" was deleted and written again on another line.
+    lines = [lineSaid('r1', 'brillout', 'Why?', '2026-12-06T15:10:00Z'), lineSaid('r1a', 'brillout-agent', 'Because.', '2026-12-06T15:13:00Z', 'r1', 'NONE'), lineSaid('r3', 'brillout', 'Typo.', '2026-12-06T15:12:00Z'), lineSaid('r5', 'brillout', 'Remove it?', '2026-12-06T15:14:00Z')]
+    await look()
+    assert.deepEqual(dropped, [{ group: 'github', keys: ['r1@2026-12-06T15:10:00Z', 'r4817910313@2026-12-06T15:11:00Z'] }])
+    assert.deepEqual(queued.slice(1).map(m => m.parts?.map(p => p.key)), [['r5@2026-12-06T15:14:00Z']], 'the comment written again is a thing of its own')
+    // Once only.
+    await look()
+    assert.equal(dropped.length, 1)
+
+    // A comment its account answered before any look saw it is not queued.
+    lines = [...lines, lineSaid('r6', 'brillout', 'And this?', '2026-12-06T15:15:00Z'), lineSaid('r6a', 'brillout-agent', 'Done.', '2026-12-06T15:15:30Z', 'r6', 'NONE')]
+    await look()
+    assert.equal(queued.length, 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

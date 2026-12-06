@@ -379,6 +379,18 @@ export async function queueWhileWorking(dir: string, id: string, message: Extrac
   return false
 }
 
+/**
+ * Take the parts of `keys` out of the message of `group` queued to the run `id` of `dir`: while a
+ * process of it works here, its inbox has the line, and the message is said again without them, or
+ * taken back with none left; when none works, the line waits with what waits for the run's next leg
+ * and is done there before anything of it is sent. It resumes nothing.
+ */
+export async function dropQueuedParts(dir: string, id: string, group: string, keys: readonly string[], deps: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> = {}): Promise<void> {
+  const line: InboxLine = { kind: 'drop', group, parts: [...keys] }
+  const said = await intoInbox(dir, id, line, deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
+  if (said !== 'taken') await waitFor(dir, id, said === 'idle' ? [line] : said.left, deps.spawnResume)
+}
+
 function placeOf(project: ProjectRef | undefined): string {
   return project?.dir ?? sessionsHome()
 }

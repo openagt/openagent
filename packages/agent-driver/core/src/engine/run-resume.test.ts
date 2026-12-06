@@ -6,7 +6,7 @@ import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
-import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, type RunContext, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
@@ -508,6 +508,34 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'also add a test'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['added']), [PUBLISH_LINES.commit, PUBLISH_LINES.commit], 'the sentence is written apart from each message')
     assert.deepEqual(diary.filter(l => l.kind === 'said').map(l => l['text']), ['First turn done.', 'Second turn done.'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a queued GitHub message that waited while no process of the run worked goes on its resume with only the parts its group's module says still go; with none, not at all; a person's message as it was", async () => {
+  const repo = await testRepo()
+  try {
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
+    const waiting = waitingPath(repo, first.id)
+    const NOTE = 'Answer only what you have not answered yet.'
+    const github = (id: string, ...keys: string[]) => ({ kind: 'message' as const, text: [...keys.map(key => `comment ${key}`), NOTE].join('\n\n'), id, later: true as const, group: 'github', parts: keys.map(key => ({ key, text: `comment ${key}` })), note: NOTE })
+    // Its account answered "a" on GitHub meanwhile.
+    const asked: string[][] = []
+    const github$ = { name: 'github-check', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'check', run: (ctx: RunContext) => void (ctx.queuedParts = { github: async parts => (asked.push(parts.map(part => part.key)), ['a']) }) }] } }
+    await appendInbox(waiting, github('g1', 'a', 'b'))
+    await appendInbox(waiting, { kind: 'message', text: 'and the docs', id: 'm1' })
+    let sent: string[] = []
+    const going: Driver = { id: 'fake', start: async opts => { const fake = await new FakeDriver({ turns: [{ text: 'Ok.' }] }).start(opts); sent = fake.prompts; return fake } }
+    await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules({ also: [github$] }) })
+    assert.deepEqual(sent.map(prompt => prompt.split('\n\n')[0]), ['comment b', 'and the docs'])
+    assert.deepEqual(asked, [['a', 'b']])
+    // All of it answered: the resume sends the person's message alone.
+    await appendInbox(waiting, github('g2', 'a'))
+    await appendInbox(waiting, { kind: 'message', text: 'one more thing', id: 'm2' })
+    await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules({ also: [github$] }) })
+    assert.deepEqual(sent.map(prompt => prompt.split('\n\n')[0]), ['one more thing'])
+    assert.ok((await readDiary(repo, first.id))?.some(line => line.kind === 'unqueued' && line['id'] === 'g2'), 'said taken back, for its page')
   } finally {
     await removeRepo(repo)
   }

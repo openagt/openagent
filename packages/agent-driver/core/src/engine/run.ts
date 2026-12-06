@@ -268,11 +268,13 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
     // What waited for the run: a process before this one took it, or it goes on with it.
     let queued: PromptLine[] = []
+    let promptLine: PromptLine | undefined
     if (opts.inbox) {
       const waiting = await waitingLines(repo, opts.id, card.status === 'waiting')
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
+      if (first.kind === 'message' && first.parts !== undefined) promptLine = first
       opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...publishOf(first) }
     }
 
@@ -312,6 +314,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         ...capOf(mark.context),
         prompt,
         ...(queued.length > 0 ? { queued } : {}),
+        ...(promptLine !== undefined ? { promptLine } : {}),
         ...(resume.images !== undefined ? { images: resume.images } : {}),
         earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },
         mark,

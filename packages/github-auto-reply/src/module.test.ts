@@ -2,7 +2,9 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import replies from './module.js'
+import type { RunContext } from '@openagt/hooks'
+import type { GhRunner } from '@openagt/github'
+import replies, { noLongerAskedOf } from './module.js'
 
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
 
@@ -28,4 +30,20 @@ test("its skill tells a woken agent to answer every comment of its own pull requ
 test('its row lets 4 runs work at once, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
+})
+
+test("its run step has the run ask, just before a queued GitHub message is sent, which of its parts the run's account answered or are gone, read where the run works", async () => {
+  const ctx = { workspace: '/w/run', facts: { github: { account: 'brillout-agent' } } } as unknown as RunContext
+  await replies.hooks['run.step']![0]!.run(ctx)
+  assert.ok(ctx.queuedParts?.['github'], 'its group: the check queues as it')
+  const read = { data: { repository: { issues: { nodes: [] }, pullRequests: { nodes: [{ number: 1, url: 'https://github.com/o/r/pull/1', title: 'x', headRefName: 'b1', isCrossRepository: false, comments: { nodes: [] }, reviews: { nodes: [{ id: 'PRR_1', author: { login: 'rom' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-06T15:00:00Z', url: 'u', comments: { nodes: [
+    { id: 'r1', author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Why?', createdAt: '2026-12-06T15:10:00Z', url: 'u1', path: 'a.ts', line: 3 },
+    { id: 'r1a', author: { login: 'brillout-agent' }, authorAssociation: 'NONE', body: 'Because.', createdAt: '2026-12-06T15:11:00Z', url: 'u1a', path: 'a.ts', line: 3, replyTo: { id: 'r1' } },
+    { id: 'r2', author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'And this?', createdAt: '2026-12-06T15:12:00Z', url: 'u2', path: 'a.ts', line: 9 },
+  ] } }] }, commits: { nodes: [] } }] } } } }
+  const where: (string | undefined)[] = []
+  const gh: GhRunner = async (args, cwd) => (where.push(cwd), args.at(-1)!.startsWith('query=query { nodes') ? '{}' : JSON.stringify(read))
+  const parts = [{ key: 'r1@2026-12-06T15:10:00Z', text: 'Why?' }, { key: 'r2@2026-12-06T15:12:00Z', text: 'And this?' }]
+  assert.deepEqual(await noLongerAskedOf(ctx, parts, gh), ['r1@2026-12-06T15:10:00Z'])
+  assert.deepEqual(where, ['/w/run'])
 })

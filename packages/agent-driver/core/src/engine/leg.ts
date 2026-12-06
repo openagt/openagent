@@ -74,6 +74,11 @@ export interface Leg {
   readonly contextCap?: number
   /** What the agent is sent first: the run's prompt, or what continues it. */
   readonly prompt: string
+  /**
+   * The waiting line that prompt is, when it is a queued message of parts: asked of again just before it
+   * is sent ({@link RunContext.queuedParts}), as the lines after it are.
+   */
+  readonly promptLine?: PromptLine
   /** What waited for the run after that prompt, sent after it in order (`run --resume --inbox`). */
   readonly queued?: readonly PromptLine[]
   /** A text handed to the agent with that prompt alone (`run --attach`). */

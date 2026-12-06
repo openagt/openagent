@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent } from './session-support.js'
-import { appendInbox, imagesOf, takeInbox } from './inbox.js'
+import { appendInbox, dropParts, imagesOf, joinQueued, takeInbox } from './inbox.js'
 import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
@@ -396,6 +396,21 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
         }
         continue
       }
+      // Parts taken out of the message of a group still queued: said again without them, or taken back with none left.
+      if (line.kind === 'drop') {
+        const at = taken.findIndex(one => one.kind === 'message' && one.group === line.group && one.id !== undefined && queued(one.id))
+        const held = taken[at]
+        if (held?.kind !== 'message' || held.id === undefined) continue
+        const kept = dropParts(held, line.parts)
+        if (kept === undefined) {
+          cancelled.add(held.id)
+          emit({ type: 'unqueued', id: held.id })
+        } else if (kept !== held) {
+          taken[at] = kept
+          emit({ type: 'queued', id: held.id, text: kept.text, ...imagesOf(kept) })
+        }
+        continue
+      }
       if (line.kind === 'stop-task') {
         parser.stopTask?.(line.task)
         continue
@@ -406,7 +421,7 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
       const joins = named.kind === 'message' && named.later && named.group !== undefined ? taken.findIndex(one => one.kind === 'message' && one.group === named.group && one.id !== undefined && queued(one.id)) : -1
       const into = taken[joins]
       if (named.kind === 'message' && into?.kind === 'message' && into.id !== undefined) {
-        const joined = { ...into, text: `${into.text}\n\n${named.text}` }
+        const joined = joinQueued(into, named)
         taken[joins] = joined
         emit({ type: 'queued', id: into.id, text: joined.text, ...imagesOf(joined) })
         continue

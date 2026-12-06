@@ -478,6 +478,35 @@ test('a message for later of a group joins the one of its group still queued, on
   assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? `${line.id}: ${line.text}` : line.kind)), ['p: Mine.', 'g3: Third.'], 'what waits for the turn\'s end: the joined one went with its take-back')
 })
 
+test("while the turn works, the parts of a queued GitHub message join by key and a drop takes them out, said again in the log; none left, it is taken back and nothing of it waits; a person's queued message is never touched", async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { appendInbox } = await import('./inbox.js')
+  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-parts-')), 'inbox.jsonl')
+  const agent = drivenProcess()
+  const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'done' }), steer: () => true, withdraw: () => {} }
+  const said: DriverEvent[] = []
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox })
+  const NOTE = 'Answer only what you have not answered yet.'
+  const github = (id: string, ...keys: string[]) => ({ kind: 'message' as const, text: [...keys.map(key => `c ${key}`), NOTE].join('\n\n'), id, later: true as const, group: 'github', parts: keys.map(key => ({ key, text: `c ${key}` })), note: NOTE })
+  const queue = () => said.flatMap(e => (e.type === 'queued' ? [`${e.id}: ${e.text.replace(/\n\n/g, ' | ')}`] : e.type === 'unqueued' ? [`unqueued ${e.id}`] : []))
+  await appendInbox(inbox, github('g1', 'a', 'b'))
+  await appendInbox(inbox, { kind: 'message', text: 'c a', id: 'p', later: true })
+  await appendInbox(inbox, github('g2', 'b', 'c'))
+  await tick(400)
+  assert.deepEqual(queue(), [`g1: c a | c b | ${NOTE}`, 'p: c a', `g1: c a | c b | c c | ${NOTE}`], 'a part it has already is not taken twice')
+  await appendInbox(inbox, { kind: 'drop', group: 'github', parts: ['a', 'c'] })
+  await tick(400)
+  assert.deepEqual(queue().slice(3), [`g1: c b | ${NOTE}`])
+  await appendInbox(inbox, { kind: 'drop', group: 'github', parts: ['b'] })
+  await tick(400)
+  assert.deepEqual(queue().slice(4), ['unqueued g1'])
+  agent.exit(0)
+  const done = await turn
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? `${line.id}: ${line.text}` : line.kind)), ['p: c a'], "nothing of the GitHub message waits; the person's does, as it was")
+})
+
 test('the parser is told the turn is over however it ends, so nothing it holds keeps the process alive', async () => {
   const run = (agent: ReturnType<typeof drivenProcess>, over: () => void, signals: AbortSignal[] = []) =>
     runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals, driver: 'agent', parser: { push: () => [], result: () => ({ text: 'done' }), over } })

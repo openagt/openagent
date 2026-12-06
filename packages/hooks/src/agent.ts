@@ -337,6 +337,11 @@ export interface DriverPromptOptions {
    */
   onInboxLine?: (line: PromptLine, sent: DriverPromptOptions) => Promise<DriverPromptOptions>
   /**
+   * Asked just before a queued message made of parts is sent: the keys of its parts that no longer
+   * go (a module of its group says, {@link RunContext.queuedParts}). None left, it is not sent.
+   */
+  partsGone?: (message: Extract<PromptLine, { kind: 'message' }>) => Promise<readonly string[]>
+  /**
    * A sentence the caller adds after the prompt, and after every inbox line this prompt goes on
    * to send: the agent reads the two as one message, the sentence after an empty line. The `start`
    * event names it apart from the prompt, so a reader can show who said what.
@@ -775,9 +780,11 @@ export type InboxLine =
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
    * session's folder before the message is sent, handing the agent the line saying where. `group`,
    * on a message for later: one of the same group still queued takes its text after its own, one
-   * message for the turn's end, rather than a second one beside it.
+   * message for the turn's end, rather than a second one beside it. A message of a group may be
+   * made of `parts`, each named by its key: one of its group still queued takes the parts it lacks,
+   * a `drop` line takes parts out, and its text is its parts', then its `note`, each after an empty line.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; group?: string; images?: string[]; options?: RunOptions }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; group?: string; parts?: QueuedPart[]; note?: string; images?: string[]; options?: RunOptions }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. */
   | { kind: 'answer'; question: string; answer: string }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
@@ -793,6 +800,17 @@ export type InboxLine =
    * `task`), as the ■ on its row in Claude Code does. The agent is told, and goes on.
    */
   | { kind: 'stop-task'; task: string }
+  /**
+   * Take the parts of `parts`, by their keys, out of the message of `group` still queued: one with
+   * no part left is taken back whole, and nothing of it is sent. What was sent already stays sent.
+   */
+  | { kind: 'drop'; group: string; parts: string[] }
+
+/** One thing a queued message of a group says, named by its key: a comment on GitHub, say. */
+export interface QueuedPart {
+  key: string
+  text: string
+}
 
 /** A line that is a prompt of its own once the turn is over: a message or an answer. */
 export type PromptLine = Extract<InboxLine, { kind: 'message' | 'answer' }>

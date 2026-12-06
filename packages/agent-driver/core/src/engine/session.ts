@@ -1,13 +1,13 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { appendInbox, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { appendInbox, givenRepos, imagesOf, promptLines, promptOf, stillGoing, takeInbox } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, type RunAsking, type RunContext, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -134,13 +134,15 @@ function queued(line: PromptLine): Queued {
  * the run was given to attach. `copies` is the copies of repos the run has, which its publish
  * sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, context: readonly string[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, context: readonly string[] = [], copies?: Copies, queuedParts?: RunContext['queuedParts']): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
   const inbox = inboxPath(workspace)
   let end: RunOutcome = { status: 'done' }
   let driverSession: DriverSession | undefined
+  // What the module of a queued message's group says no longer goes of its parts.
+  const partsGone: DriverPromptOptions['partsGone'] = queuedParts === undefined ? undefined : async message => (message.group !== undefined && message.parts !== undefined ? ((await queuedParts[message.group]?.(message.parts)) ?? []) : [])
   try {
     driverSession = await leg.driver.start({
       cwd: workspace,
@@ -165,7 +167,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...(leg.promptLine !== undefined ? { line: leg.promptLine } : {}) }, ...(leg.queued ?? []).map(queued)]
     let resume = continued
     // A continued run whose record names no conversation has none to go on with: it starts afresh.
     let fresh = continued && resumeSessionId === undefined
@@ -183,10 +185,14 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, repos: given }] of queue.entries()) {
+        for (const [i, each] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
+          // A queued message of parts goes with those that still go, asked just before: one with none left is not sent.
+          const going = each.line !== undefined ? await stillGoing(each.line, partsGone, event => void driverSession?.log?.record(event)) : each.line
+          if (each.line !== undefined && going === undefined) continue
+          const { prompt, publish, images, repos: given } = going !== undefined && going !== each.line ? queued(going) : each
           await level.take(publish)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
           const told = given !== undefined ? await repos.add(given) : undefined
@@ -195,7 +201,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const handed = [attached, told].filter(part => part !== undefined).join('\n\n') || undefined
           attached = undefined
           const sent = {
-            ...(last ? { inbox, onInboxLine: level.onInboxLine } : {}),
+            ...(last ? { inbox, onInboxLine: level.onInboxLine, ...(partsGone !== undefined ? { partsGone } : {}) } : {}),
             ...(resume ? { resume: true } : {}),
             ...(handed !== undefined ? { attached: handed } : {}),
             ...(images !== undefined ? { images } : {}),

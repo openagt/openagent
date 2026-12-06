@@ -9,7 +9,7 @@ import { patchRun } from '../record-store.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
-import { localHost, queueWhileWorking, type LocalHostDeps } from './host.js'
+import { dropQueuedParts, localHost, queueWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
 import { appendInbox, takeInbox } from '../inbox.js'
@@ -331,6 +331,25 @@ test("a message queued to a run while it works is in its inbox; to a run no proc
     assert.deepEqual(await takeInbox(waitingPath(repo, working)), [{ kind: 'message', text: 'the docs too' }])
     assert.deepEqual(resumes, [{ id: working, inbox: true }])
     assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('parts dropped from a working run\'s queued message go to its inbox; for a run no process works they wait with what waits for its next leg, and resume nothing', async () => {
+  const repo = await testRepo()
+  try {
+    const working = '2026-09-16T14-01-00-000Z'
+    const ended = '2026-09-16T14-02-00-000Z'
+    await liveCard(repo, working, 'running', { pid: 4242, host: HERE })
+    await liveCard(repo, ended, 'waiting', { pid: 4243, host: HERE })
+    const resumes: SpawnedResume[] = []
+    const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, run: SpawnedResume) => void resumes.push(run) }
+    await dropQueuedParts(repo, working, 'github', ['a'], deps)
+    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [{ kind: 'drop', group: 'github', parts: ['a'] }])
+    await dropQueuedParts(repo, ended, 'github', ['b'], deps)
+    assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [{ kind: 'drop', group: 'github', parts: ['b'] }])
+    assert.deepEqual(resumes, [])
   } finally {
     await removeRepo(repo)
   }

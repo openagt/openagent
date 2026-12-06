@@ -1,5 +1,5 @@
 export { toolQuestion, toolQuestions } from './question.js'
-export { appendInbox, takeInbox, promptOf, promptLines, steeredWords, finishTurn } from './inbox.js'
+export { appendInbox, takeInbox, promptOf, promptLines, steeredWords, finishTurn, dropParts, joinQueued } from './inbox.js'
 export { attachLog, logCardFile, logDiaryFile, logLiveFile, agentEnv, DIARY_ENV } from './session-log.js'
 export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyOptions } from './ready.js'
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
@@ -63,7 +63,7 @@ export { readyToRun, spawnRun, spawnResume, driverFor, type SpawnedRun, type Spa
 export { acquireRunLock, isPidAlive, lockHolder, releaseRunLock, runLockPath, runStderrPath, waitingPath } from './engine/run-lock.js'
 export { gitHostEnv } from './engine/git-host.js'
 export { INBOX_FILE } from './engine/live-card.js'
-export { localHost, queueWhileWorking, type LocalHostDeps } from './engine/host.js'
+export { localHost, queueWhileWorking, dropQueuedParts, type LocalHostDeps } from './engine/host.js'
 export { ReadyNaming, type ReadyNamingDeps } from './engine/ready-naming.js'
 export { forgetStartedNames, nameStarted, withStartedNames } from './engine/started-names.js'
 // The environment a run is started with: a module's tool in the run names the run, its profile and its picks by it.

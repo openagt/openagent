@@ -1,5 +1,5 @@
 import type { TeamCaller } from './team.js'
-import type { DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
+import type { DriverReadiness, InboxLine, Question, QueuedPart, RunAgent } from './agent.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
 import type { Settings } from './settings.js'
@@ -281,6 +281,12 @@ export interface RunContext {
    * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
    */
   asking?: RunAsking
+  /**
+   * What a module says of the queued messages of its group, set before `RunOrder.RUN`: of the parts
+   * of one about to be sent, the keys of those that no longer go (a comment the run already
+   * answered, or one that is gone). Asked just before it is sent; a check that fails keeps them all.
+   */
+  queuedParts?: Record<string, (parts: readonly QueuedPart[]) => Promise<readonly string[]>>
   /** How the run ended: set by the agent's turns, read by the finishing steps. */
   outcome?: RunOutcome
   /** Aborted when the run is asked to stop. */

@@ -38,6 +38,7 @@ export {
   FOR_RESTART,
   type PersonalSetup,
   type PromptLine,
+  type QueuedPart,
   type Question,
   type QuestionOption,
   type ReadyPrompt,

@@ -5,6 +5,8 @@ import { promptSent } from './session-support.js'
 import { isImageName } from './images.js'
 import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
 
+type Message = Extract<InboxLine, { kind: 'message' }>
+
 /**
  * The inbox: what reaches a running agent from outside, a file at a path the caller gives, one
  * JSON line per message or answer. Whoever shows the agent (a dashboard) appends lines. While a
@@ -52,26 +54,60 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
 function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['group'] === undefined || typeof v['group'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isImageName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
+  if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['group'] === undefined || typeof v['group'] === 'string') && (v['parts'] === undefined || (Array.isArray(v['parts']) && v['parts'].every(isPart))) && (v['note'] === undefined || typeof v['note'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isImageName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
   if (v['kind'] === 'stop-task') return typeof v['task'] === 'string' && v['task'] !== ''
+  if (v['kind'] === 'drop') return typeof v['group'] === 'string' && Array.isArray(v['parts']) && v['parts'].every(key => typeof key === 'string')
   return v['kind'] === 'now' && (v['id'] === undefined || typeof v['id'] === 'string')
+}
+
+function isPart(value: unknown): boolean {
+  const part = value as Record<string, unknown> | null
+  return typeof part === 'object' && part !== null && typeof part['key'] === 'string' && typeof part['text'] === 'string'
+}
+
+/** A message said from its parts: each, then its note, after an empty line. */
+function saidFromParts(message: Message & { parts: Message['parts'] & {} }): Message {
+  return { ...message, text: [...message.parts.map(part => part.text), ...(message.note !== undefined ? [message.note] : [])].join('\n\n') }
+}
+
+/**
+ * The message of a group still queued, `into`, with the next of its group, `line`, joined: the parts
+ * it lacks taken in and its text said again from them; with no parts, the other's text after its own.
+ */
+export function joinQueued(into: Message, line: Message): Message {
+  if (into.parts === undefined || line.parts === undefined) return { ...into, text: `${into.text}\n\n${line.text}` }
+  const had = new Set(into.parts.map(part => part.key))
+  return saidFromParts({ ...into, parts: [...into.parts, ...line.parts.filter(part => !had.has(part.key))] })
+}
+
+/** The message less its parts of `keys`, said again from the rest; none when no part is left. A message of no parts is kept whole. */
+export function dropParts(message: Message, keys: readonly string[]): Message | undefined {
+  if (message.parts === undefined) return message
+  const parts = message.parts.filter(part => !keys.includes(part.key))
+  if (parts.length === 0) return undefined
+  return parts.length === message.parts.length ? message : saidFromParts({ ...message, parts })
 }
 
 /**
  * The prompts lines make once no turn runs: messages and answers, in order, less every message a
  * later line took back. Taking back, hurrying and stopping a task act on a turn that runs; with none, they are done.
- * Messages for later of one group are one, where the first of them is, as a turn's inbox reader keeps them.
+ * Messages for later of one group are one, where the first of them is, as a turn's inbox reader keeps them; a `drop`
+ * takes parts out of the one before it, and one left with none goes.
  */
 export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
   const cancelled = new Set(lines.flatMap(line => (line.kind === 'cancel' ? [line.id] : [])))
-  const prompts: PromptLine[] = []
+  let prompts: PromptLine[] = []
   for (const line of lines) {
+    if (line.kind === 'drop') {
+      prompts = prompts.flatMap(one => (one.kind === 'message' && one.group === line.group ? [dropParts(one, line.parts)].filter(kept => kept !== undefined) : [one]))
+      continue
+    }
     if (line.kind !== 'answer' && (line.kind !== 'message' || (line.id !== undefined && cancelled.has(line.id)))) continue
     const joins = line.kind === 'message' && line.later && line.group !== undefined ? prompts.findIndex(one => one.kind === 'message' && one.later && one.group === line.group) : -1
     const into = prompts[joins]
-    if (line.kind === 'message' && into?.kind === 'message') prompts[joins] = { ...into, text: `${into.text}\n\n${line.text}` }
+    if (line.kind === 'message' && into?.kind === 'message') prompts[joins] = joinQueued(into, line)
     else prompts.push(line)
   }
   return prompts
@@ -99,6 +135,22 @@ export function promptOf(line: PromptLine): string {
 }
 
 /**
+ * A queued message of parts as it goes now: less the parts `partsGone` says no longer go, said again
+ * in the log (`queued`); none, and said taken back (`unqueued`), when no part is left. A check that
+ * fails keeps them all. Any other line goes as it is.
+ */
+export async function stillGoing<Line extends PromptLine>(line: Line, partsGone: DriverPromptOptions['partsGone'], emit: (event: { type: 'queued'; id: string; text: string } | { type: 'unqueued'; id: string }) => void): Promise<Line | undefined> {
+  if (line.kind !== 'message' || line.parts === undefined || partsGone === undefined) return line
+  const kept = dropParts(line, await partsGone(line).catch(() => []))
+  if (kept === undefined) {
+    if (line.id !== undefined) emit({ type: 'unqueued', id: line.id })
+    return undefined
+  }
+  if (kept !== line && line.id !== undefined) emit({ type: 'queued', id: line.id, text: kept.text })
+  return kept as Line
+}
+
+/**
  * The end of a turn, for every driver: the question the turn ended on, asked with the agent's own
  * tool or written in its message as the caller reads one (`questionIn`), is reported as an event,
  * and the inbox, when the prompt names one, is drained into further turns of the same session.
@@ -108,7 +160,7 @@ export async function finishTurn(
   session: DriverSession,
   turn: DriverTurn,
   opts: DriverPromptOptions,
-  emit: (event: { type: 'question'; question: Question }) => void,
+  emit: (event: { type: 'question'; question: Question } | { type: 'queued'; id: string; text: string } | { type: 'unqueued'; id: string }) => void,
 ): Promise<DriverTurn> {
   const question = turn.question ?? opts.questionIn?.(turn.text)
   if (question) emit({ type: 'question', question })
@@ -128,8 +180,14 @@ export async function finishTurn(
   const { attached: _attached, images: _images, ...rest } = opts
   let further: DriverPromptOptions = rest
   for (;;) {
-    const [line, ...after] = promptLines(waiting)
-    if (line === undefined) return last
+    const [next, ...after] = promptLines(waiting)
+    if (next === undefined) return last
+    // A queued message of parts goes with those that still go, asked just before: one with none left is not sent.
+    const line = await stillGoing(next, opts.partsGone, emit)
+    if (line === undefined) {
+      waiting = [...after, ...(await takeInbox(opts.inbox))]
+      continue
+    }
     // The caller says what the line changes, for it and the lines after it, and what it hands over with this one line alone.
     const { attached, ...carried } = opts.onInboxLine ? await opts.onInboxLine(line, further) : further
     further = carried

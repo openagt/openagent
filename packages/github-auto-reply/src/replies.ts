@@ -2,9 +2,9 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { listCopiedSessions, listRuns, queueWhileWorking, type RunCard } from '@openagt/agent-driver'
+import { dropQueuedParts, listCopiedSessions, listRuns, queueWhileWorking, type RunCard } from '@openagt/agent-driver'
 import { errorMessage } from '@openagt/git-branches'
-import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
+import { sessionsHome, type GitRunner, type InboxLine, type QueuedPart } from '@openagt/hooks'
 import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
@@ -20,7 +20,12 @@ import { COMMENT_MARK, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhR
  * a message for after its turn, the queue a person fills with ⌘Enter, one line a thing with its
  * link under it ("@brillout on #3841, src/a.ts line 3: Why? Let's remove?"), and gets its 👀 then.
  * Its session's page shows it waiting over the box, to send now, edit or remove; the next things
- * join it while it waits (its `group`), so a turn has one such message, not one each.
+ * join it while it waits (its `group`), so a turn has one such message, not one each. Each thing is
+ * a part of it, and it ends on one line: answer only what you have not answered yet. A run may read
+ * its pull request on its own while it works: what its account answered meanwhile, and what is gone
+ * from GitHub, is taken out of the message at each look and again just before it is sent (this
+ * package's run step, {@link noLongerAsked}); none left, it is taken back and nothing is sent. A
+ * person's own queued messages are no part of it, and never touched.
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
  * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
@@ -150,7 +155,7 @@ const QUERY = `query($owner: String!, $name: String!) {
         reviews(last: 30) {
           nodes {
             id author { login } authorAssociation body state submittedAt lastEditedAt url
-            comments(first: 30) { nodes { ${WORDS} path line } }
+            comments(first: 30) { nodes { ${WORDS} path line replyTo { id } } }
           }
         }
         commits(last: 1) {
@@ -181,6 +186,10 @@ interface Came {
   short: string
   url?: string
   seen?: string
+  /** A person's words alone. */
+  body?: string
+  /** A line comment's thread, by the id of the comment that began it: an answer there is one to it. */
+  root?: string
   /** Who wrote it, by GitHub login: none for a red check or a conflict. */
   by?: string
 }
@@ -201,6 +210,16 @@ export interface Thread {
   talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
+  /** Everyone's words there, an agent's too, as {@link answered} reads them: who wrote, when, what, and in which line comment's thread. */
+  written: Written[]
+}
+
+/** Words written on a thread, by anyone. */
+interface Written {
+  by: string
+  at: string
+  body: string
+  root?: string
 }
 
 type Node = Record<string, unknown>
@@ -237,6 +256,7 @@ function maintainers(node: Node): { body: string; call: boolean } | undefined {
 interface Said {
   calls: Came[]
   talk: Came[]
+  written: Written[]
 }
 
 /**
@@ -246,12 +266,16 @@ interface Said {
 function hear(said: Said, node: Node, at: string | undefined, line: string, short: string): void {
   const words = maintainers(node)
   const url = text(node['url'])
-  if (words && at) said[words.call ? 'calls' : 'talk'].push({ at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, ...(url !== undefined ? { url } : {}), ...seen(node), ...by(node) })
+  // A line comment's thread: the comment it answers began it, or it began one.
+  const root = node['path'] !== undefined ? (text((node['replyTo'] as Node | null | undefined)?.['id']) ?? text(node['id'])) : undefined
+  const body = text(node['body'])?.trim()
+  if (at && body && author(node) !== undefined) said.written.push({ by: author(node)!, at, body, ...(root !== undefined ? { root } : {}) })
+  if (words && at) said[words.call ? 'calls' : 'talk'].push({ at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, body: words.body, ...(url !== undefined ? { url } : {}), ...(root !== undefined ? { root } : {}), ...seen(node), ...by(node) })
 }
 
 /** A thread's maintainers' words: its own text when it calls the agent (without a call it is no comment, and on the agent's own pull request the agent's), and its conversation's comments. */
 function threadWords(thread: Node & { number: number }): Said {
-  const said: Said = { calls: [], talk: [] }
+  const said: Said = { calls: [], talk: [], written: [] }
   if (maintainers(thread)?.call) hear(said, thread, writtenAt(thread, 'createdAt'), `@${login(thread)} opened it (${thread['url']})`, `@${login(thread)} opened #${thread.number}`)
   for (const comment of nodes(thread['comments'])) hear(said, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} commented (${comment['url']})`, `@${login(comment)} on #${thread.number}`)
   return said
@@ -309,7 +333,7 @@ export type Told = { run: string; text: string } | { for: string; branch?: strin
  * run, what it is given, by {@link keyOf}, and from when its window of what is new counts. `queue`:
  * the run works, and its words are queued to it for after its turn, never told the scheduler.
  */
-export type Answer = Told & { seen: string[]; by?: string; as?: string; keys?: string[]; since?: string; queue?: true }
+export type Answer = Told & { seen: string[]; by?: string; as?: string; keys?: string[]; since?: string; queue?: true; parts?: QueuedPart[] }
 
 /**
  * What a run was given of what came on its threads, as the look keeps it in its cache: from `since`
@@ -321,6 +345,8 @@ export interface Given {
   run: string
   since: string
   keys: string[]
+  /** Of them, the ones taken out of its queue since, as answered by its account or gone: each once. */
+  dropped?: string[]
 }
 
 /** A thing that came, as a run is given it once: a person's words by GitHub's id, a red check or a conflict by what it says; an edit, written anew, is new. */
@@ -367,6 +393,75 @@ const told = (head: string, came: Came[]): { text: string; seen: string[] } => (
 /** One thing queued to a working run, on one line, its link on the next: the agent answers there. */
 const queued = (came: Came): string => (came.url !== undefined ? `${came.short}\n${came.url}` : came.short)
 
+/** The line a working run's queued GitHub message ends on: while it worked, it may have answered some of it on its own. */
+export const ANSWER_ONLY_NEW = 'Answer only what you have not answered yet.'
+
+/**
+ * Whether the account `account` answered `came` after it was written: in a line comment's own thread;
+ * elsewhere, GitHub keeping no thread, with words that link to it or quote it.
+ */
+function answered(came: Came, written: readonly Written[], account: string): boolean {
+  return written.some(w => w.by.toLowerCase() === account.toLowerCase() && Date.parse(w.at) > Date.parse(came.at) && (came.root !== undefined ? w.root === came.root : (came.url !== undefined && w.body.includes(came.url)) || quotes(w.body, came.body)))
+}
+
+/** Whether `body` quotes the start of `said` in a `>` line. */
+function quotes(body: string, said: string | undefined): boolean {
+  const start = said?.split('\n')[0]?.trim().slice(0, 40)
+  if (!start) return false
+  const quoted = body.split('\n').flatMap(line => (/^\s*>/.test(line) ? [line.replace(/^\s*>\s?/, '')] : [])).join(' ')
+  return quoted.includes(start)
+}
+
+/** The GitHub id a key names: none for a red check's or a conflict's, which are said by their words. */
+function idOf(key: string): string | undefined {
+  const id = key.slice(0, key.lastIndexOf('@'))
+  return id !== '' && !/\s/.test(id) ? id : undefined
+}
+
+/**
+ * Of `keys`, things given a run, those that no longer ask it anything: one its account (`account`)
+ * answered since; one written anew, whose new words are a thing of their own; and one gone from
+ * GitHub, deleted, as `gone` says of the ids the read had none of (a read holds a thread's newest
+ * words only). A red check or a conflict stays.
+ */
+export async function noLongerAsked(threads: readonly Thread[], keys: readonly string[], account: string | undefined, gone: (ids: string[]) => Promise<ReadonlySet<string>>): Promise<string[]> {
+  const read = new Map<string, { came: Came; thread: Thread }>()
+  for (const thread of threads) for (const came of [...thread.calls, ...thread.talk, ...thread.broken]) read.set(keyOf(came), { came, thread })
+  const ids = new Set([...read.values()].flatMap(({ came }) => (came.seen !== undefined ? [came.seen] : [])))
+  const drop: string[] = []
+  const missing: { key: string; id: string }[] = []
+  for (const key of keys) {
+    const found = read.get(key)
+    if (found !== undefined) {
+      if (account !== undefined && answered(found.came, found.thread.written, account)) drop.push(key)
+      continue
+    }
+    const id = idOf(key)
+    if (id === undefined) continue
+    if (ids.has(id)) drop.push(key)
+    else missing.push({ key, id })
+  }
+  if (missing.length > 0) {
+    const deleted = await gone(missing.map(one => one.id))
+    for (const one of missing) if (deleted.has(one.id)) drop.push(one.key)
+  }
+  return drop
+}
+
+/** Which of `ids` GitHub knows no more, asked in one call: it names each it cannot find; any other failure throws. */
+export function goneFrom(gh: GhRunner, cwd: string): (ids: string[]) => Promise<ReadonlySet<string>> {
+  return async ids => {
+    try {
+      await gh(['api', 'graphql', '-f', `query=query { nodes(ids: ${JSON.stringify(ids)}) { id } }`], cwd)
+      return new Set()
+    } catch (err) {
+      const named = [...errorMessage(err).matchAll(/global id of '([^']+)'/g)].map(match => match[1]!)
+      if (named.length === 0) throw err
+      return new Set(named)
+    }
+  }
+}
+
 /**
  * For each thread with something new: its run, when that run is this machine's, and the words it is
  * told, queued for after its turn when it works; or, for a thread no run was ever on, what a new run
@@ -398,10 +493,12 @@ export function answersFor(threads: Thread[], cards: RunCard[], host: string, si
     const had = given.find(g => g.run === last.id)
     // Since its window began, not since it ended: what came while it worked, it may not have seen.
     const from = had?.since ?? last.turnStartedAt ?? (last.running ? last.startedAt : last.endedAt!)
-    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], from).filter(c => !had?.keys.includes(keyOf(c)))
+    // Not what its account answered already: it read the thread on its own while it worked, say.
+    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken] : [])], from).filter(c => !had?.keys.includes(keyOf(c)) && !(last.as !== undefined && answered(c, thread.written, last.as)))
     if (came.length === 0) continue
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
-    if (last.running) answers.push({ run: last.id, text: came.map(queued).join('\n\n'), seen: came.flatMap(c => (c.seen !== undefined ? [c.seen] : [])), ...of, queue: true })
+    const parts = came.map(c => ({ key: keyOf(c), text: queued(c) }))
+    if (last.running) answers.push({ run: last.id, text: [...parts.map(part => part.text), ANSWER_ONLY_NEW].join('\n\n'), parts, seen: came.flatMap(c => (c.seen !== undefined ? [c.seen] : [])), ...of, queue: true })
     else answers.push({ run: last.id, ...told(`On ${own ? `your ${name}` : name}, since your last turn began:`, came), ...of })
   }
   return answers
@@ -450,7 +547,9 @@ async function readLooked(path: string | undefined): Promise<Looked> {
 
 function isGiven(value: unknown): value is Given {
   const g = value as Partial<Given> | null
-  return typeof g === 'object' && g !== null && typeof g.run === 'string' && typeof g.since === 'string' && Array.isArray(g.keys) && g.keys.every(key => typeof key === 'string')
+  return (
+    typeof g === 'object' && g !== null && typeof g.run === 'string' && typeof g.since === 'string' && Array.isArray(g.keys) && g.keys.every(key => typeof key === 'string') && (g.dropped === undefined || (Array.isArray(g.dropped) && g.dropped.every(key => typeof key === 'string')))
+  )
 }
 
 function isHanded(value: unknown): value is Handed {
@@ -500,7 +599,7 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
 }
 
 /** The message a working run is queued: for after its turn, one of GitHub's group, which the next of them joins while it waits. */
-const GITHUB_GROUP = 'github'
+export const GITHUB_GROUP = 'github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents, as a
@@ -524,12 +623,18 @@ export async function listReplies(
     calledAs?: (writer: string) => Promise<CalledAs | undefined>
     /** Queue a message to a run while it works: whether it has it. */
     queue?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string; later: true }) => Promise<boolean>
+    /** Take parts, by their keys, out of the message of a group queued to a run. */
+    drop?: (run: RunCard, group: string, keys: readonly string[]) => Promise<void>
+    /** Which of these GitHub ids GitHub knows no more. */
+    gone?: (ids: string[]) => Promise<ReadonlySet<string>>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the sessions with no project that worked on a copy of it, whose folders are in the sessions home.
   const copies = new Set<string>()
   const cards = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo)).map(card => (copies.add(card.id), card))]))()
-  const queue = deps.queue ?? ((run, message) => queueWhileWorking(copies.has(run.id) ? sessionsHome() : repo, run.id, message))
+  const placeOf = (run: RunCard): string => (copies.has(run.id) ? sessionsHome() : repo)
+  const queue = deps.queue ?? ((run, message) => queueWhileWorking(placeOf(run), run.id, message))
+  const drop = deps.drop ?? ((run, group, keys) => dropQueuedParts(placeOf(run), run.id, group, keys))
   const host = deps.host ?? hostname()
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)
@@ -565,13 +670,24 @@ export async function listReplies(
     if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...kept })
     return []
   }
-  const answered = await gh(repliesArgs(), repo)
-  const found = answersFor(parseThreads(JSON.parse(answered) as unknown, await pushFork(repo, deps.git)), cards, host, deps.since, given)
+  const read = await gh(repliesArgs(), repo)
+  const threads = parseThreads(JSON.parse(read) as unknown, await pushFork(repo, deps.git))
+  // What a working run has queued and its account answered since, or that is gone from GitHub, is taken out of its queue, once.
+  for (const had of given) {
+    const card = cards.find(one => one.id === had.run && one.status === 'running' && one.caller?.['host'] === host)
+    const keys = had.keys.filter(key => !had.dropped?.includes(key))
+    if (card === undefined || keys.length === 0) continue
+    const account = card.caller?.['gitAccount']
+    const gone = await noLongerAsked(threads, keys, typeof account === 'string' ? account : undefined, deps.gone ?? goneFrom(gh, repo)).catch((): string[] => [])
+    if (gone.length === 0 || !(await drop(card, GITHUB_GROUP, gone).then(() => true, () => false))) continue
+    given = given.map(g => (g === had ? { ...g, dropped: [...(g.dropped ?? []), ...gone] } : g))
+  }
+  const found = answersFor(threads, cards, host, deps.since, given)
   // A working run has its words queued, each thing once: one that ended as they came is handed them at the next look, as an ended run is.
   for (const answer of found) {
     if (!answer.queue || !('run' in answer)) continue
     const card = cards.find(one => one.id === answer.run)
-    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, later: true as const, group: GITHUB_GROUP }
+    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, later: true as const, group: GITHUB_GROUP, ...(answer.parts !== undefined ? { parts: answer.parts } : {}), note: ANSWER_ONLY_NEW }
     if (card === undefined || !(await queue(card, message).catch(() => false))) continue
     given = give(given, answer.run, answer.since!, answer.keys ?? [])
     await markSeen(repo, answer.seen, answer.as, actAs)
@@ -582,7 +698,7 @@ export async function listReplies(
   )
   const handed = answers.map((a): Handed => ({ ...('run' in a ? { run: a.run } : { for: a.for }), seen: a.seen, ...(a.as !== undefined ? { as: a.as } : {}), at: now, ...(a.keys !== undefined ? { keys: a.keys } : {}), ...(a.since !== undefined ? { since: a.since } : {}) }))
   await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}) })
-  return answers.map(({ seen: _seen, by: _by, as: _as, keys: _keys, since: _since, queue: _queue, ...answer }) => answer)
+  return answers.map(({ seen: _seen, by: _by, as: _as, keys: _keys, since: _since, queue: _queue, parts: _parts, ...answer }) => answer)
 }
 
 /**

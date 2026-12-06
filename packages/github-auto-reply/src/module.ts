@@ -1,5 +1,22 @@
-import { defineModule } from '@openagt/hooks'
-import { forgetLooks } from './replies.js'
+import { defineModule, RunOrder, type QueuedPart, type RunContext } from '@openagt/hooks'
+import { nodeGhRunner, type GhRunner } from '@openagt/github'
+import { GITHUB_GROUP, forgetLooks, goneFrom, noLongerAsked, parseThreads, repliesArgs } from './replies.js'
+
+/**
+ * Of the GitHub words queued to the run, about to be sent, those that no longer ask it anything: its
+ * account answered them while it worked, or they are gone. Read where it works, as any account reads.
+ */
+export async function noLongerAskedOf(ctx: Pick<RunContext, 'workspace' | 'project' | 'facts'>, parts: readonly QueuedPart[], gh: GhRunner = nodeGhRunner()): Promise<readonly string[]> {
+  const cwd = ctx.workspace ?? ctx.project?.dir
+  if (cwd === undefined) return []
+  const threads = parseThreads(JSON.parse(await gh(repliesArgs(), cwd)) as unknown)
+  return noLongerAsked(threads, parts.map(part => part.key), ctx.facts.github?.account, goneFrom(gh, cwd))
+}
+
+/** The run checks its queued GitHub words just before it sends them. */
+function checksQueued(ctx: RunContext): void {
+  ctx.queuedParts = { ...ctx.queuedParts, [GITHUB_GROUP]: parts => noLongerAskedOf(ctx, parts) }
+}
 
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
@@ -15,6 +32,8 @@ export default defineModule({
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+    // The GitHub words queued to a run go with only what still asks it, checked just before they are sent.
+    'run.step': [{ order: RunOrder.CONTEXT, name: 'check the queued GitHub words before they go', run: checksQueued }],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
   },
 })

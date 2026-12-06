@@ -277,3 +277,52 @@ test('promptLines makes the messages for later of one group one, where the first
     ],
   )
 })
+
+/** A queued GitHub message of parts, as the check writes it. */
+const github = (id: string, ...keys: string[]) => ({
+  kind: 'message' as const,
+  text: [...keys.map(key => `comment ${key}`), 'Answer only what you have not answered yet.'].join('\n\n'),
+  id,
+  later: true as const,
+  group: 'github',
+  parts: keys.map(key => ({ key, text: `comment ${key}` })),
+  note: 'Answer only what you have not answered yet.',
+})
+
+test("promptLines joins the parts of one group's messages and takes out the parts a drop names: one left with none goes, and a person's message is never touched", async () => {
+  const { promptLines } = await import('./inbox.js')
+  const said = (lines: Parameters<typeof promptLines>[0]) => promptLines(lines).map(line => (line.kind === 'message' ? line.text : line.kind))
+  const mine = { kind: 'message' as const, text: 'comment a', id: 'p', later: true as const }
+  assert.deepEqual(said([github('g1', 'a', 'b'), mine, github('g2', 'b', 'c'), { kind: 'drop', group: 'github', parts: ['a', 'c'] }]), ['comment b\n\nAnswer only what you have not answered yet.', 'comment a'])
+  assert.deepEqual(said([github('g1', 'a'), mine, { kind: 'drop', group: 'github', parts: ['a'] }]), ['comment a'], 'none left: the message goes, the person\'s stays')
+})
+
+test('just before a queued message of parts is sent, the parts that no longer go are taken out and said so; none left, nothing is sent; a check that fails keeps them all', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const events: DriverEvent[] = []
+    const driver = new FakeDriver({ turns: [{ text: 'Working.' }, { text: 'Answered.' }, { text: 'Also mine.' }] })
+    const session = await driver.start({ cwd: dir, onEvent: e => events.push(e) })
+    await appendInbox(inbox, github('g1', 'a', 'b'))
+    await appendInbox(inbox, { kind: 'message', text: 'mine', id: 'p', later: true })
+    const asked: string[][] = []
+    await session.prompt('go', { inbox, partsGone: async message => (asked.push(message.parts!.map(part => part.key)), ['a']) })
+    assert.deepEqual(session.prompts, ['go', 'comment b\n\nAnswer only what you have not answered yet.', 'mine'])
+    assert.deepEqual(asked, [['a', 'b']], "asked of the GitHub message alone, never of the person's")
+    assert.ok(events.some(e => e.type === 'queued' && e.id === 'g1' && e.text === 'comment b\n\nAnswer only what you have not answered yet.'), 'said again, as it goes')
+
+    const none = await new FakeDriver({ turns: [{ text: 'Working.' }] }).start({ cwd: dir, onEvent: e => events.push(e) })
+    await appendInbox(inbox, github('g2', 'a'))
+    await none.prompt('go', { inbox, partsGone: async () => ['a'] })
+    assert.deepEqual(none.prompts, ['go'], 'nothing left: nothing sent')
+    assert.ok(events.some(e => e.type === 'unqueued' && e.id === 'g2'))
+
+    const failing = await new FakeDriver({ turns: [{ text: 'Working.' }, { text: 'Answered.' }] }).start({ cwd: dir })
+    await appendInbox(inbox, github('g3', 'a'))
+    await failing.prompt('go', { inbox, partsGone: async () => { throw new Error('gh: offline') } })
+    assert.deepEqual(failing.prompts, ['go', 'comment a\n\nAnswer only what you have not answered yet.'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
