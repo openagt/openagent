@@ -1,6 +1,6 @@
 import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/hooks'
 import { forgetLooks } from './replies.js'
-import { OWED_ENV, owedPath } from './owed.js'
+import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 
 /** What a run is told as it starts: OpenAgent brings it the comments on its pull requests, so it never looks for them itself. */
 export const BRINGS_COMMENTS =
@@ -10,10 +10,15 @@ export const BRINGS_COMMENTS =
  * The run's agent is handed where its owed list is, for the command that clears a line of it, on
  * every leg; and told, as the run starts, that OpenAgent brings it its pull requests' comments: one
  * channel, so it never answers a comment twice (vikejs/vike#3841). A resume's conversation has it.
+ * A run started for a thread owes, from its start, the comments it was started for: they waited
+ * under the thread's address, and the agent may answer one before any look sees the run.
  */
-function bringsComments(ctx: RunContext): void {
-  ctx.env[OWED_ENV] = owedPath(ctx.project?.dir ?? sessionsHome(), ctx.id)
-  if (ctx.resume === undefined) ctx.context.push(BRINGS_COMMENTS)
+async function bringsComments(ctx: RunContext): Promise<void> {
+  const dir = ctx.project?.dir ?? sessionsHome()
+  ctx.env[OWED_ENV] = owedPath(dir, ctx.id)
+  if (ctx.resume !== undefined) return
+  ctx.context.push(BRINGS_COMMENTS)
+  if (ctx.for !== undefined) await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
 }
 
 /**

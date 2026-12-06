@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
-import { open, owe, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
+import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
@@ -22,7 +22,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
  * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
- * it, once.
+ * it, once. A run started for a thread owes the calls it was started for from its start: they wait
+ * under the thread's address until it takes them (`owedForPath`).
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
  * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
@@ -534,7 +535,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const came = since !== undefined ? cameAfter(thread.calls, since) : []
       const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
       const { by: writer, named } = came.at(-1) ?? {}
-      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...told(`You are called on ${name}, "${thread.title}"${on}:`, came), ...(writer !== undefined ? { by: writer } : {}), ...(named !== undefined ? { named } : {}) })
+      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came), ...(writer !== undefined ? { by: writer } : {}), ...(named !== undefined ? { named } : {}) })
       continue
     }
     if (last.host !== host) continue
@@ -677,6 +678,8 @@ export async function listReplies(
     hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
+    /** Where what a run started for a thread will owe waits, by the thread's address, until the run takes it as it starts. */
+    owedFor?: (thread: string) => string
     /** A run's card as it stands while it works, given where its runs work: its record's, with its live card over it. */
     working?: (dir: string, card: RunCard) => Promise<RunCard>
     /** The branches the checkout at `folder` had out since `since`, as its reflog says. */
@@ -701,6 +704,7 @@ export async function listReplies(
   )
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
+  const owedForOf = deps.owedFor ?? (thread => owedForPath(repo, thread))
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)
   const now = (deps.now ?? Date.now)()
@@ -788,9 +792,14 @@ export async function listReplies(
     if (its !== undefined) toScheduler[at] = { ...its, text: `${its.text}\n\n${reminder}`, wake }
     else toScheduler.push({ run: card.id, text: reminder, seen: [], wake, ...(as !== undefined ? { as } : {}) })
   }
-  const answers = (await asCallers(toScheduler, deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))).map(answer => ({ ...answer, text: withClearing(answer) }))
+  // A new run is told how it clears a comment by the module, as it starts.
+  const answers = (await asCallers(toScheduler, deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))).map(answer => ('run' in answer ? { ...answer, text: withClearing(answer) } : answer))
   // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it.
-  for (const answer of answers) if ('run' in answer) await oweTo(answer.run, answer.owed ?? [], now)
+  // A run to start for a thread has no id yet: what it will owe waits under the thread's address, and the run takes it as it starts.
+  for (const answer of answers) {
+    if ('run' in answer) await oweTo(answer.run, answer.owed ?? [], now)
+    else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
+  }
   const handed = answers.map(
     (a): Handed => ({
       ...('run' in a ? { run: a.run } : { for: a.for }),
