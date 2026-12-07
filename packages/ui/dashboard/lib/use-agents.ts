@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AgentMeta, RecentAgent } from '../../src/index.js'
 import { STARTING_AT_MOST_MS } from '../../src/client.js'
 import { onAgents, onRecentAgents } from '../rpc/reads.js'
@@ -36,26 +36,46 @@ function useStartPace(everyMs: number, pace: number): [number, (waited: string |
   return [wait !== false && !over ? everyMs : pace, setWait]
 }
 
+/** A project's runs as read, and the run they were read with whole (`open`). */
+interface Listed {
+  open: string | null
+  agents: AgentMeta[]
+}
+
 /** Stable initial for a project's runs, so it does not churn on every render. */
-const NO_AGENTS: AgentMeta[] = []
+const NO_AGENTS: Listed = { open: null, agents: [] }
+
+/** What only a run's own page reads of it, which a list sends of the run open on the page alone (`onAgents`). */
+type OwnPart = Pick<AgentMeta, 'intent' | 'resumeCommand' | 'options'>
+
+/** The last whole read of each run opened on this page, by project and run: a run opened anew shows it until the list is read with it whole. */
+const opened = new Map<string, OwnPart>()
 
 /**
  * `everyMs`: how often the list is read, every two seconds by default, for a run's page whose
  * status a person watches; a page that only shows the list beside it (the Overview) reads it less.
  * While the daemon tells the page of each change of the runs, the list is read at each change, and
- * polled only as a safety (`runs-changed.ts`).
+ * polled only as a safety (`runs-changed.ts`). `open`: the run on the page, the one row read whole
+ * (its whole prompt, its options and its resume command, which the other rows are sent without).
  */
-export function useAgents(projectId: string | null, starting: string | null = null, everyMs = 2000): { agents: AgentMeta[]; reload: () => void; state: ReadState } {
+export function useAgents(projectId: string | null, starting: string | null = null, everyMs = 2000, open: string | null = null): { agents: AgentMeta[]; reload: () => void; state: ReadState } {
   const [pace, waitFor] = useStartPace(STARTING_EVERY_MS, useRunsPace(everyMs))
   // Kept for the next visit: the rail and composer can show the last list, with its coding accounts, while it is read again.
-  const { value: agents, reload, state } = usePolled<AgentMeta[]>(
-    projectId ? () => onAgents(projectId) : null,
+  const { value: read, reload, state } = usePolled<Listed>(
+    projectId ? () => onAgents(projectId, open ?? undefined).then(agents => ({ open, agents })) : null,
     NO_AGENTS,
     pace,
-    [projectId],
-    projectId ? { remember: `agents-v2:${projectId}`, stored: true } : undefined,
+    [projectId, open],
+    projectId ? { remember: `agents-v3:${projectId}`, stored: true } : undefined,
     runsAgain(projectId ?? undefined),
   )
+  const agents = useMemo(() => {
+    const whole = read.open !== null ? read.agents.find(agent => agent.id === read.open) : undefined
+    if (whole) opened.set(`${projectId}:${whole.id}`, ownOf(whole))
+    // Read with another run whole (the run just opened, the list read before): its row says what this page read of it last.
+    const own = open !== null && read.open !== open ? opened.get(`${projectId}:${open}`) : undefined
+    return own ? read.agents.map(agent => (agent.id === open ? withOwn(agent, own) : agent)) : read.agents
+  }, [read, open, projectId])
   const naming = useNamesRuns()
   const started = starting === null ? undefined : agents.find(agent => agent.id === starting)
   const settingUp =
@@ -66,6 +86,16 @@ export function useAgents(projectId: string | null, starting: string | null = nu
   // (#784): a bookmarked link must not flash "gone" while the first read is still out, nor while
   // only an earlier visit's list is shown.
   return { agents, reload, state }
+}
+
+/** What only a run's own page reads of it. */
+function ownOf({ intent, resumeCommand, options }: AgentMeta): OwnPart {
+  return { ...(intent !== undefined ? { intent } : {}), ...(resumeCommand !== undefined ? { resumeCommand } : {}), ...(options !== undefined ? { options } : {}) }
+}
+
+/** A run's row with what its own page last read of it. */
+function withOwn({ intent: _intent, resumeCommand: _resume, options: _options, ...agent }: AgentMeta, own: OwnPart): AgentMeta {
+  return { ...agent, ...own }
 }
 
 /** Stable initial for the cross-project recents poll, so it does not churn on every render. */

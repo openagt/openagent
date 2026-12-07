@@ -29,11 +29,29 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
 }
 
 /**
+ * The project's runs, most-recent first (or `[]`), as its list shows them: each in what its row and
+ * the search read, and the one open on the page (`open`) whole. A row's prompt is cut to its first
+ * {@link LISTED_INTENT_CHARS} characters, and its resume command and options, which only its own page
+ * reads, are left out: a list of a hundred runs was 183 KB, read again at each change of the runs.
+ */
+export async function onAgents(projectId: string, open?: string): Promise<AgentMeta[]> {
+  return (await projectRuns(projectId)).map(agent => (agent.id === open ? agent : listed(agent)))
+}
+
+/** How much of a run's prompt its row in a list is sent: a row shows a line of it, the search finds a run by its start. */
+export const LISTED_INTENT_CHARS = 200
+
+/** A run as a list's row: without what only its own page reads. */
+function listed({ resumeCommand: _resume, options: _options, ...agent }: AgentMeta): AgentMeta {
+  return agent.intent && agent.intent.length > LISTED_INTENT_CHARS ? { ...agent, intent: `${agent.intent.slice(0, LISTED_INTENT_CHARS)}…` } : agent
+}
+
+/**
  * The project's runs, most-recent first (or `[]`), as its hosts say them (`run.host`): a working
  * run as it stands now, the moment it starts, and every recorded one, with what the modules read
  * of each marked on it. The sessions with no project are a project of their own here.
  */
-export async function onAgents(projectId: string): Promise<AgentMeta[]> {
+async function projectRuns(projectId: string): Promise<AgentMeta[]> {
   if (projectId === SESSIONS_ID) return sessionRows()
   const at = await contextProject(projectId)
   const cwd = await resolveProjectPath(projectId)
@@ -68,7 +86,7 @@ async function runRefOf(projectId: string, agentId: string): Promise<RunRef | un
  * what the page reads for it is that much smaller. The same runs as {@link onAgents}.
  */
 export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
-  return moduleAgents(await onAgents(projectId), wanted)
+  return moduleAgents(await projectRuns(projectId), wanted)
 }
 
 /**

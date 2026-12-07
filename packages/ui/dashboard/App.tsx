@@ -239,9 +239,9 @@ export function App() {
   // the project by its address, not by its id.
   // Every two seconds on the project's own pages, where a run's status is watched; every ten beside
   // the Overview or a module's page, whose rail only lists them (as every project's rail does).
-  // The list is the picked project's, on a session's page opened from it too.
+  // The list is the picked project's, on a session's page opened from it too, with that session's row whole.
   const agentsOf = projectsState !== 'unknown' ? (scope ?? projectId) : null
-  const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000)
+  const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000, agentId)
   // The sessions of a project the column is out for, read while it is out: the last list this browser kept, at once.
   const { agents: peekAgents, state: peekState } = useAgents(column !== null && column !== agentsOf ? column : null, null, 10_000)
   useEffect(() => {
