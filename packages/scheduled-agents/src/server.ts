@@ -1,4 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
+import { PICKED_GITHUB_ACCOUNT, PROFILES, profileOf } from '@openagt/hooks'
 import { read } from '@openagt/hooks/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 import { schedulerStatus, type Status } from './scheduler.js'
@@ -24,4 +25,24 @@ export const show = read(async (host, input: { name: string }): Promise<ShownAut
   const shown = await shownAutomation(host.root, input.name)
   if ('reason' in shown) throw new Error(whyRefused(shown))
   return shown
+})
+
+/** The account at the git host the runs a scheduler starts work as, as `opensAs` says it: its login, why none can be, or none, the project being on no host a module answers for. */
+export type OpensAs = { login: string } | { error: string } | { none: true }
+
+/**
+ * The account at the git host a run the scheduler starts works as, so pushes its branches and opens
+ * its pull requests as: the one the Default profile names, which such a run is on, else the one
+ * picked for every next run on this computer, else the account runs use (Settings › Accounts), as
+ * the run's own step picks it. A run a row's check names an account for works as that one.
+ */
+export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
+  const named = profileOf(await host.settings.get(PROFILES).catch(() => []), undefined).options.github?.account
+  const kept = named === undefined ? await host.settings.get(PICKED_GITHUB_ACCOUNT).catch(() => undefined) : undefined
+  let said = await host.accounts.runAs(host.root, named ?? kept)
+  // The one picked for every next run that this computer no longer has gives way to the account runs use, as in the run.
+  if (said !== undefined && !said.ok && kept !== undefined) said = await host.accounts.runAs(host.root)
+  if (said === undefined) return { none: true }
+  if (!said.ok) return { error: said.error }
+  return said.login !== '' ? { login: said.login } : { none: true }
 })

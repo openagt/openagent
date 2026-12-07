@@ -43,7 +43,8 @@ test('status reads the state; offset writes it; stop turns it off; every answer 
   try {
     const fresh = await run(repo, 'status')
     assert.equal(fresh.code, 0)
-    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, running: false, schedule: [], unreadable: [] })
+    // Each coding agent's accounts by name: the person's own login, until they add others.
+    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'] } })
 
     const offset = await run(repo, 'offset', '50')
     assert.equal((offset.out as { spendOffset: number }).spendOffset, 50)
@@ -311,6 +312,61 @@ test("agents writes this machine's number of agents at once for a scheduled comm
     }
     assert.match((await run(repo, 'agents', 'work-queue', 'many')).err, /^many is neither skill nor a whole number from 1 to 99/)
     assert.equal((await readState(repo)).agents, undefined, 'a usage error writes nothing')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("effort writes a level of the model a command's runs start on here, kept with that model and taken back when the model or the agent changes; account writes one of the agent's accounts, refused for a name the agent has none by; `skill` takes either back", async () => {
+  const repo = await testRepo()
+  try {
+    await writeSkill(repo, 'update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')
+    await writeSkill(repo, 'review', 'schedule:\n  every: 1d\n')
+    // No model named here: a level would be one of whatever model is picked for new sessions.
+    const unnamed = await run(repo, 'effort', 'review', 'high')
+    assert.deepEqual([unnamed.code, unnamed.out], [1, { ok: false, reason: 'no-model', command: 'review' }])
+    assert.equal(unnamed.err, 'review names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first')
+    // The skill's model is one: the level is kept with it.
+    assert.equal((await run(repo, 'effort', 'update-tickets', 'low')).code, 0)
+    assert.deepEqual((await readState(repo)).efforts, { 'update-tickets': { agent: 'claude-code', model: 'haiku', effort: 'low' } })
+    await run(repo, 'model', 'review', 'opus')
+    assert.equal((await run(repo, 'effort', 'review', 'xhigh')).code, 0)
+    // Another model takes the level back: a level is one model's.
+    await run(repo, 'model', 'review', 'sonnet')
+    assert.deepEqual((await readState(repo)).efforts, { 'update-tickets': { agent: 'claude-code', model: 'haiku', effort: 'low' } })
+    assert.equal((await run(repo, 'effort', 'update-tickets', 'skill')).code, 0)
+    assert.equal((await readState(repo)).efforts, undefined)
+    assert.equal((await run(repo, 'effort', 'update-tickets', 'very high')).code, 2)
+
+    // The person's own login is an account of every agent's, by its name.
+    const own = await run(repo, 'account', 'review', 'This computer')
+    assert.deepEqual([own.code, (own.out as { accounts: unknown }).accounts], [0, { review: { agent: 'claude-code', account: 'This computer' } }])
+    const nobody = await run(repo, 'account', 'review', 'Work')
+    assert.deepEqual([nobody.code, nobody.out, nobody.err], [1, { ok: false, reason: 'no-account', command: 'review', agent: 'claude-code', account: 'Work' }, 'Claude Code has no account named Work on this computer: This computer'])
+    // An agent picked: the model, the level and the account go with it, each being one agent's.
+    await run(repo, 'effort', 'review', 'high')
+    await run(repo, 'model', 'review', 'opus')
+    await run(repo, 'effort', 'review', 'high')
+    assert.equal((await run(repo, 'agent', 'review', 'skill')).code, 0)
+    const after = await readState(repo)
+    assert.deepEqual([after.models, after.efforts, after.accounts], [undefined, undefined, undefined], 'the agent taken back: so are its model, its level and its account')
+    await mkdir(join(repo, '.agents', 'skills'), { recursive: true })
+    await symlink(join('..', '..', '.claude', 'skills', 'review'), join(repo, '.agents', 'skills', 'review'))
+    await run(repo, 'account', 'review', 'This computer')
+    assert.equal((await run(repo, 'agent', 'review', 'codex')).code, 0)
+    assert.equal((await readState(repo)).accounts, undefined)
+    assert.equal((await run(repo, 'account', 'review', 'This computer')).code, 0)
+    assert.deepEqual((await readState(repo)).accounts, { review: { agent: 'codex', account: 'This computer' } })
+    assert.equal((await run(repo, 'account', 'review', 'skill')).code, 0)
+    assert.equal((await readState(repo)).accounts, undefined)
+    // Removed, an automation takes its level and its account with it.
+    assert.equal((await run(repo, 'add', 'tidy', '--prompt', 'Tidy up.', '--every', '1d', '--private')).code, 0)
+    await run(repo, 'model', 'tidy', 'opus')
+    await run(repo, 'effort', 'tidy', 'high')
+    await run(repo, 'account', 'tidy', 'This computer')
+    assert.equal((await run(repo, 'remove', 'tidy')).code, 0)
+    const gone = await readState(repo)
+    assert.deepEqual([gone.models, gone.efforts, gone.accounts], [undefined, undefined, undefined])
   } finally {
     await removeRepo(repo)
   }

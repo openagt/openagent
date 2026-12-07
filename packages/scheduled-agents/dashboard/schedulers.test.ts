@@ -21,6 +21,11 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
   })
 
+  test("until a person picks a level here, a command publishes as far as its skill says, else commits; a word that is no level is none", () => {
+    const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue', publish: 'pr' }, { command: 'triage', every: '1h', publish: 'push' }, { command: 'tidy', every: '1d', publish: 'pr' }], publishes: { tidy: 'commit' } })
+    expect(row.commands.map(c => [c.command, c.publish])).toEqual([['work-queue', 'pr'], ['triage', 'commit'], ['tidy', 'commit']])
+  })
+
   test("a scheduled command carries the pace a person set for it on this machine", () => {
     const since = '2026-10-08T07:00:00.000Z'
     const row = schedulerRow(GEMSTACK, { ...STATUS, paces: { 'post-merge-cleanup': { every: '2d', at: '10:00', since }, 'work-queue': { work: true }, gone: { every: '1h', since } } })
@@ -126,7 +131,7 @@ describe('a scheduler row, from what status printed', () => {
   })
 
   test('an answer with no schedule lists no command; a field that is not what the command promises reads as absent', () => {
-    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, spendOffset: 7.14, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, spendOffset: 7.14, commands: [], unreadable: [] })
+    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, spendOffset: 7.14, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, spendOffset: 7.14, commands: [], unreadable: [], codingAccounts: {} })
     const odd = schedulerRow(GEMSTACK, {
       on: 'yes',
       spendOffset: 'far',
@@ -139,7 +144,7 @@ describe('a scheduler row, from what status printed', () => {
       unreadable: 'none',
     })
     expect(schedulerRow(GEMSTACK, { on: true, running: true, schedule: 'all' }).commands).toEqual([])
-    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], note: 'off' }, commands: [{ command: 'a', on: false, publish: 'commit', ...MADE }], unreadable: [] })
+    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], note: 'off' }, commands: [{ command: 'a', on: false, publish: 'commit', ...MADE }], unreadable: [], codingAccounts: {} })
     expect(schedulerRow(GEMSTACK, null).commands).toEqual([])
   })
 })
@@ -151,7 +156,7 @@ describe('reading through the server part, saving through the command', () => {
     expect(call.mock.calls).toEqual([['p1', 'status', {}], ['p2', 'status', {}]])
     expect(runCommand).not.toHaveBeenCalled()
     expect(rows[0]!.commands).toHaveLength(2)
-    expect(rows[1]).toEqual({ project: OTHER, error: 'not inside a git repository', on: false, keepAlive: false, running: false, commands: [], unreadable: [] })
+    expect(rows[1]).toEqual({ project: OTHER, error: 'not inside a git repository', on: false, keepAlive: false, running: false, commands: [], unreadable: [], codingAccounts: {} })
     expect(schedulerStatus(rows[1]!).label).toBe('not readable')
   })
 

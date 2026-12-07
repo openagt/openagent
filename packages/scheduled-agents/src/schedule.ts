@@ -5,6 +5,7 @@ import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { automationOf, isPlainFile, standsAlone } from './automation-file.js'
 import { AGENTS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, type Interval } from './pace.js'
+import { PUBLISH_LEVELS, type Publish } from '@openagt/agent-driver'
 import { pluginSkills, type PluginSkills } from './plugin-skills.js'
 
 /**
@@ -46,7 +47,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * sentence. `agents` is how many runs of the command may be in flight at once, across every
  * machine that shares the repository, from 1 to 99. `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for a row whose answer is waited for:
- * its check must be cheap to run so often.
+ * its check must be cheap to run so often. `publish` is how far its runs publish where a person
+ * picked no level (`commit`, `branch`, `pr`, `merge`): a row whose work is done only once others see
+ * it, a pull request whose line the ticket then carries, says so.
  *
  * A row with `each: true` has its check print a list, one item per run, each with its words. An
  * item that names a run, `{ "run": "<id>", "text": "…" }`, continues that ended run with the
@@ -59,9 +62,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * the command was switched on on this machine: what came before, it leaves. What the words and
  * what a run is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *
- * Whether a command runs, and how far its runs publish, is not the skill's to say: each person
- * sets both on their own machine, in the tool's state. The pace and the number of agents are
- * where the skill starts: each person may set their own there too.
+ * Whether a command runs is not the skill's to say: each person switches it on on their own
+ * machine. How far its runs publish, the pace and the number of agents are where the skill starts:
+ * each person may set their own there, in the tool's state.
  *
  * A `schedule` the reader cannot read is skipped and named, so a typo stands down one skill's
  * commands and says so rather than silently doing nothing.
@@ -86,6 +89,8 @@ export interface ScheduledCommand {
   checkEvery?: { ms: number; text: string }
   /** Runs in flight at once, where no person set another number. */
   cap: number
+  /** How far its runs publish where no person picked a level: commit when the skill does not say. */
+  publish?: Publish
   /** The skills folder the skill was read from (`.claude/skills`); for a plugin's skill, the one a run on Claude Code finds it linked in. */
   dir: string
   /** Every skills folder that holds the skill: a coding agent can run the command only when its own folder is among them. */
@@ -146,7 +151,7 @@ export interface Schedule {
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
 const WORD = SKILL
-const ROW_KEYS = ['word', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each']
+const ROW_KEYS = ['word', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'publish']
 
 /** `check-every`: a whole number of seconds from 10 to 59, and `s`. */
 const CHECK_EVERY = /^([1-5][0-9])s$/
@@ -187,7 +192,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 
 /**
  * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `agents: <N>`,
- * `word: <the skill's argument>`, `each: true`. At least one of `every` and `when`, else nothing says when.
+ * `word: <the skill's argument>`, `each: true`, `publish: <commit|branch|pr|merge>`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so a row without `when` has none. A row with `each`
@@ -198,7 +203,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (!isMap(row)) return 'a row is a list of keys'
   const unknown = Object.keys(row).find(key => !ROW_KEYS.includes(key))
   if (unknown !== undefined) return `unknown key ${unknown}`
-  const { word, every, when, agents, agent, model, each } = row
+  const { word, every, when, agents, agent, model, each, publish } = row
   const waitsFor = row['waits-for']
   const checkEvery = row['check-every']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
@@ -214,6 +219,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (checkEvery !== undefined && !CHECK_EVERY.test(String(checkEvery))) return 'check-every is a number of seconds from 10 to 59 and s (15s)'
   if (checkEvery !== undefined && when === undefined) return 'check-every says how often when runs, and there is no when'
   if (each !== undefined && each !== true) return 'each is true, or left out'
+  if (publish !== undefined && !(PUBLISH_LEVELS as readonly unknown[]).includes(publish)) return `publish is one of ${PUBLISH_LEVELS.join(', ')}`
   if (each === true && when === undefined) return 'a row with each needs when, the check that names the runs'
   return {
     name: word === undefined ? skill : `${skill} ${word}`,
@@ -227,6 +233,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
     ...(isAgent(agent) ? { agent } : {}),
     ...(typeof model === 'string' ? { model } : {}),
     ...(each === true ? { each: true as const } : {}),
+    ...(publish !== undefined ? { publish: publish as Publish } : {}),
   }
 }
 

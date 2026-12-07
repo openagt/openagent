@@ -11,7 +11,7 @@ import { checked, choices, offered, openList, pick, queryRadio, radio, radioName
 // The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
 vi.mock('../../ui/dashboard/rpc/agents.js', () => ({
   onCodingAgents: vi.fn(async () => [
-    { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5' }, { id: 'haiku', name: 'Haiku 5.5' }] } },
+    { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] }, { id: 'haiku', name: 'Haiku 5.5' }] } },
     { id: 'codex', label: 'Codex', models: { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }] } },
   ]),
 }))
@@ -1183,7 +1183,7 @@ describe("the Edit panel of a skill's row", () => {
     // Every control says so itself: a Base UI radio or select is not held by a fieldset around it.
     expect(disabled(within(editor).getByLabelText('How many agents'))).toBe(true)
     expect(within(editor).getAllByRole('radio').map(disabled)).toEqual([true, true, true, true])
-    expect(within(editor).getAllByRole('combobox').map(disabled)).toEqual([true, true, true, true])
+    expect(within(editor).getAllByRole('combobox').map(disabled)).toEqual([true, true, true, true, true, true])
     expect(disabled(within(editor).getByLabelText('How long'))).toBe(true)
     fireEvent.keyDown(editor, { key: 'Escape' })
     expect(editing('/post-merge-cleanup')).toBeTruthy()
@@ -1771,7 +1771,7 @@ describe('what a row runs on', () => {
   }
   const runs = (over: object = {}, saved: () => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) =>
     hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...over } } : args[0] === 'show' ? { ok: true, output: KEPT } : saved()))
-  const menu = (panel: HTMLElement, name: 'Agent' | 'Model'): HTMLElement => within(part(panel, 'What it runs on')).getByLabelText(name)
+  const menu = (panel: HTMLElement, name: 'Agent' | 'Model' | 'Effort' | 'Account'): HTMLElement => within(part(panel, 'What it runs on')).getByLabelText(name)
 
   test("a row's panel says the agent and the model its runs are on: the skill's own where it names one, else the agent alone, its runs on the person's own pick; a pick made here is the panel's own choice on a skill's row", async () => {
     const { host } = runs({ models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } }, runsOn: { 'say-pear': 'claude-code' } })
@@ -1828,6 +1828,65 @@ describe('what a row runs on', () => {
     // A row with no model of its skill's follows the scheduler's.
     const other = await edit('/post-merge-cleanup')
     await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('Your pick for new sessions'))
+  })
+
+  test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its runs start on, both first on the person\'s own pick; Save runs `effort` and `account` after `model`; another model takes the level back', async () => {
+    let picks: object = {}
+    const accounts = { codingAccounts: { 'claude-code': ['This computer', 'Work'], codex: ['This computer'] } }
+    const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...accounts, ...picks } } : { ok: true, output: { ok: true } }))
+    show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const panel = await edit('/post-merge-cleanup')
+    // No model named: a level would be one of whatever model is picked for new sessions.
+    expect(showing(menu(panel, 'Effort'))).toBe('Your pick for new sessions')
+    expect(await choices(menu(panel, 'Effort'))).toEqual(['Your pick for new sessions'])
+    expect(within(panel).getByText("A level is one model's: pick a model to pick how hard it thinks.")).toBeTruthy()
+    expect(showing(menu(panel, 'Account'))).toBe('Your pick for new sessions')
+    expect(await choices(menu(panel, 'Account'))).toEqual(['Your pick for new sessions', 'This computer', 'Work'])
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'Opus 5.5', 'Haiku 5.5']))
+    await pick(menu(panel, 'Model'), 'Opus 5.5')
+    expect(await choices(menu(panel, 'Effort'))).toEqual(['Your pick for new sessions', 'Low', 'Medium', 'High', 'Extra high', 'Max'])
+    expect(within(panel).queryByText(/A level is one model's/)).toBeNull()
+    await pick(menu(panel, 'Effort'), 'High')
+    await pick(menu(panel, 'Account'), 'Work')
+    expect(within(panel).getByText('Its runs start on Work, and a usage limit moves a run on to the next account with room.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5 High, account Work. May commit, pushes nothing.')).toBeTruthy()
+    picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus' } }, efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } }, accounts: { 'post-merge-cleanup': { agent: 'claude-code', account: 'Work' } } }
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
+    await gone('/post-merge-cleanup')
+    expect(saves(runCommand)).toEqual([['model', 'post-merge-cleanup', 'opus'], ['effort', 'post-merge-cleanup', 'high'], ['account', 'post-merge-cleanup', 'Work']])
+    // Opened on the picks; another model takes the level back, which `model` does by itself.
+    const again = await edit('/post-merge-cleanup')
+    expect([showing(menu(again, 'Model')), showing(menu(again, 'Effort')), showing(menu(again, 'Account'))]).toEqual(['Opus 5.5', 'High', 'Work'])
+    await pick(menu(again, 'Model'), 'Haiku 5.5')
+    expect(showing(menu(again, 'Effort'))).toBe('Your pick for new sessions')
+    await pick(menu(again, 'Account'), 'Your pick for new sessions')
+    picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } } }
+    fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
+    await gone('/post-merge-cleanup')
+    expect(saves(runCommand).slice(3)).toEqual([['model', 'post-merge-cleanup', 'haiku'], ['account', 'post-merge-cleanup', 'skill']])
+    // A level picked for another model than the one the runs start on is none.
+    picks = { efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } } }
+    const stale = await edit('/post-merge-cleanup')
+    expect(showing(menu(stale, 'Effort'))).toBe('Your pick for new sessions')
+  })
+
+  test('under what its runs publish, the panel says the account at the git host they push and open pull requests as, or why none can be: no pick', async () => {
+    const { host } = runs()
+    show(host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const said = part(await edit('/post-merge-cleanup'), 'What its runs publish')
+    await waitFor(() => expect(said.textContent).toContain('Its runs push and open pull requests as @openagent-bot.'))
+    expect(within(said).getAllByRole('combobox')).toHaveLength(1)
+    cleanup()
+    const refused = hostAnswering(
+      (_, args) => (args[0] === 'status' ? { ok: true, output: RUNS } : { ok: true, output: { ok: true } }),
+      () => ({ ok: true, output: { error: 'OpenAgent has no GitHub account: add one in Settings › Accounts' } }),
+    )
+    show(refused.host)
+    await screen.findByRole('region', { name: 'gemstack' })
+    const none = part(await edit('/post-merge-cleanup'), 'What its runs publish')
+    await waitFor(() => expect(none.textContent).toContain('Its runs can push and open pull requests as no account: OpenAgent has no GitHub account: add one in Settings › Accounts'))
   })
 
   test("why an agent lists no model is said in its own words, what it puts in backticks set as code", async () => {

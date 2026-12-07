@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
+import { Button, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
 import type { PublishPick } from '../src/state.js'
 import { MAX_AGENTS, OWN_AUTOMATIONS_DIR, type AgentName } from '../src/names.js'
 import { parseInterval, parseTimeOfDay } from '../src/pace.js'
 import { atRowsPace, draftProblem, draftRow, editArgs, editedWords, keptWhereHint, ownPaceArgs, removeWarning, removedWords, savedFile, saysTheSame, type AutomationDraft, type OpenedAutomation, type OwnPace } from './automation-form.js'
-import { AgentsFields, FormFoot, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type ModelDraft } from './fields.js'
-import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, isOwn, pace, runsOnWords, paceArgs, paceProblem, publishes, rowTitle, saysAtOnce, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { AgentsFields, FormFoot, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type RunsOnDraft } from './fields.js'
+import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, isOwn, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The Edit panel of the Automations page: one panel, with the same parts in the same order, for
-// every row. What it does; when it runs: what it waits for, and how long it waits after a start; how many agents at once; what it runs on, a coding agent
-// and a model; what its runs publish. A row that also resumes runs says those go on with their own.
+// every row. What it does; when it runs: what it waits for, and how long it waits after a start; how many agents at once; what it runs on, a coding agent,
+// a model, how hard it thinks and the account; what its runs publish, with the account at the git host they push and open
+// pull requests as, which is the computer's and no pick of the row's. A row that also resumes runs says those go on with their own.
 //
 // A row that comes from a skill of the project shows what it does greyed, since its words are the
-// skill's, and its picks are this machine's: `scheduler pace`, `agents`, `agent`, `model` and
-// `publish`, and no tracked file changes. Its pace may follow the skill.
+// skill's, and its picks are this machine's: `scheduler pace`, `agents`, `agent`, `model`, `effort`,
+// `account` and `publish`, and no tracked file changes. Its pace may follow the skill.
 //
 // A row a person made with "New automation" opens with its own words to change: what the agent is
 // told, and, after when it runs, its shell line. Its pace is the automation's own,
@@ -39,12 +40,41 @@ function heldPace(row: SchedulerCommand): string[] {
   return [parseInterval(pick.every)?.text ?? pick.every, ...(at !== undefined ? [at] : [])]
 }
 
+/**
+ * The account at the git host the row's runs push and open pull requests as, in a line: asked once
+ * as the panel opens, since asking may spawn the git host's tool. Nothing while it is asked, where
+ * it could not be asked, and in a project on no host OpenAgent has an account at.
+ */
+function useOpensAs(project: UiProject): string | undefined {
+  const host = useModuleHost()
+  const [said, setSaid] = useState<string | undefined>()
+  useEffect(() => {
+    let live = true
+    server(host)
+      .opensAs(project.id, {})
+      .then(
+        answer => {
+          const { login, error } = record(answer)
+          if (!live) return
+          if (typeof login === 'string' && login !== '') setSaid(`Its runs push and open pull requests as @${login}.`)
+          else if (typeof error === 'string' && error !== '') setSaid(`Its runs can push and open pull requests as no account: ${error}`)
+        },
+        () => {},
+      )
+    return () => {
+      live = false
+    }
+  }, [host, project.id])
+  return said
+}
+
 export function EditPanel({
   project,
   scheduled,
   opened,
   refused,
   agents: codingAgents,
+  accounts,
   run,
   reload,
   onDirty,
@@ -59,6 +89,8 @@ export function EditPanel({
   refused?: string | undefined
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
+  /** Each coding agent's accounts on this computer, by name. */
+  accounts: Partial<Record<AgentName, readonly string[]>>
   /** Run one command of the scheduler in the project, in turn with the page's other saves. */
   run: (args: string[]) => Promise<ModuleCommandResult>
   /** Read the rows again: a save is over once what it saved has been read back. */
@@ -77,7 +109,7 @@ export function EditPanel({
   const [own, setOwn] = useState<AutomationDraft | undefined>(base)
   const [paceDraft, setPaceDraft] = useState<PaceDraft>(() => draftOf(scheduled))
   const [agents, setAgents] = useState<AgentsDraft>(() => (opened ? { kind: 'own', count: String(atOnce(scheduled)) } : agentsDraftOf(scheduled)))
-  const [runsOn, setRunsOn] = useState<{ agent: AgentName; model: ModelDraft }>(() => ({ agent: agentOf(scheduled), model: scheduled.model ?? 'skill' }))
+  const [runsOn, setRunsOn] = useState<RunsOnDraft>(() => ({ agent: agentOf(scheduled), model: scheduled.model ?? 'skill', effort: scheduled.effort ?? 'skill', account: scheduled.account ?? 'skill' }))
   const [publish, setPublish] = useState<PublishPick>(scheduled.publish)
   const [saving, setSaving] = useState(false)
   const down = useOpenAgentDown()
@@ -88,6 +120,7 @@ export function EditPanel({
   /** The file as a save from here wrote it: said once the save is over, and with a later step that was not taken. */
   const [written, setWritten] = useState<Written | undefined>()
   const [saved, setSaved] = useState<Written | undefined>()
+  const opensAs = useOpensAs(project)
 
   // What each part would send, and whether it differs from what the row has now.
   const counted = agentsArgs(agents)
@@ -104,11 +137,13 @@ export function EditPanel({
     pace: paced !== undefined && (own ? touched && paced.join(' ') !== heldPace(scheduled).join(' ') : paced.join(' ') !== paceArgs(draftOf(scheduled))!.join(' ')),
     agents: count !== undefined && count !== ownCount(agentsArgs(agentsDraftOf(scheduled))![0]!),
     agent: runsOn.agent !== agentOf(scheduled),
-    // Picking an agent takes the model picked for the row back, so a model picked with another agent is always sent after it.
+    // Picking an agent takes the model, the level and the account picked for the row back, so one picked with another agent is always sent after it; and picking a model takes the level back.
     model: runsOn.model !== (scheduled.model ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.model !== 'skill'),
+    effort: runsOn.effort !== (scheduled.effort ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.effort !== 'skill'),
+    account: runsOn.account !== (scheduled.account ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.account !== 'skill'),
     publish: publish !== scheduled.publish,
   }
-  const dirty = touched || changes.pace || changes.agents || changes.agent || changes.model || changes.publish
+  const dirty = touched || changes.pace || changes.agents || changes.agent || changes.model || changes.effort || changes.account || changes.publish
   // Words that are not sent are not held against the form's limits: a prompt made longer by hand, in its file, still lets the row's picks be saved.
   const problem = (own && opened ? (changes.file ? draftProblem(own, opened.file) : paceProblem(own.pace)) : paceProblem(paceDraft)) ?? (counted ? undefined : `Type a whole number of agents, from 1 to ${MAX_AGENTS}.`)
   useEffect(() => onDirty(dirty && !saved), [dirty, saved])
@@ -130,8 +165,8 @@ export function EditPanel({
       row = withDraft(scheduled, paceDraft)
     }
     const { agents: _agents, ...rest } = row
-    const { runsOn: _runsOn, model: _model, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
-    return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}) }
+    const { runsOn: _runsOn, model: _model, effort: _effort, account: _account, ...unpicked } = { ...rest, ...(count !== 'skill' ? { agents: Number(count) } : {}), publish }
+    return { ...unpicked, ...(runsOn.agent !== scheduled.home ? { runsOn: runsOn.agent } : {}), ...(runsOn.model !== 'skill' ? { model: runsOn.model } : {}), ...(runsOn.effort !== 'skill' ? { effort: runsOn.effort } : {}), ...(runsOn.account !== 'skill' ? { account: runsOn.account } : {}) }
   })()
   const sentence = would && `${pace(would)}. ${saysAtOnce(would) ? `${atOnceWords(atOnce(would), would.each)}. ` : ''}${runsOnWords(would, codingAgents)}. ${publishes(would)}.`
 
@@ -143,6 +178,8 @@ export function EditPanel({
     if (changes.agents) steps.push(['The number of agents', ['agents', scheduled.command, count]])
     if (changes.agent) steps.push(['The agent', ['agent', scheduled.command, runsOn.agent === scheduled.home ? 'skill' : runsOn.agent]])
     if (changes.model && !(changes.agent && runsOn.model === 'skill')) steps.push(['The model', ['model', scheduled.command, runsOn.model]])
+    if (changes.effort && !((changes.agent || changes.model) && runsOn.effort === 'skill')) steps.push(['The effort', ['effort', scheduled.command, runsOn.effort]])
+    if (changes.account && !(changes.agent && runsOn.account === 'skill')) steps.push(['The account', ['account', scheduled.command, runsOn.account]])
     if (changes.publish) steps.push(['The publish pick', ['publish', scheduled.command, publish]])
     setSaving(true)
     setFailed(undefined)
@@ -323,10 +360,11 @@ export function EditPanel({
         />
       </Section>
       <Section title="What it runs on">
-        <RunsOnFields command={scheduled} agents={codingAgents} agent={runsOn.agent} model={runsOn.model} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
+        <RunsOnFields command={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
       </Section>
       <Section title="What its runs publish">
         <PublishField gitHost={project.remote !== undefined} own={isOwn(scheduled)} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />
+        {opensAs !== undefined && <p className="text-sm text-muted-foreground">{opensAs}</p>}
         {scheduled.each && <p className="text-sm text-muted-foreground">{EACH_KEEPS_OWN}.</p>}
       </Section>
       <p className="text-sm">{problem ?? (dirty ? sentence : `${sentence} Nothing is changed yet.`)}</p>

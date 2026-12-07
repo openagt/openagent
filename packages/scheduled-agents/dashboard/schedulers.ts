@@ -1,4 +1,4 @@
-import { MAX_SPEND_OFFSET, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { MAX_SPEND_OFFSET, effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
 import type { PublishPick, TickDecision } from '../src/state.js'
 import { QUOTA_UNREAD } from '../src/quota-boundary.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
@@ -39,7 +39,7 @@ export interface SchedulerCommand {
   checkEvery?: string
   /** Whether it runs on this machine: off until a person switched it on here. */
   on: boolean
-  /** How far a run of the command publishes on this machine: the pick made here, commit until one is made. */
+  /** How far a run of the command publishes on this machine: the pick made here, until one is made the level its skill names, else commit. */
   publish: PublishPick
   /** This machine's pace for the command, where a person set one: it stands in for the skill's interval. */
   pace?: PacePick
@@ -77,6 +77,10 @@ export interface SchedulerCommand {
   runsOn?: AgentName
   /** The model this machine's runs of the command start on, where a person picked one for the agent its runs are on. A pick made for another agent is none. */
   model?: string
+  /** How hard this machine's runs of the command think, where a person picked a level for the model they start on. A pick made for another model is none. */
+  effort?: string
+  /** The account of its agent's this machine's runs of the command start on, where a person picked one for the agent its runs are on. A pick made for another agent is none. */
+  account?: string
 }
 
 /** The coding agent a row's runs are on, on this machine: the one picked here, else the one the row is made for. */
@@ -99,7 +103,8 @@ export function modelOf(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'mod
 export interface AgentModels {
   value: string
   label: string
-  models: readonly { value: string; label: string }[]
+  /** Its models, each with the levels of effort it takes: none for one that takes none. */
+  models: readonly { value: string; label: string; efforts?: readonly string[] }[]
   /** Why it lists no model, in words: it is still being asked, or could not say. */
   modelsNote?: string
 }
@@ -112,11 +117,21 @@ export function modelLabel(agents: readonly AgentModels[], agent: AgentName, id:
 /** What a row that also resumes runs says beside its picks: a run it continues keeps its own. */
 export const EACH_KEEPS_OWN = 'A run it continues goes on with the coding agent, model and publish level that started it'
 
-/** What a row's runs are on, for its line: the agent, and the model when the row names one ("Claude Code, Opus 5.5"; "Codex"). */
+/** The levels of effort a model of an agent takes, as the agent lists them: none for a model it does not list, or that takes none. */
+export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, model: string | undefined): readonly string[] {
+  return model === undefined ? [] : (agents.find(a => a.value === agent)?.models.find(m => m.value === model)?.efforts ?? [])
+}
+
+/**
+ * What a row's runs are on, for its line: the agent, the model when the row names one with the
+ * level picked for it, and the account picked for them ("Claude Code, Opus 5.5 High, account
+ * Work"; "Codex").
+ */
 export function runsOnWords(command: SchedulerCommand, agents: readonly AgentModels[]): string {
   const agent = agentOf(command)
   const model = modelOf(command, agent)
-  return model === undefined ? AGENT_LABELS[agent] : `${AGENT_LABELS[agent]}, ${modelLabel(agents, agent, model)}`
+  const effort = model !== undefined && command.effort !== undefined ? ` ${effortLabel(command.effort)}` : ''
+  return `${AGENT_LABELS[agent]}${model === undefined ? '' : `, ${modelLabel(agents, agent, model)}${effort}`}${command.account !== undefined ? `, account ${command.account}` : ''}`
 }
 
 /** A command's last run as the scheduler lists it: the run's id, when it started (ISO), whether it failed, and whether it is still going. */
@@ -178,6 +193,8 @@ export interface SchedulerRow {
   commands: SchedulerCommand[]
   /** The skills whose `schedule` cannot be read, and the automations kept on this machine that are not listed. */
   unreadable: UnreadableSchedule[]
+  /** Each coding agent's accounts on this computer, by name, in the order its runs try them: what a row's account is picked from. */
+  codingAccounts: Partial<Record<AgentName, string[]>>
 }
 
 function isPick(value: unknown): value is PublishPick {
@@ -212,6 +229,8 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
   const agents = record(state['agents'])
   const runsOn = record(state['runsOn'])
   const models = record(state['models'])
+  const efforts = record(state['efforts'])
+  const accounts = record(state['accounts'])
   const decisions: TickDecision[] = []
   for (const item of Array.isArray(tick['decisions']) ? (tick['decisions'] as unknown[]) : []) {
     const d = record(item)
@@ -227,8 +246,14 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     const home = isAgent(row['agent']) ? row['agent'] : DEFAULT_AGENT
     const on = isAgent(runsOn[command]) ? runsOn[command] : home
     const modelPick = record(models[command])
+    const effortPick = record(efforts[command])
+    const accountPick = record(accounts[command])
     // A line that says something is not listed is no decision of a command, though it may carry a command's name.
     const decision = decisions.find(d => d.command === command && !d.outcome.startsWith(UNREADABLE) && !d.outcome.startsWith(UNLISTED))
+    const skillModel = typeof row['model'] === 'string' && row['model'] !== '' ? { skillModel: row['model'], skillModelAgent: isAgent(row['modelAgent']) ? row['modelAgent'] : DEFAULT_AGENT } : {}
+    const model = modelPick['agent'] === on && typeof modelPick['model'] === 'string' && modelPick['model'].trim() !== '' ? { model: modelPick['model'] } : {}
+    // A level picked for another model than the one the runs start on is none, and so is an account picked for another agent.
+    const inForce = modelOf({ home, ...(on !== home ? { runsOn: on } : {}), ...model, ...skillModel })
     commands.push({
       command,
       ...(typeof row['every'] === 'string' ? { every: row['every'] } : {}),
@@ -236,16 +261,19 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['waitsFor'] === 'string' ? { waitsFor: row['waitsFor'] } : {}),
       ...(typeof row['checkEvery'] === 'string' ? { checkEvery: row['checkEvery'] } : {}),
       on: isTime(switches[command]),
-      publish: isPick(picked) ? picked : DEFAULT_PUBLISH,
+      // Until a person picks, the level the skill names, else commit: the same rule the scheduler follows.
+      publish: isPick(picked) ? picked : isPick(row['publish']) && row['publish'] !== 'nothing' ? row['publish'] : DEFAULT_PUBLISH,
       ...(isPace(paces[command]) ? { pace: paces[command] as PacePick } : {}),
       ...(isAgents(row['agents']) && row['agents'] > 1 ? { skillAgents: row['agents'] } : {}),
       ...(isAgents(agents[command]) ? { agents: agents[command] } : {}),
       home,
-      ...(typeof row['model'] === 'string' && row['model'] !== '' ? { skillModel: row['model'], skillModelAgent: isAgent(row['modelAgent']) ? row['modelAgent'] : DEFAULT_AGENT } : {}),
+      ...skillModel,
       able: Array.isArray(row['able']) ? AGENTS.filter(agent => (row['able'] as unknown[]).includes(agent)) : AGENTS,
       // The agent the row is made for is no pick, whatever the state still holds; and a model picked for another agent than the one its runs are on is none.
       ...(on !== home ? { runsOn: on } : {}),
-      ...(modelPick['agent'] === on && typeof modelPick['model'] === 'string' && modelPick['model'].trim() !== '' ? { model: modelPick['model'] } : {}),
+      ...model,
+      ...(inForce !== undefined && effortPick['agent'] === on && effortPick['model'] === inForce && typeof effortPick['effort'] === 'string' && effortPick['effort'].trim() !== '' ? { effort: effortPick['effort'] } : {}),
+      ...(accountPick['agent'] === on && typeof accountPick['account'] === 'string' && accountPick['account'].trim() !== '' ? { account: accountPick['account'] } : {}),
       ...(typeof row['description'] === 'string' ? { description: row['description'] } : {}),
       ...(row['each'] === true ? { each: true as const } : {}),
       ...(row['onThisMachine'] === true ? { onThisMachine: true as const } : {}),
@@ -270,6 +298,10 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       const said = record(item)
       return typeof said['skill'] === 'string' && typeof said['reason'] === 'string' ? [{ skill: said['skill'], reason: said['reason'], ...(said['own'] === true ? { own: true as const } : {}) }] : []
     }),
+    codingAccounts: Object.fromEntries(AGENTS.flatMap(agent => {
+      const names = record(state['codingAccounts'])[agent]
+      return Array.isArray(names) ? [[agent, names.filter((name): name is string => typeof name === 'string' && name !== '')]] : []
+    })),
   }
 }
 
@@ -289,7 +321,7 @@ export function readSchedulers(host: UiHost, projects: readonly UiProject[]): Pr
         .status(project.id, {})
         .then(
           (status): SchedulerRow => schedulerRow(project, status),
-          (err: unknown): SchedulerRow => ({ project, error: notAsked(err).error, on: false, keepAlive: false, running: false, commands: [], unreadable: [] }),
+          (err: unknown): SchedulerRow => ({ project, error: notAsked(err).error, on: false, keepAlive: false, running: false, commands: [], unreadable: [], codingAccounts: {} }),
         ),
     ),
   )
