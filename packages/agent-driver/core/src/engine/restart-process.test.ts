@@ -20,7 +20,11 @@ import { removeRepo, testRepo } from './test-repo.js'
 // real signal to the run's process; the resume a real process of its own. Only the coding agent is
 // a stand-in: no test runs a real one.
 
-/** The stand-in agent's CLI: told `[slow]`, it says it works and waits to be interrupted; told `[background]`, it idles on a command in the background; else it answers at once. */
+/**
+ * The stand-in agent's CLI: told `[slow]`, it says it works and waits to be interrupted; told
+ * `[background]`, it idles on a command in the background, which a stop ends with its turn; else it
+ * answers at once.
+ */
 const STAND_IN_CLI = `
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
@@ -28,14 +32,15 @@ import { createInterface } from 'node:readline'
 const dir = process.env.STAND_IN_DIR
 const say = line => process.stdout.write(JSON.stringify(line) + '\\n')
 let working = false
+let background
 createInterface({ input: process.stdin }).on('line', raw => {
   const line = JSON.parse(raw)
   if (line.type === 'prompt') {
     appendFileSync(dir + '/prompts.jsonl', JSON.stringify(line.text) + '\\n')
     if (line.text.includes('[background]')) {
       // A command in the background, in the agent's process group, as a coding agent's are.
-      const command = spawn('sleep', ['300'], { stdio: 'ignore' })
-      writeFileSync(dir + '/background.pid', String(command.pid))
+      background = spawn('sleep', ['300'], { stdio: 'ignore' })
+      writeFileSync(dir + '/background.pid', String(background.pid))
       say({ type: 'idle' })
     } else if (line.text.includes('[slow]')) {
       working = true
@@ -45,7 +50,8 @@ createInterface({ input: process.stdin }).on('line', raw => {
       say({ type: 'result' })
       process.exit(0)
     }
-  } else if (line.type === 'interrupt' && working) {
+  } else if (line.type === 'interrupt' && (working || background)) {
+    background?.kill()
     say({ type: 'stopped' })
     process.exit(0)
   }
@@ -66,22 +72,19 @@ import { spawn } from 'node:child_process'
 const cli = process.env.STAND_IN_DIR + '/agent.mjs'
 
 class Parser {
-  constructor(prompt) { this.prompt = prompt; this.text = ''; this.idle = false; this.stoppedTurn = false }
+  constructor(prompt) { this.prompt = prompt; this.text = ''; this.stoppedTurn = false }
   converse(io) { this.io = io; io.write(JSON.stringify({ type: 'prompt', text: this.prompt })) }
   push(raw) {
     const line = JSON.parse(raw)
     if (line.type === 'text') { this.text = line.text; return [{ type: 'text', text: line.text }] }
-    if (line.type === 'idle') this.idle = true
     if (line.type === 'stopped') this.stoppedTurn = true
     return []
   }
   result() { return { text: this.text, sessionId: 'stand-in-1', ...(this.stoppedTurn ? { stopped: true } : {}) } }
   stop() {
-    if (this.idle) return 'kept'
     this.io.write(JSON.stringify({ type: 'interrupt' }))
     return true
   }
-  stopLanded() { return this.stoppedTurn }
 }
 
 class Session {
@@ -185,7 +188,7 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
   }
 })
 
-test('a run whose agent only waits on a command in the background pauses too: the command ends with the agent, as no Stop would end it', { timeout: 120_000 }, async () => {
+test('a run whose agent only waits on a command in the background pauses too: the command ends with its turn', { timeout: 120_000 }, async () => {
   const { repo, dir, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-10-00-000Z'

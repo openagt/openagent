@@ -97,23 +97,31 @@ test('the person’s Stop interrupts the turn, which is then stopped, not failed
   assert.equal(done.stop(), false)
 })
 
-test('a Stop while the agent waits on work in the background stops nothing: no turn is going, and the work goes on, each task with its own ■', () => {
+test('a Stop while the agent waits on work in the background ends its turn at once, stopped, and that work with it', () => {
   const parser = new StreamJsonParser()
   const io = recordingIo() as ReturnType<typeof recordingIo> & { ended?: boolean }
   io.end = () => void (io.ended = true)
   parser.talk(io)
-  push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 't1' }], session_id: 's1' })
-  push(parser, { type: 'result', subtype: 'success', is_error: false, result: 'I will wait for it.', session_id: 's1' })
-  assert.equal(parser.stop(), 'kept')
-  assert.deepEqual(io.lines, [])
-  assert.equal(io.ended, undefined, 'the CLI, and the work it runs, goes on')
-  assert.equal(parser.answered, false)
-  // A message still reaches the agent.
-  assert.equal(parser.steer({ id: 'm1', text: 'and now?', words: 'and now?' }), true)
+  idleOnCommand(parser, 'sleep 100', 'I will say done when it ends.')
+  assert.equal(parser.stop(), true)
+  // No turn is going to interrupt: the command is stopped, and stdin closed so the CLI exits.
+  assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'stop_task', task_id: 'b1' }])
+  assert.equal(io.ended, true)
+  assert.equal(parser.answered, true)
+  assert.equal(parser.result().stopped, true)
+  // Over, it takes no message, and no second Stop.
+  assert.equal(parser.steer({ id: 'm1', text: 'and now?', words: 'and now?' }), false)
+  assert.equal(parser.stop(), false)
+  // The CLI says the task it stopped, in the chat; an agent it woke after does not undo the stop.
+  const stopped = push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: 's1' })
+  assert.deepEqual(stopped.map(e => (e.type === 'notice' ? e.message : e.type)), ['Background task stopped · Run the tests', 'background'])
+  push(parser, { type: 'assistant', message: { id: 'msg_3', content: [{ type: 'text', text: 'done' }] }, session_id: 's1' })
+  push(parser, { type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: 's1' })
+  assert.equal(parser.result().stopped, true)
   parser.over()
 })
 
-test('a Stop on a working turn interrupts it, and the commands in the background go on, listed, each stopped by its ■ alone', () => {
+test('a Stop on a working turn interrupts it and stops the commands in the background: the interrupted turn is its end', () => {
   const parser = new StreamJsonParser()
   const io = recordingIo() as ReturnType<typeof recordingIo> & { ended?: boolean }
   io.end = () => void (io.ended = true)
@@ -123,20 +131,28 @@ test('a Stop on a working turn interrupts it, and the commands in the background
   push(parser, { type: 'system', subtype: 'task_started', task_id: 'b1', tool_use_id: 'toolu_1', is_backgrounded: true, task_type: 'local_bash', session_id: 's1' })
   push(parser, { type: 'assistant', message: { id: 'msg_2', content: [{ type: 'tool_use', id: 'toolu_2', name: 'Bash', input: { command: 'pnpm test' } }] }, session_id: 's1' })
   assert.equal(parser.stop(), true)
-  assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'interrupt' }])
-  // The interrupted turn's result: the agent's turn is over, its work in the background is not.
+  assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'stop_task', task_id: 'b1' }, { subtype: 'interrupt' }])
+  // The interrupted turn's result ends it, though the CLI has not said the task gone yet: the agent waits on nothing.
   const after = push(parser, { type: 'result', subtype: 'error_during_execution', is_error: true, session_id: 's1' })
-  assert.deepEqual(after.map(e => (e.type === 'background' ? e.tasks.map(task => task.description) : e.type)), [['Start the dev server']])
-  assert.equal(io.ended, undefined, 'stdin stays open: the CLI and its commands go on')
-  assert.equal(parser.answered, false)
-  // Its ■ stops it alone, said in the chat.
-  parser.stopTask('b1')
-  assert.deepEqual(io.lines.at(-1)!['request'], { subtype: 'stop_task', task_id: 'b1' })
-  const stopped = push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: 's1' })
-  assert.deepEqual(stopped.map(e => (e.type === 'notice' ? e.message : e.type)), ['Background task stopped · Start the dev server', 'background'])
-  // Nothing wakes the agent: the turn ends, stopped as the person said.
+  assert.deepEqual(after, [])
+  assert.equal(io.ended, true, 'stdin is closed: the CLI exits')
+  assert.equal(parser.answered, true)
   assert.equal(parser.result().stopped, true)
+  // Each task is asked to stop once.
+  assert.equal(io.lines.filter(line => (line['request'] as Record<string, unknown>)['subtype'] === 'stop_task').length, 1)
   parser.over()
+})
+
+test('a command the agent put in the background as the Stop came is stopped with the turn', () => {
+  const parser = new StreamJsonParser()
+  const io = recordingIo()
+  parser.talk(io)
+  push(parser, { type: 'assistant', message: { id: 'msg_1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'pnpm dev', run_in_background: true } }] }, session_id: 's1' })
+  assert.equal(parser.stop(), true)
+  push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash' }], session_id: 's1' })
+  push(parser, { type: 'result', subtype: 'error_during_execution', is_error: true, session_id: 's1' })
+  assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'interrupt' }, { subtype: 'stop_task', task_id: 'b1' }])
+  assert.equal(parser.result().stopped, true)
 })
 
 test('an agent the work in the background woke again hears the interrupt as any working agent does', () => {
@@ -146,8 +162,9 @@ test('an agent the work in the background woke again hears the interrupt as any 
   push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 't1' }], session_id: 's1' })
   push(parser, { type: 'result', subtype: 'success', is_error: false, result: 'I will wait for it.', session_id: 's1' })
   push(parser, { type: 'assistant', message: { content: [{ type: 'text', text: 'It finished.' }] }, session_id: 's1' })
+  push(parser, { type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: 's1' })
   assert.equal(parser.stop(), true)
-  assert.deepEqual(io.lines[0]!['request'], { subtype: 'interrupt' })
+  assert.deepEqual(io.lines.map(line => line['request']), [{ subtype: 'interrupt' }])
 })
 
 test('a result while the agent waits on work in the background is not the turn’s end: a message still reaches it, and the result after the work is', () => {

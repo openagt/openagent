@@ -1048,6 +1048,19 @@ function FoldLine({ ms, continued, open, endedAt, onToggle }: { ms: number | und
   )
 }
 
+/**
+ * The Stop pressed on the turn going on: the log says it the moment it is pressed, before the
+ * agent has heard it, for everyone who has the session open. Who pressed it, when the log says.
+ */
+function stopPressed(events: readonly RunEvent[]): { by?: By } | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (isTurnBoundary(e) || e.kind === 'end') return undefined
+    if (e.kind === 'act' && isStopAct(e)) return e.by !== undefined ? { by: e.by } : {}
+  }
+  return undefined
+}
+
 /** The line under the prompt of the turn going on, as T3 Code has one: "Working for 31s", counting. Once the turn ends its place is the fold's line. */
 function WorkingLine({ since }: { since: string }) {
   const [now, setNow] = useState(() => Date.now())
@@ -1056,6 +1069,16 @@ function WorkingLine({ since }: { since: string }) {
     return () => clearInterval(tick)
   }, [])
   return <div className="flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
+}
+
+/** The chat's last row from the moment Stop is pressed until the turn has ended, in place of what the agent does or waits on. */
+function StoppingLine({ by }: { by?: By | undefined }) {
+  return (
+    <div role="status" className="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 py-0.5 font-sans text-sm text-muted-foreground">
+      <CircleStop aria-hidden className="mr-1 ml-0.5 size-4 shrink-0 opacity-70" />
+      <span className="live-shine min-w-0 truncate">{actWords('Stop pressed', by)}, stopping…</span>
+    </div>
+  )
 }
 
 export function EventList({
@@ -1391,6 +1414,8 @@ export function EventList({
   // The part going on has its line too, counting, where its fold's line will be: under the prompt,
   // or, once the agent was woken, before the first row it made since.
   const lastPrompt = working ? [...listed].reverse().find(isTurnBoundary) : undefined
+  // Stop was pressed on the turn going on: the last row says so until its end, whatever the agent does or waits on meanwhile.
+  const stopping = working ? stopPressed(events) : undefined
   const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
   const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart && steeredText(e) === undefined) : undefined
   const liveItem = (id: string): ReactNode =>
@@ -1535,7 +1560,7 @@ export function EventList({
             {(shown.length > 0 || head !== undefined) && (
               <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
                 {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
-                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
+                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={stopping.by} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

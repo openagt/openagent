@@ -193,14 +193,6 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).toHaveBeenCalledTimes(1)
   })
 
-  test('while the agent only waits on its commands in the background no turn goes on: no Stop, by the slot or by Esc', async () => {
-    renderComposer({ stoppable: false })
-    expect(screen.queryByRole('button', { name: 'Stop agent' })).toBeNull()
-    fireEvent.keyDown(window, { key: 'Escape' })
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(sendStop).not.toHaveBeenCalled()
-  })
-
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
     sendStop.mockResolvedValue({ ok: false, error: 'It had already ended.' })
     renderComposer({ agentId: 'run-refused' })

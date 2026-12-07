@@ -233,11 +233,11 @@ export interface DriverStartOptions {
   signal?: AbortSignal
   /**
    * End the turn that runs when it fires, as the person's Stop does in Claude Code: the agent is
-   * asked to stop where it is, its conversation keeps everything up to there, and the turn resolves
-   * with {@link DriverTurn.stopped} rather than failing. A driver that cannot ask its agent ends the
-   * process instead, as {@link signal} does. Fired with {@link FOR_RESTART} as its reason, OpenAgent
-   * stops for a restart: the turn ends where it is, and the agent's process with it, also when the
-   * agent only waits on work in the background, which ends with it.
+   * asked to stop where it is, the work it runs in the background ends with its turn, also when the
+   * agent only waits on that work, its conversation keeps everything up to there, and the turn
+   * resolves with {@link DriverTurn.stopped} rather than failing. A driver that cannot ask its agent
+   * ends the process instead, as {@link signal} does. Fired with {@link FOR_RESTART} as its reason,
+   * OpenAgent stops for a restart, and the run pauses rather than stopping.
    */
   stop?: AbortSignal
   /**

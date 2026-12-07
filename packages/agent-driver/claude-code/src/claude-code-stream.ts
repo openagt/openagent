@@ -176,8 +176,6 @@ export class StreamJsonParser {
   private readonly askCalls = new Set<string>()
   /** The person asked for the turn to end ({@link stop}): an end that is not a success is that stop. */
   private stopping = false
-  /** The turn the person stopped went on waiting on its work in the background: it ends stopped unless the agent, woken, finishes it. */
-  private stoppedTurn = false
   /** The turn's `result` said it succeeded. */
   private succeeded = false
   /** The messages handed over while the turn runs and not read yet, by the uuid each went with. */
@@ -249,22 +247,32 @@ export class StreamJsonParser {
   }
 
   /**
-   * The person's Stop, as Esc in Claude Code on the web: the turn is interrupted where it is, and the
-   * commands the agent runs in the background go on, each with its own ■; the turn ends there when none
-   * runs. An agent idle on that work has no turn going to stop (`'kept'`): nothing is asked, and its work goes on.
+   * The person's Stop: the turn ends where it is, and the work the agent runs in the background with
+   * it. A turn going on is interrupted, as Esc does in Claude Code; an agent idle on its work in the
+   * background has no turn going to interrupt, and would wake only once that work ended: its turn is
+   * over at once. Stdin is closed once the turn is over, so the CLI exits.
    */
-  stop(): boolean | 'kept' {
+  stop(): boolean {
     if (!this.io || this.answered) return false
-    if (this.idle) return 'kept'
     this.stopping = true
     this.clearWait()
-    this.control(`stop-${randomUUID()}`, { subtype: 'interrupt' })
+    this.stopBackground()
+    if (!this.idle) {
+      this.control(`stop-${randomUUID()}`, { subtype: 'interrupt' })
+      return true
+    }
+    this.answered = true
+    this.io.end()
     return true
   }
 
-  /** The agent heard the person's Stop and ended its turn, the work it runs in the background going on. */
-  stopLanded(): boolean {
-    return this.stoppedTurn
+  /** Every task the CLI runs in the background is stopped, as its ■ stops one: what the person's Stop ends with the turn. */
+  private stopBackground(): void {
+    for (const task of this.background.keys()) {
+      if (this.stoppedTasks.has(task)) continue
+      this.stoppedTasks.add(task)
+      this.control(`stop-task-${task}`, { subtype: 'stop_task', task_id: task })
+    }
   }
 
   /**
@@ -325,7 +333,7 @@ export class StreamJsonParser {
       this.waitTimer = undefined
       if (!this.idle || this.answered || this.stopping) return
       this.succeeded = this.idleSucceeded
-      this.answered = this.succeeded || this.stoppedTurn
+      this.answered = this.succeeded
       this.io?.end()
     }, this.stoppedWakeMs)
   }
@@ -354,7 +362,7 @@ export class StreamJsonParser {
       const tasks = [...this.background.values()]
       // Settled before a word goes out: the CLI's lines about it may be read at once.
       this.succeeded = this.idleSucceeded
-      this.answered = this.succeeded || this.stoppedTurn
+      this.answered = this.succeeded
       this.pending.push({ type: 'notice', message: backgroundStopped(tasks, this.backgroundWaitMs) })
       for (const task of tasks) this.control(`stop-${task.id}`, { subtype: 'stop_task', task_id: task.id })
       this.io?.end()
@@ -488,20 +496,23 @@ export class StreamJsonParser {
       const usage = parseUsage(obj)
       const window = contextWindowIn(obj, this.model)
       if (usage) this.usage = { ...usage, ...(this.context !== undefined ? { contextTokens: this.context } : {}), ...(window !== undefined ? { contextWindow: window } : {}) }
+      // Stopped as it waited on its work in the background, the turn was over there: an agent the
+      // CLI woke after does not undo the stop.
+      if (this.stopping && this.answered) return announced
       // The agent waits on work it runs in the background: the CLI says a result each time the
       // agent is idle, and the work's end wakes it for another. The turn goes on, and a message
       // sent meanwhile still reaches it. Such a result is not the turn's success: a Stop while it
-      // waits is a stop.
-      // So is the result of a turn the person stopped: the work in the background goes on, and the agent with it.
-      if (this.background.size > 0 && this.asked === undefined) {
-        if (this.stopping) this.stoppedTurn = true
-        this.stopping = false
+      // waits is a stop. The result of a turn the person stopped is its end: the work in the
+      // background is stopped with it.
+      if (this.background.size > 0 && this.asked === undefined && !this.stopping) {
         this.idle = true
         this.idleSucceeded = obj['subtype'] === 'success' && obj['is_error'] !== true
         this.waitOn()
         return [...announced, { type: 'background', tasks: [...this.background.values()] }]
       }
       this.clearWait()
+      // Work the agent started in the background as the Stop came ends with the turn too.
+      if (this.stopping) this.stopBackground()
       this.succeeded = obj['subtype'] === 'success' && obj['is_error'] !== true
       // The turn's last line: nothing more is coming to answer, so the CLI may exit.
       this.io?.end()
@@ -702,7 +713,7 @@ export class StreamJsonParser {
       ...(this.sessionId ? { sessionId: this.sessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.asked ? { question: this.asked } : {}),
-      ...((this.stopping || this.stoppedTurn) && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),
+      ...(this.stopping && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),
     }
   }
 
