@@ -81,8 +81,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
  *   agent's own. Also a check that turned red, with no word, nobody writes one; a conflict with
  *   the base branch, once the base branch moved; and commits someone else pushed to its branch, a
- *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, as
- *   nitedani/mergeworthy does: not the agent's own, one OpenAgent's account wrote or committed or
+ *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, with
+ *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
  * All that is new for an ended run is handed to it in one wake.
@@ -394,14 +394,29 @@ function pushedBy(node: Node, number: number, agents: readonly string[]): Came[]
   return [{ at, line: `@${who} pushed ${sha} "${headline}" (${url})`, short: `@${who} pushed ${sha} to #${number}: ${headline}`, url, by: who, commit: true }]
 }
 
-/** What a run is told after commits someone else pushed to its pull request: how it reviews them, as nitedani/mergeworthy does. */
+/** What a run is told after commits someone else pushed to its pull request: how it reviews them, in one comment the person can answer in a word. */
 export const REVIEW_LINE = [
   'Review the commits above on your own, as the author of a pull request reads what a maintainer adds to it, and answer there.',
   "Bring them into your branch first, from your pull request's branch wherever it is (your fork's, when you push to one), with a merge, never a rebase, and read each one (`git show <sha>`).",
-  'Then post one comment: a table, oldest first, `| Commit | What it does, and the idea behind it | Rating |`, one short sentence each, rated N/10.',
-  'Rate each commit for itself: 10/10 when nothing in it could be better, however small, also a move, a rename or a step a later commit finishes or replaces; 9/10 for a nit;',
-  'lower only for what it gets wrong. A rating below 10 carries its reason beside it, `9/10 (drops the unit of the timeout)`, and under the table, the exact fix of each.',
-].join(' ')
+  'Then post one comment, and change nothing until they answer it:',
+  '- A table, oldest first, `| Commit | Rating |`: the short sha and headline; `✅ 10/10` when you disagree with nothing in it, however small, also a move, a rename or a step a later commit finishes or replaces; else `N/10` and each disagreement on its own line in the cell, `<br>• d1 ❌ WRONG: …`.',
+  '- Number the disagreements `d1`, `d2`… across the comment, each prefixed with its kind: `❌ WRONG: ` (it does something incorrect), `🧹 typo: `, `🤏 nit: ` (it works; something small could be better). A typo or a nit rates 9/10 at most; lower only for something wrong.',
+  '- Under the table, the suggestions, numbered `s1`, `s2`… across the comment, each the exact fix and the disagreements it answers: `- s1 (d1): …`.',
+  "- Last, `I'd apply s1 and s2, ok?`, naming only the suggestions they will surely accept: a typo's or a wrong's fix, yes; a nit's only when plainly better. None such: leave the line out.",
+  'Like this:',
+  '',
+  '| Commit | Rating |',
+  '| --- | --- |',
+  '| aaa0002 Retry the upload | ✅ 10/10 |',
+  '| aaa0008 Apply suggestion | 7/10<br>• d1 ❌ WRONG: the timeout is now in seconds; its callers pass milliseconds<br>• d2 🧹 typo: "recieve" in the log line |',
+  '',
+  '- s1 (d1): keep `timeoutMs` in milliseconds in `upload.ts`',
+  '- s2 (d2): "receive"',
+  '',
+  "I'd apply s1 and s2, ok?",
+  '',
+  'Once they answer, apply what they accepted (`ok`: the suggestions you named) and say so there.',
+].join('\n')
 
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the

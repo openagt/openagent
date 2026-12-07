@@ -200,7 +200,7 @@ function commit(pr: number, sha: string, author: string | null, at: string, over
   return { url: `https://github.com/o/r/pull/${pr}/commits/${sha}`, commit: { abbreviatedOid: sha, committedDate: at, messageHeadline: over.headline ?? 'minor refactor', messageBody: over.body ?? '', parents: { totalCount: over.parents ?? 1 }, author: { user: user(author) }, committer: { user: user(over.committer !== undefined ? over.committer : author) } } }
 }
 
-test("commits someone else pushed to the agent's own pull request wake it to review each, in a table rated 0 to 10, as mergeworthy does; never its own (an account of OpenAgent's wrote or committed it, or Claude's trailer), a merge, what came before, nor on a pull request it was called on (vikejs/vike#3841)", () => {
+test("commits someone else pushed to the agent's own pull request wake it to review each, in a table rated 0 to 10, with numbered disagreements and suggestions; never its own (an account of OpenAgent's wrote or committed it, or Claude's trailer), a merge, what came before, nor on a pull request it was called on (vikejs/vike#3841)", () => {
   const recent = (pr: number) => ({
     recent: {
       nodes: [
@@ -231,7 +231,9 @@ test("commits someone else pushed to the agent's own pull request wake it to rev
       seen: [],
     },
   ])
-  assert.match(REVIEW_LINE, /\| Commit \| What it does, and the idea behind it \| Rating \|/)
+  assert.match(REVIEW_LINE, /\| Commit \| Rating \|/)
+  assert.doesNotMatch(REVIEW_LINE, /What it does, and the idea behind it/)
+  for (const asked of [/`d1`/, /`s1`/, /✅ 10\/10/, /❌ WRONG: /, /🧹 typo: /, /🤏 nit: /, /I'd apply s1 and s2, ok\?/]) assert.match(REVIEW_LINE, asked)
   // Its own push wakes nothing: only its own commits came.
   const own = parseThreads(answer([pr(1, { recent: { nodes: [commit(1, 'bbb0001', 'brillout-agent', AFTER)] } })]), { agents: ['brillout-agent'] })
   assert.deepEqual(answersFor(own, [card('r1', 1)], 'this-box'), [])
