@@ -1,5 +1,5 @@
 import { type RunCard, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/agent-driver'
-import type { DriverQuota, DriverRateWindow, DriverReadiness, AgentAccount } from '@openagt/hooks'
+import type { DriverQuota, DriverRateWindow, DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
 import type { DataWrite } from '@openagt/store-filesystem'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
@@ -50,17 +50,19 @@ export interface TickDeps {
   ready: (agent: AgentName) => Promise<DriverReadiness>
   /** How much of Claude's quota is used: the one agent whose quota can be read. */
   quota: () => Promise<DriverQuota>
-  /** An agent's accounts the project's runs use, in the order they try them: with two or more, or one that is not the person's own login, unattended work goes on whichever has room. */
-  accounts?: (agent: AgentName) => Promise<AgentAccount[]>
+  /** An agent's accounts the project's runs use, in the order they try them: with two or more, or one that is not the person's own login, unattended work goes on whichever has room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
+  accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
   /** How full a Codex account is now, read from its own home. */
   codexUsage?: (account: AgentAccount) => Promise<DriverRateWindow[]>
   mint: () => string
   writeMarker: (card: RunCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
-  /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. */
-  picked: (agent: AgentName) => Promise<{ model?: string; effort?: string }>
-  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; account?: string; gitAccount?: string }) => Promise<void>
+  /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. `caller`'s, for a run started for a teammate. */
+  picked: (agent: AgentName, caller?: TeamCaller) => Promise<{ model?: string; effort?: string }>
+  /** On a machine shared by a team, the teammate a login on the git host is: a run their words started is theirs. None for anyone else, and while Team mode is off. */
+  teammate?: (login: string) => Promise<TeamCaller | undefined>
+  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
+  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /** Continue an ended run in its own process, with the text it is told and the row that resumes it, for whose words when one person's, on the account picked for it; resolves once it is spawned. */
   resume: (run: { id: string; text: string; row: string; calledBy?: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
@@ -127,8 +129,8 @@ interface Readings {
   readiness: Partial<Record<AgentName, DriverReadiness>>
   /** Claude's usage, the one quota that can be read; the headroom it leaves is worked out per model. */
   quota?: DriverQuota
-  /** The person's accounts, per coding agent. */
-  accounts: Partial<Record<AgentName, AgentAccount[]>>
+  /** The accounts runs take, per coding agent, and per teammate a run is for ({@link accountsOf}). */
+  accounts: Record<string, AgentAccount[]>
 }
 
 /** One line of what was decided for a command, and the run it started or resumed, as the command's last run. */
@@ -204,12 +206,16 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
   // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
   // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
+  // A run a teammate's words started is theirs: on their own picks and accounts, its record and its commits theirs.
+  const caller = item?.start.by !== undefined ? await deps.teammate?.(item.start.by).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
-  const own = await deps.picked(agent).catch(() => ({}) as { model?: string; effort?: string })
+  const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })
   const named = modelInForce(deps.state, command, agent)
   const model = named ?? own.model
   const effort = effortInForce(deps.state, command.name, agent, named) ?? (model === own.model ? own.effort : undefined)
-  const account = accountInForce(deps.state, command.name, agent)
+  // An account picked here for the command that the teammate may not use is not their run's.
+  const picked = accountInForce(deps.state, command.name, agent)
+  const account = picked !== undefined && caller !== undefined && !(await accountsOf(deps, held, agent, caller)).some(a => a.name === picked) ? undefined : picked
   if (item && !ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
   // The cap in force: this machine's number for the command, else the skill's, held against its runs in flight.
   const cap = capInForce(deps.state, command)
@@ -222,7 +228,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     const start = await deps.atStart(skillFile(command, AGENT_SKILLS_DIR[agent]))
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a run's checkout starts from ${start.ref}, and the command's skill is not there` }
   }
-  const may = await mayStart(deps, agent, model, held, byHand, account)
+  const may = await mayStart(deps, agent, model, held, byHand, account, caller)
   if ('reason' in may) return { outcome: may.reason }
   // So may a person's switch: the check and the readings take seconds, and a command switched off or removed meanwhile starts nothing.
   if (!byHand && !(await deps.stillOn(command.name))) return { outcome: 'switched off on this machine' }
@@ -235,7 +241,8 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // The publish level in force, this machine's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
   const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
-  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}) }
+  // Whom it is for goes on its marker too: a run is recorded where its marker sits, the teammate's folder.
+  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(caller !== undefined ? { startedFor: caller } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
   if (!marked.ok) {
     // Whatever of it was written is taken back, so no record says running for a run that never was.
@@ -262,7 +269,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.
@@ -320,7 +327,8 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
     if (!isAgent(agent)) return `it is on ${agent}, which agent-runner cannot start`
     if (!ableAgents(command).includes(agent)) return notACommandOf(command, agent)
     if (running.length >= cap) return capReached(running)
-    const may = await mayStart(deps, agent, card.model, held, byHand)
+    // The run goes on for the person its record names, whoever's words wake it: on their accounts.
+    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, mark.startedFor)
     if ('reason' in may) return may.reason
     if (!byHand && !(await deps.stillOn(command.name))) return 'switched off on this machine'
     if (byHand?.late()) return lateOutcome()
@@ -335,14 +343,15 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
  * person picked for the command: the quota asked is that account's alone, and one this computer
  * no longer has starts nothing, rather than another account the person did not pick.
  */
-async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string): Promise<{ reason: string } | { account?: string }> {
+async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string, caller?: TeamCaller): Promise<{ reason: string } | { account?: string }> {
   // Both read once per tick, and only now: each spawns the agent's CLI.
   const readiness = (held.readiness[agent] ??= await deps.ready(agent))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
   if (byHand) return {}
   let account: string | undefined
   const input = { now: deps.now().getTime(), ...(model !== undefined ? { model } : {}), limitOffset: deps.state.spendOffset }
-  const all = (held.accounts[agent] ??= (await deps.accounts?.(agent)) ?? [])
+  const all = await accountsOf(deps, held, agent, caller)
+  if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account here is @${caller.login}'s or shared with the team` }
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
   // An added account alone (a project's own one) is read as an added one is, never as the person's own.
@@ -367,6 +376,12 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   // The stop may have come in during the readings above: a stopped scheduler starts nothing.
   if (deps.stopped?.()) return { reason: 'not started: the scheduler was stopped' }
   return account !== undefined ? { account } : {}
+}
+
+/** The accounts a run on `agent` takes, for `caller` when it is a teammate's: read once a tick. */
+async function accountsOf(deps: TickDeps, held: Readings, agent: AgentName, caller?: TeamCaller): Promise<AgentAccount[]> {
+  const key = caller !== undefined ? `${agent}@${caller.login.toLowerCase()}` : agent
+  return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
 }
 
 function notACommandOf(command: ScheduledCommand, agent: AgentName): string {

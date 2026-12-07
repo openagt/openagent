@@ -3,11 +3,11 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsPath, readAccounts } from '@openagt/agent-driver'
+import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { originUrl, remoteHostOf, sessionsHome, type AgentAccount, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
+import { callerEnv, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type DriverQuota, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -108,9 +108,10 @@ export async function runHome(repo: string, id: string): Promise<string> {
   return (await findRun(repo, id)) !== undefined ? repo : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its runs try them: the person's own login among them. */
-export function agentAccounts(agent: AgentName): AgentAccount[] {
-  return readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude'))
+/** A coding agent's accounts on this computer, in the order its runs try them: the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones, in their order. */
+export function agentAccounts(agent: AgentName, caller?: TeamCaller): AgentAccount[] {
+  const path = accountsPath(agent === 'codex' ? 'codex' : 'claude')
+  return caller !== undefined ? accountsOfRun(path, caller) : readAccounts(path)
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
@@ -134,19 +135,21 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(repo, agent),
     quota: keptQuota(repo),
-    // All of the person's accounts on the agent.
-    accounts: async agent => agentAccounts(agent),
+    // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
+    accounts: async (agent, caller) => agentAccounts(agent, caller),
     // The person's own Codex login from their own home; an added one from its folder, where its login is.
     codexUsage: account => readCodexUsage({ home: account.login === undefined ? personalCodexHome() : accountFolder(account) }),
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
-    // The picks of the person whose OpenAgent started this scheduler: none outside OpenAgent, where its settings are not handed down.
-    picked: async agent => {
+    // The picks of the person whose OpenAgent started this scheduler, or the teammate's a run is for: none outside OpenAgent, where its settings are not handed down.
+    picked: async (agent, caller) => {
       const settings = await picksSettings.of()
-      return settings ? pickedFor(settings, agent) : {}
+      return settings ? pickedFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
     },
-    spawn: run => spawnRun(repo, run),
+    teammate: async login => teammateOf(await readTeam(teamPath(process.env)), login),
+    // A teammate's run is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
+    spawn: ({ caller, ...run }) => spawnRun(repo, { ...run, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
     resume: async run => spawnResume(await runHome(repo, run.id), run),
     ...(wiring.stopped ? { stopped: wiring.stopped } : {}),
     log,

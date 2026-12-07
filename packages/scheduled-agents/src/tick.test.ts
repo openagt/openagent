@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunCard, RunnerMark } from '@openagt/agent-driver'
-import type { DriverQuota } from '@openagt/hooks'
+import { runnerMark, type RunCard, type RunnerMark } from '@openagt/agent-driver'
+import type { AgentAccount, DriverQuota, TeamCaller } from '@openagt/hooks'
 import { DEFAULT_STATE, type State } from './state.js'
 import { parseInterval, type Interval } from './pace.js'
 import { skillSchedule, type ScheduledCommand } from './schedule.js'
@@ -48,7 +48,7 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; branch?: string; for?: string; row?: string; calledBy?: string; account?: string; gitAccount?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; branch?: string; for?: string; row?: string; calledBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
@@ -1007,6 +1007,54 @@ test("a run a row starts or resumes is the row's, for whose words called for it 
   await tick(d)
   assert.deepEqual(seen.spawned.map(run => [run.for, run.row, run.calledBy]), [['https://x/issues/5', 'reply', 'brillout'], ['https://x/issues/6', 'reply', undefined]])
   assert.deepEqual(seen.resumed.map(run => [run.id, run.row, run.calledBy]), [['r1', 'reply', 'rom']])
+})
+
+// A machine shared by a team: Suleiman owns it, Rom is on the team. Each has a Claude account with room, and the
+// machine's own login is Suleiman's. A run is the person's whose words started it, when they are on the team.
+const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh', name: 'Rom', id: 1005638 }
+const roomy = (name: string): AgentAccount => ({ name, login: `sk-ant-oat01-${name}`, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] })
+
+/** The team's wiring: Rom alone is a teammate; his runs take his account and the shared ones, Dani first, on his own pick (xhigh); the machine's take all of them, on Suleiman's (high). */
+function team(asked: (string | undefined)[] = []): Pick<TickDeps, 'teammate' | 'accounts' | 'picked'> {
+  return {
+    teammate: async login => (login.toLowerCase() === 'brillout' ? ROM : undefined),
+    accounts: async (_agent, caller) => (asked.push(caller?.login), caller?.login === 'brillout' ? [roomy('Dani'), roomy('Rom')] : [roomy('Suleiman'), roomy('Rom'), roomy('Dani'), roomy('Private')]),
+    picked: async (_agent, caller) => ({ model: 'opus', effort: caller?.login === 'brillout' ? 'xhigh' : 'high' }),
+  }
+}
+
+const calledOn = (by: string): Pick<TickDeps, 'check'> => ({ check: async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/3848', text: `@${by}: @brillout-agent links to all previous discussions`, by, gitAccount: `${by}-agent` }]), stderr: '' }) })
+
+test("a run a teammate's words start is theirs: told whom it is for, on their own model and effort and their accounts; an account picked here that is not theirs is not its", async () => {
+  const asked: (string | undefined)[] = []
+  const { deps: d, seen } = deps({ commands: [replyRow()], ...calledOn('brillout'), ...team(asked) })
+  assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
+  assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.account, run.model, run.effort, run.gitAccount]), [[ROM, 'brillout', 'Dani', 'opus', 'xhigh', 'brillout-agent']])
+  assert.deepEqual(asked, ['brillout'], "only Rom's accounts were asked")
+  assert.deepEqual(runnerMark(seen.markers[0]!)?.startedFor, ROM, "its marker is Rom's: the run is recorded where it sits, in his folder")
+
+  const pickedHere = deps({ commands: [replyRow()], ...calledOn('brillout'), ...team(), stateOver: { accounts: { reply: { agent: 'claude-code', account: 'Private' } } } })
+  await tick(pickedHere.deps)
+  assert.deepEqual(pickedHere.seen.spawned.map(run => [run.caller?.login, run.account]), [['brillout', 'Dani']])
+})
+
+test("a run an outsider's words start is the machine's, as before: told no one it is for, on the machine's picks and accounts", async () => {
+  const asked: (string | undefined)[] = []
+  const { deps: d, seen } = deps({ commands: [replyRow()], ...calledOn('someone'), ...team(asked) })
+  assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
+  assert.deepEqual(seen.spawned.map(run => ['caller' in run, run.calledBy, run.account, run.effort]), [[false, 'someone', 'Suleiman', 'high']])
+  assert.deepEqual(asked, [undefined])
+  assert.equal(runnerMark(seen.markers[0]!)?.startedFor, undefined)
+})
+
+test("a teammate's words on a run of another teammate's wake it as that run's person's: it goes on their accounts, and is told whose words they are", async () => {
+  const roms = ended('r1', { intent: '/reply', caller: { runner: { host: 'this-box', startedFor: ROM } } })
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ run: 'r1', text: '@suleimansh: why?', by: 'suleimansh' }]), stderr: '' })
+  const asked: (string | undefined)[] = []
+  const { deps: d, seen } = deps({ commands: [replyRow()], check, ...records(roms), ...team(asked) })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r1'])
+  assert.deepEqual(seen.resumed.map(run => [run.id, run.calledBy, run.account]), [['r1', 'suleimansh', 'Dani']])
+  assert.deepEqual(asked, ['brillout'])
 })
 
 test('a row with each resumes first, then starts: its cap counts the runs it resumed in this tick, and a run the row\'s agent cannot run says so', async () => {

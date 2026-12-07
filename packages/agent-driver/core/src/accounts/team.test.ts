@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/hooks'
-import { accountsFor, accountsPath, addAccount, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, accountsOfRun, chooseFirst, accountsPath, addAccount, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
@@ -152,3 +152,16 @@ test('a run keeps whom it was started for on its record, and hands it to every s
   // A mark that says something else there keeps nothing of it.
   assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
 })
+
+test('a run started for a teammate takes their accounts and the shared ones, the one they put first at the front; another teammate\'s own is not among them', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    addAccount('Dani 3', 'd3', path, new Date(), undefined, 'nitedani')
+    shareAccount('Dani 2', true, DANI, path)
+    const names = (caller: TeamCaller) => accountsOfRun(path, caller).map(a => a.name)
+    assert.deepEqual(names(SULEIMAN), ['Dani 2', 'Suleiman'])
+    chooseFirst('Suleiman', path, SULEIMAN)
+    assert.deepEqual(names(SULEIMAN), ['Suleiman', 'Dani 2'])
+    assert.deepEqual(names(DANI), ['This computer', 'Dani 2', 'Dani 3'], 'the owner\'s own login and theirs, Suleiman\'s unshared one left out')
+  }))

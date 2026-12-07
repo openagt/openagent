@@ -79,6 +79,7 @@ export { Told } from './engine/told.js'
 // the limits, and the next free one taking over a turn at a usage limit.
 export {
   accountsPath,
+  accountsOfRun,
   hasAddedAccount,
   readAccounts,
   changeAccounts,
