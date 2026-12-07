@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DependencyList } from 'react'
-import { changesSoFar } from './rpc.js'
+import { changesSoFar, isUnreachable } from './rpc.js'
 
 // Every panel here reads the same way: ask the daemon, hold the answer, drop it on the
 // floor if the component moved on. That was written out 12 times, and only the usage
@@ -141,7 +141,7 @@ interface ReadLine {
   /** When the answer given came, and how many changes the page had made ({@link changesSoFar}) when it was asked. */
   answered?: { at: number; changes: number }
   /** Told when a read settles: with its answer, or with nothing when it failed or was dropped (`failed` for a failure no later answer covers). */
-  waiting: Set<(answer?: { value: unknown }, failed?: boolean) => void>
+  waiting: Set<(answer?: { value: unknown }, failed?: boolean, unreached?: boolean) => void>
 }
 
 const shared = new Map<string, ReadLine>()
@@ -160,8 +160,8 @@ function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefin
   if (line.out && !again) return line.out.settled
   const n = ++line.asked
   const changes = changesSoFar()
-  const tell = (answer?: { value: unknown }, failed = false): void => {
-    for (const wait of [...line.waiting]) wait(answer, failed)
+  const tell = (answer?: { value: unknown }, failed = false, unreached = false): void => {
+    for (const wait of [...line.waiting]) wait(answer, failed, unreached)
   }
   const settled = load().then(
     value => {
@@ -174,7 +174,7 @@ function ask(line: ReadLine, load: () => Promise<unknown>, key: string | undefin
       }
       tell({ value })
     },
-    () => tell(undefined, n > line.given),
+    (err: unknown) => tell(undefined, n > line.given, isUnreachable(err)),
   )
   const out = {
     n,
@@ -223,6 +223,10 @@ if (typeof document !== 'undefined') {
   })
 }
 const hidden = (): boolean => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+
+/** How long a read that never reached OpenAgent waits before it is asked again, at first; doubled each time after, up to {@link UNREACHED_MOST_MS}. */
+const UNREACHED_FIRST_MS = 2000
+const UNREACHED_MOST_MS = 30_000
 
 /**
  * Set around a part of the page that fades while what it shows is only an answer stored from an
@@ -325,15 +329,29 @@ function useAsyncValue<T>(
       if (ms !== null && !hidden()) timer = setTimeout(() => void (hidden() || read()), ms)
     }
     repace.current = next
-    const told = (answer?: { value: unknown }, failed?: boolean): void => {
+    // How long a read that never reached OpenAgent waits before it is asked again; none while it reaches it.
+    let unreachedWait = 0
+    const told = (answer?: { value: unknown }, failed?: boolean, unreached?: boolean): void => {
       if (!current.live) return
       if (answer) {
         if (stored && key !== undefined) store(key, answer.value)
         setValue(answer.value as T)
         setState('fresh')
         setFailing(false)
+        unreachedWait = 0
       } else if (failed) setFailing(true)
       next()
+      // A read with no poll that never reached OpenAgent (it restarted, the connection dropped) is
+      // asked again until it does: else what waits on it waited for good, as an ended run's page on
+      // its log, "Loading agent…" until a reload. One OpenAgent answered with a refusal is not.
+      if (failed && unreached && every.current === null) {
+        unreachedWait = Math.min(unreachedWait * 2 || UNREACHED_FIRST_MS, UNREACHED_MOST_MS)
+        const wait = unreachedWait
+        const again = (): void => {
+          timer = setTimeout(() => (hidden() ? again() : read()), wait)
+        }
+        again()
+      }
     }
     // Another part of the page shows this read now: one that keeps it, and is told each new answer.
     const shownElsewhere = line.waiting.size > 0

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, render, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { StaleReads, forgetRemembered, readAhead, useLoaded, usePolled } from './use-async.js'
+import { Unreachable } from './rpc.js'
 
 /** Let queued reads settle and React apply the state they resolved with. */
 const settle = (ms = 0): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
@@ -53,6 +54,39 @@ describe('useLoaded', () => {
     resolveA('data-a') // a's read finally lands, but a is not what is on screen
     await settle()
     expect(result.current).toBe('data-b')
+  })
+
+  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended run waited for its log for good', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Unreachable()).mockRejectedValueOnce(new Unreachable()).mockResolvedValue('the log')
+    const { result } = renderHook(() => useLoaded(load, 'loading', []))
+    await settle()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(result.current).toBe('loading')
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(2)
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(2) // the next wait is longer
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(3)
+    expect(result.current).toBe('the log')
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(3) // answered: nothing more
+  })
+
+  test('a read OpenAgent answered with a refusal is not asked again by itself', async () => {
+    const load = vi.fn().mockRejectedValue(new Error('no such run'))
+    renderHook(() => useLoaded(load, 'initial', []))
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  test('a read asked again stops when its part is gone', async () => {
+    const load = vi.fn().mockRejectedValue(new Unreachable())
+    const { unmount } = renderHook(() => useLoaded(load, 'initial', []))
+    await settle()
+    unmount()
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   test('a rejected read keeps the last value rather than blanking it', async () => {
