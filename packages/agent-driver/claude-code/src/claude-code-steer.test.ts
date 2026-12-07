@@ -121,6 +121,28 @@ test('a Stop while the agent waits on work in the background ends its turn at on
   parser.over()
 })
 
+test('resumed after a turn stopped with work in the background, the CLI answers that work\'s note before the prompt: the turn goes on, open, and a Stop on it is asked', () => {
+  const parser = new StreamJsonParser()
+  const io = recordingIo() as ReturnType<typeof recordingIo> & { ended?: boolean }
+  io.end = () => void (io.ended = true)
+  parser.talk(io)
+  // What Claude Code 2.1.335 writes first on `--resume` after the 00:46 Stop, before it reads the prompt (trimmed).
+  push(parser, { type: 'system', subtype: 'task_notification', task_id: 'b0', tool_use_id: 'toolu_0', status: 'stopped', output_file: '', summary: "Background shell command didn't finish before the previous session ended", session_id: 's1' })
+  push(parser, { type: 'system', subtype: 'init', model: 'claude-opus-5-5', session_id: 's1' })
+  push(parser, { type: 'result', subtype: 'success', is_error: false, result: '', num_turns: 0, duration_api_ms: 0, origin: { kind: 'task-notification' }, session_id: 's1' })
+  assert.equal(parser.answered, false)
+  assert.equal(io.ended, undefined, 'stdin stays open for the turn')
+  // The prompt's turn: the agent leaves a command in the background and waits on it.
+  push(parser, { type: 'user', isReplay: true, uuid: 'u1', message: { role: 'user', content: 'Run sleep 90 in the background.' }, session_id: 's1' })
+  assert.deepEqual(idleOnCommand(parser, 'sleep 90', 'It runs in the background.').map(e => e.type), ['background'])
+  assert.equal(parser.steer({ id: 'm1', text: 'and now?', words: 'and now?' }), true)
+  // The Stop is asked of the CLI, which stops the command and exits: not refused, for the run to kill the CLI.
+  assert.equal(parser.stop(), true)
+  assert.deepEqual(io.lines.slice(1).map(line => line['request']), [{ subtype: 'stop_task', task_id: 'b1' }])
+  assert.equal(parser.result().stopped, true)
+  parser.over()
+})
+
 test('a Stop on a working turn interrupts it and stops the commands in the background: the interrupted turn is its end', () => {
   const parser = new StreamJsonParser()
   const io = recordingIo() as ReturnType<typeof recordingIo> & { ended?: boolean }

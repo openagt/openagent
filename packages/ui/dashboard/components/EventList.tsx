@@ -614,20 +614,39 @@ function stepOf(e: RunEvent): ToolStep | undefined {
   return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
-/** Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when that is not the session's person. */
-function StoppedRule({ by }: { by?: By | undefined }) {
-  return <ChatRule words={actWords('Stopped', by)} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
+/**
+ * Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when
+ * that is not the session's person. Who stopped it and when, whoever that was, on hover.
+ */
+function StoppedRule({ by, hover }: { by?: By | undefined; hover?: string | undefined }) {
+  return <ChatRule words={actWords('Stopped', by)} hover={hover} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
 }
 
-/** A rule across the chat with a few words in it: where the session was stopped, or went on. */
-function ChatRule({ words, icon, className = '' }: { words: string; icon?: ReactNode; className?: string }) {
+/** Who stopped the session and when, as its log says, for the hover of its stop: "Stopped by Suleiman, 3:12 AM". None when the log says neither. */
+function stoppedHover(by: By | undefined, at: string | undefined): string | undefined {
+  if (by === undefined && at === undefined) return undefined
+  return at !== undefined ? `${actWords('Stopped', by)}, ${formatClock(at)}` : actWords('Stopped', by)
+}
+
+/** A rule across the chat with a few words in it: where the session was stopped, or went on; `hover`, more of it under the pointer. */
+function ChatRule({ words, icon, hover, className = '' }: { words: string; icon?: ReactNode; hover?: string | undefined; className?: string }) {
+  const said = (
+    <>
+      {icon}
+      {words}
+    </>
+  )
   return (
     <div className={`flex min-w-0 flex-1 items-center gap-3 font-sans text-xs text-muted-foreground ${className}`}>
       <span className="h-px flex-1 bg-border" />
-      <span className="flex items-center gap-1.5">
-        {icon}
-        {words}
-      </span>
+      {hover === undefined ? (
+        <span className="flex items-center gap-1.5">{said}</span>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger render={<span className="flex items-center gap-1.5" />}>{said}</TooltipTrigger>
+          <TooltipContent>{hover}</TooltipContent>
+        </Tooltip>
+      )}
       <span className="h-px flex-1 bg-border" />
     </div>
   )
@@ -715,13 +734,21 @@ function foldSteps(
  * since it is a name. A failure paints the whole row, so the thing beside it is not lit against
  * the red.
  */
-function RowLine({ words, tone }: { words: RowWords; tone: string }) {
+function RowLine({ words, tone, hover }: { words: RowWords; tone: string; hover?: string | undefined }) {
   const { said, thing, href, detail } = words
   const lit = tone === '' ? 'text-foreground' : tone
+  const saidClass = `min-w-0 whitespace-pre-wrap break-words ${tone || 'text-muted-foreground'}`
   return (
     <div className="min-w-0 flex-1 font-sans text-sm">
       <div className="flex min-w-0 items-baseline gap-1.5">
-        <span className={`min-w-0 whitespace-pre-wrap break-words ${tone || 'text-muted-foreground'}`}>{said}</span>
+        {hover === undefined ? (
+          <span className={saidClass}>{said}</span>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger render={<span className={saidClass} />}>{said}</TooltipTrigger>
+            <TooltipContent>{hover}</TooltipContent>
+          </Tooltip>
+        )}
         {thing !== undefined &&
           (href !== undefined ? (
             <a href={href} target="_blank" rel="noreferrer" className={`min-w-0 shrink-0 truncate hover:underline ${lit}`}>
@@ -1175,7 +1202,7 @@ export function EventList({
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
-  // Who stopped the session where it was stopped, and the scheduler that started it.
+  // Who stopped the session where it was stopped and when, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
   // A message or a Stop by someone else than the session's person says who; theirs, nothing.
   const other = (by: By | undefined): By | undefined => (by !== undefined && !isPerson(by, person) ? by : undefined)
@@ -1492,7 +1519,7 @@ export function EventList({
                   ) : own && message !== null ? (
                     <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={other(sentBy(e))} started={acted.startedBy.get(e)} />
                   ) : e.kind === 'end' && e.stopped ? (
-                    <StoppedRule by={other(acted.stoppedBy.get(e))} />
+                    <StoppedRule by={other(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
@@ -1520,7 +1547,8 @@ export function EventList({
                       {footer}
                     </div>
                   ) : words ? (
-                    <RowLine words={words} tone={rowTone(e)} />
+                    // OpenAgent's own stop, for an update or to start again: who and when on hover, as a person's Stop has it.
+                    <RowLine words={words} tone={rowTone(e)} hover={e.kind === 'end' && e.paused && e.by !== undefined ? stoppedHover(e.by, e.at) : undefined} />
                   ) : e.kind === 'screen' ? (
                     <ScreenRow label={e.label} onOpen={onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined} />
                   ) : (

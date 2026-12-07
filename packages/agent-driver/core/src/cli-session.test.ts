@@ -318,6 +318,22 @@ test('a stop the agent cannot be asked for ends its process instead', async () =
   assert.deepEqual(agent.killed, ['SIGTERM'])
 })
 
+test('what the CLI still prints once its turn is over, as it is ended, is not said: it would land after the run\'s end', async () => {
+  const agent = drivenProcess()
+  const emitted: DriverEvent['type'][] = []
+  const parser: AgentCliParser = { push: () => [{ type: 'background', tasks: [] }], result: () => ({ text: '' }), stop: () => false }
+  const stop = new AbortController()
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: event => void emitted.push(event.type), signals: [], driver: 'agent', parser, stop: stop.signal })
+  agent.say('waiting')
+  await tick()
+  stop.abort()
+  await assert.rejects(turn, /aborted/)
+  // Killed, it says the task it ends on its way out.
+  agent.say('killed')
+  await tick()
+  assert.deepEqual(emitted, ['start', 'background'])
+})
+
 test('the inbox is read while the turn runs: a message goes to the agent at once, one for later and one it never read are held, one taken back is not', async () => {
   const { mkdtemp } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')

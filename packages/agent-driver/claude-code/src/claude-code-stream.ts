@@ -491,6 +491,10 @@ export class StreamJsonParser {
       }
     }
     if (type === 'result') {
+      // Resumed after a turn that left work in the background, the CLI first says what became of
+      // that work and answers its note itself, with no model call, before it reads the prompt: that
+      // result is not this turn's, which would end here, stdin closed, and take no Stop.
+      if (obj['num_turns'] === 0 && originOf(obj) === 'task-notification') return announced
       const result = obj['result']
       if (typeof result === 'string') this.finalText = result
       const usage = parseUsage(obj)
@@ -768,6 +772,12 @@ export function contextWindowIn(result: Record<string, unknown>, model: string |
   const entry = model !== undefined ? entries.find(([id]) => id === model)?.[1] : entries.length === 1 ? entries[0]?.[1] : undefined
   const window = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>)['contextWindow'] : undefined
   return typeof window === 'number' && Number.isFinite(window) && window > 0 ? window : undefined
+}
+
+/** What a CLI line answers, as its `origin` says: `task-notification` for the note of a task in the background. */
+function originOf(obj: Record<string, unknown>): unknown {
+  const origin = obj['origin']
+  return typeof origin === 'object' && origin !== null ? (origin as Record<string, unknown>)['kind'] : undefined
 }
 
 /** Claude Code's own tool for asking the person, given to an agent whose CLI is asked over stdin. */

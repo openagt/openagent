@@ -59,26 +59,27 @@ export function cardOutcome(status: AgentMeta['status']): AgentOutcome | undefin
 /**
  * The current leg's slice of a run's feed. A run that is continued (its question answered, a
  * message after it ended) keeps writing into the same diary, so the feed holds the ended leg,
- * its `end` included, followed by the new one. The boundary is the last `end` the agent went on
- * after (any later event of the agent's own), or the last `session` event, which opens the legs
- * of older records. Keep only the tail from there: that is the leg in progress, and "how did it
- * end" must not answer with a leg the run has since left behind (#762). A feed with no boundary
- * is returned whole.
+ * its `end` included, followed by the new one. The boundary is the last `end` a turn began after
+ * (its prompt, the `start` every turn opens with), or the last `session` event, which opens the legs
+ * of older records: a line the ended turn's agent wrote after its end (as it was being stopped)
+ * goes on with nothing. Keep only the tail from there: that is the leg in progress, and "how did it
+ * end" must not answer with a leg the run has since left behind (#762). A feed with no boundary is
+ * returned whole.
  */
 export function currentAgentEvents(events: readonly RunEvent[]): RunEvent[] {
   let start = 0
   let wentOn = false
   for (let i = events.length - 1; i >= 0; i--) {
-    const kind = events[i]?.kind
-    if (kind === 'session') {
+    const e = events[i]
+    if (e?.kind === 'session') {
       start = i
       break
     }
-    if (kind === 'end' && wentOn) {
+    if (e?.kind === 'end' && wentOn) {
       start = i + 1
       break
     }
-    if (kind === 'driver') wentOn = true
+    if (e?.kind === 'driver' && e.event.type === 'start') wentOn = true
   }
   return events.slice(start)
 }
