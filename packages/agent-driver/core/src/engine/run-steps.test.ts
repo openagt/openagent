@@ -105,7 +105,7 @@ test('a run whose checkout cannot be made is recorded failed, saying which step 
   }
 })
 
-test('a run stopped while its checkout is made is not started: the agent never runs, the run is recorded stopped, and the checkout goes', async () => {
+test('a run stopped while its checkout is made is not started: the agent never runs, the run is recorded stopped, and the checkout is kept for its next message', async () => {
   const repo = await testRepo()
   try {
     // The signal comes while git makes the checkout: without the run's handler, it would end this test's own process.
@@ -122,11 +122,11 @@ test('a run stopped while its checkout is made is not started: the agent never r
     assert.equal(outcome.status, 'stopped')
     assert.equal(outcome.detail, STOPPED_DETAIL)
     assert.equal(started.yes, false, 'the steps still to prepare the run, and its turns, are skipped')
-    assert.deepEqual(outcome.checkout, { reclaimed: true })
-    assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), false)
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.equal(await stat(worktreePath(repo, outcome.id)).then(() => true, () => false), true)
     const card = await findRun(repo, outcome.id)
     assert.equal(card?.status, 'stopped')
-    assert.equal(card?.branch, undefined, 'its branch held nothing and went with the checkout')
+    assert.equal(card?.branch, `agent-${outcome.id}`)
     assert.deepEqual(await readUntimedDiary(repo, outcome.id), [{ kind: 'ended', status: 'stopped', detail: STOPPED_DETAIL }])
   } finally {
     await removeRepo(repo)

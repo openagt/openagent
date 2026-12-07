@@ -47,7 +47,7 @@ test('its steps stand where a checkout is made, its branch read back, and the ch
   )
 })
 
-test('a fresh run: a checkout on a branch of its own, the commit it was made at, the branch the agent renamed, and the checkout gone with its empty branch', async () => {
+test('a fresh run: a checkout on a branch of its own, the commit it was made at, the branch the agent renamed, and the checkout kept with what git ignores for its next message, though it committed nothing', async () => {
   const p = await project()
   try {
     const { checkout, branch, reclaim } = steps()
@@ -61,10 +61,15 @@ test('a fresh run: a checkout on a branch of its own, the commit it was made at,
     await branch.run(ctx)
     assert.equal(factsOf(ctx)?.branch, 'agent-fix-it')
 
+    // What it installed and built: files git ignores, which would go with the checkout.
+    await writeFile(join(p.dir, '.git', 'info', 'exclude'), 'node_modules/\n')
+    await mkdir(join(ctx.workspace!, 'node_modules'))
+    await writeFile(join(ctx.workspace!, 'node_modules', 'dep.js'), '')
     ctx.outcome = { status: 'done' }
     await reclaim.run(ctx)
-    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: true, deleted: ['agent-fix-it'] }, 'a branch holding nothing goes with its checkout')
-    assert.equal(await exists(worktreePath(p.dir, 'run1')), false)
+    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: 'next-message' })
+    assert.equal(await exists(join(worktreePath(p.dir, 'run1'), 'node_modules', 'dep.js')), true, 'the next message goes on with what it installed')
+    assert.equal((await git(['branch', '--format=%(refname:short)', '--list', 'agent-fix-it'], p.dir)).trim(), 'agent-fix-it', 'its branch stays with it')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

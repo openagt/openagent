@@ -35,10 +35,10 @@ test('reads asked together are one request, named in its address; each is answer
     ['%40openagt%2Fgithub/home', ['p1', {}]],
   ])
   // The second comes first: it is answered without waiting for the others.
-  stream.send('1 200 {"ret":["a1"]}\n0 20')
+  stream.send('1 200 12 {"ret":["a1"]}\n0 20')
   expect(await agents).toEqual(['a1'])
   // A line cut across two pieces of the stream is read whole.
-  stream.send('0 {"ret":[]}\n')
+  stream.send('0 15 {"ret":[]}\n')
   expect(await projects).toEqual([])
   // One that never comes: OpenAgent did not answer it.
   stream.end()
@@ -46,7 +46,7 @@ test('reads asked together are one request, named in its address; each is answer
 })
 
 test("a call's refusal is its own: it fails as it would have alone, and the others are answered", async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('0 500 {"error":"no such project"}\n1 200 {"ret":1}\n')))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('0 500 3 {"error":"no such project"}\n1 200 4 {"ret":1}\n')))
   const [failed, answered] = await Promise.allSettled([read('onAgents')('nope'), read('onProjects')()])
   expect(failed).toMatchObject({ status: 'rejected', reason: { message: 'no such project' } })
   expect(answered).toEqual({ status: 'fulfilled', value: 1 })

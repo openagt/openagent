@@ -474,12 +474,14 @@ test('asked to keep work, a checkout whose branch holds a commit not merged is k
   }
 })
 
-test('asked to keep work, a checkout whose run committed nothing still goes, its branch with it (#2416)', async () => {
+test('asked to keep work, a checkout whose run committed nothing still goes, its branch with it (#2416); asked to keep it empty too, it stays for the run\'s next message', async () => {
   const { repo, path, branch } = await repoWithDirtyWorktree()
   const git = nodeGitRunner()
   try {
     await git(['checkout', '--', 'index.html'], path)
     const from = (await git(['rev-parse', 'HEAD'], repo)).trim()
+    assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from, keepWork: { empty: true } }), { ok: false, reason: 'next-message', branch })
+    assert.equal((await stat(path)).isDirectory(), true, 'the checkout is still on disk')
     assert.deepEqual(await reclaimWorktree(repo, path, { ...ORDINARY, from, keepWork: {} }), { ok: true, branchesDeleted: [branch] })
   } finally {
     await rm(repo, { recursive: true, force: true })

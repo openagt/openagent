@@ -229,8 +229,9 @@ async function answer(name: string, args: unknown[]): Promise<{ status: number; 
 
 /**
  * Answer the calls a page asked together (`rpc-batch.ts`), sent `[[name, args], ...]`: all asked at
- * once, each answered on a line of its own the moment it is ready, gzipped for a browser that takes
- * it and flushed line by line, so the page has each answer as soon as one sent alone would have come.
+ * once, each answered on a line of its own the moment it is ready, with the time it took here,
+ * gzipped for a browser that takes it and flushed line by line, so the page has each answer as soon
+ * as one sent alone would have come.
  */
 async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!isJsonRequest(req)) return sendJson(req, res, 415, { error: 'a call is sent as application/json' })
@@ -257,10 +258,11 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
     gzip.write(line)
     gzip.flush(zlib.Z_SYNC_FLUSH)
   }
+  const asked = performance.now()
   await Promise.all(
     calls.map(async ([name, args], at) => {
       const { status, body } = await answer(name, args)
-      write(batchLine(at, status, JSON.stringify(body)))
+      write(batchLine({ at, status, ms: Math.round(performance.now() - asked), body: JSON.stringify(body) }))
     }),
   )
   if (gzip) gzip.end()

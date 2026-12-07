@@ -9,7 +9,9 @@ What it brings:
 - **The run's checkout**, made before anything is linked into it, and reclaimed once the record says
   how the run ended: only what is committed may go, and a branch that holds work stays. A checkout
   whose branch holds work not merged yet stays too, so a message sent to the run later goes on in
-  it with what it built; it goes once the work is merged, or with the session. A session
+  it with what it built; it goes once the work is merged, or with the session. So does the checkout
+  of a run that committed nothing, with what it installed and built in the files git ignores: it
+  goes, with its empty branch, once the run has had no message for a week. A session
   with no project works in a folder of its own, its repos copied into it.
 - **The project's row** in the panel of a session's work above its message box (`chat.work`): the
   run's branch and its pull request; while the run works, whether its checkout holds changes, the
