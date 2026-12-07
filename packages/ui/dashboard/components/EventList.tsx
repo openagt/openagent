@@ -201,11 +201,11 @@ export function EventList({
   const elsewhere = blocksShownElsewhere(texts)
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
-  const passed = useMemo(() => quietEnds(events), [events])
+  const quietEnded = useMemo(() => quietEnds(events), [events])
   // Who stopped the session where it was stopped and when, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
   // A message or a Stop by someone else than the session's person says who; theirs, nothing.
-  const other = (by: By | undefined): By | undefined => (by !== undefined && !isPerson(by, person) ? by : undefined)
+  const byOther = (by: By | undefined): By | undefined => (by !== undefined && !isPerson(by, person) ? by : undefined)
   // The lines start after the log's first: they open no run, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
@@ -227,8 +227,8 @@ export function EventList({
   // the chat opens at its place at once and never glides through its whole history.
   const [glide, setGlide] = useState(false)
   // The coding agent's own subagents, and what of the log their rows say instead.
-  const calls = useMemo(() => callSubagents(events), [events])
-  const theirs = useMemo(() => subagentEvents(events), [events])
+  const subagentCalls = useMemo(() => callSubagents(events), [events])
+  const subagentsOwn = useMemo(() => subagentEvents(events), [events])
   // An answer just given to the question the chat asks: it stands where the card was until the
   // agent's own line of it arrives in that same place, as Claude Code on the web answers in place.
   // It is no message at the end, which came and then went back up.
@@ -239,34 +239,34 @@ export function EventList({
   // when the run writes its first line.
   const sentAt = useMemo(() => (sending !== undefined ? (sendingAt ?? new Date().toISOString()) : undefined), [sending, sendingAt])
   // Its row holds no time, as one being sent shows none.
-  const sent: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
-  // Every row and every passed end, in their turns; `shown` is the rows alone.
+  const sendingRow: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
+  // Every event that is a row, and every quiet end, in their turns: `rows` is what of them is drawn.
   // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
   const switches = useMemo(() => limitSwitches(events), [events])
   const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
-  const kept = inTurns(events, answeredInPlace ? undefined : sent, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !theirs.has(e))
+  const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !subagentsOwn.has(e))
   // Every event and the message just sent: what the turn going on is read off.
-  const told = sent === undefined ? events : [...events, sent]
+  const withSending = sendingRow === undefined ? events : [...events, sendingRow]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
-  const unended = useMemo(() => replyBeforeEnd(events), [events])
+  const replyBeforeQuestion = useMemo(() => replyBeforeEnd(events), [events])
   const textOf = (e: RunEvent): string | null => {
     const text = messageText(e)
-    return text !== null && (asked.has(e) || e === unended) ? withoutBlocks(text, elsewhere) : text
+    return text !== null && (asked.has(e) || e === replyBeforeQuestion) ? withoutBlocks(text, elsewhere) : text
   }
   // A reply that was only its question's block is no row: the card under it is the question.
-  // A run of the agent's steps is one row, its first.
+  // A run of the agent's steps is one row, its first. The call going on now is no row yet: the chat's last row says it, as T3 Code's does.
   const written = withoutBlocks(writing, elsewhere)
-  const unfolded = kept.filter(e => !passed.has(e) && textOf(e) !== '')
+  const unfoldedRows = rowEvents.filter(e => !quietEnded.has(e) && textOf(e) !== '')
   const preferences = usePreferences()
-  const { rows: shown, steps, current } = foldSteps(unfolded, working && !written, preferences.showThinking !== false)
+  const { rows, steps, current } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false)
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
-  const starting = unfolded.length > 0 && isPrompt(unfolded[unfolded.length - 1]!)
+  const starting = unfoldedRows.length > 0 && isPrompt(unfoldedRows[unfoldedRows.length - 1]!)
   // When the turn going on began: the line under its prompt counts from there.
   // The agent's turn can end while subagents of its own still work in the background: it waits,
   // with no moving row, until a subagent's message wakes it and the line counts again from then.
   let turnOverAt = -1
   let wokeAt: string | undefined
-  told.forEach((e, at) => {
+  withSending.forEach((e, at) => {
     if (e.kind !== 'driver') return
     if (e.event.type === 'result') {
       turnOverAt = at
@@ -280,44 +280,42 @@ export function EventList({
   // Or the turn stays open with the main agent blocked on its subagents' calls, idle all the same:
   // read off its own steps (`subagentWait`), with the same blank line and the same count from its wake.
   const blocked = subagentWait(events)
-  const waitsOnItsOwn = (turnOverAt >= 0 && wokeAt === undefined && turnOverAt > told.findIndex(isPrompt) && !told.slice(turnOverAt + 1).some(isPrompt)) || blocked.waiting
+  const waitsOnItsOwn = (turnOverAt >= 0 && wokeAt === undefined && turnOverAt > withSending.findIndex(isPrompt) && !withSending.slice(turnOverAt + 1).some(isPrompt)) || blocked.waiting
   // A turn the person began by sending a message counts from the send, not from its prompt line,
   // which its run writes seconds later: the count would go back to nothing when that line came.
   const lastSent = useRef<string | undefined>(undefined)
   if (sentAt !== undefined) lastSent.current = sentAt
-  const turnBoundary = [...unfolded].reverse().find(isPrompt)
-  const sentTurn = lastSent.current !== undefined && turnBoundary !== undefined && turnBoundary !== sent && told.find(e => isPrompt(e) && e !== sent && e.at !== undefined && e.at > lastSent.current!) === turnBoundary
-  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sent !== undefined && turnBoundary === sent) ? lastSent.current : turnBoundary?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfolded[unfolded.length - 1]?.at
+  const newestPrompt = [...unfoldedRows].reverse().find(isPrompt)
+  const sentTurn = lastSent.current !== undefined && newestPrompt !== undefined && newestPrompt !== sendingRow && withSending.find(e => isPrompt(e) && e !== sendingRow && e.at !== undefined && e.at > lastSent.current!) === newestPrompt
+  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
   // stops being shown (an end the run went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
   const idOf = (e: RunEvent): string => rowIds.get(e) ?? `turn:${turns + 1}`
-  const rows = subagentRows(events, working)
+  const subagentList = subagentRows(events, working)
   // A prompt or the agent's own words part them: what it started after saying something comes after those words.
-  const reports = new Map(calls.flatMap(call => {
+  const reports = new Map(subagentCalls.flatMap(call => {
     const report = subagentReport(events, call.id)
     return report !== undefined ? [[`call:${call.id}`, report] as const] : []
   }))
-  const background = working ? backgroundWait(told) : undefined
+  const background = working ? backgroundWait(withSending) : undefined
   // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
   const begun = cut || events.some(e => e.kind === 'session-update')
-  // The call going on now is no row yet: the chat's last row says it, as T3 Code's does.
-  const listed = shown
-  const started = subagentSteps(shown, rows, e => isPrompt(e) || (e.kind === 'driver' && e.event.type === 'text'))
+  const subagentsAt = subagentSteps(rows, subagentList, e => isPrompt(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.
-    const steps = started.get(at)
-    if (!steps) return null
-    const first = steps[0]!
+    const group = subagentsAt.get(at)
+    if (!group) return null
+    const first = group[0]!
     return (
       <MessageScrollerItem key={`subagent-agent-${first.key}`} messageId={`subagent-agent-${first.key}`} className={`group/row ${ROW}`}>
-        <SubagentSteps rows={steps} reports={reports} onOpen={onOpenSubagent} />
+        <SubagentSteps rows={group} reports={reports} onOpen={onOpenSubagent} />
       </MessageScrollerItem>
     )
   }
   // The session is being set up: the agent works and its first prompt is all there is. The chat's
   // last row then names the step going on now, as T3 Code's "Starting Claude"; once the agent began, the chat has no line for it.
-  const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfolded.filter(isPrompt).length === 1
+  const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfoldedRows.filter(isPrompt).length === 1
   // The page's message box lies over the log's end (ChatPane says how much of it, `--chat-bottom`;
   // with no bar there is none): the rows end above it.
   //
@@ -346,19 +344,19 @@ export function EventList({
   // finished saying it.
   const footers = new Map<RunEvent, string>()
   let last: { row: RunEvent; text: string } | undefined
-  let said: string[] = []
-  for (const e of shown) {
+  let turnWords: string[] = []
+  for (const e of rows) {
     const message = textOf(e)
     const choiceRow = choiceRows?.rows.get(e)
     if (isPrompt(e)) {
       if (message !== null && answeredQuestion(message)) continue
       if (last) footers.set(last.row, last.text)
       last = undefined
-      said = []
+      turnWords = []
     } else if (message !== null) {
-      said.push(message)
-      last = { row: e, text: said.join('\n\n') }
-    } else if (choiceRow) last = { row: e, text: said.length > 0 ? said.join('\n\n') : choiceRow.choice.title }
+      turnWords.push(message)
+      last = { row: e, text: turnWords.join('\n\n') }
+    } else if (choiceRow) last = { row: e, text: turnWords.length > 0 ? turnWords.join('\n\n') : choiceRow.choice.title }
   }
   // The last turn's copy and time wait for its words: a message still coming in word by word has not ended on the page.
   if (last && !working && sending === undefined) footers.set(last.row, last.text)
@@ -367,10 +365,10 @@ export function EventList({
   const rail = railItems([
     ...(before?.sent ?? []).flatMap((one): RailRow[] => {
       const own = isOwnMessage(one.text, one.turn !== undefined)
-      const said: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
-      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...said] : said
+      const answered: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
+      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...answered] : answered
     }),
-    ...[...listed].map((e): RailRow => {
+    ...[...rows].map((e): RailRow => {
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
@@ -379,23 +377,23 @@ export function EventList({
     }),
   ])
   // The open question the keys answer: the newest.
-  const asking = [...shown].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
+  const asking = [...rows].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
   // The question the chat opened on, which takes the focus from the message box; one asked later does not.
   const openedOn = useRef<RunEvent | undefined | null>(null)
-  if (openedOn.current === null && shown.length > 0) openedOn.current = asking
+  if (openedOn.current === null && rows.length > 0) openedOn.current = asking
   // The reply that question is about: a chat opened on a plan for a yes shows the plan's top first.
-  const openedAt = openedOn.current ? shown.slice(0, shown.indexOf(openedOn.current)).reverse().find(e => asked.has(e)) : undefined
+  const openedAt = openedOn.current ? rows.slice(0, rows.indexOf(openedOn.current)).reverse().find(e => asked.has(e)) : undefined
 
   // A finished turn is its line and its answer (`turn-fold.ts`); the line opens it. A person who
   // asked for it in Settings sees every turn whole, and the line closes one.
   const turnsOpen = preferences.turnsOpen === true
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const stillOpen = working || sending !== undefined || written !== '' || !lastEnded
-  const whole = cutTurn.length > 0 ? [...cutTurn, ...events] : events
-  const parts = turnParts(whole)
-  const stopped = stoppedWork(whole)
+  const fromTurnStart = cutTurn.length > 0 ? [...cutTurn, ...events] : events
+  const parts = turnParts(fromTurnStart)
+  const stopped = stoppedWork(fromTurnStart)
   const folds = turnFolds(
-    listed,
+    rows,
     e => ({
       boundary: isPrompt(e),
       part: parts.partOf.get(e) ?? 0,
@@ -408,13 +406,13 @@ export function EventList({
     }),
     stillOpen ? parts.live : undefined,
   )
-  const work = turnWork(whole)
+  const work = turnWork(fromTurnStart)
   const foldKey = (fold: TurnFold<RunEvent>): string => `${fold.prompt ? idOf(fold.prompt) : 'before'}${fold.part > 0 ? `:${fold.part}` : ''}`
   const isFolded = (fold: TurnFold<RunEvent>): boolean => turnsOpen === toggled.has(foldKey(fold))
   // A turn's first part has its line under the prompt; a part the agent was woken for, before its first row.
   const foldByPrompt = new Map(folds.filter(fold => fold.part === 0).map(fold => [fold.prompt, fold]))
   const foldByFirst = new Map(folds.filter(fold => fold.part > 0).map(fold => [fold.first, fold]))
-  const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? listed.indexOf(fold.first) - 1 : fold.prompt ? listed.indexOf(fold.prompt) : -1, to: listed.indexOf(fold.last) }))
+  const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? rows.indexOf(fold.first) - 1 : fold.prompt ? rows.indexOf(fold.prompt) : -1, to: rows.indexOf(fold.last) }))
   // The folded turn a place between two rows is in: what stands there (a subagent's row) is behind the turn's line too.
   const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
   const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
@@ -436,11 +434,11 @@ export function EventList({
   const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
   // The part going on has its line too, counting, where its fold's line will be: under the prompt,
   // or, once the agent was woken, before the first row it made since.
-  const lastPrompt = working ? [...listed].reverse().find(isPrompt) : undefined
+  const lastPrompt = working ? [...rows].reverse().find(isPrompt) : undefined
   // Stop was pressed on the turn going on: the last row says so until its end, whatever the agent does or waits on meanwhile.
   const stopping = working ? stopPressed(events) : undefined
   const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
-  const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart && steeredText(e) === undefined) : undefined
+  const liveFirst = livePart > 0 ? rows.slice(rows.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart && steeredText(e) === undefined) : undefined
   const liveItem = (id: string): ReactNode =>
     turnStart !== undefined && !settingUp ? (
       <MessageScrollerItem key={`working-${id}`} messageId={`fold-${id}`} className={ROW}>
@@ -486,14 +484,14 @@ export function EventList({
               </MessageScrollerItem>
             )}
             {headLine}
-            {listed.map((e, i, rows) => {
+            {rows.map((e, i) => {
               const steered = steeredText(e)
               const message = steered ?? textOf(e)
               const choiceRow = choiceRows?.rows.get(e)
               const prev = i > 0 ? rows[i - 1] : undefined
               // The first of a run of same-kind rows carries the run's time. A subagent's row above
               // this one breaks the run.
-              const chunkHead = !prev || started.has(i) || rowGroup(prev) !== rowGroup(e)
+              const chunkHead = !prev || subagentsAt.has(i) || rowGroup(prev) !== rowGroup(e)
               const at = e.at
               // The user's own message: a prompt, or one the agent read as it worked.
               const own = (isPrompt(e) && message !== null) || steered !== undefined
@@ -518,9 +516,9 @@ export function EventList({
                   ) : inPlace && sentAnswer ? (
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
-                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={other(sentBy(e))} started={acted.startedBy.get(e)} />
+                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sendingRow} from={byOther(sentBy(e))} started={acted.startedBy.get(e)} />
                   ) : e.kind === 'end' && e.stopped ? (
-                    <StoppedRule by={other(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
+                    <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
@@ -570,7 +568,7 @@ export function EventList({
               )
             })}
             {liveFirst === undefined && wokenLine()}
-            {startedRows(listed.length)}
+            {startedRows(rows.length)}
             {written && (
               <MessageScrollerItem messageId="writing" className={ROW}>
                 <Writing text={written} />
@@ -578,10 +576,10 @@ export function EventList({
             )}
             {/* The moving row's place is kept when it has nothing to say (a message being written,
                 the agent's turn over): nothing under it moves up when it goes, nor down when it comes. */}
-            {(shown.length > 0 || head !== undefined) && (
+            {(rows.length > 0 || head !== undefined) && (
               <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
                 {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
-                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={other(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
+                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

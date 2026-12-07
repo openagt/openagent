@@ -13,7 +13,7 @@ import { AgentComposer } from './AgentComposer.js'
 import { QueuedBar } from './QueuedBar.js'
 import { onRunCheckout } from '../rpc/reads.js'
 import { backgroundFinished, backgroundWait, quotaNow } from '../lib/session-log.js'
-import { ViewsAt, useOptionsAt } from './Places.js'
+import { useOptionsAt } from './Places.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
 import { ImageFiles, IssueLinks } from '../lib/markdown-links.js'
@@ -133,7 +133,7 @@ export function AgentView({
   const { archived, shown, window, feedLive } = useAgentFeed(projectId, agentId, live, channel, replayed)
   // What is read off the whole run and not off its rows (what it spent, its errors, its session):
   // the lines shown, after what the page was sent of the lines before them.
-  const whole = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
+  const linesRead = useMemo(() => (window.earlier.length > 0 ? [...window.earlier, ...shown] : shown), [window.earlier, shown])
   const older = useMemo(() => (onOlder && window.from > 0 ? () => onOlder(window.from) : undefined), [onOlder, window.from])
   // The batch before the place after a line is one that holds it, up to the lines the chat holds.
   const readBack = useMemo(() => (onOlder ? (place: number) => onOlder(place + 1) : undefined), [onOlder])
@@ -266,7 +266,7 @@ export function AgentView({
   const background = useMemo(() => (feedLive ? (backgroundWait(shown) ?? []) : []), [feedLive, shown])
   const finished = useMemo(() => (feedLive ? backgroundFinished(shown) : 0), [feedLive, shown])
   // The quota as it stands: the chat says it once, as it changes, and the panel keeps the figure.
-  const quota = useMemo(() => quotaNow(whole), [whole])
+  const quota = useMemo(() => quotaNow(linesRead), [linesRead])
   const subagents = useMemo(
     () =>
       callSubagents(shown)
@@ -276,7 +276,7 @@ export function AgentView({
   )
   const openChanges = useOpenChanges()
   // What the person sent in the session, which ↑ and ↓ bring back into its box.
-  const sent = useMemo(() => sentMessages(window), [window])
+  const sentByPerson = useMemo(() => sentMessages(window), [window])
   const activity = (
     <OpenChanges.Provider value={openChanges}>
     <ActivityPanel
@@ -316,7 +316,7 @@ export function AgentView({
           <AgentActionBar
             projectId={projectId}
             agentId={agentId}
-            events={whole}
+            events={linesRead}
             live={feedLive}
             label={label}
             naming={naming}
@@ -332,7 +332,7 @@ export function AgentView({
           />
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
-          {open && <AgentDetails events={whole} card={card} {...(pr ? { pr } : {})} />}
+          {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
           {notices.map(({ View: Notice, id, package: pkg }) => (
             <ModuleSlot key={`${pkg}/${id}`} package={pkg} label="run notice">
               <Notice projectId={projectId} agentId={agentId} working={working} {...(host !== undefined ? { host } : {})} />
@@ -385,7 +385,7 @@ export function AgentView({
             // The options as the record keeps them; the launcher's until it is there.
             options={card ? card.options : picks?.options}
             codingAccount={card?.codingAccount}
-            sent={sent}
+            sent={sentByPerson}
           />
           )}
         </>

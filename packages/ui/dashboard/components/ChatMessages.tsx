@@ -4,9 +4,9 @@ import { Check, Copy, PencilLine } from 'lucide-react'
 import { actWords, byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
-import type { Sent } from '../lib/session-log.js'
+import type { SentWith } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import { cn } from '../lib/utils.js'
+import { capitalized, cn } from '../lib/utils.js'
 import { ChatRule } from './ChatLines.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
@@ -39,9 +39,10 @@ export function PassedChoice({ choice, footer }: { choice: ChoiceRequest; footer
   )
 }
 
-// The agent's reply: whole, as Markdown, in the page's own font rather than the log's. The message
-// being written is drawn the same way, so the finished message takes its place without a jump.
-/** The message being written: its words as they arrive, each block of it coming in out of nothing, as T3 Code writes one. */
+/**
+ * The message being written: its words as they arrive, each block of it coming in out of nothing, as T3 Code writes one.
+ * Drawn as a finished reply is ({@link Reply}), so the finished message takes its place without a jump.
+ */
 export function Writing({ text }: { text: string }) {
   return (
     <div className="min-w-0 flex-1 font-sans text-foreground">
@@ -51,7 +52,7 @@ export function Writing({ text }: { text: string }) {
 }
 
 /**
- * A message whole. The image files it names that the run's log kept (`images`) are drawn from this
+ * The agent's reply, whole, as Markdown, in the page's own font rather than the log's. The image files it names that the run's log kept (`images`) are drawn from this
  * computer's copies, each by its address as the message wrote it.
  */
 export function Reply({ text, images }: { text: string; images?: readonly KeptImage[] | undefined }) {
@@ -91,8 +92,8 @@ function CopyMessage({ text }: { text: string }) {
   )
 }
 
-/** How long ago a message was said, small and grey, the whole time on hover. */
-function Age({ at }: { at: string }) {
+/** When a message was said, small and grey, the whole date on hover. */
+function SaidAt({ at }: { at: string }) {
   return (
     <time dateTime={at} title={new Date(at).toLocaleString()} className="text-xs tabular-nums">
       {formatClock(at)}
@@ -108,7 +109,7 @@ export function ReplyFooter({ text, at }: { text: string; at?: string | undefine
   return (
     <div className="flex h-6 items-center gap-2 font-sans text-muted-foreground opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100">
       <CopyMessage text={text} />
-      {at !== undefined && <Age at={at} />}
+      {at !== undefined && <SaidAt at={at} />}
     </div>
   )
 }
@@ -159,7 +160,7 @@ function MessageImages({ images }: { images: string[] | undefined }) {
 // Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
 // The questions answered with it (`next`) follow it in the same box, each with its answer.
 // `sent`: what OpenAgent sent the agent with it, its own words for the answer first (#2527).
-export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: Sent | undefined }) {
+export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentWith | undefined }) {
   const box = (
     <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
       {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
@@ -174,7 +175,7 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
   return (
     <div className="flex w-full min-w-0 flex-col items-start">
       {box}
-      <SentWith sent={sent} className="items-start" />
+      <SentWithMessage sent={sent} className="items-start" />
     </div>
   )
 }
@@ -230,18 +231,18 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture. `started`: the scheduler that started the session with it.
-export function Prompt({ text, at, sent, images, fresh = false, from, started }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; started?: By | undefined }) {
+export function Prompt({ text, at, sent, images, fresh = false, from, started }: { text: string; at?: string | undefined; sent?: SentWith | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; started?: By | undefined }) {
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {started !== undefined && <ChatRule words={actWords('Started', started)} className="mb-3 self-stretch" />}
       {from !== undefined && started === undefined && <SentBy by={from} />}
       <MessageImages images={images} />
       <MessageBox text={text} label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} />
-      {sent !== undefined && <SentWith sent={sent} />}
+      {sent !== undefined && <SentWithMessage sent={sent} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
       <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
-        {at !== undefined && <Age at={at} />}
+        {at !== undefined && <SaidAt at={at} />}
         <CopyMessage text={text} />
       </div>
     </div>
@@ -273,7 +274,7 @@ export interface WaitingMessage extends Waiting {
 // What OpenAgent sent the agent with a message, after it, folded, since it can be long; opened,
 // the text after the person's words as the agent read it, then the skills it was given, each by the
 // name and the line its harness lists it by.
-function SentWith({ sent, className }: { sent: Sent; className?: string }) {
+function SentWithMessage({ sent, className }: { sent: SentWith; className?: string }) {
   const [open, setOpen] = useState(false)
   const text = [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
   return (
@@ -303,9 +304,6 @@ function SentWith({ sent, className }: { sent: Sent; className?: string }) {
     </div>
   )
 }
-
-/** `words` with a capital first letter: OpenAgent's scheduler named first on its line. */
-const capitalized = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** Who sent a message, over it: their picture and name, as GitHub has them. OpenAgent is named by why it sent it. */
 function SentBy({ by }: { by: By }) {

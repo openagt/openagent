@@ -8,6 +8,7 @@ import { ShowSidebarButton } from './SidebarToggle.js'
 import { ProjectMenu } from './ProjectActions.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { runCell, runWord } from '../lib/run-words.js'
+import { capitalized } from '../lib/utils.js'
 import { StatePill } from './ui/state.js'
 import { Button } from './ui/button.js'
 
@@ -120,6 +121,3 @@ export function AgentActionBar({
 }
 
 /** A word as a label starts it: "Working". */
-function capitalized(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1)
-}

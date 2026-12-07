@@ -61,9 +61,6 @@ export function useEndKept(viewport: RefObject<HTMLDivElement | null>, endRoom: 
   }, [viewport, endRoom])
 }
 
-// A message sent lands at the log's end: the log goes there, also from a reader who had scrolled
-// up, and follows its end from then on. `sent` counts the messages sent and not yet read back as
-// their own prompt lines; it going up is a message just sent.
 /** The keys that scroll a focused scroll box: a key among them is the person scrolling. */
 export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' '])
 
@@ -231,6 +228,11 @@ export function OlderLines({ viewport, from, loading, onOlder }: { viewport: Ref
   return null
 }
 
+/**
+ * A message sent lands at the log's end: the log goes there, also from a reader who had scrolled
+ * up, and follows its end from then on. `sent` counts the messages sent and not yet read back as
+ * their own prompt lines; it going up is a message just sent.
+ */
 export function FollowSent({ sent }: { sent: number }) {
   const { scrollToEnd } = useMessageScroller()
   const was = useRef(sent)

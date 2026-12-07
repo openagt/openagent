@@ -179,7 +179,7 @@ export function replyImages(e: RunEvent): KeptImage[] | undefined {
  * scheduled run's check printed, where copied repos are); the sentence it put after it (`added`: how
  * far to take the work); and the skills it gave the agent where it works (`skills`).
  */
-export interface Sent {
+export interface SentWith {
   said?: string | undefined
   attached?: string | undefined
   added?: string | undefined
@@ -187,10 +187,10 @@ export interface Sent {
 }
 
 /** What a prompt's event says OpenAgent sent with it; none when it sent nothing but the words. */
-export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
+export function sentWith(e: RunEvent, answered: boolean): SentWith | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
-  const sent: Sent = {
+  const sent: SentWith = {
     ...(answered && event.type === 'start' ? { said: event.prompt } : {}),
     ...(event.attached !== undefined ? { attached: event.attached } : {}),
     ...(event.added !== undefined ? { added: event.added } : {}),
@@ -200,8 +200,8 @@ export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
 }
 
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
-function subagentTasks(told: readonly RunEvent[]): Set<string> {
-  return new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+function subagentTasks(events: readonly RunEvent[]): Set<string> {
+  return new Set(events.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
 }
 
 /**
@@ -209,12 +209,12 @@ function subagentTasks(told: readonly RunEvent[]): Set<string> {
  * agent went idle, until it said none, the agent awake again. Nothing once a new prompt begins.
  * A subagent is in that set too, as a task of its own: its row says it, so it is left out here.
  */
-export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | undefined {
-  for (let at = told.length - 1; at >= 0; at--) {
-    const e = told[at]!
+export function backgroundWait(events: readonly RunEvent[]): BackgroundTask[] | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
     if (isPrompt(e)) return undefined
     if (e.kind === 'driver' && e.event.type === 'background') {
-      const subagents = subagentTasks(told)
+      const subagents = subagentTasks(events)
       const tasks = e.event.tasks.filter(task => !subagents.has(task.id))
       return tasks.length > 0 ? tasks : undefined
     }
@@ -227,22 +227,22 @@ export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | un
  * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
  * more. None once the agent is awake again: the set is said only while it waits.
  */
-export function backgroundFinished(told: readonly RunEvent[]): number {
+export function backgroundFinished(events: readonly RunEvent[]): number {
   const seen = new Set<string>()
   let last: Set<string> | undefined
-  for (let at = told.length - 1; at >= 0; at--) {
-    const e = told[at]!
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
     if (isPrompt(e)) break
     if (e.kind !== 'driver' || e.event.type !== 'background') continue
     const ids = e.event.tasks.map(task => task.id)
     if (last === undefined) {
       // The agent woke after it: what it waits on is not known.
-      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
+      if (ids.length === 0 && events.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
       last = new Set(ids)
     }
     for (const id of ids) seen.add(id)
   }
-  const subagents = subagentTasks(told)
+  const subagents = subagentTasks(events)
   return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
 }
 

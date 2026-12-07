@@ -279,7 +279,6 @@ function fileLines(text: string): FileLines | undefined {
  * scrolling once taller than their limit.
  */
 function ReadDetail({ path, read }: { path: string; read: FileLines }) {
-  const openFile = useContext(OpenFile)
   const coloured = useHighlightedIn(read.lines.map(line => line.text).join('\n'), languageOf(path))
   // The widest number, and the room after it.
   const width = `${String(read.lines.at(-1)!.number).length}ch`
