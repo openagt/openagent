@@ -25,8 +25,18 @@ export function useDaemonHealth(): Daemon {
     let asking: AbortController | undefined
     // A refusal after an answer is asked again before it is said: a busy computer drops a probe now and then.
     let refusedOnce = false
+    // How many times OpenAgent had answered the page when the last probe was set: one that answered since needs no probe.
+    let heardAtLast = heardSoFar()
     const probe = () => {
       if (document.visibilityState === 'hidden') {
+        timer = setTimeout(probe, PROBE_MS)
+        return
+      }
+      // Heard from since the last probe (a read's answer, a piece of a stream): it answers, and asking it again
+      // would only cost it a read. A page with nothing on its way probes as before.
+      if (!refusedOnce && heardSoFar() > heardAtLast) {
+        heardAtLast = heardSoFar()
+        setDaemon('answering')
         timer = setTimeout(probe, PROBE_MS)
         return
       }
@@ -38,6 +48,7 @@ export function useDaemonHealth(): Daemon {
         clearTimeout(timer)
         if (answered === 'answering') refusedOnce = false
         setDaemon(answered)
+        heardAtLast = heardSoFar()
         timer = setTimeout(probe, PROBE_MS)
       }
       const refused = () => {

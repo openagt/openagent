@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 
 const { useDaemonHealth } = await import('./use-daemon-health.js')
-const { rpc } = await import('./rpc.js')
+const { rpc, heard } = await import('./rpc.js')
 
 /** A probe's request as the daemon sees it: answered, failed, or left hanging; `deaf` hangs on even once the page aborts it. */
 type Way = 'answer' | 'fail' | 'hang' | 'deaf'
@@ -61,6 +61,22 @@ describe('useDaemonHealth', () => {
     await after(5000)
     expect(asked).toHaveLength(1)
     expect(screen.getByText('answering')).toBeTruthy()
+  })
+
+  test('a page OpenAgent answered since the last probe is not probed: its polls and streams say it answers', async () => {
+    render(<Probe />)
+    await after(5000)
+    expect(asked).toHaveLength(1)
+    // A read's answer or a piece of a stream came in meanwhile, at each turn.
+    for (let i = 0; i < 3; i++) {
+      heard()
+      await after(5000)
+    }
+    expect(asked).toHaveLength(1)
+    expect(screen.getByText('answering')).toBeTruthy()
+    // Nothing heard for a turn: it asks again.
+    await after(5000)
+    expect(asked).toHaveLength(2)
   })
 
   test('a probe refused at once reads stopped once a second try a second later is refused too; offline, it reads only silent', async () => {
