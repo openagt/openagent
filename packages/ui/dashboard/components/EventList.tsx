@@ -1016,25 +1016,47 @@ const SCREENS_AHEAD = 3
 const NEAR_TOP_MIN_PX = 2000
 
 /**
- * Reads the lines before the first one shown as the reader nears it, a few screens ahead: on a scroll, and once the
- * chat stands where it opens or a batch has landed, so a scroll up that goes on reads the next batch as the last one
- * lands, and a chat shorter than its view, with no top to scroll to, fills up. With the log's first line shown there
- * is nothing before it, and nothing is read. The reader's place is kept as the rows land above it ({@link usePlaceKept}).
+ * Reads the lines before the first one shown as the reader nears it, a few screens ahead, as they scroll up; and
+ * while the chat does not fill its view, which no scroll up can reach the top of, once it stands where it opens and
+ * each time a batch has landed. Only the reader's own way up reads ahead: a long run's turns are folded to a line
+ * each, so a chat that opened within a few screens of its top read batch after batch, its whole log (1.3 MB, twelve
+ * reads in a row) before anyone scrolled. Once they scroll up, each batch that lands with them still near the top
+ * reads the next, as a wheel turned at the very top moves nothing and says nothing; rows put above them move their
+ * place down, never up, and once that is out of reach they scroll up again first. With the log's first line shown
+ * there is nothing before it, and nothing is read. The reader's place is kept as the rows land above it
+ * ({@link usePlaceKept}).
  */
 function OlderLines({ viewport, from, loading, onOlder }: { viewport: RefObject<HTMLDivElement | null>; from: number; loading: boolean; onOlder: () => void }) {
   const ask = useRef(onOlder)
   ask.current = onOlder
+  // The reader scrolled up, and has not left the reach of the top since.
+  const goingUp = useRef(false)
   useEffect(() => {
     const view = viewport.current
     if (!view || loading) return
-    const near = () => {
-      if (view.scrollTop <= Math.max(NEAR_TOP_MIN_PX, view.clientHeight * SCREENS_AHEAD)) ask.current()
+    const near = () => view.scrollTop <= Math.max(NEAR_TOP_MIN_PX, view.clientHeight * SCREENS_AHEAD)
+    // Where the reader stood at the last scroll: one that goes up from there is theirs.
+    let was = view.scrollTop
+    const onScroll = () => {
+      const up = view.scrollTop < was
+      was = view.scrollTop
+      if (!near()) goingUp.current = false
+      else if (up) {
+        goingUp.current = true
+        ask.current()
+      }
     }
-    view.addEventListener('scroll', near, { passive: true })
+    view.addEventListener('scroll', onScroll, { passive: true })
     // Two frames on: the scroller has put the chat at its place, or the rows that landed under the reader's.
-    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(near)))
+    let frame = requestAnimationFrame(
+      () =>
+        (frame = requestAnimationFrame(() => {
+          was = view.scrollTop
+          if (view.scrollHeight <= view.clientHeight || (goingUp.current && near())) ask.current()
+        })),
+    )
     return () => {
-      view.removeEventListener('scroll', near)
+      view.removeEventListener('scroll', onScroll)
       cancelAnimationFrame(frame)
     }
   }, [viewport, from, loading])

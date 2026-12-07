@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, render, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { StaleReads, forgetRemembered, readAhead, useLoaded, usePolled } from './use-async.js'
+import { Unreachable } from './rpc.js'
 
 /** Let queued reads settle and React apply the state they resolved with. */
 const settle = (ms = 0): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
@@ -53,6 +54,39 @@ describe('useLoaded', () => {
     resolveA('data-a') // a's read finally lands, but a is not what is on screen
     await settle()
     expect(result.current).toBe('data-b')
+  })
+
+  test('a read that never reached OpenAgent is asked again until it does, sooner first: an ended run waited for its log for good', async () => {
+    const load = vi.fn().mockRejectedValueOnce(new Unreachable()).mockRejectedValueOnce(new Unreachable()).mockResolvedValue('the log')
+    const { result } = renderHook(() => useLoaded(load, 'loading', []))
+    await settle()
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(result.current).toBe('loading')
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(2)
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(2) // the next wait is longer
+    await settle(2000)
+    expect(load).toHaveBeenCalledTimes(3)
+    expect(result.current).toBe('the log')
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(3) // answered: nothing more
+  })
+
+  test('a read OpenAgent answered with a refusal is not asked again by itself', async () => {
+    const load = vi.fn().mockRejectedValue(new Error('no such run'))
+    renderHook(() => useLoaded(load, 'initial', []))
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  test('a read asked again stops when its part is gone', async () => {
+    const load = vi.fn().mockRejectedValue(new Unreachable())
+    const { unmount } = renderHook(() => useLoaded(load, 'initial', []))
+    await settle()
+    unmount()
+    await settle(60_000)
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   test('a rejected read keeps the last value rather than blanking it', async () => {
@@ -207,19 +241,49 @@ describe('remembering answers per key', () => {
 describe('reading an answer ahead of its page', () => {
   beforeEach(() => forgetRemembered())
 
-  test('a page opened after the read shows the answer in its first frame, and reads it again', async () => {
+  test('a page opened a moment after the read shows the answer in its first frame, and does not read it again', async () => {
     readAhead('thing:a', () => Promise.resolve('ahead'))
     await settle()
     const frames: string[] = []
+    const load = vi.fn(() => Promise.resolve('fresh'))
     const { result } = renderHook(() => {
-      const read = usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' })
+      const read = usePolled(load, 'initial', 60_000, ['a'], { remember: 'thing:a' })
       frames.push(`${read.value}:${read.state}`)
       return read
     })
     expect(frames[0]).toBe('ahead:fresh')
     await settle()
-    expect(result.current.value).toBe('fresh')
+    expect(result.current.value).toBe('ahead')
+    expect(load).not.toHaveBeenCalled()
     expect(frames).not.toContain('initial:unknown')
+  })
+
+  test('a page opened longer after the read shows the answer in its first frame, and reads it again', async () => {
+    vi.useFakeTimers()
+    try {
+      readAhead('thing:a', () => Promise.resolve('ahead'))
+      await settle()
+      await act(async () => void vi.advanceTimersByTime(5000))
+      const { result } = renderHook(() => usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' }))
+      expect(result.current.value).toBe('ahead')
+      await settle()
+      expect(result.current.value).toBe('fresh')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('a page opened while the read is out waits for that one: the read is made once', async () => {
+    let answer!: (value: string) => void
+    readAhead('thing:a', () => new Promise<string>(resolve => (answer = resolve)))
+    const load = vi.fn(() => Promise.resolve('fresh'))
+    const { result } = renderHook(() => useLoaded(load, 'initial', ['a'], { remember: 'thing:a' }))
+    await settle()
+    expect(result.current).toBe('initial')
+    answer('ahead')
+    await settle()
+    expect(result.current).toBe('ahead')
+    expect(load).not.toHaveBeenCalled()
   })
 
   test('a key is asked for once while its read is out, and never once it holds an answer', async () => {
@@ -241,12 +305,12 @@ describe('reading an answer ahead of its page', () => {
     expect(load).toHaveBeenCalledTimes(2)
   })
 
-  test('an answer the page read meanwhile is not replaced by the older one read ahead', async () => {
+  test('an answer the page read anew meanwhile is not replaced by the older one read ahead', async () => {
     let answer!: (value: string) => void
     readAhead('thing:a', () => new Promise<string>(resolve => (answer = resolve)))
-    const { result, unmount } = renderHook(() => useLoaded(() => Promise.resolve('fresh'), 'initial', ['a'], { remember: 'thing:a' }))
-    await settle()
-    expect(result.current).toBe('fresh')
+    const { result, unmount } = renderHook(() => usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' }))
+    await act(async () => result.current.reload())
+    expect(result.current.value).toBe('fresh')
     unmount()
     answer('ahead')
     await settle()

@@ -6,12 +6,13 @@ import { doingOf, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRu
 import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
 import { buildOverview, buildRecentAgents, type FoundAgent, type Overview, type RecentAgent } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
+import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { crawlRepoFiles } from '../project.js'
 import { contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
-import type { RunEvent, ProjectRef, RunRef } from '@openagt/hooks'
+import { callerNow, type RunEvent, type ProjectRef, type RunRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
 
@@ -28,11 +29,29 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
 }
 
 /**
+ * The project's runs, most-recent first (or `[]`), as its list shows them: each in what its row and
+ * the search read, and the one open on the page (`open`) whole. A row's prompt is cut to its first
+ * {@link LISTED_INTENT_CHARS} characters, and its resume command and options, which only its own page
+ * reads, are left out: a list of a hundred runs was 183 KB, read again at each change of the runs.
+ */
+export async function onAgents(projectId: string, open?: string): Promise<AgentMeta[]> {
+  return (await projectRuns(projectId)).map(agent => (agent.id === open ? agent : listed(agent)))
+}
+
+/** How much of a run's prompt its row in a list is sent: a row shows a line of it, the search finds a run by its start. */
+export const LISTED_INTENT_CHARS = 200
+
+/** A run as a list's row: without what only its own page reads. */
+function listed({ resumeCommand: _resume, options: _options, ...agent }: AgentMeta): AgentMeta {
+  return agent.intent && agent.intent.length > LISTED_INTENT_CHARS ? { ...agent, intent: `${agent.intent.slice(0, LISTED_INTENT_CHARS)}…` } : agent
+}
+
+/**
  * The project's runs, most-recent first (or `[]`), as its hosts say them (`run.host`): a working
  * run as it stands now, the moment it starts, and every recorded one, with what the modules read
  * of each marked on it. The sessions with no project are a project of their own here.
  */
-export async function onAgents(projectId: string): Promise<AgentMeta[]> {
+async function projectRuns(projectId: string): Promise<AgentMeta[]> {
   if (projectId === SESSIONS_ID) return sessionRows()
   const at = await contextProject(projectId)
   const cwd = await resolveProjectPath(projectId)
@@ -67,7 +86,7 @@ async function runRefOf(projectId: string, agentId: string): Promise<RunRef | un
  * what the page reads for it is that much smaller. The same runs as {@link onAgents}.
  */
 export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
-  return moduleAgents(await onAgents(projectId), wanted)
+  return moduleAgents(await projectRuns(projectId), wanted)
 }
 
 /**
@@ -135,8 +154,9 @@ export async function onDocs(projectId: string): Promise<WorkspaceDoc[]> {
 }
 
 /** The cross-project Overview (#437): what is running now, and recent projects. */
-export async function onOverview(): Promise<Overview> {
-  return withProjects(projects => buildOverview(projects))
+export function onOverview(): Promise<Overview> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
+  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects)))
 }
 
 /** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail. */
@@ -178,8 +198,11 @@ async function pooledRuns(limit?: number): Promise<RecentAgent[]> {
  * empty because the git host was unreachable is not a baseline — taking it for one announces the whole
  * backlog the moment the git host answers.
  */
-export async function onWaiting(): Promise<ProjectionRead<Waiting>> {
-  return withProjects(async projects => buildWaiting(projects, {}, await resolveProjectPath(SESSIONS_ID).catch(() => undefined)))
+export function onWaiting(): Promise<ProjectionRead<Waiting>> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own: who waits is said by whom it is for.
+  return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, () =>
+    withProjects(async projects => buildWaiting(projects, {}, await resolveProjectPath(SESSIONS_ID).catch(() => undefined))),
+  )
 }
 
 /**

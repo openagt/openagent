@@ -4,6 +4,8 @@ import { SESSIONS_ID } from '../project-address.js'
 import { findComputerModule, findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runCommand, type ModuleCommandResult } from '../project-modules.js'
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
 import { readsOf } from '../dashboard/module-host.js'
+import { keptRead } from '../dashboard/kept-reads.js'
+import { callerNow } from '@openagt/hooks'
 
 export type { ModuleCommandResult } from '../project-modules.js'
 
@@ -32,7 +34,12 @@ export interface DashboardModule {
  * the first of them in the registry's order; its page then reads each project through that
  * project's own command. A project that cannot be read contributes nothing.
  */
-export async function onModules(): Promise<DashboardModule[]> {
+export function onModules(): Promise<DashboardModule[]> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). A module switched on here is a change, which is waited for.
+  return keptRead(`onModules:${callerNow()?.login ?? ''}`, readModules)
+}
+
+async function readModules(): Promise<DashboardModule[]> {
   const byPackage = new Map<string, DashboardModule>()
   for (const module of await readComputerModules().catch(() => [])) {
     byPackage.set(module.package, { package: module.package, url: await versionedModuleUrl(computerModuleUrl(module), module), projects: [], computer: true, reads: await readsOfModule(module) })

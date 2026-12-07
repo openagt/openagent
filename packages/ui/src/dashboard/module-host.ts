@@ -4,6 +4,7 @@ import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
 import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunFound, type RunQuestion, type InboxLine } from '@openagt/hooks'
 import { rpcKind, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
+import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
 // (the settings, the registered projects, OpenAgent's accounts at the git hosts, the modules'
@@ -140,6 +141,9 @@ export async function callModuleFunction(file: string, name: string, host: RpcCo
   if (!functions) return { ok: false, error: 'the module’s server part did not load' }
   const fn = functions.get(name)
   if (!fn) return { ok: false, error: `the module has no function ${name}` }
+  // One that changes something: no answer read before it stands in for a fresh one (kept-reads.ts), while it works nor after.
+  const changes = fn.rpc !== 'read'
+  if (changes) somethingChanged()
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<ModuleCallResult>(resolve => {
     timer = setTimeout(() => resolve({ ok: false, error: `the call ${name} took too long` }), timeoutMs)
@@ -154,5 +158,6 @@ export async function callModuleFunction(file: string, name: string, host: RpcCo
     ])
   } finally {
     clearTimeout(timer)
+    if (changes) somethingChanged()
   }
 }

@@ -190,6 +190,7 @@ describe('the chat of a long run', () => {
     const view = screen.getByLabelText('Agent output')
     let top = 9000
     Object.defineProperty(view, 'clientHeight', { configurable: true, get: () => 900 })
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, get: () => 9900 })
     Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => top, set: value => void (top = value) })
     await twoFrames()
     expect(onOlder).not.toHaveBeenCalled()
@@ -197,10 +198,61 @@ describe('the chat of a long run', () => {
     top = 2250
     fireEvent.scroll(view)
     expect(onOlder).toHaveBeenCalledTimes(1)
-    // It landed above the reader, who scrolls on, still within a few screens of the new top: the next one is read.
+    // It landed above the reader, whose place moved down with it, out of reach of the new top: nothing more is read.
+    top = 5250
+    fireEvent.scroll(view)
     rerender(<EventList events={[prompt('eight'), said('answer eight'), ...tail]} before={window(600, 7, [])} onOlder={onOlder} stick={false} />)
+    await twoFrames()
+    expect(onOlder).toHaveBeenCalledTimes(1)
+    // They scroll on up, within a few screens of the new top: the next one is read.
     top = 2500
     fireEvent.scroll(view)
+    expect(onOlder).toHaveBeenCalledTimes(2)
+  })
+
+  test('a chat that fills its view and opens near its top reads nothing until the reader scrolls up: a long run of folded turns read its whole log', async () => {
+    const onOlder = vi.fn()
+    render(<EventList events={tail} before={window(800, 8, [])} onOlder={onOlder} stick={false} />)
+    const view = screen.getByLabelText('Agent output')
+    let top = 1200
+    Object.defineProperty(view, 'clientHeight', { configurable: true, get: () => 900 })
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, get: () => 2100 })
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => top, set: value => void (top = value) })
+    await twoFrames()
+    // Standing at its end, within a few screens of its top: nothing read.
+    expect(onOlder).not.toHaveBeenCalled()
+    // Its place moved down (rows drawn above): still nothing.
+    top = 1400
+    fireEvent.scroll(view)
+    expect(onOlder).not.toHaveBeenCalled()
+    // The reader scrolls up: the batch before is read.
+    top = 1000
+    fireEvent.scroll(view)
+    expect(onOlder).toHaveBeenCalledTimes(1)
+  })
+
+  test('a reader who scrolled up to the top has the next batch read as each lands, while they are still near it: a wheel at the very top says nothing', async () => {
+    const onOlder = vi.fn()
+    const { rerender } = render(<EventList events={tail} before={window(800, 8, [])} onOlder={onOlder} stick={false} />)
+    const view = screen.getByLabelText('Agent output')
+    let top = 9000
+    Object.defineProperty(view, 'clientHeight', { configurable: true, get: () => 900 })
+    Object.defineProperty(view, 'scrollHeight', { configurable: true, get: () => 9900 })
+    Object.defineProperty(view, 'scrollTop', { configurable: true, get: () => top, set: value => void (top = value) })
+    await twoFrames()
+    top = 0
+    fireEvent.scroll(view)
+    expect(onOlder).toHaveBeenCalledTimes(1)
+    // A small batch lands: the reader's place moves down a little, still near the top.
+    top = 120
+    rerender(<EventList events={[prompt('eight'), said('answer eight'), ...tail]} before={window(600, 7, [])} onOlder={onOlder} stick={false} />)
+    await twoFrames()
+    expect(onOlder).toHaveBeenCalledTimes(2)
+    // One that puts them out of reach: nothing more until they scroll up again.
+    top = 6000
+    fireEvent.scroll(view)
+    rerender(<EventList events={[prompt('seven'), said('answer seven'), prompt('eight'), said('answer eight'), ...tail]} before={window(400, 6, [])} onOlder={onOlder} stick={false} />)
+    await twoFrames()
     expect(onOlder).toHaveBeenCalledTimes(2)
   })
 

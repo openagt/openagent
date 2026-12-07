@@ -35,7 +35,7 @@ import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
-import { runsAgain } from './lib/runs-changed.js'
+import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
 import { projectAddresses, SESSIONS_ID } from '../src/project-address.js'
@@ -239,9 +239,9 @@ export function App() {
   // the project by its address, not by its id.
   // Every two seconds on the project's own pages, where a run's status is watched; every ten beside
   // the Overview or a module's page, whose rail only lists them (as every project's rail does).
-  // The list is the picked project's, on a session's page opened from it too.
+  // The list is the picked project's, on a session's page opened from it too, with that session's row whole.
   const agentsOf = projectsState !== 'unknown' ? (scope ?? projectId) : null
-  const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000)
+  const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000, agentId)
   // The sessions of a project the column is out for, read while it is out: the last list this browser kept, at once.
   const { agents: peekAgents, state: peekState } = useAgents(column !== null && column !== agentsOf ? column : null, null, 10_000)
   useEffect(() => {
@@ -291,14 +291,15 @@ export function App() {
   // on this machine. Polled here in the shell so the sidebar badge, the Overview card and the
   // launcher's "Waiting on you" share one poll. Read again the moment a run changes, as the sidebar
   // is, and every five seconds for what no run tells (a pull request on the git host, read no more
-  // often for it, its listing being cached).
+  // often for it, its listing being cached); while the daemon tells of every change, every fifteen:
+  // each read costs it a tenth of a second, and every tab open made twelve a minute.
   // The read as a whole goes to every part as `all` (a module's notifier among them), which tells of
   // every project's items whichever one is picked, and also needs to know which projects the poll
   // actually reached before it calls anything "new" (#1625).
   const { value: waitingPolled, state: waitingState } = usePolled<ProjectionRead<Waiting>>(
     onWaiting,
     EMPTY_WAITING,
-    5000,
+    useRunsPace(5000),
     [],
     { remember: 'waiting', stored: true },
     runsAgain(undefined),

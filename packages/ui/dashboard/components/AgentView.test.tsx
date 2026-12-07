@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { RunEvent } from '@openagt/hooks'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { questionCard } from '../test-utils.js'
+import { forgetRemembered } from '../lib/use-async.js'
 import type { UiRunNoticeProps, UiWorkProps } from '../module/index.js'
 
 const onAgent = vi.fn(async () => [] as unknown)
@@ -135,6 +136,8 @@ const row = () => within(screen.getByRole('region', { name: 'Changes' })).getByT
 beforeEach(() => {
   vi.clearAllMocks()
   onRunCheckout.mockResolvedValue(null)
+  // A log read ahead in one test is no answer in the next.
+  forgetRemembered()
 })
 afterEach(cleanup)
 
@@ -352,12 +355,25 @@ describe('the feed fills in one step (first visit)', () => {
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
   })
 
-  test('an agent not known to run yet says nothing and reads nothing', () => {
+  test('an agent not known to run yet says nothing and shows nothing of its saved log', async () => {
+    onAgent.mockResolvedValue(ARCHIVED)
     render(view({ live: null, events: [] }))
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
     expect(screen.queryByText('Loading agent…')).toBeNull()
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
-    expect(onAgent).not.toHaveBeenCalled()
+    await act(async () => {})
+    expect(screen.queryByText(/the archive delivered this line/)).toBeNull()
+  })
+
+  test("an agent not known to run yet has its saved log read beside the list of runs, and shown once that says it ended, read once", async () => {
+    let answer!: (log: RunEvent[]) => void
+    onAgent.mockReturnValue(new Promise<RunEvent[]>(resolve => (answer = resolve)))
+    const { rerender } = render(view({ live: null, events: [] }))
+    expect(onAgent).toHaveBeenCalledTimes(1)
+    rerender(view({ live: false, events: [] }))
+    await act(async () => answer(ARCHIVED))
+    await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
+    expect(onAgent).toHaveBeenCalledTimes(1)
   })
 
   test('an archive that never answers holds the feed back one second, no longer', async () => {

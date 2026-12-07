@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
 import { reachingBack, type LogWindow } from '../../src/client.js'
 import { onAgent } from '../rpc/reads.js'
-import { agentLogKey } from './agent-log.js'
+import { agentLogKey, readAgentLogAhead } from './agent-log.js'
 import { agentOutcome, isAgentActive } from './live-state.js'
 import { useLoaded } from './use-async.js'
 
@@ -53,6 +53,12 @@ export function useAgentFeed(
     // Going back to an ended run shows its log at once, as last read, while it is read again.
     { remember: agentLogKey(projectId, agentId) },
   )
+  // Whether the run works is not known before the list of runs is read: its saved log is read
+  // beside that list rather than after it, and an ended run's page has it as the list says it ended
+  // (the session page's reads went one after another: the projects, the runs, then the log).
+  useEffect(() => {
+    if (live === null) readAgentLogAhead(projectId, agentId)
+  }, [projectId, agentId, live])
   const archived = record?.events ?? null
   // Where each ends in the run's log: the two start where they were cut, not at the same line.
   const channelEnd = channel.from + events.length

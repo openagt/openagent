@@ -5,7 +5,7 @@ import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs
 import { hostname, tmpdir } from 'node:os'
 import { sendStop, sendMessage } from './control.js'
 import { callModule } from './module-calls.js'
-import { onAgents, onWaiting } from './reads.js'
+import { LISTED_INTENT_CHARS, onAgents, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
 import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
 import { projectDataDir } from '@openagt/store-filesystem'
@@ -294,6 +294,31 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
     const mine = agents.filter(agent => agent.id === ctx.agentId)
     assert.equal(mine.length, 1, 'still one row, not two')
     assert.equal(mine[0]?.status, 'running', 'and it reads as live, not as the recorded first leg')
+  } finally {
+    ctx.restore()
+    await rm(ctx.dir, { recursive: true, force: true })
+  }
+})
+
+test("a project's list sends each run as its row reads it, and the run open on the page whole: its prompt cut, without its options and resume command", async () => {
+  const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done' })
+  try {
+    const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
+    await mkdir(recorded, { recursive: true })
+    const other = '2026-07-18T10-00-00-000Z'
+    const prompt = 'Make the list smaller. '.repeat(40)
+    const options = { 'git-branches': { base: 'dev' } }
+    const card = (id: string) => ({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } })
+    await writeFile(join(recorded, `${other}.json`), JSON.stringify(card(other)))
+    const row = async (open?: string) => (await onAgents(ctx.projectId, open)).find(agent => agent.id === other)
+    const listed = await row()
+    assert.equal(listed?.intent, `${prompt.slice(0, LISTED_INTENT_CHARS)}…`)
+    assert.equal(listed?.resumeCommand, undefined)
+    assert.equal(listed?.options, undefined)
+    assert.equal(listed?.base, 'dev', 'what its row reads stays')
+    const open = await row(other)
+    assert.equal(open?.intent, prompt)
+    assert.deepEqual(open?.options, options)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

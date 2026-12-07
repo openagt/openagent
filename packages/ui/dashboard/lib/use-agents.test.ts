@@ -36,6 +36,24 @@ describe('useAgents', () => {
     expect(result.current.agents).toEqual(agents('a1'))
   })
 
+  test('reads the run open on the page whole, and shows a run opened anew as it last read it whole until the list is read with it', async () => {
+    const row = (id: string, whole: boolean): AgentMeta => ({ id, status: 'done', intent: whole ? `the whole prompt of ${id}` : `the start of ${id}`, ...(whole ? { resumeCommand: `claude -r ${id}` } : {}) }) as AgentMeta
+    onAgents.mockImplementation((_project: string, open?: string) => Promise.resolve([row('r1', open === 'r1'), row('r2', open === 'r2')]))
+    const { result, rerender } = renderHook(({ open }) => useAgents('a', null, 2000, open), { initialProps: { open: 'r1' } })
+    await settle()
+    expect(onAgents).toHaveBeenLastCalledWith('a', 'r1')
+    expect(result.current.agents).toEqual([row('r1', true), row('r2', false)])
+
+    rerender({ open: 'r2' })
+    await settle()
+    expect(result.current.agents).toEqual([row('r1', false), row('r2', true)])
+
+    // Back to the first, while the list is read with it whole: its row is what this page read of it whole, not the list's cut one.
+    onAgents.mockReturnValue(new Promise(() => {}))
+    rerender({ open: 'r1' })
+    expect(result.current.agents).toEqual([row('r1', true), row('r2', true)])
+  })
+
   test('polls the selected project every 2s', async () => {
     onAgents.mockResolvedValue(agents('a1'))
     const { result } = renderHook(() => useAgents('a'))
