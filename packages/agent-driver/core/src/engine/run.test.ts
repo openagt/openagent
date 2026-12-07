@@ -262,6 +262,34 @@ test('a run asked only a slash command keeps it while it works, and is named fro
   }
 })
 
+test('a bare command run for a thread on the git host is named, as it starts, after what was written there, not after its report', async () => {
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    const driver: Driver = {
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) return 'I answered on the issue and cleared the reply queue.'
+            asked.push(prompt)
+            return 'Repos on the project card'
+          },
+        }).start(opts),
+    }
+    const handed = '- @rom commented (https://github.com/o/r/issues/7#c1):\nCan the project card show its repos?'
+    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.equal(asked.length, 1, 'named once, not also from its report')
+    assert.match(asked[0]!, /what people wrote on an issue or a pull request/)
+    assert.ok(asked[0]!.includes(`--------\n${handed}\n--------`))
+    assert.equal((await findRun(repo, run.id))?.title, 'Repos on the project card')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a run\'s card says its name is being asked while it is, not once the ask ends without one, nor for a slash command', async () => {
   const repo = await testRepo()
   try {
