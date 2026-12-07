@@ -37,7 +37,7 @@ after(async () => {
 const batch = (calls: unknown, headers: Record<string, string> = {}): Promise<Response> =>
   fetch(`${url}/_rpc/_batch`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(calls) })
 
-test('each call is answered on its line as soon as it is ready, gzipped, a refusal as it would have been alone', async () => {
+test('each call is answered on its line as soon as it is ready, with the time it took on the daemon, gzipped, a refusal as it would have been alone', async () => {
   // fetch asks for gzip and unpacks it: the lines are flushed through it one by one.
   const res = await batch([
     ['onSlowForTest', []],
@@ -60,17 +60,23 @@ test('each call is answered on its line as soon as it is ready, gzipped, a refus
     }
   }
   // The three that are ready come while the slow one is still out.
-  const ready = (await lines(3)).map(line => parseBatchLine(line))
+  const ready = (await lines(3)).map(line => parseBatchLine(line)!)
   assert.deepEqual(
-    ready.sort((a, b) => a!.at - b!.at),
+    ready.map(({ ms: _ms, ...answer }) => answer).sort((a, b) => a.at - b.at),
     [
       { at: 1, status: 200, body: '{"ret":{"n":7}}' },
       { at: 2, status: 404, body: '{"error":"no such RPC: onNothingLikeThis"}' },
       { at: 3, status: 500, body: '{"error":"no such project"}' },
     ],
   )
+  const heldFor = 80
+  await new Promise(resolve => setTimeout(resolve, heldFor))
   release()
-  assert.deepEqual(parseBatchLine((await lines(4))[3]!), { at: 0, status: 200, body: '{"ret":"slow"}' })
+  const slow = parseBatchLine((await lines(4))[3]!)!
+  assert.deepEqual({ at: slow.at, status: slow.status, body: slow.body }, { at: 0, status: 200, body: '{"ret":"slow"}' })
+  // Each line says how long its call took on the daemon: the slow one was held, the others were not.
+  assert.ok(slow.ms >= heldFor - 5, `the slow call's ${slow.ms} ms`)
+  assert.ok(ready.every(answer => answer.ms < slow.ms), JSON.stringify(ready.map(answer => answer.ms)))
   assert.equal((await reader.read()).done, true)
 })
 
