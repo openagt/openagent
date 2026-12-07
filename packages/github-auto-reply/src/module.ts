@@ -2,13 +2,13 @@ import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/
 import { forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 
-/** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, so it never looks for them itself, and how it clears one. */
+/** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its caller's next words where it was called, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests, and what whoever called you on an issue or a pull request writes there next, as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
 
 /**
  * The run's agent is handed where its owed list is, for the command that clears a line of it, and
- * told that OpenAgent brings it its pull requests' comments, and how it clears one: one channel, so
+ * told that OpenAgent brings it its pull requests' comments and its caller's next words, and how it clears one: one channel, so
  * it never answers a comment twice (vikejs/vike#3841). Said on every leg, the session hands it only
  * to a conversation that does not have it (#2527): a resume's has it, a fresh one does not. A run
  * started for a thread owes, from its start, the comments it was started for: they waited under

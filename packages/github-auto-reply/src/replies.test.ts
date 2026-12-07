@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -347,6 +347,40 @@ test("on a closed issue or pull request only a call counts: one since the row wa
     [['r1', 'On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent a follow-up, please']],
   )
   assert.match(repliesArgs().at(-1)!, /closedIssues: issues\(states: CLOSED,[^]*closedPullRequests: pullRequests\(states: \[CLOSED, MERGED\],/)
+})
+
+test("on the thread a run was started for, its caller's next words reach it while it works, a call or not, on a closed issue too; not another maintainer's, nor what the caller wrote once it ended (vikejs/vike#3852)", () => {
+  const agents = ['brillout-agent']
+  const url = 'https://github.com/o/r/issues/3852'
+  const at = (minute: number) => `2026-12-07T16:${minute}:00Z`
+  const said = (login: string, body: string, minute: number, id: string) => ({ ...comment(login, body, at(minute), 'MEMBER', id), url: `${url}#${id}` })
+  const call = said('brillout', '@brillout-agent Open PR', 38, 'IC_call')
+  const read = (state: string, more: Record<string, unknown>[]) => {
+    const thread = issue(3852, { state, comments: { nodes: [call, ...more] } })
+    return parseThreads(state === 'CLOSED' ? answer([], [], { issues: [thread] }) : answer([], [thread]), { agents })
+  }
+  const working: RunCard = { id: 'r', startedAt: '2026-12-07T16:39:07.736Z', turnStartedAt: '2026-12-07T16:39:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
+  const given: Given[] = [{ run: 'r', since: working.turnStartedAt!, keys: [`IC_call@${at(38)}`] }]
+  const followUps = [said('brillout', 'Without test', 40, 'IC_1'), said('nitedani', 'I would keep it.', 41, 'IC_2'), said('brillout', 'Why do you keep creating frivolous tests?', 42, 'IC_3')]
+  for (const state of ['CLOSED', 'OPEN']) {
+    assert.deepEqual(
+      told(answersFor(read(state, followUps), [working], 'this-box', undefined, given)),
+      [
+        {
+          run: 'r',
+          text: `New on issue #3852 (${url})${state === 'CLOSED' ? ', closed' : ''}:\n- @brillout commented (${url}#IC_1):\nWithout test\n- @brillout commented (${url}#IC_3):\nWhy do you keep creating frivolous tests?`,
+          seen: ['IC_1', 'IC_3'],
+          by: 'brillout',
+          hand: true,
+        },
+      ],
+      state,
+    )
+  }
+  // It ended at 16:52: what its caller wrote while it worked and it was not handed wakes it; what came after is talk.
+  const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
+  assert.deepEqual(who(answersFor(read('CLOSED', [followUps[0]!]), [ended], 'this-box', undefined, given)), ['r'])
+  assert.deepEqual(answersFor(read('CLOSED', [said('brillout', 'Thanks!', 55, 'IC_4')]), [ended], 'this-box', undefined, given), [])
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {

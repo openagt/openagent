@@ -75,7 +75,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  *   contributor's, one an agent was called on): its text, a comment, a review or a line comment
  *   that calls the agent: `/agent`, a word of its own anywhere in it, or `@` and the login of one of
  *   OpenAgent's GitHub accounts, as people call a person (vikejs/vike#3832); a run started for such
- *   a call works as the account it named. Other words are people talking;
+ *   a call works as the account it named. Other words are people talking, but for the words of
+ *   those who called the agent there, on the thread a run was started for, written while it works:
+ *   they talk to it (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR"),
+ *   and reach it as a comment on its own pull request does, on an open thread or a closed one;
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
@@ -87,7 +90,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  *   no time of a push: a commit counts from when it was made.
  * All that is new for an ended run is handed to it in one wake.
  * On a closed or merged issue or pull request, only a call counts (vikejs/vike#3848: a maintainer
- * named the agent's account as they closed the issue), even on the agent's own merged pull request:
+ * named the agent's account as they closed the issue), and its callers' words to the run working
+ * for it, even on the agent's own merged pull request:
  * people's thanks and red checks there are no work. It wakes the thread's run, or starts one, told
  * the thread is closed. The read has the {@link CLOSED_LIMIT} closed last of each: a comment makes
  * its thread the one changed last, and a look is every few seconds.
@@ -273,7 +277,7 @@ export interface Thread {
   opened?: { at: string; by?: string }
   /** The maintainers' words that call the agent. */
   calls: Came[]
-  /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review. */
+  /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review, and what its callers say next where it was called while it works. */
   talk: Came[]
   /** A pull request's red checks and its conflict: what wakes the agent on its own pull request with no word. */
   broken: Came[]
@@ -367,10 +371,10 @@ const push = (threads: Thread[], thread: Thread | undefined): void => {
 
 const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
 
-/** A closed or merged thread as read: its calls only, and what agents wrote there. */
+/** A closed or merged thread as read: its words, and what agents wrote there; no red check, conflict or commit, which are no work there. */
 function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
   if (thread === undefined) return undefined
-  return { ...thread, closed: node['state'] === 'MERGED' ? 'merged' : 'closed', talk: [], broken: [], pushed: [] }
+  return { ...thread, closed: node['state'] === 'MERGED' ? 'merged' : 'closed', broken: [], pushed: [] }
 }
 
 function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
@@ -598,7 +602,13 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const had = given.find(g => g.run === last.id)
     // Since its window began, not since it ended: what came while it worked, it may not have seen.
     const from = had?.since ?? last.turnStartedAt ?? (last.running ? last.startedAt : last.endedAt!)
-    const came = cameAfter([...thread.calls, ...(own ? [...thread.talk, ...thread.broken, ...thread.pushed] : [])], from).filter(c => !had?.keys.includes(keyOf(c)))
+    // On the thread a run was started for, those who called it there are talking to it while it works: their next
+    // words reach it, a call or not, as on its own pull request (vikejs/vike#3852: "Without test", as it began).
+    const callers = new Set(thread.calls.flatMap(c => (c.by !== undefined ? [c.by.toLowerCase()] : [])))
+    const followUps = last.for === thread.url ? thread.talk.filter(c => c.by !== undefined && callers.has(c.by.toLowerCase()) && (last.running || Date.parse(c.at) <= Date.parse(last.endedAt!))) : []
+    // On its own pull request every word, but once closed or merged: thanks there are no work.
+    const more = own ? [...(thread.closed === undefined ? thread.talk : []), ...thread.broken, ...thread.pushed] : followUps
+    const came = cameAfter([...thread.calls, ...more], from).filter(c => !had?.keys.includes(keyOf(c)))
     if (came.length === 0) continue
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
     const words = toldOwing(last.running ? `New on ${own ? `your ${name}` : name}:` : `On ${own ? `your ${name}` : name}, since your last turn began:`, came)
