@@ -62,6 +62,18 @@ test('a message to a run that ended continues it', needsChrome, async () => {
   })
 })
 
+test('a message to a working run is queued for after its turn by its Queue press', needsChrome, async () => {
+  await flow('queue', async page => {
+    await start(page, 'hold the release')
+    await runIn('hold the release', ['running'])
+    await page.getByRole('textbox', { name: 'Message', exact: true }).click()
+    await page.keyboard.type('then tag it')
+    await page.getByRole('button', { name: 'Send now' }).waitFor()
+    await page.getByRole('button', { name: 'Queue' }).click()
+    await page.getByText('1 message queued').waitFor()
+  })
+})
+
 test('a working run is stopped from its page', needsChrome, async () => {
   await flow('stop', async page => {
     await start(page, 'hold the release')
