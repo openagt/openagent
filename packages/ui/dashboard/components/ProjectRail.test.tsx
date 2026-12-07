@@ -11,8 +11,8 @@ vi.mock('./SidebarProject.js', () => ({ SidebarProject: () => <button type="butt
 
 afterEach(cleanup)
 
-const APP: ProjectSummary = { id: 'app-1', path: '/r/app', name: 'app' }
-const SITE: ProjectSummary = { id: 'site-2', path: '/r/my-site', name: 'my-site', errors: [{ id: 'x', title: 'Not syncing' }] }
+const APP: ProjectSummary = { id: 'app-1', path: '/r/app', addedAt: '2026-01-01T00:00:00.000Z', name: 'app' }
+const SITE: ProjectSummary = { id: 'site-2', path: '/r/my-site', addedAt: '2026-01-01T00:00:00.000Z', name: 'my-site', errors: [{ id: 'x', title: 'Not syncing' }] }
 const item = (projectId: string, under?: string[]): Waiting => ({ projectId, projectName: projectId, kind: 'waiting', module: 'ask', scope: 'run', run: 'r', id: `${projectId}:${under?.join() ?? ''}`, words: 'Needs answer', title: 'A question', since: '2026-11-27T10:00:00.000Z', ...(under ? { under } : {}) }) as Waiting
 
 function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {

@@ -7,11 +7,13 @@ import { PROJECT_COLORS } from '@openagt/hooks'
 const changeIdentity = vi.hoisted(() => vi.fn())
 const readIdentityRights = vi.hoisted(() => vi.fn())
 const findPictures = vi.hoisted(() => vi.fn())
+const readAbout = vi.hoisted(() => vi.fn())
 const removeProject = vi.hoisted(() => vi.fn(async (_projectId: string, _files: boolean) => ({})))
 vi.mock('./calls.js', () => ({
   changeIdentity: (_host: unknown, projectId: string, change: object) => changeIdentity(projectId, change),
   readIdentityRights: () => readIdentityRights(),
   findPictures: (_host: unknown, projectId: string) => findPictures(projectId),
+  readAbout: (_host: unknown, projectIds: string[]) => readAbout(projectIds),
   removeProject: (_host: unknown, projectId: string, files: boolean) => removeProject(projectId, files),
   readRepos: async () => ({ repos: [{ path: '/home/me/oss/lib', name: 'lib', url: 'https://github.com/me/lib.git' }], loading: false, canAddFolder: false, projects: [] }),
 }))
@@ -22,7 +24,7 @@ const { ProjectSettings, colorOf, initialsOf, repoName, sizedSvg } = await impor
 const canvasOf = (alpha: number) => ({ drawImage: vi.fn(), clearRect: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray(96 * 96 * 4).fill(alpha) }) })
 const { default: projectsUi } = await import('./index.js')
 
-const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
+const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', addedAt: '2026-11-27T00:00:00.000Z', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
 
 /** The modules beside the page: this one's repos on this computer, and GitHub's. */
 function modules(github: UiWhereRepo[]) {
@@ -46,6 +48,7 @@ let stop = () => {}
 beforeEach(() => {
   changeIdentity.mockResolvedValue({ ok: true })
   readIdentityRights.mockResolvedValue({ mayChange: true })
+  readAbout.mockResolvedValue({ about: {} })
   stop = onProjectsChanged(change => void changes.push(change))
 })
 afterEach(() => {
@@ -105,13 +108,14 @@ test('Add repo lists the repos here and on GitHub by their addresses, leaves out
 test("the name is saved trimmed, an empty one gives back its repository's, and the colour is one of the swatches", async () => {
   shown({ ...SHOP, label: 'Shop' })
   const name = await screen.findByLabelText('Name')
+  const saveName = () => fireEvent.click(within(name.closest('form')!).getByRole('button', { name: 'Save' }))
   expect((name as HTMLInputElement).value).toBe('Shop')
   fireEvent.change(name, { target: { value: '  The shop  ' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  saveName()
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { label: 'The shop' }))
   await waitFor(() => expect(screen.getAllByText('The shop').length).toBeGreaterThan(0))
   fireEvent.change(name, { target: { value: ' ' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  saveName()
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { label: null }))
 
   const swatches = screen.getAllByRole('radio')
@@ -197,20 +201,39 @@ test('an SVG with only a viewBox is given its size, its longer side 192, so it i
   expect([none.getAttribute('width'), none.getAttribute('height')]).toEqual(['10', '20'])
 })
 
+test("the description is saved trimmed, its lines kept; empty, the field shows what the Projects card reads in the project's folder", async () => {
+  readAbout.mockResolvedValue({ about: { 'shop-1': { text: 'A shop for Vike apps.', from: 'README.md' } } })
+  shown()
+  const field = (await screen.findByLabelText('Description')) as HTMLTextAreaElement
+  await waitFor(() => expect(field.placeholder).toBe('A shop for Vike apps.'))
+  expect(readAbout).toHaveBeenCalledWith(['shop-1'])
+  expect(screen.getByText('The Projects card reads it in README.md for now. Write one to show that instead.')).toBeTruthy()
+  const save = () => fireEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Save' }))
+  fireEvent.change(field, { target: { value: '  Our shop.\nIt sells hats.  ' } })
+  save()
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { description: 'Our shop.\nIt sells hats.' }))
+  await waitFor(() => expect(field.value).toBe('Our shop.\nIt sells hats.'))
+  expect(changes).toEqual([{ changed: 'shop-1' }])
+  fireEvent.change(field, { target: { value: '   ' } })
+  save()
+  await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { description: null }))
+})
+
 test("a change the server refuses says why and shows nothing changed", async () => {
-  changeIdentity.mockResolvedValue({ ok: false, error: "Only the machine's owner changes a project's name, logo and repos." })
+  changeIdentity.mockResolvedValue({ ok: false, error: "Only the machine's owner changes a project's name, description, logo and repos." })
   shown()
   fireEvent.click(await screen.findByRole('button', { name: 'Remove github.com/vikejs/vike' }))
-  expect(await screen.findByText("Only the machine's owner changes a project's name, logo and repos.")).toBeTruthy()
+  expect(await screen.findByText("Only the machine's owner changes a project's name, description, logo and repos.")).toBeTruthy()
   expect(screen.getByText('vikejs/vike')).toBeTruthy()
   expect(changes).toEqual([])
 })
 
-test("a teammate sees the project's name, logo and repos, and changes none of them", async () => {
+test("a teammate sees the project's name, description, logo and repos, and changes none of them", async () => {
   readIdentityRights.mockResolvedValue({ mayChange: false })
   shown()
   expect(await screen.findByText(/Only the owner of this machine changes them\./)).toBeTruthy()
   expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
+  expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true)
   expect(screen.getAllByRole('radio').every(swatch => (swatch as HTMLButtonElement).disabled)).toBe(true)
   expect((screen.getByRole('button', { name: 'Upload picture' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Remove github.com/vikejs/vike' })).toBeNull()

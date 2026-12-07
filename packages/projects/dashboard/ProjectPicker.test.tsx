@@ -24,7 +24,7 @@ vi.mock('./calls.js', () => ({
 const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, agentPicksDetail, repoDetail, shownAddress } = await import('./ProjectPicker.js')
 const { default: projectsUi } = await import('./index.js')
 
-const ALPHA: ProjectSummary = { id: 'alpha-1', path: '/home/me/alpha', name: 'alpha' }
+const ALPHA: ProjectSummary = { id: 'alpha-1', path: '/home/me/alpha', addedAt: '2026-01-01T00:00:00.000Z', name: 'alpha' }
 const VIKE = { path: '/home/me/oss/vike', name: 'vike', url: 'https://github.com/vikejs/vike.git' }
 const NOTES = { path: '/home/me/notes', name: 'notes' }
 
@@ -122,8 +122,8 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test("a project's row leads with its mark: its logo, else its two letters on its colour; it says its given name, and its repository's address where nothing else is said", async () => {
-    const shop: ProjectSummary = { id: 'shop-3', path: '/home/me/shop', name: 'shop', label: 'The shop', color: '#16a34a', remote: 'github.com/ada/shop' }
-    const blog: ProjectSummary = { id: 'blog-4', path: '/home/me/blog', name: 'blog', logo: 'data:image/png;base64,AAAA' }
+    const shop: ProjectSummary = { id: 'shop-3', path: '/home/me/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop', label: 'The shop', color: '#16a34a', remote: 'github.com/ada/shop' }
+    const blog: ProjectSummary = { id: 'blog-4', path: '/home/me/blog', addedAt: '2026-01-01T00:00:00.000Z', name: 'blog', logo: 'data:image/png;base64,AAAA' }
     renderPicker({ projects: [shop, blog] })
     const shopRow = await screen.findByRole('option', { name: /The shop/ })
     expect(said(shopRow)).toBe('The shopgithub.com/ada/shop')
@@ -135,9 +135,9 @@ describe('ProjectList, the left column of the box\'s menu', () => {
 
   test("a project's row says what is wrong with it, that it is not activated, or what the modules note of it", async () => {
     const stranded: ProjectSummary = { ...ALPHA, errors: [{ id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }] }
-    const idle: ProjectSummary = { id: 'beta-2', path: '/home/me/beta', name: 'beta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
-    const local: ProjectSummary = { id: 'gamma-3', path: '/home/me/gamma', name: 'gamma', notes: [{ id: 'projects:not-activated', words: 'Folder not on this disk' }] }
-    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', name: 'delta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
+    const idle: ProjectSummary = { id: 'beta-2', path: '/home/me/beta', addedAt: '2026-01-01T00:00:00.000Z', name: 'beta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
+    const local: ProjectSummary = { id: 'gamma-3', path: '/home/me/gamma', addedAt: '2026-01-01T00:00:00.000Z', name: 'gamma', notes: [{ id: 'projects:not-activated', words: 'Folder not on this disk' }] }
+    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', addedAt: '2026-01-01T00:00:00.000Z', name: 'delta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
     renderPicker({ projects: [stranded, idle, local, kept] })
     await openMenu(trigger())
     const broken = screen.getByRole('option', { name: /alpha/ })
@@ -167,7 +167,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'I trust it, clone and add it' }))
     await waitFor(() => expect(addFromAddress).toHaveBeenCalledWith('https://github.com/ada/shop'))
     await screen.findByText('Project added')
-    rerender({ projects: [ALPHA, { id: 'shop-5', path: '/home/me/projects/shop', name: 'shop' }] })
+    rerender({ projects: [ALPHA, { id: 'shop-5', path: '/home/me/projects/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }] })
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('shop-5'))
     // Picked, it still says it was added, until Done.
     expect(screen.getAllByRole('status').map(status => status.textContent)).toContain('Project added')
@@ -316,14 +316,14 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
     await screen.findByText('Project added')
     expect(onPick).not.toHaveBeenCalled()
-    rerender({ projects: [ALPHA, { id: 'vike-9', path: VIKE.path, name: 'vike' }] })
+    rerender({ projects: [ALPHA, { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }] })
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('vike-9'))
     expect(screen.queryByText('Do you trust this repository?')).toBeNull()
   })
 
   test('a project added is picked once the projects read again have it, after its panel has gone too, unless another was picked meanwhile', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
-    const VIKE_PROJECT = { id: 'vike-9', path: VIKE.path, name: 'vike' }
+    const VIKE_PROJECT = { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }
     const { onPick, rerender } = renderPicker()
     await openMenu(trigger())
     fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
@@ -483,7 +483,7 @@ describe('SidebarProject', () => {
     fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'I trust it, add it' }))
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
-    rerender([ALPHA, { id: 'vike-9', path: VIKE.path, name: 'vike' }])
+    rerender([ALPHA, { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('vike-9'))
   })
 
@@ -494,14 +494,14 @@ describe('SidebarProject', () => {
     fireEvent.change(dialog().getByLabelText(/Its name/), { target: { value: 'my-app' } })
     fireEvent.click(dialog().getByRole('button', { name: 'Make the project' }))
     await waitFor(() => expect(newProject).toHaveBeenCalledWith(expect.anything(), 'my-app'))
-    rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', name: 'my-app' }])
+    rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', addedAt: '2026-01-01T00:00:00.000Z', name: 'my-app' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('my-app-3'))
   })
 })
 
 test("what one press brings up (a folder behind main) is said quietly, with the plain dot; what is wrong stays red", async () => {
-  const behind: ProjectSummary = { id: 'b', path: '/home/me/behind', name: 'behind', errors: [{ id: 'git-branches:folder-behind', title: 'This project’s folder is 25 commits behind main.', fixed: true }] }
-  const broken: ProjectSummary = { id: 'x', path: '/home/me/broken', name: 'broken', errors: [{ id: 'store:sync', title: 'The remote is unreachable' }] }
+  const behind: ProjectSummary = { id: 'b', path: '/home/me/behind', addedAt: '2026-01-01T00:00:00.000Z', name: 'behind', errors: [{ id: 'git-branches:folder-behind', title: 'This project’s folder is 25 commits behind main.', fixed: true }] }
+  const broken: ProjectSummary = { id: 'x', path: '/home/me/broken', addedAt: '2026-01-01T00:00:00.000Z', name: 'broken', errors: [{ id: 'store:sync', title: 'The remote is unreachable' }] }
   renderPicker({ projects: [behind, broken] })
   const quiet = await screen.findByText('This project’s folder is 25 commits behind main.')
   expect(quiet.className).toContain('text-muted-foreground')

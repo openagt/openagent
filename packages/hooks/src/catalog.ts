@@ -341,6 +341,8 @@ export interface ProjectRecord {
   addedAt: string
   /** What the person calls it, in place of its repository's name: one line, trimmed, at most {@link PROJECT_LABEL_MAX} characters. */
   label?: string
+  /** What the project is, in the person's words (the Overview's Projects card): trimmed, at most {@link PROJECT_DESCRIPTION_MAX} characters, its lines kept. */
+  description?: string
   /** Its mark's colour, one of {@link PROJECT_COLORS}; none: the dashboard's own pick for it. */
   color?: ProjectColor
   /** Its mark's picture, over the colour: a PNG or WebP `data:` address of at most {@link PROJECT_LOGO_MAX} characters (the browser makes it 96×96). */
@@ -398,6 +400,9 @@ export function projectInitials(name: string): string {
 /** The longest name a project is given. */
 export const PROJECT_LABEL_MAX = 60
 
+/** The longest description a project is given. */
+export const PROJECT_DESCRIPTION_MAX = 500
+
 /** The longest picture a project keeps, as its `data:` address: 64 KB. */
 export const PROJECT_LOGO_MAX = 64 * 1024
 
@@ -409,6 +414,13 @@ export function projectLabelOf(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const label = value.trim()
   return label.length > 0 && label.length <= PROJECT_LABEL_MAX && !/[\u0000-\u001f\u007f]/.test(label) ? label : undefined
+}
+
+/** What a project is, as the person wrote it, trimmed: at most {@link PROJECT_DESCRIPTION_MAX} characters, its lines kept and no other control character; undefined for anything else, an empty one too. */
+export function projectDescriptionOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const description = value.replace(/\r\n?/g, '\n').trim()
+  return description.length > 0 && description.length <= PROJECT_DESCRIPTION_MAX && !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(description) ? description : undefined
 }
 
 /** Whether `value` is one of {@link PROJECT_COLORS}. */
@@ -451,10 +463,11 @@ export const PROJECTS = defineSetting<ProjectRecord[]>({
     return value
       .flatMap((item): ProjectRecord[] => {
         if (!isMap(item)) return []
-        const { id, path, addedAt, label, color, logo, repos } = item
+        const { id, path, addedAt, label, description, color, logo, repos } = item
         if (typeof id !== 'string' || !id || typeof path !== 'string' || !path.startsWith('/') || typeof addedAt !== 'string' || seen.has(path)) return []
         seen.add(path)
         const named = projectLabelOf(label)
+        const described = projectDescriptionOf(description)
         const added = projectReposOf(repos)
         return [
           {
@@ -462,6 +475,7 @@ export const PROJECTS = defineSetting<ProjectRecord[]>({
             path,
             addedAt,
             ...(named !== undefined ? { label: named } : {}),
+            ...(described !== undefined ? { description: described } : {}),
             ...(isProjectColor(color) ? { color } : {}),
             ...(isProjectLogo(logo) ? { logo } : {}),
             ...(added.length > 0 ? { repos: added } : {}),

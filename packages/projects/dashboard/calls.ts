@@ -43,10 +43,13 @@ export const addFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>) => unt
 /** Stop looking in a folder the person added. */
 export const removeFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, folder: string) => server(host).removeFolderToSearch({ folder })
 
-/** Whether the person may change a project's name, logo and repos: the machine's owner, or anyone with Team mode off. */
+/** What each project is, as its own folder says (its README, else its manifest), by id: those whose folder says nothing are left out. */
+export const readAbout = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).about({ projectIds })
+
+/** Whether the person may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
 export const readIdentityRights = (host: Pick<ModuleHost, 'callComputer'>) => server(host).identityRights({})
 
-/** Change a project's name, colour, picture or repos: each part named changes, `null` takes it off. */
+/** Change a project's name, description, colour, picture or repos: each part named changes, `null` takes it off. */
 export const changeIdentity = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, change: ProjectIdentity) => server(host).changeIdentity({ projectId, ...change })
 
 /** The pictures that may be a project's mark, best first: its own icons, then its GitHub owner's picture. */

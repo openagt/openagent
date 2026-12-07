@@ -5,9 +5,11 @@ import {
   defineSetting,
   isProjectColor,
   isProjectLogo,
+  PROJECT_DESCRIPTION_MAX,
   PROJECT_LABEL_MAX,
   PROJECT_LOGO_MAX,
   PROJECT_REPOS_MAX,
+  projectDescriptionOf,
   projectLabelOf,
   projectNameOf,
   PROJECTS,
@@ -77,6 +79,8 @@ export function unlistProject(settings: Settings, id: string): Promise<ProjectRe
 /** What the person gives a project, in Settings › Project: each part named changes, `null` takes it off; a part not named stays. */
 export interface ProjectIdentity {
   label?: string | null
+  /** What the project is, in the person's words: the Overview's Projects card says it. */
+  description?: string | null
   color?: ProjectColor | null
   logo?: string | null
   /** The repos added beside the project's own, by their addresses (`github.com/vikejs/vike`), in their order: the whole list. */
@@ -87,7 +91,7 @@ export interface ProjectIdentity {
 export type IdentityChanged = { ok: true; record: ProjectRecord } | { ok: false; error: string }
 
 /**
- * Change what the person gives the project `id`: its name, its mark's colour and picture, the
+ * Change what the person gives the project `id`: its name, its description, its mark's colour and picture, the
  * repos added beside its own. Each part is checked as {@link PROJECTS} reads it, and a part that
  * is not one refuses the whole change, saying why. A repo given as it was typed
  * (`https://github.com/vikejs/vike.git`) is kept by its address; one given twice counts once, and
@@ -106,6 +110,14 @@ export function changeProject(settings: Settings, id: string, change: ProjectIde
       if (!cleared && label === undefined) return { ok: false, error: `A project's name is one line of at most ${PROJECT_LABEL_MAX} characters.` }
       if (label === undefined) delete next.label
       else next.label = label
+    }
+    if (change.description !== undefined) {
+      // An empty one gives the card back what it reads in the project's folder.
+      const cleared = change.description === null || (typeof change.description === 'string' && change.description.trim() === '')
+      const description = cleared ? undefined : projectDescriptionOf(change.description)
+      if (!cleared && description === undefined) return { ok: false, error: `A project's description is at most ${PROJECT_DESCRIPTION_MAX} characters.` }
+      if (description === undefined) delete next.description
+      else next.description = description
     }
     if (change.color !== undefined) {
       if (change.color !== null && !isProjectColor(change.color)) return { ok: false, error: 'That colour is not one of the colours offered.' }

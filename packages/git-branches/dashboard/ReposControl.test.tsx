@@ -247,7 +247,7 @@ describe('repos only on GitHub', () => {
 
   test("GitHub's repos follow, under its heading, as the launcher lists them: one here or a project's left out; ticked, it is made a project first, then its folder is copied", async () => {
     const onChange = vi.fn()
-    const shop = { id: 'shop-1', path: '/home/me/work/shop', name: 'shop', remote: 'github.com/me/shop' }
+    const shop = { id: 'shop-1', path: '/home/me/work/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop', remote: 'github.com/me/shop' }
     renderWithHost(<ReposMenu picked={[{ from: '/home/me/notes', name: 'notes' }]} projects={[shop]} busy={false} onChange={onChange} />, fakeHost('@openagt/git-branches'), withGitHub())
     await openMenu(context())
     const away = await screen.findByRole('option', { name: /recipe-box/ })

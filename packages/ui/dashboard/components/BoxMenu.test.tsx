@@ -18,8 +18,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', name: 'shop' }
-const LOGO: ProjectSummary = { id: 'blog-2', path: '/home/me/blog', name: 'blog', label: 'My blog', color: '#2563eb', logo: 'data:image/png;base64,AAAA' }
+const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
+const LOGO: ProjectSummary = { id: 'blog-2', path: '/home/me/blog', addedAt: '2026-01-01T00:00:00.000Z', name: 'blog', label: 'My blog', color: '#2563eb', logo: 'data:image/png;base64,AAAA' }
 
 const AGENT_LOGO = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 

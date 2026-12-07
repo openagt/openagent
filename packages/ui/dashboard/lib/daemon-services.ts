@@ -10,7 +10,7 @@ import { sendToScreen, watchScreen } from './screen.js'
 // which navigate or start a run.
 
 /** The services only the shell can give: they go somewhere on the page, or land on a run. */
-type ShellServices = 'openAgent' | 'agentHref' | 'openPage' | 'pageHref' | 'adjustPage' | 'backToPage' | 'openSettings' | 'startRun' | 'configureRun'
+type ShellServices = 'openAgent' | 'agentHref' | 'openPage' | 'pageHref' | 'openProject' | 'projectHref' | 'adjustPage' | 'backToPage' | 'openSettings' | 'startRun' | 'configureRun'
 
 export const DAEMON_SERVICES: Omit<HostServices, ShellServices> = {
   people: onPeople,

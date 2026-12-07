@@ -444,6 +444,8 @@ export function App() {
     openPage: (segment, path, inProject, options) => go(pageRoute(segment, path, inProject), options),
     adjustPage: (path, query) => adjust(path ? { ...route, pagePath: path } : route, query),
     pageHref: (segment, path, inProject) => hrefOf(pageRoute(segment, path, inProject)),
+    openProject: inProject => selectScope(inProject),
+    projectHref: inProject => hrefOf({ projectId: null, agentId: null, scope: inProject }),
     backToPage: (segment, path = [], inProject) =>
       back(
         address => {

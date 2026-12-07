@@ -21,6 +21,12 @@ adds a repo to it and takes one off.
   (`app.lifecycle`'s `projectRemoved`) and says what it removed and kept; the dialog lists it.
   Refused while a module says no (`app.lifecycle`'s `refuseRemoval`): agent-driver's, while a
   run's process is alive there.
+- **The Projects card** on the Overview (`overview.card`, #2536): what each project shown is,
+  every one on Home and the picked one on a project's page. Its description as written in
+  **Settings › Project › General** (the owner's to change, as its name and logo are), else the
+  first paragraph of its `README.md` or its manifest's description (`about.ts`, said to be read
+  from there), with its repository, the repos added beside it, its folder, its last session and
+  when it was added.
 - **Add your first project**, the Overview's first step while the list is empty (`app.attention`),
   and **Not activated** on a listed project whose folder lost the `.openagent/.gitignore` adding
   it writes.
