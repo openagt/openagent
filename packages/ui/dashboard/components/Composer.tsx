@@ -375,13 +375,9 @@ export const Composer = forwardRef<ComposerHandle, {
   // Beside Queue, the send says what "now" means.
   const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
   const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
-  // A working agent's two presses say their names on them, not only under the pointer: two icons side by side
-  // read as one, and a touch screen has no pointer to ask.
-  const named = queueLabel !== undefined
   /** One of the slot's presses: `later`, the Queue press, else the send. */
   const press = (later: boolean) => {
     const spins = busy && sendingLater === later
-    const label = later ? queueLabel : submitLabel
     return (
       <Tooltip>
         <TooltipTrigger
@@ -389,12 +385,12 @@ export const Composer = forwardRef<ComposerHandle, {
             <Button
               type={later ? 'button' : 'submit'}
               variant={later ? 'ghost' : 'default'}
-              size={named ? 'sm' : 'icon-sm'}
+              size="icon-sm"
               onClick={later ? () => submit(undefined, true) : submit}
               disabled={held || !hasPrompt}
               aria-hidden={!hasPrompt}
               tabIndex={hasPrompt ? undefined : -1}
-              aria-label={label}
+              aria-label={later ? queueLabel : submitLabel}
               className={cn(
                 // `disabled:opacity-*` overrides the base (the button is disabled while empty/busy), so the
                 // hidden state must force it to 0 and the shown state back to full for the busy spinner.
@@ -403,16 +399,13 @@ export const Composer = forwardRef<ComposerHandle, {
                 hasPrompt
                   ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
                     cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40')
-                  : // The hidden press takes no room: its own width (1.75rem) back; a named one, as wide as its name, is left out.
-                    named
-                    ? 'hidden'
-                    : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
+                  // The hidden press takes no room: its own width (1.75rem) back.
+                  : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
               )}
             />
           }
         >
           {spins ? <Loader2 className="h-4 w-4 animate-spin" /> : later ? <ListEnd className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
-          {named && <span aria-hidden>{label}</span>}
         </TooltipTrigger>
         <TooltipContent>{later ? queueTip : submitTip}</TooltipContent>
       </Tooltip>
