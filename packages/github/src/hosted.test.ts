@@ -1,13 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOSTED_MAX_AGE_MS, addOwner, forgetHosted, hostedWiring, readHosted, readOwners, removeOwner } from './hosted.js'
 import { readRepoOwners } from '@openagt/projects'
 
-// The GitHub repositories the picker lists: each OpenAgent account's own, as itself, and each
-// owner the person named, as the account runs use; read behind the answer and kept.
+// The GitHub repositories the picker lists: each OpenAgent account's own, as itself, the person's
+// own account's public ones, read with no login, and each owner the person named, as the account
+// runs use; read behind the answer and kept.
+
+const listingPeople = hostedWiring.people
+const publicListing = (login: string, names: string[]) => names.map(name => ({ address: `github.com/${login}/${name}`, url: `https://github.com/${login}/${name}`, private: false }))
 
 const listing = (owner: string, names: string[]) => ({ ok: true as const, output: { ok: true, owner, repos: names.map(name => ({ address: `github.com/${owner}/${name}`, url: `https://github.com/${owner}/${name}`, private: name.startsWith('secret') })) } })
 
@@ -19,6 +23,11 @@ async function withHosts(body: (asked: string[][], clock: { now: number }) => Pr
     hosts: async () => [{ host: 'github.com', logins: ['octo', 'octo-agent'], runs: 'octo' }],
     owners: async () => ['github.com/vikejs', 'gitlab.com/elsewhere'],
     teammatesOwners: async () => [],
+    people: async () => [],
+    publicRepos: async (login: string) => {
+      asked.push(['public', login])
+      return publicListing(login, ['skills'])
+    },
     now: () => clock.now,
     run: async (_host: string, args: string[]) => {
       asked.push(args)
@@ -146,6 +155,102 @@ test('on a machine shared by a team, each person is shown what their accounts an
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the person's own account: its public repositories, read with no login, between the accounts' and the named owners'; not asked when it is one of OpenAgent's accounts", () =>
+  withHosts(async asked => {
+    hostedWiring.people = async () => ['brillout', 'Octo']
+    const read = await readHosted()
+    assert.deepEqual(
+      read.repos.map(repo => [repo.address, repo.from, repo.private]),
+      [
+        ['github.com/octo/shop', '@octo', false],
+        ['github.com/octo/secret-notes', '@octo', true],
+        ['github.com/octo-agent/shop', '@octo-agent', false],
+        ['github.com/brillout/skills', 'brillout', false],
+        ['github.com/vikejs/vike', 'vikejs', false],
+        ['github.com/vikejs/bati', 'vikejs', false],
+      ],
+    )
+    assert.deepEqual(
+      asked.filter(args => args[0] === 'public'),
+      [['public', 'brillout']],
+      "octo is one of OpenAgent's accounts: its own listing has all of them",
+    )
+  }))
+
+test("the person's own account with no account of OpenAgent's yet: its public repositories are listed all the same; one GitHub did not answer is said so", () =>
+  withHosts(async () => {
+    hostedWiring.hosts = async () => []
+    hostedWiring.people = async () => ['brillout']
+    assert.deepEqual((await readHosted()).repos.map(repo => repo.address), ['github.com/brillout/skills'])
+    forgetHosted()
+    hostedWiring.publicRepos = async () => {
+      throw new Error('GitHub answered 403')
+    }
+    assert.deepEqual(await readHosted(), { repos: [], loading: false, unreached: true })
+  }))
+
+test('on a machine shared by a team, each person who signed in is listed by their login, and shown only their own public repositories', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hosted-people-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = dir
+  try {
+    const person = (login: string, id: number) => ({ login, id })
+    writeFileSync(
+      join(dir, 'openagent-team.json'),
+      JSON.stringify({
+        on: true,
+        owner: person('suleimansh', 1),
+        members: [
+          { login: 'brillout', added: '2026-12-01T00:00:00Z', person: person('brillout', 2) },
+          { login: 'nobody-yet', added: '2026-12-01T00:00:00Z' },
+        ],
+        sessions: [],
+      }),
+    )
+    // Who is listed: the owner and the members who signed in, by the team file, no gh asked.
+    assert.deepEqual(await listingPeople(), ['suleimansh', 'brillout'])
+    await withHosts(async () => {
+      hostedWiring.people = listingPeople
+      hostedWiring.publicRepos = async login => publicListing(login, login === 'brillout' ? ['skills'] : ['dotfiles'])
+      const owner = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
+      const rom = { login: 'Brillout', owner: false, teamOwner: 'suleimansh' }
+      const shown = async (caller: typeof owner) => (await readHosted(caller)).repos.map(repo => repo.address)
+      // Rom has no account here: his own public repositories, nothing of the owner's.
+      assert.deepEqual(await shown(rom), ['github.com/brillout/skills'])
+      assert.equal((await readHosted(rom)).noAccount, true)
+      // The owner: the machine's accounts and their own public repositories, never Rom's.
+      assert.deepEqual(await shown(owner), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/suleimansh/dotfiles', 'github.com/vikejs/vike', 'github.com/vikejs/bati'])
+    })
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("outside Team mode, the person is their own gh's login: gh asked as itself, not as one of OpenAgent's accounts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hosted-own-gh-'))
+  const before = { path: process.env['PATH'], xdg: process.env['XDG_CONFIG_HOME'], config: process.env['GH_CONFIG_DIR'] }
+  process.env['XDG_CONFIG_HOME'] = dir
+  process.env['GH_CONFIG_DIR'] = join(dir, 'openagent-github', 'octo-agent')
+  try {
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\n[ "$*" = "api user --jq .login" ] && [ -z "$GH_CONFIG_DIR" ] && echo brillout\n`)
+    chmodSync(join(bin, 'gh'), 0o755)
+    process.env['PATH'] = `${bin}:${before.path ?? ''}`
+    assert.deepEqual(await listingPeople(), ['brillout'])
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "not logged in" >&2; exit 1\n')
+    assert.deepEqual(await listingPeople(), [], 'signed in as nobody: nobody listed')
+  } finally {
+    for (const [key, value] of [['PATH', before.path], ['XDG_CONFIG_HOME', before.xdg], ['GH_CONFIG_DIR', before.config]] as const) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
     rmSync(dir, { recursive: true, force: true })
   }
 })

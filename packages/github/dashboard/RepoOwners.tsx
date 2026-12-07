@@ -42,7 +42,7 @@ function Owners({ owners, onChanged }: { owners: string[]; onChanged: () => void
     })
   const remove = (name: string) => void run(() => server(host).removeRepoOwner(NO_PROJECT, { owner: name }), 'Could not remove it.').then(again)
   return (
-    <SettingsSection description="Where the project picker finds repos on GitHub, besides your projects. OpenAgent's own GitHub accounts list their repos there too.">
+    <SettingsSection description="Where the project picker finds repos on GitHub, besides your projects. OpenAgent's own GitHub accounts list their repos there too, and your own GitHub account its public ones.">
       <Section title="GitHub users and organizations">
         <div className="space-y-6">
           <p className="max-w-md text-xs text-faint-foreground">Their repos are listed in the picker, read as the GitHub account runs use; picked, one is cloned.</p>

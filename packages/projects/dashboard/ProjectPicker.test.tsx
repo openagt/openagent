@@ -207,9 +207,9 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test("a module's hint, where the person can have more listed, is said under its repos", async () => {
-    renderPicker({ where: [GITHUB([], { hint: 'To list your repos here, add your agent’s GitHub account in Settings › Accounts.' })] })
+    renderPicker({ where: [GITHUB([], { hint: 'Only your public repos are listed. To list your agent’s, private ones too, add its GitHub account in Settings › Accounts.' })] })
     await openMenu(trigger())
-    expect(await screen.findByText('To list your repos here, add your agent’s GitHub account in Settings › Accounts.')).toBeTruthy()
+    expect(await screen.findByText('Only your public repos are listed. To list your agent’s, private ones too, add its GitHub account in Settings › Accounts.')).toBeTruthy()
   })
 
   test("while a module's repos are being read, the menu says so in its words and asks again", async () => {

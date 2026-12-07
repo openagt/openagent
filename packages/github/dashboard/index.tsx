@@ -3,7 +3,7 @@
 // GitHub" wherever its Node part says it (`attention.fix`); the account a run works as, a line of
 // the gear's menu under the message box (`composer.control` at `setup`), with the levels of the
 // Auto menu that open a pull request (`composer.auto`) and the branch it goes into; the repos its accounts
-// reach, in the project picker (`composer.where`), with the users and organizations named in
+// reach and the person's own public ones, in the project picker (`composer.where`), with the users and organizations named in
 // Settings › GitHub (`settings.section`); the pull request presses of an ended run's work, in the
 // bar above its message box (`chat.handoff`), a row there for each request of the project the run
 // opened before its last (`chat.work`), and the run's requests at the end of the row above it
@@ -65,7 +65,7 @@ export default defineUiModule({
         id: 'repos',
         order: 100,
         label: 'On GitHub',
-        description: "Your OpenAgent accounts' repos, and those of the users and organizations named in Settings › GitHub.",
+        description: "Your OpenAgent accounts' repos, your own GitHub account's public ones, and those of the users and organizations named in Settings › GitHub.",
         loadingWords: 'Asking GitHub for repos…',
         repos: async host => {
           const read = await server(host).repos(NO_PROJECT, {})
@@ -80,7 +80,7 @@ export default defineUiModule({
             })),
             ...(read.loading ? { loading: true } : {}),
             ...(read.unreached ? { unreached: 'GitHub did not answer: some repos are missing.' } : {}),
-            ...(read.noAccount ? { hint: 'To list your repos here, add your agent’s GitHub account in Settings › Accounts.' } : {}),
+            ...(read.noAccount ? { hint: 'Only your public repos are listed. To list your agent’s, private ones too, add its GitHub account in Settings › Accounts.' } : {}),
           }
         },
       },
