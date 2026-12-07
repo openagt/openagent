@@ -35,7 +35,10 @@ function issue(number: number, over: Record<string, unknown> = {}): Record<strin
   return { id: `I_${number}`, number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Something.', createdAt: BEFORE, comments: { nodes: [] }, ...over }
 }
 
-const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[] = []): unknown => ({ data: { repository: { issues: { nodes: issues }, pullRequests: { nodes: prs } } } })
+/** GitHub's answer to the one read: the open pull requests and issues, and the ones closed last. */
+const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[] = [], closed: { prs?: Record<string, unknown>[]; issues?: Record<string, unknown>[] } = {}): unknown => ({
+  data: { repository: { issues: { nodes: issues }, pullRequests: { nodes: prs }, closedIssues: { nodes: closed.issues ?? [] }, closedPullRequests: { nodes: closed.prs ?? [] } } },
+})
 
 const comment = (login: string, body: string, createdAt: string, association = 'OWNER', id = `C-${login}`) => ({ id, author: { login }, authorAssociation: association, body, createdAt, url: `https://github.com/o/r/pull/1#c-${login}` })
 
@@ -312,6 +315,38 @@ test("a thread whose run is another machine's is left to it, a call there too; o
   const threads = parseThreads(answer([], [issue(5, { comments: { nodes: [comment('rom', '/agent go on', AFTER)] } })]))
   assert.deepEqual(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5', {}, 'other-box')], 'this-box', SINCE), [])
   assert.deepEqual(who(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5')], 'this-box', SINCE)), ['r5'])
+})
+
+test("on a closed issue or pull request only a call counts: one since the row was switched on starts a run, told the thread is closed (vikejs/vike#3848: the maintainer named the agent's account as they closed the issue); on the agent's own merged pull request a call wakes its run, other words and a red check do not", () => {
+  const agents = ['brillout-agent']
+  const closing = comment('brillout', 'Closing but feel free to continue the discussion. @brillout-agent links to all previous discussions about this.', AFTER, 'MEMBER', 'IC_3848')
+  const fresh = parseThreads(
+    answer([], [], {
+      issues: [
+        issue(3848, { state: 'CLOSED', comments: { nodes: [closing] } }),
+        issue(7, { state: 'CLOSED', comments: { nodes: [comment('brillout', '@brillout-agent before it was on', BEFORE, 'MEMBER', 'IC_7')] } }),
+        issue(8, { state: 'CLOSED', comments: { nodes: [comment('brillout', 'Thanks, all done.', AFTER, 'MEMBER', 'IC_8')] } }),
+      ],
+    }),
+    { agents },
+  )
+  assert.deepEqual(told(answersFor(fresh, [], 'this-box', SINCE)), [
+    {
+      for: 'https://github.com/o/r/issues/3848',
+      text: `You are called on issue #3848 (https://github.com/o/r/issues/3848), closed, "Issue 3848":\n- @brillout commented (https://github.com/o/r/pull/1#c-brillout):\n${closing.body}`,
+      seen: ['IC_3848'],
+      by: 'brillout',
+      named: 'brillout-agent',
+    },
+  ])
+
+  const merged = (said: Record<string, unknown>[]) => parseThreads(answer([], [], { prs: [pr(1, { state: 'MERGED', comments: { nodes: said }, ...RED_CHECK })] }), { agents })
+  assert.deepEqual(answersFor(merged([comment('rom', 'Thanks, merged!', AFTER, 'OWNER', 'IC_1')]), [card('r1', 1)], 'this-box', SINCE), [], 'its own merged pull request: no word but a call wakes it, nor a red check')
+  assert.deepEqual(
+    answersFor(merged([comment('rom', 'Thanks, merged!', AFTER, 'OWNER', 'IC_1'), comment('rom', '/agent a follow-up, please', AFTER, 'OWNER', 'IC_2')]), [card('r1', 1)], 'this-box', SINCE).map(a => [who([a])[0], a.text]),
+    [['r1', 'On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent a follow-up, please']],
+  )
+  assert.match(repliesArgs().at(-1)!, /closedIssues: issues\(states: CLOSED,[^]*closedPullRequests: pullRequests\(states: \[CLOSED, MERGED\],/)
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {
