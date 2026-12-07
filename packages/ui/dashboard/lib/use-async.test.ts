@@ -241,19 +241,49 @@ describe('remembering answers per key', () => {
 describe('reading an answer ahead of its page', () => {
   beforeEach(() => forgetRemembered())
 
-  test('a page opened after the read shows the answer in its first frame, and reads it again', async () => {
+  test('a page opened a moment after the read shows the answer in its first frame, and does not read it again', async () => {
     readAhead('thing:a', () => Promise.resolve('ahead'))
     await settle()
     const frames: string[] = []
+    const load = vi.fn(() => Promise.resolve('fresh'))
     const { result } = renderHook(() => {
-      const read = usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' })
+      const read = usePolled(load, 'initial', 60_000, ['a'], { remember: 'thing:a' })
       frames.push(`${read.value}:${read.state}`)
       return read
     })
     expect(frames[0]).toBe('ahead:fresh')
     await settle()
-    expect(result.current.value).toBe('fresh')
+    expect(result.current.value).toBe('ahead')
+    expect(load).not.toHaveBeenCalled()
     expect(frames).not.toContain('initial:unknown')
+  })
+
+  test('a page opened longer after the read shows the answer in its first frame, and reads it again', async () => {
+    vi.useFakeTimers()
+    try {
+      readAhead('thing:a', () => Promise.resolve('ahead'))
+      await settle()
+      await act(async () => void vi.advanceTimersByTime(5000))
+      const { result } = renderHook(() => usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' }))
+      expect(result.current.value).toBe('ahead')
+      await settle()
+      expect(result.current.value).toBe('fresh')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('a page opened while the read is out waits for that one: the read is made once', async () => {
+    let answer!: (value: string) => void
+    readAhead('thing:a', () => new Promise<string>(resolve => (answer = resolve)))
+    const load = vi.fn(() => Promise.resolve('fresh'))
+    const { result } = renderHook(() => useLoaded(load, 'initial', ['a'], { remember: 'thing:a' }))
+    await settle()
+    expect(result.current).toBe('initial')
+    answer('ahead')
+    await settle()
+    expect(result.current).toBe('ahead')
+    expect(load).not.toHaveBeenCalled()
   })
 
   test('a key is asked for once while its read is out, and never once it holds an answer', async () => {
@@ -275,12 +305,12 @@ describe('reading an answer ahead of its page', () => {
     expect(load).toHaveBeenCalledTimes(2)
   })
 
-  test('an answer the page read meanwhile is not replaced by the older one read ahead', async () => {
+  test('an answer the page read anew meanwhile is not replaced by the older one read ahead', async () => {
     let answer!: (value: string) => void
     readAhead('thing:a', () => new Promise<string>(resolve => (answer = resolve)))
-    const { result, unmount } = renderHook(() => useLoaded(() => Promise.resolve('fresh'), 'initial', ['a'], { remember: 'thing:a' }))
-    await settle()
-    expect(result.current).toBe('fresh')
+    const { result, unmount } = renderHook(() => usePolled(() => Promise.resolve('fresh'), 'initial', 60_000, ['a'], { remember: 'thing:a' }))
+    await act(async () => result.current.reload())
+    expect(result.current.value).toBe('fresh')
     unmount()
     answer('ahead')
     await settle()

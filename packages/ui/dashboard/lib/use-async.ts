@@ -104,26 +104,18 @@ export function forgetRemembered(key?: string): void {
   }
 }
 
-/** The keys being read ahead now, so a pointer crossing a row twice asks once. */
-const readingAhead = new Set<string>()
-
 /**
  * Read an answer before the page that shows it is opened, and keep it under its key: the page
- * then shows it in its first frame, and reads it again all the same. Nothing is read for a key
- * that already holds an answer.
+ * then shows it in its first frame. A page opened while the read is out waits for that one, and
+ * one opened a moment after it answered takes its answer, as it takes one another part of the page
+ * shows (`ANSWERED_STANDS_MS`): the read is made once. Nothing is read for a key that already
+ * holds an answer, or whose read is out.
  */
 export function readAhead<T>(key: string, load: () => Promise<T>): void {
-  if (remembered.has(key) || readingAhead.has(key)) return
-  readingAhead.add(key)
-  void load()
-    .then(answer => {
-      // The page may have opened and read it meanwhile: its answer is the later one.
-      if (!remembered.has(key)) remember(key, answer)
-    })
-    .catch(() => {
-      // The page makes its own read when it opens.
-    })
-    .finally(() => readingAhead.delete(key))
+  const line = lineFor(key)
+  if (remembered.has(key) || line.out) return
+  line.ahead = true
+  void ask(line, load, key, false)
 }
 
 /**
@@ -140,6 +132,8 @@ interface ReadLine {
   changed?: number
   /** When the answer given came, and how many changes the page had made ({@link changesSoFar}) when it was asked. */
   answered?: { at: number; changes: number }
+  /** Read ahead of the page that shows it ({@link readAhead}): its answer stands for the first part that opens on it a moment later. */
+  ahead?: boolean
   /** Told when a read settles: with its answer, or with nothing when it failed or was dropped (`failed` for a failure no later answer covers). */
   waiting: Set<(answer?: { value: unknown }, failed?: boolean, unreached?: boolean) => void>
 }
@@ -363,8 +357,10 @@ function useAsyncValue<T>(
       line.changed = change
       void ask(line, load, key, true)
     })
-    // Answered under its key a moment ago, for a part that shows it still: that answer stands, and the poll goes on from it.
-    if (!anew && key !== undefined && shownElsewhere && remembered.has(key) && !line.out && answeredLately(line)) next()
+    // Answered under its key a moment ago, for a part that shows it still or ahead of this one: that answer stands, and the poll goes on from it.
+    const ahead = line.ahead === true
+    delete line.ahead
+    if (!anew && key !== undefined && (shownElsewhere || ahead) && remembered.has(key) && !line.out && answeredLately(line)) next()
     else void ask(line, load, key, anew)
     return () => {
       current.live = false
