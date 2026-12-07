@@ -194,7 +194,7 @@ describe('Composer (#721)', () => {
     expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, images: [] })
   })
 
-  test('a working agent\'s box offers Queue beside the send, with text only: it submits for later, and spins while that goes', async () => {
+  test('a working agent\'s box offers Queue beside the send, both named on them, with text only: it submits for later, and spins while that goes', async () => {
     let done: () => void = () => {}
     const onSubmit = vi.fn(() => new Promise<void>(resolve => (done = resolve)))
     const view = render(<Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
@@ -202,6 +202,9 @@ describe('Composer (#721)', () => {
     expect(screen.queryByRole('button', { name: 'Queue' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'after that, the docs' } })
+    // Each says its name on it, not only under the pointer.
+    expect(screen.getByRole('button', { name: 'Queue' }).textContent).toBe('Queue')
+    expect(screen.getByRole('button', { name: 'Send now' }).textContent).toBe('Send now')
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
     expect(onSubmit).toHaveBeenCalledWith('after that, the docs', { later: true, images: [] })
     view.rerender(<Composer files={[]} onSubmit={onSubmit} busy submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
@@ -214,10 +217,10 @@ describe('Composer (#721)', () => {
     await act(async () => done())
   })
 
-  test('without a queue label (the launcher, an ended session) there is only the send', () => {
+  test('without a queue label (the launcher, an ended session) there is only the send, an icon', () => {
     renderComposer({ inAgent: true })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go on' } })
-    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send' }).textContent).toBe('')
     expect(screen.queryByRole('button', { name: 'Queue' })).toBeNull()
   })
 
