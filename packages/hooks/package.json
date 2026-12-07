@@ -36,6 +36,10 @@
       "types": "./dist/command.d.ts",
       "default": "./dist/command.js"
     },
+    "./secure-address": {
+      "types": "./dist/secure-address.d.ts",
+      "default": "./dist/secure-address.js"
+    },
     "./repository-address": {
       "types": "./dist/repository-address.d.ts",
       "default": "./dist/repository-address.js"

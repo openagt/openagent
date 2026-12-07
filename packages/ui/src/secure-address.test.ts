@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startDashboard } from './dashboard/server.js'
 import { testDashboardOptions } from './dashboard-rpc/test-context.js'
-import { CERTIFICATE_FILE, KEY_FILE, certificateNames, readSecureAddress, secureAddressDir } from './secure-address.js'
+import { CERTIFICATE_FILE, KEY_FILE, certificateNames, readSecureAddress, secureAddressDir } from '@openagt/hooks/secure-address'
 
 const NAME = 'dash.openagent.test'
 

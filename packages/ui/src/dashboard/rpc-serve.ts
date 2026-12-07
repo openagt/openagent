@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { TLSSocket } from 'node:tls'
 import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
-import { certificateNames } from '../secure-address.js'
+import { certificateNames } from '@openagt/hooks/secure-address'
 import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, RPC_EVENT_STREAM } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'

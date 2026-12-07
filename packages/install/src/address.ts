@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { INSTALLED_ADDRESS } from '@openagt/hooks/secure-address'
 
 /**
  * The secure address, the same on every computer: its name, the address it points at, its hosts
@@ -9,7 +10,7 @@ import { readFile } from 'node:fs/promises'
  * The dashboard's secure address: the website's own name, which this computer then answers
  * itself, the dashboard with the website's copy beside it (#1919).
  */
-export const ADDRESS = 'openagent.build'
+export const ADDRESS = INSTALLED_ADDRESS
 /**
  * The address the name points at: one of this computer's own, the address's alone. The port rule
  * then touches nothing else this computer sends itself on port 443 (a container a developer

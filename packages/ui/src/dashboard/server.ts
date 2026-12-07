@@ -10,7 +10,7 @@ import { handleViewRequest, keepView, serveWebsite, VIEW_PREFIX } from './websit
 import { requestPathname } from '../request-path.js'
 import { BROUGHT_MODULES_PREFIX, COMPUTER_MODULES_PREFIX, MODULES_PREFIX, PAGE_SHEET_PATH, serveModuleFile, servePageSheet } from './module-serve.js'
 import { handleScreenRequest, kept, SCREEN_PREFIX, type ScreenOf } from './screen.js'
-import { SECURE_PORT, type SecureAddress } from '../secure-address.js'
+import { SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import { TEAM_PREFIX, type TeamGate } from '../team/team-gate.js'
 import { asCaller } from '../team/caller.js'
 

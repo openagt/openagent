@@ -46,35 +46,37 @@ const AUTOMATED = '🤖 *automated*'
  */
 export type StartedBy = { automation: string } | { person: true; login?: string }
 
-/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; and who started its run. */
+/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, and who started it. */
 export interface Writer {
   driver?: string | undefined
   model?: string | undefined
   effort?: string | undefined
+  run?: string | undefined
   started?: StartedBy | undefined
 }
 
-/**
- * Where a ticket of the project is opened: the dashboard's secure address, which every computer
- * OpenAgent is installed on answers itself (#1919), so a link to it opens the ticket on whoever's
- * own dashboard follows it.
- */
-export const DASHBOARD_URL = 'https://openagent.build'
+/** Where a project's pages are on the dashboard at `base` (`https://experiment.tail928322.ts.net`): the project by its address there, its folder's name as its id writes it. */
+export function projectUrl(base: string, projectAddress: string): string {
+  return `${base}/${encodeURIComponent(projectAddress)}`
+}
 
-/** A ticket's page on the dashboard: the project by its address there, its folder's name as its id writes it. */
-export function ticketUrl(projectAddress: string, file: string): string {
-  return `${DASHBOARD_URL}/${encodeURIComponent(projectAddress)}/tickets/${encodeURIComponent(file)}`
+/** What a pull request's first line links to on the dashboard: each ticket it closes, by its file, and the session that opened it. */
+export interface RequestLinks {
+  tickets: readonly { file: string; url: string }[]
+  session?: string | undefined
 }
 
 /**
  * The first line of a pull request: its {@link bylineOf}, then the tickets it closes, each a link
- * to its page on the dashboard, and whether an automation opened it or a person's session did.
+ * to its page on the dashboard, and whether an automation opened it or a person's session did, a
+ * link to that session.
  */
-export function requestBylineOf(writer: Writer | undefined, tickets: readonly { file: string; url: string }[]): string {
+export function requestBylineOf(writer: Writer | undefined, links: RequestLinks): string {
   const started = writer?.started
   const origin = started === undefined ? undefined : 'automation' in started ? `automation ${started.automation}` : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
-  const linked = tickets.map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
-  return [bylineOf(writer), ...linked, ...(origin !== undefined ? [origin] : [])].join(' · ')
+  const linked = links.tickets.map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
+  const said = origin !== undefined && links.session !== undefined ? `[${origin}](${links.session})` : origin
+  return [bylineOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
 /**
@@ -98,7 +100,7 @@ export async function writerOf(diary: string | undefined): Promise<Writer | unde
     startedIn(diary),
   ])
   const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
-  return { driver: said('driver'), model: said('model'), effort: said('effort'), started }
+  return { driver: said('driver'), model: said('model'), effort: said('effort'), run: said('id'), started }
 }
 
 /**
