@@ -277,6 +277,9 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     if (child.stdout) {
       const rl = createInterface({ input: child.stdout })
       rl.on('line', line => {
+        // The turn is over, and said so: what the CLI still prints as it is ended (a task it kills
+        // on its way out) would land after the run's end in its log.
+        if (settled) return
         for (const event of parser.push(line)) {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
           opts.emit(event)

@@ -76,6 +76,18 @@ describe('isAgentActive', () => {
     ] as RunEvent[]
     expect(isAgentActive(resumed)).toBe(true)
   })
+
+  test("a line the stopped turn's agent wrote after its end does not take the run up again; the next prompt does", () => {
+    const stopped = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Run sleep 90 in the background' } },
+      { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', since: '2026-12-07T01:12:16.576Z', command: 'sleep 90' }] } },
+      { kind: 'end', ok: false, stopped: true },
+      { kind: 'driver', event: { type: 'background', tasks: [] } },
+    ] as RunEvent[]
+    expect([isAgentActive(stopped), agentOutcome(stopped)?.stopped]).toEqual([false, true])
+    const resumed = [...stopped, { kind: 'driver', event: { type: 'start', prompt: 'Go on' } }] as RunEvent[]
+    expect([isAgentActive(resumed), agentOutcome(resumed)]).toEqual([true, undefined])
+  })
 })
 
 describe('currentAgentEvents', () => {

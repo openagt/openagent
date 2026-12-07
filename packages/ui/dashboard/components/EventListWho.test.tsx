@@ -1,6 +1,7 @@
 import type { RunEvent } from '@openagt/hooks'
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { formatClock } from '../lib/format-date.js'
 
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
 vi.mock('../rpc/preferences.js', () => ({ onPreferences: async () => ({}), patchPreferences: async (patch: object) => patch }))
@@ -69,4 +70,27 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
   expect(screen.getByText("Started by the scheduler, for @brillout's comment")).toBeTruthy()
   expect(screen.getByRole('group', { name: 'Message from the scheduler' }).parentElement?.textContent).toContain('The scheduler')
   expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
+})
+
+test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
+  const pressed = '2026-12-07T01:12:34.692Z'
+  const ended = '2026-12-07T01:12:34.694Z'
+  const paused = '2026-12-07T02:00:00.000Z'
+  const hover = async (words: string): Promise<string | null> => {
+    fireEvent.focus(screen.getByText(words))
+    const tip = (await screen.findByRole('tooltip')).textContent
+    cleanup()
+    return tip
+  }
+  const stopped = (by: typeof suleiman): RunEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by, at: pressed }, { kind: 'end', ok: false, stopped: true, at: ended }]
+  // The line says nothing of the session's own person; the hover does, at the time Stop was pressed.
+  render(<EventList events={stopped(suleiman)} person="suleimansh" stick={false} />)
+  expect(await hover('Stopped')).toBe(`Stopped by Suleiman, ${formatClock(pressed)}`)
+  render(<EventList events={stopped(rom)} person="suleimansh" stick={false} />)
+  expect(await hover('Stopped by Rom')).toBe(`Stopped by Rom, ${formatClock(pressed)}`)
+  // Nobody named (a machine of one person): when it ended.
+  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true, at: ended }]} stick={false} />)
+  expect(await hover('Stopped')).toBe(`Stopped, ${formatClock(ended)}`)
+  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: paused }]} stick={false} />)
+  expect(await hover('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBe(`Stopped by OpenAgent, for an update, ${formatClock(paused)}`)
 })
