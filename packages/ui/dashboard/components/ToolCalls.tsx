@@ -13,7 +13,7 @@ import { Markdown } from './Markdown.js'
 import { CopyButton } from './ui/copy-button.js'
 import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from '../lib/highlight.js'
 import { useImageStore } from '../lib/box-images.js'
-import { ImageTiles, ImageViewer } from './ImageTiles.js'
+import { ImageViewer } from './ImageTiles.js'
 
 /**
  * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
@@ -241,7 +241,6 @@ function callWords({ label, detail, whole, summary, output, held }: Call, calls:
 function CallDetail(sent: Call) {
   const { call: { label, detail, whole, output }, reading, failed } = useWholeCall(sent)
   const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
-  const pictures = useStepImages(output?.images ?? [])
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -253,8 +252,6 @@ function CallDetail(sent: Call) {
         </div>
       )}
       {failed && <div className="text-xs text-danger">Could not load what it printed.</div>}
-      {/* The images it read or made, as the agent saw them. */}
-      {pictures.length > 0 && <ImageTiles tiles={pictures.map(picture => ({ key: picture.name, src: picture.src, name: picture.label }))} />}
     </GivenDetail>
   )
 }
@@ -571,13 +568,8 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
             {head}
           </div>
         )}
-        {(!one && groupAt !== undefined) || pictures.length > 0 ? (
-          <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-            {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
-            {!one && groupAt !== undefined && <span className="hidden text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
-            {pictures.length > 0 && <StepImages pictures={pictures} />}
-          </span>
-        ) : null}
+        {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
+        {!one && groupAt !== undefined && <span className="ml-auto hidden shrink-0 pl-2 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
       </div>
       {open &&
         (only?.type === 'action' ? (
@@ -587,31 +579,44 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
             {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
           </div>
         ))}
+      {pictures.length > 0 && <StepPictures pictures={pictures} />}
     </div>
   )
 }
 
-/** An image a call read or made, as the chat shows it: where the page loads it, and its file's name. */
+/**
+ * An image a call read or made, as the chat shows it: where the page loads it, its file's name,
+ * and what opens its file beside the chat, for a file of the run's checkout where a pane shows those.
+ */
 interface StepImage {
   name: string
   src: string
   label: string
+  openFile?: () => void
 }
 
-/** The images the calls read or made, each once, from this computer's store; none where no module keeps images. */
+/**
+ * The images the calls read or made, each once, from this computer's store, as the agent saw them:
+ * a file edited since is still the image it was. None where no module keeps images.
+ */
 function useStepImages(images: readonly KeptImage[]): StepImage[] {
   const store = useImageStore()
+  const openFile = useContext(OpenFile)
+  const checkout = useContext(Checkout)
   if (!store) return []
   const seen = new Set<string>()
   return images.flatMap(image => {
     if (seen.has(image.name)) return []
     seen.add(image.name)
-    const label = image.path !== undefined ? image.path.slice(image.path.lastIndexOf('/') + 1) : 'Image'
-    return [{ name: image.name, src: store.option.src(image.name), label }]
+    const { path } = image
+    const label = path !== undefined ? path.slice(path.lastIndexOf('/') + 1) : 'Image'
+    // A file outside the checkout (a screenshot in /tmp) is none of the files the pane shows.
+    const opens = openFile && path !== undefined && !inCheckout(path, checkout).startsWith('/') ? { openFile: () => openFile(path) } : {}
+    return [{ name: image.name, src: store.option.src(image.name), label, ...opens }]
   })
 }
 
-/** The images the calls of a stretch of steps read or made, at the end of the line that stands for it: a turn folded to its line. */
+/** The images the calls of a stretch of steps read or made, small at the end of the line that stands for it: a turn folded to its line. */
 export function CallImages({ images }: { images: readonly KeptImage[] }) {
   const pictures = useStepImages(images)
   return pictures.length > 0 ? <StepImages pictures={pictures} /> : null
@@ -623,8 +628,40 @@ export function stepsImages(steps: readonly ToolStep[]): KeptImage[] {
 }
 
 /**
- * The images the steps of a row read or made, as Claude Code on the web shows one: small, at the
- * row's end, the newest last. A click shows one large, its file's name under it.
+ * The images the steps of a row read or made, under it, as T3 Code shows one: each 230px wide at
+ * most, the newest last. A click shows one large, its file's name under it.
+ */
+function StepPictures({ pictures }: { pictures: readonly StepImage[] }) {
+  const [shown, setShown] = useState<StepImage | null>(null)
+  return (
+    <>
+      <ul aria-label="Images" className="mt-1 mb-2 flex flex-wrap gap-2 pl-6.5">
+        {pictures.map(picture => (
+          <StepPicture key={picture.name} picture={picture} onOpen={() => setShown(picture)} />
+        ))}
+      </ul>
+      <ImageViewer src={shown?.src} name={shown?.label} onOpenFile={shown?.openFile} onClose={() => setShown(null)} />
+    </>
+  )
+}
+
+function StepPicture({ picture, onOpen }: { picture: StepImage; onOpen: () => void }) {
+  const [broken, setBroken] = useState(false)
+  // One this computer no longer keeps (a record from another computer) is not drawn.
+  if (broken) return null
+  return (
+    // The item is held to 230px, not the image alone: a row of them breaks by the width they are drawn at.
+    <li className="max-w-[min(230px,100%)] min-w-0">
+      <button type="button" title={picture.label} aria-label={`Open ${picture.label}`} onClick={onOpen} className="focus-ring block max-w-full cursor-zoom-in rounded-lg">
+        <img src={picture.src} alt={picture.label} draggable={false} onError={() => setBroken(true)} className="block max-h-80 w-auto max-w-full rounded-lg bg-white object-contain ring-1 ring-hairline" />
+      </button>
+    </li>
+  )
+}
+
+/**
+ * The images the steps of a folded turn read or made, as Claude Code on the web shows one: small,
+ * at its line's end, the newest last. A click shows one large, its file's name under it.
  */
 function StepImages({ pictures }: { pictures: readonly StepImage[] }) {
   const [shown, setShown] = useState<StepImage | null>(null)
@@ -635,7 +672,7 @@ function StepImages({ pictures }: { pictures: readonly StepImage[] }) {
           <StepThumbnail key={picture.name} picture={picture} onOpen={() => setShown(picture)} />
         ))}
       </span>
-      <ImageViewer src={shown?.src} name={shown?.label} onClose={() => setShown(null)} />
+      <ImageViewer src={shown?.src} name={shown?.label} onOpenFile={shown?.openFile} onClose={() => setShown(null)} />
     </>
   )
 }

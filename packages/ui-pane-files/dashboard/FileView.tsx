@@ -9,10 +9,13 @@ import { showSource } from './open-files.js'
 
 // The right side of the Files pane: the file shown, under its path, as Claude Code on the web shows
 // it. A Markdown file is shown rendered, with a button for its source. Read from the selected
-// agent's worktree (#815), and read again every few seconds: the agent may be editing it. A tab
-// shown again shows what was read last at once.
+// agent's worktree (#815), and read again every few seconds (an image, sent whole, every half
+// minute): the agent may be editing it. A tab shown again shows what was read last at once.
 
 const isMarkdown = (path: string) => /\.(md|mdx|markdown)$/i.test(path)
+
+/** An image file, which the read sends whole: read again less often than a file of text. */
+const isImage = (path: string) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(path)
 
 /** What stands beside the tree while no file is open. */
 export function NoFileOpen() {
@@ -62,7 +65,7 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
   const host = useModuleHost()
   const readPath = at?.path ?? path
   const repo = at?.repo
-  const read = usePolled<FileContent | null>(() => readContent(host, projectId, readPath, agentId, ...(repo !== undefined ? [repo] : [])), null, 5_000, [projectId, agentId, readPath, repo], { remember: contentKey(projectId, agentId, path) })
+  const read = usePolled<FileContent | null>(() => readContent(host, projectId, readPath, agentId, ...(repo !== undefined ? [repo] : [])), null, isImage(path) ? 30_000 : 5_000, [projectId, agentId, readPath, repo], { remember: contentKey(projectId, agentId, path) })
   const markdown = isMarkdown(path)
   const rendered = markdown && !source
   const opens = useMemo(

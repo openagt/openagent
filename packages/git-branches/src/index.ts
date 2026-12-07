@@ -65,6 +65,7 @@ export {
   GitTimeoutError,
   checkoutRoot,
   errorMessage,
+  gitBlob,
   gitReason,
   gitTimeoutMs,
   isGitRepo,

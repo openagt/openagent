@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
+import { gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
 import { listCommitFiles, listFiles } from './list.js'
@@ -129,10 +129,10 @@ export async function readAgentTree(root: string, at: AgentFilesAt, git: GitRunn
 }
 
 /** One file's contents, from the same source the tree was read from. */
-export async function readAgentFileContent(root: string, at: AgentFilesAt, path: string, git: GitRunner = nodeGitRunner()): Promise<FileContent | null> {
+export async function readAgentFileContent(root: string, at: AgentFilesAt, path: string): Promise<FileContent | null> {
   if (at.source === 'pending' || at.source === 'gone') return null
   if (at.source === 'checkout') return readFileContent(at.path, path)
   if (!safeRepoPath(path)) return null
-  const raw = await git(['show', `${at.ref}:${path}`], root).catch(() => undefined)
+  const raw = await gitBlob(`${at.ref}:${path}`, root).catch(() => undefined)
   return raw === undefined ? null : fileContent(path, raw)
 }

@@ -1,4 +1,4 @@
-import { Pieces, cn, useHighlighted } from '@openagt/ui/module'
+import { FilePicture, Pieces, cn, useHighlighted } from '@openagt/ui/module'
 import type { FileContent } from '../src/read.js'
 
 /** Said under a file cut at the pane's cap, rendered or not. */
@@ -8,8 +8,19 @@ export function Cut() {
 
 // What a file looks like in the pane: its contents (#828), coloured by its language as an editor
 // colours them, with its lines numbered: they are how you say "line 40" to the session in the
-// composer. No editing: the dashboard is not an editor (the risk raised on #475).
+// composer. No editing: the dashboard is not an editor (the risk raised on #475). An image file is
+// its picture, and an SVG its lines as well, under it.
 export function ContentView({ content, wrap = false, className }: { content: FileContent; wrap?: boolean; className?: string }) {
+  if (content.image === undefined) return <Text content={content} wrap={wrap} className={className} />
+  return (
+    <div className={cn('flex flex-col', className)}>
+      <FilePicture src={content.image} name={content.path.slice(content.path.lastIndexOf('/') + 1)} className="mx-3 my-2 w-fit" />
+      {!content.binary && <Text content={content} wrap={wrap} />}
+    </div>
+  )
+}
+
+function Text({ content, wrap, className }: { content: FileContent; wrap: boolean; className?: string | undefined }) {
   const colored = useHighlighted(content.binary ? '' : content.text, content.path)
   if (content.binary) return <p className="p-2 text-xs text-muted-foreground">Binary file, nothing to show.</p>
   if (!content.text) return <p className="p-2 text-xs text-muted-foreground">Empty file.</p>

@@ -26,8 +26,9 @@ test('readFileContent cuts a long file and says so', async () => {
 test('readFileContent reports a binary file rather than rendering bytes', async () => {
   const dir = await scratch()
   await writeFile(join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x00, 0x01]))
-  const content = await readFileContent(dir, 'logo.png')
-  assert.deepEqual(content, { path: 'logo.png', text: '', truncated: false, binary: true })
+  await writeFile(join(dir, 'data.bin'), Buffer.from([0x89, 0x50, 0x00, 0x01]))
+  const content = await readFileContent(dir, 'data.bin')
+  assert.deepEqual(content, { path: 'data.bin', text: '', truncated: false, binary: true })
 })
 
 test('readFileContent yields an empty body for an empty file, not null', async () => {
@@ -75,4 +76,15 @@ test('readFileContent cuts a file of one very long line, as a minified bundle is
   assert.ok(content)
   assert.equal(content.truncated, true)
   assert.equal(content.text.length, MAX_PREVIEW_CHARS)
+})
+
+test('an image file is read as its picture; an SVG as its picture and its text', async () => {
+  const dir = await scratch()
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff])
+  await writeFile(join(dir, 'logo.png'), png)
+  await writeFile(join(dir, 'mark.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>\n')
+  assert.deepEqual(await readFileContent(dir, 'logo.png'), { path: 'logo.png', text: '', truncated: false, binary: true, image: `data:image/png;base64,${png.toString('base64')}` })
+  const svg = await readFileContent(dir, 'mark.svg')
+  assert.equal(svg?.text, '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  assert.equal(svg?.image, `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>\n').toString('base64')}`)
 })

@@ -1,5 +1,5 @@
 import { ChevronsUpDown } from 'lucide-react'
-import { Pieces, Skeleton, cn, useHighlighted } from '@openagt/ui/module'
+import { FilePicture, Pieces, Skeleton, cn, useHighlighted } from '@openagt/ui/module'
 import type { FileDiff } from '../src/diff.js'
 import { MAX_PREVIEW_LINES } from '../src/confined.js'
 
@@ -10,7 +10,8 @@ import { MAX_PREVIEW_LINES } from '../src/confined.js'
 // then be cut before the change.
 //
 // Each line's text is coloured by the file's language, as an editor colours it. No editing: the
-// dashboard is not an editor (the risk raised on #475).
+// dashboard is not an editor (the risk raised on #475). An image file is its picture: as it was and
+// as it is, side by side, and an SVG its lines as well, under them.
 
 type Row = { kind: 'add' | 'del' | 'same'; text: string; number: number } | { kind: 'gap'; hidden: number }
 
@@ -97,7 +98,45 @@ const MORE_RIGHT = {
 /** Whether a file is new whole: every line of its diff added. */
 export const isNewFile = (status: string) => status === 'untracked' || status === 'added'
 
-export function DiffView({ diff, wrap, whole, onWhole, className }: { diff: FileDiff; wrap: boolean; whole: boolean; onWhole?: () => void; className?: string }) {
+/**
+ * A changed image as it was and as it is, side by side, each under its word; a new one only as it
+ * is, a deleted one only as it was. A side too large to send says so in its place.
+ */
+function ImageChange({ path, status, images }: { path: string; status: FileDiff['status']; images: NonNullable<FileDiff['images']> }) {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const sides = [...(isNewFile(status) ? [] : [{ word: 'Before', src: images.before }]), ...(status === 'deleted' ? [] : [{ word: 'After', src: images.after }])]
+  return (
+    <div role="group" aria-label="Image" className={cn('grid gap-3 px-3 py-2', sides.length === 2 && 'grid-cols-2')}>
+      {sides.map(side => (
+        <figure key={side.word} className="flex min-w-0 flex-col gap-1">
+          <figcaption className="text-xs text-muted-foreground">{side.word}</figcaption>
+          {side.src !== undefined ? (
+            <FilePicture src={side.src} name={`${name} (${side.word.toLowerCase()})`} className="w-fit" />
+          ) : (
+            <p className="text-xs text-muted-foreground">Too large to show here.</p>
+          )}
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+type DiffProps = { diff: FileDiff; wrap: boolean; whole: boolean; onWhole?: (() => void) | undefined; className?: string | undefined }
+
+export function DiffView({ className, ...props }: DiffProps) {
+  const { diff } = props
+  if (!diff.images) return <Lines {...props} className={className} />
+  // An image's picture is what it shows; an SVG's lines follow it.
+  return (
+    <div className={className}>
+      <ImageChange path={diff.path} status={diff.status} images={diff.images} />
+      {!diff.binary && <Lines {...props} />}
+    </div>
+  )
+}
+
+/** A file's changed lines. */
+function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
   const { rows, shown } = read(diff.binary ? '' : diff.patch)
   // The lines coloured as one text, the removed ones among the rest: a grammar reads a line by the ones above it.
   const lines = rows.flatMap(row => (row.kind === 'gap' ? [] : [row.text]))

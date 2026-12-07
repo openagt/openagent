@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { FileLinks, IssueLinks } from '@openagt/ui/module'
+import { FileLinks, ImageFiles, IssueLinks } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost } from '@openagt/ui/module/testing'
 import { Markdown } from './Markdown.js'
 
@@ -627,6 +627,23 @@ describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
     const large = await screen.findByRole('dialog', { name: 'Image' })
     expect(large.querySelector('img')!.getAttribute('src')).toBe('/_images/bbb.png')
     expect(large.textContent).toContain('chart.png')
+  })
+
+  test('shown large, a kept image whose file the page opens has a button beside its name that opens it there', async () => {
+    const opened: string[] = []
+    render(
+      <ImageFiles.Provider value={path => (path.startsWith('/') ? undefined : () => opened.push(path))}>
+        <Markdown text={'![the logo](logo.svg) ![chart](/repo/shots/chart.png)'} images={kept} />
+      </ImageFiles.Provider>,
+    )
+    fireEvent.click(screen.getByTitle('Open chart.png'))
+    expect(screen.queryByRole('button', { name: /in the side panel/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByTitle('Open logo.svg'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open logo.svg in the side panel' }))
+    expect(opened).toEqual(['logo.svg'])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   test('a kept image this computer no longer has is its chip', () => {

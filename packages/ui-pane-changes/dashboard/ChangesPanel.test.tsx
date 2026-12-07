@@ -467,6 +467,28 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     await say(new Error('daemon restarted'), 'Loading…')
   })
 
+  test('a changed image is its picture before and after, side by side; a new one after only; an SVG its lines as well', async () => {
+    readRun.mockResolvedValue({ source: 'checkout', changes: { 'shot.png': { status: 'modified', committed: true } }, merged: false })
+    readDiff.mockResolvedValue({ path: 'shot.png', status: 'modified', patch: '', added: 0, removed: 0, truncated: false, binary: true, images: { before: 'data:image/png;base64,AA==', after: 'data:image/png;base64,AQ==' } })
+    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
+    const pictures = within(await screen.findByRole('group', { name: 'Image' }))
+    expect(pictures.getAllByRole('img').map(img => [img.getAttribute('alt'), img.getAttribute('src')])).toEqual([
+      ['shot.png (before)', 'data:image/png;base64,AA=='],
+      ['shot.png (after)', 'data:image/png;base64,AQ=='],
+    ])
+    expect(screen.queryByText('Binary file, nothing to show.')).toBeNull()
+    cleanup()
+    forgetRemembered()
+
+    readRun.mockResolvedValue({ source: 'checkout', changes: { 'logo.svg': { status: 'untracked', committed: false } }, merged: false })
+    readDiff.mockResolvedValue({ path: 'logo.svg', status: 'untracked', patch: '+<svg>\n+<rect/>\n+</svg>', added: 3, removed: 0, truncated: false, binary: false, images: { after: 'data:image/svg+xml;base64,AA==' } })
+    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
+    const svg = within(await screen.findByRole('group', { name: 'Image' }))
+    expect(svg.getAllByRole('img').map(img => img.getAttribute('alt'))).toEqual(['logo.svg (after)'])
+    expect(svg.queryByText('Before')).toBeNull()
+    await waitFor(() => expect(document.body.textContent).toContain('<rect/>'))
+  })
+
   test('a file longer than a diff may be offers no whole view: it would be cut before the change', async () => {
     readRun.mockResolvedValue({ source: 'checkout', changes: { 'pnpm-lock.yaml': { status: 'modified', committed: true } }, merged: false })
     readDiff.mockResolvedValue({ path: 'pnpm-lock.yaml', status: 'modified', patch: '@@ -7000 +7000 @@\n-a\n+b', added: 1, removed: 1, truncated: false, binary: false, lines: 9000 })

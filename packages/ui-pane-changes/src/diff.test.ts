@@ -203,3 +203,41 @@ test('a blank unchanged line at the end of a change is kept: it is a line', asyn
   assert.ok(diff)
   assert.equal(diff.patch.split('\n').at(-1), ' ')
 })
+
+test('a changed image is its picture as it was and as it is; an SVG keeps its diff beside them', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { nodeGitRunner } = await import('@openagt/git-branches')
+  const dir = await mkdtemp(join(tmpdir(), 'file-diff-image-'))
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim()
+  const was = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01])
+  const now = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x02, 0xff])
+  git('init', '-q')
+  await writeFile(join(dir, 'shot.png'), was)
+  await writeFile(join(dir, 'mark.svg'), '<svg>\n<rect/>\n</svg>\n')
+  git('add', '.')
+  git('commit', '-qm', 'first')
+  const first = git('rev-parse', 'HEAD')
+  await writeFile(join(dir, 'shot.png'), now)
+  await writeFile(join(dir, 'mark.svg'), '<svg>\n<circle/>\n</svg>\n')
+  const png = (bytes: Buffer) => `data:image/png;base64,${bytes.toString('base64')}`
+
+  const onDisk = await readFileDiff(dir, 'shot.png', 'modified', {}, nodeGitRunner())
+  assert.equal(onDisk?.binary, true)
+  assert.deepEqual(onDisk?.images, { before: png(was), after: png(now) })
+
+  const svg = await readFileDiff(dir, 'mark.svg', 'modified', {}, nodeGitRunner())
+  assert.equal(svg?.binary, false)
+  assert.match(svg?.patch ?? '', /\+<circle\/>/)
+  assert.ok(svg?.images?.before?.startsWith('data:image/svg+xml;base64,'))
+  assert.ok(svg?.images?.after?.startsWith('data:image/svg+xml;base64,'))
+
+  git('commit', '-qam', 'second')
+  const second = git('rev-parse', 'HEAD')
+  const committed = await readFileDiff(dir, 'shot.png', 'modified', { range: { from: first, to: second } }, nodeGitRunner())
+  assert.deepEqual(committed?.images, { before: png(was), after: png(now) })
+
+  await writeFile(join(dir, 'new.png'), now)
+  assert.deepEqual((await readFileDiff(dir, 'new.png', 'untracked'))?.images, { after: png(now) })
+  git('rm', '-q', 'shot.png')
+  assert.deepEqual((await readFileDiff(dir, 'shot.png', 'deleted', {}, nodeGitRunner()))?.images, { before: png(now) })
+})

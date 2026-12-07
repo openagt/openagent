@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { ImageOff, Loader2, X } from 'lucide-react'
+import { ImageOff, Loader2, PanelRight, X } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 
@@ -74,8 +74,12 @@ function TileImage({ tile, at, onOpen }: { tile: Tile; at: number; onOpen: () =>
   )
 }
 
-/** An image large, over the page, its name under it when it has one: its X, Esc or a click beside it closes it. */
-export function ImageViewer({ src, name, onClose }: { src: string | undefined; name?: string | undefined; onClose: () => void }) {
+/**
+ * An image large, over the page, its name under it when it has one: its X, Esc or a click beside it
+ * closes it. One that is a file the run's pane of files shows has a small button beside its name
+ * (`onOpenFile`), as T3 Code's has: it opens the file there, as it is now, and closes the image.
+ */
+export function ImageViewer({ src, name, onOpenFile, onClose }: { src: string | undefined; name?: string | undefined; onOpenFile?: (() => void) | undefined; onClose: () => void }) {
   return (
     <BaseDialog.Root open={src !== undefined} onOpenChange={open => !open && onClose()}>
       <BaseDialog.Portal>
@@ -89,12 +93,47 @@ export function ImageViewer({ src, name, onClose }: { src: string | undefined; n
         >
           {/* Laid on white: a drawing with no ground of its own (an SVG, a PNG see-through) reads on the dim as it does on a page. */}
           {src !== undefined && <img src={src} alt={name ?? ''} className={cn('max-w-full rounded-lg bg-white object-contain shadow-2xl', name !== undefined ? 'max-h-[calc(100%-2rem)]' : 'max-h-full')} />}
-          {name !== undefined && <span className="max-w-full shrink-0 truncate text-sm text-white">{name}</span>}
+          {name !== undefined && (
+            <span className="flex max-w-full shrink-0 items-center gap-1.5 text-sm text-white">
+              <span className="min-w-0 truncate">{name}</span>
+              {onOpenFile && (
+                <button
+                  type="button"
+                  aria-label={`Open ${name} in the side panel`}
+                  title="Open in the side panel"
+                  onClick={() => {
+                    onOpenFile()
+                    onClose()
+                  }}
+                  className="focus-ring flex size-6 shrink-0 items-center justify-center rounded-md text-white opacity-70 hover:bg-white/10 hover:opacity-100"
+                >
+                  <PanelRight className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </span>
+          )}
           <BaseDialog.Close aria-label="Close" title="Close (Esc)" className="focus-ring absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20">
             <X className="size-5" aria-hidden />
           </BaseDialog.Close>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>
+  )
+}
+
+/**
+ * An image file as a pane shows it, at a size that reads in the pane: as large as it is up to the
+ * pane's width and `max-h-80`, on white, so a drawing with no ground of its own reads in either
+ * theme. A click shows it large, its name under it.
+ */
+export function FilePicture({ src, name, className }: { src: string; name: string; className?: string | undefined }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" title={`Open ${name}`} aria-label={`Open ${name}`} onClick={() => setOpen(true)} className={cn('focus-ring block max-w-full cursor-zoom-in rounded-md', className)}>
+        <img src={src} alt={name} draggable={false} className="max-h-80 max-w-full rounded-md bg-white object-contain ring-1 ring-hairline" />
+      </button>
+      <ImageViewer src={open ? src : undefined} name={name} onClose={() => setOpen(false)} />
+    </>
   )
 }

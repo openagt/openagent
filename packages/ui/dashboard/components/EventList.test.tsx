@@ -7,7 +7,7 @@ import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, 
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
-import { RunCalls } from './ToolCalls.js'
+import { Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
 /** What a reader gets of the chat's moving row: its words less their copy the band of light shows. */
 const shownText = (el: Element): string | null => {
@@ -691,7 +691,7 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('img', { name: 'Image 1: Not on this computer' })).toBeTruthy()
   })
 
-  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a row of steps shows those its calls read or made at its end, and the person's message is as they typed it", async () => {
+  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a row of steps shows those its calls read or made under it, as the agent saw them, and the person's message is as they typed it", async () => {
     const chart = `${'c'.repeat(64)}.png`
     const logo = `${'d'.repeat(64)}.svg`
     const shot = `${'e'.repeat(64)}.png`
@@ -704,19 +704,36 @@ describe('EventList, the session being set up', () => {
       { kind: 'driver', event: { type: 'text', text: 'Here: ![logo](logo.svg) ![chart](/w/chart.png)', images: [{ name: logo, path: 'logo.svg' }, { name: chart, path: '/w/chart.png' }] } },
     ]
     card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER], options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
-    const { container } = render(<EventList events={events} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const opened: string[] = []
+    const { container } = render(
+      <OpenFile.Provider value={path => opened.push(path)}>
+        <Checkout.Provider value="/w">
+          <EventList events={events} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
+        </Checkout.Provider>
+      </OpenFile.Provider>,
+    )
     expect(container.querySelector('[data-typed]')?.textContent).toBe('Show me ![logo](logo.svg)')
     const reply = [...container.querySelectorAll<HTMLElement>('[data-images]')]
     expect(reply.map(said => JSON.parse(said.dataset.images!))).toEqual([{ 'logo.svg': `/_images/${logo}`, '/w/chart.png': `/_images/${chart}` }])
-    const thumbnails = within(screen.getByRole('group', { name: 'Images' }))
-    expect(thumbnails.getAllByRole('button').map(press => [press.getAttribute('aria-label'), press.querySelector('img')!.getAttribute('src')])).toEqual([
+    // Under the row, each as the store kept it: not the file, which may have changed since.
+    const pictures = within(screen.getByRole('list', { name: 'Images' }))
+    expect(pictures.getAllByRole('button').map(press => [press.getAttribute('aria-label'), press.querySelector('img')!.getAttribute('src')])).toEqual([
       ['Open chart.png', `/_images/${chart}`],
       ['Open page.png', `/_images/${shot}`],
     ])
-    fireEvent.click(thumbnails.getByRole('button', { name: 'Open page.png' }))
+    fireEvent.click(pictures.getByRole('button', { name: 'Open page.png' }))
     const large = await screen.findByRole('dialog', { name: 'Image' })
     expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${shot}`)
     expect(large.textContent).toContain('page.png')
+    // A screenshot outside the checkout is no file the side panel shows: no button opens it there.
+    expect(within(large).queryByRole('button', { name: /in the side panel/ })).toBeNull()
+    fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
+    // A file of the checkout's has its button beside its name, which opens it there.
+    fireEvent.click(pictures.getByRole('button', { name: 'Open chart.png' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Image' })).getByRole('button', { name: 'Open chart.png in the side panel' }))
+    expect(opened).toEqual(['chart.png'])
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
   })
 
   test('once the agent began the chat has no row for its set-up, as T3 Code has none', () => {
@@ -1486,15 +1503,18 @@ describe('EventList finished turns', () => {
     expect(screen.queryByText('Half way.')).toBeNull()
   })
 
-  test('the images its steps read or made are small at the end of its line while it is folded, and at the end of their own row once opened', () => {
+  test('the images its steps read or made are small at the end of its line while it is folded, and under their own row, larger, once opened', () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
     render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
     const line = screen.getByRole('button', { name: 'Worked for 2m 11s' }).parentElement!
     expect(within(line).getByRole('button', { name: 'Open chart.png' }).querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
+    expect(within(line).getByRole('group', { name: 'Images' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
     expect(within(line).queryByRole('button', { name: 'Open chart.png' })).toBeNull()
+    const under = screen.getByRole('list', { name: 'Images' })
+    expect(within(under).getByRole('button', { name: 'Open chart.png' }).closest('li')!.className).toContain('max-w-[min(230px,100%)]')
     expect(screen.getAllByRole('button', { name: 'Open chart.png' })).toHaveLength(1)
   })
 

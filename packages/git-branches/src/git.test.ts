@@ -157,3 +157,24 @@ test("a refused push says why, from git's rejected line, not its last one; GitHu
   assert.equal(pushReason(new Error('remote: \nremote: error: GH006: Protected branch update failed for refs/heads/main.\nerror: failed to push some refs to \'x\'')), 'error: GH006: Protected branch update failed for refs/heads/main.')
   assert.equal(pushReason(new Error('fatal: could not read Username')), 'fatal: could not read Username')
 })
+
+test('a file in a commit is read as its bytes, not as text', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { gitBlob } = await import('./git.js')
+  const dir = await mkdtemp(join(tmpdir(), 'git-blob-'))
+  try {
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe, 0x80])
+    await writeFile(join(dir, 'a.png'), bytes)
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir })
+    git('init', '-q')
+    git('add', 'a.png')
+    git('commit', '-qm', 'a')
+    assert.deepEqual(await gitBlob('HEAD:a.png', dir), bytes)
+    await assert.rejects(gitBlob('HEAD:b.png', dir))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
