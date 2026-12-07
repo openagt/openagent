@@ -44,18 +44,19 @@ test('the profiles: saved with the person, Default first and built in until chan
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
 })
 
-test("the scheduled commands a computer runs: kept on the computer, by project then command, each with its switch and pace read strictly; one with neither is none", async () => {
+test("the scheduled commands a computer runs: kept on the computer, by project then command, each with its switch, who switched it on and its pace read strictly; one with neither is none", async () => {
   const store = chainStore([memoryStore()])
   const settings = settingsIn(store)
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
-  const picks = { 'shop-1a2b': { 'work-queue': { on: '2026-10-03T08:00:00.000Z', pace: { work: true as const } }, 'update-tickets': { pace: { every: '1d', at: '10:00', since: '2026-10-03T08:00:00.000Z' } } } }
+  const picks = { 'shop-1a2b': { 'work-queue': { on: '2026-10-03T08:00:00.000Z', by: { login: 'rom', name: 'Rom', agent: 'run-7' }, pace: { work: true as const } }, 'update-tickets': { pace: { every: '1d', at: '10:00', since: '2026-10-03T08:00:00.000Z' } } } }
   await settings.set(SCHEDULED_COMMANDS, picks)
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), picks)
   assert.match((await store.read(COMPUTER, SETTINGS_FILE)) ?? '', /"scheduled-agents\.commands"/)
 
   const saved = (value: unknown) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'scheduled-agents.commands': value }) })
-  await saved({ shop: { 'work-queue': { on: 'yesterday', pace: { every: 6 } }, triage: { on: '2026-10-03T08:00:00.000Z', pace: 'often' } }, empty: { tidy: {} }, other: 'on' })
-  assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { shop: { triage: { on: '2026-10-03T08:00:00.000Z' } } })
+  // Who switched it on: its parts that are words, and only with the switch.
+  await saved({ shop: { 'work-queue': { on: 'yesterday', by: { login: 'rom' }, pace: { every: 6 } }, triage: { on: '2026-10-03T08:00:00.000Z', by: { login: 7, plugin: 'github-auto-reply' }, pace: 'often' } }, empty: { tidy: {} }, other: 'on' })
+  assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { shop: { triage: { on: '2026-10-03T08:00:00.000Z', by: { plugin: 'github-auto-reply' } } } })
   await saved([])
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
 })

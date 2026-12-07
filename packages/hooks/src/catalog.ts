@@ -229,10 +229,28 @@ export const NAME_RUNS = defineSetting<boolean>({
  */
 export type SchedulePace = { work: true } | { every: string; at?: string; since: string }
 
-/** What a computer keeps of one scheduled command, where a person set it there: when they switched it on, and its pace. */
+/**
+ * Who switched a scheduled command on: a person (on a machine shared by a team, a teammate, by
+ * their GitHub username; on a machine of one person, none named: that person), an agent's run, or
+ * a plugin whose switch brought its rows on with it.
+ */
+export interface SwitchedOnBy {
+  /** The teammate, by their GitHub username; with `agent`, whose run it was. */
+  login?: string
+  /** Their name, as GitHub has it. */
+  name?: string
+  /** The run whose agent switched it on, by its id. */
+  agent?: string
+  /** The plugin switched on with it, by its module's name. */
+  plugin?: string
+}
+
+/** What a computer keeps of one scheduled command, where a person set it there: when they switched it on and who did, and its pace. */
 export interface ScheduledCommandPicks {
   /** When it was switched on on this computer, ISO: it is off without. */
   on?: string
+  /** Who switched it on; none for a switch from before it was kept. */
+  by?: SwitchedOnBy
   pace?: SchedulePace
 }
 
@@ -315,8 +333,16 @@ export const SCHEDULED_COMMANDS_PAGE = { segment: 'automations', label: 'Automat
 function picksFrom(command: string, value: unknown): [string, ScheduledCommandPicks][] {
   if (!isMap(value)) return []
   const on = typeof value['on'] === 'string' && !Number.isNaN(Date.parse(value['on'])) ? { on: value['on'] } : {}
+  const by = on.on !== undefined ? switchedOnByOf(value['by']) : undefined
   const pace = paceFrom(value['pace'])
-  return on.on !== undefined || pace !== undefined ? [[command, { ...on, ...(pace ? { pace } : {}) }]] : []
+  return on.on !== undefined || pace !== undefined ? [[command, { ...on, ...(by ? { by } : {}), ...(pace ? { pace } : {}) }]] : []
+}
+
+/** Who switched a command on, as far as `value` says it: its parts that are words, the rest left out; none for no map. */
+export function switchedOnByOf(value: unknown): SwitchedOnBy | undefined {
+  if (!isMap(value)) return undefined
+  const word = (key: keyof SwitchedOnBy) => (typeof value[key] === 'string' && value[key] !== '' && (value[key] as string).length <= 200 ? { [key]: value[key] as string } : {})
+  return { ...word('login'), ...word('name'), ...word('agent'), ...word('plugin') }
 }
 
 function paceFrom(value: unknown): SchedulePace | undefined {

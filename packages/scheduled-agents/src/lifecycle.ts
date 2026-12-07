@@ -109,6 +109,6 @@ async function switchOnPluginRows(project: ProjectRef, plugin: string, now: Date
     const md = await readFile(join(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir), 'SKILL.md'), 'utf8').catch(() => undefined)
     if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.map(command => command.name))
   }
-  if (names.length > 0) await updateState(project.dir, state => names.reduce((next, name) => withSwitchedOn(next, name, now), state))
+  if (names.length > 0) await updateState(project.dir, state => names.reduce((next, name) => withSwitchedOn(next, name, now, { plugin }), state))
   return names
 }

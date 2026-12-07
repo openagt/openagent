@@ -3,7 +3,7 @@ import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { codingAgent, driverFor } from '@openagt/agent-driver'
 import { agentAccounts, checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
-import { PUBLISH_PICKS, agentInForce, modelInForce, readState, updateState, withAgent, withModel, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOn, type PublishPick, type State } from './state.js'
+import { PUBLISH_PICKS, agentInForce, modelInForce, readState, updateState, withAgent, withModel, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOff, withSwitchedOn, switcherOf, type PublishPick, type State } from './state.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent, isAgents } from './names.js'
 import { ableAgents, homeAgent, readSchedule, whyUnlisted, type ScheduledCommand } from './schedule.js'
@@ -157,10 +157,11 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (to !== 'on' && to !== 'off') throw new UsageError(`${to} is neither on nor off`)
     const repo = await project(io.cwd, git)
     // Off needs no scheduled command: a switch left on for a skill that is gone can always be taken back.
-    if (to === 'off') return saved(repo, s => withPick(s, 'switches', name, undefined), git)
+    if (to === 'off') return saved(repo, s => withSwitchedOff(s, name), git)
     await scheduled(repo, name)
     const now = new Date()
-    return saved(repo, s => withSwitchedOn(s, name, now), git)
+    // Who switched it on is kept with it, for its row to say.
+    return saved(repo, s => withSwitchedOn(s, name, now, switcherOf()), git)
   },
 
   async publish(args, io, git) {

@@ -1,9 +1,9 @@
 import { projectId } from '@openagt/projects'
-import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type ScheduledCommands, type Settings } from '@openagt/hooks'
+import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
 import type { PacePick } from './pace.js'
 
 /**
- * This computer's switches and paces of a project's scheduled commands (#2394, decision 9): kept in
+ * This computer's switches (when, and who switched each on) and paces of a project's scheduled commands (#2394, decision 9): kept in
  * OpenAgent's settings (`scheduled-agents.commands`, per computer, by the project's id), where the
  * queue reads them too, and not in the state file. Read and saved through the store of the
  * distribution handed down to this process: a scheduler OpenAgent started has it, and so have the
@@ -14,6 +14,7 @@ import type { PacePick } from './pace.js'
 /** The switches and paces of one project, as the state holds them. */
 export interface Picks {
   switches?: Record<string, string>
+  switchedBy?: Record<string, SwitchedOnBy>
   paces?: Record<string, PacePick>
 }
 
@@ -60,13 +61,14 @@ export function samePicks(a: Picks, b: Picks): boolean {
 
 function picksOf(commands: ScheduledCommands): Picks {
   const switches = Object.entries(commands).flatMap(([command, picks]) => (picks.on !== undefined ? [[command, picks.on] as const] : []))
+  const switchedBy = Object.entries(commands).flatMap(([command, picks]) => (picks.on !== undefined && picks.by !== undefined ? [[command, picks.by] as const] : []))
   const paces = Object.entries(commands).flatMap(([command, picks]) => (picks.pace !== undefined ? [[command, picks.pace as PacePick] as const] : []))
-  return { ...(switches.length > 0 ? { switches: Object.fromEntries(switches) } : {}), ...(paces.length > 0 ? { paces: Object.fromEntries(paces) } : {}) }
+  return { ...(switches.length > 0 ? { switches: Object.fromEntries(switches) } : {}), ...(switchedBy.length > 0 ? { switchedBy: Object.fromEntries(switchedBy) } : {}), ...(paces.length > 0 ? { paces: Object.fromEntries(paces) } : {}) }
 }
 
-function commandsOf({ switches = {}, paces = {} }: Picks): ScheduledCommands {
+function commandsOf({ switches = {}, switchedBy = {}, paces = {} }: Picks): ScheduledCommands {
   const names = [...new Set([...Object.keys(switches), ...Object.keys(paces)])].sort()
-  return Object.fromEntries(names.map(name => [name, { ...(switches[name] !== undefined ? { on: switches[name] } : {}), ...(paces[name] !== undefined ? { pace: paces[name] } : {}) }]))
+  return Object.fromEntries(names.map(name => [name, { ...(switches[name] !== undefined ? { on: switches[name] } : {}), ...(switches[name] !== undefined && switchedBy[name] !== undefined ? { by: switchedBy[name] } : {}), ...(paces[name] !== undefined ? { pace: paces[name] } : {}) }]))
 }
 
 /** One JSON spelling for equal values, whatever the order their keys were set in. */

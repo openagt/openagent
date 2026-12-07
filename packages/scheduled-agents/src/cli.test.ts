@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordRun } from '@openagt/agent-driver'
+import { AGENT_ID_ENV, CALLER_ENV, callerEnv } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { runCli } from './cli.js'
 import { picksSettings } from './picks.js'
@@ -167,6 +168,32 @@ test('switch writes this machine\'s switch for a scheduled command: only a comma
     assert.equal((await readState(repo)).switches, undefined)
     assert.equal((await run(repo, 'switch', 'never-heard-of', 'off')).code, 0)
   } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('who switched a command on is kept with its switch: the teammate it was run for, the agent whose run ran it, or on a machine of one person nobody named; switched off, it goes with the switch', async () => {
+  const repo = await testRepo()
+  const env = { caller: process.env[CALLER_ENV], agent: process.env[AGENT_ID_ENV] }
+  try {
+    await writeSkill(repo, 'triage', 'schedule:\n  - word: quick\n    every: 6h\n  - word: deep\n    every: 7d\n')
+    delete process.env[AGENT_ID_ENV]
+    delete process.env[CALLER_ENV]
+    await run(repo, 'switch', 'triage quick', 'on')
+    Object.assign(process.env, callerEnv({ login: 'rom', name: 'Rom', owner: false, teamOwner: 'suleimansh' }), { [AGENT_ID_ENV]: 'run-7' })
+    await run(repo, 'switch', 'triage deep', 'on')
+    assert.deepEqual((await readState(repo)).switchedBy, { 'triage quick': {}, 'triage deep': { login: 'rom', name: 'Rom', agent: 'run-7' } })
+    // Switched on again by someone else, it stays the first one's.
+    delete process.env[AGENT_ID_ENV]
+    await run(repo, 'switch', 'triage quick', 'on')
+    assert.deepEqual((await readState(repo)).switchedBy?.['triage quick'], {})
+    await run(repo, 'switch', 'triage deep', 'off')
+    assert.deepEqual((await readState(repo)).switchedBy, { 'triage quick': {} })
+  } finally {
+    for (const [name, value] of [[CALLER_ENV, env.caller], [AGENT_ID_ENV, env.agent]] as const) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
     await removeRepo(repo)
   }
 })

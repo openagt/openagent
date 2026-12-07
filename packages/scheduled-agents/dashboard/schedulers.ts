@@ -1,4 +1,5 @@
 import { MAX_SPEND_OFFSET, effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
 import type { PublishPick, TickDecision } from '../src/state.js'
 import { QUOTA_UNREAD } from '../src/quota-boundary.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
@@ -39,6 +40,8 @@ export interface SchedulerCommand {
   checkEvery?: string
   /** Whether it runs on this machine: off until a person switched it on here. */
   on: boolean
+  /** While it is on: when it was switched on, ISO, and who did, where that was kept. */
+  switchedOn?: { at: string; by?: SwitchedOnBy }
   /** How far a run of the command publishes on this machine: the pick made here, until one is made the level its skill names, else commit. */
   publish: PublishPick
   /** This machine's pace for the command, where a person set one: it stands in for the skill's interval. */
@@ -213,6 +216,25 @@ export function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 
+/** Who switched a command on, as the state says it: nothing where it says nothing. */
+function byOf(value: unknown): { by?: SwitchedOnBy } {
+  const by = switchedOnByOf(value)
+  return by !== undefined ? { by } : {}
+}
+
+/**
+ * Who switched a row on, in words for its line: a teammate by name, their agent, an agent, the
+ * plugin it came with, or, on a machine of one person, "you". Nothing where it was not kept.
+ */
+export function switchedOnWords(by: SwitchedOnBy | undefined): string | undefined {
+  if (by === undefined) return undefined
+  const person = by.name ?? by.login
+  if (by.agent !== undefined) return person !== undefined ? `Switched on by ${person}’s agent` : 'Switched on by an agent'
+  if (person !== undefined) return `Switched on by ${person}`
+  if (by.plugin !== undefined) return 'Switched on with its plugin'
+  return 'Switched on by you'
+}
+
 /** What a tick says of a skill whose `schedule` it could not read, before the reason. */
 const UNREADABLE = 'unreadable schedule: '
 
@@ -224,6 +246,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
   const state = record(output)
   const tick = record(state['lastTick'])
   const switches = record(state['switches'])
+  const switchedBy = record(state['switchedBy'])
   const publishes = record(state['publishes'])
   const paces = record(state['paces'])
   const agents = record(state['agents'])
@@ -261,6 +284,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['waitsFor'] === 'string' ? { waitsFor: row['waitsFor'] } : {}),
       ...(typeof row['checkEvery'] === 'string' ? { checkEvery: row['checkEvery'] } : {}),
       on: isTime(switches[command]),
+      ...(isTime(switches[command]) ? { switchedOn: { at: switches[command], ...byOf(switchedBy[command]) } } : {}),
       // Until a person picks, the level the skill names, else commit: the same rule the scheduler follows.
       publish: isPick(picked) ? picked : isPick(row['publish']) && row['publish'] !== 'nothing' ? row['publish'] : DEFAULT_PUBLISH,
       ...(isPace(paces[command]) ? { pace: paces[command] as PacePick } : {}),

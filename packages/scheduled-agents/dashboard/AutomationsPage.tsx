@@ -7,7 +7,7 @@ import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/names.js'
-import { atOnce, atOnceWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { atOnce, atOnceWords, switchedOnWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: what starts by itself while nobody is at the keyboard. One part per
 // project the page is given (every project that has this package, or the one picked in the
@@ -556,12 +556,34 @@ function SkillsLink() {
  * publish, left to the panel while it is open, which says them as they would be. Its other picks are its Edit
  * panel's. One line, cut, under a mouse; wrapped whole on a phone.
  */
+/** Who switched the row on (`words`), and when under the pointer; an agent's switch opens its run. */
+function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; project: UiProject; at: string; agent: string | undefined; words: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          agent !== undefined ? (
+            <a href={host.agentHref(project.id, agent)} onClick={inPlace(() => host.openAgent(project.id, agent))} className="focus-ring relative rounded-sm underline-offset-2 hover:text-foreground hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0" />
+          ) : (
+            <span className="cursor-default" />
+          )
+        }
+      >
+        {words}
+      </TooltipTrigger>
+      <TooltipContent>Switched on {formatDateTime(at)}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function Stands({ host, project, scheduled, stopped, picks }: { host: ModuleHost; project: UiProject; scheduled: SchedulerCommand; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined; /** Whether its picks are said: not while its panel is open. */ picks: boolean }) {
   const last = scheduled.lastRun
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
   const decision = idle ? `Does not start: ${stopped.charAt(0).toLowerCase()}${stopped.slice(1)}` : decided(scheduled)
   // Switched on, and still not starting: its reason is said as a stopped scheduler's is.
   const held = cannotRun(scheduled) !== undefined || (scheduled.on && heldBy(scheduled) !== undefined)
+  // Who switched it on, where that was kept.
+  const switcher = switchedOnWords(scheduled.switchedOn?.by)
   return (
     <Facts
       className="mt-1 text-xs text-faint-foreground"
@@ -581,6 +603,7 @@ function Stands({ host, project, scheduled, stopped, picks }: { host: ModuleHost
             <CodeWords text={decision} />
           </span>
         ),
+        picks && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
         picks && pace(scheduled),
         picks && saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
         picks && publishes(scheduled),
