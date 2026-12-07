@@ -58,6 +58,7 @@ console.log(`
     hold     keeps working until you stop it
     commit   commits a file, so its branch has work on it
     edit     reads README.md and adds a line to it
+    images   makes two images, reads a screenshot, and names the images in its reply
     refuse   fails to start, and the page says why
     agents   starts subagents, and keeps working until you stop it
     background  leaves a test run going in the background, and waits on it until you stop it

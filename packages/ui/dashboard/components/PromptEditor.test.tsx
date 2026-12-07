@@ -239,6 +239,14 @@ describe('words given back after the draft (append)', () => {
     expect(appended).toEqual({ text: editor.getText(), markdown: said(onChange) })
   })
 
+  test('an image in them is its words, as it was written: the box draws none, and drops none', async () => {
+    const { box, handle, onChange } = await renderDraft()
+    const words = 'Show me (1) ![logo](logo.svg) (2) ![npm](https://img.shields.io/npm/v/vike.svg "npm")'
+    act(() => void handle.loadTemplate(words, false))
+    expect(box.textContent).toBe(words)
+    expect(said(onChange)).toBe(words)
+  })
+
   test('one undo takes them out again; in an empty box they are all there is', async () => {
     const { box, editor, handle, onChange } = await renderDraft()
     act(() => void editor.commands.insertContent('first draft words'))

@@ -1,4 +1,4 @@
-import type { By, ChoiceRequest, ListedSkill, RunEvent } from '@openagt/hooks'
+import type { By, ChoiceRequest, KeptImage, ListedSkill, RunEvent } from '@openagt/hooks'
 import type { BackgroundTask } from '@openagt/hooks'
 import { actWords, byOpenAgent, foldScreenRows, formatRunEvent, isPerson, whoWords, type LogWindow } from '../../src/client.js'
 import { isStopAct, sentBy, whoActed } from '../lib/who-acted.js'
@@ -20,7 +20,7 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, Caret, Dots, LiveRow, ToolCalls, type CallOutput, type ToolStep } from './ToolCalls.js'
+import { BackgroundLine, CallImages, Caret, Dots, LiveRow, ToolCalls, stepsImages, type CallOutput, type ToolStep } from './ToolCalls.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ImageTiles } from './ImageTiles.js'
 import { PromptRail } from './PromptRail.js'
@@ -282,13 +282,23 @@ function Writing({ text }: { text: string }) {
   )
 }
 
-/** A message whole. */
-function Reply({ text }: { text: string }) {
+/**
+ * A message whole. The image files it names that the run's log kept (`images`) are drawn from this
+ * computer's copies, each by its address as the message wrote it.
+ */
+function Reply({ text, images }: { text: string; images?: readonly KeptImage[] | undefined }) {
+  const store = useImageStore()
+  const shown = useMemo(() => (store && images !== undefined && images.length > 0 ? Object.fromEntries(images.flatMap(image => (image.path !== undefined ? [[image.path, store.option.src(image.name)]] : []))) : undefined), [store, images])
   return (
     <div className="min-w-0 flex-1 font-sans text-foreground">
-      <Markdown text={text} />
+      <Markdown text={text} {...(shown !== undefined ? { images: shown } : {})} />
     </div>
   )
+}
+
+/** The images the run's log kept with an agent's message. */
+function replyImages(e: RunEvent): KeptImage[] | undefined {
+  return e.kind === 'driver' && e.event.type === 'text' ? e.event.images : undefined
 }
 
 /** A button that copies a message, as Claude Code on the web has one under each message: a check for a beat once copied, then the copy icon again. */
@@ -405,8 +415,9 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
       <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
-        <div className={tall && !open ? PROMPT_CUT : ''}>
-          <Markdown text={text} />
+        {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
+        <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
+          <Markdown text={text} typed />
         </div>
         {tall && (
           <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
@@ -464,8 +475,9 @@ function Prompt({ text, at, sent, images, fresh = false, from, started }: { text
       {from !== undefined && started === undefined && <SentBy by={from} />}
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
       <div role="group" aria-label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
-        <div className={tall && !open ? PROMPT_CUT : ''}>
-          <Markdown text={text} />
+        {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
+        <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
+          <Markdown text={text} typed />
         </div>
         {tall && (
           <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
@@ -705,13 +717,13 @@ function foldSteps(
     const output = outputOf(e)
     if (output) {
       const call = calls.get(output.id)
-      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}) }
+      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}), ...(output.images ? { images: output.images } : {}) }
       continue
     }
     // A call the person's stop cut short did not fail: it was stopped, and says so.
     if (e.kind === 'end' && e.stopped && inCall?.output?.failed) {
-      const { text, held, changed } = inCall.output
-      inCall.output = { text, ...(held ? { held } : {}), ...(changed ? { changed } : {}), stopped: true }
+      const { text, held, changed, images } = inCall.output
+      inCall.output = { text, ...(held ? { held } : {}), ...(changed ? { changed } : {}), ...(images ? { images } : {}), stopped: true }
     }
     const step = stepOf(e)
     if (step?.type === 'action' && step.id !== undefined) calls.set(step.id, step)
@@ -1056,19 +1068,23 @@ function OpenAtReply({ messageId, viewport }: { messageId: string; viewport: Ref
  * A finished turn's line, under its prompt, as T3 Code's: how long the agent worked. A click opens
  * the turn: the steps it took and what it wrote on the way. Under the pointer, it says when the turn ended.
  */
-function FoldLine({ ms, continued, open, endedAt, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
+// Folded, the line holds the images its steps read or made, small at its end, as the steps' own rows do.
+function FoldLine({ ms, continued, open, endedAt, images, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; images: readonly KeptImage[]; onToggle: () => void }) {
   return (
     <div className="group/fold flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
         {ms !== undefined ? `${continued ? 'Continued' : 'Worked'} for ${formatElapsed(ms)}` : continued ? 'Continued' : 'Worked'}
         <ChevronRight aria-hidden className={cn('size-3.5 opacity-70 transition-transform', open && 'rotate-90')} />
       </button>
-      {endedAt !== undefined && (
-        <Tooltip>
-          <TooltipTrigger render={<span className="ml-auto hidden shrink-0 text-xs tabular-nums group-focus-within/fold:inline group-hover/fold:inline" />}>{formatClock(endedAt)}</TooltipTrigger>
-          <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
-        </Tooltip>
-      )}
+      <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+        {endedAt !== undefined && (
+          <Tooltip>
+            <TooltipTrigger render={<span className="hidden text-xs tabular-nums group-focus-within/fold:inline group-hover/fold:inline" />}>{formatClock(endedAt)}</TooltipTrigger>
+            <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
+          </Tooltip>
+        )}
+        {!open && <CallImages images={images} />}
+      </span>
     </div>
   )
 }
@@ -1427,6 +1443,7 @@ export function EventList({
           continued={fold.continued}
           open={!isFolded(fold)}
           endedAt={fold.last.at}
+          images={[...fold.hidden].flatMap(row => stepsImages(steps.get(row) ?? []))}
           onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
         />
       </MessageScrollerItem>
@@ -1524,11 +1541,11 @@ export function EventList({
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
                       <div className="group/reply flex min-w-0 flex-1 flex-col gap-1.5">
-                        <Reply text={message} />
+                        <Reply text={message} images={replyImages(e)} />
                         {footer}
                       </div>
                     ) : (
-                      <Reply text={message} />
+                      <Reply text={message} images={replyImages(e)} />
                     )
                   ) : steps.has(e) ? (
                     <ToolCalls steps={steps.get(e)!} />

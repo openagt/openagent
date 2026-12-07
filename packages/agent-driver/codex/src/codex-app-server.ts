@@ -40,6 +40,8 @@ function codexArgument(item: Record<string, unknown>): string | undefined {
     return named.length > 0 ? `${item['tool']} ${named.join(', ')}` : item['tool']
   }
   if (typeof item['query'] === 'string') return item['query']
+  // An image the agent viewed (`imageView`): its file.
+  if (typeof item['path'] === 'string') return item['path']
   return undefined
 }
 
@@ -646,6 +648,8 @@ export class CodexAppServerParser implements AgentCliParser {
       const changed = item['status'] === 'failed' || item['status'] === 'declined' ? [] : item['changes'].flatMap(codexFileChange)
       return changed.length > 0 ? [{ type: 'output', id, text: '', changed, ...by }] : []
     }
+    // An image the agent viewed gave it the file's picture: the log keeps it, for the chat to show.
+    if (type === 'imageView' && typeof item['path'] === 'string') return [{ type: 'output', id, text: '', seen: [{ path: item['path'] }], ...by }]
     // A command that finished reports all it printed, and its exit code. Other tools report neither.
     const printed = item['aggregatedOutput']
     const exitCode = item['exitCode']

@@ -774,6 +774,13 @@ export interface UiMarkdownProps {
   look?: 'chat' | 'compact' | 'document' | 'page' | 'inline'
   /** The message is being written: each block of it comes in out of nothing as it starts. */
   fade?: boolean
+  /**
+   * The images the text names that this computer kept (an agent's `![chart](chart.png)`), each by its
+   * address as the text wrote it, at the address the page loads it from: drawn as the images they are.
+   */
+  images?: Readonly<Record<string, string>>
+  /** The text is what a person typed: an image in it reads as they wrote it, not drawn. */
+  typed?: boolean
 }
 
 /** The kinds of content drawn from props of their own rather than from a text, by kind: what each one's `Render` is given. */

@@ -2,6 +2,7 @@ import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
 import type { By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import { RunImages } from './run-images.js'
 
 /**
  * The session's log: two files at a directory the caller gives, written as the agent works, in
@@ -22,6 +23,10 @@ import type { By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOpti
  * reader shows when each thing happened, whenever it reads the diary. The agent's environment
  * names the diary ({@link DIARY_ENV}), so a command it runs may append whole lines of its own
  * kinds there too, with an `at` of their own to be shown with a time.
+ *
+ * The images of the run's (`run-images.ts`) are kept on this computer as the lines are written: an
+ * `output` line names those its call gave back or made, and a `said` line the image files its
+ * message names, each as `images`, by its name in the image store and its path.
  *
  * A third file, `<id>.live`, holds the message the agent is writing, as far as it has got, as
  * plain text: rewritten as the pieces arrive, and removed once the message is whole in the diary.
@@ -64,6 +69,8 @@ export class FileSessionLog implements SessionLog {
     card: LogCard,
     private readonly continued = false,
     private readonly clock: () => string = () => new Date().toISOString(),
+    /** Keeps the run's images: none, and the lines name none. */
+    private readonly images?: RunImages,
   ) {
     this.card = { ...card, startedAt: card.startedAt ?? this.clock(), status: 'running' }
   }
@@ -124,8 +131,11 @@ export class FileSessionLog implements SessionLog {
     if ((event.type === 'session' || event.type === 'result') && event.sessionId) {
       this.card.caller = { ...this.card.caller, sessionId: event.sessionId }
     }
+    // Asked now, in the order the events came: a call's words are known before its output.
+    const images = this.images?.of(event).catch(() => [])
     return this.queue(async () => {
-      await appendFile(this.diaryPath, JSON.stringify(line) + '\n')
+      const kept = (await images) ?? []
+      await appendFile(this.diaryPath, JSON.stringify(kept.length > 0 ? { ...line, images: kept } : line) + '\n')
       if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
         await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
       }
@@ -250,6 +260,11 @@ export function diaryLine(event: DriverEvent): { kind: string } & Record<string,
     }
     case 'question':
       return { kind: 'question', ...event.question }
+    // What the call gave back to the agent is kept as images (`images`), never written out.
+    case 'output': {
+      const { type: _type, seen: _seen, ...rest } = event
+      return { kind: 'output', ...rest }
+    }
     default: {
       const { type, ...rest } = event
       return { kind: type, ...rest }
@@ -262,9 +277,9 @@ export function diaryLine(event: DriverEvent): { kind: string } & Record<string,
  * recorded before it reaches the caller's listener. Returns the options to build the session
  * with, and the log, or `undefined` when none was asked for.
  */
-export function attachLog<O extends { onEvent?: (event: DriverEvent) => void; log?: SessionLogOptions }>(opts: O): { opts: O; log?: SessionLog } {
+export function attachLog<O extends { onEvent?: (event: DriverEvent) => void; log?: SessionLogOptions; cwd?: string }>(opts: O): { opts: O; log?: SessionLog } {
   if (!opts.log) return { opts }
-  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true)
+  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true, undefined, new RunImages(opts.cwd))
   void log.open()
   const onEvent = opts.onEvent
   return {

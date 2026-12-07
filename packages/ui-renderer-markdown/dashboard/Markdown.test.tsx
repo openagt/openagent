@@ -580,13 +580,25 @@ describe('Markdown images and a README’s HTML', () => {
     'Read <a href="https://example.test/docs">the docs</a>.',
   ].join('\n')
 
-  test('images are chips with their words, linked when a link holds them; nothing is loaded', () => {
+  test('images are chips with their words: nothing is loaded until a click loads one in place, a link once loaded when a link holds it', () => {
     const { container } = render(<Markdown text={readme} look="document" />)
     expect(container.querySelector('img')).toBeNull()
     expect(screen.getByText('OpenAgent', { selector: 'span' })).toBeTruthy()
-    expect(screen.getByText('npm').closest('a')!.getAttribute('href')).toBe('https://www.npmjs.com/package/x')
     expect(screen.getByText('License: MIT').closest('a')).toBeNull()
     expect(screen.getByText('Logo').closest('a')).toBeNull()
+    const npm = screen.getByText('npm').closest('button')!
+    expect(npm.title).toBe('Load the image from img.shields.io')
+    expect(npm.closest('a')).toBeNull()
+    fireEvent.click(npm)
+    const loaded = container.querySelector<HTMLImageElement>('img[data-web-image]')!
+    expect(loaded.getAttribute('src')).toBe('https://img.shields.io/npm/v/x')
+    expect(loaded.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(loaded.closest('a')!.getAttribute('href')).toBe('https://www.npmjs.com/package/x')
+    // The others stay unloaded.
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    fireEvent.error(loaded)
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('npm').closest('[title]')!.getAttribute('title')).toBe('Could not load https://img.shields.io/npm/v/x')
   })
 
   test('a tag that only lays out is no text, a heading in HTML is a heading, and a link in HTML a link', () => {
@@ -595,6 +607,58 @@ describe('Markdown images and a README’s HTML', () => {
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('OpenAgent')
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Get started')
     expect(screen.getByRole('link', { name: 'the docs' }).getAttribute('href')).toBe('https://example.test/docs')
+  })
+})
+
+// An agent's reply names the images it made (`![chart](chart.png)`) and its byline OpenAgent's marks.
+describe('Markdown images this computer kept, and OpenAgent’s marks', () => {
+  const kept = { 'logo.svg': '/_images/aaa.svg', '/repo/shots/chart.png': '/_images/bbb.png' }
+
+  test('an image this computer kept is the image itself, from its copy, and a click shows it large with its name', async () => {
+    const { container } = render(<Markdown text={'Here: ![the logo](logo.svg)\n\n![chart](/repo/shots/chart.png) and ![gone](gone.png)'} images={kept} />)
+    const pictures = [...container.querySelectorAll<HTMLImageElement>('img[data-kept-image]')]
+    expect(pictures.map(img => [img.getAttribute('src'), img.alt])).toEqual([
+      ['/_images/aaa.svg', 'the logo'],
+      ['/_images/bbb.png', 'chart'],
+    ])
+    // One it did not keep is its chip.
+    expect(screen.getByText('gone', { selector: 'span' })).toBeTruthy()
+    fireEvent.click(screen.getByTitle('Open chart.png'))
+    const large = await screen.findByRole('dialog', { name: 'Image' })
+    expect(large.querySelector('img')!.getAttribute('src')).toBe('/_images/bbb.png')
+    expect(large.textContent).toContain('chart.png')
+  })
+
+  test('a kept image this computer no longer has is its chip', () => {
+    const { container } = render(<Markdown text="![the logo](logo.svg)" images={kept} />)
+    fireEvent.error(container.querySelector('img')!)
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('the logo', { selector: 'span' })).toBeTruthy()
+  })
+
+  test("OpenAgent's marks of Claude Code and Codex are drawn from the module's own files, at the size asked, never from where the text points", () => {
+    const assets = 'https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets'
+    const byline = [
+      `<img src="${assets}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5`,
+      `<picture><source media="(prefers-color-scheme: dark)" srcset="${assets}/codex-dark.svg"><img src="${assets}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.5`,
+    ].join('\n')
+    const { container } = render(<Markdown text={byline} />)
+    const marks = [...container.querySelectorAll<HTMLImageElement>('img[data-own-mark]')]
+    expect(marks.map(img => [img.dataset.ownMark, img.alt, img.getAttribute('width')])).toEqual([
+      ['claude', 'Claude Code', '16'],
+      ['codex', 'Codex', '16'],
+      ['codex', 'Codex', '16'],
+    ])
+    for (const mark of marks) expect(mark.getAttribute('src')).not.toContain('jsdelivr')
+    expect(container.textContent).toBe(' opus-5-5 gpt-5.5')
+  })
+
+  test('in what a person typed, an image reads as they wrote it, not drawn', () => {
+    const typed = '(1) ![logo](logo.svg) (2) <img src="https://example.test/a.png" alt="A"> (3) [![npm](https://img.shields.io/x.svg)](https://npmjs.com/x)'
+    const { container } = render(<Markdown text={typed} images={kept} typed />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.textContent).toBe(typed)
   })
 })
 

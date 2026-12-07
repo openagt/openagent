@@ -7,6 +7,8 @@ import { imageMediaType, isImageName, readImage } from './images.js'
  * `src`): `GET /_images/<name>`, by its name only, which is its content's hash, so it never changes
  * and is cached for good, and only a page that was shown the image's name can ask for it. A request
  * the browser says another site's page sent is refused: such a page cannot show the image either.
+ * An SVG, which a run's agent may have made, is a document that can hold script: it is served
+ * sandboxed, so one opened by its address runs none in the dashboard's origin.
  */
 export const imagesRoute: AppRoute = {
   path: IMAGES_ROUTE,
@@ -16,7 +18,14 @@ export const imagesRoute: AppRoute = {
     const name = nameIn(new URL(req.url ?? '/', 'http://localhost').pathname)
     const bytes = name !== undefined ? await readImage(name).catch(() => undefined) : undefined
     if (name === undefined || bytes === undefined) return void res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('no such image on this computer')
-    res.writeHead(200, { 'content-type': imageMediaType(name), 'content-length': bytes.length, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' })
+    const type = imageMediaType(name)
+    res.writeHead(200, {
+      'content-type': type,
+      'content-length': bytes.length,
+      'cache-control': 'private, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+      ...(type === 'image/svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
+    })
     res.end(req.method === 'HEAD' ? undefined : bytes)
   },
 }

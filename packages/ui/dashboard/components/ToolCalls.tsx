@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
-import type { AgentCalls, BackgroundTask, CallKind } from '@openagt/hooks'
+import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/hooks'
 import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
 import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
@@ -12,6 +12,8 @@ import { formatClock, formatElapsed } from '../lib/format-date.js'
 import { Markdown } from './Markdown.js'
 import { CopyButton } from './ui/copy-button.js'
 import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from '../lib/highlight.js'
+import { useImageStore } from '../lib/box-images.js'
+import { ImageTiles, ImageViewer } from './ImageTiles.js'
 
 /**
  * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
@@ -47,6 +49,8 @@ export interface CallOutput {
   stopped?: true
   exitCode?: number
   changed?: readonly FileEdit[]
+  /** The images the call gave back to the agent or made, as the run's log kept them. */
+  images?: readonly KeptImage[]
 }
 
 /**
@@ -237,6 +241,7 @@ function callWords({ label, detail, whole, summary, output, held }: Call, calls:
 function CallDetail(sent: Call) {
   const { call: { label, detail, whole, output }, reading, failed } = useWholeCall(sent)
   const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
+  const pictures = useStepImages(output?.images ?? [])
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -248,6 +253,8 @@ function CallDetail(sent: Call) {
         </div>
       )}
       {failed && <div className="text-xs text-danger">Could not load what it printed.</div>}
+      {/* The images it read or made, as the agent saw them. */}
+      {pictures.length > 0 && <ImageTiles tiles={pictures.map(picture => ({ key: picture.name, src: picture.src, name: picture.label }))} />}
     </GivenDetail>
   )
 }
@@ -529,6 +536,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
+  const pictures = useStepImages(stepsImages(calls))
   if (shown.length === 0) return null
   if (calls.length === 0 || (shown.length === 1 && shown[0]!.type === 'thought')) {
     return (
@@ -563,8 +571,13 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
             {head}
           </div>
         )}
-        {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
-        {!one && groupAt !== undefined && <span className="ml-auto hidden shrink-0 pl-2 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
+        {(!one && groupAt !== undefined) || pictures.length > 0 ? (
+          <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+            {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
+            {!one && groupAt !== undefined && <span className="hidden text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
+            {pictures.length > 0 && <StepImages pictures={pictures} />}
+          </span>
+        ) : null}
       </div>
       {open &&
         (only?.type === 'action' ? (
@@ -575,5 +588,65 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
           </div>
         ))}
     </div>
+  )
+}
+
+/** An image a call read or made, as the chat shows it: where the page loads it, and its file's name. */
+interface StepImage {
+  name: string
+  src: string
+  label: string
+}
+
+/** The images the calls read or made, each once, from this computer's store; none where no module keeps images. */
+function useStepImages(images: readonly KeptImage[]): StepImage[] {
+  const store = useImageStore()
+  if (!store) return []
+  const seen = new Set<string>()
+  return images.flatMap(image => {
+    if (seen.has(image.name)) return []
+    seen.add(image.name)
+    const label = image.path !== undefined ? image.path.slice(image.path.lastIndexOf('/') + 1) : 'Image'
+    return [{ name: image.name, src: store.option.src(image.name), label }]
+  })
+}
+
+/** The images the calls of a stretch of steps read or made, at the end of the line that stands for it: a turn folded to its line. */
+export function CallImages({ images }: { images: readonly KeptImage[] }) {
+  const pictures = useStepImages(images)
+  return pictures.length > 0 ? <StepImages pictures={pictures} /> : null
+}
+
+/** The images the calls among `steps` read or made, the newest last. */
+export function stepsImages(steps: readonly ToolStep[]): KeptImage[] {
+  return steps.flatMap(step => (step.type === 'action' ? (step.output?.images ?? []) : []))
+}
+
+/**
+ * The images the steps of a row read or made, as Claude Code on the web shows one: small, at the
+ * row's end, the newest last. A click shows one large, its file's name under it.
+ */
+function StepImages({ pictures }: { pictures: readonly StepImage[] }) {
+  const [shown, setShown] = useState<StepImage | null>(null)
+  return (
+    <>
+      <span role="group" aria-label="Images" className="-my-1 flex items-center gap-1">
+        {pictures.map(picture => (
+          <StepThumbnail key={picture.name} picture={picture} onOpen={() => setShown(picture)} />
+        ))}
+      </span>
+      <ImageViewer src={shown?.src} name={shown?.label} onClose={() => setShown(null)} />
+    </>
+  )
+}
+
+function StepThumbnail({ picture, onOpen }: { picture: StepImage; onOpen: () => void }) {
+  const [broken, setBroken] = useState(false)
+  // One this computer no longer keeps (a record from another computer) is no thumbnail.
+  if (broken) return null
+  return (
+    <button type="button" title={picture.label} aria-label={`Open ${picture.label}`} onClick={onOpen} className="focus-ring size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md bg-white ring-1 ring-hairline">
+      <img src={picture.src} alt="" draggable={false} onError={() => setBroken(true)} className="size-full object-cover" />
+    </button>
   )
 }

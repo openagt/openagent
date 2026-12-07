@@ -89,7 +89,11 @@ export function phoneScreen(): () => void {
  */
 export const MARKDOWN_RENDER: Mounted<UiRender> = {
   kind: 'markdown',
-  Render: ({ text, look = 'chat' }: UiMarkdownProps) => <span data-markdown-look={look}>{text}</span>,
+  Render: ({ text, look = 'chat', images, typed }: UiMarkdownProps) => (
+    <span data-markdown-look={look} data-typed={typed ? '' : undefined} data-images={images !== undefined ? JSON.stringify(images) : undefined}>
+      {text}
+    </span>
+  ),
   package: '@openagt/ui-renderer-markdown',
   projects: [],
   computer: true,

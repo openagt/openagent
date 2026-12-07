@@ -17,7 +17,21 @@ interface Inline {
   text: string
 }
 
-/** The words, unescaped. */
+/** What of markdown-it a text pasted or loaded into the box is read with: its images' rendering. */
+interface MarkdownReader {
+  renderer: { rules: Record<string, ((tokens: ImageToken[], at: number) => string) | undefined> }
+  utils: { escapeHtml: (text: string) => string }
+}
+
+interface ImageToken {
+  content: string
+  attrGet: (name: string) => string | null
+}
+
+/**
+ * The words, unescaped. An image in a text pasted or loaded into the box (`![logo](logo.svg)`) is
+ * its words too: the box draws no images, and read as markdown it was dropped, with the person's words.
+ */
 export const TypedText = Text.extend({
   addStorage() {
     return {
@@ -25,7 +39,15 @@ export const TypedText = Text.extend({
         serialize(state: Writer, node: Inline) {
           state.text(node.text, false)
         },
-        parse: {},
+        parse: {
+          setup(md: MarkdownReader) {
+            md.renderer.rules['image'] = (tokens, at) => {
+              const image = tokens[at]!
+              const title = image.attrGet('title')
+              return md.utils.escapeHtml(`![${image.content}](${image.attrGet('src') ?? ''}${title ? ` "${title}"` : ''})`)
+            }
+          },
+        },
       },
     }
   },
