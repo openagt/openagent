@@ -75,13 +75,10 @@ export interface AgentCliParser {
   /** Stop one task the agent runs (a command in the background, a subagent), by the id the parser said it by; the agent goes on. */
   stopTask?(task: string): void
   /**
-   * Ask the agent to end its turn where it is; its turn's result then says `stopped`. False when
-   * it cannot be asked, and its process is ended instead. `'kept'` when no turn is going (the agent
-   * waits on work in the background): nothing is asked, and that work goes on, each task stopped by its own ■.
+   * Ask the agent to end its turn where it is, and the work it runs in the background with it; its
+   * turn's result then says `stopped`. False when it cannot be asked, and its process is ended instead.
    */
-  stop?(): boolean | 'kept'
-  /** The agent heard the stop asked of it ({@link stop}) and ended its turn, its work in the background going on: the process is not ended for it. */
-  stopLanded?(): boolean
+  stop?(): boolean
   /** What the agent runs now and has not finished, each command as it wrote it: what a restart cuts off ({@link DriverTurn.cutOff}). */
   running?(): string[]
   /** The turn is settled, however it ended (an answer, an exit, a kill): let go of what the parser holds, a timer of its own. */
@@ -253,25 +250,16 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     // Stop: the agent is asked to end its turn, and its process is ended only when it cannot be
     // asked or does not end it in time.
     let stopTimer: ReturnType<typeof setTimeout> | undefined
-    // OpenAgent stops to start again: the turn ends, and the agent's process with it, its work in the background too.
-    const restarting = (): boolean => opts.stop?.reason === FOR_RESTART
-    let endedForRestart = false
-    // What the agent was running as the restart came, before stopping it ends any of it.
+    // What the agent was running as OpenAgent's restart came, before stopping it ends any of it.
     let cutOff: string[] = []
     const onStop = () => {
       if (settled) return
-      if (restarting()) cutOff = parser.running?.() ?? []
+      if (opts.stop?.reason === FOR_RESTART) cutOff = parser.running?.() ?? []
       const asked = parser.stop?.()
-      // Nothing going to stop: what the agent runs in the background goes on, unless OpenAgent restarts.
-      if (asked === 'kept') {
-        if (!restarting()) return
-        endedForRestart = true
-        terminate()
-        return
-      }
       if (asked) {
+        // Not unref'd: it is what ends a turn whose agent never ends it, so it holds the process until
+        // then. The turn's end lets go of it.
         stopTimer = setTimeout(terminate, STOP_GRACE_MS)
-        stopTimer.unref?.()
         return
       }
       terminate()
@@ -293,13 +281,6 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
           if (event.type === 'steered' && event.id !== undefined) reading?.landed(event.id)
           opts.emit(event)
         }
-        // The agent ended its turn on the stop and waits on its work in the background: nothing is left to end by force,
-        // unless OpenAgent restarts, which ends that work too.
-        if (stopTimer !== undefined && parser.stopLanded?.()) {
-          clearTimeout(stopTimer)
-          stopTimer = undefined
-          if (restarting()) terminate()
-        }
       })
     }
     if (child.stderr) {
@@ -308,7 +289,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     const closed = (code: number | null, held: PromptLine[]): void => {
       if (settled) return
-      const turn: DriverTurn = { ...parser.result(), ...(endedForRestart ? { stopped: true as const } : {}), ...(held.length > 0 ? { held } : {}), ...(cutOff.length > 0 ? { cutOff } : {}) }
+      const turn: DriverTurn = { ...parser.result(), ...(held.length > 0 ? { held } : {}), ...(cutOff.length > 0 ? { cutOff } : {}) }
       const failure = parser.failure?.()
       // A non-zero exit is a failed turn even when the agent streamed some text
       // first: the loop gates on the outcome, so a crash mid-build must not pass

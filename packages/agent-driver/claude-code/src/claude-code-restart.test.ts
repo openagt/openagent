@@ -5,18 +5,30 @@ import { FOR_RESTART, restartOf, restartedPrompt } from '@openagt/hooks'
 import type { SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
 import { ClaudeCodeDriver } from './claude-code.js'
 
-// An OpenAgent restart ends a Claude Code turn idle on a command in the background: the turn names
-// that command as cut off, so the line that resumes the run (and the chat's note of it) says it.
+// An OpenAgent restart ends a Claude Code turn idle on a command in the background, and the command
+// with it: the turn names that command as cut off, so the line that resumes the run (and the chat's
+// note of it) says it.
 
-/** A fake `claude` whose agent runs a command in the background and idles on it, as Claude Code 2.1.330 does; killed, it exits. */
-function claudeIdleOnACommand(idle: () => void): SpawnLike {
+/**
+ * A fake `claude` whose agent runs a command in the background and idles on it, as Claude Code
+ * 2.1.330 does: asked to stop the command's task, it says the task gone; its stdin closed, it exits,
+ * as the installed claude does (`claude-code-steer-wire.test.ts`); killed, it exits. What it was
+ * asked over stdin, and whether it was killed, are in `seen`.
+ */
+function claudeIdleOnACommand(idle: () => void, seen: { requests: unknown[]; killed: boolean }): SpawnLike {
   return () => {
     const stdout = new PassThrough()
     const say = (line: object): void => void stdout.write(JSON.stringify({ ...line, session_id: 'r1' }) + '\n')
     const stdin = new Writable({
       write(chunk, _e, cb) {
         for (const line of String(chunk).split('\n').filter(Boolean)) {
-          if ((JSON.parse(line) as { type?: string }).type !== 'user') continue
+          const said = JSON.parse(line) as { type?: string; request?: { subtype?: string; task_id?: string } }
+          if (said.type === 'control_request') {
+            seen.requests.push(said.request)
+            if (said.request?.subtype === 'stop_task') say({ type: 'system', subtype: 'background_tasks_changed', tasks: [] })
+            continue
+          }
+          if (said.type !== 'user') continue
           say({ type: 'system', subtype: 'init', model: 'claude-opus-5-5' })
           say({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'sleep 150 && echo finished', run_in_background: true } }] } })
           say({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'Wait 150 seconds' }] })
@@ -26,6 +38,10 @@ function claudeIdleOnACommand(idle: () => void): SpawnLike {
           say({ type: 'result', subtype: 'success', is_error: false, result: 'It runs in the background now.' })
           setImmediate(idle)
         }
+        cb()
+      },
+      final(cb) {
+        stdout.end()
         cb()
       },
     })
@@ -38,6 +54,7 @@ function claudeIdleOnACommand(idle: () => void): SpawnLike {
         return proc
       },
       kill: () => {
+        seen.killed = true
         stdout.end()
         return true
       },
@@ -46,12 +63,17 @@ function claudeIdleOnACommand(idle: () => void): SpawnLike {
   }
 }
 
-test('a restart while the agent idles on a command in the background names that command as cut off, for the line that resumes the run', async () => {
+test('a restart while the agent idles on a command in the background ends the command and the turn at once, and names the command as cut off, for the line that resumes the run', async () => {
   const stop = new AbortController()
-  const driver = new ClaudeCodeDriver({ spawn: claudeIdleOnACommand(() => stop.abort(FOR_RESTART)) })
+  const seen = { requests: [] as unknown[], killed: false }
+  const driver = new ClaudeCodeDriver({ spawn: claudeIdleOnACommand(() => stop.abort(FOR_RESTART), seen) })
   const session = await driver.start({ cwd: '/empty', stop: stop.signal })
+  const started = Date.now()
   const turn = await session.prompt('Run `sleep 150 && echo finished` and tell me what it printed.')
   assert.equal(turn.stopped, true)
+  assert.deepEqual(seen.requests.filter(request => (request as { subtype?: string }).subtype?.startsWith('stop')), [{ subtype: 'stop_task', task_id: 'b1' }], 'the command is stopped')
+  assert.equal(seen.killed, false, 'the CLI exited on its own, not killed after the grace')
+  assert.ok(Date.now() - started < 5_000, `ended in ${Date.now() - started} ms`)
   assert.deepEqual(turn.cutOff, ['sleep 150 && echo finished'])
   assert.deepEqual(restartOf(restartedPrompt(turn.cutOff ?? [], true))?.cutOff, ['sleep 150 && echo finished'])
 })

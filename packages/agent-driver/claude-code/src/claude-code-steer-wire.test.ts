@@ -8,16 +8,21 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { appendInbox } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import { FOR_RESTART, type DriverEvent } from '@openagt/hooks'
 
 // How Claude Code takes a message mid-turn (a stream-json user line it queues and repeats under
 // `--replay-user-messages` once it read it) and the person's Stop (the `interrupt` request) is no
 // documented interface. This runs the `claude` on this machine against a stand-in for Anthropic's
 // API whose model runs one shell command, so a CLI that changes either fails here, and costs
-// nothing. Skipped where no `claude` is installed.
+// nothing. It starts the real `claude`, which the test runner's stand-in first on PATH hands on only
+// when told to: only where a person asks for the tests that reach past this repository,
+// `OPENAGENT_NETWORK_TESTS=1`, and `claude` is installed.
 
-const installed = spawnSync('claude', ['--version'], { encoding: 'utf8' })
-const skip = installed.status === 0 ? false : 'no `claude` on PATH: the wire test of steering did not run'
+/** What the real `claude` is started with: the test runner's stand-in hands it on. */
+const REAL = { OPENAGENT_TEST_REAL_AGENT: '1' }
+const asked = process.env['OPENAGENT_NETWORK_TESTS'] === '1'
+const installed = asked && spawnSync('claude', ['--version'], { encoding: 'utf8', env: { ...process.env, ...REAL } }).status === 0
+const skip = !asked ? 'starts the real `claude`: OPENAGENT_NETWORK_TESTS=1' : installed ? false : 'no `claude` on PATH: the wire test of steering did not run'
 
 /**
  * Anthropic's Messages API, as far as `claude` needs it: a call with no tool result in it yet is
@@ -75,6 +80,7 @@ async function wired(command: string, { background = false, backgroundWaitMs }: 
   const kill = new AbortController()
   const stop = new AbortController()
   const env = {
+    ...REAL,
     PATH: process.env['PATH'],
     HOME: home,
     CLAUDE_CONFIG_DIR: join(home, '.claude'),
@@ -113,6 +119,20 @@ async function wired(command: string, { background = false, backgroundWaitMs }: 
       rmSync(cwd, { recursive: true, force: true })
     },
   }
+}
+
+/** Once the driver said the agent idles on its command in the background. */
+function idleOnItsCommand(events: readonly DriverEvent[]): Promise<void> {
+  return within(
+    new Promise<void>(resolve => {
+      const timer = setInterval(() => {
+        if (!events.some(e => e.type === 'background' && e.tasks.length > 0)) return
+        clearInterval(timer)
+        resolve()
+      }, 100)
+    }),
+    'go idle on its command',
+  )
 }
 
 test('the installed claude reads a message sent mid-turn at its next step, and says so', { skip, timeout: 120_000 }, async () => {
@@ -191,5 +211,47 @@ test("the installed claude idle on a command in the background stops that comman
     assert.ok(!wire.events.some(e => e.type === 'notice' && e.message.includes('still ran')), 'stopped by its ■, not by the wait')
   } finally {
     wire.done()
+  }
+})
+
+test('the installed claude idle on a command in the background, stopped, ends its turn at once, stopped, and the command with it', { skip, timeout: 120_000 }, async () => {
+  // Its own length, so the processes it leaves running, if any, are this test's alone.
+  const seconds = 600 + Math.floor(Math.random() * 1000)
+  const command = `sleep ${seconds}`
+  const wire = await wired(command, { background: true })
+  try {
+    const turn = wire.session.prompt('Go.')
+    await idleOnItsCommand(wire.events)
+    assert.equal(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command runs in the background')
+    const pressed = Date.now()
+    wire.stop.abort()
+    const done = await within(turn, 'end the stopped turn')
+    assert.equal(done.stopped, true)
+    assert.ok(Date.now() - pressed < 8_000, `stopped in ${Date.now() - pressed} ms, not killed after the grace`)
+    assert.notEqual(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command in the background ended with the turn')
+    assert.ok(!wire.events.some(e => e.type === 'error'), JSON.stringify(wire.events.filter(e => e.type === 'error')))
+  } finally {
+    wire.done()
+    spawnSync('pkill', ['-f', `^${command}$`])
+  }
+})
+
+test('the installed claude idle on a command in the background, stopped for an OpenAgent restart, ends its turn at once, the command with it, and names it as cut off', { skip, timeout: 120_000 }, async () => {
+  const seconds = 600 + Math.floor(Math.random() * 1000)
+  const command = `sleep ${seconds}`
+  const wire = await wired(command, { background: true })
+  try {
+    const turn = wire.session.prompt('Go.')
+    await idleOnItsCommand(wire.events)
+    const pressed = Date.now()
+    wire.stop.abort(FOR_RESTART)
+    const done = await within(turn, 'end the turn stopped for the restart')
+    assert.equal(done.stopped, true)
+    assert.deepEqual(done.cutOff, [command])
+    assert.ok(Date.now() - pressed < 8_000, `stopped in ${Date.now() - pressed} ms, not killed after the grace`)
+    assert.notEqual(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command in the background ended with the turn')
+  } finally {
+    wire.done()
+    spawnSync('pkill', ['-f', `^${command}$`])
   }
 })
