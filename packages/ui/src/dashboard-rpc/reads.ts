@@ -6,12 +6,13 @@ import { doingOf, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRu
 import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
 import { buildOverview, buildRecentAgents, type FoundAgent, type Overview, type RecentAgent } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
+import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { crawlRepoFiles } from '../project.js'
 import { contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
-import type { RunEvent, ProjectRef, RunRef } from '@openagt/hooks'
+import { callerNow, type RunEvent, type ProjectRef, type RunRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
 
@@ -135,8 +136,9 @@ export async function onDocs(projectId: string): Promise<WorkspaceDoc[]> {
 }
 
 /** The cross-project Overview (#437): what is running now, and recent projects. */
-export async function onOverview(): Promise<Overview> {
-  return withProjects(projects => buildOverview(projects))
+export function onOverview(): Promise<Overview> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
+  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects)))
 }
 
 /** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail. */
@@ -178,8 +180,11 @@ async function pooledRuns(limit?: number): Promise<RecentAgent[]> {
  * empty because the git host was unreachable is not a baseline — taking it for one announces the whole
  * backlog the moment the git host answers.
  */
-export async function onWaiting(): Promise<ProjectionRead<Waiting>> {
-  return withProjects(async projects => buildWaiting(projects, {}, await resolveProjectPath(SESSIONS_ID).catch(() => undefined)))
+export function onWaiting(): Promise<ProjectionRead<Waiting>> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own: who waits is said by whom it is for.
+  return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, () =>
+    withProjects(async projects => buildWaiting(projects, {}, await resolveProjectPath(SESSIONS_ID).catch(() => undefined))),
+  )
 }
 
 /**

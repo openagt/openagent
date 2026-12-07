@@ -3,6 +3,8 @@ import { refreshLoginShellPath } from '../shell-path.js'
 import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { resolveProjectPath } from './context.js'
+import { keptRead } from '../dashboard/kept-reads.js'
+import { callerNow } from '@openagt/hooks'
 
 // What needs the person (#2394, `app.attention`), as the shell draws it in its own chrome: the
 // onboarding card, the line above the message box, the person's menu and the dot on their
@@ -12,7 +14,12 @@ import { resolveProjectPath } from './context.js'
  * What every module on says needs the person: about this computer, and with a project, about it,
  * for the run options picked in its launcher. A project not known here is asked about as none.
  */
-export async function onAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
+export function onAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
+  // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a machine shared by a team.
+  return keptRead(`onAttention:${callerNow()?.login ?? ''}:${JSON.stringify([projectId, options ?? null])}`, () => readAttention(projectId, options))
+}
+
+async function readAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
   const hooks = await distributionHooks()
   let project: ProjectRef | undefined
   if (projectId !== null && projectId !== SESSIONS_ID) {
