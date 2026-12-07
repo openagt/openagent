@@ -13,7 +13,7 @@ import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
 import { isBareCommand, nameRun } from './title.js'
 import { Told } from './told.js'
-import { fromLine, stoppedLine } from './who.js'
+import { fromLine } from './who.js'
 import { pausedFor } from './paused-for.js'
 
 /**
@@ -233,10 +233,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const opening = first
           first = false
           // What goes with it besides the words: what the conversation was not told yet, or all of it for one that starts afresh.
-          // Who it is from, when that is not the session's person, and who stopped the run, when its first message goes on after a Stop.
-          const who = [...(opening ? [stoppedLine(leg.stoppedBy)] : []), fromLine(by, leg.mark.startedFor)].filter(line => line !== undefined)
+          // Who it is from, when that is not the session's person.
+          const from = fromLine(by, leg.mark.startedFor)
           const extras = (): DriverPromptOptions => {
-            const handed = [...who, ...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
+            const handed = [...(from !== undefined ? [from] : []), ...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
             const listed = opening ? told.newSkills(skills) : []
             return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
           }

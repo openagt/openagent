@@ -1590,19 +1590,25 @@ describe('EventList an agent waiting on work in the background', () => {
     { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', description: 'Run the tests', command: 'pnpm test > /tmp/test.log 2>&1', since: '2026-11-21T19:13:10.000Z' }] }, at: '2026-11-21T19:13:12.000Z' },
   ]
 
-  test('says at once that Stop was pressed, and who pressed it, in place of what it waits on, until the turn ends', () => {
-    const stop: RunEvent = { kind: 'act', act: 'Stopped', by: { login: 'suleimansh', name: 'Suleiman Shahbari' }, at: '2026-11-21T19:14:00.000Z' }
-    const { rerender } = render(<EventList events={[...waiting, stop]} working stick={false} />)
+  test("says at once that Stop was pressed, and who pressed it when that is not the session's person, in place of what it waits on, until the turn ends", () => {
+    const stop: RunEvent = { kind: 'act', act: 'Stopped', by: { login: 'brillout', name: 'Rom' }, at: '2026-11-21T19:14:00.000Z' }
+    const { rerender } = render(<EventList events={[...waiting, stop]} working person="suleimansh" stick={false} />)
     const line = screen.getByTestId('live-line')
-    expect(line.textContent).toBe('Stop pressed by Suleiman, stopping…')
+    expect(line.textContent).toBe('Stop pressed by Rom, stopping…')
     expect(line.textContent).not.toContain('Waiting on')
     // A Stop of an earlier turn says nothing of this one.
-    rerender(<EventList events={[stop, ...waiting]} working stick={false} />)
+    rerender(<EventList events={[stop, ...waiting]} working person="suleimansh" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toContain('Waiting on a background command:')
     // Ended, the rule says it.
-    rerender(<EventList events={[...waiting, stop, { kind: 'end', ok: false, stopped: true }]} stick={false} />)
+    rerender(<EventList events={[...waiting, stop, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
     expect(screen.queryByText(/stopping…/)).toBeNull()
-    expect(screen.getByText('Stopped by Suleiman')).toBeTruthy()
+    expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+    // The session's own person's Stop names nobody.
+    const own: RunEvent = { ...stop, by: { login: 'SuleimanSh', name: 'Suleiman Shahbari' } }
+    rerender(<EventList events={[...waiting, own]} working person="suleimansh" stick={false} />)
+    expect(screen.getByTestId('live-line').textContent).toBe('Stop pressed, stopping…')
+    rerender(<EventList events={[...waiting, own, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
+    expect(screen.getByText('Stopped')).toBeTruthy()
   })
 
   test('says which command it waits on and how long that has run, until the agent wakes', () => {
