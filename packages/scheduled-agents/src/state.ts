@@ -54,6 +54,8 @@ export interface ListedCommand {
   editable?: true
   /** The plugin whose skill schedules the command, for one of a plugin's skills, not the project's. */
   plugin?: string
+  /** How far its runs publish where a person picked no level, when its skill says. */
+  publish?: Publish
   /** The coding agent the command is made for: the one its skill names, else Claude Code when it can run the command, else the one that can. */
   agent: AgentName
   /** The model its skill names, when it names one. */
@@ -66,7 +68,7 @@ export interface ListedCommand {
 
 /** A command as a dashboard lists it: what its skill says; not this machine's switch or picks, which the state carries, nor its runs, which the records do. */
 export function listed(command: ScheduledCommand): ListedCommand {
-  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
+  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.publish !== undefined ? { publish: command.publish } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
 }
 
 /** One tick as the state remembers it. */
@@ -290,16 +292,16 @@ export function withPacePicked(state: State, command: string, pace: { work: true
 }
 
 /**
- * This machine's publish pick for a scheduled command: what a person picked here, else commit. The
- * state is a file a person may edit: a word that is no pick is no pick.
+ * This machine's publish pick for a scheduled command: what a person picked here, else the level its
+ * skill says, else commit. The state is a file a person may edit: a word that is no pick is no pick.
  */
-function publishPick(state: State, command: string): PublishPick {
-  const pick = state.publishes?.[command]
-  return pick !== undefined && PUBLISH_PICKS.includes(pick) ? pick : DEFAULT_PUBLISH
+function publishPick(state: State, command: Pick<ScheduledCommand, 'name' | 'publish'>): PublishPick {
+  const pick = state.publishes?.[command.name]
+  return pick !== undefined && PUBLISH_PICKS.includes(pick) ? pick : (command.publish ?? DEFAULT_PUBLISH)
 }
 
-/** How far a run of a scheduled command publishes on this machine: its publish pick here; absent for nothing. */
-export function publishInForce(state: State, command: string): Publish | undefined {
+/** How far a run of a scheduled command publishes on this machine: its publish pick here, else its skill's level; absent for nothing. */
+export function publishInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'publish'>): Publish | undefined {
   const pick = publishPick(state, command)
   return pick === 'nothing' ? undefined : pick
 }

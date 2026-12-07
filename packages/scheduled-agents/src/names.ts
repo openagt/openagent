@@ -47,7 +47,7 @@ export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How far a run of a scheduled command publishes on a machine where nobody picked a level for it: it commits its work and pushes nothing. */
+/** How far a run of a scheduled command publishes on a machine where nobody picked a level for it, and its skill names none: it commits its work and pushes nothing. */
 export const DEFAULT_PUBLISH = 'commit'
 
 /**

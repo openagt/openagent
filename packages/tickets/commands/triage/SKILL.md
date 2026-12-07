@@ -4,7 +4,7 @@ description: Put the tickets whose plan says they are ready on the project's age
 disable-model-invocation: true
 schedule:
   - word: quick
-    every: 6h
+    every: 30m
     waits-for: when a planned ticket is a quick win and is not waiting, claimed, in review or queued
     when: |-
       tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and .effort <= 2 and .uncertainty <= 2 and (.file as $f | $q | any(contains($f)) | not)) | .file]'

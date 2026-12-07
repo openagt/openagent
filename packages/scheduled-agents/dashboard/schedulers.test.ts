@@ -21,6 +21,11 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
   })
 
+  test("until a person picks a level here, a command publishes as far as its skill says, else commits; a word that is no level is none", () => {
+    const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue', publish: 'pr' }, { command: 'triage', every: '1h', publish: 'push' }, { command: 'tidy', every: '1d', publish: 'pr' }], publishes: { tidy: 'commit' } })
+    expect(row.commands.map(c => [c.command, c.publish])).toEqual([['work-queue', 'pr'], ['triage', 'commit'], ['tidy', 'commit']])
+  })
+
   test("a scheduled command carries the pace a person set for it on this machine", () => {
     const since = '2026-10-08T07:00:00.000Z'
     const row = schedulerRow(GEMSTACK, { ...STATUS, paces: { 'post-merge-cleanup': { every: '2d', at: '10:00', since }, 'work-queue': { work: true }, gone: { every: '1h', since } } })

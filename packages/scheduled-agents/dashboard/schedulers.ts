@@ -39,7 +39,7 @@ export interface SchedulerCommand {
   checkEvery?: string
   /** Whether it runs on this machine: off until a person switched it on here. */
   on: boolean
-  /** How far a run of the command publishes on this machine: the pick made here, commit until one is made. */
+  /** How far a run of the command publishes on this machine: the pick made here, until one is made the level its skill names, else commit. */
   publish: PublishPick
   /** This machine's pace for the command, where a person set one: it stands in for the skill's interval. */
   pace?: PacePick
@@ -261,7 +261,8 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['waitsFor'] === 'string' ? { waitsFor: row['waitsFor'] } : {}),
       ...(typeof row['checkEvery'] === 'string' ? { checkEvery: row['checkEvery'] } : {}),
       on: isTime(switches[command]),
-      publish: isPick(picked) ? picked : DEFAULT_PUBLISH,
+      // Until a person picks, the level the skill names, else commit: the same rule the scheduler follows.
+      publish: isPick(picked) ? picked : isPick(row['publish']) && row['publish'] !== 'nothing' ? row['publish'] : DEFAULT_PUBLISH,
       ...(isPace(paces[command]) ? { pace: paces[command] as PacePick } : {}),
       ...(isAgents(row['agents']) && row['agents'] > 1 ? { skillAgents: row['agents'] } : {}),
       ...(isAgents(agents[command]) ? { agents: agents[command] } : {}),

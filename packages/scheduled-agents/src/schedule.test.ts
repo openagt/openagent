@@ -332,6 +332,12 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
+test('a row may name how far its runs publish where nobody picked a level, one of the levels a run is given', () => {
+  assert.equal(read('work-queue', skill('work-queue', 'schedule:\n  when: npx queue\n  publish: pr\n')).commands[0]?.publish, 'pr')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.publish, undefined, 'a row that says nothing commits')
+  for (const level of ['nothing', 'push', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  publish: ${level}\n`)).unreadable[0]?.reason, 'publish is one of commit, branch, pr, merge', level)
+})
+
 test('a row may let its check run more often than the minute\'s tick, in seconds, and the listing says how often', () => {
   const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n')).commands
   assert.deepEqual(row?.checkEvery, { ms: 15_000, text: '15s' })

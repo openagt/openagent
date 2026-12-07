@@ -232,8 +232,8 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // A skill's run is handed what its check found, an item's run its words; an automation kept on this machine, its text first.
   const said = item && found ? { ...found, stdout: item.start.text } : found
   const attached = command.text !== undefined ? ownAttached(command.text, said) : said ? checkFound(said.stdout, said.lastRun) : undefined
-  // The publish level in force, this machine's pick, goes on the marker and to the run: the agent is told it after its prompt.
-  const level = publishInForce(deps.state, command.name)
+  // The publish level in force, this machine's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
+  const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
   const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
