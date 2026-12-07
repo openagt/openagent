@@ -1,0 +1,372 @@
+import { answeredQuestion, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent } from '@openagt/hooks'
+import type { CallOutput, ToolStep } from './tool-calls.js'
+import { pendingChoices } from './live-state.js'
+import { isOpenAgentsPrompt } from './row-words.js'
+import { isStopAct } from './who-acted.js'
+
+// What the session's chat reads off the run's log, apart from how it draws it: which events are
+// rows, how a run of the agent's steps folds into one, what its questions and turns came to, and
+// what the agent waits on.
+
+// The conversation text — the user's prompt and the agent's reply. Both are rendered as Markdown:
+// the agent writes in Markdown, and a prompt may too.
+export function messageText(e: RunEvent): string | null {
+  if (e.kind !== 'driver') return null
+  // The prompt OpenAgent resumes a run with after it restarted, or after a usage limit, is its note, not the person's message (row-words.ts).
+  if (e.event.type === 'start') return isOpenAgentsPrompt(e.event.prompt) ? null : e.event.prompt
+  if (e.event.type === 'text') return e.event.text
+  return null
+}
+
+/** Grouping key for a run of same-kind rows: the user's prompt stands apart from the agent's work. */
+export function rowGroup(e: RunEvent): string {
+  if (e.kind === 'driver') return e.event.type === 'start' || e.event.type === 'steered' ? 'you' : 'agent'
+  return e.kind
+}
+
+/** A message the person sent while the agent worked, as it landed between two of its steps: theirs, in the turn. */
+export function steeredText(e: RunEvent): string | undefined {
+  return e.kind === 'driver' && e.event.type === 'steered' ? e.event.text : undefined
+}
+
+/** The later of two times, either one absent. */
+export function later(a: string | undefined, b: string | undefined): string | undefined {
+  if (a === undefined || b === undefined) return a ?? b
+  return Date.parse(a) >= Date.parse(b) ? a : b
+}
+
+/** A driver `start` opens a fresh prompt turn. */
+export function isTurnBoundary(e: RunEvent): boolean {
+  return e.kind === 'driver' && e.event.type === 'start'
+}
+
+/**
+ * Whether a row reports a failure, which reads in red (#1199). Two shapes say it: the agent (or
+ * its transport) erroring mid-run, and the agent settling badly. A *stopped* run is neither, since
+ * the user asked for that, and neither is a run *waiting* on the question it ended on (#1774): both
+ * stay neutral rather than being coloured like a fault.
+ */
+export function isFailure(e: RunEvent): boolean {
+  if (e.kind === 'driver') return e.event.type === 'error'
+  // An error the agent reported itself (#1500) is a failure like any other: the log already has
+  // one red lane, and a second vocabulary for the same thing would only make both quieter.
+  if (e.kind === 'error') return true
+  return e.kind === 'end' && !e.ok && !e.stopped && !e.waiting && !e.paused
+}
+
+/**
+ * The log in its turns, each opened by its prompt (#1170): what a run writes before its first
+ * prompt is the first turn's, under it, so the log reads as "what I asked, then everything that
+ * followed". A later turn stays where it happened. A message being sent is its turn's prompt
+ * already, where its own line will stand: first in a run with no prompt yet, else last. `cut`: the
+ * events are not the log from its first line (`EventList`'s `before`).
+ */
+export function inTurns(events: RunEvent[], sent: RunEvent | undefined, cut = false): RunEvent[] {
+  // Lines that start after the log's first are no run's opening: what stands before their first prompt is the end of the turn before it.
+  const at = cut ? 0 : events.findIndex(isTurnBoundary)
+  if (at < 0) return sent === undefined ? events : [sent, ...events]
+  const turns = at === 0 ? events : [events[at]!, ...events.slice(0, at), ...events.slice(at + 1)]
+  return sent === undefined ? turns : [...turns, sent]
+}
+
+/** The one gate every question of a run's diary is to the chat. */
+const RUN_GATE = 'question'
+
+/** The gate a question is to the chat: its own id, or, for a question of the run's diary (whose id is its line's time), the run's one gate. */
+export function chatGate(choice: { id: string; at?: string | undefined }): string {
+  return choice.id === choice.at ? RUN_GATE : choice.id
+}
+
+/** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
+type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; passed?: true }
+
+/**
+ * Fold the log's choice traffic: which gates are a ✓ card, and which lines are no row.
+ *
+ * Only the LAST firing of a gate id is special — `pendingChoices` replaces a re-fired gate in
+ * place, so an earlier firing is history and keeps its text. An open gate (no resolution, no
+ * `end` after it) is the question's card, asked in the flow. A resolved one collapses to the ✓ card, and the
+ * `choice-resolved` line that told its story is hidden — the card says it better. One answered by
+ * the prompt that resumed the agent is no row: that prompt is drawn as the question and its answer. A gate closed by `end` without an answer (#1359: its audience is gone) stays text —
+ * a control nobody reads must not look answerable. Earlier firings' "✓ chose" lines stay put:
+ * they are the only record of a superseded decision.
+ */
+export function foldChoiceRows(events: RunEvent[]): {
+  rows: Map<RunEvent, ChoiceRow>
+  hidden: Set<RunEvent>
+} {
+  const rows = new Map<RunEvent, ChoiceRow>()
+  const hidden = new Set<RunEvent>()
+  const lastFiring = new Map<string, { e: RunEvent; at: number }>()
+  const lastResolved = new Map<string, { e: Extract<RunEvent, { kind: 'choice-resolved' }>; at: number }>()
+  events.forEach((e, at) => {
+    if (e.kind === 'choice') lastFiring.set(chatGate(e), { e, at })
+    else if (e.kind === 'choice-resolved') lastResolved.set(e.id, { e, at })
+  })
+  // A question answered in its card: every firing of it, not only the last. A run's questions are
+  // one gate here, so an earlier question is an earlier firing.
+  const answered = new Set(events.flatMap(e => (isTurnBoundary(e) ? [answeredQuestion((e as { event: { prompt: string } }).event.prompt)?.question] : [])))
+  for (const e of events) if (e.kind === 'choice' && answered.has(e.title)) hidden.add(e)
+  const open = new Set(pendingChoices(events).map(c => c.id))
+  for (const [id, firing] of lastFiring) {
+    if (hidden.has(firing.e)) continue
+    const { kind: _kind, ...choice } = firing.e as { kind: 'choice' } & ChoiceRequest
+    const resolved = lastResolved.get(id)
+    if (open.has(choice.id)) {
+      rows.set(firing.e, { choice })
+    } else if (resolved && resolved.at > firing.at) {
+      // A resolution from BEFORE this firing answered an earlier gate, not this one — a gate
+      // re-fired and then closed by `end` must not wear a pick it never received.
+      rows.set(firing.e, { choice, pick: resolved.e.picked })
+      hidden.add(resolved.e)
+    } else if (events.slice(firing.at + 1).some(isTurnBoundary)) {
+      // Not answered in its card: the person wrote a message instead.
+      rows.set(firing.e, { choice, passed: true })
+    }
+  }
+  return { rows, hidden }
+}
+
+/**
+ * The message a question may yet follow: a turn's last message, while the turn has not ended, with
+ * nothing after it but what counts or times the turn. The run says the question its block asks only
+ * once the agent's process is done, about a second later; till then its block is left out as it is
+ * once the question came. A turn that ended without one shows its block as written: nothing came of it.
+ */
+export function replyBeforeEnd(events: readonly RunEvent[]): RunEvent | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind === 'choice' || e.kind === 'end' || isTurnBoundary(e)) return undefined
+    if (e.kind !== 'driver' || ('subagent' in e.event && e.event.subagent !== undefined)) continue
+    if (e.event.type === 'action') return undefined
+    // A message with no words (a coding agent may end a turn with one) is not the turn's last word.
+    if (e.event.type !== 'text' || e.event.text.trim() === '') continue
+    return e
+  }
+  return undefined
+}
+
+/**
+ * The ends that are no row: a clean one and one waiting on an answer. The agent's last message is
+ * how a clean turn ends, and the question's card is how a waiting one does; a line under them said
+ * it twice. One the person stopped is a thin rule where they stopped it, as T3 Code's chat has it:
+ * the turn above it did not finish, and nothing else in the chat says so. A failed end is a row
+ * where it happened: it says why the agent is not going on, and why the next prompt was needed.
+ */
+export function quietEnds(events: readonly RunEvent[]): Set<RunEvent> {
+  return new Set(events.filter(e => e.kind === 'end' && (e.ok || e.waiting)))
+}
+
+/**
+ * The replies a question follows: the agent's last message before each question it stopped on.
+ * It is what the question is about (a plan to approve), so it is shown whole, not folded.
+ */
+export function askedReplies(events: readonly RunEvent[]): Set<RunEvent> {
+  const asked = new Set<RunEvent>()
+  let reply: RunEvent | undefined
+  for (const e of events) {
+    if (isTurnBoundary(e)) reply = undefined
+    else if (e.kind === 'driver' && e.event.type === 'text') reply = e
+    else if (e.kind === 'choice' && reply) asked.add(reply)
+  }
+  return asked
+}
+
+/** The images the run's log kept with an agent's message. */
+export function replyImages(e: RunEvent): KeptImage[] | undefined {
+  return e.kind === 'driver' && e.event.type === 'text' ? e.event.images : undefined
+}
+
+/**
+ * What OpenAgent sent the agent with a message besides the person's words (#2527): its own words for
+ * an answer (`said`); the text it handed over with it (`attached`: where the pushes go, what a
+ * scheduled run's check printed, where copied repos are); the sentence it put after it (`added`: how
+ * far to take the work); and the skills it gave the agent where it works (`skills`).
+ */
+export interface Sent {
+  said?: string | undefined
+  attached?: string | undefined
+  added?: string | undefined
+  skills?: ListedSkill[] | undefined
+}
+
+/** What a prompt's event says OpenAgent sent with it; none when it sent nothing but the words. */
+export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
+  const event = e.event
+  const sent: Sent = {
+    ...(answered && event.type === 'start' ? { said: event.prompt } : {}),
+    ...(event.attached !== undefined ? { attached: event.attached } : {}),
+    ...(event.added !== undefined ? { added: event.added } : {}),
+    ...(event.type === 'start' && event.skills !== undefined && event.skills.length > 0 ? { skills: event.skills } : {}),
+  }
+  return Object.keys(sent).length > 0 ? sent : undefined
+}
+
+/**
+ * What the agent waits on in the background in the turn going on: the set its driver said as the
+ * agent went idle, until it said none, the agent awake again. Nothing once a new prompt begins.
+ * A subagent is in that set too, as a task of its own: its row says it, so it is left out here.
+ */
+export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | undefined {
+  for (let at = told.length - 1; at >= 0; at--) {
+    const e = told[at]!
+    if (isTurnBoundary(e)) return undefined
+    if (e.kind === 'driver' && e.event.type === 'background') {
+      const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+      const tasks = e.event.tasks.filter(task => !subagents.has(task.id))
+      return tasks.length > 0 ? tasks : undefined
+    }
+  }
+  return undefined
+}
+
+/**
+ * How many of the commands the agent ran in the background in the turn going on have finished (they ended, or their ■
+ * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
+ * more. None once the agent is awake again: the set is said only while it waits.
+ */
+export function backgroundFinished(told: readonly RunEvent[]): number {
+  const seen = new Set<string>()
+  let last: Set<string> | undefined
+  for (let at = told.length - 1; at >= 0; at--) {
+    const e = told[at]!
+    if (isTurnBoundary(e)) break
+    if (e.kind !== 'driver' || e.event.type !== 'background') continue
+    const ids = e.event.tasks.map(task => task.id)
+    if (last === undefined) {
+      // The agent woke after it: what it waits on is not known.
+      if (ids.length === 0 && told.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
+      last = new Set(ids)
+    }
+    for (const id of ids) seen.add(id)
+  }
+  const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+  return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
+}
+
+/** A tool call or a thought of the coding agent: a step between two of its messages. */
+function stepOf(e: RunEvent): ToolStep | undefined {
+  if (e.kind !== 'driver') return undefined
+  return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
+}
+
+/** What a tool call gave back: no row and no step of its own, a part of its call. */
+function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
+  return e.kind === 'driver' && e.event.type === 'output' ? e.event : undefined
+}
+
+/**
+ * Fold each run of the agent's steps (tool calls and thoughts with no other row between them)
+ * into its first row, which stands for the whole run. A run with no call in it, thoughts alone,
+ * is no row at all: the chat has no thinking row. What a call gave back (its `output` event, by
+ * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call that is
+ * the last event is the call going on now (`current`): it is not in its run yet, the chat's last
+ * line says it. For a person who asked to see what the agent thought (`thoughts`), a thought is
+ * a step of its run, where it was thought, as T3 Code has them, and a run of thoughts alone is a row.
+ */
+export function foldSteps(
+  events: readonly RunEvent[],
+  live = false,
+  thoughts = false,
+): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: Extract<ToolStep, { type: 'action' }> } {
+  const last = events[events.length - 1]
+  const going = live && last !== undefined ? stepOf(last) : undefined
+  if (going?.type === 'action') return { ...foldSteps(events.slice(0, -1), false, thoughts), current: going }
+  const rows: RunEvent[] = []
+  const steps = new Map<RunEvent, ToolStep[]>()
+  let run: { head: RunEvent; steps: ToolStep[] } | undefined
+  const calls = new Map<string, Extract<ToolStep, { type: 'action' }>>()
+  // The call the agent was in, until it says or thinks something after it: a stop then is of that call.
+  let inCall: Extract<ToolStep, { type: 'action' }> | undefined
+  const close = (): void => {
+    if (run?.steps.some(step => thoughts || step.type === 'action')) {
+      rows.push(run.head)
+      steps.set(run.head, run.steps)
+    }
+    run = undefined
+  }
+  for (const e of events) {
+    const output = outputOf(e)
+    if (output) {
+      const call = calls.get(output.id)
+      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}), ...(output.images ? { images: output.images } : {}) }
+      continue
+    }
+    // A call the person's stop cut short did not fail: it was stopped, and says so.
+    if (e.kind === 'end' && e.stopped && inCall?.output?.failed) {
+      const { text, held, changed, images } = inCall.output
+      inCall.output = { text, ...(held ? { held } : {}), ...(changed ? { changed } : {}), ...(images ? { images } : {}), stopped: true }
+    }
+    const step = stepOf(e)
+    if (step?.type === 'action' && step.id !== undefined) calls.set(step.id, step)
+    if (step?.type === 'action') inCall = step
+    else if (step !== undefined || isTurnBoundary(e) || e.kind === 'end' || (e.kind === 'driver' && e.event.type === 'text')) inCall = undefined
+    if (step === undefined) {
+      close()
+      rows.push(e)
+    } else if (run) run.steps.push(step)
+    else run = { head: e, steps: [step] }
+  }
+  close()
+  return { rows, steps }
+}
+
+/**
+ * Whether an event is a row at all. The agent's session id is plumbing, not conversation: the
+ * session's menu reads it from the events. A turn's end and what the run has spent are not rows
+ * either: the run's details count the turns and total the spend. A quota reading is worth a row
+ * only when the quota is running low or used up; the agent reports it after every turn,
+ * "allowed" included. The name the session was given is not a row: it is the name, written where
+ * a name goes — the top bar and the rail — and a line announcing it read as a step the agent took.
+ * A message queued for after the turn is in the bar over the box until it is sent (`QueuedBar.tsx`).
+ */
+export function shownAsRow(e: RunEvent): boolean {
+  if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
+  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued')) return false
+  if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
+  return true
+}
+
+/**
+ * The quota readings worth a row: the ones that say a change, a window running low or used up where the reading before
+ * said otherwise. The agent reports one after almost every step, and said as a row each time, "The seven-day quota is
+ * running low" stood between the steps of a turn 53 times in one session. The figure as it stands is the Activity
+ * panel's ({@link quotaNow}).
+ */
+export function quotaChanges(events: readonly RunEvent[]): Set<RunEvent> {
+  const shown = new Set<RunEvent>()
+  let last: string | undefined
+  for (const e of events) {
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const state = `${e.event.limit.status} ${e.event.limit.window}`
+    if (state !== last && e.event.limit.status !== 'allowed') shown.add(e)
+    last = state
+  }
+  return shown
+}
+
+/** The quota as the newest reading says it, for the Activity panel: the window it reports on, how full, when it resets; none before a reading. */
+export function quotaNow(events: readonly RunEvent[]): { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (e.kind !== 'driver' || e.event.type !== 'rate-limit') continue
+    const { limit } = e.event
+    const own = limit.windows?.find(window => window.window === limit.window)
+    return { window: limit.window, status: limit.status, ...(own?.percentUsed !== undefined ? { percentUsed: own.percentUsed } : {}), resetsAt: limit.resetsAt }
+  }
+  return undefined
+}
+
+/**
+ * The Stop pressed on the turn going on: the log says it the moment it is pressed, before the
+ * agent has heard it, for everyone who has the session open. Who pressed it, when the log says.
+ */
+export function stopPressed(events: readonly RunEvent[]): { by?: By } | undefined {
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (isTurnBoundary(e) || e.kind === 'end') return undefined
+    if (e.kind === 'act' && isStopAct(e)) return e.by !== undefined ? { by: e.by } : {}
+  }
+  return undefined
+}

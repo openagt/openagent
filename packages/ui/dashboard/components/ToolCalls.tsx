@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/hooks'
 import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
-import { callsSummary, summaryWords, toolCall, writtenWords, type ToolCall } from '../lib/tool-calls.js'
+import { callsSummary, summaryWords, toolCall, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
-import { inCheckout, type ChangedFile, type FileEdit } from '../lib/file-edits.js'
+import { inCheckout, type ChangedFile } from '../lib/file-edits.js'
 import { PathCut } from './MiddleCut.js'
 import { LinesPill } from './LinesPill.js'
 import { cn } from '../lib/utils.js'
@@ -38,40 +38,6 @@ export const OpenChange = createContext<((path: string) => void) | undefined>(un
  * the chat words every call with. Without it, a call is said by its label.
  */
 export const RunCalls = createContext<AgentCalls | undefined>(undefined)
-
-/** What a tool call gave back: what it printed, cut by the driver, whether it failed, and the files it changed. */
-export interface CallOutput {
-  text: string
-  /** The page was sent the output without what it printed: the opened row reads it (`call-details.ts`). */
-  held?: true
-  failed?: true
-  /** The person stopped the agent in this call: it did not fail. */
-  stopped?: true
-  exitCode?: number
-  changed?: readonly FileEdit[]
-  /** The images the call gave back to the agent or made, as the run's log kept them. */
-  images?: readonly KeptImage[]
-}
-
-/**
- * A tool call: its name, what it was given on one line (`detail`) and whole (`whole`), the coding
- * agent's own few words for it (`summary`), what it gave back.
- */
-export interface Call {
-  label: string
-  detail?: string
-  whole?: string
-  summary?: string
-  id?: string
-  output?: CallOutput
-  /** The page was sent the call without `whole`: the opened row reads it. */
-  held?: true
-  /** When it was made. */
-  at?: string
-}
-
-/** One step of the coding agent between two messages: a tool call, or what it thought. */
-export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
 // How long ago `since` was, counted up every second: "9s", then "1m 5s".
 export function Seconds({ since }: { since: string }) {

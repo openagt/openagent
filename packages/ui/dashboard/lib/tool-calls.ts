@@ -3,8 +3,42 @@
 // changed 3 files"). A call's words are its coding agent's own (`RunAgent.calls`): each
 // agent says how its calls read, and the chat reads those of the run's agent.
 
-import { saidCall, type AgentCalls, type CallKind, type SaidCall } from '@openagt/hooks'
+import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/hooks'
 import { sumEdits, type ChangedFile, type FileEdit } from './file-edits.js'
+
+/** What a tool call gave back: what it printed, cut by the driver, whether it failed, and the files it changed. */
+export interface CallOutput {
+  text: string
+  /** The page was sent the output without what it printed: the opened row reads it (`call-details.ts`). */
+  held?: true
+  failed?: true
+  /** The person stopped the agent in this call: it did not fail. */
+  stopped?: true
+  exitCode?: number
+  changed?: readonly FileEdit[]
+  /** The images the call gave back to the agent or made, as the run's log kept them. */
+  images?: readonly KeptImage[]
+}
+
+/**
+ * A tool call: its name, what it was given on one line (`detail`) and whole (`whole`), the coding
+ * agent's own few words for it (`summary`), what it gave back.
+ */
+export interface Call {
+  label: string
+  detail?: string
+  whole?: string
+  summary?: string
+  id?: string
+  output?: CallOutput
+  /** The page was sent the call without `whole`: the opened row reads it. */
+  held?: true
+  /** When it was made. */
+  at?: string
+}
+
+/** One step of the coding agent between two messages: a tool call, or what it thought. */
+export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
 export interface ToolCall extends SaidCall {
   /** The files the call changed, when its coding agent said them: each once, its lines summed. */
