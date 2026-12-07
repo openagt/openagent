@@ -17,7 +17,7 @@ import { ViewsAt, useOptionsAt } from './Places.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
 import { ImageFiles, IssueLinks } from '../lib/markdown-links.js'
-import { inCheckout } from '../lib/file-edits.js'
+import { inFilesPane } from '../lib/file-edits.js'
 import { useProjects } from '../lib/shell-projects.js'
 import { Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
@@ -38,7 +38,7 @@ import { callSubagents } from '../lib/subagents.js'
 import { runPrs } from '../lib/pr-marks.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
-import { NO_WINDOW, type LogWindow } from '../../src/client.js'
+import { NO_WINDOW, isPrompt, type LogWindow } from '../../src/client.js'
 import { Laptop } from 'lucide-react'
 
 // One session's view, whether it is running or finished (#1026).
@@ -171,7 +171,7 @@ export function AgentView({
   const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
   const toggle = useCallback(() => setOpen(o => !o), [])
   // What the file of an image a reply shows opens: a file of the run's checkout, in the pane of its files.
-  const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inCheckout(path, workspace).startsWith('/') ? undefined : () => onOpenFile(path)) : undefined), [onOpenFile, workspace])
+  const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inFilesPane(path, workspace) ? () => onOpenFile(path) : undefined) : undefined), [onOpenFile, workspace])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the run with is on its way only until the run has ended.
@@ -185,7 +185,7 @@ export function AgentView({
   const replaying = working && !replayed
   const standIn = card?.intent ?? startedWith
   // Nor over lines that start after the log's first: the prompt is before them.
-  const standsIn = standIn !== undefined && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(e => e.kind === 'driver' && e.event.type === 'start')
+  const standsIn = standIn !== undefined && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(isPrompt)
   const startedAt = card?.startedAt
   const chat = useMemo<RunEvent[]>(
     () => (standsIn ? [{ kind: 'driver', event: { type: 'start', prompt: standIn }, ...(startedAt !== undefined ? { at: startedAt } : {}) }, ...shown] : shown),
@@ -297,10 +297,8 @@ export function AgentView({
   const { column } = useActivityPlace()
   // Where the session runs, right above the message box. It is there whatever stands in the box's place.
   // Its pull requests, as its row in the sidebar marks them: the labels above the box turn with it.
-  const prs = useMemo(
-    () => runPrs({ ...(card?.pr ? { pr: card.pr } : {}), ...(card?.prState ? { prState: card.prState } : {}), ...(card?.earlierPrs ? { earlierPrs: card.earlierPrs } : {}), ...(card?.copyPrs ? { copyPrs: card.copyPrs } : {}) }),
-    [card?.pr, card?.prState, card?.earlierPrs, card?.copyPrs],
-  )
+  // Read again as those fields change, not at each poll's new card.
+  const prs = useMemo(() => runPrs(card ?? {}), [card?.pr, card?.prState, card?.earlierPrs, card?.copyPrs]) // eslint-disable-line react-hooks/exhaustive-deps
   const row = (
     <SessionRow
       runsOn={runsOn}

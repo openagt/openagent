@@ -1,11 +1,11 @@
 import type { By, KeptImage } from '@openagt/hooks'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
 import { actWords } from '../../src/client.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
 import type { RowWords } from '../lib/row-words.js'
-import { cn } from '../lib/utils.js'
-import { CallImages } from './ToolCalls.js'
+import { useNow } from '../lib/use-now.js'
+import { CallImages, OpenChevron } from './ToolCalls.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 // The chat's lines that are no message: a rule where the session stopped, a row in the chat's own
@@ -25,6 +25,17 @@ export function stoppedHover(by: By | undefined, at: string | undefined): string
   return at !== undefined ? `${actWords('Stopped', by)}, ${formatClock(at)}` : actWords('Stopped', by)
 }
 
+/** `children` in a span, and `hover` under the pointer, when there is one. */
+export function Hovered({ hover, className, children }: { hover: string | undefined; className: string; children: ReactNode }) {
+  if (hover === undefined) return <span className={className}>{children}</span>
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className={className} />}>{children}</TooltipTrigger>
+      <TooltipContent>{hover}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /** A rule across the chat with a few words in it: where the session was stopped, or went on; `hover`, more of it under the pointer. */
 export function ChatRule({ words, icon, hover, className = '' }: { words: string; icon?: ReactNode; hover?: string | undefined; className?: string }) {
   const said = (
@@ -36,14 +47,9 @@ export function ChatRule({ words, icon, hover, className = '' }: { words: string
   return (
     <div className={`flex min-w-0 flex-1 items-center gap-3 font-sans text-xs text-muted-foreground ${className}`}>
       <span className="h-px flex-1 bg-border" />
-      {hover === undefined ? (
-        <span className="flex items-center gap-1.5">{said}</span>
-      ) : (
-        <Tooltip>
-          <TooltipTrigger render={<span className="flex items-center gap-1.5" />}>{said}</TooltipTrigger>
-          <TooltipContent>{hover}</TooltipContent>
-        </Tooltip>
-      )}
+      <Hovered hover={hover} className="flex items-center gap-1.5">
+        {said}
+      </Hovered>
       <span className="h-px flex-1 bg-border" />
     </div>
   )
@@ -63,14 +69,9 @@ export function RowLine({ words, tone, hover }: { words: RowWords; tone: string;
   return (
     <div className="min-w-0 flex-1 font-sans text-sm">
       <div className="flex min-w-0 items-baseline gap-1.5">
-        {hover === undefined ? (
-          <span className={saidClass}>{said}</span>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger render={<span className={saidClass} />}>{said}</TooltipTrigger>
-            <TooltipContent>{hover}</TooltipContent>
-          </Tooltip>
-        )}
+        <Hovered hover={hover} className={saidClass}>
+          {said}
+        </Hovered>
         {thing !== undefined &&
           (href !== undefined ? (
             <a href={href} target="_blank" rel="noreferrer" className={`min-w-0 shrink-0 truncate hover:underline ${lit}`}>
@@ -113,14 +114,13 @@ export function FoldLine({ ms, continued, open, endedAt, images, onToggle }: { m
     <div className="group/fold flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
         {ms !== undefined ? `${continued ? 'Continued' : 'Worked'} for ${formatElapsed(ms)}` : continued ? 'Continued' : 'Worked'}
-        <ChevronRight aria-hidden className={cn('size-3.5 opacity-70 transition-transform', open && 'rotate-90')} />
+        <OpenChevron open={open} className="size-3.5 opacity-70" />
       </button>
       <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
         {endedAt !== undefined && (
-          <Tooltip>
-            <TooltipTrigger render={<span className="hidden text-xs tabular-nums group-focus-within/fold:inline group-hover/fold:inline" />}>{formatClock(endedAt)}</TooltipTrigger>
-            <TooltipContent>{new Date(endedAt).toLocaleString()}</TooltipContent>
-          </Tooltip>
+          <Hovered hover={new Date(endedAt).toLocaleString()} className="hidden text-xs tabular-nums group-focus-within/fold:inline group-hover/fold:inline">
+            {formatClock(endedAt)}
+          </Hovered>
         )}
         {!open && <CallImages images={images} />}
       </span>
@@ -130,11 +130,7 @@ export function FoldLine({ ms, continued, open, endedAt, images, onToggle }: { m
 
 /** The line under the prompt of the turn going on, as T3 Code has one: "Working for 31s", counting. Once the turn ends its place is the fold's line. */
 export function WorkingLine({ since }: { since: string }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(tick)
-  }, [])
+  const now = useNow(true)
   return <div className="flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
 }
 

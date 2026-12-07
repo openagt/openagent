@@ -1,4 +1,4 @@
-import { limitGoOn, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, type DriverEvent, type RunEvent } from '@openagt/hooks'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800
@@ -55,13 +55,20 @@ const WINDOW_MAX = 400
 /** Fewer lines than this before a window are sent with it: no batch of their own. */
 const WINDOW_REST = 40
 
-const isPrompt = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'start'
+/** A prompt's line: the start of a turn. */
+export type PromptEvent = Extract<RunEvent, { kind: 'driver' }> & { event: Extract<DriverEvent, { type: 'start' }> }
+
+/** Whether a line is a prompt's: the start of a turn. */
+export function isPrompt(e: RunEvent | undefined): e is PromptEvent {
+  return e?.kind === 'driver' && e.event.type === 'start'
+}
+
 /**
  * A prompt a batch may start at: not the one OpenAgent went on with after a usage limit stopped the agent. That
  * prompt goes on with the turn the limit stopped, and the page says the two in one line read off the rows before it
  * (the switch's notice: whose account hit which limit, whose it went on with), which a batch starting there leaves out.
  */
-const opensBatch = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'start' && limitGoOn(e.event.prompt) === undefined
+const opensBatch = (e: RunEvent | undefined): boolean => isPrompt(e) && limitGoOn(e.event.prompt) === undefined
 /** A place a turn can be cut at with no step parted from its run of steps: a message of the agent's own. */
 const isSaid = (e: RunEvent | undefined): boolean => e?.kind === 'driver' && e.event.type === 'text' && e.event.subagent === undefined
 

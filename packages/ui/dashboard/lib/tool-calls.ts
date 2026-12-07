@@ -40,6 +40,11 @@ export interface Call {
 /** One step of the coding agent between two messages: a tool call, or what it thought. */
 export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: string; at?: string }
 
+/** How the run's coding agent (`calls`) says a call. */
+export function callOf(calls: AgentCalls | undefined, { label, detail, output }: Pick<Call, 'label' | 'detail' | 'output'>): ToolCall {
+  return toolCall(calls, label, detail, output?.changed)
+}
+
 export interface ToolCall extends SaidCall {
   /** The files the call changed, when its coding agent said them: each once, its lines summed. */
   files?: ChangedFile[]

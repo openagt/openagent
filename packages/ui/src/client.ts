@@ -19,7 +19,7 @@ export {
   type AgentError,
 } from './agent-view.js'
 // The part of a run's log its page holds, and how two parts are joined.
-export { NO_WINDOW, reachingBack, type CallDetail, type LogWindow, type LogWindowStart } from './log-window.js'
+export { NO_WINDOW, isPrompt, reachingBack, type CallDetail, type LogWindow, type LogWindowStart, type PromptEvent } from './log-window.js'
 // Which questions a run still waits on: one rule for the run page and the daemon's own reads.
 export { pendingChoices } from './open-choices.js'
 // The identity of what waits on the person (#627). Pure, so the dashboard and its plugins share it

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
 import type { RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 import type { GiveBack, QueuedMessage } from '../components/AgentComposer.js'
 import type { WaitingMessage } from '../components/ChatMessages.js'
 import type { QueuedRow } from '../components/QueuedBar.js'
@@ -10,6 +11,8 @@ import { useAction } from './use-action.js'
 
 /** How long a message stays shown once its run's record says the run went on and ended without it: the lines of a leg that began on it may come after that record. */
 const QUEUED_UNREAD_MS = 5_000
+/** What a Send now the run refused says. */
+const NOT_SENT_NOW = 'Could not send it now.'
 
 /** A message sent to a working agent, with how many prompts its log held then: a later prompt of its text is it, read. */
 type Queued = QueuedMessage & { prompts: number }
@@ -70,7 +73,7 @@ export function useMessagesOnTheirWay(
     if (sent.run === agentId) keepSending(agentId, sent.message)
   }, [sent, agentId])
   // Counted in the whole log: the lines shown are its end, and more of it is shown on a scroll up.
-  const prompts = turnsBefore + shown.filter(e => e.kind === 'driver' && e.event.type === 'start').length
+  const prompts = turnsBefore + shown.filter(isPrompt).length
   useEffect(() => {
     if (sending && prompts > sending.prompts) setSending(null)
   }, [sending, prompts, setSending])
@@ -98,7 +101,7 @@ export function useMessagesOnTheirWay(
   useEffect(() => onKeptWaiting<Queued>(agentId, messages => setKept({ run: agentId, messages })), [agentId])
   const isRead = useMemo(() => {
     const steered = new Set(shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'steered' && e.event.id !== undefined ? [e.event.id] : [])))
-    const starts = shown.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [e.event.prompt] : []))
+    const starts = shown.filter(isPrompt).map(e => e.event.prompt)
     return (message: Queued) => steered.has(message.id) || starts.slice(Math.max(0, message.prompts - turnsBefore)).includes(message.text)
   }, [shown, turnsBefore])
   const unread = queued.filter(message => !isRead(message))
@@ -116,7 +119,7 @@ export function useMessagesOnTheirWay(
     const after = new Map<number, number>()
     let count = turnsBefore
     for (const e of shown) {
-      if (e.kind === 'driver' && e.event.type === 'start') count++
+      if (isPrompt(e)) count++
       else if (e.kind === 'end') after.set(count, (after.get(count) ?? 0) + 1)
     }
     return after
@@ -183,7 +186,7 @@ export function useMessagesOnTheirWay(
     id: message.id,
     text: message.text,
     ...(message.images !== undefined ? { images: message.images } : {}),
-    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), 'Could not send it now.'), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
+    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
   // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the run's log says
@@ -196,15 +199,19 @@ export function useMessagesOnTheirWay(
   const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => setHandled(new Set()), [agentId])
   const handle = (id: string) => setHandled(was => new Set([...was, id]))
+  // A send now of one: this page's own (`own`), once the run took it, waits in the chat as the others do.
+  const sendQueuedNow = (id: string, own: boolean, sent?: () => void) => () =>
+    void queuedNow.run(() => sendNow(projectId, agentId, id), NOT_SENT_NOW).then(done => {
+      if (!done.ok) return
+      sent?.()
+      if (own) setQueued(was => was.map(other => (other.id === id ? { ...other, later: false } : other)))
+    })
   const ownRows: QueuedRow[] = unread
     .filter(message => message.later && !logged.said.has(message.id))
     .map(message => ({
       id: message.id,
       text: message.text,
-      onSendNow: () =>
-        void queuedNow.run(() => sendNow(projectId, agentId, message.id), 'Could not send it now.').then(done => {
-          if (done.ok) setQueued(was => was.map(other => (other.id === message.id ? { ...other, later: false } : other)))
-        }),
+      onSendNow: sendQueuedNow(message.id, true),
       onEdit: () => takeBack(message, true),
       onRemove: () => takeBack(message, false),
     }))
@@ -215,12 +222,7 @@ export function useMessagesOnTheirWay(
       return {
         id: message.id,
         text: message.text,
-        onSendNow: () =>
-          void queuedNow.run(() => sendNow(projectId, agentId, message.id), 'Could not send it now.').then(done => {
-            if (!done.ok) return
-            handle(message.id)
-            if (own) setQueued(was => was.map(other => (other.id === message.id ? { ...other, later: false } : other)))
-          }),
+        onSendNow: sendQueuedNow(message.id, own !== undefined, () => handle(message.id)),
         onEdit: () => {
           handle(message.id)
           if (own) takeBack(own, true)
@@ -237,13 +239,15 @@ export function useMessagesOnTheirWay(
       }
     })
   const queuedRows = [...loggedRows, ...ownRows]
+  // The message sent to the ended run, until its prompt line is in.
+  const pending = sending && prompts <= sending.prompts ? sending : undefined
   return {
     // A run just started writes its prompt line only once its record is saved and its checkout made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
     // later: for that one frame the message was in the chat twice.
-    sending: (sending && prompts <= sending.prompts ? sending.text : undefined) ?? (startedWith && prompts === 0 ? startedWith : undefined),
-    sendingImages: sending && prompts <= sending.prompts ? sending.images : startedWith && prompts === 0 ? startedImages : undefined,
-    sentAt: sending && prompts <= sending.prompts ? sending.at : undefined,
+    sending: pending?.text ?? (startedWith && prompts === 0 ? startedWith : undefined),
+    sendingImages: pending ? pending.images : startedWith && prompts === 0 ? startedImages : undefined,
+    sentAt: pending?.at,
     onSending,
     waiting,
     queuedRows,

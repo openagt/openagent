@@ -1,6 +1,6 @@
 import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Copy, PencilLine } from 'lucide-react'
+import { Check, Copy, PencilLine } from 'lucide-react'
 import { actWords, byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
@@ -10,7 +10,7 @@ import { cn } from '../lib/utils.js'
 import { ChatRule } from './ChatLines.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
-import { Caret } from './ToolCalls.js'
+import { Caret, OpenChevron } from './ToolCalls.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), the agent's
 // replies, and a question's answer.
@@ -128,6 +128,32 @@ function isTall(text: string): boolean {
   return text.length > PROMPT_CHARS || text.trim().split('\n').length > PROMPT_LINES
 }
 
+/** The person's message in its box, as typed: a long one cut short, with "Show more" under it. */
+function MessageBox({ text, label }: { text: string; label: string }) {
+  const [open, setOpen] = useState(false)
+  const tall = isTall(text)
+  return (
+    <div role="group" aria-label={label} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
+      {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
+      <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
+        <Markdown text={text} typed />
+      </div>
+      {tall && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** The images a message of the person's went with, by their names, as tiles in a row over its box, at its right, shown from the module that keeps them. */
+function MessageImages({ images }: { images: string[] | undefined }) {
+  const store = useImageStore()
+  if (!store || images === undefined || images.length === 0) return null
+  return <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />
+}
+
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
 // with: a box as wide as the question's card was, the question and the answer under it in grey, as
 // Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
@@ -160,24 +186,11 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
 // queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
 // (`QueuedBar.tsx`).
 export function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
-  const [open, setOpen] = useState(false)
   const down = useContext(DaemonDown)
-  const store = useImageStore()
-  const tall = isTall(text)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
-      {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label="Your message, waiting" className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
-        {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
-        <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
-          <Markdown text={text} typed />
-        </div>
-        {tall && (
-          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
-            {open ? 'Show less' : 'Show more'}
-          </button>
-        )}
-      </div>
+      <MessageImages images={images} />
+      <MessageBox text={text} label="Your message, waiting" />
       {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
       <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
         <span className="shrink-0 px-1 text-xs leading-6">{waiting.next ? 'Starts the next turn' : "Read at the agent's next step"}</span>
@@ -218,26 +231,12 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture. `started`: the scheduler that started the session with it.
 export function Prompt({ text, at, sent, images, fresh = false, from, started }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; started?: By | undefined }) {
-  const [open, setOpen] = useState(false)
-  const tall = isTall(text)
-  // Where the images are shown from: the module that keeps them.
-  const store = useImageStore()
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {started !== undefined && <ChatRule words={actWords('Started', started)} className="mb-3 self-stretch" />}
       {from !== undefined && started === undefined && <SentBy by={from} />}
-      {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
-      <div role="group" aria-label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
-        {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
-        <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
-          <Markdown text={text} typed />
-        </div>
-        {tall && (
-          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
-            {open ? 'Show less' : 'Show more'}
-          </button>
-        )}
-      </div>
+      <MessageImages images={images} />
+      <MessageBox text={text} label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} />
       {sent !== undefined && <SentWith sent={sent} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
@@ -281,7 +280,7 @@ function SentWith({ sent, className }: { sent: Sent; className?: string }) {
     <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 hover:text-foreground">
         <span>Sent with this message</span>
-        <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
+        <OpenChevron open={open} className="h-3.5 w-3.5 shrink-0" />
       </button>
       {open && (
         <div className="mt-1 flex max-h-80 w-full flex-col gap-2 overflow-auto rounded-lg border border-border px-3 py-2 text-left">

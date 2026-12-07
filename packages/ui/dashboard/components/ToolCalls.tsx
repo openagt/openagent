@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/hooks'
 import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
-import { callsSummary, summaryWords, toolCall, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
+import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
-import { inCheckout, type ChangedFile } from '../lib/file-edits.js'
+import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
 import { PathCut } from './MiddleCut.js'
 import { LinesPill } from './LinesPill.js'
 import { cn } from '../lib/utils.js'
@@ -13,6 +13,7 @@ import { Markdown } from './Markdown.js'
 import { CopyButton } from './ui/copy-button.js'
 import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from '../lib/highlight.js'
 import { useImageStore } from '../lib/box-images.js'
+import { useNow } from '../lib/use-now.js'
 import { ImageViewer } from './ImageTiles.js'
 
 /**
@@ -41,12 +42,7 @@ export const RunCalls = createContext<AgentCalls | undefined>(undefined)
 
 // How long ago `since` was, counted up every second: "9s", then "1m 5s".
 export function Seconds({ since }: { since: string }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(tick)
-  }, [])
-  const ms = now - Date.parse(since)
+  const ms = useNow(true) - Date.parse(since)
   // The first seconds say nothing: "0s", "1s" and then "2s" is a line that has just begun, said as a count.
   if (ms < 2000) return null
   return <span className="shrink-0 tabular-nums">{formatElapsed(ms)}</span>
@@ -101,7 +97,7 @@ function CallLine(call: Call) {
   return (
     <div className="min-w-0">
       {/* Under the pointer and opened, the row says when the step was made. */}
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <span className="hidden shrink-0 text-xs tabular-nums group-focus-within/step:inline group-hover/step:inline">{formatClock(call.at)}</span> : true} className="group/step gap-1.5 hover:text-foreground">
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <HoverClock at={call.at} group="step" /> : true} className="group/step gap-1.5 hover:text-foreground">
         {icon}
         {words}
       </Opens>
@@ -123,7 +119,7 @@ function Opens({ open, label, onToggle, end = false, className, children }: { op
         <>
           {end !== true && <span className="ml-auto flex shrink-0 items-center pl-2">{end}</span>}
           <button type="button" aria-expanded={open} aria-label={label} className={cn('flex shrink-0 items-center self-stretch rounded-sm pl-2', end === true && 'ml-auto')}>
-            <ChevronRight aria-hidden className={cn('size-3 opacity-70 transition-transform', open && 'rotate-90')} />
+            <OpenChevron open={open} className="size-3 opacity-70" />
           </button>
         </>
       ) : (
@@ -156,8 +152,9 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
  * what it was done to, with the lines its edits changed. A read says its file by its path in the
  * run's `checkout`, else whole, its folders cut before its name. `opens` when there is more to see on a click.
  */
-function callWords({ label, detail, whole, summary, output, held }: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
-  const call = toolCall(calls, label, detail, output?.changed)
+function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
+  const { detail, whole, summary, output, held } = step
+  const call = callOf(calls, step)
   // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
   const said = writtenWords(call, summary, false)
   const changed = call.kind === 'edit' && call.files !== undefined ? `Changed ${call.files.length} ${call.files.length === 1 ? 'file' : 'files'}` : undefined
@@ -205,8 +202,9 @@ function callWords({ label, detail, whole, summary, output, held }: Call, calls:
  * printed, grey; a call that failed says its exit code when it has one.
  */
 function CallDetail(sent: Call) {
-  const { call: { label, detail, whole, output }, reading, failed } = useWholeCall(sent)
-  const call = toolCall(useContext(RunCalls), label, detail, output?.changed)
+  const { call: given, reading, failed } = useWholeCall(sent)
+  const { whole, output } = given
+  const call = callOf(useContext(RunCalls), given)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -378,6 +376,23 @@ function GivenDetail({ call, whole, output, children }: { call: ToolCall; whole:
   )
 }
 
+/** The arrow of a line that opens, turned down when it is open. */
+export function OpenChevron({ open, className }: { open: boolean; className: string }) {
+  return <ChevronRight aria-hidden className={cn('transition-transform', open && 'rotate-90', className)} />
+}
+
+/** Where a step's time shows: while the pointer or the keyboard is on the row of its group. */
+const CLOCK_SHOWN_ON = {
+  step: 'group-focus-within/step:inline group-hover/step:inline',
+  status: 'group-focus-within/status:inline group-hover/status:inline',
+  thought: 'group-focus-visible/thought:inline group-hover/thought:inline',
+}
+
+/** When a step was taken, small, at its row's end: shown while the pointer or the keyboard is on the row of its `group`. */
+function HoverClock({ at, group, className }: { at: string; group: keyof typeof CLOCK_SHOWN_ON; className?: string }) {
+  return <span className={cn('hidden shrink-0 text-xs tabular-nums', CLOCK_SHOWN_ON[group], className)}>{formatClock(at)}</span>
+}
+
 /** The small filled arrow at the end of a line that opens, turned down when it is open, as Claude Code on the web's. */
 export function Caret({ open = false }: { open?: boolean }) {
   return (
@@ -401,8 +416,8 @@ function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
         {/* Room for the slant of its last letter, which `truncate` would clip. */}
         <span className="truncate">{open ? 'Thought' : firstWords(text)}</span>
         <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-          {at !== undefined && <span className="hidden text-xs tabular-nums group-hover/thought:inline group-focus-visible/thought:inline">{formatClock(at)}</span>}
-          <ChevronRight aria-hidden className={cn('size-3 opacity-70 transition-transform', open && 'rotate-90')} />
+          {at !== undefined && <HoverClock at={at} group="thought" />}
+          <OpenChevron open={open} className="size-3 opacity-70" />
         </span>
       </button>
       {open && (
@@ -433,7 +448,7 @@ export function commandName(command: string): string | undefined {
 // what it has printed so far. `label` says something else in its place: the session being set up.
 export function LiveRow({ call, label }: { call?: Call | undefined; label?: string | undefined }) {
   const [open, setOpen] = useState(false)
-  const said = toolCall(useContext(RunCalls), call?.label ?? '', call?.detail, call?.output?.changed)
+  const said = callOf(useContext(RunCalls), call ?? { label: '' })
   const words =
     label ?? (call === undefined ? 'Thinking' : said.kind === 'command' ? `Running ${(call.detail !== undefined ? commandName(call.detail) : undefined) ?? 'a command'}` : said.kind === 'edit' && said.target !== undefined ? said.target : [said.verb, said.target].filter(Boolean).join(' '))
   const row = (lit: boolean) => (
@@ -508,7 +523,8 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
       </div>
     )
   }
-  const summary = callsSummary(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed)))
+  const callsSaid = calls.map(call => callOf(agentCalls, call))
+  const summary = callsSummary(callsSaid)
   const only = shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
   const one = only ? callWords(only, agentCalls, openFile, checkout) : undefined
   const words = one?.label ?? summaryWords(summary)
@@ -516,7 +532,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   const opens = one ? one.opens : true
   const groupAt = [...shown].reverse().find(step => step.at !== undefined)?.at
   // The line's mark: a lone call's own, the kind's when the steps are all of one kind, else a tool.
-  const kinds = new Set(calls.map(call => toolCall(agentCalls, call.label, call.detail, call.output?.changed).kind))
+  const kinds = new Set(callsSaid.map(call => call.kind))
   const mark = <StepIcon icon={one ? KIND_ICONS[one.kind] : kinds.size === 1 ? KIND_ICONS[[...kinds][0]!] : Hammer} failed={only?.type === 'action' && only.output?.failed === true} />
   return (
     <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
@@ -524,7 +540,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
       <div className="group/status relative flex items-center gap-2">
         {opens ? (
           // A lone step's arrow stands at the row's end, always there, as T3 Code's; a group's line has none until the pointer is on it.
-          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && (only?.type === 'action' && only.at !== undefined ? <span className="hidden shrink-0 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(only.at)}</span> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && 'flex-1')}>
+          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && (only?.type === 'action' && only.at !== undefined ? <HoverClock at={only.at} group="status" /> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && 'flex-1')}>
             {mark}
             {head}
           </Opens>
@@ -535,7 +551,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
           </div>
         )}
         {/* Under the pointer, a group says when its last step was taken, at the line's end, as T3 Code's does. */}
-        {!one && groupAt !== undefined && <span className="ml-auto hidden shrink-0 pl-2 text-xs tabular-nums group-focus-within/status:inline group-hover/status:inline">{formatClock(groupAt)}</span>}
+        {!one && groupAt !== undefined && <HoverClock at={groupAt} group="status" className="ml-auto pl-2" />}
       </div>
       {open &&
         (only?.type === 'action' ? (
@@ -577,7 +593,7 @@ function useStepImages(images: readonly KeptImage[]): StepImage[] {
     const { path } = image
     const label = path !== undefined ? path.slice(path.lastIndexOf('/') + 1) : 'Image'
     // A file outside the checkout (a screenshot in /tmp) is none of the files the pane shows.
-    const opens = openFile && path !== undefined && !inCheckout(path, checkout).startsWith('/') ? { openFile: () => openFile(path) } : {}
+    const opens = openFile && path !== undefined && inFilesPane(path, checkout) ? { openFile: () => openFile(path) } : {}
     return [{ name: image.name, src: store.option.src(image.name), label, ...opens }]
   })
 }

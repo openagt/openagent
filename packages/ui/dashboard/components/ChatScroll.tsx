@@ -67,9 +67,6 @@ export function useEndKept(viewport: RefObject<HTMLDivElement | null>, endRoom: 
 /** The keys that scroll a focused scroll box: a key among them is the person scrolling. */
 export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' '])
 
-/** How close to the end counts as at it, in pixels: the scroller's own edge. */
-const AT_END_PX = 8
-
 /**
  * The chat follows what the agent writes for as long as the person has not scrolled away from its
  * end, and only the person stops it: a wheel, a touch, a scrolling key, or a drag of the scroll
@@ -115,7 +112,7 @@ export function KeepFollowing({ viewport, stick, settling = false, keyed }: { vi
     }
     const onPointerUp = () => void (dragging = false)
     const onScroll = () => {
-      if (dragging || Date.now() <= byHandUntil) following.current = gap() <= AT_END_PX
+      if (dragging || Date.now() <= byHandUntil) following.current = gap() <= AT_END
     }
     const follow = () => {
       if (following.current && gap() > 1) view.scrollTop = view.scrollHeight

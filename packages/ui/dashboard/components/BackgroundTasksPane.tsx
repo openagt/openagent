@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/hooks'
 import { StopTask } from './StopTask.js'
+import { useNow } from '../lib/use-now.js'
 
 // The side panel's Background tasks tab, as Claude Code on the web has it: what the agent leaves
 // running in the background while it waits (a test run, a server), each with how long it has gone
@@ -14,17 +15,6 @@ export function lasted(ms: number): string {
   const m = Math.floor(s / 60)
   if (m < 60) return `${m}m ${s % 60}s`
   return `${Math.floor(m / 60)}h ${m % 60}m`
-}
-
-/** The time now, a second at a time while `ticking`. */
-export function useNow(ticking: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!ticking) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [ticking])
-  return now
 }
 
 export function BackgroundTasksPane({ projectId, agentId, background, subagents }: { projectId: string; agentId: string; background: readonly BackgroundTask[]; /** The run's subagents' pane, when it started any. */ subagents?: ReactNode }) {

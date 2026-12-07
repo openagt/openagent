@@ -1,4 +1,5 @@
 import { answeredQuestion, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 import type { CallOutput, ToolStep } from './tool-calls.js'
 import { pendingChoices } from './live-state.js'
 import { isOpenAgentsPrompt } from './row-words.js'
@@ -35,11 +36,6 @@ export function later(a: string | undefined, b: string | undefined): string | un
   return Date.parse(a) >= Date.parse(b) ? a : b
 }
 
-/** A driver `start` opens a fresh prompt turn. */
-export function isTurnBoundary(e: RunEvent): boolean {
-  return e.kind === 'driver' && e.event.type === 'start'
-}
-
 /**
  * Whether a row reports a failure, which reads in red (#1199). Two shapes say it: the agent (or
  * its transport) erroring mid-run, and the agent settling badly. A *stopped* run is neither, since
@@ -63,7 +59,7 @@ export function isFailure(e: RunEvent): boolean {
  */
 export function inTurns(events: RunEvent[], sent: RunEvent | undefined, cut = false): RunEvent[] {
   // Lines that start after the log's first are no run's opening: what stands before their first prompt is the end of the turn before it.
-  const at = cut ? 0 : events.findIndex(isTurnBoundary)
+  const at = cut ? 0 : events.findIndex(isPrompt)
   if (at < 0) return sent === undefined ? events : [sent, ...events]
   const turns = at === 0 ? events : [events[at]!, ...events.slice(0, at), ...events.slice(at + 1)]
   return sent === undefined ? turns : [...turns, sent]
@@ -105,7 +101,7 @@ export function foldChoiceRows(events: RunEvent[]): {
   })
   // A question answered in its card: every firing of it, not only the last. A run's questions are
   // one gate here, so an earlier question is an earlier firing.
-  const answered = new Set(events.flatMap(e => (isTurnBoundary(e) ? [answeredQuestion((e as { event: { prompt: string } }).event.prompt)?.question] : [])))
+  const answered = new Set(events.flatMap(e => (isPrompt(e) ? [answeredQuestion(e.event.prompt)?.question] : [])))
   for (const e of events) if (e.kind === 'choice' && answered.has(e.title)) hidden.add(e)
   const open = new Set(pendingChoices(events).map(c => c.id))
   for (const [id, firing] of lastFiring) {
@@ -119,7 +115,7 @@ export function foldChoiceRows(events: RunEvent[]): {
       // re-fired and then closed by `end` must not wear a pick it never received.
       rows.set(firing.e, { choice, pick: resolved.e.picked })
       hidden.add(resolved.e)
-    } else if (events.slice(firing.at + 1).some(isTurnBoundary)) {
+    } else if (events.slice(firing.at + 1).some(isPrompt)) {
       // Not answered in its card: the person wrote a message instead.
       rows.set(firing.e, { choice, passed: true })
     }
@@ -136,7 +132,7 @@ export function foldChoiceRows(events: RunEvent[]): {
 export function replyBeforeEnd(events: readonly RunEvent[]): RunEvent | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
-    if (e.kind === 'choice' || e.kind === 'end' || isTurnBoundary(e)) return undefined
+    if (e.kind === 'choice' || e.kind === 'end' || isPrompt(e)) return undefined
     if (e.kind !== 'driver' || ('subagent' in e.event && e.event.subagent !== undefined)) continue
     if (e.event.type === 'action') return undefined
     // A message with no words (a coding agent may end a turn with one) is not the turn's last word.
@@ -165,7 +161,7 @@ export function askedReplies(events: readonly RunEvent[]): Set<RunEvent> {
   const asked = new Set<RunEvent>()
   let reply: RunEvent | undefined
   for (const e of events) {
-    if (isTurnBoundary(e)) reply = undefined
+    if (isPrompt(e)) reply = undefined
     else if (e.kind === 'driver' && e.event.type === 'text') reply = e
     else if (e.kind === 'choice' && reply) asked.add(reply)
   }
@@ -203,6 +199,11 @@ export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
   return Object.keys(sent).length > 0 ? sent : undefined
 }
 
+/** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
+function subagentTasks(told: readonly RunEvent[]): Set<string> {
+  return new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+}
+
 /**
  * What the agent waits on in the background in the turn going on: the set its driver said as the
  * agent went idle, until it said none, the agent awake again. Nothing once a new prompt begins.
@@ -211,9 +212,9 @@ export function sentWith(e: RunEvent, answered: boolean): Sent | undefined {
 export function backgroundWait(told: readonly RunEvent[]): BackgroundTask[] | undefined {
   for (let at = told.length - 1; at >= 0; at--) {
     const e = told[at]!
-    if (isTurnBoundary(e)) return undefined
+    if (isPrompt(e)) return undefined
     if (e.kind === 'driver' && e.event.type === 'background') {
-      const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+      const subagents = subagentTasks(told)
       const tasks = e.event.tasks.filter(task => !subagents.has(task.id))
       return tasks.length > 0 ? tasks : undefined
     }
@@ -231,7 +232,7 @@ export function backgroundFinished(told: readonly RunEvent[]): number {
   let last: Set<string> | undefined
   for (let at = told.length - 1; at >= 0; at--) {
     const e = told[at]!
-    if (isTurnBoundary(e)) break
+    if (isPrompt(e)) break
     if (e.kind !== 'driver' || e.event.type !== 'background') continue
     const ids = e.event.tasks.map(task => task.id)
     if (last === undefined) {
@@ -241,7 +242,7 @@ export function backgroundFinished(told: readonly RunEvent[]): number {
     }
     for (const id of ids) seen.add(id)
   }
-  const subagents = new Set(told.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))
+  const subagents = subagentTasks(told)
   return [...seen].filter(id => !last?.has(id) && !subagents.has(id)).length
 }
 
@@ -295,13 +296,13 @@ export function foldSteps(
     }
     // A call the person's stop cut short did not fail: it was stopped, and says so.
     if (e.kind === 'end' && e.stopped && inCall?.output?.failed) {
-      const { text, held, changed, images } = inCall.output
-      inCall.output = { text, ...(held ? { held } : {}), ...(changed ? { changed } : {}), ...(images ? { images } : {}), stopped: true }
+      const { failed: _failed, exitCode: _exitCode, ...kept } = inCall.output
+      inCall.output = { ...kept, stopped: true }
     }
     const step = stepOf(e)
     if (step?.type === 'action' && step.id !== undefined) calls.set(step.id, step)
     if (step?.type === 'action') inCall = step
-    else if (step !== undefined || isTurnBoundary(e) || e.kind === 'end' || (e.kind === 'driver' && e.event.type === 'text')) inCall = undefined
+    else if (step !== undefined || isPrompt(e) || e.kind === 'end' || (e.kind === 'driver' && e.event.type === 'text')) inCall = undefined
     if (step === undefined) {
       close()
       rows.push(e)
@@ -365,7 +366,7 @@ export function quotaNow(events: readonly RunEvent[]): { window: string; status:
 export function stopPressed(events: readonly RunEvent[]): { by?: By } | undefined {
   for (let at = events.length - 1; at >= 0; at--) {
     const e = events[at]!
-    if (isTurnBoundary(e) || e.kind === 'end') return undefined
+    if (isPrompt(e) || e.kind === 'end') return undefined
     if (e.kind === 'act' && isStopAct(e)) return e.by !== undefined ? { by: e.by } : {}
   }
   return undefined

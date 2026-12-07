@@ -1,6 +1,6 @@
 import type { By, RunEvent } from '@openagt/hooks'
 import { answeredQuestion } from '@openagt/hooks'
-import { foldScreenRows, formatRunEvent, isPerson, type LogWindow } from '../../src/client.js'
+import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { sentBy, whoActed } from '../lib/who-acted.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
@@ -16,7 +16,6 @@ import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFo
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { BackgroundLine, Dots, LiveRow, ToolCalls, stepsImages } from './ToolCalls.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems, type RailRow } from '../lib/prompt-rail.js'
 import { isOwnMessage } from '../lib/sent-messages.js'
@@ -28,7 +27,6 @@ import {
   foldSteps,
   inTurns,
   isFailure,
-  isTurnBoundary,
   later,
   messageText,
   quietEnds,
@@ -42,7 +40,7 @@ import {
   stopPressed,
 } from '../lib/session-log.js'
 import { Answer, PassedChoice, Prompt, Reply, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
-import { FoldLine, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
+import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { FollowSent, Glide, KeepFollowing, OlderLines, OpenAtReply, SCROLL_KEYS, useEndKept, useGutterRead, usePlaceKept } from './ChatScroll.js'
 import {
   MessageScroller,
@@ -98,6 +96,9 @@ function rowTone(e: RunEvent): string {
 function rowBox(e: RunEvent): string {
   return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2' : '-mx-1.5 rounded-sm px-1.5'
 }
+
+/** A row of the chat that is no event's own: it stands on the chat's column as every row does (`rowBox`). */
+const ROW = '-mx-1.5 flex items-start gap-2 rounded-sm px-1.5'
 
 // A row's time: small, at the row's right edge, shown while the pointer is on the row. Its place
 // is always there, so nothing moves when it shows.
@@ -210,7 +211,7 @@ export function EventList({
   const cut = from > 0
   // Of the turn they start in: its prompt.
   const earlier = before?.earlier
-  const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(isTurnBoundary) : []), [cut, earlier])
+  const cutTurn = useMemo(() => (cut ? (earlier ?? []).filter(isPrompt) : []), [cut, earlier])
   // Whether the last turn ended, by the log: until it has, it is shown whole.
   const lastEnded = useMemo(() => lastTurnEnded(events), [events])
   // A prompt is known by its turn, so the message being sent is the row its own line becomes; any
@@ -218,7 +219,7 @@ export function EventList({
   const turnsBefore = before?.turns ?? 0
   const { rowIds, turns } = useMemo(() => {
     let turns = turnsBefore
-    return { rowIds: new Map(events.map((e, at) => [e, isTurnBoundary(e) ? `turn:${++turns}` : String(from + at)])), turns }
+    return { rowIds: new Map(events.map((e, at) => [e, isPrompt(e) ? `turn:${++turns}` : String(from + at)])), turns }
   }, [events, from, turnsBefore])
   const asked = useMemo(() => askedReplies(events), [events])
   // While the agent works, what it writes next glides the page up rather than moving it in one jump
@@ -259,7 +260,7 @@ export function EventList({
   const preferences = usePreferences()
   const { rows: shown, steps, current } = foldSteps(unfolded, working && !written, preferences.showThinking !== false)
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
-  const starting = unfolded.length > 0 && isTurnBoundary(unfolded[unfolded.length - 1]!)
+  const starting = unfolded.length > 0 && isPrompt(unfolded[unfolded.length - 1]!)
   // When the turn going on began: the line under its prompt counts from there.
   // The agent's turn can end while subagents of its own still work in the background: it waits,
   // with no moving row, until a subagent's message wakes it and the line counts again from then.
@@ -270,7 +271,7 @@ export function EventList({
     if (e.event.type === 'result') {
       turnOverAt = at
       wokeAt = undefined
-    } else if (isTurnBoundary(e)) {
+    } else if (isPrompt(e)) {
       // A new prompt starts a turn of its own, counted from that prompt.
       turnOverAt = -1
       wokeAt = undefined
@@ -279,14 +280,14 @@ export function EventList({
   // Or the turn stays open with the main agent blocked on its subagents' calls, idle all the same:
   // read off its own steps (`subagentWait`), with the same blank line and the same count from its wake.
   const blocked = subagentWait(events)
-  const waitsOnItsOwn = (turnOverAt >= 0 && wokeAt === undefined && turnOverAt > told.findIndex(isTurnBoundary) && !told.slice(turnOverAt + 1).some(isTurnBoundary)) || blocked.waiting
+  const waitsOnItsOwn = (turnOverAt >= 0 && wokeAt === undefined && turnOverAt > told.findIndex(isPrompt) && !told.slice(turnOverAt + 1).some(isPrompt)) || blocked.waiting
   // A turn the person began by sending a message counts from the send, not from its prompt line,
   // which its run writes seconds later: the count would go back to nothing when that line came.
   const lastSent = useRef<string | undefined>(undefined)
   if (sentAt !== undefined) lastSent.current = sentAt
-  const turnBoundary = [...unfolded].reverse().find(isTurnBoundary)
-  const sentTurn = lastSent.current !== undefined && turnBoundary !== undefined && turnBoundary !== sent && told.find(e => isTurnBoundary(e) && e !== sent && e.at !== undefined && e.at > lastSent.current!) === turnBoundary
-  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sent !== undefined && turnBoundary === sent) ? lastSent.current : turnBoundary?.at) ?? cutTurn.find(isTurnBoundary)?.at ?? startedAt ?? unfolded[unfolded.length - 1]?.at
+  const turnBoundary = [...unfolded].reverse().find(isPrompt)
+  const sentTurn = lastSent.current !== undefined && turnBoundary !== undefined && turnBoundary !== sent && told.find(e => isPrompt(e) && e !== sent && e.at !== undefined && e.at > lastSent.current!) === turnBoundary
+  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sent !== undefined && turnBoundary === sent) ? lastSent.current : turnBoundary?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfolded[unfolded.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
   // stops being shown (an end the run went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
@@ -302,21 +303,21 @@ export function EventList({
   const begun = cut || events.some(e => e.kind === 'session-update')
   // The call going on now is no row yet: the chat's last row says it, as T3 Code's does.
   const listed = shown
-  const started = subagentSteps(shown, rows, e => isTurnBoundary(e) || (e.kind === 'driver' && e.event.type === 'text'))
+  const started = subagentSteps(shown, rows, e => isPrompt(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.
     const steps = started.get(at)
     if (!steps) return null
     const first = steps[0]!
     return (
-      <MessageScrollerItem key={`subagent-agent-${first.key}`} messageId={`subagent-agent-${first.key}`} className="group/row -mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+      <MessageScrollerItem key={`subagent-agent-${first.key}`} messageId={`subagent-agent-${first.key}`} className={`group/row ${ROW}`}>
         <SubagentSteps rows={steps} reports={reports} onOpen={onOpenSubagent} />
       </MessageScrollerItem>
     )
   }
   // The session is being set up: the agent works and its first prompt is all there is. The chat's
   // last row then names the step going on now, as T3 Code's "Starting Claude"; once the agent began, the chat has no line for it.
-  const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfolded.filter(isTurnBoundary).length === 1
+  const settingUp = setup !== undefined && !cut && working && !written && starting && !begun && unfolded.filter(isPrompt).length === 1
   // The page's message box lies over the log's end (ChatPane says how much of it, `--chat-bottom`;
   // with no bar there is none): the rows end above it.
   //
@@ -349,7 +350,7 @@ export function EventList({
   for (const e of shown) {
     const message = textOf(e)
     const choiceRow = choiceRows?.rows.get(e)
-    if (isTurnBoundary(e)) {
+    if (isPrompt(e)) {
       if (message !== null && answeredQuestion(message)) continue
       if (last) footers.set(last.row, last.text)
       last = undefined
@@ -373,8 +374,8 @@ export function EventList({
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
-      const own = (isTurnBoundary(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
-      return own ? { id: idOf(e), sent: message } : isTurnBoundary(e) ? null : { said: message }
+      const own = (isPrompt(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
+      return own ? { id: idOf(e), sent: message } : isPrompt(e) ? null : { said: message }
     }),
   ])
   // The open question the keys answer: the newest.
@@ -396,10 +397,10 @@ export function EventList({
   const folds = turnFolds(
     listed,
     e => ({
-      boundary: isTurnBoundary(e),
+      boundary: isPrompt(e),
       part: parts.partOf.get(e) ?? 0,
       steer: steeredText(e) !== undefined,
-      reply: !isTurnBoundary(e) && steeredText(e) === undefined && textOf(e) !== null,
+      reply: !isPrompt(e) && steeredText(e) === undefined && textOf(e) !== null,
       // Where the agent used its browser is a step too: behind the line with the others.
       steps: steps.has(e) || e.kind === 'screen',
       kept: asked.has(e),
@@ -420,9 +421,9 @@ export function EventList({
     if (!fold) return null
     const key = foldKey(fold)
     return (
-      <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+      <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className={ROW}>
         <FoldLine
-          ms={work.get(fold.prompt ?? cutTurn.find(isTurnBoundary))?.[fold.part]}
+          ms={work.get(fold.prompt ?? cutTurn.find(isPrompt))?.[fold.part]}
           continued={fold.continued}
           open={!isFolded(fold)}
           endedAt={fold.last.at}
@@ -435,14 +436,14 @@ export function EventList({
   const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
   // The part going on has its line too, counting, where its fold's line will be: under the prompt,
   // or, once the agent was woken, before the first row it made since.
-  const lastPrompt = working ? [...listed].reverse().find(isTurnBoundary) : undefined
+  const lastPrompt = working ? [...listed].reverse().find(isPrompt) : undefined
   // Stop was pressed on the turn going on: the last row says so until its end, whatever the agent does or waits on meanwhile.
   const stopping = working ? stopPressed(events) : undefined
   const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
   const liveFirst = livePart > 0 ? listed.slice(listed.indexOf(lastPrompt!) + 1).find(e => parts.partOf.get(e) === livePart && steeredText(e) === undefined) : undefined
   const liveItem = (id: string): ReactNode =>
     turnStart !== undefined && !settingUp ? (
-      <MessageScrollerItem key={`working-${id}`} messageId={`fold-${id}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+      <MessageScrollerItem key={`working-${id}`} messageId={`fold-${id}`} className={ROW}>
         <WorkingLine since={turnStart} />
       </MessageScrollerItem>
     ) : null
@@ -495,7 +496,7 @@ export function EventList({
               const chunkHead = !prev || started.has(i) || rowGroup(prev) !== rowGroup(e)
               const at = e.at
               // The user's own message: a prompt, or one the agent read as it worked.
-              const own = (isTurnBoundary(e) && message !== null) || steered !== undefined
+              const own = (isPrompt(e) && message !== null) || steered !== undefined
               // What the chat says for a row that is none of the above; nothing when the
               // terminal's own line is what it says (row-words.ts).
               const words = switches.words.get(e) ?? rowWords(e)
@@ -506,7 +507,7 @@ export function EventList({
               const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
               return (
                 <Fragment key={idOf(e)}>
-                {i === 0 && !isTurnBoundary(e) && foldLine(foldByPrompt.get(undefined))}
+                {i === 0 && !isPrompt(e) && foldLine(foldByPrompt.get(undefined))}
                 {foldLine(foldByFirst.get(e))}
                 {e === liveFirst && wokenLine()}
                 {!foldedAt(i) && startedRows(i)}
@@ -559,22 +560,19 @@ export function EventList({
                   {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                       Code's has none: the column it takes would narrow a message being written as it lands. */}
                   {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && (
-                    <Tooltip>
-                      <TooltipTrigger render={<span className={TIME} />}>
-                        {formatAge(at)}
-                      </TooltipTrigger>
-                      <TooltipContent>{new Date(at).toLocaleString()}</TooltipContent>
-                    </Tooltip>
+                    <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
+                      {formatAge(at)}
+                    </Hovered>
                   )}
                 </MessageScrollerItem>}
-                {isTurnBoundary(e) && (foldLine(foldByPrompt.get(e)) ?? workingLine(e))}
+                {isPrompt(e) && (foldLine(foldByPrompt.get(e)) ?? workingLine(e))}
                 </Fragment>
               )
             })}
             {liveFirst === undefined && wokenLine()}
             {startedRows(listed.length)}
             {written && (
-              <MessageScrollerItem messageId="writing" className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+              <MessageScrollerItem messageId="writing" className={ROW}>
                 <Writing text={written} />
               </MessageScrollerItem>
             )}
@@ -587,7 +585,7 @@ export function EventList({
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (
-              <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className="-mx-1.5 flex items-start gap-2 rounded-sm px-1.5">
+              <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className={ROW}>
                 <WaitingPrompt text={text} images={images} waiting={waiting} />
               </MessageScrollerItem>
             ))}
