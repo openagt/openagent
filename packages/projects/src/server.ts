@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { describedIn, type ReadDescription } from './about.js'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
@@ -108,16 +109,16 @@ export const removeProject = act(async (host: RpcComputerHost, { projectId, file
 })
 
 /** What Settings › Project says to a teammate, on a machine shared by a team: only the owner changes it. */
-export const OWNER_ONLY = "Only the machine's owner changes a project's name, logo and repos."
+export const OWNER_ONLY = "Only the machine's owner changes a project's name, description, logo and repos."
 
-/** Whether the caller may change a project's name, logo and repos: the machine's owner, or anyone with Team mode off. */
+/** Whether the caller may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
 const mayChange = (host: RpcComputerHost): boolean => host.caller === undefined || host.caller.owner
 
 /** Settings › Project: whether the person may change what it shows, or only see it. */
 export const identityRights = read(async (host: RpcComputerHost, _input: object): Promise<{ mayChange: boolean }> => ({ mayChange: mayChange(host) }))
 
 /**
- * Settings › Project: change a project's name, its mark's colour and picture, and the repos added
+ * Settings › Project: change a project's name, its description, its mark's colour and picture, and the repos added
  * beside its own in every session of it (each part named changes, `null` takes it off). Only the
  * machine's owner, on a machine shared by a team: a project is the machine's, every teammate's.
  */
@@ -139,6 +140,19 @@ export const findPictures = read(async (host: RpcComputerHost, { projectId }: { 
   const record = (await host.settings.get(PROJECTS)).find(project => project.id === projectId)
   if (!record) return { pictures: [] }
   return { pictures: await picturesFor(record.path, await repositoryAddress(record.path).catch(() => undefined)) }
+})
+
+/**
+ * The Overview's Projects card, and Settings › Project's description as it stands empty: what each
+ * project named is, as its own folder says (its README, else its manifest), by its id. Read for
+ * every project named, whether the person wrote one of their own or not; a project not on the list,
+ * or whose folder says nothing or cannot be read, has none.
+ */
+export const about = read(async (host: RpcComputerHost, { projectIds }: { projectIds: string[] }): Promise<{ about: Record<string, ReadDescription> }> => {
+  const wanted = new Set(Array.isArray(projectIds) ? projectIds.filter(id => typeof id === 'string') : [])
+  const records = (await host.settings.get(PROJECTS)).filter(project => wanted.has(project.id))
+  const described = await Promise.all(records.map(async project => [project.id, await describedIn(project.path)] as const))
+  return { about: Object.fromEntries(described.filter((one): one is readonly [string, ReadDescription] => one[1] !== undefined)) }
 })
 
 /** The repos on this computer that are not projects yet, and whether a folder can be added to look in. */

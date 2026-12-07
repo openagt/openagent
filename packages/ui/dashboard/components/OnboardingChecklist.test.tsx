@@ -48,13 +48,14 @@ const QUEUE_EMPTY: Attention = {
   module: 'queue',
   kind: 'setup',
   scope: 'computer',
+  homeOnly: true,
   id: 'populate',
   words: 'Populate the queue of AI tasks',
   detail: 'The queue holds what agents work on next.',
   fix: { label: 'Open the Queue', href: '/queue' },
 }
 
-const steps = () => render(<OnboardingChecklist />)
+const steps = () => render(<OnboardingChecklist scope={null} />)
 
 /** A step's row, by its title. */
 const row = (label: string) => screen.getByRole('listitem', { name: label })
@@ -134,7 +135,7 @@ describe('the first steps on the Overview', () => {
     const openPage = vi.fn()
     render(
       <HostServicesContext.Provider value={{ ...INERT_HOST_SERVICES, openPage }}>
-        <OnboardingChecklist />
+        <OnboardingChecklist scope={null} />
       </HostServicesContext.Provider>,
     )
     await waitFor(() => expect(row('Connect a coding agent').getAttribute('aria-current')).toBe('step'))
@@ -151,7 +152,7 @@ describe('the first steps on the Overview', () => {
     const openPage = vi.fn()
     render(
       <HostServicesContext.Provider value={{ ...INERT_HOST_SERVICES, openPage }}>
-        <OnboardingChecklist />
+        <OnboardingChecklist scope={null} />
       </HostServicesContext.Provider>,
     )
     await waitFor(() => expect(row('Populate the queue of AI tasks').getAttribute('aria-current')).toBe('step'))
@@ -160,6 +161,16 @@ describe('the first steps on the Overview', () => {
     expect(openPage).toHaveBeenCalledWith('queue', [])
     // Asked with no project: what this computer needs.
     expect(onAttention).toHaveBeenCalledWith(null, undefined)
+  })
+
+  test("on a project's page, a step about all the projects stands no more (the queue, which the project may not have); the computer's other steps do", async () => {
+    onDashboard.mockResolvedValue(WITH_PROJECT)
+    onAttention.mockResolvedValue({ items: [QUEUE_EMPTY, CONNECT_GITHUB], whole: true })
+    render(<OnboardingChecklist scope="vike-1" />)
+    await waitFor(() => expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect GitHub']))
+    cleanup()
+    render(<OnboardingChecklist scope={null} />)
+    await waitFor(() => expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Populate the queue of AI tasks', 'Connect GitHub']))
   })
 
   test("only what this computer needs set up is a step: not what a project or a run needs, nor what waits on the person", async () => {

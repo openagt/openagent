@@ -3,14 +3,16 @@
 // same list as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
 // project, for another module's menu (`project.add`); "Remove
 // project…" in a project's menu; what fixes "Add your first project" (`app.attention`);
-// Settings › Repos, the folders searched for repos; and Settings › Project › General, a project's
-// name, logo and repos (`PROJECT_SETTINGS`). Its reads and writes are its own server part's
+// Settings › Repos, the folders searched for repos; Settings › Project › General, a project's
+// name, description, logo and repos (`PROJECT_SETTINGS`); and the Overview's Projects card, what
+// each project is and where it lives (#2536). Its reads and writes are its own server part's
 // (`../src/server.ts`), this computer's.
 import { useRef } from 'react'
 import { defineUiModule, PROJECT_SETTINGS } from '@openagt/ui/module'
 import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
+import { ProjectInfoCard } from './ProjectInfoCard.js'
 import { ProjectControl, SidebarProject, reposHere } from './ProjectPicker.js'
 import { ProjectSettings } from './ProjectSettings.js'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
@@ -32,6 +34,8 @@ export default defineUiModule({
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
       // A project's first tab: the project itself, its name, logo and repos, and Remove project at its foot.
       { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
+      // Right after the Human Queue (5, two thirds wide), in the third beside it.
+      { place: 'overview.card', id: 'project-info', label: 'Projects', order: 6, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.

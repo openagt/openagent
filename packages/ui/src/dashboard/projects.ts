@@ -22,8 +22,12 @@ export interface ProjectSummary {
   path: string
   /** Its repository's name (its folder's, with no remote). */
   name: string
+  /** When it was added to the list, ISO. */
+  addedAt: string
   /** The name the person gave it in Settings › Project, shown in place of `name`. */
   label?: string
+  /** What it is, as the person wrote it in Settings › Project. */
+  description?: string
   /** Its mark's colour, one of `PROJECT_COLORS`. */
   color?: ProjectColor
   /** Its mark's picture: a 96×96 PNG or WebP `data:` address. */
@@ -91,8 +95,10 @@ export async function summarizeProject(record: ProjectRecord, deps: SummarizeDep
   const summary: ProjectSummary = {
     id: record.id,
     path: record.path,
+    addedAt: record.addedAt,
     name: await (deps.name ?? projectNameOf)(record.path).catch(() => basename(record.path)),
     ...(record.label !== undefined ? { label: record.label } : {}),
+    ...(record.description !== undefined ? { description: record.description } : {}),
     ...(record.color !== undefined ? { color: record.color } : {}),
     ...(record.logo !== undefined ? { logo: record.logo } : {}),
     ...(record.repos !== undefined ? { repos: record.repos } : {}),

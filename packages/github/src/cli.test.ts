@@ -1,14 +1,16 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
-import { ASSETS_URL, byline } from './comment.js'
+import { ASSETS_URL, byline, startedIn, writerOf } from './comment.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
 // person on stderr, an exit code that says refusal or usage error. gh is scripted throughout.
@@ -135,10 +137,33 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     const opened = await run(dir, ['open', '--title=Fix it', `--body=${body}`], { gh, env: { AGENT_DIARY: join(dir, 'r1.jsonl') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' } })
     assert.equal(opened.code, 0)
     assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort\n\n${body}`)
+
+    // With the tickets it closes, each a link to its page on the dashboard, the project by its folder's name; and the automation that opened it,
+    // a link to its run. The dashboard is where people reach it: the name its secure address's certificate is for, here a Tailscale name.
+    const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
+    makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
+    const closing = 'Fixed.\n\nCloses tickets/2026-12-06_fix-it.md\nCloses #7'
+    const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'work-queue' } } })
+    assert.equal(automatic.code, 0, automatic.err)
+    const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
+    assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort · ticket [2026-12-06_fix-it](${project}/tickets/2026-12-06_fix-it.md) · [automation work-queue](${project}/r9)\n\n${closing}`)
+    // A person's session, by their username on a machine shared by a team; with no secure address here, the one every install answers itself.
+    await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
+    const installed = project.replace('experiment.tail928322.ts.net', 'openagent.build')
+    assert.equal(created[2]!.at(-1), `🤖 *automated* · ticket [2026-12-06_fix-it](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closing}`)
+    await rm(config, { recursive: true, force: true })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+/** A certificate for `name` alone, made in `dir` as the install makes the secure address's. */
+function makeCertificate(dir: string, name: string): void {
+  mkdirSync(dir, { recursive: true })
+  const config = join(dir, 'openssl.cnf')
+  writeFileSync(config, `[req]\ndistinguished_name = dn\nprompt = no\n[dn]\nCN = ${name}\n[ext]\nsubjectAltName = DNS:${name}\n`)
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem'), '-days', '1', '-config', config, '-extensions', 'ext'], { stdio: 'ignore' })
+}
 
 test('merge: a number, a draft marked ready first, then armed; not-open and merge-failed are refusals with their detail', async () => {
   const calls: string[][] = []
@@ -383,6 +408,23 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
     assert.equal(await byline(await record('o', { driver: 'other-agent', model: 'x' })), '🤖 *automated*')
     assert.equal(await byline(join(dir, 'missing.jsonl')), '🤖 *automated*')
     assert.equal(await byline(undefined), '🤖 *automated*')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, or a person; nothing for no log", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'started-by-'))
+  try {
+    const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))
+    const title = { kind: 'title', text: 'A name', at: '2026-12-07T00:00:00.000Z' }
+    assert.deepEqual(await startedIn(await log('a', title, { kind: 'start', prompt: '/work-queue', by: { openagent: 'scheduler', row: 'work-queue' } }, { kind: 'start', prompt: 'more', by: { login: 'rom' } })), { automation: 'work-queue' })
+    assert.deepEqual(await startedIn(await log('t', { kind: 'start', prompt: 'fix it', by: { login: 'rom', name: 'Rom' } })), { person: true, login: 'rom' })
+    assert.deepEqual(await startedIn(await log('p', { kind: 'start', prompt: 'fix it' })), { person: true })
+    assert.equal(await startedIn(await log('n', title)), undefined)
+    assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
+    await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { automation: 'reply' } })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

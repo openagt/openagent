@@ -35,4 +35,4 @@ export {
 export { holderOf, type Holder } from './holder.js'
 export { runCli, USAGE, type CliIo } from './cli.js'
 export { CLI_BIN_DIR, SKILL_DIR, SKILL_NAME } from './bin-dir.js'
-export { closeMergedTickets, ticketsClosedBy, type MergedPullRequest } from './merged.js'
+export { closeMergedTickets, namedInBody, ticketsClosedBy, type MergedPullRequest } from './merged.js'

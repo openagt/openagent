@@ -25,7 +25,7 @@ function sameAddress(url: string): string {
 }
 
 /** The files a body names with its lines `Closes tickets/<file>`, as `update-tickets` reads them. */
-function namedInBody(body: string | undefined): Set<string> {
+export function namedInBody(body: string | undefined): Set<string> {
   const named = new Set<string>()
   for (const [, file] of (body ?? '').matchAll(/^\s*Closes\s+tickets\/(\S+?\.md)\s*$/gim)) named.add(file!)
   return named

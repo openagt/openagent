@@ -34,10 +34,6 @@
       "types": "./dist/module-types/dashboard/module/index.d.ts"
     },
     "./module.css": "./dist/module.css",
-    "./secure-address": {
-      "types": "./dist/secure-address.d.ts",
-      "default": "./dist/secure-address.js"
-    },
     "./join-dashboard": {
       "types": "./dist/join-dashboard.d.ts",
       "default": "./dist/join-dashboard.js"

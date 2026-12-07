@@ -7,6 +7,7 @@ import type { AgentMeta } from '../store/index.js'
 const project = (id: string, path: string, lastActivityAt?: string): ProjectSummary => ({
   id,
   path,
+  addedAt: '2026-01-01T00:00:00.000Z',
   name: id,
   ...(lastActivityAt ? { lastActivityAt } : {}),
 })

@@ -1,4 +1,6 @@
+import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { createInterface } from 'node:readline'
 import type { GhRunner } from './gh.js'
 
 /**
@@ -37,11 +39,44 @@ const LOGOS: Record<string, string> = {
 /** What an agent with no run record, or on a coding agent with no logo, opens with. */
 const AUTOMATED = '🤖 *automated*'
 
-/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort. */
+/**
+ * Who started the run that writes: one of the scheduler's rows, an automation, by its name
+ * (`work-queue`), or a person, in a session of theirs, by their GitHub username on a machine
+ * shared by a team.
+ */
+export type StartedBy = { automation: string } | { person: true; login?: string }
+
+/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, and who started it. */
 export interface Writer {
   driver?: string | undefined
   model?: string | undefined
   effort?: string | undefined
+  run?: string | undefined
+  started?: StartedBy | undefined
+}
+
+/** Where a project's pages are on the dashboard at `base` (`https://experiment.tail928322.ts.net`): the project by its address there, its folder's name as its id writes it. */
+export function projectUrl(base: string, projectAddress: string): string {
+  return `${base}/${encodeURIComponent(projectAddress)}`
+}
+
+/** What a pull request's first line links to on the dashboard: each ticket it closes, by its file, and the session that opened it. */
+export interface RequestLinks {
+  tickets: readonly { file: string; url: string }[]
+  session?: string | undefined
+}
+
+/**
+ * The first line of a pull request: its {@link bylineOf}, then the tickets it closes, each a link
+ * to its page on the dashboard, and whether an automation opened it or a person's session did, a
+ * link to that session.
+ */
+export function requestBylineOf(writer: Writer | undefined, links: RequestLinks): string {
+  const started = writer?.started
+  const origin = started === undefined ? undefined : 'automation' in started ? `automation ${started.automation}` : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
+  const linked = links.tickets.map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
+  const said = origin !== undefined && links.session !== undefined ? `[${origin}](${links.session})` : origin
+  return [bylineOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
 /**
@@ -57,12 +92,44 @@ export function bylineOf(writer: Writer | undefined): string {
   return on === '' ? logo : `${logo} ${on}`
 }
 
+/** What wrote, from the run record beside the log at `diary`, and who started the run from the log's first prompt; nothing for no log. */
+export async function writerOf(diary: string | undefined): Promise<Writer | undefined> {
+  if (diary === undefined || !diary.endsWith('.jsonl')) return undefined
+  const [card, started] = await Promise.all([
+    readFile(`${diary.slice(0, -'.jsonl'.length)}.json`, 'utf8').then(text => JSON.parse(text) as Record<string, unknown>, () => undefined),
+    startedIn(diary),
+  ])
+  const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
+  return { driver: said('driver'), model: said('model'), effort: said('effort'), run: said('id'), started }
+}
+
+/**
+ * Who started the run whose log is `diary`, as its first prompt says (`start`'s `by`): a row of
+ * the scheduler, else a person; read up to that line alone, a long log is not read whole.
+ */
+export async function startedIn(diary: string): Promise<StartedBy | undefined> {
+  const lines = createInterface({ input: createReadStream(diary), crlfDelay: Infinity })
+  try {
+    for await (const line of lines) {
+      if (!line.includes('"kind":"start"')) continue
+      const entry = JSON.parse(line) as { kind?: unknown; by?: Record<string, unknown> }
+      if (entry.kind !== 'start') continue
+      const by = entry.by
+      if (by?.['openagent'] === 'scheduler') return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
+      return { person: true, ...(typeof by?.['login'] === 'string' ? { login: by['login'] } : {}) }
+    }
+    return undefined
+  } catch {
+    // No log, or a line that is not one: nothing said.
+    return undefined
+  } finally {
+    lines.close()
+  }
+}
+
 /** The first line, from the run record beside the log at `diary`. */
 export async function byline(diary: string | undefined): Promise<string> {
-  if (diary === undefined || !diary.endsWith('.jsonl')) return AUTOMATED
-  const card = await readFile(`${diary.slice(0, -'.jsonl'.length)}.json`, 'utf8').then(text => JSON.parse(text) as Record<string, unknown>, () => undefined)
-  const said = (key: string) => (typeof card?.[key] === 'string' ? card[key] : undefined)
-  return bylineOf({ driver: said('driver'), model: said('model'), effort: said('effort') })
+  return bylineOf(await writerOf(diary))
 }
 
 /** A comment as GitHub answered it: its id and its address. */

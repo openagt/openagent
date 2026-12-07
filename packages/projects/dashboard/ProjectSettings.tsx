@@ -17,6 +17,7 @@ import {
   SettingsItems,
   SettingsRow,
   SettingsSection,
+  Textarea,
   useAction,
   useLoaded,
   useModuleHost,
@@ -28,11 +29,11 @@ import {
   type UiSettingsProps,
 } from '@openagt/ui/module'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
-import { PROJECT_COLORS, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
+import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
 import { typedRepository } from '@openagt/hooks/repository-address'
 import type { ProjectIdentity } from '../src/list.js'
 import type { FoundPicture } from '../src/find-picture.js'
-import { changeIdentity, findPictures, readIdentityRights } from './calls.js'
+import { changeIdentity, findPictures, readAbout, readIdentityRights } from './calls.js'
 import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 
 // Settings › Project › General (the approved mock "Project settings: name, logo, repos"): what the
@@ -197,7 +198,7 @@ export function ProjectSettings({ projects }: UiSettingsProps) {
 }
 
 /** What the person changed and saved, shown until the shell's list has it. */
-type Saved = { label?: string | undefined; color?: ProjectColor | undefined; logo?: string | undefined; repos?: string[] | undefined }
+type Saved = { label?: string | undefined; description?: string | undefined; color?: ProjectColor | undefined; logo?: string | undefined; repos?: string[] | undefined }
 
 function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const host = useModuleHost()
@@ -210,6 +211,10 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const project = { ...listed, ...saved }
   const [typed, setTyped] = useState<string | undefined>()
   const naming = useAction()
+  const [typedDescription, setTypedDescription] = useState<string | undefined>()
+  const describing = useAction()
+  // What the Projects card says with no description written: the project's README, shown as the field's placeholder.
+  const read = useLoaded(() => readAbout(host, [listed.id]).then(answer => answer.about[listed.id], () => undefined), undefined, [listed.id])
   const marking = useAction()
   const finding = useAction()
   // Where the picture "Automatically find" put came from, said under the row; gone with the next change of it.
@@ -241,6 +246,12 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const saveName = () =>
     void save(naming, { label: label.trim() || null }, { label: label.trim() || undefined }, 'Could not save the name.').then(ok => {
       if (ok) setTyped(undefined)
+    })
+  const description = typedDescription ?? project.description ?? ''
+  const changedDescription = description.trim() !== (project.description ?? '')
+  const saveDescription = () =>
+    void save(describing, { description: description.trim() || null }, { description: description.trim() || undefined }, 'Could not save the description.').then(ok => {
+      if (ok) setTypedDescription(undefined)
     })
   const pickColor = (picked: ProjectColor) => void save(marking, { color: picked }, { color: picked }, 'Could not save the colour.')
   const upload = async (picked: File | undefined) => {
@@ -319,6 +330,46 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
           }
         />
         {naming.error && <p className="mt-2 text-xs text-danger">{naming.error}</p>}
+      </form>
+      <form
+        onSubmit={event => {
+          event.preventDefault()
+          if (changedDescription && mayChange) saveDescription()
+        }}
+      >
+        <SettingsRow
+          label="Description"
+          labelFor="project-description"
+          description={
+            project.description
+              ? 'What the project is, on the Overview’s Projects card.'
+              : read
+                ? `The Projects card reads it in ${read.from} for now. Write one to show that instead.`
+                : 'What the project is, on the Overview’s Projects card.'
+          }
+          stacked
+          control={
+            <div className="flex items-start gap-2">
+              <Textarea
+                id="project-description"
+                value={description}
+                placeholder={read?.text ?? 'What is this project?'}
+                maxLength={PROJECT_DESCRIPTION_MAX}
+                rows={3}
+                disabled={!mayChange || describing.busy}
+                onChange={event => {
+                  setTypedDescription(event.target.value)
+                  describing.reset()
+                }}
+                className="max-w-xl flex-1"
+              />
+              <Button type="submit" aria-disabled={!changedDescription || undefined} disabled={!mayChange} loading={describing.busy} className={cn('min-w-16', !changedDescription && 'opacity-50')}>
+                {describing.busy ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          }
+        />
+        {describing.error && <p className="mt-2 text-xs text-danger">{describing.error}</p>}
       </form>
       <div>
         <SettingsRow

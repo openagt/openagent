@@ -229,10 +229,28 @@ export const NAME_RUNS = defineSetting<boolean>({
  */
 export type SchedulePace = { work: true } | { every: string; at?: string; since: string }
 
-/** What a computer keeps of one scheduled command, where a person set it there: when they switched it on, and its pace. */
+/**
+ * Who switched a scheduled command on: a person (on a machine shared by a team, a teammate, by
+ * their GitHub username; on a machine of one person, none named: that person), an agent's run, or
+ * a plugin whose switch brought its rows on with it.
+ */
+export interface SwitchedOnBy {
+  /** The teammate, by their GitHub username; with `agent`, whose run it was. */
+  login?: string
+  /** Their name, as GitHub has it. */
+  name?: string
+  /** The run whose agent switched it on, by its id. */
+  agent?: string
+  /** The plugin switched on with it, by its module's name. */
+  plugin?: string
+}
+
+/** What a computer keeps of one scheduled command, where a person set it there: when they switched it on and who did, and its pace. */
 export interface ScheduledCommandPicks {
   /** When it was switched on on this computer, ISO: it is off without. */
   on?: string
+  /** Who switched it on; none for a switch from before it was kept. */
+  by?: SwitchedOnBy
   pace?: SchedulePace
 }
 
@@ -315,8 +333,16 @@ export const SCHEDULED_COMMANDS_PAGE = { segment: 'automations', label: 'Automat
 function picksFrom(command: string, value: unknown): [string, ScheduledCommandPicks][] {
   if (!isMap(value)) return []
   const on = typeof value['on'] === 'string' && !Number.isNaN(Date.parse(value['on'])) ? { on: value['on'] } : {}
+  const by = on.on !== undefined ? switchedOnByOf(value['by']) : undefined
   const pace = paceFrom(value['pace'])
-  return on.on !== undefined || pace !== undefined ? [[command, { ...on, ...(pace ? { pace } : {}) }]] : []
+  return on.on !== undefined || pace !== undefined ? [[command, { ...on, ...(by ? { by } : {}), ...(pace ? { pace } : {}) }]] : []
+}
+
+/** Who switched a command on, as far as `value` says it: its parts that are words, the rest left out; none for no map. */
+export function switchedOnByOf(value: unknown): SwitchedOnBy | undefined {
+  if (!isMap(value)) return undefined
+  const word = (key: keyof SwitchedOnBy) => (typeof value[key] === 'string' && value[key] !== '' && (value[key] as string).length <= 200 ? { [key]: value[key] as string } : {})
+  return { ...word('login'), ...word('name'), ...word('agent'), ...word('plugin') }
 }
 
 function paceFrom(value: unknown): SchedulePace | undefined {
@@ -341,6 +367,8 @@ export interface ProjectRecord {
   addedAt: string
   /** What the person calls it, in place of its repository's name: one line, trimmed, at most {@link PROJECT_LABEL_MAX} characters. */
   label?: string
+  /** What the project is, in the person's words (the Overview's Projects card): trimmed, at most {@link PROJECT_DESCRIPTION_MAX} characters, its lines kept. */
+  description?: string
   /** Its mark's colour, one of {@link PROJECT_COLORS}; none: the dashboard's own pick for it. */
   color?: ProjectColor
   /** Its mark's picture, over the colour: a PNG or WebP `data:` address of at most {@link PROJECT_LOGO_MAX} characters (the browser makes it 96×96). */
@@ -398,6 +426,9 @@ export function projectInitials(name: string): string {
 /** The longest name a project is given. */
 export const PROJECT_LABEL_MAX = 60
 
+/** The longest description a project is given. */
+export const PROJECT_DESCRIPTION_MAX = 500
+
 /** The longest picture a project keeps, as its `data:` address: 64 KB. */
 export const PROJECT_LOGO_MAX = 64 * 1024
 
@@ -409,6 +440,13 @@ export function projectLabelOf(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const label = value.trim()
   return label.length > 0 && label.length <= PROJECT_LABEL_MAX && !/[\u0000-\u001f\u007f]/.test(label) ? label : undefined
+}
+
+/** What a project is, as the person wrote it, trimmed: at most {@link PROJECT_DESCRIPTION_MAX} characters, its lines kept and no other control character; undefined for anything else, an empty one too. */
+export function projectDescriptionOf(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const description = value.replace(/\r\n?/g, '\n').trim()
+  return description.length > 0 && description.length <= PROJECT_DESCRIPTION_MAX && !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(description) ? description : undefined
 }
 
 /** Whether `value` is one of {@link PROJECT_COLORS}. */
@@ -451,10 +489,11 @@ export const PROJECTS = defineSetting<ProjectRecord[]>({
     return value
       .flatMap((item): ProjectRecord[] => {
         if (!isMap(item)) return []
-        const { id, path, addedAt, label, color, logo, repos } = item
+        const { id, path, addedAt, label, description, color, logo, repos } = item
         if (typeof id !== 'string' || !id || typeof path !== 'string' || !path.startsWith('/') || typeof addedAt !== 'string' || seen.has(path)) return []
         seen.add(path)
         const named = projectLabelOf(label)
+        const described = projectDescriptionOf(description)
         const added = projectReposOf(repos)
         return [
           {
@@ -462,6 +501,7 @@ export const PROJECTS = defineSetting<ProjectRecord[]>({
             path,
             addedAt,
             ...(named !== undefined ? { label: named } : {}),
+            ...(described !== undefined ? { description: described } : {}),
             ...(isProjectColor(color) ? { color } : {}),
             ...(isProjectLogo(logo) ? { logo } : {}),
             ...(added.length > 0 ? { repos: added } : {}),

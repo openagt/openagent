@@ -1,0 +1,190 @@
+import type { ReactNode } from 'react'
+import {
+  CopyButton,
+  Facts,
+  Panel,
+  PanelGroup,
+  PROJECT_SETTINGS,
+  ProjectMark,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  formatAge,
+  formatDateTime,
+  useLoaded,
+  useModuleHost,
+  usePolled,
+  useProjects,
+  type ProjectSummary,
+  type UiCardProps,
+} from '@openagt/ui/module'
+import type { ReadDescription } from '../src/about.js'
+import { readAbout, readIdentityRights } from './calls.js'
+
+// The Overview's Projects card (#2536, Rom: "I don't know what `ticket-platform` is"): what each
+// project shown is, and where it lives. Every project on Home, the picked one on a project's page.
+// What it is: the description the person wrote in Settings › Project, else the first paragraph of
+// its README (or its manifest's description), said to be read from there; else "No description",
+// with a way to write one for whoever may. Under it, its repository, the repos added beside it,
+// its folder, its last session and when it was added.
+
+/** What each project's folder says it is, by id. */
+type About = Record<string, ReadDescription>
+
+const NOTHING_READ: About = {}
+
+/** The git hosts whose repository's address is a page to open (`github.com/me/shop` at `https://github.com/me/shop`). */
+const BROWSABLE = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])
+
+/** How many repos added beside its own are named on the row: past it, a count, the rest under the pointer. */
+const REPOS_NAMED = 3
+
+/** A repository's address as a link where its host has a page for it, else as words. */
+function Repository({ address }: { address: string }) {
+  const name = address.split('/').slice(1).join('/') || address
+  if (!BROWSABLE.has(address.split('/')[0] ?? '')) return <span title={address}>{address}</span>
+  return (
+    <a href={`https://${address}`} target="_blank" rel="noreferrer" title={address} className="hover:text-foreground hover:underline">
+      {name}
+    </a>
+  )
+}
+
+/** The repos added beside the project's own: each named up to {@link REPOS_NAMED}, else how many, each under the pointer. */
+function AddedRepos({ repos }: { repos: string[] }) {
+  if (repos.length <= REPOS_NAMED) {
+    return (
+      <span>
+        +{' '}
+        {repos.map((address, at) => (
+          <span key={address}>
+            {at > 0 && ', '}
+            <Repository address={address} />
+          </span>
+        ))}
+      </span>
+    )
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<span className="cursor-default" />}>+ {repos.length} repos</TooltipTrigger>
+      <TooltipContent>
+        <ul>
+          {repos.map(address => (
+            <li key={address}>{address}</li>
+          ))}
+        </ul>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** What the project is: the person's words, else what its folder says (and where), else that nothing does. */
+function Description({ project, read, known, mayChange, onWrite }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; onWrite: () => void }) {
+  if (project.description) return <p className="line-clamp-3 whitespace-pre-line text-muted-foreground" title={project.description}>{project.description}</p>
+  if (read) {
+    return (
+      <p className="line-clamp-3 text-muted-foreground" title={`${read.text}\n\nRead from ${read.from}`}>
+        {read.text} <span className="text-xs whitespace-nowrap text-faint-foreground">from {read.from}</span>
+      </p>
+    )
+  }
+  // Until the folder is read, nothing: "No description" would flash before what is there.
+  if (!known) return null
+  return (
+    <p className="text-faint-foreground">
+      No description
+      {mayChange && (
+        <>
+          {' · '}
+          <button type="button" onClick={onWrite} className="text-muted-foreground hover:text-foreground hover:underline">
+            Write one
+          </button>
+        </>
+      )}
+    </p>
+  )
+}
+
+/** One project's row: its mark and name (a link to its page), what it is, and its facts. */
+function ProjectRow({ project, read, known, mayChange }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean }) {
+  const host = useModuleHost()
+  const name = project.label ?? project.name
+  const facts: ReactNode[] = [
+    project.remote ? <Repository address={project.remote} /> : 'Local only',
+    project.repos && project.repos.length > 0 && <AddedRepos repos={project.repos} />,
+    project.lastActivityAt && (
+      <Tooltip>
+        <TooltipTrigger render={<span className="cursor-default" />}>Last session {formatAge(project.lastActivityAt)}</TooltipTrigger>
+        <TooltipContent>{formatDateTime(project.lastActivityAt)}</TooltipContent>
+      </Tooltip>
+    ),
+    <Tooltip>
+      <TooltipTrigger render={<span className="cursor-default" />}>Added {formatAge(project.addedAt)}</TooltipTrigger>
+      <TooltipContent>{formatDateTime(project.addedAt)}</TooltipContent>
+    </Tooltip>,
+  ]
+  return (
+    <li aria-label={name} className="relative flex min-w-0 items-start gap-3 px-4 py-3 text-sm before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
+      <span className="flex h-5 shrink-0 items-center">
+        <ProjectMark project={{ ...project, name }} />
+      </span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="flex min-w-0 items-baseline gap-2">
+          <a
+            href={host.projectHref(project.id)}
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+              event.preventDefault()
+              host.openProject(project.id)
+            }}
+            className="min-w-0 truncate font-medium hover:underline"
+          >
+            {name}
+          </a>
+          {/* Its repository's name beside a name the person gave it: what it is called on disk and at its host. */}
+          {project.label !== undefined && project.label !== project.name && <span className="min-w-0 shrink truncate text-xs text-faint-foreground">{project.name}</span>}
+        </p>
+        <Description project={project} read={read} known={known} mayChange={mayChange} onWrite={() => host.openSettings(PROJECT_SETTINGS, project.id)} />
+        <Facts facts={facts} className="text-xs text-faint-foreground tabular-nums" />
+        <p className="flex min-w-0 items-center gap-1 text-xs text-faint-foreground">
+          <span className="min-w-0 truncate font-mono" title={project.path}>
+            {project.path}
+          </span>
+          <CopyButton text={project.path} label="Copy folder path" />
+        </p>
+      </div>
+    </li>
+  )
+}
+
+export function ProjectInfoCard({ projects }: UiCardProps) {
+  const host = useModuleHost()
+  const listed = useProjects()
+  // The shell's records, for what the person gave each (its description, its repos), in the card's order.
+  const shown = projects.flatMap(project => listed.filter(one => one.id === project.id))
+  const key = shown.map(project => project.id).join(',')
+  const { value: about, state } = usePolled<About>(
+    async () => (shown.length === 0 ? NOTHING_READ : (await readAbout(host, shown.map(project => project.id))).about),
+    NOTHING_READ,
+    // A README changes seldom: read again every few minutes.
+    5 * 60_000,
+    [key],
+    { remember: `projects:about:${key}`, stored: true },
+  )
+  // Until it is read, or where it cannot be, "Write one" is offered: Settings says if the person may not.
+  const rights = useLoaded<{ mayChange: boolean } | undefined>(() => readIdentityRights(host).catch(() => undefined), undefined, [])
+  const mayChange = rights?.mayChange !== false
+  // No project yet: "Add your first project" stands in the Human Queue.
+  if (shown.length === 0) return null
+  return (
+    <PanelGroup bare title={shown.length === 1 ? 'Project' : 'Projects'} count={shown.length > 1 ? shown.length : undefined}>
+      {/* Past about five projects the list scrolls, so the cards beside and under it stay where they are. */}
+      <Panel aria-label="Projects" className="max-h-[36rem] overflow-y-auto">
+        {shown.map(project => (
+          <ProjectRow key={project.id} project={project} read={about[project.id]} known={state !== 'unknown'} mayChange={mayChange} />
+        ))}
+      </Panel>
+    </PanelGroup>
+  )
+}

@@ -14,7 +14,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, spendOffset: 7, unreadable: [] })
     expect(row.commands).toEqual([
       // Switched on here; nobody picked a level.
-      { command: 'post-merge-cleanup', every: '1d', on: true, publish: 'commit', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
+      { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'commit', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
       // Nobody switched it on here; the pick made here is nothing.
       { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', on: false, publish: 'nothing', description: 'Work one queued task.', decision: STATUS.lastTick.decisions[1], home: 'claude-code', able: ['claude-code'] },
     ])
@@ -24,6 +24,11 @@ describe('a scheduler row, from what status printed', () => {
   test("until a person picks a level here, a command publishes as far as its skill says, else commits; a word that is no level is none", () => {
     const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue', publish: 'pr' }, { command: 'triage', every: '1h', publish: 'push' }, { command: 'tidy', every: '1d', publish: 'pr' }], publishes: { tidy: 'commit' } })
     expect(row.commands.map(c => [c.command, c.publish])).toEqual([['work-queue', 'pr'], ['triage', 'commit'], ['tidy', 'commit']])
+  })
+
+  test('a command switched on carries when and who switched it on, as far as the state says it; one switched off carries neither', () => {
+    const row = schedulerRow(GEMSTACK, { ...STATUS, switchedBy: { 'post-merge-cleanup': { login: 'rom', agent: 'run-7', extra: 1 }, 'work-queue': { login: 'rom' } } })
+    expect(row.commands.map(c => [c.command, c.switchedOn])).toEqual([['post-merge-cleanup', { at: '2026-10-03T08:00:00.000Z', by: { login: 'rom', agent: 'run-7' } }], ['work-queue', undefined]])
   })
 
   test("a scheduled command carries the pace a person set for it on this machine", () => {

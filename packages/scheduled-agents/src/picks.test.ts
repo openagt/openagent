@@ -21,16 +21,16 @@ test("a project's switches and paces are this computer's settings, by the projec
     assert.equal((await readState(repo)).switches, undefined, "the file's own switches are not this machine's any more")
 
     const pace = { every: '1d', at: '10:00', since: ON }
-    const state = await updateState(repo, s => withPick(withPick(s, 'switches', 'work-queue', ON), 'paces', 'triage quick', pace))
-    assert.deepEqual([state.switches, state.paces], [{ 'work-queue': ON }, { 'triage quick': pace }])
-    assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { [projectId(repo)]: { 'triage quick': { pace }, 'work-queue': { on: ON } } })
+    const state = await updateState(repo, s => withPick(withPick(withPick(s, 'switches', 'work-queue', ON), 'switchedBy', 'work-queue', { login: 'rom' }), 'paces', 'triage quick', pace))
+    assert.deepEqual([state.switches, state.switchedBy, state.paces], [{ 'work-queue': ON }, { 'work-queue': { login: 'rom' } }, { 'triage quick': pace }])
+    assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { [projectId(repo)]: { 'triage quick': { pace }, 'work-queue': { on: ON, by: { login: 'rom' } } } })
     const file = JSON.parse(await readFile(statePath(repo), 'utf8')) as Record<string, unknown>
-    assert.equal('switches' in file || 'paces' in file, false, 'the file holds neither')
-    assert.deepEqual([(await readState(repo)).switches, (await readState(repo)).paces], [{ 'work-queue': ON }, { 'triage quick': pace }])
+    assert.equal('switches' in file || 'switchedBy' in file || 'paces' in file, false, 'the file holds none of them')
+    assert.deepEqual([(await readState(repo)).switches, (await readState(repo)).switchedBy, (await readState(repo)).paces], [{ 'work-queue': ON }, { 'work-queue': { login: 'rom' } }, { 'triage quick': pace }])
 
     // Another project's stay as they are; taken back to none, the project's entry goes.
     await settings.set(SCHEDULED_COMMANDS, { ...(await settings.get(SCHEDULED_COMMANDS)), other: { tidy: { on: ON } } })
-    await updateState(repo, s => withPick(withPick(s, 'switches', 'work-queue', undefined), 'paces', 'triage quick', undefined))
+    await updateState(repo, s => withPick(withPick(withPick(s, 'switches', 'work-queue', undefined), 'switchedBy', 'work-queue', undefined), 'paces', 'triage quick', undefined))
     assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { other: { tidy: { on: ON } } })
   } finally {
     await removeRepo(repo)

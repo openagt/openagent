@@ -169,6 +169,12 @@ export interface AttentionItem {
    * box that would start it.
    */
   scope: 'computer' | 'project' | 'run'
+  /**
+   * A `setup` item about this computer that is about all its projects at once, not about the one a
+   * page shows (the queue to populate, while no project's queue holds an entry): the onboarding
+   * card draws it on Home alone, where every project shows, and not on a project's page.
+   */
+  homeOnly?: true
   /** The run it is about, for an item about one of the project's runs. */
   run?: string
   /**

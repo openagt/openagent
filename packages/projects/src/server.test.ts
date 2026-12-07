@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { addFromAddress, addProject, changeIdentity, newProject, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
+import { about, addFromAddress, addProject, changeIdentity, newProject, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
@@ -73,18 +73,18 @@ test('Settings › Repos reads the folders searched; a removal that names no fol
   assert.deepEqual(await removeFolderToSearch(host, { folder: 7 as unknown as string }), { ok: false, error: 'no folder named' })
 })
 
-test("Settings › Project changes a project's name, colour, picture and repos, each part on its own; only the machine's owner, on a machine shared by a team", async () => {
+test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the machine's owner, on a machine shared by a team", async () => {
   const settings = memorySettings()
   const record = { id: 'shop-1', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z' }
   const blog = { id: 'blog-1', path: '/work/blog', addedAt: '2026-11-27T00:00:00.000Z' }
   await settings.set(PROJECTS, [record, blog])
   const owner = computerRpcHost({ settings })
   const logo = 'data:image/webp;base64,UklGRg=='
-  assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', label: '  Shop  ', color: PROJECT_COLORS[1], logo, repos: ['https://github.com/vikejs/vike.git', 'github.com/VikeJS/vike', 'git@github.com:me/agent.git'] }), { ok: true })
+  assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', label: '  Shop  ', description: ' A shop.\nIt sells things. ', color: PROJECT_COLORS[1], logo, repos: ['https://github.com/vikejs/vike.git', 'github.com/VikeJS/vike', 'git@github.com:me/agent.git'] }), { ok: true })
   const shop = async () => (await settings.get(PROJECTS)).find(project => project.id === 'shop-1')
-  assert.deepEqual(await shop(), { ...record, label: 'Shop', color: PROJECT_COLORS[1], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
-  // A part not named stays; `null` and an empty name take one off; the other project is left as it was.
-  assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', logo: null, label: ' ' }), { ok: true })
+  assert.deepEqual(await shop(), { ...record, label: 'Shop', description: 'A shop.\nIt sells things.', color: PROJECT_COLORS[1], logo, repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
+  // A part not named stays; `null`, an empty name and an empty description take one off; the other project is left as it was.
+  assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', logo: null, label: ' ', description: '  ' }), { ok: true })
   assert.deepEqual(await shop(), { ...record, color: PROJECT_COLORS[1], repos: ['github.com/vikejs/vike', 'github.com/me/agent'] })
   assert.deepEqual(await changeIdentity(owner, { projectId: 'shop-1', color: null, repos: [] }), { ok: true })
   assert.deepEqual(await shop(), record)
@@ -93,6 +93,7 @@ test("Settings › Project changes a project's name, colour, picture and repos, 
   // What is not one refuses the whole change, saying why.
   const refusals: [Parameters<typeof changeIdentity>[1], RegExp][] = [
     [{ projectId: 'shop-1', label: 'x'.repeat(61), color: PROJECT_COLORS[0] }, /one line of at most 60/],
+    [{ projectId: 'shop-1', description: 'x'.repeat(501) }, /description is at most 500/],
     [{ projectId: 'shop-1', color: '#123456' as (typeof PROJECT_COLORS)[number] }, /not one of the colours/],
     [{ projectId: 'shop-1', logo: 'data:image/svg+xml;base64,PHN2Zz4=' }, /PNG or WebP of at most 64 KB/],
     [{ projectId: 'shop-1', repos: ['/work/blog'] }, /is not a repository's address/],
@@ -129,5 +130,22 @@ test("a project's own repository is never one of the repos beside it", async () 
     assert.deepEqual((await settings.get(PROJECTS))[0]?.repos, ['github.com/me/lib'])
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("the Projects card reads what each project named is in its own folder; one off the list, or whose folder says nothing, has none", async () => {
+  const shop = await realpath(await mkdtemp(join(tmpdir(), 'projects-about-')))
+  try {
+    await writeFile(join(shop, 'README.md'), '# Shop\n\nThe shop.\n')
+    const settings = memorySettings()
+    await settings.set(PROJECTS, [
+      { id: 'shop-1', path: shop, addedAt: '2026-11-27T00:00:00.000Z' },
+      { id: 'gone-1', path: join(shop, 'gone'), addedAt: '2026-11-27T00:00:00.000Z' },
+    ])
+    const host = computerRpcHost({ settings })
+    assert.deepEqual(await about(host, { projectIds: ['shop-1', 'gone-1', 'other'] }), { about: { 'shop-1': { text: 'The shop.', from: 'README.md' } } })
+    assert.deepEqual(await about(host, { projectIds: 'shop-1' as unknown as string[] }), { about: {} })
+  } finally {
+    await rm(shop, { recursive: true, force: true })
   }
 })

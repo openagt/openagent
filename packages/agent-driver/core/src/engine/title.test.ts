@@ -98,6 +98,13 @@ test('from a report, the model is told it reads what the agent did, and names th
   assert.doesNotMatch(asked, /What the person asked/)
 })
 
+test('from what a bare command was handed, the model is told it reads what people wrote, and names what they ask', () => {
+  const asked = titlePrompt('- @rom commented:\nWhy is the card empty?', 'handed')
+  assert.match(asked, /what people wrote on an issue or a pull request/)
+  assert.match(asked, /Name what they ask or want done, not the scheduler, the command or the answer/)
+  assert.doesNotMatch(asked, /What the person asked|What the agent reported/)
+})
+
 test('the agent is asked in a session of its own, on its small model', async () => {
   const driver = naming('README.md condensing')
   assert.equal(await nameRun(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')

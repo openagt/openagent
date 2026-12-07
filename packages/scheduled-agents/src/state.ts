@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner, Settings } from '@openagt/hooks'
+import { AGENT_ID_ENV, callerFromEnv, type GitRunner, type Settings, type SwitchedOnBy } from '@openagt/hooks'
 import { PUBLISH_LEVELS, type Publish } from '@openagt/agent-driver'
 import { DEFAULT_AGENT, DEFAULT_PUBLISH, DEFAULT_SPEND_OFFSET, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
@@ -91,6 +91,8 @@ export interface State {
   spendOffset: number
   /** The scheduled commands this machine switched on, each with when it was, ISO, kept in OpenAgent's settings. Every command starts switched off: a skill that arrives in a project starts no agent by itself. */
   switches?: Record<string, string>
+  /** Who switched each of those on, kept with it; none for a switch from before it was kept. */
+  switchedBy?: Record<string, SwitchedOnBy>
   /** This machine's publish pick per command. */
   publishes?: Record<string, PublishPick>
   /** This machine's pace per command, kept in OpenAgent's settings, only where a person set one: a command without one runs at its skill's pace. */
@@ -137,7 +139,7 @@ export interface AccountPick {
 }
 
 /** Where the state keeps what a person set for one command on this machine, each a map by command. */
-const PICKS = ['switches', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts'] as const
+const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts'] as const
 
 /** One of the maps the state keeps a person's picks for a command in. */
 export type PickKey = (typeof PICKS)[number]
@@ -168,7 +170,7 @@ async function readStateFile(repo: string): Promise<State> {
   try {
     const parsed = JSON.parse(raw) as Partial<State>
     // The scheduler's own model, which its runs once started on, is gone: they start on the person's pick.
-    const { switches: _switches, paces: _paces, model: _model, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown }
+    const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown }
     return { ...DEFAULT_STATE, ...kept }
   } catch {
     return { ...DEFAULT_STATE }
@@ -181,8 +183,8 @@ async function readStateFile(repo: string): Promise<State> {
  * best-effort, since a repository whose exclude file cannot be written still has a scheduler.
  */
 export async function writeState(repo: string, state: State, git: GitRunner = nodeGitRunner(), before?: State): Promise<void> {
-  const { switches, paces, ...file } = state
-  if (!before || !samePicks(before, state)) await savePicks(repo, { ...(switches ? { switches } : {}), ...(paces ? { paces } : {}) })
+  const { switches, switchedBy, paces, ...file } = state
+  if (!before || !samePicks(before, state)) await savePicks(repo, { ...(switches ? { switches } : {}), ...(switchedBy ? { switchedBy } : {}), ...(paces ? { paces } : {}) })
   await mkdir(stateDir(repo), { recursive: true })
   await excludeFromGit(repo, `/${STATE_DIR}`, undefined, git).catch(() => {})
   await writeFile(statePath(repo), JSON.stringify(file, null, 2) + '\n')
@@ -268,15 +270,38 @@ export function isSwitchedOn(state: State, command: string): boolean {
   return switchedOnAt(state, command) !== undefined
 }
 
+/** Who switched a scheduled command on on this machine; nothing for one that is off, or one switched on before who was kept. */
+export function switchedOnBy(state: State, command: string): SwitchedOnBy | undefined {
+  return isSwitchedOn(state, command) ? state.switchedBy?.[command] : undefined
+}
+
 /**
- * The state with a command switched on at `now`. The switch keeps when: a check of a command that
+ * The state with a command switched on at `now`, by `by`. The switch keeps when: a check of a command that
  * never started asks what is new since then. A time of day of its pace counts from now on: a row
  * switched on after its time waits for the next one, as when the time was picked. A command
- * already on is left as it is, so switching it on twice does not put a missed time off.
+ * already on is left as it is, so switching it on twice does not put a missed time off, nor say
+ * someone else switched it on.
  */
-export function withSwitchedOn(state: State, command: string, now: Date): State {
+export function withSwitchedOn(state: State, command: string, now: Date, by: SwitchedOnBy): State {
   if (isSwitchedOn(state, command)) return state
-  return withPick(withPick(state, 'switches', command, now.toISOString()), 'paces', command, sinceNow(state.paces?.[command], now))
+  const on = withPick(withPick(state, 'switches', command, now.toISOString()), 'switchedBy', command, by)
+  return withPick(on, 'paces', command, sinceNow(state.paces?.[command], now))
+}
+
+/**
+ * Who switches a command on from a process with the environment `env`: the teammate it runs for on a
+ * machine shared by a team (`OPENAGENT_CALLER`), and the run whose agent runs it (`AGENT_ID`). On a
+ * machine of one person, the person's own switch names nobody: it is theirs.
+ */
+export function switcherOf(env: NodeJS.ProcessEnv = process.env): SwitchedOnBy {
+  const caller = callerFromEnv(env)
+  const agent = env[AGENT_ID_ENV]
+  return { ...(caller ? { login: caller.login, ...(caller.name !== undefined ? { name: caller.name } : {}) } : {}), ...(agent ? { agent } : {}) }
+}
+
+/** The state with a command switched off, who switched it on going with its switch. */
+export function withSwitchedOff(state: State, command: string): State {
+  return withPick(withPick(state, 'switches', command, undefined), 'switchedBy', command, undefined)
 }
 
 /**

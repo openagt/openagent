@@ -93,6 +93,10 @@ export interface ModuleHost {
   adjustPage(path?: string[], query?: string): void
   /** The address `openPage` with the same arguments goes to: a link's `href`, for a link that also opens in a new tab. */
   pageHref(segment: string, path?: string[], projectId?: string): string
+  /** Open a project's own page: what the rail opens for it, its Overview and its box. */
+  openProject(projectId: string): void
+  /** The address `openProject` goes to: a link's `href`, for a link that also opens in a new tab. */
+  projectHref(projectId: string): string
   /**
    * Go back to a page at a sub-path, in any project: by the browser's Back when the page shown was
    * opened from it, or beside a page that was, so it is as it was left (its filters, its scroll);

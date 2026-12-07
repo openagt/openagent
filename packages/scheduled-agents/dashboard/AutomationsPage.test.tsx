@@ -508,6 +508,28 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(row('/post-merge-cleanup').className).not.toMatch(/opacity-60/))
   })
 
+  test('a row switched on says who switched it on: a teammate, their agent (its run a link), the plugin it came with, or you; nothing where it was not kept, nor once off', async () => {
+    const at = '2026-10-03T08:00:00.000Z'
+    const commands = ['post-merge-cleanup', 'work-queue', 'reply', 'tidy', 'old']
+    const status = {
+      ...STATUS,
+      switches: Object.fromEntries(commands.map(command => [command, at])),
+      switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'run-7' }, reply: { plugin: 'github-auto-reply' }, tidy: {}, gone: { login: 'x' } },
+      schedule: commands.map(command => ({ command, every: '1d', ...ON_CLAUDE })),
+    }
+    const { host } = hostAnswering(() => ({ ok: true, output: status }))
+    show(host, [GEMSTACK])
+    await screen.findByRole('region', { name: 'gemstack' })
+    expect(within(row('/post-merge-cleanup')).getByText('Switched on by Rom')).toBeTruthy()
+    const agent = within(row('/work-queue')).getByRole('link', { name: 'Switched on by rom’s agent' })
+    expect(agent.getAttribute('href')).toBe('/p1/run-7')
+    fireEvent.click(agent)
+    expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
+    expect(within(row('/reply')).getByText('Switched on with its plugin')).toBeTruthy()
+    expect(within(row('/tidy')).getByText('Switched on by you')).toBeTruthy()
+    expect(within(row('/old')).queryByText(/^Switched on/)).toBeNull()
+  })
+
   test("two projects: each under its own name with its scheduler's status, and a row saves in its own project", async () => {
     const { host, runCommand } = hostAnswering((projectId, args) =>
       args[0] === 'status' ? { ok: true, output: projectId === 'p1' ? STATUS : { ...STATUS, on: false, running: false, switches: {}, publishes: {} } } : { ok: true, output: { ok: true } },

@@ -328,11 +328,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * a run that is being continued was named when it began, and one whose agent never started has
  * nothing to name. `OPENAGENT_NAME_RUN=0` is the person's setting, put in this process's environment by whoever
  * started it: naming costs money for something only a person looks at, so it can be declined.
- * A bare command is named later, from its agent's report (`fromReport`).
+ * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
+ * the git host (`/reply`), handed what was written there, is named after that as it starts.
  */
 function nameSession(leg: Leg, session: DriverSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
   const mayName = process.env.OPENAGENT_NAME_RUN !== '0' && session !== undefined && leg.earlier === undefined && leg.card.title === undefined
-  let fromReport = mayName && isBareCommand(leg.prompt)
+  const handed = isBareCommand(leg.prompt) && leg.mark.for !== undefined ? leg.attached : undefined
+  let fromReport = mayName && isBareCommand(leg.prompt) && handed === undefined
   // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
   // not take it, and stopped with the run.
   const asked = leg.named
@@ -346,7 +348,7 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   if (asking) void session?.log?.patch({ caller: { naming: true } })
   return {
     done: asking
-      ? (asked?.title ?? nameRun(leg.driver, { prompt: leg.prompt, signal: stopped })).then(titled, () => {}).then(() => session?.log?.patch({ caller: { naming: undefined } }))
+      ? (asked?.title ?? nameRun(leg.driver, handed !== undefined ? { prompt: handed, from: 'handed', signal: stopped } : { prompt: leg.prompt, signal: stopped })).then(titled, () => {}).then(() => session?.log?.patch({ caller: { naming: undefined } }))
       : Promise.resolve(),
     // Named from its first report once its status is settled, before it is said ended, so the
     // name's line in the diary comes before the ended one; a stop meanwhile only cuts the naming

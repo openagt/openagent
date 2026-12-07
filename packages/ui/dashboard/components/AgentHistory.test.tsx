@@ -692,7 +692,7 @@ describe('whose run a row is', () => {
   })
 })
 
-const proj = (id: string, name: string): ProjectSummary => ({ id, path: `/${id}`, name })
+const proj = (id: string, name: string): ProjectSummary => ({ id, path: `/${id}`, addedAt: '2026-01-01T00:00:00.000Z', name })
 
 describe('AgentHistory New button (#new-button)', () => {
   test('with no project, New starts a session with no project', () => {
@@ -826,14 +826,15 @@ describe('the rows by project (#1513)', () => {
   const stranded: ProjectSummary = {
     id: 'p1',
     path: '/repos/p1',
+    addedAt: '2026-01-01T00:00:00.000Z',
     name: 'alpha',
     errors: [{ id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }],
   }
-  const idle: ProjectSummary = { id: 'p2', path: '/repos/p2', name: 'beta' }
+  const idle: ProjectSummary = { id: 'p2', path: '/repos/p2', addedAt: '2026-01-01T00:00:00.000Z', name: 'beta' }
 
   test('two projects with the same name: the Overview\'s rows say which folder each is in', () => {
-    const work: ProjectSummary = { id: 'shop-1', path: '/home/me/work/shop', name: 'shop' }
-    const clients: ProjectSummary = { id: 'shop-2', path: '/home/me/clients/shop', name: 'shop' }
+    const work: ProjectSummary = { id: 'shop-1', path: '/home/me/work/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
+    const clients: ProjectSummary = { id: 'shop-2', path: '/home/me/clients/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
     const projects = [work, clients, idle]
     const recentAgents = [
       { projectId: 'shop-2', projectName: 'shop', agent: agent({ id: 'b1', status: 'done', intent: 'second' }) },
