@@ -1,6 +1,6 @@
 import type { ProjectRef } from './project.js'
 import { COMPUTER, PERSON, projectScope, type Scope, type Store } from './store.js'
-import { callerNow } from './team.js'
+import { callerNow, type TeamCaller } from './team.js'
 
 /** Where a setting is kept: with the person, on this computer, or in one project. */
 export type SettingScope = 'person' | 'computer' | 'project'
@@ -77,9 +77,28 @@ export function settingsIn(store: Store): Settings {
  * machine shared by a team, `<key>@<their GitHub username>`, beside the owner's.
  */
 function keyOf(setting: Setting<unknown>): string {
-  if (!setting.perPerson) return setting.key
-  const caller = callerNow()
-  return caller && !caller.owner ? `${setting.key}@${caller.login.toLowerCase()}` : setting.key
+  return setting.perPerson ? personKey(setting.key, callerNow()) : setting.key
+}
+
+/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the owner's and the machine's `key`. */
+function personKey(key: string, caller: TeamCaller | undefined): string {
+  return caller && !caller.owner ? `${key}@${caller.login.toLowerCase()}` : key
+}
+
+/**
+ * `settings` as `caller` has them, whoever this process acts for: their own picks, the rest as
+ * they are. What a process acting for nobody, a scheduler, reads for a run it starts for a teammate.
+ */
+export function settingsAs(settings: Settings, caller: TeamCaller): Settings {
+  const as = <T>(setting: Setting<T>): Setting<T> => {
+    if (!setting.perPerson) return setting
+    const { perPerson: _theirs, ...kept } = setting
+    return { ...kept, key: personKey(setting.key, caller) }
+  }
+  return {
+    get: (setting, project) => settings.get(as(setting), project),
+    set: (setting, value, project) => settings.set(as(setting), value, project),
+  }
 }
 
 /** A scope's settings file, read: nothing set when it is missing or not a JSON object. */

@@ -250,6 +250,11 @@ export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undef
   return accounts.filter(a => ownedFor(caller, a))
 }
 
+/** The accounts of the list at `path` a run started for `caller` takes, in the order it tries them: theirs and the shared ones, the one they put first at the front. */
+export function accountsOfRun(path: string, caller: TeamCaller): AgentAccount[] {
+  return preferredFirst(accountsFor(readAccounts(path), caller), preferredAccount(path, caller))
+}
+
 /** Whether the person added an account to `list` beside the login its agent keeps. */
 export function hasAddedAccount(list: string, env: NodeJS.ProcessEnv = process.env): boolean {
   return readAccounts(accountsPath(list, env)).some(account => account.login !== undefined)

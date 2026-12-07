@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settingsIn } from './settings.js'
+import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settingsAs, settingsIn } from './settings.js'
 import type { ProjectRef } from './project.js'
 import { chainStore, COMPUTER, PERSON, projectScope, scopeKey } from './store.js'
 import { memoryStore } from './testing.js'
@@ -117,4 +117,16 @@ test('on a machine shared by a team, a pick kept per person is each teammate’s
   } finally {
     readCallersWith(() => undefined)
   }
+})
+
+test('a process acting for nobody, a scheduler, reads a pick kept per person as the teammate it names has it', async () => {
+  const store = chainStore([memoryStore()])
+  const settings = settingsIn(store)
+  const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
+  await store.save(COMPUTER, async () => ({ [SETTINGS_FILE]: JSON.stringify({ 'agent-driver.picked': 'opus high', 'agent-driver.picked@brillout': 'opus xhigh', 'projects.editor': 'zed' }) }))
+  const rom = settingsAs(settings, { login: 'BrillOut', owner: false, teamOwner: 'suleimansh' })
+  assert.equal(await rom.get(agent), 'opus xhigh')
+  assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the machine’s')
+  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }).get(agent), 'opus high', 'the owner’s is the machine’s')
+  assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
 })
