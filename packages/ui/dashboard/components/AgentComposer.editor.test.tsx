@@ -35,10 +35,10 @@ afterEach(cleanup)
 // The page's Context, as App holds it: the test picks into it as the `#` picker does. Closed, the session's page is
 // gone and the shell's Context stays, as when New agent session shows the project's home.
 let context: ReturnType<typeof useContextSet>
-function Session({ id = 'run-1', open = true }: { id?: string; open?: boolean }) {
+function Session({ id = 'run-1', open = true, live = false }: { id?: string; open?: boolean; live?: boolean }) {
   const contextSet = useContextSet()
   context = contextSet
-  return open ? <AgentComposer projectId="p1" agentId={id} live={false} files={['README.md']} contextSet={contextSet} /> : null
+  return open ? <AgentComposer projectId="p1" agentId={id} live={live} files={['README.md']} contextSet={contextSet} /> : null
 }
 
 test('a refused message comes back as the same draft, its picked file a chip again and in the Context, after what was typed while it went', async () => {
@@ -143,6 +143,16 @@ test('a click on Send hands the box back at once, for the next message', async (
   fireEvent.click(send)
   await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
   await waitFor(() => expect(document.activeElement).toBe(box))
+})
+
+test('a click on Queue sends a working agent the message for after its turn', async () => {
+  sendMessage.mockResolvedValue({ ok: true })
+  render(<Session live />)
+  const box = (await screen.findByRole('textbox', { name: 'Message' })) as HTMLElement & { editor: Editor }
+  act(() => void box.editor.commands.insertContent('then the docs'))
+  expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'then the docs', 'run-1', null, expect.objectContaining({ later: true })))
 })
 
 test('a message landing leaves the caret where it was put in the next one', async () => {

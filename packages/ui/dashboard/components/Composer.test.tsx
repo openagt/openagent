@@ -194,6 +194,33 @@ describe('Composer (#721)', () => {
     expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, images: [] })
   })
 
+  test('a working agent\'s box offers Queue beside the send, with text only: it submits for later, and spins while that goes', async () => {
+    let done: () => void = () => {}
+    const onSubmit = vi.fn(() => new Promise<void>(resolve => (done = resolve)))
+    const view = render(<Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
+    // Empty: the slot is the idle control's, neither press shows.
+    expect(screen.queryByRole('button', { name: 'Queue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'after that, the docs' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
+    expect(onSubmit).toHaveBeenCalledWith('after that, the docs', { later: true, images: [] })
+    view.rerender(<Composer files={[]} onSubmit={onSubmit} busy submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
+    // Both are off while it goes; only the one pressed spins.
+    const queue = screen.getByRole('button', { name: 'Queue' })
+    const send = screen.getByRole('button', { name: 'Send now' })
+    expect(queue.hasAttribute('disabled') && send.hasAttribute('disabled')).toBe(true)
+    expect(queue.querySelector('.animate-spin')).not.toBeNull()
+    expect(send.querySelector('.animate-spin')).toBeNull()
+    await act(async () => done())
+  })
+
+  test('without a queue label (the launcher, an ended session) there is only the send', () => {
+    renderComposer({ inAgent: true })
+    fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go on' } })
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Queue' })).toBeNull()
+  })
+
   test('the editor\'s Enter submits, and its Cmd/Ctrl+Enter submits for later', async () => {
     const { onSubmit } = renderComposer()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go' } })

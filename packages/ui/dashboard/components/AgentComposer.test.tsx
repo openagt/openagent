@@ -42,7 +42,7 @@ vi.mock('./Composer.js', async () => {
       </button>
       {props.notes}
       <span data-testid="composer-props">
-        {JSON.stringify({ inAgent: props.inAgent, busyLabel: props.submitBusyLabel, placeholder: props.placeholder, autoFocus: props.autoFocus })}
+        {JSON.stringify({ inAgent: props.inAgent, label: props.submitLabel, queueLabel: props.queueLabel, busyLabel: props.submitBusyLabel, placeholder: props.placeholder, autoFocus: props.autoFocus })}
       </span>
       {/* The empty-box slot control (#1455), rendered so the Stop/Resume tests can press it. */}
       {props.idleControl}
@@ -67,7 +67,7 @@ function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {})
   return { onContinued }
 }
 
-const props = (): { inAgent: boolean; busyLabel: string; placeholder: string; autoFocus?: boolean } =>
+const props = (): { inAgent: boolean; label: string; queueLabel?: string; busyLabel: string; placeholder: string; autoFocus?: boolean } =>
   JSON.parse(screen.getByTestId('composer-props').textContent ?? '{}')
 
 beforeEach(() => {
@@ -146,7 +146,7 @@ describe('AgentComposer box', () => {
   test('the box says what sending does, live or ended, in one short line', () => {
     renderComposer()
     // A working agent: the keys, as Claude Code's box says them.
-    expect(props().placeholder).toMatch(/^Enter to send, (⌘Enter|Ctrl\+Enter) to queue for later$/)
+    expect(props().placeholder).toMatch(/^Enter to send now, (⌘Enter|Ctrl\+Enter) to queue$/)
     cleanup()
     renderComposer({ live: false })
     expect(props().placeholder).toBe('Message the agent to continue it…')
@@ -154,6 +154,16 @@ describe('AgentComposer box', () => {
     // Ended on a question its card asks: a message answers it.
     renderComposer({ live: false, asked: true })
     expect(props().placeholder).toBe('Or answer in your own words…')
+  })
+
+  test('a working agent is sent to now or queued for after its turn, by two presses; an ended one is only sent to', () => {
+    renderComposer()
+    expect(props().label).toBe('Send now')
+    expect(props().queueLabel).toBe('Queue')
+    cleanup()
+    renderComposer({ live: false })
+    expect(props().label).toBe('Send')
+    expect(props().queueLabel).toBeUndefined()
   })
 
   test('on a touch screen the box names no keys', () => {

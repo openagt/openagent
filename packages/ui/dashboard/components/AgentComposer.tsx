@@ -49,8 +49,9 @@ export interface QueuedMessage {
 //
 // A send is always the same call, `sendMessage`: the person's words, the next prompt of the same
 // conversation (#1774). What happens to them is the daemon's side of it: a run that is working
-// reads them at its next step (Enter) or when its turn ends (⌘Enter), as Claude Code's chat does,
-// and an ended run is continued with them through the project's resume hook — the same run, the
+// reads them at its next step (Send now, Enter) or when its turn ends (Queue, ⌘Enter), as Claude
+// Code's chat does — two presses beside each other while the agent works, so queuing is found
+// without its key, and on a touch screen, which has none — and an ended run is continued with them through the project's resume hook — the same run, the
 // same row, the same branch. The composer never remounts when the agent ends, so a half-typed
 // message survives it.
 //
@@ -316,7 +317,8 @@ export function AgentComposer({
         files={files}
         onSubmit={send}
         busy={busy}
-        submitLabel="Send"
+        submitLabel={live ? 'Send now' : 'Send'}
+        queueLabel={live ? 'Queue' : undefined}
         submitBusyLabel={live ? 'Sending…' : 'Continuing…'}
         inAgent
         {...(sent ? { sent } : {})}
@@ -346,7 +348,7 @@ export function AgentComposer({
         }
         // What the box can do, not what it is for: the keys for a working agent, as Claude Code's box
         // says them in the same place; a touch screen has none to name.
-        placeholder={down ? 'OpenAgent is not answering' : live ? (touch || phone ? 'Message the agent…' : `Enter to send, ${shortcut('Enter')} to queue for later`) : asked ? 'Or answer in your own words…' : 'Message the agent to continue it…'}
+        placeholder={down ? 'OpenAgent is not answering' : live ? (touch || phone ? 'Message the agent…' : `Enter to send now, ${shortcut('Enter')} to queue`) : asked ? 'Or answer in your own words…' : 'Message the agent to continue it…'}
       />
     </div>
   )

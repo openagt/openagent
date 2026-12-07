@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowUp, FileText, Loader2, X } from 'lucide-react'
+import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useActiveProjectId } from '../lib/preferences.js'
@@ -13,6 +13,7 @@ import { CommandsMenu } from './CommandsMenu.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { usePrompts } from '../lib/use-prompts.js'
 import { IN_BOX } from '../lib/in-box.js'
+import { shortcut } from '../lib/shortcut.js'
 import type { SessionSetup } from './SessionSetup.js'
 import type { ControlBox } from './Places.js'
 import { BoxMenu } from './BoxMenu.js'
@@ -122,6 +123,9 @@ export const Composer = forwardRef<ComposerHandle, {
   busy: boolean
   submitLabel: string
   submitBusyLabel: string
+  /** Offered while a working agent's box has text: a second press beside the send, named this, which sends with `later`, read after the
+   *  agent's turn, as Cmd/Ctrl+Enter does. Absent, no such press: the launcher, an ended session. */
+  queueLabel?: string | undefined
   placeholder?: string | undefined
   /** Inside a session: the "Runs on" line is the launcher's, since a session already runs where it
    *  was started. */
@@ -147,7 +151,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** Inside a session: the messages the person sent in it, oldest first, which ↑ and ↓ bring back into the empty box. */
   sent?: readonly string[] | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, queueLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -233,11 +237,15 @@ export const Composer = forwardRef<ComposerHandle, {
   // `busy === false` (React state lags), fired two starts, and the second surfaced a spurious
   // "already active" error. The ref flips before any await.
   const submittingRef = useRef(false)
+  // Which of the two presses sent what is sending, the send or Queue: that one spins, the other is only off.
+  const [sendingLater, setSendingLater] = useState(false)
   const submit = (e?: FormEvent, later = false) => {
     e?.preventDefault()
     const text = prompt.trim()
     if (!text || held || submittingRef.current) return
     submittingRef.current = true
+    // Where there is no Queue press, a Cmd/Ctrl+Enter spins the send.
+    setSendingLater(later && queueLabel !== undefined)
     void Promise.resolve(onSubmit(text, { later, images: imageNames(images.images) })).finally(() => {
       submittingRef.current = false
     })
@@ -362,42 +370,57 @@ export const Composer = forwardRef<ComposerHandle, {
   // smoothly; `aria-hidden` while empty keeps it out of the a11y tree. Its name and tooltip say what
   // it does ("Start agent" on the launcher).
   const hasPrompt = !!prompt.trim()
-  const submitTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : (imageHold ?? `${submitLabel}  (Enter · Shift+Enter for a new line)`)
-  const submitButton = (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="submit"
-            size="icon-sm"
-            onClick={submit}
-            disabled={held || !hasPrompt}
-            aria-hidden={!hasPrompt}
-            tabIndex={hasPrompt ? undefined : -1}
-            aria-label={submitLabel}
-            className={cn(
-              // `disabled:opacity-*` overrides the base (the button is disabled while empty/busy), so the
-              // hidden state must force it to 0 and the shown state back to full for the busy spinner.
-              'relative shrink-0 transition-[margin,opacity,scale] duration-180 ease-out motion-reduce:transition-none max-md:after:absolute max-md:after:-inset-2',
-              IN_BOX,
-              hasPrompt
-                ? // Full while busy, for its spinner; faded while something else holds the start (OpenAgent not answering).
-                  cn('ml-0 scale-100 opacity-100', busy ? 'disabled:opacity-100' : 'disabled:opacity-40')
-                // The hidden submit takes no room: its own width (1.75rem) back.
-                : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
-            )}
-          />
-        }
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-      </TooltipTrigger>
-      <TooltipContent>{submitTip}</TooltipContent>
-    </Tooltip>
-  )
+  // What holds the presses back, said on both in place of what they do.
+  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : imageHold
+  // Beside Queue, the send says what "now" means.
+  const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
+  const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
+  /** One of the slot's presses: `later`, the Queue press, else the send. */
+  const press = (later: boolean) => {
+    const spins = busy && sendingLater === later
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type={later ? 'button' : 'submit'}
+              variant={later ? 'ghost' : 'default'}
+              size="icon-sm"
+              onClick={later ? () => submit(undefined, true) : submit}
+              disabled={held || !hasPrompt}
+              aria-hidden={!hasPrompt}
+              tabIndex={hasPrompt ? undefined : -1}
+              aria-label={later ? queueLabel : submitLabel}
+              className={cn(
+                // `disabled:opacity-*` overrides the base (the button is disabled while empty/busy), so the
+                // hidden state must force it to 0 and the shown state back to full for the busy spinner.
+                'relative shrink-0 transition-[margin,opacity,scale] duration-180 ease-out motion-reduce:transition-none max-md:after:absolute max-md:after:-inset-2',
+                IN_BOX,
+                hasPrompt
+                  ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
+                    cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40')
+                  // The hidden press takes no room: its own width (1.75rem) back.
+                  : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
+              )}
+            />
+          }
+        >
+          {spins ? <Loader2 className="h-4 w-4 animate-spin" /> : later ? <ListEnd className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
+        </TooltipTrigger>
+        <TooltipContent>{later ? queueTip : submitTip}</TooltipContent>
+      </Tooltip>
+    )
+  }
 
   // One slot, three states (#1455): with an idleControl, the empty box shows it (Stop / Resume)
-  // and typing swaps in the send arrow — instead of the launcher's collapse-to-nothing.
-  const slotEl = !hasPrompt && idleControl ? idleControl : submitButton
+  // and typing swaps in the send arrow, with Queue before it while the agent works — instead of the
+  // launcher's collapse-to-nothing.
+  const slotEl = !hasPrompt && idleControl ? idleControl : (
+    <>
+      {queueLabel !== undefined && press(true)}
+      {press(false)}
+    </>
+  )
 
   // Every note at once, stacked up from the prompt area; none moves the box or what is typed in it. A note
   // is a card, so it stands the step between two cards from the prompt area and from the next note: 12.
@@ -468,7 +491,7 @@ export const Composer = forwardRef<ComposerHandle, {
           <div className="flex items-end">
             <div className="-mr-2 flex shrink-0 items-center p-1 pointer-coarse:p-1.5 pointer-coarse:pr-1">{commandsEl}</div>
             <div className="min-w-0 flex-1">{editorEl}</div>
-            <div className="flex shrink-0 items-center p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
+            <div className="flex shrink-0 items-center gap-1 p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
           </div>
           <input
             ref={imageInput}
