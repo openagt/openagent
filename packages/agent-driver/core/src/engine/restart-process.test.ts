@@ -22,8 +22,8 @@ import { removeRepo, testRepo } from './test-repo.js'
 
 /**
  * The stand-in agent's CLI: told `[slow]`, it says it works and waits to be interrupted; told
- * `[background]`, it idles on a command in the background, which a stop ends with its turn; else it
- * answers at once.
+ * `[background]`, it idles on a command in the background, as Claude Code does: asked to stop that
+ * command's task, it ends it, and its stdin closed, it exits. Else it answers at once.
  */
 const STAND_IN_CLI = `
 import { appendFileSync, writeFileSync } from 'node:fs'
@@ -41,7 +41,7 @@ createInterface({ input: process.stdin }).on('line', raw => {
       // A command in the background, in the agent's process group, as a coding agent's are.
       background = spawn('sleep', ['300'], { stdio: 'ignore' })
       writeFileSync(dir + '/background.pid', String(background.pid))
-      say({ type: 'idle' })
+      say({ type: 'idle', command: 'sleep 300' })
     } else if (line.text.includes('[slow]')) {
       working = true
       say({ type: 'text', text: 'working on it' })
@@ -50,12 +50,13 @@ createInterface({ input: process.stdin }).on('line', raw => {
       say({ type: 'result' })
       process.exit(0)
     }
-  } else if (line.type === 'interrupt' && (working || background)) {
-    background?.kill()
+  } else if (line.type === 'interrupt' && working) {
     say({ type: 'stopped' })
     process.exit(0)
+  } else if (line.type === 'stop_task') {
+    background?.kill()
   }
-})
+}).on('close', () => process.exit(0))
 `
 
 /** The run's distribution: a store in memory, git-branches, agent-driver as built, and the stand-in agent, its driver on agent-driver's real process handling. */
@@ -71,18 +72,28 @@ import { spawn } from 'node:child_process'
 
 const cli = process.env.STAND_IN_DIR + '/agent.mjs'
 
+// As Claude Code's parser does: a stop of an agent idle on a command in the background stops that
+// command and ends the turn there, stdin closed; the command is what the turn cut off.
 class Parser {
-  constructor(prompt) { this.prompt = prompt; this.text = ''; this.stoppedTurn = false }
+  constructor(prompt) { this.prompt = prompt; this.text = ''; this.stoppedTurn = false; this.idleOn = undefined }
   converse(io) { this.io = io; io.write(JSON.stringify({ type: 'prompt', text: this.prompt })) }
   push(raw) {
     const line = JSON.parse(raw)
     if (line.type === 'text') { this.text = line.text; return [{ type: 'text', text: line.text }] }
     if (line.type === 'stopped') this.stoppedTurn = true
+    if (line.type === 'idle') this.idleOn = line.command
     return []
   }
+  running() { return this.idleOn !== undefined ? [this.idleOn] : [] }
   result() { return { text: this.text, sessionId: 'stand-in-1', ...(this.stoppedTurn ? { stopped: true } : {}) } }
   stop() {
-    this.io.write(JSON.stringify({ type: 'interrupt' }))
+    if (this.idleOn === undefined) {
+      this.io.write(JSON.stringify({ type: 'interrupt' }))
+      return true
+    }
+    this.stoppedTurn = true
+    this.io.write(JSON.stringify({ type: 'stop_task' }))
+    this.io.end()
     return true
   }
 }
@@ -188,7 +199,7 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
   }
 })
 
-test('a run whose agent only waits on a command in the background pauses too: the command ends with its turn', { timeout: 120_000 }, async () => {
+test('a run whose agent only waits on a command in the background pauses for an update too, the command ended with its turn, and goes on once resumed, told the command was cut off', { timeout: 120_000 }, async () => {
   const { repo, dir, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-10-00-000Z'
@@ -197,10 +208,19 @@ test('a run whose agent only waits on a command in the background pauses too: th
     const background = Number(await readFile(join(dir, 'background.pid'), 'utf8'))
     assert.ok(isPidAlive(background))
 
-    await pauseRuns([repo], PAUSE)
+    const started = Date.now()
+    const told = await pauseRuns([repo], { ...PAUSE, updated: true })
+    assert.equal(told.length, 1, "the run's process was told")
+    assert.ok(!isPidAlive(told[0]!), 'and it ended')
+    assert.ok(Date.now() - started < 5_000, `paused in ${Date.now() - started} ms, not after the agent's process was ended by force`)
     assert.equal((await findRun(repo, id))?.status, 'paused')
     await until('the command in the background to end', async () => !isPidAlive(background), 10_000)
-    assert.deepEqual(await prompts(), ['[background] start the test run'])
+    const waiting = await readFile(waitingPath(repo, id), 'utf8')
+    assert.deepEqual(waiting.trim().split('\n').map(line => (JSON.parse(line) as { text: string }).text), [restartedPrompt(['sleep 300'], true)], 'the update, and the command it cut off')
+
+    assert.deepEqual(await resumePaused([repo]), [id])
+    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    assert.deepEqual(await prompts(), ['[background] start the test run', restartedPrompt(['sleep 300'], true)])
   } finally {
     await done()
   }

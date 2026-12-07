@@ -257,8 +257,9 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
       if (opts.stop?.reason === FOR_RESTART) cutOff = parser.running?.() ?? []
       const asked = parser.stop?.()
       if (asked) {
+        // Not unref'd: it is what ends a turn whose agent never ends it, so it holds the process until
+        // then. The turn's end lets go of it.
         stopTimer = setTimeout(terminate, STOP_GRACE_MS)
-        stopTimer.unref?.()
         return
       }
       terminate()

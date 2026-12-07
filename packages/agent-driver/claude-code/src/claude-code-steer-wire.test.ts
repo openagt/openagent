@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { appendInbox } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import { FOR_RESTART, type DriverEvent } from '@openagt/hooks'
 
 // How Claude Code takes a message mid-turn (a stream-json user line it queues and repeats under
 // `--replay-user-messages` once it read it) and the person's Stop (the `interrupt` request) is no
@@ -121,6 +121,20 @@ async function wired(command: string, { background = false, backgroundWaitMs }: 
   }
 }
 
+/** Once the driver said the agent idles on its command in the background. */
+function idleOnItsCommand(events: readonly DriverEvent[]): Promise<void> {
+  return within(
+    new Promise<void>(resolve => {
+      const timer = setInterval(() => {
+        if (!events.some(e => e.type === 'background' && e.tasks.length > 0)) return
+        clearInterval(timer)
+        resolve()
+      }, 100)
+    }),
+    'go idle on its command',
+  )
+}
+
 test('the installed claude reads a message sent mid-turn at its next step, and says so', { skip, timeout: 120_000 }, async () => {
   const wire = await wired('sleep 3')
   try {
@@ -207,16 +221,7 @@ test('the installed claude idle on a command in the background, stopped, ends it
   const wire = await wired(command, { background: true })
   try {
     const turn = wire.session.prompt('Go.')
-    await within(
-      new Promise<void>(resolve => {
-        const timer = setInterval(() => {
-          if (!wire.events.some(e => e.type === 'background' && e.tasks.length > 0)) return
-          clearInterval(timer)
-          resolve()
-        }, 100)
-      }),
-      'go idle on its command',
-    )
+    await idleOnItsCommand(wire.events)
     assert.equal(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command runs in the background')
     const pressed = Date.now()
     wire.stop.abort()
@@ -225,6 +230,26 @@ test('the installed claude idle on a command in the background, stopped, ends it
     assert.ok(Date.now() - pressed < 8_000, `stopped in ${Date.now() - pressed} ms, not killed after the grace`)
     assert.notEqual(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command in the background ended with the turn')
     assert.ok(!wire.events.some(e => e.type === 'error'), JSON.stringify(wire.events.filter(e => e.type === 'error')))
+  } finally {
+    wire.done()
+    spawnSync('pkill', ['-f', `^${command}$`])
+  }
+})
+
+test('the installed claude idle on a command in the background, stopped for an OpenAgent restart, ends its turn at once, the command with it, and names it as cut off', { skip, timeout: 120_000 }, async () => {
+  const seconds = 600 + Math.floor(Math.random() * 1000)
+  const command = `sleep ${seconds}`
+  const wire = await wired(command, { background: true })
+  try {
+    const turn = wire.session.prompt('Go.')
+    await idleOnItsCommand(wire.events)
+    const pressed = Date.now()
+    wire.stop.abort(FOR_RESTART)
+    const done = await within(turn, 'end the turn stopped for the restart')
+    assert.equal(done.stopped, true)
+    assert.deepEqual(done.cutOff, [command])
+    assert.ok(Date.now() - pressed < 8_000, `stopped in ${Date.now() - pressed} ms, not killed after the grace`)
+    assert.notEqual(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command in the background ended with the turn')
   } finally {
     wire.done()
     spawnSync('pkill', ['-f', `^${command}$`])
