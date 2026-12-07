@@ -1,7 +1,7 @@
 // What the run tests share: a fixed clock, fake git hosts and the fake agents a run is started with.
 import { rmSync } from 'node:fs'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FakeDriver, type FakeDriverSession } from '../fake.js'
@@ -14,6 +14,7 @@ import { skillsModule } from '@openagt/skills/module'
 import { projectsModule } from '@openagt/projects/module'
 import agentDriver from './module.js'
 import { git } from './test-repo.js'
+import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 
 export const NOW = new Date('2026-09-16T14:01:00.000Z')
 
@@ -84,6 +85,15 @@ export function committingDriver(): Driver {
       })
     },
   }
+}
+
+/**
+ * This machine's sweep once {@link EMPTY_KEPT_MS} went by with no message to the runs: the checkout
+ * of one that committed nothing goes, and its empty branch with it. A run's own process is gone.
+ * Counted from the real clock: a run's end is written by it, whatever clock the run was given.
+ */
+export async function sweptWhenKeptOut(repo: string, host: string = hostname()): Promise<void> {
+  await sweep(repo, { host, isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
 }
 
 /** A clock a minute on at every reading: two runs of one process get two ids. */

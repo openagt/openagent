@@ -18,7 +18,9 @@ import { requestMerged } from './git-host.js'
  * between the end and the record, or whose checkout held uncommitted work: recorded when its record
  * does not say that end yet, and reclaimed again; a run that ended `waiting` keeps its checkout for the answer, and one
  * whose branch holds work not merged yet keeps it for the message sent to it later (#2416), until
- * its work is merged: in the default branch, or its pull request merged at its git host. A running
+ * its work is merged: in the default branch, or its pull request merged at its git host. One that
+ * committed nothing keeps it for its next message, with what it installed and built, until it has
+ * had none for {@link EMPTY_KEPT_MS}. A running
  * card on the branch from this machine with no checkout behind it is a run that never started:
  * `failed` with the stderr the spawn left, else `stopped`.
  *
@@ -91,7 +93,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       birthBranch: agentBranchName(entry.agentId),
       ...startOf(card),
       // The record's request is its branch's: a checkout left on another branch has none to ask about.
-      keepWork: { merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip) },
+      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip) },
       git,
     })
     if (reclaimed.ok) {
@@ -117,6 +119,18 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (written.ok) result.recorded.push({ id: card.id, status })
   }
   return result
+}
+
+/**
+ * How long the checkout of a run that committed nothing is kept once its last turn ended: a message
+ * sent to it in that time goes on with what it installed and built, the files git ignores.
+ */
+export const EMPTY_KEPT_MS = 7 * 24 * 60 * 60_000
+
+/** Whether a run's last turn ended less than {@link EMPTY_KEPT_MS} ago; a card that says no end is taken as ended now. */
+function endedLately(card: RunCard, now: Date): boolean {
+  const ended = card.endedAt === undefined ? NaN : Date.parse(card.endedAt)
+  return Number.isNaN(ended) || now.getTime() - ended < EMPTY_KEPT_MS
 }
 
 /** How long a kept checkout's request is left alone once its git host was asked whether it merged: the sweep runs every minute, for every kept checkout. */

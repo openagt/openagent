@@ -10,7 +10,10 @@ import { resumeRun, runCommand } from './run.js'
 import { addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES } from './session.js'
 import { recordRun, runnerMark } from './records.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
-import { NOW, wrap, QUESTION, ticking, testModules } from './run-test-support.js'
+import { NOW, wrap, QUESTION, sweptWhenKeptOut, ticking, testModules } from './run-test-support.js'
+
+/** A run started an hour after a test's others: an id of its own. */
+const LATER = new Date(NOW.getTime() + 3_600_000)
 
 
 // Where a run's work starts and goes, on a real repository with the agent faked: a branch given to
@@ -112,7 +115,7 @@ test('a run with a publish level: its agent is told the sentence, the record kee
     await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.resumed, undefined)
 
-    const plain = await runCommand(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    const plain = await runCommand(repo, { prompt: 'Fix the typo', driver: listening('Done.'), host: 'this-box', pid: 4242, now: () => LATER, modules: testModules() })
     assert.equal(prompts[3], 'Fix the typo', 'no level: the prompt as written')
     assert.deepEqual((await findRun(repo, plain.id))?.caller?.['runner'], { host: 'this-box', pid: 4242, context: 500_000, baseCommit: (await git(['rev-parse', 'origin/main'], repo)).trim() })
   } finally {
@@ -157,7 +160,7 @@ test('a level taken away while the conversation goes on is said once: the earlie
     await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
     await resumeRun(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), modules: testModules() })
     assert.deepEqual(prompts, [`Fix the typo\n\n${PUBLISH_LINES.pr}`, `Keep it local.\n\n${NO_LEVEL_LINE}`, 'Go on.', `Ship it.\n\n${PUBLISH_LINES.pr}`])
-    const plain = await runCommand(repo, { prompt: 'Read it', driver: listening('Done.'), host: 'this-box', pid: 4246, now: ticking(), modules: testModules() })
+    const plain = await runCommand(repo, { prompt: 'Read it', driver: listening('Done.'), host: 'this-box', pid: 4246, now: () => LATER, modules: testModules() })
     await resumeRun(repo, { id: plain.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4247, now: ticking(), modules: testModules() })
     assert.deepEqual(prompts.slice(4), ['Read it', 'Go on.'], 'a conversation never told a level is told nothing of one')
   } finally {
@@ -201,7 +204,8 @@ test('a run started from a base, continued after its empty branch went with its 
     await git(['checkout', '-q', 'main'], repo)
 
     const first = await runCommand(repo, { prompt: 'Do task one', base: 'agent-plan', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], sessionId: 's-1' }), now: () => NOW, modules: testModules() })
-    assert.deepEqual(first.checkout, { reclaimed: true })
+    assert.deepEqual(first.checkout, { reclaimed: false, reason: 'next-message' }, 'kept for its next message')
+    await sweptWhenKeptOut(repo)
     const ended = await findRun(repo, first.id)
     assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the checkout')
     // Where its own work begins is on its record: in the tool's mark, and beside `host` for any reader.
@@ -236,6 +240,7 @@ test("a run from origin's default branch writes down the commit its branch was m
   try {
     const mainAt = (await git(['rev-parse', 'origin/main'], repo)).trim()
     const first = await runCommand(repo, { prompt: 'Do task one', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }], sessionId: 's-1' }), now: () => NOW, modules: testModules() })
+    await sweptWhenKeptOut(repo)
     const ended = await findRun(repo, first.id)
     assert.equal(ended?.branch, undefined, 'the branch held nothing and went with the checkout')
     assert.equal(runnerMark(ended!)?.baseCommit, mainAt)
@@ -295,13 +300,14 @@ test('a run whose work was landed, continued: its branch is made again from the 
   }
 })
 
-test('a run in a project with no remote: one that commits nothing loses its empty branch, one that commits keeps it, measured from the commit it was made at', async () => {
+test('a run in a project with no remote: one that commits nothing loses its empty branch once its checkout goes, one that commits keeps it, measured from the commit it was made at', async () => {
   const repo = await testRepo()
   try {
     await git(['remote', 'remove', 'origin'], repo)
     const startAt = (await git(['rev-parse', 'HEAD'], repo)).trim()
     const idle = await runCommand(repo, { prompt: 'Look around', driver: new FakeDriver({ turns: [{ text: 'Nothing to change.' }] }), now: () => NOW, modules: testModules() })
-    assert.deepEqual(idle.checkout, { reclaimed: true })
+    assert.deepEqual(idle.checkout, { reclaimed: false, reason: 'next-message' })
+    await sweptWhenKeptOut(repo)
     const idleCard = await findRun(repo, idle.id)
     assert.equal(runnerMark(idleCard!)?.baseCommit, startAt)
     assert.equal(idleCard?.branch, undefined, 'no commit past the commit it was made at: the branch went with the checkout')

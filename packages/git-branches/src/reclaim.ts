@@ -22,9 +22,10 @@ import {
  * publishing a branch is a person's call, never a cleanup's.
  *
  * A finished run's checkout is kept while its branch holds work that is not merged (#2416): a
- * message sent to the run later goes on in it, with what it built. That is asked for (`keepWork`)
- * by a run's end and by the sweep, which try again later; a person's own removal goes by the one
- * rule alone.
+ * message sent to the run later goes on in it, with what it built. So is the checkout of a run that
+ * committed nothing, while it may be sent its next message: what it installed and built is in the
+ * files git ignores, which go with the checkout. That is asked for (`keepWork`) by a run's end and
+ * by the sweep, which try again later; a person's own removal goes by the one rule alone.
  *
  * What the caller knows and git does not comes in as options: the branch the checkout was created
  * on, the commit its branch was made at, and whether its pull request was merged.
@@ -46,7 +47,15 @@ export interface ReclaimOptions {
    * default branch, nor in the project's own. `merged` answers for a merge git cannot see here, a
    * pull request squashed at its git host: whether the branch, at this last commit, was merged.
    */
-  keepWork?: { merged?: (branch: string, tip: string) => Promise<boolean> }
+  keepWork?: {
+    merged?: (branch: string, tip: string) => Promise<boolean>
+    /**
+     * Keep, too, a checkout whose branch holds nothing of its own: a run that committed nothing,
+     * which goes on there at its next message with what it installed and built. A run's end asks
+     * it; the sweep, for a run that ended lately.
+     */
+    empty?: boolean
+  }
   /** Run once removal is decided, just before the checkout goes: stop what serves the tree. */
   beforeRemove?: () => Promise<void>
   git?: GitRunner
@@ -62,6 +71,8 @@ export type ReclaimRefusal =
   | 'dirty'
   /** The branch holds work that is not merged, and the caller keeps such a checkout (`keepWork`). */
   | 'holds-work'
+  /** The branch holds nothing of its own, and the caller keeps such a checkout for the run's next message (`keepWork.empty`). */
+  | 'next-message'
 
 export type ReclaimOutcome =
   | {
@@ -76,7 +87,7 @@ export type ReclaimOutcome =
   | { ok: false; reason: 'not-a-worktree' | 'no-branch' }
   | {
       ok: false
-      reason: 'dirty' | 'holds-work'
+      reason: 'dirty' | 'holds-work' | 'next-message'
       /** The branch the checkout is on. */
       branch: string
     }
@@ -104,6 +115,7 @@ export async function reclaimWorktree(repo: string, path: string, opts: ReclaimO
   // never be the guard.
   const holdsNothing = await branchHoldsNothing(repo, branch, opts.from, git)
   const emptyBranch = isAgentBranch(branch) && holdsNothing
+  if (opts.keepWork && holdsNothing && opts.keepWork.empty) return { ok: false, reason: 'next-message', branch }
   if (opts.keepWork && !holdsNothing && !(await workMerged(repo, branch, opts.keepWork.merged, git))) return { ok: false, reason: 'holds-work', branch }
 
   // The birth branch (#1657) is judged before anything is deleted: the containment reads both refs.

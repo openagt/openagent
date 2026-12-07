@@ -50,7 +50,7 @@ function patientDriver(on: 'stop' | 'signal', prompted: () => void): Driver {
   }
 }
 
-test('a signal to the run\'s process stops it: the agent asked to end its turn, the run recorded `stopped`, the checkout reclaimed', async () => {
+test('a signal to the run\'s process stops it: the agent asked to end its turn, the run recorded `stopped`, the checkout kept for its next message', async () => {
   const repo = await testRepo()
   try {
     let prompted!: () => void
@@ -63,7 +63,7 @@ test('a signal to the run\'s process stops it: the agent asked to end its turn, 
     assert.ok(Date.now() - pressed < 4000, 'stopped by the agent, not by a timeout')
     assert.equal(outcome.status, 'stopped')
     assert.equal(outcome.detail, STOPPED_DETAIL)
-    assert.deepEqual(outcome.checkout, { reclaimed: true })
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     const card = await findRun(repo, outcome.id)
     assert.equal(card?.status, 'stopped')
     const diary = await readUntimedDiary(repo, outcome.id)
@@ -220,7 +220,7 @@ test('what was said to a run while none of its processes worked goes on in the o
   }
 })
 
-test('a run whose last turn asked ends waiting and keeps its checkout; the answer resumes the same run, which then ends done and reclaimed', async () => {
+test('a run whose last turn asked ends waiting and keeps its checkout; the answer resumes the same run, which then ends done and keeps it for the next', async () => {
   const repo = await testRepo()
   try {
     // First session: the agent asks. Second session, resumed by the recorded id: it finishes.
@@ -260,7 +260,7 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
     assert.equal(second.id, first.id, 'the same run')
     assert.match(questionAtResume, /^name: ask$/m, 'a kept checkout is given the links a new one gets before the agent goes on')
     assert.equal(second.status, 'done')
-    assert.deepEqual(second.checkout, { reclaimed: true })
+    assert.deepEqual(second.checkout, { reclaimed: false, reason: 'next-message' })
     const done = await findRun(repo, first.id)
     assert.equal(done?.status, 'done')
     assert.equal(done?.startedAt, NOW.toISOString(), 'the start is the original one')
@@ -322,7 +322,7 @@ test('a run that goes without ask waits on nothing its agent asks: its turn ends
     const question = { title: 'Which colour?', options: [{ id: 'opt:0', label: 'Blue' }] }
     const tool = await runCommand(repo, { prompt: '/paint', driver: new FakeDriver({ turns: [{ text: 'One thing first.', question }] }), now: () => NOW, modules: testModules(), pluginsWithout: ['ask'] })
     assert.equal(tool.status, 'done')
-    assert.deepEqual(tool.checkout, { reclaimed: true })
+    assert.deepEqual(tool.checkout, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, tool.id)
     assert.deepEqual(diary.find(l => l.kind === 'question'), { kind: 'question', ...question })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
@@ -695,7 +695,7 @@ test('a line written after the last turn took the inbox, while the card still sa
     }
     const outcome = await runCommand(repo, { prompt: '/work-queue', attached: 'Found:\n["one entry"]', model: 'opus', driver: recording, now: () => NOW, modules: testModules() })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: true })
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, outcome.id)
     assert.deepEqual(diary.map(l => l.kind), ['start', 'session', 'said', 'result', 'ended', 'start', 'session', 'said', 'result', 'ended'])
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'one more thing'])
@@ -744,7 +744,7 @@ test('a signal that comes while the run records and reclaims is ignored: the run
     })
     const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules({ gitHost }) })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: true })
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     assert.equal((await findRun(repo, outcome.id))?.status, 'done')
   } finally {
     await removeRepo(repo)

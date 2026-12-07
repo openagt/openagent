@@ -15,7 +15,7 @@ import { markerCard, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, fakeGitHost, wrap, QUESTION, committingDriver, testModules } from './run-test-support.js'
+import { NOW, fakeGitHost, wrap, QUESTION, committingDriver, sweptWhenKeptOut, testModules } from './run-test-support.js'
 
 
 // One run end to end on a real repository, with the agent faked: the marker, the checkout, the
@@ -87,13 +87,16 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
   }
 })
 
-test("an agent that commits nothing: done, no PR, its empty branch goes with the checkout; a driver that throws: failed with the reason, checkout reclaimed", async () => {
+test("an agent that commits nothing: done, no PR, its checkout and empty branch kept for its next message, until the sweep takes both; a driver that throws: failed with the reason", async () => {
   const repo = await testRepo()
   try {
     const quiet = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, modules: testModules() })
     assert.equal(quiet.status, 'done')
     assert.equal(quiet.pr, undefined)
-    assert.deepEqual(quiet.checkout, { reclaimed: true })
+    assert.deepEqual(quiet.checkout, { reclaimed: false, reason: 'next-message' })
+    assert.equal((await git(['branch', '--format=%(refname:short)', '--list', `agent-${quiet.id}`], repo)).trim(), `agent-${quiet.id}`, 'its branch stays with its checkout')
+    assert.equal((await findRun(repo, quiet.id))?.branch, `agent-${quiet.id}`)
+    await sweptWhenKeptOut(repo)
     assert.equal((await git(['branch', '--list', `agent-${quiet.id}`], repo)).trim(), '', 'a branch holding nothing goes with its checkout')
     const quietRecord = await findRun(repo, quiet.id)
     assert.equal(quietRecord?.status, 'done')
@@ -424,7 +427,7 @@ test("a run holds its lock while the agent works: a sweep of this machine leaves
     assert.equal(seen.card, 'running')
     assert.equal(seen.checkout, true, 'the checkout survives the sweep')
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: true })
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     assert.equal(await lockHolder(repo, id, isAlive), undefined, 'let go once the run has answered')
   } finally {
     await removeRepo(repo)
@@ -441,7 +444,7 @@ test("a checkout whose project tracks its own .gitignore in the live directory k
     await git(['push', '-q', 'origin', 'HEAD'], repo)
     const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, modules: testModules() })
     assert.equal(outcome.status, 'done')
-    assert.deepEqual(outcome.checkout, { reclaimed: true }, 'the checkout stayed clean: its tracked .gitignore unchanged, the live files ignored')
+    assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' }, 'the checkout stayed clean: its tracked .gitignore unchanged, the live files ignored')
   } finally {
     await removeRepo(repo)
   }
