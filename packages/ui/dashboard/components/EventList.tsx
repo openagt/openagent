@@ -1,10 +1,10 @@
-import type { By, RunEvent } from '@openagt/hooks'
+import type { By, QuestionAnswered, RunEvent } from '@openagt/hooks'
 import { answeredQuestion } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { sentBy, whoActed } from '../lib/who-acted.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
-import { callSubagents, isAgentsOwn, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
-import { rowWords } from '../lib/row-words.js'
+import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
+import { rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
 import { formatAge } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
@@ -16,9 +16,9 @@ import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFo
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { BackgroundLine, Dots, LiveRow, ToolCalls, stepsImages } from './ToolCalls.js'
+import type { ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
-import { railItems, type RailRow } from '../lib/prompt-rail.js'
-import { isOwnMessage } from '../lib/sent-messages.js'
+import { railItems } from '../lib/prompt-rail.js'
 import {
   askedReplies,
   backgroundWait,
@@ -31,13 +31,17 @@ import {
   messageText,
   quietEnds,
   quotaChanges,
+  railRows,
   replyBeforeEnd,
+  replyFooters,
   replyImages,
   rowGroup,
   sentWith,
   shownAsRow,
   steeredText,
   stopPressed,
+  turnWake,
+  type ChoiceRow,
 } from '../lib/session-log.js'
 import { Answer, PassedChoice, Prompt, Reply, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
@@ -95,6 +99,79 @@ function rowTone(e: RunEvent): string {
  */
 function rowBox(e: RunEvent): string {
   return isFailure(e) ? 'rounded-lg bg-danger/10 px-4 py-2' : '-mx-1.5 rounded-sm px-1.5'
+}
+
+/** What the body of each row of a chat is told of the chat. */
+interface ChatOfRows {
+  /** The chat's own run, whose open question a row answers in place; none, and an open question is its log text. */
+  asks?: { projectId: string; agentId: string }
+  /** The agent is writing its next message: the question it will follow waits for it. */
+  writing: boolean
+  /** The open question the keys answer, and the one the chat opened on, which takes the focus. */
+  asking: RunEvent | undefined
+  openedOn: RunEvent | undefined
+  onSaid: ((text: string) => void) | undefined
+  focusNext: (() => void) | undefined
+  /** The message being sent, as its prompt's row: it slides in. */
+  sendingRow: RunEvent | undefined
+  /** Who stopped the session and when, and who started it. */
+  acted: ReturnType<typeof whoActed>
+  /** Who acted, when that is someone else than the session's person. */
+  byOther: (by: By | undefined) => By | undefined
+  /** What a screen's row opens: a live one's pane. */
+  openScreen: (e: RunEvent) => (() => void) | undefined
+}
+
+/**
+ * What a row of the chat draws, by what its event is: an answer to a question, the person's message, where they
+ * stopped the agent, the agent's reply, a run of its steps, a question asked or answered, or a line in the chat's own
+ * words (`words`), else the terminal's. `message`: the row's text, when it is a message; `own`, the person's;
+ * `answer`, the answer it was; `answeredHere`, the answer just given in its question's place.
+ */
+function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
+  const { acted, byOther } = chat
+  if (answer) return <Answer {...answer} sent={sentWith(e, true)} />
+  if (answeredHere) return <Answer {...answeredHere} />
+  if (own && message !== null) {
+    return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} started={acted.startedBy.get(e)} />
+  }
+  if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
+  if (message !== null) {
+    // The agent's reply, shown whole, and the last of a finished turn with its footer.
+    if (!footer) return <Reply text={message} images={replyImages(e)} />
+    return (
+      <div className="group/reply flex min-w-0 flex-1 flex-col gap-1.5">
+        <Reply text={message} images={replyImages(e)} />
+        {footer}
+      </div>
+    )
+  }
+  if (steps) return <ToolCalls steps={steps} />
+  if (choiceRow?.passed) return <PassedChoice choice={choiceRow.choice} footer={footer} />
+  if (choiceRow && choiceRow.pick === undefined && chat.asks) {
+    // The question the agent waits on, answered here, under what it said.
+    if (chat.writing) return null
+    const { projectId, agentId } = chat.asks
+    return (
+      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
+        <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === chat.asking} focused={e === chat.openedOn} onSaid={chat.onSaid} focusNext={chat.focusNext} />
+        {footer}
+      </div>
+    )
+  }
+  if (choiceRow?.pick !== undefined) {
+    // What was asked and what was picked. font-sans: a card, not log text.
+    return (
+      <div className="flex min-w-0 flex-1 flex-col gap-1 font-sans">
+        <AnsweredChoice choice={choiceRow.choice} pick={choiceRow.pick} />
+        {footer}
+      </div>
+    )
+  }
+  // OpenAgent's own stop, for an update or to start again: who and when on hover, as a person's Stop has it.
+  if (words) return <RowLine words={words} tone={rowTone(e)} hover={e.kind === 'end' && e.paused && e.by !== undefined ? stoppedHover(e.by, e.at) : undefined} />
+  if (e.kind === 'screen') return <ScreenRow label={e.label} onOpen={chat.openScreen(e)} />
+  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>{(formatRunEvent(e) ?? '').trim()}</span>
 }
 
 /** A row of the chat that is no event's own: it stands on the chat's column as every row does (`rowBox`). */
@@ -261,33 +338,20 @@ export function EventList({
   const { rows, steps, current } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false)
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
   const starting = unfoldedRows.length > 0 && isPrompt(unfoldedRows[unfoldedRows.length - 1]!)
-  // When the turn going on began: the line under its prompt counts from there.
-  // The agent's turn can end while subagents of its own still work in the background: it waits,
-  // with no moving row, until a subagent's message wakes it and the line counts again from then.
-  let turnOverAt = -1
-  let wokeAt: string | undefined
-  withSending.forEach((e, at) => {
-    if (e.kind !== 'driver') return
-    if (e.event.type === 'result') {
-      turnOverAt = at
-      wokeAt = undefined
-    } else if (isPrompt(e)) {
-      // A new prompt starts a turn of its own, counted from that prompt.
-      turnOverAt = -1
-      wokeAt = undefined
-    } else if (turnOverAt >= 0 && wokeAt === undefined && isAgentsOwn(e)) wokeAt = e.at
-  })
+  // When the turn going on began: the line under its prompt counts from there, or from the agent's
+  // wake after it waited on its subagents (`turnWake`).
+  const woken = turnWake(withSending)
   // Or the turn stays open with the main agent blocked on its subagents' calls, idle all the same:
   // read off its own steps (`subagentWait`), with the same blank line and the same count from its wake.
   const blocked = subagentWait(events)
-  const waitsOnItsOwn = (turnOverAt >= 0 && wokeAt === undefined && turnOverAt > withSending.findIndex(isPrompt) && !withSending.slice(turnOverAt + 1).some(isPrompt)) || blocked.waiting
+  const waitsOnItsOwn = woken.idle || blocked.waiting
   // A turn the person began by sending a message counts from the send, not from its prompt line,
   // which its run writes seconds later: the count would go back to nothing when that line came.
   const lastSent = useRef<string | undefined>(undefined)
   if (sentAt !== undefined) lastSent.current = sentAt
   const newestPrompt = [...unfoldedRows].reverse().find(isPrompt)
   const sentTurn = lastSent.current !== undefined && newestPrompt !== undefined && newestPrompt !== sendingRow && withSending.find(e => isPrompt(e) && e !== sendingRow && e.at !== undefined && e.at > lastSent.current!) === newestPrompt
-  const turnStart = later(wokeAt, blocked.wokeAt) ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
+  const turnStart = later(woken.wokeAt, blocked.wokeAt) ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
   // stops being shown (an end the run went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
@@ -336,46 +400,11 @@ export function EventList({
   useEndKept(viewport, endRoom)
   usePlaceKept(viewport, from)
   useGutterRead(viewport, evenEdges)
-  // The last row of each turn the agent finished, with what its footer copies: everything the
-  // agent said since the person's last message, its messages one paragraph apart, as Claude Code on
-  // the web's copy takes them; a turn that said nothing but a question, the question. Claude Code
-  // puts the pair under the question the turn ended on too, open or answered, shown while the
-  // pointer is on the turn. An answer to the agent's question goes on the same turn, as it does there. The turn going on has none until it ends: the agent has not
-  // finished saying it.
-  const footers = new Map<RunEvent, string>()
-  let last: { row: RunEvent; text: string } | undefined
-  let turnWords: string[] = []
-  for (const e of rows) {
-    const message = textOf(e)
-    const choiceRow = choiceRows?.rows.get(e)
-    if (isPrompt(e)) {
-      if (message !== null && answeredQuestion(message)) continue
-      if (last) footers.set(last.row, last.text)
-      last = undefined
-      turnWords = []
-    } else if (message !== null) {
-      turnWords.push(message)
-      last = { row: e, text: turnWords.join('\n\n') }
-    } else if (choiceRow) last = { row: e, text: turnWords.length > 0 ? turnWords.join('\n\n') : choiceRow.choice.title }
-  }
   // The last turn's copy and time wait for its words: a message still coming in word by word has not ended on the page.
-  if (last && !working && sending === undefined) footers.set(last.row, last.text)
+  const footers = replyFooters(rows, textOf, e => choiceRows?.rows.get(e), !working && sending === undefined)
   // The jump list at the chat's left (#2503): each message the person sent, with the agent's last words of its turn;
   // first the ones before the lines the chat holds, known by the ids their rows will have once they are read.
-  const rail = railItems([
-    ...(before?.sent ?? []).flatMap((one): RailRow[] => {
-      const own = isOwnMessage(one.text, one.turn !== undefined)
-      const answered: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
-      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...answered] : answered
-    }),
-    ...[...rows].map((e): RailRow => {
-      const steered = steeredText(e)
-      const message = steered ?? textOf(e)
-      if (message === null) return null
-      const own = (isPrompt(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
-      return own ? { id: idOf(e), sent: message } : isPrompt(e) ? null : { said: message }
-    }),
-  ])
+  const rail = railItems(railRows(before?.sent ?? [], rows, textOf, idOf))
   // The open question the keys answer: the newest.
   const asking = [...rows].reverse().find(e => choiceRows?.rows.has(e) && choiceRows.rows.get(e)?.pick === undefined && !choiceRows.rows.get(e)?.passed)
   // The question the chat opened on, which takes the focus from the message box; one asked later does not.
@@ -449,6 +478,19 @@ export function EventList({
   // A log whose prompt is its head (a subagent's) has the line under the head, from its start: before its first words too.
   const headLine = working && startedAt !== undefined && head !== undefined && lastPrompt === undefined ? liveItem('head') : null
   const wokenLine = (): ReactNode => (lastPrompt !== undefined && livePart > 0 ? liveItem(`${idOf(lastPrompt)}:${livePart}`) : null)
+  // What every row's body is told of the chat.
+  const chat: ChatOfRows = {
+    ...(projectId !== undefined && agentId !== undefined ? { asks: { projectId, agentId } } : {}),
+    writing: written !== '',
+    asking,
+    openedOn: openedOn.current ?? undefined,
+    onSaid,
+    focusNext,
+    sendingRow,
+    acted,
+    byOther,
+    openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
+  }
 
   return (
     <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
@@ -511,50 +553,7 @@ export function EventList({
                 {!foldedAt(i) && startedRows(i)}
                 {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
                 {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
-                  {answer ? (
-                    <Answer {...answer} sent={sentWith(e, true)} />
-                  ) : inPlace && sentAnswer ? (
-                    <Answer {...sentAnswer} />
-                  ) : own && message !== null ? (
-                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sendingRow} from={byOther(sentBy(e))} started={acted.startedBy.get(e)} />
-                  ) : e.kind === 'end' && e.stopped ? (
-                    <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
-                  ) : message !== null ? (
-                    // The agent's reply, shown whole, and the last of a finished turn with its footer.
-                    footer ? (
-                      <div className="group/reply flex min-w-0 flex-1 flex-col gap-1.5">
-                        <Reply text={message} images={replyImages(e)} />
-                        {footer}
-                      </div>
-                    ) : (
-                      <Reply text={message} images={replyImages(e)} />
-                    )
-                  ) : steps.has(e) ? (
-                    <ToolCalls steps={steps.get(e)!} />
-                  ) : choiceRow?.passed ? (
-                    <PassedChoice choice={choiceRow.choice} footer={footer} />
-                  ) : choiceRow && choiceRow.pick === undefined && projectId !== undefined && agentId !== undefined ? (
-                    // The question the agent waits on, answered here, under what it said.
-                    written !== '' ? null : <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
-                      <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === asking} focused={e === openedOn.current} onSaid={onSaid} focusNext={focusNext} />
-                      {footer}
-                    </div>
-                  ) : choiceRow?.pick !== undefined ? (
-                    // What was asked and what was picked. font-sans: a card, not log text.
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 font-sans">
-                      <AnsweredChoice choice={choiceRow.choice} pick={choiceRow.pick} />
-                      {footer}
-                    </div>
-                  ) : words ? (
-                    // OpenAgent's own stop, for an update or to start again: who and when on hover, as a person's Stop has it.
-                    <RowLine words={words} tone={rowTone(e)} hover={e.kind === 'end' && e.paused && e.by !== undefined ? stoppedHover(e.by, e.at) : undefined} />
-                  ) : e.kind === 'screen' ? (
-                    <ScreenRow label={e.label} onOpen={onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined} />
-                  ) : (
-                    <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>
-                      {(formatRunEvent(e) ?? '').trim()}
-                    </span>
-                  )}
+                  <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                   {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                       Code's has none: the column it takes would narrow a message being written as it lands. */}
                   {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && (

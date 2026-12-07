@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentMeta } from '../../src/index.js'
-import type { RunEvent } from '@openagt/hooks'
+import type { AgentCalls, RunEvent } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/live-state.js'
 import { personAsked } from '../../src/asks-person.js'
@@ -410,13 +410,7 @@ export function AgentView({
         // Keyed by the run, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
-        <IssueLinks.Provider value={issueLinks}>
-        <OpenFile.Provider value={onOpenFile}>
-        <ImageFiles.Provider value={imageFiles}>
-        <OpenChange.Provider value={onOpenChange}>
-        <Checkout.Provider value={workspace}>
-        <RunCalls.Provider value={ranOn?.calls}>
-        <CallDetailsOf projectId={projectId} agentId={agentId}>
+        <RunChat projectId={projectId} agentId={agentId} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
         <AgentFeed
           key={agentId}
           events={chat}
@@ -442,15 +436,43 @@ export function AgentView({
           onOpenSubagent={onOpenSubagent}
           onOpenScreen={onOpenScreen}
         />
-        </CallDetailsOf>
-        </RunCalls.Provider>
-        </Checkout.Provider>
-        </OpenChange.Provider>
-        </ImageFiles.Provider>
-        </OpenFile.Provider>
-        </IssueLinks.Provider>
+        </RunChat>
       )}
     </ChatPane>
+  )
+}
+
+/**
+ * What the rows of a run's chat are given of the run: where `#12` leads (`issueLinks`), what opens a file a step or an
+ * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
+ */
+function RunChat({ projectId, agentId, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
+  projectId: string
+  agentId: string
+  issueLinks: ((number: number) => string | undefined) | undefined
+  onOpenFile: ((path: string) => void) | undefined
+  imageFiles: ((path: string) => (() => void) | undefined) | undefined
+  onOpenChange: ((path: string) => void) | undefined
+  checkout: string | undefined
+  calls: AgentCalls | undefined
+  children: ReactNode
+}) {
+  return (
+    <IssueLinks.Provider value={issueLinks}>
+      <OpenFile.Provider value={onOpenFile}>
+        <ImageFiles.Provider value={imageFiles}>
+          <OpenChange.Provider value={onOpenChange}>
+            <Checkout.Provider value={checkout}>
+              <RunCalls.Provider value={calls}>
+                <CallDetailsOf projectId={projectId} agentId={agentId}>
+                  {children}
+                </CallDetailsOf>
+              </RunCalls.Provider>
+            </Checkout.Provider>
+          </OpenChange.Provider>
+        </ImageFiles.Provider>
+      </OpenFile.Provider>
+    </IssueLinks.Provider>
   )
 }
 

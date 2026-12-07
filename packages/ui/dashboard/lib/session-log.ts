@@ -1,5 +1,8 @@
 import { answeredQuestion, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent } from '@openagt/hooks'
-import { isPrompt } from '../../src/client.js'
+import { isPrompt, type LogWindow } from '../../src/client.js'
+import type { RailRow } from './prompt-rail.js'
+import { isOwnMessage } from './sent-messages.js'
+import { isAgentsOwn } from './subagents.js'
 import type { CallOutput, ToolStep } from './tool-calls.js'
 import { pendingChoices } from './live-state.js'
 import { isOpenAgentsPrompt } from './row-words.js'
@@ -74,7 +77,7 @@ export function chatGate(choice: { id: string; at?: string | undefined }): strin
 }
 
 /** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
-type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; passed?: true }
+export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; passed?: true }
 
 /**
  * Fold the log's choice traffic: which gates are a ✓ card, and which lines are no row.
@@ -370,4 +373,77 @@ export function stopPressed(events: readonly RunEvent[]): { by?: By } | undefine
     if (e.kind === 'act' && isStopAct(e)) return e.by !== undefined ? { by: e.by } : {}
   }
   return undefined
+}
+
+/**
+ * Where the turn going on stands after the agent's turn ended (its `result`) while subagents of its own still work in
+ * the background: it waits (`idle`), with no moving row, until a subagent's message wakes it (`wokeAt`), and the line
+ * under its prompt counts again from then. A new prompt starts a turn of its own, counted from that prompt.
+ */
+export function turnWake(events: readonly RunEvent[]): { idle: boolean; wokeAt?: string } {
+  let overAt = -1
+  let wokeAt: string | undefined
+  events.forEach((e, at) => {
+    if (e.kind !== 'driver') return
+    if (e.event.type === 'result') {
+      overAt = at
+      wokeAt = undefined
+    } else if (isPrompt(e)) {
+      overAt = -1
+      wokeAt = undefined
+    } else if (overAt >= 0 && wokeAt === undefined && isAgentsOwn(e)) wokeAt = e.at
+  })
+  const idle = overAt >= 0 && wokeAt === undefined && overAt > events.findIndex(isPrompt) && !events.slice(overAt + 1).some(isPrompt)
+  return { idle, ...(wokeAt !== undefined ? { wokeAt } : {}) }
+}
+
+/**
+ * The last row of each turn the agent finished, with what its footer copies: everything the agent said since the
+ * person's last message (`textOf` a row), its messages one paragraph apart, as Claude Code on the web's copy takes
+ * them; a turn that said nothing but a question (`choiceOf` a row), the question. Claude Code puts the pair under the
+ * question the turn ended on too, open or answered, shown while the pointer is on the turn. An answer to the agent's
+ * question goes on the same turn, as it does there. The last turn has none until it has `ended` on the page: the
+ * agent has not finished saying it.
+ */
+export function replyFooters(rows: readonly RunEvent[], textOf: (e: RunEvent) => string | null, choiceOf: (e: RunEvent) => ChoiceRow | undefined, ended: boolean): Map<RunEvent, string> {
+  const footers = new Map<RunEvent, string>()
+  let last: { row: RunEvent; text: string } | undefined
+  let turnWords: string[] = []
+  for (const e of rows) {
+    const message = textOf(e)
+    const choiceRow = choiceOf(e)
+    if (isPrompt(e)) {
+      if (message !== null && answeredQuestion(message)) continue
+      if (last) footers.set(last.row, last.text)
+      last = undefined
+      turnWords = []
+    } else if (message !== null) {
+      turnWords.push(message)
+      last = { row: e, text: turnWords.join('\n\n') }
+    } else if (choiceRow) last = { row: e, text: turnWords.length > 0 ? turnWords.join('\n\n') : choiceRow.choice.title }
+  }
+  if (last && ended) footers.set(last.row, last.text)
+  return footers
+}
+
+/**
+ * The jump list's rows (#2503): each message the person sent, with the agent's last words of its turn; first the ones
+ * before the lines the chat holds (`before`), known by the ids their rows will have once they are read, then the
+ * chat's `rows`, by their ids (`idOf`).
+ */
+export function railRows(before: LogWindow['sent'], rows: readonly RunEvent[], textOf: (e: RunEvent) => string | null, idOf: (e: RunEvent) => string): RailRow[] {
+  return [
+    ...before.flatMap((one): RailRow[] => {
+      const own = isOwnMessage(one.text, one.turn !== undefined)
+      const answered: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
+      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...answered] : answered
+    }),
+    ...rows.map((e): RailRow => {
+      const steered = steeredText(e)
+      const message = steered ?? textOf(e)
+      if (message === null) return null
+      const own = (isPrompt(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
+      return own ? { id: idOf(e), sent: message } : isPrompt(e) ? null : { said: message }
+    }),
+  ]
 }
