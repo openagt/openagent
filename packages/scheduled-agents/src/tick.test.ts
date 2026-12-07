@@ -633,6 +633,58 @@ test("the model a run starts on: this machine's pick, else the one its skill nam
   assert.deepEqual(record.schedule.map(c => [c.command, c.model]), [['update-tickets', 'haiku'], ['plan-tickets', 'haiku'], ['work-queue', undefined], ['review', 'gpt-5.5'], ['audit', 'haiku']])
 })
 
+test("the effort a run thinks at: the level picked here for the model it starts on, else the person's own with their model; a level picked for another model, or another agent, is none", async () => {
+  const both = [CLAUDE, CODEX]
+  const commands = [
+    command('update-tickets', { when: 'a', model: 'haiku' }),
+    command('plan-tickets', { when: 'b', model: 'haiku' }),
+    command('work-queue', { when: 'c' }),
+    command('review', { when: 'd', dirs: both }),
+  ]
+  const picked = async (agent: string) => (agent === 'claude-code' ? { model: 'sonnet', effort: 'high' } : {})
+  const efforts = {
+    // The skill's own model, at a level picked here.
+    'update-tickets': { agent: 'claude-code' as const, model: 'haiku', effort: 'low' },
+    // Picked for Opus, and the row starts on Haiku now.
+    'plan-tickets': { agent: 'claude-code' as const, model: 'opus', effort: 'max' },
+    'work-queue': { agent: 'claude-code' as const, model: 'sonnet', effort: 'low' },
+    // Picked on Claude Code, and the row runs on Codex now.
+    review: { agent: 'claude-code' as const, model: 'gpt-5.5', effort: 'xhigh' },
+  }
+  const { deps: d, seen } = deps({ commands, picked, stateOver: { switches: Object.fromEntries(commands.map(c => [c.name, ON])), efforts, runsOn: { review: 'codex' }, models: { review: { agent: 'codex', model: 'gpt-5.5' } } } })
+  await tick(d)
+  assert.deepEqual(seen.spawned.map(({ prompt, model, effort }) => [prompt, model, effort]), [
+    ['/update-tickets', 'haiku', 'low'],
+    ['/plan-tickets', 'haiku', undefined],
+    // Its model is the person's own, not one it names: their effort goes with it.
+    ['/work-queue', 'sonnet', 'high'],
+    ['/review', 'gpt-5.5', undefined],
+  ])
+})
+
+test("an account picked for a command: its quota alone is asked, the run starts on it, and one this computer no longer has starts nothing; a pick made for another agent is none", async () => {
+  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
+  const accounts = async () => [{ name: 'Rom' }, dani]
+  // Rom has room, and Dani is picked: the run starts on Dani.
+  const onDani = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Dani' } } } })
+  await tick(onDani.deps)
+  assert.equal(onDani.seen.spawned[0]!.account, 'Dani')
+  // Rom, the person's own login, picked and past its line: Dani's room starts nothing.
+  const onRom = deps({ quota: async () => quota(90), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
+  assert.match((await tick(onRom.deps)).decisions[0]!.outcome, /^quota: Current week \(all models\) is 90% used/)
+  assert.deepEqual(onRom.seen.spawned, [])
+  // The person's own login alone, picked: its quota is read as always, and the run is told to start on it.
+  const own = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
+  await tick(own.deps)
+  assert.equal(own.seen.spawned[0]!.account, 'Rom')
+  const gone = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Old' } } } })
+  assert.equal((await tick(gone.deps)).decisions[0]!.outcome, "its account Old is not one of Claude Code's on this computer: pick another in its row's Edit")
+  assert.deepEqual(gone.seen.spawned, [])
+  const other = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'codex', account: 'Dani' } } } })
+  await tick(other.deps)
+  assert.equal(other.seen.spawned[0]!.account, 'Rom', 'whichever has room, the first')
+})
+
 test('a model picked while a command ran on another agent is not sent to the agent it runs on now: each starts on the person\'s own pick for the agent it is on now', async () => {
   const both = ['.claude/skills', '.agents/skills']
   // Picked for Codex when the skill was only in Codex's folder; picked for Claude Code before the skill named Codex.

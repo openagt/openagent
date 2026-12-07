@@ -16,7 +16,7 @@ import { readPicks, samePicks, savePicks } from './picks.js'
  *
  * What is here is what would otherwise live in a process's memory: whether the scheduler is on,
  * whether it should outlive whatever started it, the model this user's scheduled runs start on
- * and the spend cushion they take, the number of agents at once a person set for a command here, how far this machine's runs of a scheduled command publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
+ * and the spend cushion they take, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this machine's runs of a scheduled command publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
  * decided per command. A restart loses nothing. Which commands this machine switched on, and the
  * pace a person set for one here, are OpenAgent's settings (`picks.ts`): the state as read and
  * written holds them, and the file does not.
@@ -99,6 +99,10 @@ export interface State {
   runsOn?: Record<string, AgentName>
   /** The model this machine's runs of a command start on, kept only where a person picked one, with the coding agent it was picked for: a model is one agent's, and the pick holds only while the command runs on that agent. */
   models?: Record<string, ModelPick>
+  /** How hard this machine's runs of a command think, kept only where a person picked a level, with the coding agent and the model it was picked for: a level is one model's, and the pick holds only while the command runs on that model. */
+  efforts?: Record<string, EffortPick>
+  /** The account of its coding agent's this machine's runs of a command start on, kept only where a person picked one, with the agent it is an account of: a command without one starts on whichever of the agent's accounts has room. */
+  accounts?: Record<string, AccountPick>
   /** The scheduler's own process, while `start` has one running. */
   pid?: number
   /** When that process started, ISO. */
@@ -117,8 +121,21 @@ export interface ModelPick {
   model: string
 }
 
+/** A person's pick of how hard one command's runs think: a level of one model of one coding agent. */
+export interface EffortPick {
+  agent: AgentName
+  model: string
+  effort: string
+}
+
+/** A person's pick of the account one command's runs start on: an account of one coding agent's, by its name. */
+export interface AccountPick {
+  agent: AgentName
+  account: string
+}
+
 /** Where the state keeps what a person set for one command on this machine, each a map by command. */
-const PICKS = ['switches', 'publishes', 'paces', 'agents', 'runsOn', 'models'] as const
+const PICKS = ['switches', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts'] as const
 
 /** One of the maps the state keeps a person's picks for a command in. */
 export type PickKey = (typeof PICKS)[number]
@@ -199,7 +216,7 @@ export function withPick<K extends PickKey>(state: State, key: K, command: strin
 
 /**
  * The state with nothing of one command left: its switch, its publish pick, its pace, its number
- * of agents, its coding agent and its model. What a command saved anew under a name starts from: a switch left on for a
+ * of agents, its coding agent, its model, its effort and its account. What a command saved anew under a name starts from: a switch left on for a
  * command of that name that is gone would start the new one unasked.
  */
 export function withoutCommand(state: State, command: string): State {
@@ -320,9 +337,37 @@ export function modelInForce(state: State, command: Pick<ScheduledCommand, 'name
   return command.model !== undefined && agent === (command.agent ?? DEFAULT_AGENT) ? command.model : undefined
 }
 
-/** The state with the coding agent of one command picked, or the pick taken back when there is none. The model picked for the command goes with it either way: a model is one agent's. */
+/**
+ * The effort a person picked here for a run of a command, given the agent it is on and the model
+ * the command names for it ({@link modelInForce}); none where they picked none for that model of
+ * that agent: the run then thinks as hard as the person's own pick says, with their own model, else
+ * as its model does by default. The state is a file a person may edit: a pick that is not one is none.
+ */
+export function effortInForce(state: State, command: string, agent: AgentName, model: string | undefined): string | undefined {
+  const pick = state.efforts?.[command]
+  if (model === undefined || !pick || typeof pick !== 'object' || pick.agent !== agent || pick.model !== model) return undefined
+  return typeof pick.effort === 'string' && pick.effort.trim() ? pick.effort : undefined
+}
+
+/**
+ * The account a person picked here for the runs of a command on `agent`; none where they picked
+ * none for that agent: the run then starts on whichever of the agent's accounts has room. The
+ * state is a file a person may edit: a pick that is not one is none.
+ */
+export function accountInForce(state: State, command: string, agent: AgentName): string | undefined {
+  const pick = state.accounts?.[command]
+  if (!pick || typeof pick !== 'object' || pick.agent !== agent) return undefined
+  return typeof pick.account === 'string' && pick.account.trim() ? pick.account : undefined
+}
+
+/** The state with the coding agent of one command picked, or the pick taken back when there is none. The model, the effort and the account picked for the command go with it either way: each is one agent's. */
 export function withAgent(state: State, command: string, agent: AgentName | undefined): State {
-  return withPick(withPick(state, 'models', command, undefined), 'runsOn', command, agent)
+  return withPick(withPick(withPick(withPick(state, 'models', command, undefined), 'efforts', command, undefined), 'accounts', command, undefined), 'runsOn', command, agent)
+}
+
+/** The state with the model of one command picked, or the pick taken back when there is none. The effort picked for the command goes with it: a level is one model's. */
+export function withModel(state: State, command: string, model: ModelPick | undefined): State {
+  return withPick(withPick(state, 'efforts', command, undefined), 'models', command, model)
 }
 
 /** Read, change, write: one edit of the state. */

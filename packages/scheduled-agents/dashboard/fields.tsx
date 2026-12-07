@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
-import { Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, effortLabel, useModuleHost, type UiProject } from '@openagt/ui/module'
 import type { PublishPick } from '../src/state.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, type AgentName } from '../src/names.js'
 import { MAX_COUNT, PACE_UNITS, takesTimeOfDay, type PaceUnit } from '../src/pace.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { EACH_AT_ONCE, PRINTS_SOMETHING, UNIT_WORDS, modelLabel, notAsked, publishChoices, stopped, publishLabel, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, UNIT_WORDS, modelEfforts, modelLabel, notAsked, publishChoices, stopped, publishLabel, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
 // shell line that says there is work, with "Try it"; when a row runs: what it waits for, said in a
 // line, and the one choice a person has, how long it waits after a start; how many agents may work
-// on it at once; which coding agent and which model its runs are on; and how far its runs publish.
+// on it at once; which coding agent, model, effort and account its runs are on; and how far its runs publish.
 
 /** A small text beside or under a field: what it means, or that it is optional. */
 const hint = 'text-xs text-muted-foreground'
@@ -20,7 +20,7 @@ const hint = 'text-xs text-muted-foreground'
 /** A field typed into or picked from, on a phone: a finger's 44, as the form's presses. */
 export const PHONE_FIELD = 'max-md:h-11'
 
-/** The model choice that follows the person: a run its row names no model for starts on their own pick for its agent, with its effort, as their sessions do. */
+/** The choice that follows the person, of a model, a level or an account: a run its row names none for starts on their own pick for its agent, with its effort, as their sessions do, on whichever of its accounts has room. */
 export const YOUR_PICK = 'Your pick for new sessions'
 
 /**
@@ -438,44 +438,93 @@ export function PublishField({ gitHost, own, pick, disabled, onChange }: { gitHo
 /** The model a row's runs start on, while a person picks: the one that follows from its skill and the person's own pick (`skill`), or a model's id. */
 export type ModelDraft = 'skill' | (string & {})
 
+/** What a row's runs are on, while a person picks: the coding agent, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
+export interface RunsOnDraft {
+  agent: AgentName
+  model: ModelDraft
+  /** A level of the model, as the agent names it; `skill` for the person's own pick. */
+  effort: 'skill' | (string & {})
+  /** One of the agent's accounts on this computer, by its name; `skill` for whichever has room. */
+  account: 'skill' | (string & {})
+}
+
+/** One line of the part: its label, then its select, the label as wide on every line so the selects line up. */
+function PickLine({ id, label, items, value, disabled, width, onChange }: { id: string; label: string; items: readonly { value: string; label: string }[]; value: string; disabled: boolean; width: string; onChange: (next: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <Label htmlFor={id} className="w-16">
+        {label}
+      </Label>
+      <Select items={items} value={value} disabled={disabled} onValueChange={next => onChange(next as string)}>
+        <SelectTrigger id={id} className={cn(width, PHONE_FIELD)}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(item => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** The choices of a select: what follows when nobody picks first, then those offered, then the pick when it is none of them, so it is still shown as the pick. */
+function withPicked(first: string, offered: readonly { value: string; label: string }[], picked: string): { value: string; label: string }[] {
+  return [{ value: 'skill', label: first }, ...offered, ...(picked !== 'skill' && !offered.some(o => o.value === picked) ? [{ value: picked, label: picked }] : [])]
+}
+
 /**
- * "Which agent" and "Which model": the coding agent a row's runs are on, and the model they start
- * on. An agent whose own skills folder does not hold the row's skill cannot run it, and is
- * offered greyed with why. The models are the picked agent's own list; the first choice is the
- * one that follows when nobody picks: what the skill names, else the person's own pick for that
- * agent, as their sessions start on. Picking another agent starts its model from that choice.
+ * "Agent", "Model", "Effort" and "Account": the coding agent a row's runs are on, the model they
+ * start on, how hard it thinks, and the account of the agent's they start on. An agent whose own
+ * skills folder does not hold the row's skill cannot run it, and is offered greyed with why. The
+ * models are the picked agent's own list; the first choice is the one that follows when nobody
+ * picks: what the skill names, else the person's own pick for that agent, as their sessions start
+ * on. The levels are the model's own, so a level is offered only once the row names a model; the
+ * first follows the person's own pick. The accounts are the agent's on this computer; the first
+ * leaves it to whichever has room. Picking another agent starts the rest from their first choice,
+ * and another model its level: each is one agent's, a level one model's.
  */
 export function RunsOnFields({
   command,
   agents,
-  agent,
-  model,
+  accounts,
+  picked,
   disabled,
   onChange,
 }: {
   command: Pick<SchedulerCommand, 'skillModel' | 'skillModelAgent' | 'able'>
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
-  agent: AgentName
-  model: ModelDraft
+  /** Each coding agent's accounts on this computer, by name. */
+  accounts: Partial<Record<AgentName, readonly string[]>>
+  picked: RunsOnDraft
   disabled: boolean
-  onChange: (next: { agent: AgentName; model: ModelDraft }) => void
+  onChange: (next: RunsOnDraft) => void
 }) {
+  const { agent, model, effort, account } = picked
   const lists = agents.find(a => a.value === agent)
   const listed = lists?.models ?? []
-  const follows = agent === command.skillModelAgent && command.skillModel !== undefined ? `As the skill says (${modelLabel(agents, agent, command.skillModel)})` : YOUR_PICK
+  const skillsModel = agent === command.skillModelAgent ? command.skillModel : undefined
+  const follows = skillsModel !== undefined ? `As the skill says (${modelLabel(agents, agent, skillsModel)})` : YOUR_PICK
   const unable = AGENTS.filter(a => !command.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
-  const models = [{ value: 'skill', label: follows }, ...listed, ...(model !== 'skill' && !listed.some(m => m.value === model) ? [{ value: model, label: model }] : [])]
+  const models = withPicked(follows, listed, model)
+  // The model the runs start on, where the row names one: the levels are its own.
+  const named = model !== 'skill' ? model : skillsModel
+  const levels = withPicked(YOUR_PICK, modelEfforts(agents, agent, named).map(level => ({ value: level, label: effortLabel(level) })), effort)
+  const owned = withPicked(YOUR_PICK, (accounts[agent] ?? []).map(name => ({ value: name, label: name })), account)
   return (
     // `min-w-0`: a fieldset is as wide as its widest field by default, and on a phone the model's would carry the
     // whole part, its notes too, past the form's edge and out from under its foot.
     <fieldset disabled={disabled} className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Label htmlFor="automation-agent" className="w-14">
+        <Label htmlFor="automation-agent" className="w-16">
           Agent
         </Label>
-        <Select items={AGENTS.map(a => ({ value: a, label: AGENT_LABELS[a] }))} value={agent} disabled={disabled} onValueChange={next => onChange({ agent: next as AgentName, model: 'skill' })}>
+        <Select items={AGENTS.map(a => ({ value: a, label: AGENT_LABELS[a] }))} value={agent} disabled={disabled} onValueChange={next => onChange({ agent: next as AgentName, model: 'skill', effort: 'skill', account: 'skill' })}>
           <SelectTrigger id="automation-agent" className={cn('w-44', PHONE_FIELD)}>
             <SelectValue />
           </SelectTrigger>
@@ -488,25 +537,13 @@ export function RunsOnFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Label htmlFor="automation-model" className="w-14">
-          Model
-        </Label>
-        <Select items={models} value={model} disabled={disabled} onValueChange={next => onChange({ agent, model: next as ModelDraft })}>
-          <SelectTrigger id="automation-model" className={cn('w-72 max-w-full', PHONE_FIELD)}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {models.map(m => (
-              <SelectItem key={m.value} value={m.value}>
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <PickLine id="automation-model" label="Model" items={models} value={model} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, model: next, effort: 'skill' })} />
       {/* Why the agent's own models are not offered: it is still being asked, or could not say. A model can still be picked by its id from the command line. */}
       {listed.length === 0 && lists?.modelsNote !== undefined && <p className="text-xs text-muted-foreground"><CodeWords text={lists.modelsNote} /></p>}
+      <PickLine id="automation-effort" label="Effort" items={levels} value={effort} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, effort: next })} />
+      {named === undefined && <p className="text-xs text-muted-foreground">A level is one model's: pick a model to pick how hard it thinks.</p>}
+      <PickLine id="automation-account" label="Account" items={owned} value={account} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, account: next })} />
+      {account !== 'skill' && <p className="text-xs text-muted-foreground">Its runs start on {account}, and a usage limit moves a run on to the next account with room.</p>}
       {unable.map(a => (
         <p key={a} className="text-xs text-muted-foreground">
           {AGENT_LABELS[a]} cannot run this row: it reads the project's skills from <span className="font-mono">{AGENT_SKILLS_DIR[a]}</span>, and this row's skill is not there.

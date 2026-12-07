@@ -373,6 +373,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         opened={shown.opened}
                                         refused={shown.refused}
                                         agents={agents}
+                                        accounts={row.codingAccounts}
                                         run={args => run(row.project, args)}
                                         reload={reload}
                                         onDirty={setDirty}

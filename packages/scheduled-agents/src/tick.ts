@@ -9,7 +9,7 @@ import { accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
 import type { StartPoint } from './start-point.js'
-import { agentInForce, capInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
+import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
 
 /**
  * One tick (#1774): sweep, read the schedule, and for each command decide in
@@ -202,11 +202,14 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
-  // the person's own pick for that agent. Their effort goes with their model: an effort is a level of one model.
+  // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
+  // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent).catch(() => ({}) as { model?: string; effort?: string })
-  const model = modelInForce(deps.state, command, agent) ?? own.model
-  const effort = model === own.model ? own.effort : undefined
+  const named = modelInForce(deps.state, command, agent)
+  const model = named ?? own.model
+  const effort = effortInForce(deps.state, command.name, agent, named) ?? (model === own.model ? own.effort : undefined)
+  const account = accountInForce(deps.state, command.name, agent)
   if (item && !ableAgents(command).includes(agent)) return { outcome: notACommandOf(command, agent) }
   // The cap in force: this machine's number for the command, else the skill's, held against its runs in flight.
   const cap = capInForce(deps.state, command)
@@ -219,7 +222,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     const start = await deps.atStart(skillFile(command, AGENT_SKILLS_DIR[agent]))
     if (!start.there) return { outcome: `not on ${start.ref}${start.reached ? '' : ' as this clone last saw it'}: a run's checkout starts from ${start.ref}, and the command's skill is not there` }
   }
-  const may = await mayStart(deps, agent, model, held, byHand)
+  const may = await mayStart(deps, agent, model, held, byHand, account)
   if ('reason' in may) return { outcome: may.reason }
   // So may a person's switch: the check and the readings take seconds, and a command switched off or removed meanwhile starts nothing.
   if (!byHand && !(await deps.stillOn(command.name))) return { outcome: 'switched off on this machine' }
@@ -259,7 +262,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.
@@ -328,16 +331,20 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
 /**
  * Whether a run on `agent` and `model` may go now: the agent can start, and, but for a run a
  * person asked for, there is quota and the scheduler was not stopped. The reason when not; else,
- * with several accounts of the agent, the one with room the run goes on.
+ * with several accounts of the agent, the one with room the run goes on. `only` is the account a
+ * person picked for the command: the quota asked is that account's alone, and one this computer
+ * no longer has starts nothing, rather than another account the person did not pick.
  */
-async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }): Promise<{ reason: string } | { account?: string }> {
+async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string): Promise<{ reason: string } | { account?: string }> {
   // Both read once per tick, and only now: each spawns the agent's CLI.
   const readiness = (held.readiness[agent] ??= await deps.ready(agent))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
   if (byHand) return {}
   let account: string | undefined
   const input = { now: deps.now().getTime(), ...(model !== undefined ? { model } : {}), limitOffset: deps.state.spendOffset }
-  const accounts = (held.accounts[agent] ??= (await deps.accounts?.(agent)) ?? [])
+  const all = (held.accounts[agent] ??= (await deps.accounts?.(agent)) ?? [])
+  const accounts = only === undefined ? all : all.filter(a => a.name === only)
+  if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
   // An added account alone (a project's own one) is read as an added one is, never as the person's own.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
   if (agent === 'claude-code') {

@@ -25,4 +25,4 @@ scheduler now <command>           one run of it now, whatever its switch and pac
 
 A command is named as `status` names it, quoted when it has a word after it. A switched-on command starts nothing while the scheduler is off: switch it on, then `start`.
 
-The rest, such as a command's agent, model, publish level, or the person's own automations, is in its usage: `scheduler` with no command prints it.
+The rest, such as a command's agent, model, effort, account, publish level, or the person's own automations, is in its usage: `scheduler` with no command prints it.

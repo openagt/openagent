@@ -61,13 +61,14 @@ export function cappedWindow(window: number | undefined, cap: number | undefined
   return window !== undefined && cap !== undefined ? Math.min(window, cap) : window
 }
 
-/** A coding agent as a module offers it for a pick: its id (`value`), its name, its models by their names, and why it lists none. */
+/** A coding agent as a module offers it for a pick: its id (`value`), its name, its models by their names with their levels of effort, and why it lists none. */
 export interface CodingAgent {
   value: string
   label: string
   /** Its mark, as SVG markup in the text's colour. */
   logo?: string
-  models: { value: string; label: string }[]
+  /** Its models, each with the levels of effort it takes, in the agent's order: none for a model that takes none. */
+  models: { value: string; label: string; efforts?: readonly string[] }[]
   modelsNote?: string
 }
 
@@ -80,7 +81,7 @@ export function useCodingAgents(): CodingAgent[] {
     value: agent.id,
     label: agent.label,
     ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
-    models: agent.models.models.map(m => ({ value: m.id, label: m.name })),
+    models: agent.models.models.map(m => ({ value: m.id, label: m.name, ...(m.efforts !== undefined && m.efforts.length > 0 ? { efforts: m.efforts } : {}) })),
     ...('error' in agent.models ? { modelsNote: agent.models.missing ? `${agent.label} is not installed.` : agent.models.error } : agent.models.models.length === 0 ? { modelsNote: 'No models listed' } : {}),
   }))
 }

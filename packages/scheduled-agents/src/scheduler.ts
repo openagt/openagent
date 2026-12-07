@@ -7,8 +7,8 @@ import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, readyToRun, run
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { originUrl, remoteHostOf, sessionsHome, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
-import { CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS } from './names.js'
+import { originUrl, remoteHostOf, sessionsHome, type AgentAccount, type GitRunner, type Settings, type DriverQuota } from '@openagt/hooks'
+import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
@@ -108,6 +108,11 @@ export async function runHome(repo: string, id: string): Promise<string> {
   return (await findRun(repo, id)) !== undefined ? repo : sessionsHome()
 }
 
+/** A coding agent's accounts on this computer, in the order its runs try them: the person's own login among them. */
+export function agentAccounts(agent: AgentName): AgentAccount[] {
+  return readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude'))
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -130,7 +135,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     ready: agent => readyToRun(repo, agent),
     quota: keptQuota(repo),
     // All of the person's accounts on the agent.
-    accounts: async agent => readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')),
+    accounts: async agent => agentAccounts(agent),
     // The person's own Codex login from their own home; an added one from its folder, where its login is.
     codexUsage: account => readCodexUsage({ home: account.login === undefined ? personalCodexHome() : accountFolder(account) }),
     mint: () => runIdFrom(now().toISOString()),
@@ -304,15 +309,16 @@ export async function stopScheduler(repo: string, opts: { unlessKeepAlive?: bool
 /** A command as `status` lists it: what its file says, its last run when it has one, and, for a shared automation, what git holds of its file ({@link sharedInGit}). */
 export type StatusCommand = ListedCommand & { lastRun?: LastRun; untracked?: true; notOn?: string }
 
-/** What `status` answers: the state, whether its process is alive, and the schedule as the project's files say it now. */
-export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[] }
+/** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's runs can be picked to start on. */
+export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
 
 /**
  * `status`: the state, whether its process is alive, and the schedule read now, each command with
  * its last run off the run records. Read from the files and the records, not off the last tick,
  * so a command saved, changed, removed or started a moment ago is listed as it stands, also where
  * no scheduler is running. Records that cannot be read list no last run and stop nothing. This
- * machine's switches and paces are read from `settings` where given ({@link readState}).
+ * machine's switches and paces are read from `settings` where given ({@link readState}). Each
+ * coding agent's accounts are read off their files: no account is asked anything.
  */
 export async function schedulerStatus(repo: string, git: GitRunner, settings?: Settings): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo)])
@@ -327,7 +333,8 @@ export async function schedulerStatus(repo: string, git: GitRunner, settings?: S
       ...(ref !== undefined && shared(command) ? await sharedInGit(repo, command.name, ref, git) : {}),
     })),
   )
-  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable }
+  const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(agent).map(account => account.name)])) as Record<AgentName, string[]>
+  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
 }
 
 function describe(record: TickRecord): string[] {

@@ -2,8 +2,8 @@ import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { codingAgent, driverFor } from '@openagt/agent-driver'
-import { checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
-import { PUBLISH_PICKS, agentInForce, readState, updateState, withAgent, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOn, type PublishPick, type State } from './state.js'
+import { agentAccounts, checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { PUBLISH_PICKS, agentInForce, modelInForce, readState, updateState, withAgent, withModel, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOn, type PublishPick, type State } from './state.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent, isAgents } from './names.js'
 import { ableAgents, homeAgent, readSchedule, whyUnlisted, type ScheduledCommand } from './schedule.js'
@@ -26,7 +26,9 @@ ${helpRows([
   ['stop [--unless-keep-alive]', 'the scheduler off; runs in flight go to the end; with the flag a keep-alive scheduler is left running, as OpenAgent leaves it when it stops'],
   ['status', `the state file with this machine's switches and paces, whether the scheduler's process is alive, and the schedule as the project's files say it now`],
   ['model <command> <id|skill>', `the model this machine's runs of a scheduled command start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the person's own pick for that agent, with its effort, as their sessions start on, taken for any name`],
-  ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model picked for the command goes with either: a model is one agent's. Only Claude's quota can be read: a run on Codex starts without that question`],
+  ['effort <command> <level|skill>', `how hard this machine's runs of a scheduled command think, a level of the model they start on, as its coding agent names it (low, high, …); kept with that model, and holding only while the runs start on it, so refused while the command names no model here (neither picked nor its skill's); skill for the person's own pick again, with their model, else the model's own level, taken for any name. Picking another model takes it back`],
+  ['account <command> <name|skill>', `the account of its coding agent's that this machine's runs of a scheduled command start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; the quota asked before a start is that account's alone, and a usage limit moves a run on to the next account with room. skill for whichever account has room again, taken for any name`],
+  ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model, effort and account picked for the command go with either: each is one agent's. Only Claude's quota can be read: a run on Codex starts without that question`],
   ['offset <points>', 'how far past the spend boundary a run may still start (this user)'],
   ['switch <command> <on|off>', "whether a scheduled command runs on this machine, the command as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this command: from its dashboard, or an agent it started"],
   ['publish <command> <nothing|commit|branch|pr|merge>', `how far this machine's runs of a scheduled command publish; commit until picked. Of a row that also resumes runs, as its agent and model, only for the runs it starts: one it resumes goes on with its own`],
@@ -35,7 +37,7 @@ ${helpRows([
   ['add <name> --prompt <text> [--every <N<m|h|d|w|mo>>] [--when <shell line>] [--waits-for <line>] [--private]', `a person's own automation, saved as a command skill of the project: the prompt is the skill's text, and its schedule a pace (--every), a check (--when, a shell line that prints what is new; it may read $LAST_RUN), or both; --waits-for says in one plain line what the check waits for. The file is yours to commit: its command starts no run before it is on the commit a run's checkout starts from. With --private it is kept on this machine alone, in this tool's own folder: nothing to commit, nobody else gets the row, and it can start at once: a run is named by the automation's name and handed the prompt. The prompt is in each run's record. Refused for a name a skill of the project, or an automation kept on this machine, already has`],
   ['show <name>', 'an automation saved with add, as it stands: its prompt, its pace, its check, its file, whether it is kept on this machine alone, and its version, a name for what the file says now. Refused, like edit and remove, for anything whose file does not read as add writes one: a skill of the project, or an automation changed by hand since; those are edited and removed by hand'],
   ['edit <name> [--prompt <text>] [--every <N<m|h|d|w|mo>>] [--when <shell line>] [--waits-for <line>] [--was <version>]', `save an automation again under its name: what is given takes the place of what its file said, what is left out stays, and --every, --when or --waits-for given empty (--when=) takes that part out; what a check waits for goes out with the check. Its past runs, its switch and your picks for it stay. A shared one is a change of yours to commit: a run is told the new prompt only once the change is on the commit a run's checkout starts from. With --was, the version show answered, it is refused when the file was changed since: a form opened a while ago writes over no change made by hand`],
-  ['remove <name>', `delete an automation's file, and what this machine held for it: its switch, its pace, its number of agents, its coding agent, its model, its publish pick. Nothing is committed: the deletion of a shared one is yours to commit, and everyone else keeps the command until it reaches them. What was never committed cannot be brought back: all of one kept on this machine, and a shared one's file or its last changes. The records of its past runs stay`],
+  ['remove <name>', `delete an automation's file, and what this machine held for it: its switch, its pace, its number of agents, its coding agent, its model, its effort, its account, its publish pick. Nothing is committed: the deletion of a shared one is yours to commit, and everyone else keeps the command until it reaches them. What was never committed cannot be brought back: all of one kept on this machine, and a shared one's file or its last changes. The records of its past runs stay`],
   ['now <command>', `start one run of a scheduled command now, whatever its switch, its pace and the quota left: a person asked for it. A command with a check starts only when the check finds work (it has 10 seconds); how many at once, where a run's checkout starts and whether the coding agent can start hold as on a tick. It needs no scheduler running. Not ready within 20 seconds, it starts nothing`],
   ['try --when <shell line>', 'run a check once, as a tick would, asking what is new since a day ago: what it printed and whether an agent would start; nothing is saved or started; it has 20 seconds, less than a tick gives a check'],
   ['write-line --words <plain words> [--agent <claude-code|codex>]', `a shell line for --when, written from what it waits for said in plain words, by one session of the coding agent (Claude Code unless named) with no tools: a fraction of a cent. The line is only printed, as {line}, or {none} with why no line can do it; nothing is run or saved. It has ${WRITE_LINE_TIMEOUT_MS / 1000} seconds`],
@@ -91,11 +93,41 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const repo = await project(io.cwd, git)
     const [name, to] = positionals as [string, string]
     // Taking a model back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withPick(s, 'models', name, undefined), git)
+    if (to === 'skill') return saved(repo, s => withModel(s, name, undefined), git)
     if (!to.trim()) throw new UsageError('a model is the id its coding agent knows it by')
     const command = await scheduled(repo, name)
     // A model is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
-    return saved(repo, s => withPick(s, 'models', name, { agent: agentInForce(s, command), model: to }), git)
+    return saved(repo, s => withModel(s, name, { agent: agentInForce(s, command), model: to }), git)
+  },
+
+  async effort(args, io, git) {
+    const { positionals } = parseCommandArgs(args, {}, 2)
+    const repo = await project(io.cwd, git)
+    const [name, to] = positionals as [string, string]
+    // Taking an effort back needs no scheduled command: one left for a skill that is gone can always be taken back.
+    if (to === 'skill') return saved(repo, s => withPick(s, 'efforts', name, undefined), git)
+    if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the coding agent names it (low, high, …)')
+    const command = await scheduled(repo, name)
+    const state = await readState(repo)
+    const agent = agentInForce(state, command)
+    // A level is one model's: the pick is kept with the model the command's runs start on here, and holds only while they do.
+    const model = modelInForce(state, command, agent)
+    if (model === undefined) throw new Refused({ ok: false, reason: 'no-model', command: name }, `${name} names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first`)
+    return saved(repo, s => withPick(s, 'efforts', name, { agent, model, effort: to }), git)
+  },
+
+  async account(args, io, git) {
+    const { positionals } = parseCommandArgs(args, {}, 2)
+    const repo = await project(io.cwd, git)
+    const [name, to] = positionals as [string, string]
+    // Taking an account back needs no scheduled command: one left for a skill that is gone can always be taken back.
+    if (to === 'skill') return saved(repo, s => withPick(s, 'accounts', name, undefined), git)
+    const command = await scheduled(repo, name)
+    // An account is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
+    const agent = agentInForce(await readState(repo), command)
+    const names = agentAccounts(agent).map(account => account.name)
+    if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', command: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
+    return saved(repo, s => withPick(s, 'accounts', name, { agent, account: to }), git)
   },
 
   async agent(args, io, git) {

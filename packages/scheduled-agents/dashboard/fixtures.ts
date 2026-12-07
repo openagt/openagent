@@ -7,10 +7,17 @@ import { fakeHost } from '@openagt/ui/module/testing'
 /** The words a call is answered by: its name, then its input's words, as the command is asked (`show` with `{ name: 'x' }` is `show x`). */
 export const callWords = (name: string, input: object): string[] => [name, ...Object.values(input).filter((value): value is string => typeof value === 'string')]
 
-/** A host whose command and server part answer what `answer` says per project and words: a call by {@link callWords}. */
-export function hostAnswering(answer: (projectId: string, args: string[]) => ModuleCommandResult) {
+/** What `opensAs` answers where a test says nothing of it: the account at the git host runs work as. */
+export const OPENS_AS = { login: 'openagent-bot' }
+
+/**
+ * A host whose command and server part answer what `answer` says per project and words: a call by
+ * {@link callWords}. `opensAs`, which a row's Edit panel asks as it opens, answers `opensAs`, so a
+ * test's answers in turn are its saves'.
+ */
+export function hostAnswering(answer: (projectId: string, args: string[]) => ModuleCommandResult, opensAs: () => ModuleCommandResult = () => ({ ok: true, output: OPENS_AS })) {
   const runCommand = vi.fn(async (projectId: string, args: string[]) => answer(projectId, args))
-  const call = vi.fn(async (projectId: string, name: string, input: object) => answer(projectId, callWords(name, input)))
+  const call = vi.fn(async (projectId: string, name: string, input: object) => (name === 'opensAs' ? opensAs() : answer(projectId, callWords(name, input))))
   const host = fakeHost('@openagt/scheduled-agents', { runCommand, act: runCommand, call })
   return { host, runCommand, call }
 }
