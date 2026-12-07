@@ -1,0 +1,34 @@
+import { strict as assert } from 'node:assert'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { listedRuns, runsChangedHere, type RunReadsDeps } from './run-reads.js'
+
+// A page asks a project's runs a dozen times at once: the lists asked while one is being read are answered by that read.
+
+test("a project's runs are read once for the lists asked at the same moment, again for one asked later, and again once a run was changed from here", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'run-reads-'))
+  try {
+    // Each read of the runs asks the coding agents once: how many reads were made.
+    let reads = 0
+    const deps: RunReadsDeps = { host: 'local', here: 'here', isAlive: () => false, agents: async () => (reads++, []) }
+    const lists = await Promise.all([listedRuns(dir, 'shop', {}, deps), listedRuns(dir, 'shop', { ids: ['2026-12-08T10-00-00-000Z'] }, deps), listedRuns(dir, 'shop', { since: '2026-12-01T00:00:00Z' }, deps)])
+    assert.deepEqual(lists, [[], [], []])
+    assert.equal(reads, 1)
+    // Each caller's list is its own: one that changes its own changes no other's.
+    assert.notEqual(lists[0], lists[1])
+    await listedRuns(dir, 'shop', {}, deps)
+    assert.equal(reads, 2)
+    // Another project's runs, and another host's, are read apart.
+    await Promise.all([listedRuns(dir, 'shop', {}, deps), listedRuns(dir, 'blog', {}, deps), listedRuns(dir, 'shop', {}, { ...deps })])
+    assert.equal(reads, 5)
+    // A run changed from here while a list is read: a list asked after it is read anew.
+    const before = listedRuns(dir, 'shop', {}, deps)
+    runsChangedHere(deps)
+    await Promise.all([before, listedRuns(dir, 'shop', {}, deps)])
+    assert.equal(reads, 7)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

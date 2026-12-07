@@ -5,7 +5,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GhRunner } from './gh.js'
-import { needsWorkflowScope, pushTarget } from './fork.js'
+import { FORK_KEPT_MS, keptForksIn, needsWorkflowScope, pushTarget } from './fork.js'
 
 // An account that cannot write to the project (brillout-agent on vikejs/vike) pushes to its fork, made ready first.
 
@@ -172,6 +172,49 @@ test('what could not be done is said as it is: a GitHub not reached says nothing
       throw new Error('HTTP 403: Resource not accessible by integration')
     }
     assert.deepEqual(await pushTarget(checkout, { gh: noFork, point: true }), { ok: false, error: 'your GitHub account cannot write to vikejs/vike, and its fork could not be made ready: HTTP 403: Resource not accessible by integration' })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("an account's fork, once GitHub named it, is kept for its next sessions: they ask GitHub only to bring it up, and all of it again once that fails or a day went by", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  try {
+    const { folder, checkout } = project(root)
+    let at = Date.parse('2026-12-08T10:00:00Z')
+    const kept = keptForksIn(join(root, 'account'), () => at)
+    // The first session asks whether the account may write, makes its fork and brings it up.
+    const first = github(false)
+    assert.deepEqual(await pushTarget(checkout, { gh: first.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.deepEqual(first.asked, ['api repos/vikejs/vike --jq', 'api -X POST', 'api -X POST'])
+    assert.deepEqual(kept.of('vikejs/Vike'), { fork: 'brillout-agent/vike', main: 'main' })
+    // The next one, in a checkout of its own, only brings the fork up, and pushes there.
+    const next = join(folder, '.branches', 'agent-y')
+    git(folder, 'worktree', 'add', '-q', '-b', 'agent-y', next)
+    const second = github(false)
+    assert.deepEqual(await pushTarget(next, { gh: second.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.deepEqual(second.asked, ['api -X POST'])
+    assert.equal(git(next, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/brillout-agent/vike.git')
+    // So does a later turn of the first, whose checkout pushes there already.
+    const turn = github(false)
+    assert.deepEqual(await pushTarget(checkout, { gh: turn.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.deepEqual(turn.asked, ['api -X POST'])
+    // A fork GitHub does not bring up (it is gone, or behind for want of a scope) is asked about anew, and said as it is.
+    const gone = github(false, 'gh: Not Found (HTTP 404)')
+    assert.deepEqual(await pushTarget(next, { gh: gone.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike', behind: 'gh: Not Found (HTTP 404)' })
+    assert.deepEqual(gone.asked, ['api -X POST', 'api repos/vikejs/vike --jq', 'api repos/brillout-agent/vike --jq', 'api -X POST'])
+    assert.equal(kept.of('vikejs/vike'), undefined)
+    // Kept again once it is brought up, for a day.
+    await pushTarget(next, { gh: github(false).gh, point: true, kept })
+    assert.deepEqual(kept.of('vikejs/vike'), { fork: 'brillout-agent/vike', main: 'main' })
+    at += FORK_KEPT_MS
+    assert.equal(kept.of('vikejs/vike'), undefined)
+    // An account that may write to the project has no fork to keep.
+    const writer = keptForksIn(join(root, 'writer'), () => at)
+    const third = join(folder, '.branches', 'agent-z')
+    git(folder, 'worktree', 'add', '-q', '-b', 'agent-z', third)
+    assert.deepEqual(await pushTarget(third, { gh: github(true).gh, point: true, kept: writer }), { ok: true })
+    assert.equal(writer.of('vikejs/vike'), undefined)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

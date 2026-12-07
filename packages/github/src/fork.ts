@@ -1,7 +1,9 @@
 import { FORK_NEEDS_WORKFLOW_SCOPE, errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { readFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
-import { sep } from 'node:path'
+import { join, sep } from 'node:path'
 import { sessionsHome, type GitRunner } from '@openagt/hooks'
+import { writeFile600 } from './accounts.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { homeUrlFromRemote, pushFork } from './home.js'
 
@@ -21,6 +23,56 @@ import { homeUrlFromRemote, pushFork } from './home.js'
  */
 export type PushTarget = { ok: true; fork?: string; behind?: string } | { ok: false; error: string }
 
+/** An account's fork of a repository, as GitHub named it, and the repository's default branch, which the fork is brought up to. */
+export interface KeptFork {
+  fork: string
+  main: string
+}
+
+/**
+ * The forks GitHub named for one account, kept from one session to the next. Every start of a
+ * session, and every message to one that had ended, asked GitHub three things one after the other
+ * before its agent came up (may the account write to the project, its fork, the fork brought up):
+ * 2 s of the 2.5 s a start took. With its fork kept, only the last is asked.
+ */
+export interface KeptForks {
+  /** The account's fork of `repo` (`owner/repo`), when GitHub named it less than {@link FORK_KEPT_MS} ago. */
+  of(repo: string): KeptFork | undefined
+  /** GitHub named `fork` as the account's fork of `repo`; none: what was kept of it no longer holds. */
+  keep(repo: string, fork: KeptFork | undefined): void
+}
+
+/** How long a fork GitHub named is taken as the account's: it is brought up at each session, and GitHub is asked anew the moment that fails. */
+export const FORK_KEPT_MS = 24 * 60 * 60_000
+
+/** The forks kept in an account's folder, `dir` (`forks.json`, beside what else is kept of it there). A file that cannot be read or written keeps nothing: GitHub is asked. */
+export function keptForksIn(dir: string, now: () => number = Date.now): KeptForks {
+  const path = join(dir, 'forks.json')
+  const read = (): Record<string, { fork?: unknown; main?: unknown; at?: unknown }> => {
+    try {
+      const kept = JSON.parse(readFileSync(path, 'utf8')) as unknown
+      return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? (kept as Record<string, { fork?: unknown; main?: unknown; at?: unknown }>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return {
+    of(repo) {
+      const kept = read()[repo.toLowerCase()]
+      if (typeof kept?.fork !== 'string' || typeof kept.main !== 'string' || typeof kept.at !== 'number' || !(now() - kept.at < FORK_KEPT_MS)) return undefined
+      return { fork: kept.fork, main: kept.main }
+    },
+    keep(repo, fork) {
+      const { [repo.toLowerCase()]: _was, ...others } = read()
+      try {
+        writeFile600(path, `${JSON.stringify({ ...others, ...(fork ? { [repo.toLowerCase()]: { ...fork, at: now() } } : {}) }, null, 2)}\n`)
+      } catch {
+        // Not kept: the next session asks GitHub again.
+      }
+    },
+  }
+}
+
 /** GitHub refused to bring a fork up to its project for want of the `workflow` scope: the project changed workflow files since. */
 export function needsWorkflowScope(behind: string | undefined): boolean {
   return behind !== undefined && /`?workflow`? scope/i.test(behind)
@@ -37,7 +89,7 @@ export function needsWorkflowScope(behind: string | undefined): boolean {
  * Where the checkout is a session's own (`point`), never the project's folder, whose pushes are
  * the person's, its own config is made to push there, over a shared value.
  */
-export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRunner; env?: Record<string, string>; point?: boolean } = {}): Promise<PushTarget> {
+export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRunner; env?: Record<string, string>; point?: boolean; kept?: KeptForks } = {}): Promise<PushTarget> {
   const gh = opts.gh ?? nodeGhRunner()
   const git = opts.git ?? nodeGitRunner()
   const home = homeUrlFromRemote(await git(['remote', 'get-url', 'origin'], cwd).catch(() => ''))
@@ -57,16 +109,37 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
     }
     return behind !== undefined ? { behind } : {}
   }
+  // Its fork as GitHub named it before, where the checkout pushes nowhere else: brought up, which GitHub does only for a
+  // fork that is there and the account's to write to. Where it is not brought up, nothing kept holds: GitHub is asked all of it.
+  const known = opts.kept?.of(slug)
+  if (known) {
+    try {
+      const already = await pushFork(cwd, git)
+      if ((already === undefined || already.toLowerCase() === known.fork.toLowerCase()) && (await bringUp(known.fork, known.main)).behind === undefined) {
+        if (already === undefined && point) await pushTo(cwd, git, known.fork)
+        return { ok: true, fork: known.fork }
+      }
+    } catch {
+      // What failed is said by asking all of it, below.
+    }
+    opts.kept?.keep(slug, undefined)
+  }
   // Unread until GitHub answers: a GitHub not reached says nothing of what the account may do.
   let push: string | undefined
   try {
     const [may, main] = (await gh(['api', `repos/${slug}`, '--jq', '[(.permissions.push // false), .default_branch] | @tsv'], cwd, opts.env)).trim().split('\t')
     push = may
+    /** `fork` is the account's fork of the project: brought up, and kept for its next session once it was. */
+    const itsFork = async (fork: string): Promise<{ behind?: string }> => {
+      const up = await bringUp(fork, main)
+      if (main && up.behind === undefined) opts.kept?.keep(slug, { fork, main })
+      return up
+    }
     const already = await pushFork(cwd, git)
     if (already !== undefined) {
       // One GitHub does not show this account, or shows it may not write to, is not its own.
       const [mayPush, parent] = (await gh(['api', `repos/${already}`, '--jq', '[(.permissions.push // false), (.parent.full_name // "")] | @tsv'], cwd, opts.env).catch(() => '')).trim().split('\t')
-      if (mayPush === 'true') return { ok: true, fork: already, ...(parent?.toLowerCase() === slug.toLowerCase() ? await bringUp(already, main) : {}) }
+      if (mayPush === 'true') return { ok: true, fork: already, ...(parent?.toLowerCase() === slug.toLowerCase() ? await itsFork(already) : {}) }
     }
     if (push === 'true') {
       // Its pushes go to the project itself, not where another account's push address sends them.
@@ -76,7 +149,7 @@ export async function pushTarget(cwd: string, opts: { gh?: GhRunner; git?: GitRu
     const fork = (await gh(['api', '-X', 'POST', `repos/${slug}/forks`, '--jq', '.full_name'], cwd, opts.env)).trim()
     if (!/^[^/\s]+\/[^/\s]+$/.test(fork)) return { ok: false, error: `GitHub named no fork of ${slug}` }
     if (point) await pushTo(cwd, git, fork)
-    return { ok: true, fork, ...(await bringUp(fork, main)) }
+    return { ok: true, fork, ...(await itsFork(fork)) }
   } catch (err) {
     const why = errorMessage(err)
     if (push === undefined) return { ok: false, error: `whether your GitHub account can write to ${slug} could not be read from GitHub: ${why}` }

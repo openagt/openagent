@@ -63,10 +63,25 @@ export function hashKey(key: string): string {
 export function personOfKey(team: Team, key: string, now = new Date()): TeamPerson | undefined {
   const hash = hashKey(key)
   const session = team.sessions.find(s => s.hash === hash && Date.parse(s.expires) > now.getTime())
-  if (!session || !mayEnter(team, session.login)) return undefined
-  if (team.owner && sameLogin(team.owner.login, session.login)) return team.owner
-  const member = team.members.find(m => sameLogin(m.login, session.login))
+  return session && personOfLogin(team, session.login)
+}
+
+/** The person of the team by their GitHub username, while they may enter: the owner, or one the owner added. */
+function personOfLogin(team: Team, login: string): TeamPerson | undefined {
+  if (!mayEnter(team, login)) return undefined
+  if (team.owner && sameLogin(team.owner.login, login)) return team.owner
+  const member = team.members.find(m => sameLogin(m.login, login))
   return member?.person ?? (member ? { login: member.login, id: 0 } : undefined)
+}
+
+/** Everyone with a browser signed in now, the owner first, who is always among them: a program of this computer's calls as the owner. */
+export function peopleSignedIn(team: Team, now = new Date()): TeamPerson[] {
+  const people = new Map<string, TeamPerson>()
+  for (const login of [team.owner?.login, ...team.sessions.filter(s => Date.parse(s.expires) > now.getTime()).map(s => s.login)]) {
+    const person = login !== undefined && !people.has(login.toLowerCase()) ? personOfLogin(team, login) : undefined
+    if (person) people.set(person.login.toLowerCase(), person)
+  }
+  return [...people.values()]
 }
 
 /** `team` with a new browser signed in as `person`, and their member row told so; ended sessions dropped. */
