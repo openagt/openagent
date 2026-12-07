@@ -11,7 +11,8 @@ import { distributionHooks, localHostOf } from './distribution-hooks.js'
 import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, sessionsHome } from '@openagt/hooks'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
-import { teamGate } from './team/team-gate.js'
+import { pageCallers, teamGate } from './team/team-gate.js'
+import { readAhead } from './dashboard-rpc/read-ahead.js'
 import { teamPreferencesStore } from './team/preferences.js'
 import { currentCaller } from './team/caller.js'
 import { teamStore } from './team/team-file.js'
@@ -124,6 +125,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   // Run from a git checkout, OpenAgent updates itself to origin's main (#2452), and its launcher starts it again into the build.
   const restart = new AbortController()
   const checkoutUpdate = updaterOf(env, () => restart.abort())
+  const team = teamStore(teamPath(env))
   const dashboard: Dashboard = await startDashboard({
     port,
     context: {
@@ -140,7 +142,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     },
     screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
-    team: teamGate(teamStore(teamPath(env)), githubSignIn()),
+    team: teamGate(team, githubSignIn()),
     // What the modules on answer on the dashboard's address (`app.route`): a host's bridge, say.
     routes: () => hooks.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),
@@ -160,6 +162,10 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     await dashboard.close()
     throw err
   }
+
+  // What a page asks first is read now, for each person who may open one: the first page after a
+  // start, and so after every update, finds it read (`read-ahead.ts`). Not waited for.
+  void pageCallers(team).then(readAhead, () => undefined)
 
   // The folder the caller named comes first, so its page opens before the modules start their
   // work: adding it tells the modules on in it (`projectAdded`).

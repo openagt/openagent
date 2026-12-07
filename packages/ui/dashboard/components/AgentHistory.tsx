@@ -1,5 +1,5 @@
 import { RevealedTitle } from './RevealedTitle.js'
-import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
@@ -55,6 +55,7 @@ import { HideSidebarButton } from './SidebarToggle.js'
 import { readAgentLogAhead } from '../lib/agent-log.js'
 import { onPeople } from '../rpc/people.js'
 import { personSaid, usePeople } from '../lib/use-people.js'
+import { unchanged, usePresses } from '../lib/unchanged.js'
 import { usePerson } from '../lib/use-person.js'
 
 // One rendered row of the rail, from either source (a project's own run, or a pooled cross-project
@@ -350,6 +351,13 @@ export function AgentHistory({
   const codingAgents = useAgents()
   const namesRuns = useNamesRuns()
   const pageHref = (segment: string) => hrefOf({ projectId: null, agentId: null, page: segment, ...(scope ? { scope } : {}) })
+  // A row is drawn again only when what it shows changed (`unchanged.ts`): its presses are the same functions at every draw.
+  const rowOf = new Map(rows.map(row => [row.key, row]))
+  const pressOf = usePresses((key: string) => {
+    const row = rowOf.get(key)
+    return row && leave(row.onClick)
+  })
+  const nearOf = usePresses((key: string) => rowOf.get(key)?.onNear)
   const renderRow = (row: Row) => (
     <AgentHistoryRow
       status={row.agent.status}
@@ -376,8 +384,8 @@ export function AgentHistory({
       prs={runPrs(row.agent)}
       {...workOf(waitingByRun.get(`${row.projectId}:${row.agent.id}`))}
       href={row.href}
-      onClick={leave(row.onClick)}
-      onNear={row.onNear}
+      onClick={pressOf(row.key)}
+      {...(row.onNear ? { onNear: nearOf(row.key) } : {})}
     />
   )
 
@@ -967,7 +975,9 @@ function workOf(item: Waiting | undefined): { work?: RunWork } {
 // row has beyond its name is now its pull requests and the work it left on the machine, just
 // before its age, and whose run it is and which agent ran it once the person asks for them; all
 // of it, and the project, is said when the row is pointed at.
-function AgentHistoryRow({
+const AgentHistoryRow = memo(HistoryRow, unchanged)
+
+function HistoryRow({
   status,
   show,
   glide,

@@ -111,7 +111,7 @@ export function readFacts(dir: string): AccountFacts | undefined {
   return undefined
 }
 
-function writeFile600(path: string, text: string): void {
+export function writeFile600(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const next = `${path}.${process.pid}.tmp`
   writeFileSync(next, text, { mode: 0o600 })

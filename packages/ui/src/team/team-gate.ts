@@ -5,7 +5,7 @@ import { isExpectedHost, isJsonRequest, isSameOriginRequest } from '../dashboard
 import type { GitHubSignIn } from './github-sign-in.js'
 import { computerName } from '../computer-name.js'
 import { mayEnter, sameLogin, type Team, type TeamCaller, type TeamPerson } from '@openagt/hooks'
-import { hashKey, newKey, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
+import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
 
 // Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a run's screen,
 // a module's route) answers only a browser signed in as the owner or one of the people they added,
@@ -237,6 +237,17 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
   }
 
   return { admits, handle }
+}
+
+/**
+ * Whom a page may be opened by now, each as their calls are made for: with Team mode on, the owner
+ * and everyone with a browser signed in; with it off, the one person of the machine, who is no caller.
+ */
+export async function pageCallers(store: TeamStore, now: () => number = Date.now): Promise<(TeamCaller | undefined)[]> {
+  const team = await store.read()
+  const owner = team.owner
+  if (!team.on || !owner) return [undefined]
+  return peopleSignedIn(team, new Date(now())).map(person => callerOf(owner, person))
 }
 
 /** Who a person signed in is for the modules: their GitHub account, and whether they own the team. */

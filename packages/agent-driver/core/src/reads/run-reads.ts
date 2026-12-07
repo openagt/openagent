@@ -111,6 +111,39 @@ type Listed = RunCard & { person?: string }
  * Actions runner, a cloud session) is that host's to list.
  */
 export async function listedRuns(dir: string, project: string | undefined, wanted: RunsWanted, deps: RunReadsDeps): Promise<RunSummary[]> {
+  const ids = wanted.ids ? new Set(wanted.ids) : undefined
+  const since = wanted.since !== undefined ? Date.parse(wanted.since) : undefined
+  return (await everyRun(dir, project, deps)).filter(run => (!ids || ids.has(run.id)) && (since === undefined || Date.parse(run.startedAt) >= since))
+}
+
+/**
+ * The lists being read, per host, by the folder and the project they are of. A page asks a
+ * project's runs a dozen times at once (its list, each module's rows of it, what waits on the
+ * person), and each of them read every checkout and every card again: the session page's batch
+ * made 7,000 file calls and 2,160 process checks, on the daemon's one thread.
+ */
+const reading = new WeakMap<RunReadsDeps, Map<string, Promise<RunSummary[]>>>()
+
+/** A run was changed from here (started, told something, stopped, deleted): a list asked from now on is read after it. */
+export function runsChangedHere(deps: RunReadsDeps): void {
+  reading.delete(deps)
+}
+
+/** Every run of `dir` ({@link readEveryRun}): a list asked while one of the same runs is being read is answered by that read. */
+function everyRun(dir: string, project: string | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
+  const lists = reading.get(deps) ?? new Map<string, Promise<RunSummary[]>>()
+  reading.set(deps, lists)
+  const key = JSON.stringify([dir, project])
+  const being = lists.get(key)
+  if (being) return being
+  const read = readEveryRun(dir, project, deps).finally(() => {
+    if (lists.get(key) === read) lists.delete(key)
+  })
+  lists.set(key, read)
+  return read
+}
+
+async function readEveryRun(dir: string, project: string | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
   const folders = await runFolders(dir).catch((): RunFolder[] => [])
   const [records, agents] = await Promise.all([keptRuns(dir, folders.map(folder => folder.id)), deps.agents().catch((): RunAgent[] => [])])
   const byId = new Map<string, { card: Listed; folder?: RunFolder }>()
@@ -121,9 +154,7 @@ export async function listedRuns(dir: string, project: string | undefined, wante
     const recorded = byId.get(folder.id)?.card
     byId.set(folder.id, { card: { ...standing(recorded, live)!, ...(recorded?.person !== undefined ? { person: recorded.person } : {}) }, folder })
   }
-  const ids = wanted.ids ? new Set(wanted.ids) : undefined
-  const since = wanted.since !== undefined ? Date.parse(wanted.since) : undefined
-  const runs = [...byId.values()].filter(({ card }) => (!ids || ids.has(card.id)) && (since === undefined || Date.parse(card.startedAt) >= since))
+  const runs = [...byId.values()]
   // A run of this computer's that has no record yet is its project's git user's, as its record will be.
   const unkept = (card: Listed): boolean => card.person === undefined && card.caller?.['host'] === deps.here
   const person = runs.some(({ card }) => unkept(card)) ? await gitUserOf(dir) : undefined

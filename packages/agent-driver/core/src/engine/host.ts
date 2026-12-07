@@ -9,7 +9,7 @@ import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } fro
 import { pickedAgent } from '../agent-picks.js'
 import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT } from '@openagt/hooks'
 import { sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
-import { listedRuns, liveCard, ownFolder, runEvents, standing, type RunReadsDeps } from '../reads/run-reads.js'
+import { listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
@@ -171,6 +171,12 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     )
   }
 
+  /** `change`, which changes a run from here: a list asked once it is done is read after it, never answered by one being read meanwhile. */
+  const thenListedAnew =
+    <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> =>
+      change(...args).finally(() => runsChangedHere(reads))
+
   return {
     id: LOCAL_HOST,
     label: 'This computer',
@@ -187,7 +193,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return keptReady(dir, driver)
     },
 
-    async start({ project, prompt, images, options: picked, title }) {
+    start: thenListedAnew(async ({ project, prompt, images, options: picked, title }) => {
       const given = await reachable(project, picked)
       refuse(project, given)
       await refuseImages(images)
@@ -208,19 +214,19 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       name.started()
       naming.started(started.id)
       return { id: started.id }
-    },
+    }),
 
-    resume,
+    resume: thenListedAnew(resume),
 
-    async steer(run, line) {
+    steer: thenListedAnew(async (run, line) => {
       if (line.kind === 'message') await refuseImages(line.images)
       const dir = placeOf(run.project)
       const said = await intoInbox(dir, run.id, line, here, isAlive)
       // No process of the run works: the line waits, and a resume sends it.
       await waitFor(dir, run.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
-    },
+    }),
 
-    async stop(run, opts = {}) {
+    stop: thenListedAnew(async (run, opts = {}) => {
       const card = await cardOnceUp(placeOf(run.project), run.id)
       const { pid, host } = processOf(card)
       if (!card || (card.status === 'running' && pid === undefined)) throw new Error('It has not started yet.')
@@ -238,14 +244,14 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       }
       // The signal says nothing of who sent it: the run's log does, before the end its process writes.
       await noteOn(placeOf(run.project), run.id, { act: STOPPED_ACT, ...byField(opts.by) }, logs)
-    },
+    }),
 
-    async note(run, act) {
+    note: thenListedAnew(async (run, act) => {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
       await noteOn(placeOf(run.project), run.id, act, logs)
-    },
+    }),
 
-    async delete(run) {
+    delete: thenListedAnew(async run => {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
       const dir = placeOf(run.project)
       if ((await cardOf(dir, run.id))?.status === 'running') throw new Error('that session is still going; stop it before deleting it')
@@ -256,13 +262,13 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
         const removed = await deleteRun(dir, run.id, logs)
         if (!removed.ok) throw new Error(removed.error)
       }
-    },
+    }),
 
-    async record(run, facts) {
+    record: thenListedAnew(async (run, facts) => {
       const patch = patchOf(facts)
       if (patch === undefined) throw new Error('Nothing of this is kept on a run\'s record.')
       if (!(await patchRun(placeOf(run.project), run.id, patch, logs).catch(() => false))) throw new Error('the record was not updated')
-    },
+    }),
 
     // A run just started goes by the name asked for it as it started, until its record has one.
     async list(project, wanted = {}) {

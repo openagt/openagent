@@ -11,7 +11,7 @@ import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts
 import { loginsFor, ownLoginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
-import { needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
+import { keptForksIn, needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
@@ -89,7 +89,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const started = new WeakMap<RunContext, string>()
   const onGithub = deps.onGithub ?? (async (dir: string) => (await homeUrlFor(dir).catch(() => undefined)) !== undefined)
   const workAs = deps.workAs ?? openagentAccount
-  const forkFor = deps.pushTarget ?? ((cwd: string, env: Record<string, string>) => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true }))
+  // The account's fork is kept in its folder from one session to the next (`KeptForks`): the person's own login has none.
+  const forkFor = deps.pushTarget ?? ((cwd: string, env: Record<string, string>) => pushTarget(cwd, { env, git: nodeGitRunner(env), point: true, ...(env['GH_CONFIG_DIR'] ? { kept: keptForksIn(env['GH_CONFIG_DIR']) } : {}) }))
   const reach = deps.reach ?? runsAccountAccess
   const accounts = deps.accounts ?? githubAccounts
   const runAs = deps.runAs ?? accountEnv

@@ -10,7 +10,7 @@ import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { GitHubSignIn, Poll } from './github-sign-in.js'
 import { computerName } from '../computer-name.js'
 import { teamStore } from './team-file.js'
-import { teamGate, type SignInCode, type SignInWait, type TeamState } from './team-gate.js'
+import { pageCallers, teamGate, type SignInCode, type SignInWait, type TeamState } from './team-gate.js'
 
 const DANI: TeamPerson = { login: 'nitedani', id: 1, name: 'Dani' }
 const SULEIMAN: TeamPerson = { login: 'suleimansh', id: 2, name: 'Suleiman' }
@@ -70,6 +70,7 @@ async function rig() {
     signIn,
     polls: () => polls,
     tick: (ms: number) => void (clock += ms),
+    now: () => clock,
     setNext: (poll: Poll) => void (next = poll),
     close: async () => {
       await dashboard.close()
@@ -138,6 +139,29 @@ test('Team mode on: what the dashboard knows answers only a browser signed in, o
     const { localKey } = await readTeam(r.file)
     assert.notEqual((await r.call(RPC, { body: [], headers: { authorization: `Bearer ${localKey}` } })).status, 401)
     assert.equal((await r.call(RPC, { body: [], headers: { authorization: 'Bearer nope' } })).status, 401)
+  } finally {
+    await r.close()
+  }
+})
+
+test('whom a page may be opened by: nobody named with Team mode off; with it on, the owner and everyone with a browser signed in, until its sign-in runs out', async () => {
+  const r = await rig()
+  try {
+    const store = teamStore(r.file)
+    assert.deepEqual(await pageCallers(store, r.now), [undefined])
+    const owner = await r.signIn(DANI, true)
+    await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: owner.cookie! })
+    await r.call('/_team/members/add', { body: { login: 'jo-dev' }, cookie: owner.cookie! })
+    // Added, and not signed in yet: no page of theirs to read ahead for.
+    assert.deepEqual((await pageCallers(store, r.now)).map(caller => caller?.login), ['nitedani'])
+    await r.signIn(SULEIMAN)
+    assert.deepEqual(await pageCallers(store, r.now), [
+      { login: 'nitedani', name: 'Dani', id: 1, owner: true, teamOwner: 'nitedani' },
+      { login: 'suleimansh', name: 'Suleiman', id: 2, owner: false, teamOwner: 'nitedani' },
+    ])
+    // The owner stays: a program of this computer's calls as them.
+    r.tick(40 * 24 * 60 * 60 * 1000)
+    assert.deepEqual((await pageCallers(store, r.now)).map(caller => caller?.login), ['nitedani'])
   } finally {
     await r.close()
   }
