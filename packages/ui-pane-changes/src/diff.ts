@@ -1,5 +1,5 @@
-import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { gitBlob, nodeGitRunner } from '@openagt/git-branches'
+import { imageDataUrl, imageFileType, type GitRunner } from '@openagt/hooks'
 import type { FileGitStatus } from './status.js'
 import { CONTEXT_LINES, cutToPreview, readConfinedFile, safeRepoPath } from './confined.js'
 
@@ -29,6 +29,12 @@ export interface FileDiff {
   binary: boolean
   /** How many lines the file has now, so the pane knows whether lines are left under its last change; absent for a deleted file. */
   lines?: number
+  /**
+   * An image file as it was and as it is, each a `data:` address the pane draws it from: none
+   * before for a new one, none after for a deleted one, and none for a side too large to send.
+   * An SVG has its diff as well.
+   */
+  images?: { before?: string; after?: string }
 }
 
 /** How many lines a text has, a last line with no newline counted. */
@@ -108,13 +114,15 @@ export async function readFileDiff(
   if (!range && status === 'untracked') {
     const raw = await readConfinedFile(cwd, path)
     if (!raw) return null
-    if (raw.includes(0)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true }
+    const after = imageDataUrl(path, raw)
+    const images = imageFileType(path) !== undefined ? { images: after !== undefined ? { after } : {} } : {}
+    if (raw.includes(0)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
     const all = asAllAdded(raw.toString('utf8'))
     const { body: patch, truncated } = cutToPreview(all)
     // Every line of an untracked file is an addition, so it is counted rather than parsed — and
     // counted over the whole file, not the cut preview: the Changes list reports the file's own
     // size, which a long new file used to report as exactly the preview limit.
-    return { path, status, patch, added: all ? all.split('\n').length : 0, removed: 0, truncated, binary: false }
+    return { path, status, patch, added: all ? all.split('\n').length : 0, removed: 0, truncated, binary: false, ...images }
   }
 
   // `HEAD` is missing in a repo with no commits yet; the working-tree diff is the honest answer
@@ -125,13 +133,27 @@ export async function readFileDiff(
         .catch(() => git(['diff', `--unified=${context}`, '--', path], cwd))
         .catch(() => '')
   if (!raw.trim()) return null
-  if (/^Binary files /m.test(raw)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true }
+  const images = imageFileType(path) !== undefined ? { images: await imagesOf(cwd, path, status, range) } : {}
+  if (/^Binary files /m.test(raw)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
 
   const { body: patch, truncated } = cutToPreview(hunksOnly(raw))
   if (!patch) return null
   // The file as it is now: the range's last commit's copy, or the one on disk.
   const now = status === 'deleted' ? undefined : range ? await git(['show', `${range.to}:${path}`], cwd).catch(() => undefined) : (await readConfinedFile(cwd, path))?.toString('utf8')
-  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(now !== undefined ? { lines: linesIn(now) } : {}) }
+  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(now !== undefined ? { lines: linesIn(now) } : {}), ...images }
+}
+
+/**
+ * A changed image file as it was, in the commit the diff is measured from (`HEAD` for a change on
+ * disk), and as it is, in the range's last commit or on disk; each side read as its bytes.
+ */
+async function imagesOf(cwd: string, path: string, status: FileGitStatus, range: DiffOptions['range']): Promise<NonNullable<FileDiff['images']>> {
+  const shown = (bytes: Buffer | null | undefined) => (bytes ? imageDataUrl(path, bytes) : undefined)
+  const [before, after] = await Promise.all([
+    status === 'added' ? undefined : gitBlob(`${range?.from ?? 'HEAD'}:${path}`, cwd).then(shown, () => undefined),
+    status === 'deleted' ? undefined : range ? gitBlob(`${range.to}:${path}`, cwd).then(shown, () => undefined) : readConfinedFile(cwd, path).then(shown),
+  ])
+  return { ...(before !== undefined ? { before } : {}), ...(after !== undefined ? { after } : {}) }
 }
 
 /** One `git diff --numstat` line, parsed. */

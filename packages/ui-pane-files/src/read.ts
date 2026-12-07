@@ -1,3 +1,5 @@
+import { imageDataUrl } from '@openagt/hooks'
+
 // Reading one file out of a checkout, for the Files pane (#828). The path comes from the
 // browser, so the guard and the confined read live here, once, and every caller goes through them.
 
@@ -13,8 +15,10 @@ export interface FileContent {
   text: string
   /** The file was longer than the cap and was cut. */
   truncated: boolean
-  /** Not UTF-8 text, so there is nothing to render. */
+  /** Not UTF-8 text, so there is nothing to render as text. */
   binary: boolean
+  /** An image file, as a `data:` address the pane draws it from; an SVG has its text as well. Absent for one too large to send. */
+  image?: string
 }
 
 /**
@@ -67,13 +71,16 @@ export function cutToPreview(body: string): { body: string; truncated: boolean }
 }
 
 /**
- * What the pane shows of a file, from its bytes on disk or its text in a commit: nothing when it
- * is not text (a NUL in it), else its text without the newline that ends it, cut to the preview.
+ * What the pane shows of a file, from its bytes on disk or in a commit: an image file as its
+ * picture, and its text when it has one (an SVG); nothing as text when it is not text (a NUL in it),
+ * else its text without the newline that ends it, cut to the preview.
  */
-export function fileContent(path: string, raw: Buffer | string): FileContent {
-  if (raw.includes('\0')) return { path, text: '', truncated: false, binary: true }
+export function fileContent(path: string, raw: Buffer): FileContent {
+  const image = imageDataUrl(path, raw)
+  const shown = image !== undefined ? { image } : {}
+  if (raw.includes(0)) return { path, text: '', truncated: false, binary: true, ...shown }
   const { body, truncated } = cutToPreview(raw.toString().replace(/\n$/, ''))
-  return { path, text: body, truncated, binary: false }
+  return { path, text: body, truncated, binary: false, ...shown }
 }
 
 /**

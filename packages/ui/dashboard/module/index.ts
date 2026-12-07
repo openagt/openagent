@@ -326,9 +326,9 @@ export { MiddleCut, PathCut } from '../components/MiddleCut.js'
 export { treeRow } from '../components/tree-row.js'
 export { PaneNote } from '../components/PaneNote.js'
 export { Markdown, InlineMarkdown, ModuleBlock } from '../components/Markdown.js'
-export { FileLinks, IssueLinks } from '../lib/markdown-links.js'
-// An image large, over the page, with its name: what a click on an image in a text opens.
-export { ImageViewer } from '../components/ImageTiles.js'
+export { FileLinks, ImageFiles, IssueLinks } from '../lib/markdown-links.js'
+// An image large, over the page, with its name: what a click on an image in a text opens; and an image file as a pane shows it.
+export { FilePicture, ImageViewer } from '../components/ImageTiles.js'
 export { StartAgentButton, StartAgentPress, type StartMenuItem } from '../components/StartAgentButton.js'
 export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group.js'
 export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, type LinkTargets } from '../components/LinkActions.js'

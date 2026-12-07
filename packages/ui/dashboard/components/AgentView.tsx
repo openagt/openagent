@@ -18,7 +18,8 @@ import { ViewsAt, useOptionsAt } from './Places.js'
 import { useAction } from '../lib/use-action.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from '../lib/draft-handoff.js'
 import { AgentFeed } from './AgentFeed.js'
-import { IssueLinks } from '../lib/markdown-links.js'
+import { ImageFiles, IssueLinks } from '../lib/markdown-links.js'
+import { inCheckout } from '../lib/file-edits.js'
 import { useProjects } from '../lib/shell-projects.js'
 import { Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
@@ -174,6 +175,8 @@ export function AgentView({
   // ("Read index.html"), a live screen, a subagent.
   const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
   const toggle = useCallback(() => setOpen(o => !o), [])
+  // What the file of an image a reply shows opens: a file of the run's checkout, in the pane of its files.
+  const imageFiles = useMemo(() => (onOpenFile ? (path: string) => (inCheckout(path, workspace).startsWith('/') ? undefined : () => onOpenFile(path)) : undefined), [onOpenFile, workspace])
 
   // The messages on their way to the agent, from the box under the chat to the feed above it.
   // The prompt this page started the run with is on its way only until the run has ended.
@@ -416,6 +419,7 @@ export function AgentView({
         // opens at its own place, not where the one before was left.
         <IssueLinks.Provider value={issueLinks}>
         <OpenFile.Provider value={onOpenFile}>
+        <ImageFiles.Provider value={imageFiles}>
         <OpenChange.Provider value={onOpenChange}>
         <Checkout.Provider value={workspace}>
         <RunCalls.Provider value={ranOn?.calls}>
@@ -449,6 +453,7 @@ export function AgentView({
         </RunCalls.Provider>
         </Checkout.Provider>
         </OpenChange.Provider>
+        </ImageFiles.Provider>
         </OpenFile.Provider>
         </IssueLinks.Provider>
       )}

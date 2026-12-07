@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   FileIcon,
   FileLinks,
+  ImageFiles,
   ImageViewer,
   IssueLinks,
   ModuleBlock,
@@ -830,7 +831,7 @@ function Picture({ token, ...image }: PictureProps) {
   if (typed) return <>{token}</>
   if (image.src === '') return <Chip alt={image.alt} />
   const kept = images?.[image.src]
-  if (kept !== undefined) return <KeptPicture src={kept} alt={image.alt} name={fileName(image.src) || image.alt} />
+  if (kept !== undefined) return <KeptPicture src={kept} alt={image.alt} name={fileName(image.src) || image.alt} path={image.src} />
   const mark = ownMark(image.src)
   if (mark !== undefined) return <OwnMark mark={mark} {...image} />
   if (/^https?:\/\//i.test(image.src)) return <WebPicture {...image} />
@@ -850,9 +851,13 @@ function fileName(src: string): string {
 /**
  * An image this computer kept, at a size that reads beside the text: as large as it is up to the
  * text's width and 320px high, on white, so a drawing with no ground of its own reads in either
- * theme. A click shows it large, its name under it. One the computer no longer has is its chip.
+ * theme. A click shows it large, its name under it, with a button that opens its file (`path`)
+ * where files open. One the computer no longer has is its chip.
  */
-function KeptPicture({ src, alt, name }: { src: string; alt: string; name: string }) {
+function KeptPicture({ src, alt, name, path }: { src: string; alt: string; name: string; path: string }) {
+  const images = useContext(ImageFiles)
+  const files = useContext(FileLinks)
+  const openFile = (images ?? files)?.(path)
   const [open, setOpen] = useState(false)
   const [broken, setBroken] = useState(false)
   if (broken) return <Chip alt={alt || name} icon={ImageOff} />
@@ -861,7 +866,7 @@ function KeptPicture({ src, alt, name }: { src: string; alt: string; name: strin
       <button type="button" title={`Open ${name}`} onClick={() => setOpen(true)} className="inline-block max-w-full cursor-zoom-in align-top">
         <img data-kept-image src={src} alt={alt || name} onError={() => setBroken(true)} className="max-h-80 max-w-full rounded-lg bg-white object-contain ring-1 ring-hairline" />
       </button>
-      <ImageViewer src={open ? src : undefined} name={name} onClose={() => setOpen(false)} />
+      <ImageViewer src={open ? src : undefined} name={name} onOpenFile={openFile} onClose={() => setOpen(false)} />
     </>
   )
 }

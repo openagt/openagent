@@ -16,3 +16,10 @@ export const FileLinks = createContext<((path: string) => (() => void) | undefin
  * project's git host. Given by the agent's page; without it, or with no page for a number, `#12` is text.
  */
 export const IssueLinks = createContext<((number: number) => string | undefined) | undefined>(undefined)
+
+/**
+ * What the file of an image the text shows opens, by its address as the text wrote it
+ * (`![chart](chart.png)`): the button beside its name, shown large. Given by the agent's page, for a
+ * file of the run's checkout where a pane shows the run's files; else `FileLinks`', else none.
+ */
+export const ImageFiles = createContext<((path: string) => (() => void) | undefined) | undefined>(undefined)

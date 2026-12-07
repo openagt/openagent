@@ -64,6 +64,7 @@ export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, norep
 export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, type By, type OpenAgentDid, type Person } from './by.js'
 export { TEAM_FILE, mayEnter, readTeam, teamPath, teammateOf, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
 export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
+export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'
 export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {

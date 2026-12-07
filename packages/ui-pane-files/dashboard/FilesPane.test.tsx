@@ -407,6 +407,25 @@ describe('opening files, as Claude Code on the web does', () => {
     await say(null, 'README.md', 'This file is not here: it was deleted or moved, or it cannot be read.')
   })
 
+  test('an image is its picture; an SVG its picture over its lines', async () => {
+    readProject.mockResolvedValue(['shot.png'])
+    readContent.mockResolvedValue({ path: 'shot.png', text: '', truncated: false, binary: true, image: 'data:image/png;base64,AA==' })
+    render(<FilesPane projectId="p1" context={context()} />)
+    fireEvent.click(await screen.findByTitle('shot.png'))
+    const picture = await screen.findByRole('img', { name: 'shot.png' })
+    expect(picture.getAttribute('src')).toBe('data:image/png;base64,AA==')
+    expect(screen.queryByText('Binary file, nothing to show.')).toBeNull()
+    cleanup()
+    forgetRemembered()
+    forgetOpenFiles()
+    readProject.mockResolvedValue(['logo.svg'])
+    readContent.mockResolvedValue({ path: 'logo.svg', text: '<svg>\n<rect/>\n</svg>', truncated: false, binary: false, image: 'data:image/svg+xml;base64,AA==' })
+    render(<FilesPane projectId="p1" context={context()} />)
+    fireEvent.click(await screen.findByTitle('logo.svg'))
+    expect((await screen.findByRole('img', { name: 'logo.svg' })).getAttribute('src')).toBe('data:image/svg+xml;base64,AA==')
+    expect(document.body.textContent).toContain('<rect/>')
+  })
+
   test('a failed read is not an unhandled rejection: the file is still being read', async () => {
     readContent.mockRejectedValue(new Error('daemon restarted'))
     render(<FilesPane projectId="p1" context={context()} />)

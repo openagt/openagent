@@ -153,6 +153,22 @@ function gitWith(env: Record<string, string> | undefined): GitRunner {
   }
 }
 
+/**
+ * The bytes of the file `spec` names in git (`<commit>:<path>`), whole: an image, which a
+ * {@link GitRunner}'s text would spoil. Rejects as a runner does, for a spec that names no file.
+ */
+export function gitBlob(spec: string, cwd: string): Promise<Buffer> {
+  const args = ['cat-file', 'blob', spec]
+  const timeoutMs = gitTimeoutMs(args)
+  return new Promise<Buffer>((resolvePromise, rejectPromise) => {
+    execFile('git', args, { cwd, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer' }, (err, stdout) => {
+      if (!err) return resolvePromise(stdout)
+      const killed = (err as { killed?: boolean }).killed === true
+      rejectPromise(killed && (err as { code?: unknown }).code !== 'ENOBUFS' ? new GitTimeoutError(args, timeoutMs) : err)
+    })
+  })
+}
+
 /** git's well-known empty tree, there in every repository without being written first: a commit of it holds no file. */
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 

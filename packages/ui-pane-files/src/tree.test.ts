@@ -101,6 +101,21 @@ test('with no checkout, the local branch is read by ref', async () => {
   assert.equal(await readAgentFileContent(root, at, '../x'), null, 'an unsafe path is refused')
 })
 
+test('an image in a commit is read as its bytes, whole', async () => {
+  git(root, 'branch', 'agent-picture', 'main')
+  const path = join(dir, 'wt-picture')
+  git(root, 'worktree', 'add', '-q', path, 'agent-picture')
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe, 0x80])
+  await writeFile(join(path, 'shot.png'), png)
+  git(path, 'add', 'shot.png')
+  git(path, 'commit', '-qm', 'shot')
+  const tip = git(path, 'rev-parse', 'HEAD')
+  git(root, 'worktree', 'remove', path)
+
+  const content = await readAgentFileContent(root, { source: 'branch', branch: 'agent-picture', ref: tip }, 'shot.png')
+  assert.equal(content?.image, `data:image/png;base64,${png.toString('base64')}`)
+})
+
 test('a branch only origin holds is read from its remote-tracking ref', async () => {
   git(root, 'branch', 'agent-remote', 'main')
   const path = join(dir, 'wt-remote')
