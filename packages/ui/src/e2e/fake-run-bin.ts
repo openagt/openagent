@@ -21,10 +21,15 @@
 //             keeps working until it is stopped; "many" starts more of them;
 //   "background" the run's coding agent leaves the test run going in the background and waits on
 //             it, until `<checkout>/.openagent/go` (the run passes) or it is stopped;
-//   "fails"   the run fails.
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { hostname } from 'node:os'
+//   "fails"   the run fails;
+//   "images"  the run's coding agent makes two images in the checkout, logo.svg and chart.png, with
+//             one command, reads a screenshot it then deletes, and names both images in its
+//             reply, by their whole paths and by their names, beside a badge on the web and
+//             OpenAgent's marks of Claude Code and Codex.
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
 import { FakeDriver, Told, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
@@ -74,6 +79,86 @@ async function editReadme(prompt: string, log: SessionLog, checkout: string, ext
   await writeFile(readme, `${was.trimEnd()}\n\nEdited by the demo's agent.\n`)
   await log.record({ type: 'output', id: 'toolu_edit', text: `The file ${readme} has been updated.`, changed: [{ path: readme, added: 2, removed: 0 }] })
   const said = 'Added a line to README.md.'
+  await log.record({ type: 'text', text: said })
+  return said
+}
+
+/** A PNG of `width` by `height` pixels, each the colour `paint` gives it, as three bytes. */
+function png(width: number, height: number, paint: (x: number, y: number) => readonly [number, number, number]): Buffer {
+  const rows = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) rows.set(paint(x, y), y * (width * 3 + 1) + 1 + x * 3)
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, sum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
+
+/** An `images` run's chart: five blue bars on white over a grey axis. */
+function barChart(): Buffer {
+  const bars = [12, 19, 8, 24, 16]
+  return png(400, 240, (x, y) => {
+    if (y === 210 && x >= 30 && x <= 370) return [153, 153, 153]
+    const at = Math.floor((x - 40) / 66)
+    const inBar = x >= 40 && at < bars.length && (x - 40) % 66 < 46
+    return inBar && y < 210 && y >= 210 - bars[at]! * 7 ? [37, 125, 224] : [255, 255, 255]
+  })
+}
+
+/** An `images` run's screenshot: a page with a dark bar over its top and a button. */
+function screenshot(): Buffer {
+  return png(320, 200, (x, y) => (y < 28 ? [25, 25, 25] : x > 120 && x < 200 && y > 120 && y < 150 ? [217, 119, 87] : [245, 245, 245]))
+}
+
+/** An `images` run's logo: a red circle with a white star. */
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><circle cx="64" cy="64" r="60" fill="#d62828"/><polygon fill="#fff" points="64,20 74.6,49.4 105.8,50.4 81.1,69.6 89.9,99.6 64,82 38.1,99.6 46.9,69.6 22.2,50.4 53.4,49.4"/></svg>\n'
+
+/**
+ * What an `images` run's coding agent does: makes logo.svg and chart.png in the checkout with one
+ * command, reads a screenshot it then deletes, and names the images in its reply.
+ */
+async function showImages(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras): Promise<string> {
+  await log.record(startEvent(prompt, extras))
+  const make = "cat > logo.svg <<'EOF'\n<svg …/>\nEOF\npython3 /tmp/chart.py chart.png"
+  await log.record({ type: 'action', label: 'Bash', detail: 'cat > logo.svg <<\'EOF\' <svg …/> EOF python3 /tmp/chart.py chart.png', whole: make, summary: 'Make the logo and the chart', id: 'toolu_make' })
+  await writeFile(join(checkout, 'logo.svg'), LOGO)
+  await writeFile(join(checkout, 'chart.png'), barChart())
+  await log.record({ type: 'output', id: 'toolu_make', text: 'Wrote chart.png' })
+  const shots = await mkdtemp(join(tmpdir(), 'demo-shots-'))
+  const shot = join(shots, 'page.png')
+  await writeFile(shot, screenshot())
+  await log.record({ type: 'action', label: 'Read', detail: shot, id: 'toolu_look' })
+  await log.record({ type: 'output', id: 'toolu_look', text: '', seen: [{ mediaType: 'image/png', data: (await readFile(shot)).toString('base64') }] })
+  await rm(shots, { recursive: true, force: true })
+  const said = [
+    'I made both images. By their whole paths:',
+    '',
+    `![logo.svg](${join(checkout, 'logo.svg')})`,
+    '',
+    `![chart.png](${join(checkout, 'chart.png')})`,
+    '',
+    'Your four lines:',
+    '',
+    '(1) ![logo](logo.svg)',
+    '',
+    '(2) ![npm](https://img.shields.io/npm/v/vike.svg)',
+    '',
+    '(3) <img src="https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets/claude.svg" width="16" height="16" alt="Claude Code"> opus-5-5',
+    '',
+    '(4) [![npm](https://img.shields.io/npm/v/vike.svg)](https://www.npmjs.com/package/vike)',
+    '',
+    'And a pull request\'s first line on Codex: <picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets/codex-dark.svg"><img src="https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.5',
+  ].join('\n')
   await log.record({ type: 'text', text: said })
   return said
 }
@@ -223,7 +308,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     }
     const edits = prompt.includes('edit') && !continued
     if (edits) lastText = await editReadme(prompt, log, checkout, extras)
-    if (!fansOut && !waitsOnCommand && !edits) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    const pictures = prompt.includes('images') && !continued
+    if (pictures) lastText = await showImages(prompt, log, checkout, extras)
+    if (!fansOut && !waitsOnCommand && !edits && !pictures) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }

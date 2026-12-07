@@ -32,6 +32,8 @@ export {
   type DriverUsage,
   type BackgroundTask,
   type FileChange,
+  type KeptImage,
+  type SeenImage,
   type InboxLine,
   type LogCard,
   type LogEndStatus,

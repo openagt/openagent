@@ -40,7 +40,7 @@ export { accountTurn } from './accounts/turn.js'
 export { configFile, writePrivate } from './private-files.js'
 export { parseResetsAt } from './usage/quota-boundary.js'
 // The images a person's messages go with, kept on this computer only.
-export { imagesDir, isImageName, imageFile, imageMediaType, readImage, hasImage, keepImage, type ImageMediaType } from './images.js'
+export { imagesDir, isImageName, isAgentImage, imageFile, imageMediaType, readImage, hasImage, keepImage, keepAnyImage, type ImageMediaType } from './images.js'
 // The coding agents of the distribution (`run.agent`, #2394): the one a run is on, and the accounts each has.
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export {

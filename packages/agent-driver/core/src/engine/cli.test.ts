@@ -57,7 +57,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     // An image is named by its name in the image store, one this computer keeps: never a path.
     const pathed = await run(repo, 'run', 'What does it say?', '--image', '/etc/passwd')
     assert.equal(pathed.code, 2)
-    assert.match(pathed.err, /--image names an image of the image store/)
+    assert.match(pathed.err, /--image names a PNG, JPEG, GIF or WebP image of the image store/)
     const unkept = await run(repo, 'run', 'What does it say?', '--image', `${'d'.repeat(64)}.png`)
     assert.equal(unkept.code, 2)
     assert.match(unkept.err, /is not kept on this computer/)

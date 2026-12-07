@@ -19,5 +19,9 @@ test('every item kind has its word for a call still going on', () => {
 })
 
 test('an item of a kind it does not word is said by its kind, as words', () => {
-  assert.deepEqual(said('imageView'), { verb: 'Image view', doing: 'Image view', kind: 'other' })
+  assert.deepEqual(said('dynamicToolCall'), { verb: 'Dynamic tool call', doing: 'Dynamic tool call', kind: 'other' })
+})
+
+test('an image it viewed is a read of its file', () => {
+  assert.deepEqual(said('imageView'), { verb: 'Viewed', doing: 'Viewing', kind: 'read' })
 })

@@ -5,7 +5,7 @@ import { cn } from '../lib/utils.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 
 // The images a message goes with, as tiles: in a row above the box's text, and in the chat with
-// the message they went with. The whole image fits its tile, on a dark ground whatever the theme,
+// the message they went with; and the images a call of the agent's read or made, in the call opened. The whole image fits its tile, on a dark ground whatever the theme,
 // so a light screenshot keeps its edge. A click shows it large, over the page.
 
 /** One tile's image, and what is under way with it. */
@@ -16,6 +16,8 @@ export interface Tile {
   going?: boolean | undefined
   /** It could not be kept, or is not on this computer: said on it. */
   error?: string | undefined
+  /** Its name, said under it when it is shown large: the file it was. */
+  name?: string | undefined
 }
 
 const TILE = 'relative size-[120px] shrink-0 overflow-hidden rounded-[10px] bg-neutral-900'
@@ -45,7 +47,7 @@ export function ImageTiles({ tiles, onRemove, className }: { tiles: Tile[]; onRe
           </li>
         ))}
       </ul>
-      <ImageViewer src={shown?.src} onClose={() => setShown(null)} />
+      <ImageViewer src={shown?.src} name={shown?.name} onClose={() => setShown(null)} />
     </>
   )
 }
@@ -61,7 +63,7 @@ function TileImage({ tile, at, onOpen }: { tile: Tile; at: number; onOpen: () =>
       </div>
     )
   return (
-    <button type="button" aria-label={`Open image ${at + 1}`} onClick={onOpen} className="focus-ring block size-full cursor-zoom-in rounded-[10px]">
+    <button type="button" aria-label={tile.name !== undefined ? `Open ${tile.name}` : `Open image ${at + 1}`} onClick={onOpen} className="focus-ring block size-full cursor-zoom-in rounded-[10px]">
       <img src={tile.src} alt="" onError={() => setBroken(true)} draggable={false} className={cn('size-full object-contain', tile.going && 'opacity-60')} />
       {tile.going && (
         <span className="absolute inset-0 flex items-center justify-center text-white" aria-label="Keeping the image" role="status">
@@ -72,8 +74,8 @@ function TileImage({ tile, at, onOpen }: { tile: Tile; at: number; onOpen: () =>
   )
 }
 
-/** An image large, over the page: its X, Esc or a click beside it closes it. */
-export function ImageViewer({ src, onClose }: { src: string | undefined; onClose: () => void }) {
+/** An image large, over the page, its name under it when it has one: its X, Esc or a click beside it closes it. */
+export function ImageViewer({ src, name, onClose }: { src: string | undefined; name?: string | undefined; onClose: () => void }) {
   return (
     <BaseDialog.Root open={src !== undefined} onOpenChange={open => !open && onClose()}>
       <BaseDialog.Portal>
@@ -81,11 +83,13 @@ export function ImageViewer({ src, onClose }: { src: string | undefined; onClose
         <BaseDialog.Popup
           data-overlay="dialog"
           aria-label="Image"
-          className="fixed inset-0 z-50 flex items-center justify-center p-12 outline-none transition-opacity duration-180 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-12 outline-none transition-opacity duration-180 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
           // A click beside the image, on the dim, closes it as a click on the backdrop would.
           onClick={event => event.target === event.currentTarget && onClose()}
         >
-          {src !== undefined && <img src={src} alt="" className="max-h-full max-w-full rounded-lg object-contain shadow-2xl" />}
+          {/* Laid on white: a drawing with no ground of its own (an SVG, a PNG see-through) reads on the dim as it does on a page. */}
+          {src !== undefined && <img src={src} alt={name ?? ''} className={cn('max-w-full rounded-lg bg-white object-contain shadow-2xl', name !== undefined ? 'max-h-[calc(100%-2rem)]' : 'max-h-full')} />}
+          {name !== undefined && <span className="max-w-full shrink-0 truncate text-sm text-white">{name}</span>}
           <BaseDialog.Close aria-label="Close" title="Close (Esc)" className="focus-ring absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20">
             <X className="size-5" aria-hidden />
           </BaseDialog.Close>

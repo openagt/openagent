@@ -7,7 +7,7 @@ import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { RunOutcome, RunRequest } from './run.js'
 import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
-import { hasImage, isImageName } from '../images.js'
+import { hasImage, isAgentImage } from '../images.js'
 import { isPublish, NO_PUBLISH, PUBLISH_LEVELS } from './records.js'
 
 /**
@@ -150,8 +150,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (values['pr-base'] !== undefined && !values['pr-base'].trim()) throw new UsageError('--pr-base needs a branch name')
     if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the run is for')
     const images = values.image ?? []
-    const notAnImage = images.find(name => !isImageName(name))
-    if (notAnImage !== undefined) throw new UsageError(`--image names an image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
+    const notAnImage = images.find(name => !isAgentImage(name))
+    if (notAnImage !== undefined) throw new UsageError(`--image names a PNG, JPEG, GIF or WebP image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
     if (images.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --image: images go with a text')
     const missing = (await Promise.all(images.map(async name => ((await hasImage(name)) ? undefined : name)))).find(name => name !== undefined)
     if (missing !== undefined) throw new UsageError(`the image ${missing} is not kept on this computer`)

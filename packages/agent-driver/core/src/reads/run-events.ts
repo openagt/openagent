@@ -1,4 +1,4 @@
-import { byField, byOf, type ChoiceOption, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { byField, byOf, type ChoiceOption, type DriverEvent, type KeptImage, type RunEvent } from '@openagt/hooks'
 import type { AnyDiaryLine } from '../record.js'
 
 /**
@@ -42,11 +42,21 @@ const EVENT_KINDS: Record<RunEvent['kind'], true> = {
   end: true,
 }
 
+/** The images a `said` line names, as far as each is one: a diary is a file anyone with the project can write. */
+function keptImages(images: unknown): { images?: KeptImage[] } {
+  if (!Array.isArray(images)) return {}
+  const kept = images.flatMap((image): KeptImage[] => {
+    const { name, path } = (typeof image === 'object' && image !== null ? image : {}) as Record<string, unknown>
+    return typeof name === 'string' ? [{ name, ...(typeof path === 'string' ? { path } : {}) }] : []
+  })
+  return kept.length > 0 ? { images: kept } : {}
+}
+
 /** A diary line with no time on it, as the event it reads as. */
 function eventOf(line: AnyDiaryLine): RunEvent | undefined {
   switch (line.kind) {
     case 'said':
-      return { kind: 'driver', event: { type: 'text', text: String(line['text']), ...(typeof line['subagent'] === 'string' ? { subagent: line['subagent'] } : {}) } }
+      return { kind: 'driver', event: { type: 'text', text: String(line['text']), ...(typeof line['subagent'] === 'string' ? { subagent: line['subagent'] } : {}), ...keptImages(line['images']) } }
     case 'result': {
       const { kind: _kind, ...rest } = line
       return { kind: 'driver', event: { type: 'result', ...rest } as DriverEvent }

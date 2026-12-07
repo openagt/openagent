@@ -592,6 +592,23 @@ export interface FileChange {
 }
 
 /**
+ * An image a call gave back to the agent, as its driver read it off the call's answer: the bytes the
+ * agent saw (a screenshot a tool took), or the file it viewed, by its path. The session's log keeps
+ * each ({@link KeptImage}) and writes no bytes in the diary.
+ */
+export type SeenImage = { mediaType: string; data: string } | { path: string }
+
+/**
+ * An image of the run's kept on this computer, as it was when the agent read it, made it, or named it
+ * in a message: `name` is the name the image store keeps it under (the one a message's images are
+ * kept under), and `path` the file as the agent named it, when it was a file.
+ */
+export interface KeptImage {
+  name: string
+  path?: string
+}
+
+/**
  * A black-box progress event from the wrapped agent. A caller shows these for
  * visibility but never gates on them: the gate is the code and the outcome, not
  * which tool the agent reached for.
@@ -638,9 +655,11 @@ export type DriverEvent =
   /**
    * An assistant text chunk streamed out. `subagent`, here and on `action`, `output` and `thought`,
    * is the id of the {@link DriverEvent subagent} the CLI says wrote it, when it was not the agent
-   * itself: a reader shows those events as that subagent's own, and never as the agent's.
+   * itself: a reader shows those events as that subagent's own, and never as the agent's. `images`
+   * is no driver's to set: the session's log keeps the image files the message names (`![chart](chart.png)`)
+   * as they were when it was written, each by its address as the message wrote it (`path`).
    */
-  | { type: 'text'; text: string; subagent?: string }
+  | { type: 'text'; text: string; subagent?: string; images?: KeptImage[] }
   /**
    * The message the agent is writing, as far as it has got: the whole text so far, not the newest
    * piece. Its `text` event follows once the message is whole. Live only: a log keeps it beside the
@@ -664,8 +683,12 @@ export type DriverEvent =
    * exit code, for a CLI that reports one. `changed` is the files the call changed, as its CLI
    * reports them: an edit, a write, a patch. A call that gave nothing back and changed no file has
    * no `output`. `held`, as on its `action`: the event was handed on without its `text`.
+   *
+   * `seen` is the images the call gave back to the agent, which its driver says; the session's log
+   * keeps them and writes none of it in the diary. `images` is no driver's to set either: it is what
+   * the log kept of the call, the images it gave back and the image files it made.
    */
-  | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string; held?: true }
+  | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string; held?: true; seen?: SeenImage[]; images?: KeptImage[] }
   /**
    * A **subagent the wrapped CLI started inside its own session**: a second agent in the same
    * process, on the same checkout, which the parent handed a task of its own. Nothing to do with

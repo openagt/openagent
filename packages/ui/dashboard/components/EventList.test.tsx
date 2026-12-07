@@ -691,6 +691,34 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('img', { name: 'Image 1: Not on this computer' })).toBeTruthy()
   })
 
+  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a row of steps shows those its calls read or made at its end, and the person's message is as they typed it", async () => {
+    const chart = `${'c'.repeat(64)}.png`
+    const logo = `${'d'.repeat(64)}.svg`
+    const shot = `${'e'.repeat(64)}.png`
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Show me ![logo](logo.svg)' } },
+      { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'python3 plot.py chart.png', id: 't1' } },
+      { kind: 'driver', event: { type: 'output', id: 't1', text: 'done', images: [{ name: chart, path: 'chart.png' }] } },
+      { kind: 'driver', event: { type: 'action', label: 'Read', detail: '/tmp/shots/page.png', id: 't2' } },
+      { kind: 'driver', event: { type: 'output', id: 't2', text: '', images: [{ name: shot, path: '/tmp/shots/page.png' }] } },
+      { kind: 'driver', event: { type: 'text', text: 'Here: ![logo](logo.svg) ![chart](/w/chart.png)', images: [{ name: logo, path: 'logo.svg' }, { name: chart, path: '/w/chart.png' }] } },
+    ]
+    card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER], options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    const { container } = render(<EventList events={events} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(container.querySelector('[data-typed]')?.textContent).toBe('Show me ![logo](logo.svg)')
+    const reply = [...container.querySelectorAll<HTMLElement>('[data-images]')]
+    expect(reply.map(said => JSON.parse(said.dataset.images!))).toEqual([{ 'logo.svg': `/_images/${logo}`, '/w/chart.png': `/_images/${chart}` }])
+    const thumbnails = within(screen.getByRole('group', { name: 'Images' }))
+    expect(thumbnails.getAllByRole('button').map(press => [press.getAttribute('aria-label'), press.querySelector('img')!.getAttribute('src')])).toEqual([
+      ['Open chart.png', `/_images/${chart}`],
+      ['Open page.png', `/_images/${shot}`],
+    ])
+    fireEvent.click(thumbnails.getByRole('button', { name: 'Open page.png' }))
+    const large = await screen.findByRole('dialog', { name: 'Image' })
+    expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${shot}`)
+    expect(large.textContent).toContain('page.png')
+  })
+
   test('once the agent began the chat has no row for its set-up, as T3 Code has none', () => {
     const { rerender } = render(<EventList events={[prompt, said, { ...prompt }]} setup={setup} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', 'turn:2'])
@@ -728,7 +756,7 @@ describe('EventList, the session being set up', () => {
   test('a group of steps says when its last step was taken at the line\'s end, under the pointer only, opened or not', () => {
     const steps: RunEvent[] = ['10:04:05', '10:04:09'].map((time, n) => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `ls ${n}` }, at: `2026-09-25T${time}.000Z` }))
     render(<EventList events={[prompt, ...steps, said]} setup={setup} stick={false} working />)
-    const time = () => (screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement).querySelector(':scope > .tabular-nums')!
+    const time = () => (screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement).querySelector('.tabular-nums')!
     expect(time().textContent).toBe(formatClock('2026-09-25T10:04:09.000Z'))
     expect(time().className).toContain('hidden')
     expect(time().className).toContain('group-hover/status:inline')
@@ -1456,6 +1484,18 @@ describe('EventList finished turns', () => {
     // The line closes it again.
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
     expect(screen.queryByText('Half way.')).toBeNull()
+  })
+
+  test('the images its steps read or made are small at the end of its line while it is folded, and at the end of their own row once opened', () => {
+    const chart = `${'c'.repeat(64)}.png`
+    const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
+    const line = screen.getByRole('button', { name: 'Worked for 2m 11s' }).parentElement!
+    expect(within(line).getByRole('button', { name: 'Open chart.png' }).querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(within(line).queryByRole('button', { name: 'Open chart.png' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Open chart.png' })).toHaveLength(1)
   })
 
   test('where the agent used its browser is behind the line with its other steps; in a turn still going on it stays shown', () => {

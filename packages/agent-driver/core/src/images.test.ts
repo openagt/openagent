@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hasImage, imageFile, imageMediaType, imagesDir, isImageName, keepImage, refusedImages } from './images.js'
+import { hasImage, imageFile, imageMediaType, imagesDir, isAgentImage, isImageName, keepAnyImage, keepImage, refusedImages, RUN_IMAGE_MAX_BYTES } from './images.js'
 
 // The image store: the images a person's messages go with, kept on this computer, readable by that
 // user only, under names that are their content's hash and say nothing else.
@@ -50,11 +50,34 @@ test('what is not an image of its kind, or is more than the agents take, is not 
   }
 })
 
-test('only a name the store gives names an image: no path, no other kind', () => {
+test('only a name the store gives names an image: no path, no other kind; a message goes with none of SVG', () => {
   const hash = 'c'.repeat(64)
-  for (const name of [`${hash}.png`, `${hash}.jpg`, `${hash}.gif`, `${hash}.webp`]) assert.ok(isImageName(name), name)
-  for (const name of [`${hash}.svg`, `../${hash}.png`, `/tmp/${hash}.png`, `${hash.slice(1)}.png`, `${hash.toUpperCase()}.png`, 3, undefined]) assert.equal(isImageName(name), false, String(name))
+  for (const name of [`${hash}.png`, `${hash}.jpg`, `${hash}.gif`, `${hash}.webp`, `${hash}.svg`]) assert.ok(isImageName(name), name)
+  for (const name of [`${hash}.bmp`, `../${hash}.png`, `/tmp/${hash}.png`, `${hash.slice(1)}.png`, `${hash.toUpperCase()}.png`, 3, undefined]) assert.equal(isImageName(name), false, String(name))
+  assert.ok(isAgentImage(`${hash}.png`))
+  assert.equal(isAgentImage(`${hash}.svg`), false)
+  assert.equal(imageMediaType(`${hash}.svg`), 'image/svg+xml')
   assert.throws(() => imageFile('../../etc/passwd'), /not an image's name/)
+})
+
+test("a run's image is kept by what its bytes are, SVG too, whatever its file was called; what is no image, or is past the bound, is not", async () => {
+  const { env, dir } = await home()
+  try {
+    const png = await keepAnyImage(PNG, env)
+    assert.match(png ?? '', /^[0-9a-f]{64}\.png$/)
+    const svg = Buffer.from('<?xml version="1.0"?>\n<!-- a logo -->\n<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><circle r="4"/></svg>')
+    const kept = await keepAnyImage(svg, env)
+    assert.match(kept ?? '', /^[0-9a-f]{64}\.svg$/)
+    assert.deepEqual(await readFile(imageFile(kept!, env)), svg)
+    assert.equal(await keepAnyImage(Buffer.from('<html><svg></svg></html>'), env), undefined, 'a page with a drawing in it is no image')
+    assert.equal(await keepAnyImage(Buffer.from('just words'), env), undefined)
+    assert.equal(await keepAnyImage(Buffer.alloc(0), env), undefined)
+    assert.equal(await keepAnyImage(Buffer.concat([PNG, Buffer.alloc(RUN_IMAGE_MAX_BYTES)]), env), undefined)
+    // An SVG is never one a message goes with.
+    assert.equal(await refusedImages([kept], env), 'Images are named by the names the dashboard kept them under.')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('a message or a Start goes with the images kept here, a message\'s worth at most; any other name is refused in words', async () => {

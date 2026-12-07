@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { readdir, stat } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { imagesDir } from '@openagt/agent-driver'
+import type { KeptImage } from '@openagt/hooks'
 import { makeWorld, waitFor } from './harness.js'
 import { onAgent } from '../dashboard-rpc/reads.js'
 import { sendMessage } from '../dashboard-rpc/control.js'
@@ -64,6 +66,41 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // Bytes that are no image of the kind they say are not kept.
     assert.deepEqual(await keep('image/jpeg', PNG), { ok: false, error: 'This is not a JPG image' })
     assert.deepEqual(await keep('image/png', 'not base64!'), { ok: false, error: 'An image is sent as its kind and its bytes in base64.' })
+  } finally {
+    await world.close()
+  }
+})
+
+test("the images a run's agent made, read and named are kept as they were, and the chat names them, the screenshot it deleted too", async () => {
+  const world = await makeWorld()
+  const rpc = world.rpc
+  try {
+    const project = await world.addProject()
+    const agentId = await world.startAgent(project, 'images')
+    await world.waitAgent(project, agentId, 'done')
+    await world.waitRecorded(project, agentId)
+    const events = (await rpc(onAgent)(project.id, agentId)).events
+    const kept = (id: string) => events.flatMap(e => (e.kind === 'driver' && e.event.type === 'output' && e.event.id === id ? (e.event.images ?? []) : []))
+    const named = (images: readonly KeptImage[]) => images.map(image => [image.path, image.name.replace(/^[0-9a-f]{64}/, '<hash>')])
+    // The two image files one command made, by the names it wrote them under.
+    assert.deepEqual(named(kept('toolu_make')), [
+      ['logo.svg', '<hash>.svg'],
+      ['chart.png', '<hash>.png'],
+    ])
+    // What a read gave back to the agent, by the file it read.
+    assert.deepEqual(named(kept('toolu_look')).map(([path, name]) => [path?.replace(/.*\//, ''), name]), [['page.png', '<hash>.png']])
+    // The reply's image files, by the addresses it wrote: whole, and by its checkout's names.
+    const reply = events.flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? (e.event.images ?? []) : []))
+    assert.deepEqual(named(reply).map(([path, name]) => [path?.replace(/^\/.*\//, '/…/'), name]), [
+      ['/…/logo.svg', '<hash>.svg'],
+      ['/…/chart.png', '<hash>.png'],
+      ['logo.svg', '<hash>.svg'],
+    ])
+    assert.equal(reply[0]!.name, kept('toolu_make')[0]!.name, 'the same image is kept once')
+    // Each is in this computer's image store.
+    const store = await readdir(imagesDir())
+    for (const image of [...reply, ...kept('toolu_look')]) assert.ok(store.includes(image.name), image.name)
+    assert.match(await readFile(join(imagesDir(), reply[0]!.name), 'utf8'), /^<svg /)
   } finally {
     await world.close()
   }

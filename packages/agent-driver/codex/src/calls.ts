@@ -3,7 +3,8 @@ import type { AgentCalls } from '@openagt/hooks'
 /**
  * How Codex's tool calls read in the chat (`RunAgent.calls`): its `action` events are labelled by
  * the kind of the item (commandExecution, fileChange), and a change names every file it made,
- * joined by `, `. An item of another kind (`imageView`) is said by its kind, as words.
+ * joined by `, `. An image it viewed (`imageView`) is said by its file. An item of another kind is
+ * said by its kind, as words.
  */
 export const CODEX_CALLS: AgentCalls = {
   tools: {
@@ -11,6 +12,7 @@ export const CODEX_CALLS: AgentCalls = {
     fileChange: { verb: 'Edited', doing: 'Editing', kind: 'edit', detail: 'path' },
     mcpToolCall: { verb: 'Called', doing: 'Calling', kind: 'other' },
     webSearch: { verb: 'Searched the web', doing: 'Searching the web', kind: 'web', detail: 'query' },
+    imageView: { verb: 'Viewed', doing: 'Viewing', kind: 'read', detail: 'path' },
     // One agent's message to another: a sub agent's report to the agent (`root`), or the agent's to a sub agent.
     message: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
   },

@@ -1,5 +1,5 @@
-import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, Folder, ImageIcon, Terminal, WrapText } from 'lucide-react'
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Check, Copy, Folder, ImageIcon, ImageOff, Terminal, WrapText } from 'lucide-react'
 import {
   Checkbox,
   ColouredLines,
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
   FileIcon,
   FileLinks,
+  ImageViewer,
   IssueLinks,
   ModuleBlock,
   Tooltip,
@@ -22,6 +23,11 @@ import {
   type UiMarkdownProps,
 } from '@openagt/ui/module'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
+// OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
+// from these files, built into the module, never fetched from where the line points.
+import claudeMark from '../../github/assets/claude.svg'
+import codexDarkMark from '../../github/assets/codex-dark.svg'
+import codexLightMark from '../../github/assets/codex-light.svg'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:
@@ -47,17 +53,27 @@ import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 //
 // `fade` is for the message being written: each block of it comes in out of nothing as it starts
 // (`[data-streaming]`, tailwind.css), as T3 Code's does; its words are there as they arrive.
-export function Markdown({ text, look = 'chat', fade = false }: UiMarkdownProps) {
+//
+// An image in the text is drawn as `Picture` says: one this computer kept (`images`) as itself, one
+// of OpenAgent's own marks from the module's own file, one elsewhere on the web as a chip that
+// loads it on a click, and in what a person typed (`typed`), as they wrote it.
+export function Markdown({ text, look = 'chat', fade = false, images, typed = false }: UiMarkdownProps) {
+  const shown = useMemo(() => ({ images, typed }), [images, typed])
   // One line said by a tool (a check's problem, a hook's refusal): what it puts in backticks is code, and an address is a link.
-  if (look === 'inline') return <>{inline(text)}</>
+  if (look === 'inline') return <Shown.Provider value={shown}>{inline(text)}</Shown.Provider>
   const page = look === 'page'
   const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page, chat: look === 'chat' })
   return (
-    <div data-markdown data-streaming={fade ? '' : undefined} className={LOOK_CLASS[look]}>
-      {blocks}
-    </div>
+    <Shown.Provider value={shown}>
+      <div data-markdown data-streaming={fade ? '' : undefined} className={LOOK_CLASS[look]}>
+        {blocks}
+      </div>
+    </Shown.Provider>
   )
 }
+
+/** How the text's images are drawn: those kept on this computer, by their address as written, and whether a person typed the text. */
+const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean }>({ typed: false })
 
 /** Each look's type and room between its blocks. */
 const LOOK_CLASS = {
@@ -781,34 +797,153 @@ function attribute(tag: string, name: string): string | undefined {
   return new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, 'i').exec(tag)?.[1] ?? new RegExp(`\\b${name}\\s*=\\s*'([^']*)'`, 'i').exec(tag)?.[1]
 }
 
-/**
- * An image in the text (a badge, a logo), as Claude Code on the web shows one: not loaded, which
- * would reach whatever server the text names, but a chip with an image's mark and the image's own
- * words. One that is a link's label is that link.
- */
-function ImageChip({ alt, href }: { alt: string; href?: string }) {
-  const opens = useContext(FileLinks)
-  const chip = (
+/** An image's place in the text: a chip with an image's mark and the image's own words, its mark said by `icon`. */
+function Chip({ alt, icon: Icon = ImageIcon }: { alt: string; icon?: typeof ImageIcon }) {
+  return (
     <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 align-middle text-[0.9em] text-foreground">
-      <ImageIcon aria-hidden className="size-3.5 shrink-0" />
+      <Icon aria-hidden className="size-3.5 shrink-0" />
       {alt || 'Image'}
     </span>
   )
-  if (href === undefined) return chip
+}
+
+/** An image the text names, as it wrote it: `![alt](src)`, the same as a link's whole label (`href`), or `<img src alt width height>`. */
+interface PictureProps {
+  /** The text that names it, as written. */
+  token: string
+  alt: string
+  src: string
+  href?: string | undefined
+  width?: string | undefined
+  height?: string | undefined
+}
+
+/**
+ * An image in the text. In what a person typed, the words they typed. One this computer kept (an
+ * agent's chart in its checkout) is the image itself; one of OpenAgent's own marks is the mark, from
+ * the module's own file; one on the web is a chip, as Claude Code on the web shows one, not loaded,
+ * which would tell whatever server it names that the page was read, until a click loads it in
+ * place. Any other is a chip that opens its file where files open.
+ */
+function Picture({ token, ...image }: PictureProps) {
+  const { images, typed } = useContext(Shown)
+  if (typed) return <>{token}</>
+  if (image.src === '') return <Chip alt={image.alt} />
+  const kept = images?.[image.src]
+  if (kept !== undefined) return <KeptPicture src={kept} alt={image.alt} name={fileName(image.src) || image.alt} />
+  const mark = ownMark(image.src)
+  if (mark !== undefined) return <OwnMark mark={mark} {...image} />
+  if (/^https?:\/\//i.test(image.src)) return <WebPicture {...image} />
+  return <ImageChip alt={image.alt} href={image.href ?? image.src} />
+}
+
+/** The name of the file an image's address names: its last part, without a query or a heading. */
+function fileName(src: string): string {
+  const path = src.replace(/[?#].*$/, '')
+  try {
+    return decodeURIComponent(path.slice(path.lastIndexOf('/') + 1))
+  } catch {
+    return path.slice(path.lastIndexOf('/') + 1)
+  }
+}
+
+/**
+ * An image this computer kept, at a size that reads beside the text: as large as it is up to the
+ * text's width and 320px high, on white, so a drawing with no ground of its own reads in either
+ * theme. A click shows it large, its name under it. One the computer no longer has is its chip.
+ */
+function KeptPicture({ src, alt, name }: { src: string; alt: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  const [broken, setBroken] = useState(false)
+  if (broken) return <Chip alt={alt || name} icon={ImageOff} />
+  return (
+    <>
+      <button type="button" title={`Open ${name}`} onClick={() => setOpen(true)} className="inline-block max-w-full cursor-zoom-in align-top">
+        <img data-kept-image src={src} alt={alt || name} onError={() => setBroken(true)} className="max-h-80 max-w-full rounded-lg bg-white object-contain ring-1 ring-hairline" />
+      </button>
+      <ImageViewer src={open ? src : undefined} name={name} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** Where OpenAgent serves its own pictures, on its repository's branch (`@main`) or any other ref: the coding agents' marks. */
+const OWN_MARK = /^https:\/\/cdn\.jsdelivr\.net\/gh\/openagt\/openagent@[^/]+\/packages\/github\/assets\/(claude|codex-light|codex-dark)\.svg$/
+
+/** The mark of OpenAgent's an address names: Claude Code's, or Codex's, which has one for each theme. */
+function ownMark(src: string): 'claude' | 'codex' | undefined {
+  const mark = OWN_MARK.exec(src)?.[1]
+  return mark === undefined ? undefined : mark === 'claude' ? 'claude' : 'codex'
+}
+
+/** One of OpenAgent's marks, at the size the text asked for, else a letter's, on the line as a letter is. */
+function OwnMark({ mark, alt, width, height }: Omit<PictureProps, 'token'> & { mark: 'claude' | 'codex' }) {
+  const size = { width: width ?? '16', height: height ?? width ?? '16' }
+  const at = 'inline-block align-[-0.2em]'
+  if (mark === 'claude') return <img data-own-mark="claude" src={claudeMark} alt={alt} {...size} className={at} />
+  return (
+    <>
+      <img data-own-mark="codex" src={codexLightMark} alt={alt} {...size} className={cn(at, 'dark:hidden')} />
+      <img data-own-mark="codex" src={codexDarkMark} alt={alt} {...size} className={cn(at, 'hidden dark:inline-block')} />
+    </>
+  )
+}
+
+/**
+ * An image on the web: its chip until a click loads it in place, at its own size up to the text's
+ * width. One that was a link's label is that link once loaded; one that could not be loaded says so.
+ */
+function WebPicture({ alt, src, href, width, height }: Omit<PictureProps, 'token'>) {
+  const [loaded, setLoaded] = useState(false)
+  const [broken, setBroken] = useState(false)
+  if (broken) return <span title={`Could not load ${src}`}><Chip alt={alt} icon={ImageOff} /></span>
+  if (!loaded) {
+    return (
+      <button type="button" title={`Load the image from ${hostOf(src)}`} onClick={() => setLoaded(true)} className="hover:opacity-80">
+        <Chip alt={alt} />
+      </button>
+    )
+  }
+  const image = <img data-web-image src={src} alt={alt} referrerPolicy="no-referrer" onError={() => setBroken(true)} {...(width !== undefined ? { width } : {})} {...(height !== undefined ? { height } : {})} className="inline-block max-h-80 max-w-full align-middle" />
+  return href !== undefined && /^https?:\/\//i.test(href) ? (
+    <a href={href} target="_blank" rel="noreferrer">
+      {image}
+    </a>
+  ) : (
+    image
+  )
+}
+
+/** The server an address on the web names. */
+function hostOf(src: string): string {
+  try {
+    return new URL(src).host
+  } catch {
+    return src
+  }
+}
+
+/** An image of a file this computer did not keep: its chip, which opens the file where files open, or a page it is a link to. */
+function ImageChip({ alt, href }: { alt: string; href: string }) {
+  const opens = useContext(FileLinks)
   if (/^https?:\/\//.test(href))
     return (
       <a href={href} target="_blank" rel="noreferrer" className="hover:opacity-80">
-        {chip}
+        <Chip alt={alt} />
       </a>
     )
   const open = opens?.(href)
   return open ? (
     <button type="button" title={`Open ${href}`} onClick={open} className="hover:opacity-80">
-      {chip}
+      <Chip alt={alt} />
     </button>
   ) : (
-    chip
+    <Chip alt={alt} />
   )
+}
+
+/** A tag that only wraps an image (`<picture>`, its `<source>`): nothing, but in what a person typed, the tag as written. */
+function Wrapper({ token }: { token: string }) {
+  return useContext(Shown).typed ? <>{token}</> : null
 }
 
 function link(href: string, label: string, key: number): ReactNode {
@@ -821,7 +956,7 @@ function link(href: string, label: string, key: number): ReactNode {
 
 function inline(text: string): ReactNode {
   const parts: ReactNode[] = []
-  const re = /(`[^`]+`|\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)|!\[[^\]]*\]\([^\s)]+\)|<img\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>|\[[^\]]+\]\((?:https?:\/\/)?[^\s):]+\)|\*\*(?!\s)[^*]+(?<!\s)\*\*|\*(?!\s)[^*]+(?<!\s)\*|https?:\/\/[^\s<>\]]+|(?<![\w/&#])#\d+\b)/g
+  const re = /(`[^`]+`|\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)|!\[[^\]]*\]\([^\s)]+\)|<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>|\[[^\]]+\]\((?:https?:\/\/)?[^\s):]+\)|\*\*(?!\s)[^*]+(?<!\s)\*\*|\*(?!\s)[^*]+(?<!\s)\*|https?:\/\/[^\s<>\]]+|(?<![\w/&#])#\d+\b)/g
   let last = 0
   let m: RegExpExecArray | null
   let key = 0
@@ -832,8 +967,9 @@ function inline(text: string): ReactNode {
     else if (token.startsWith('[![') || token.startsWith('![')) {
       // An image, alone or as a link's whole label: `![npm](…badge.svg)`, `[![npm](…)](…/package)`.
       const image = /!\[([^\]]*)\]\(([^\s)]+)\)(?:\]\(([^\s)]+)\))?/.exec(token)!
-      parts.push(<ImageChip key={key++} alt={image[1]!} {...(image[3] !== undefined ? { href: image[3] } : {})} />)
-    } else if (/^<img\b/i.test(token)) parts.push(<ImageChip key={key++} alt={attribute(token, 'alt') ?? ''} />)
+      parts.push(<Picture key={key++} token={token} alt={image[1]!} src={image[2]!} href={image[3]} />)
+    } else if (/^<img\b/i.test(token)) parts.push(<Picture key={key++} token={token} alt={attribute(token, 'alt') ?? ''} src={attribute(token, 'src') ?? ''} width={attribute(token, 'width')} height={attribute(token, 'height')} />)
+    else if (/^<\/?(?:picture|source)\b/i.test(token)) parts.push(<Wrapper key={key++} token={token} />)
     else if (/^<a\s/i.test(token)) {
       const href = attribute(token, 'href')
       const label = token.replace(/^<a\s[^>]*>|<\/a>$/gi, '')

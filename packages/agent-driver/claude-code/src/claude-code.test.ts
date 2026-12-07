@@ -68,6 +68,11 @@ test('StreamJsonParser gives each tool call its id, and what the call gave back 
     p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_2', content: [{ type: 'text', text: 'one' }, { type: 'image', source: {} }, { type: 'text', text: 'two' }] }])),
     [{ type: 'output', id: 'toolu_2', text: 'one\ntwo' }],
   )
+  // An image it gave back to the agent (a file read, a screenshot), which the log keeps: said even with nothing printed.
+  assert.deepEqual(
+    p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_7', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } }] }])),
+    [{ type: 'output', id: 'toolu_7', text: '', seen: [{ mediaType: 'image/png', data: 'iVBORw0KGgo=' }] }],
+  )
   // A call that failed says so, even with nothing printed.
   assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_3', content: 'Exit code 1', is_error: true }])), [{ type: 'output', id: 'toolu_3', text: 'Exit code 1', failed: true }])
   assert.deepEqual(p.push(result([{ type: 'tool_result', tool_use_id: 'toolu_4', content: '', is_error: true }])), [{ type: 'output', id: 'toolu_4', text: '', failed: true }])

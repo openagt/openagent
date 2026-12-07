@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { type CliIo, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage } from '@openagt/hooks'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
 // What Claude Code says on its `stream-json` output, read: one JSON object per line, turned into the
@@ -107,6 +107,18 @@ function resultText(content: unknown): string {
     .map(part => (typeof part === 'object' && part !== null && (part as Record<string, unknown>)['type'] === 'text' ? (part as Record<string, unknown>)['text'] : undefined))
     .filter(text => typeof text === 'string')
     .join('\n')
+}
+
+/** The images a `tool_result` block gave back to the agent (an image file it read, a screenshot a tool took): each one's kind and bytes. */
+function resultImages(content: unknown): SeenImage[] {
+  if (!Array.isArray(content)) return []
+  return content.flatMap((part): SeenImage[] => {
+    if (typeof part !== 'object' || part === null || (part as Record<string, unknown>)['type'] !== 'image') return []
+    const source = (part as Record<string, unknown>)['source']
+    if (typeof source !== 'object' || source === null) return []
+    const { type, media_type: mediaType, data } = source as Record<string, unknown>
+    return type === 'base64' && typeof mediaType === 'string' && typeof data === 'string' ? [{ mediaType, data }] : []
+  })
 }
 
 /**
@@ -687,8 +699,9 @@ export class StreamJsonParser {
       if (this.askCalls.has(block['tool_use_id'])) continue
       const text = cutOutput(resultText(block['content']))
       const failed = block['is_error'] === true
-      if (text !== '' || failed || change) {
-        events.push({ type: 'output', id: block['tool_use_id'], text, ...(failed ? { failed: true as const } : {}), ...(change && !failed ? { changed: [change] } : {}), ...(within !== undefined ? { subagent: within } : {}) })
+      const seen = resultImages(block['content'])
+      if (text !== '' || failed || change || seen.length > 0) {
+        events.push({ type: 'output', id: block['tool_use_id'], text, ...(failed ? { failed: true as const } : {}), ...(change && !failed ? { changed: [change] } : {}), ...(seen.length > 0 ? { seen } : {}), ...(within !== undefined ? { subagent: within } : {}) })
       }
       // A subagent's call: its row is over, unless the CLI runs it in the background, when the call
       // answers that it began and the row ends with its task. One that failed to begin is over.

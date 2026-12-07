@@ -789,6 +789,22 @@ test('a Codex collab call that did not go through reads as failed, and a malform
   ])
 })
 
+test('an image Codex viewed is a call on its file, which gave the agent the file: the log keeps it', async () => {
+  const events: DriverEvent[] = []
+  const turn = [
+    item(true, { type: 'imageView', id: 'view-1', path: '/ws/chart.png' }),
+    item(false, { type: 'imageView', id: 'view-1', path: '/ws/chart.png' }),
+    item(false, { type: 'agentMessage', id: 'msg_1', text: 'Done', phase: 'final_answer' }),
+    completed('completed'),
+  ]
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go')
+  assert.deepEqual(events.filter(e => e.type === 'action' || e.type === 'output'), [
+    { type: 'action', label: 'imageView', detail: '/ws/chart.png', id: 'view-1' },
+    { type: 'output', id: 'view-1', text: '', seen: [{ path: '/ws/chart.png' }] },
+  ])
+})
+
 test('a Codex command that finished says what it printed and its exit code, for the id of its call', async () => {
   const events: DriverEvent[] = []
   const command = (id: string, done: Record<string, unknown> | undefined) => item(done === undefined, { type: 'commandExecution', id, command: '/bin/zsh -lc "pnpm test\n  --run"', ...done })
