@@ -190,7 +190,7 @@ export function DashboardPage({
       {/* Arranging keeps the parts in their order and where they stand: the updates stay, and what arranging adds comes after the parts. */}
       <div className="space-y-10">
         {/* What a new install can still set up, first while a step is open (his pick): a session cannot start before its first one. */}
-        {!onboardingDismissed && <OnboardingChecklist />}
+        {!onboardingDismissed && <OnboardingChecklist scope={scope} />}
         {!layoutRead ? null : editing || arranged.some(({ hidden }) => !hidden) ? (
           // On a first visit the parts come in from the top: none is drawn under the Human Queue until it has answered, as it grows from its waiting room by more than a line.
           <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} />

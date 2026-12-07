@@ -15,7 +15,8 @@ const hasEntriesHere: HasEntries = async project => {
 /**
  * "Populate the queue of AI tasks" (#958, #2394), a first step of this computer's: while no project
  * the queue is on in has an entry, its Queue page is where one is added. Asked about a project,
- * nothing: the step is the computer's.
+ * nothing: the step is the computer's, about all its projects, so it stands on Home alone, not on
+ * a project's page, which may be one without the queue.
  */
 export function queueAttention(hasEntries: HasEntries = hasEntriesHere): (args: AttentionArgs, app: AppContext) => Promise<AttentionItem[]> {
   return async ({ project }, app) => {
@@ -27,6 +28,7 @@ export function queueAttention(hasEntries: HasEntries = hasEntriesHere): (args: 
       {
         kind: 'setup',
         scope: 'computer',
+        homeOnly: true,
         id: 'populate',
         words: 'Populate the queue of AI tasks',
         detail: 'The agent queue: each entry is work the agent picks up on its own, so a filled queue is what lets it keep going without you.',
