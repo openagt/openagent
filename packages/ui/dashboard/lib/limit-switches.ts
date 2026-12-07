@@ -1,4 +1,5 @@
 import { limitGoOn, limitWindowWords, switchedOf, type RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 import type { RowWords } from './row-words.js'
 
 // A turn its account's usage limit stopped, where OpenAgent went on at once on another account of
@@ -51,8 +52,8 @@ export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
       } else if (isWork(e)) break
     }
     const line = { said: `${change.from}'s ${change.agent} hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit, went on with ${change.to}'s` }
-    const next = events.slice(at + 1).find(e => e.kind === 'driver' && e.event.type === 'start')
-    const goesOn = next?.kind === 'driver' && next.event.type === 'start' && limitGoOn(next.event.prompt)
+    const next = events.slice(at + 1).find(isPrompt)
+    const goesOn = isPrompt(next) && limitGoOn(next.event.prompt)
     if (goesOn && 'switched' in goesOn) {
       hidden.add(notice)
       words.set(next, line)

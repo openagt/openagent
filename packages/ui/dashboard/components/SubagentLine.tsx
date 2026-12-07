@@ -1,12 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Bot, ChevronRight } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { formatElapsed } from '../lib/format-date.js'
 import { runTone, runWord } from '../lib/run-words.js'
 import { anyModelName, useAgents } from '../lib/agents.js'
 import type { SubagentRow } from '../lib/subagents.js'
-import { Markdown } from './Markdown.js'
-import { Seconds, StepIcon } from './ToolCalls.js'
+import { OpenChevron, Seconds, StepIcon } from './ToolCalls.js'
 import { Facts } from './ui/panel.js'
 
 // A main agent's subagents in its chat, as T3 Code draws them: one row each, with a dot for how it
@@ -92,7 +91,7 @@ export function SubagentSteps({ rows, reports, onOpen }: { rows: readonly Subage
           <span className={cn('truncate text-foreground', working && 'text-shimmer')}>{count}</span>
           <span className="truncate text-xs">{standing(rows)}</span>
         </span>
-        <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 opacity-60 transition-transform', open && 'rotate-90')} />
+        <OpenChevron open={open} className="size-3.5 shrink-0 opacity-60" />
       </button>
       {open && (
         <div className="mt-1 flex flex-col rounded-lg border border-border px-2 py-1">

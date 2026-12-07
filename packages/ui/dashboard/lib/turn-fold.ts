@@ -12,6 +12,7 @@
 // is behind a line of its own, "Continued for 1m 20s".
 
 import type { RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 
 /** What the chat knows of a row, for folding its turn. */
 export interface FoldRow {
@@ -77,7 +78,6 @@ export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow
   return folds
 }
 
-const isPrompt = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'start'
 const isEnd = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'result'
 const isSteer = (e: RunEvent): boolean => e.kind === 'driver' && e.event.type === 'steered'
 

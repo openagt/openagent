@@ -1,5 +1,6 @@
 import type { AgentMeta } from '../../src/index.js'
 import type { RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 
 // Live-run state derived from the event stream — kept pure so it can be driven and
 // tested on its own, away from React. The dashboard is a projection of the diary the
@@ -79,7 +80,7 @@ export function currentAgentEvents(events: readonly RunEvent[]): RunEvent[] {
       start = i + 1
       break
     }
-    if (e?.kind === 'driver' && e.event.type === 'start') wentOn = true
+    if (isPrompt(e)) wentOn = true
   }
   return events.slice(start)
 }

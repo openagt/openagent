@@ -13,7 +13,7 @@ import { buttonVariants } from './ui/button.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS } from '../../src/project-address.js'
-import { cn } from '../lib/utils.js'
+import { capitalized, cn } from '../lib/utils.js'
 import { formatRelative, formatSince } from '../lib/format-date.js'
 import { updatePreferences, usePreferences } from '../lib/preferences.js'
 import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from '../lib/recents-sort.js'
@@ -947,7 +947,6 @@ function PrMarks({ prs }: { prs: readonly RunPr[] }) {
 }
 
 /** A state's word as a line of its own starts: "Open", "Needs answer". */
-const capitalised = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
 /** The work a run left on this machine, as a row marks it: the mark of the item that says it, and its words. */
 export interface RunWork {
@@ -1085,7 +1084,7 @@ function AgentHistoryRow({
     ...(project ? [{ fact: 'Project', said: [project, base].filter(Boolean).join(' · '), node: <Folder className="size-3 shrink-0" aria-hidden /> }] : []),
     ...prs.map(pr => {
       const mark = pr.state ? PR_MARKS[pr.state] : undefined
-      return { fact: 'PR', said: `#${pr.number}${mark ? ` · ${capitalised(mark.word)}` : ''}`, node: mark ? <mark.Icon className={cn('size-3 shrink-0', mark.tone)} aria-hidden /> : null }
+      return { fact: 'PR', said: `#${pr.number}${mark ? ` · ${capitalized(mark.word)}` : ''}`, node: mark ? <mark.Icon className={cn('size-3 shrink-0', mark.tone)} aria-hidden /> : null }
     }),
     ...(left ? [{ fact: 'Work', said: left.said, node: <left.Icon className="size-3 shrink-0" aria-hidden /> }] : []),
     ...(startedOn ? [{ fact: 'Started on', said: startedOn, node: <Laptop className="size-3 shrink-0" aria-hidden /> }] : []),
@@ -1188,7 +1187,7 @@ function AgentHistoryRow({
           </span>
           <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <RunMark status={marked} />
-            {capitalised(word)} · {subtitle}
+            {capitalized(word)} · {subtitle}
           </span>
           {chips.length > 0 && (
             <span role="list" className="flex flex-wrap gap-1.5 pt-0.5">

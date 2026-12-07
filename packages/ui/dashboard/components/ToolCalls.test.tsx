@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { Checkout, commandName, LiveRow, OpenChange, OpenFile, RunCalls, Seconds, ToolCalls, type ToolStep } from './ToolCalls.js'
+import { Checkout, commandName, LiveRow, OpenChange, OpenFile, RunCalls, Seconds, ToolCalls } from './ToolCalls.js'
+import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
 

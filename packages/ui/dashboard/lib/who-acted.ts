@@ -1,4 +1,5 @@
 import { STOPPED_ACT, type By, type RunEvent } from '@openagt/hooks'
+import { isPrompt } from '../../src/client.js'
 
 // Who acted on a session, as its chat says it: a Stop's rule names who pressed it, and when. A Stop
 // is written in the log as an `act` before the end the run's process writes once its agent heard it:
@@ -28,7 +29,7 @@ export interface Stop {
 export function whoActed(events: readonly RunEvent[], whole = true): { stops: Map<RunEvent, Stop>; startedBy: Map<RunEvent, By> } {
   const stops = new Map<RunEvent, Stop>()
   const startedBy = new Map<RunEvent, By>()
-  const first = whole ? events.find(e => e.kind === 'driver' && e.event.type === 'start') : undefined
+  const first = whole ? events.find(isPrompt) : undefined
   const firstBy = first !== undefined ? sentBy(first) : undefined
   if (first !== undefined && firstBy !== undefined && scheduler(firstBy)) startedBy.set(first, firstBy)
   let stop: Stop | undefined
@@ -37,7 +38,7 @@ export function whoActed(events: readonly RunEvent[], whole = true): { stops: Ma
     else if (e.kind === 'end') {
       if (e.stopped && stop !== undefined) stops.set(e, stop)
       stop = undefined
-    } else if (e.kind === 'driver' && e.event.type === 'start') stop = undefined
+    } else if (isPrompt(e)) stop = undefined
   }
   return { stops, startedBy }
 }

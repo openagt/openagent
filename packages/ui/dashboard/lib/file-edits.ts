@@ -21,6 +21,14 @@ export function inCheckout(path: string, workspace: string | undefined): string 
 }
 
 /**
+ * Whether a file is one the pane of the run's files opens: said from the checkout ({@link inCheckout}), not by a whole
+ * path outside it. Unlike {@link inProject}, a whole path is not when the checkout is not known.
+ */
+export function inFilesPane(path: string, workspace: string | undefined): boolean {
+  return !inCheckout(path, workspace).startsWith('/')
+}
+
+/**
  * Whether an edit is one of the run's changes at all: a file the agent wrote **outside** its
  * checkout is not. The agents name a file by its whole path, and an agent writes outside its
  * checkout often enough that this is not an edge case: a plan saved beside the checkout, a note

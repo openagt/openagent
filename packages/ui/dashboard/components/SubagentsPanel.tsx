@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { useIsMobile } from '../lib/use-mobile.js'
 import type { RunEvent } from '@openagt/hooks'
@@ -11,7 +11,7 @@ import { runTone, runWord } from '../lib/run-words.js'
 import { useCut } from '../lib/use-cut.js'
 import { FocusHome } from '../lib/focus-home.js'
 import { useHold } from '../lib/hold.js'
-import { cn } from '../lib/utils.js'
+import { capitalized, cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { Facts } from './ui/panel.js'
 import { navRowClass } from './ui/nav-row.js'
@@ -191,7 +191,6 @@ function Span({ row }: { row: SubagentRow }): ReactNode {
   return row.endedAt !== undefined ? formatElapsed(Date.parse(row.endedAt) - Date.parse(row.startedAt)) : null
 }
 
-const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** A run, by its project and its id. */
 type Run = { projectId: string; agentId: string }
@@ -245,7 +244,7 @@ function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; 
             {model}
             <span className="flex shrink-0 items-center gap-1.5">
               <RunMark status={row.status} className="size-3" />
-              {capital(runWord(row.status))}
+              {capitalized(runWord(row.status))}
               {/* Its dot stands with its time: the chat's counter says nothing in a run's first two seconds. */}
               {timed && (
                 <span className="tabular-nums empty:hidden before:me-1.5 before:content-['·']">

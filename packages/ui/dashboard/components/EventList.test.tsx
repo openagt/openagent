@@ -20,7 +20,8 @@ const live = (): string | null => shownText(screen.getByRole('status'))
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
-const { EventList, askedReplies, backgroundFinished, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('./EventList.js')
+const { EventList } = await import('./EventList.js')
+const { askedReplies, backgroundFinished, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
