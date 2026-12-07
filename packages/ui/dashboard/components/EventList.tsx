@@ -452,9 +452,8 @@ function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiti
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
-// over it with their picture. `resumed`: who went on with the session with it after it was stopped,
-// or OpenAgent's scheduler; `started`: the scheduler that started the session with it.
-function Prompt({ text, at, sent, images, fresh = false, from, resumed, started }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; resumed?: By | undefined; started?: By | undefined }) {
+// over it with their picture. `started`: the scheduler that started the session with it.
+function Prompt({ text, at, sent, images, fresh = false, from, started }: { text: string; at?: string | undefined; sent?: Sent | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; started?: By | undefined }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   // Where the images are shown from: the module that keeps them.
@@ -462,8 +461,7 @@ function Prompt({ text, at, sent, images, fresh = false, from, resumed, started 
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {started !== undefined && <ChatRule words={actWords('Started', started)} className="mb-3 self-stretch" />}
-      {resumed !== undefined && <ChatRule words={actWords('Resumed', resumed)} className="mb-3 self-stretch" />}
-      {from !== undefined && started === undefined && resumed === undefined && <SentBy by={from} />}
+      {from !== undefined && started === undefined && <SentBy by={from} />}
       {store && images !== undefined && images.length > 0 && <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />}
       <div role="group" aria-label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
         <div className={tall && !open ? PROMPT_CUT : ''}>
@@ -616,7 +614,7 @@ function stepOf(e: RunEvent): ToolStep | undefined {
   return e.event.type === 'thought' || e.event.type === 'action' ? { ...e.event, ...(e.at !== undefined ? { at: e.at } : {}) } : undefined
 }
 
-/** Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when the log says. */
+/** Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when that is not the session's person. */
 function StoppedRule({ by }: { by?: By | undefined }) {
   return <ChatRule words={actWords('Stopped', by)} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
 }
@@ -1071,7 +1069,7 @@ function WorkingLine({ since }: { since: string }) {
   return <div className="flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground tabular-nums">Working for {formatElapsed(now - Date.parse(since))}</div>
 }
 
-/** The chat's last row from the moment Stop is pressed until the turn has ended, in place of what the agent does or waits on. */
+/** The chat's last row from the moment Stop is pressed until the turn has ended, in place of what the agent does or waits on; who pressed it when that is not the session's person. */
 function StoppingLine({ by }: { by?: By | undefined }) {
   return (
     <div role="status" className="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 py-0.5 font-sans text-sm text-muted-foreground">
@@ -1177,13 +1175,10 @@ export function EventList({
   const choiceRows = useMemo(() => (projectId ? foldChoiceRows(events) : undefined), [projectId, events])
   const screenRows = useMemo(() => foldScreenRows(events), [events])
   const passed = useMemo(() => quietEnds(events), [events])
-  // Who stopped the session where it was stopped, and who went on with it.
+  // Who stopped the session where it was stopped, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
-  // A message from someone else than the session's person says who; theirs, nothing.
-  const fromOther = (e: RunEvent): By | undefined => {
-    const by = sentBy(e)
-    return by !== undefined && !isPerson(by, person) ? by : undefined
-  }
+  // A message or a Stop by someone else than the session's person says who; theirs, nothing.
+  const other = (by: By | undefined): By | undefined => (by !== undefined && !isPerson(by, person) ? by : undefined)
   // The lines start after the log's first: they open no run, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
@@ -1495,9 +1490,9 @@ export function EventList({
                   ) : inPlace && sentAnswer ? (
                     <Answer {...sentAnswer} />
                   ) : own && message !== null ? (
-                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={fromOther(e)} resumed={acted.resumedBy.get(e)} started={acted.startedBy.get(e)} />
+                    <Prompt text={message} at={at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === sent} from={other(sentBy(e))} started={acted.startedBy.get(e)} />
                   ) : e.kind === 'end' && e.stopped ? (
-                    <StoppedRule by={acted.stoppedBy.get(e)} />
+                    <StoppedRule by={other(acted.stoppedBy.get(e))} />
                   ) : message !== null ? (
                     // The agent's reply, shown whole, and the last of a finished turn with its footer.
                     footer ? (
@@ -1560,7 +1555,7 @@ export function EventList({
             {(shown.length > 0 || head !== undefined) && (
               <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
                 {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
-                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={stopping.by} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
+                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={other(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

@@ -33,22 +33,24 @@ test("a message someone else sent names them over it, with their picture; the se
   expect(container.querySelector('img[src="https://avatars.example.com/s"]')).toBeNull()
 })
 
-test('a Stop says who pressed it, the message that went on says who resumed the session, and a press on it says who pressed it', () => {
+test("a Stop says who pressed it, a press on it says who pressed it, and the message that went on is a message, with no line over it", () => {
   const { container } = render(<EventList events={events} person="suleimansh" stick={false} />)
   expect(screen.getByText('Stopped by Rom')).toBeTruthy()
-  expect(screen.getByText('Resumed by Suleiman')).toBeTruthy()
+  expect(screen.queryByText(/Resumed/)).toBeNull()
   expect(container.textContent).toContain('Merged into main byRom')
   // The Stop's own line is its rule, not a row of its own.
   expect(container.textContent?.match(/Stopped/g)).toHaveLength(1)
 })
 
-test('with nobody named, a Stop is a Stop, and nothing is said of who went on', () => {
-  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true }, driver({ type: 'start', prompt: 'on' })]} stick={false} />)
+test("with nobody named, or the session's own person, a Stop is a Stop", () => {
+  const { rerender } = render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true }, driver({ type: 'start', prompt: 'on' })]} stick={false} />)
   expect(screen.getByText('Stopped')).toBeTruthy()
-  expect(screen.queryByText(/Resumed/)).toBeNull()
+  rerender(<EventList events={[driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by: suleiman }, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
+  expect(screen.getByText('Stopped')).toBeTruthy()
+  expect(screen.queryByText(/Stopped by/)).toBeNull()
 })
 
-test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, gone on with, and paused for an update', () => {
+test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, its message that went on with it, and a pause for an update', () => {
   const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'brillout' }
   render(
     <EventList
@@ -65,6 +67,6 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
     />,
   )
   expect(screen.getByText("Started by the scheduler, for @brillout's comment")).toBeTruthy()
-  expect(screen.getByText('Resumed by the scheduler')).toBeTruthy()
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).parentElement?.textContent).toContain('The scheduler')
   expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
 })

@@ -548,7 +548,7 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   }
 })
 
-test("the agent is told who a message is from when that is not the session's person, and who pressed Stop on its last turn", async () => {
+test("the agent is told who a message is from when that is not the session's person, and nothing of who pressed Stop on its last turn", async () => {
   const repo = await testRepo()
   try {
     const suleiman = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, teamOwner: 'suleimansh' }
@@ -584,7 +584,7 @@ test("the agent is told who a message is from when that is not the session's per
       },
     }
     await resumeRun(repo, { id: outcome.id, text: 'Go on, the stop was not meant.', by: { login: 'suleimansh', name: 'Suleiman Shahbari' }, driver: going, now: () => NOW, modules: testModules() })
-    assert.deepEqual(resumed, [promptSent('Go on, the stop was not meant.', { attached: 'Rom (@brillout) pressed Stop on your last turn.' })], 'who stopped it, and nothing of whom it is from: its person')
+    assert.deepEqual(resumed, [promptSent('Go on, the stop was not meant.', {})], 'nothing of who stopped it, nor of whom it is from: its person')
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start').at(-1)?.['by'], { login: 'suleimansh', name: 'Suleiman Shahbari' })
   } finally {
     await removeRepo(repo)

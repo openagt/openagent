@@ -80,8 +80,6 @@ export interface Leg {
   readonly attached?: string
   /** Who that prompt is from: the person the run was started for, or who said what continues it. */
   readonly by?: By
-  /** Who stopped the run, for a leg that goes on after a Stop: its agent is told with its prompt. */
-  readonly stoppedBy?: By
   /** The images that prompt goes with, by their names in the image store (`run --image`). */
   readonly images?: string[]
   /** The record this leg goes on from, for a continued run; none for a fresh one. */
