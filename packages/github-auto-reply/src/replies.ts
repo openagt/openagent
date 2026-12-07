@@ -9,8 +9,8 @@ import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
- * What came on the project's open issues and pull requests for this machine's agents (#2042): the
- * check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
+ * What came on the project's open issues and pull requests for this machine's agents (#2042), and
+ * the calls on the ones closed last: the check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
@@ -86,6 +86,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
  * All that is new for an ended run is handed to it in one wake.
+ * On a closed or merged issue or pull request, only a call counts (vikejs/vike#3848: a maintainer
+ * named the agent's account as they closed the issue), even on the agent's own merged pull request:
+ * people's thanks and red checks there are no work. It wakes the thread's run, or starts one, told
+ * the thread is closed. The read has the {@link CLOSED_LIMIT} closed last of each: a comment makes
+ * its thread the one changed last, and a look is every few seconds.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
@@ -135,6 +140,9 @@ interface Handed {
 /** The open issues, and the open pull requests, one GitHub call reads, newest change first. */
 export const REPLIES_LIMIT = 50
 
+/** The closed issues, and the closed or merged pull requests, the same call reads, newest change first: for their calls only. */
+export const CLOSED_LIMIT = 10
+
 /** A pull request's last commits the read has: those a maintainer pushed while its run was away are among them. */
 const COMMITS_LIMIT = 30
 
@@ -168,22 +176,34 @@ const RED = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED
 /** The words of a thread, a comment or a review, as the query reads them. */
 const WORDS = 'id author { login } authorAssociation body createdAt lastEditedAt url'
 
-const QUERY = `query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    issues(states: OPEN, first: ${REPLIES_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      nodes { number title ${WORDS} comments(last: 30) { nodes { ${WORDS} } } }
-    }
-    pullRequests(states: OPEN, first: ${REPLIES_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      nodes {
-        number title ${WORDS} mergeable headRefName isCrossRepository headRepository { nameWithOwner }
-        baseRef { name target { ... on Commit { committedDate } } }
+/** An issue's words, as the query reads them. */
+const ISSUE = `number title state ${WORDS} comments(last: 30) { nodes { ${WORDS} } }`
+
+/** A pull request's words and branch, as the query reads them: all a closed one needs. */
+const PULL_REQUEST = `number title state ${WORDS} headRefName isCrossRepository headRepository { nameWithOwner }
         comments(last: 30) { nodes { ${WORDS} } }
         reviews(last: 30) {
           nodes {
             id author { login } authorAssociation body state submittedAt lastEditedAt url
             comments(first: 30) { nodes { ${WORDS} path line replyTo { url } } }
           }
-        }
+        }`
+
+const QUERY = `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, first: ${REPLIES_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { ${ISSUE} }
+    }
+    closedIssues: issues(states: CLOSED, first: ${CLOSED_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { ${ISSUE} }
+    }
+    closedPullRequests: pullRequests(states: [CLOSED, MERGED], first: ${CLOSED_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { ${PULL_REQUEST} }
+    }
+    pullRequests(states: OPEN, first: ${REPLIES_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes {
+        ${PULL_REQUEST}
+        mergeable baseRef { name target { ... on Commit { committedDate } } }
         commits(last: 1) {
           nodes { commit { statusCheckRollup { contexts(first: 50) { nodes {
             __typename
@@ -235,12 +255,14 @@ export interface Reply {
   thread?: string
 }
 
-/** An open issue or pull request as read: where it is, its pull request's branch, and what came on it, each with when. */
+/** An issue or pull request as read: where it is, its pull request's branch, and what came on it, each with when. */
 export interface Thread {
   kind: 'issue' | 'pull request'
   number: number
   url: string
   title: string
+  /** A thread no longer open, and how: only its calls are read. */
+  closed?: 'closed' | 'merged'
   /** A pull request's branch on the project's repository or on the fork this machine pushes to; none for an issue, and none for another fork's: its branch of a run's branch name is someone else's. */
   branch?: string
   /** Whether the pull request comes from another fork. */
@@ -324,52 +346,72 @@ function threadWords(thread: Node & { number: number }, agents: readonly string[
 }
 
 /**
- * The open issues and pull requests GitHub answered, each with what came on it; one it answered in a
- * shape not known is left out. `fork` is the repository this machine pushes to, when not the
- * project's own; `agents`, OpenAgent's GitHub accounts, by login, that a call may name.
+ * The issues and pull requests GitHub answered, each with what came on it: of a closed or merged
+ * one, only its calls and what agents wrote there. One it answered in a shape not known is left out.
+ * `fork` is the repository this machine pushes to, when not the project's own; `agents`, OpenAgent's
+ * GitHub accounts, by login, that a call may name.
  */
 export function parseThreads(output: unknown, { fork, agents = [] }: { fork?: string; agents?: readonly string[] } = {}): Thread[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const threads: Thread[] = []
-  const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
-  for (const issue of nodes(repository?.['issues'])) {
-    if (known(issue)) threads.push({ kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [] })
-  }
-  for (const pr of nodes(repository?.['pullRequests'])) {
-    if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') continue
-    const said = threadWords(pr, agents)
-    for (const review of nodes(pr['reviews'])) {
-      const changes = review['state'] === 'CHANGES_REQUESTED'
-      hear(said, agents, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${changes ? 'requested changes' : 'reviewed'} (${review['url']})`, `@${login(review)} ${changes ? 'requested changes on' : 'reviewed'} #${pr.number}`)
-      // A review's line comments count one by one, each by its own words: a reply in a line comment's thread is one too.
-      for (const comment of nodes(review['comments'])) {
-        const where = `${comment['path']}${typeof comment['line'] === 'number' ? ` line ${comment['line']}` : ''}`
-        const thread = text((comment['replyTo'] as Node | null | undefined)?.['url']) ?? text(comment['url'])
-        hear(said, agents, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
-      }
-    }
-    const broken: Came[] = []
-    const commit = (nodes(pr['commits'])[0]?.['commit'] as Node | undefined)?.['statusCheckRollup'] as Node | null | undefined
-    for (const check of nodes(commit?.['contexts'])) {
-      const run = check['__typename'] === 'CheckRun'
-      const ending = String(run ? check['conclusion'] : check['state'])
-      const at = text(run ? check['completedAt'] : check['createdAt'])
-      const name = run ? check['name'] : check['context']
-      const url = text(run ? check['detailsUrl'] : check['targetUrl'])
-      if (at && RED.has(ending)) broken.push({ at, line: `The check "${name}" failed (${url ?? 'no link'}).`, short: `The check "${name}" failed on #${pr.number}.`, ...(url !== undefined ? { url } : {}) })
-    }
-    const base = pr['baseRef'] as Node | null | undefined
-    const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
-    if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
-    const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
-    const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
-    const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-    const owner = head?.split('/')[0]
-    const openedAt = text(pr['createdAt'])
-    const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
-    threads.push({ kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed })
-  }
+  for (const node of nodes(repository?.['issues'])) push(threads, issueOf(node, agents))
+  for (const node of nodes(repository?.['pullRequests'])) push(threads, pullRequestOf(node, agents, fork))
+  for (const node of nodes(repository?.['closedIssues'])) push(threads, closedOf(issueOf(node, agents), node))
+  for (const node of nodes(repository?.['closedPullRequests'])) push(threads, closedOf(pullRequestOf(node, agents, fork), node))
   return threads
+}
+
+const push = (threads: Thread[], thread: Thread | undefined): void => {
+  if (thread !== undefined) threads.push(thread)
+}
+
+const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
+
+/** A closed or merged thread as read: its calls only, and what agents wrote there. */
+function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
+  if (thread === undefined) return undefined
+  return { ...thread, closed: node['state'] === 'MERGED' ? 'merged' : 'closed', talk: [], broken: [], pushed: [] }
+}
+
+function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
+  if (!known(issue)) return undefined
+  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [] }
+}
+
+/** A pull request as read: its words, and its red checks, conflict and commits when the read has them, as it has an open one's. */
+function pullRequestOf(pr: Node, agents: readonly string[], fork: string | undefined): Thread | undefined {
+  if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') return undefined
+  const said = threadWords(pr, agents)
+  for (const review of nodes(pr['reviews'])) {
+    const changes = review['state'] === 'CHANGES_REQUESTED'
+    hear(said, agents, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${changes ? 'requested changes' : 'reviewed'} (${review['url']})`, `@${login(review)} ${changes ? 'requested changes on' : 'reviewed'} #${pr.number}`)
+    // A review's line comments count one by one, each by its own words: a reply in a line comment's thread is one too.
+    for (const comment of nodes(review['comments'])) {
+      const where = `${comment['path']}${typeof comment['line'] === 'number' ? ` line ${comment['line']}` : ''}`
+      const thread = text((comment['replyTo'] as Node | null | undefined)?.['url']) ?? text(comment['url'])
+      hear(said, agents, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
+    }
+  }
+  const broken: Came[] = []
+  const commit = (nodes(pr['commits'])[0]?.['commit'] as Node | undefined)?.['statusCheckRollup'] as Node | null | undefined
+  for (const check of nodes(commit?.['contexts'])) {
+    const run = check['__typename'] === 'CheckRun'
+    const ending = String(run ? check['conclusion'] : check['state'])
+    const at = text(run ? check['completedAt'] : check['createdAt'])
+    const name = run ? check['name'] : check['context']
+    const url = text(run ? check['detailsUrl'] : check['targetUrl'])
+    if (at && RED.has(ending)) broken.push({ at, line: `The check "${name}" failed (${url ?? 'no link'}).`, short: `The check "${name}" failed on #${pr.number}.`, ...(url !== undefined ? { url } : {}) })
+  }
+  const base = pr['baseRef'] as Node | null | undefined
+  const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
+  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
+  const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
+  const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
+  const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
+  const owner = head?.split('/')[0]
+  const openedAt = text(pr['createdAt'])
+  const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed }
 }
 
 /**
@@ -525,7 +567,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const going = its.filter(r => r.running)
     if (going.some(r => r.host !== host)) continue
     const last = going[0] ?? its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
-    const name = `${thread.kind} #${thread.number} (${thread.url})`
+    // A closed thread is said so: the agent is called there, and has nothing to land on it.
+    const name = `${thread.kind} #${thread.number} (${thread.url})${thread.closed !== undefined ? `, ${thread.closed}` : ''}`
     if (last === undefined) {
       const came = since !== undefined ? cameAfter(thread.calls, since) : []
       const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
@@ -650,8 +693,8 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
 }
 
 /**
- * What came on the project's open issues and pull requests for this machine's agents, as a
- * scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
+ * What came on the project's open issues and pull requests for this machine's agents, and the calls
+ * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
  * since then too. What an earlier look handed and a run has taken since gets its 👀 first, each as
  * its run's account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs
  * use). A working run is read as it stands, its live card over its record. What came for a run that
