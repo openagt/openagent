@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { branchesWorked } from './left-branches.js'
+import { branchesWorked, copyBranches } from './left-branches.js'
 
 /** git in `cwd`, its reflog entries dated `at` when given. */
 const git = (cwd: string, at: string | undefined, ...args: string[]): string =>
@@ -45,5 +45,23 @@ test("the branches a run made beside its checkout, marked as its own, are among 
     assert.deepEqual(await branchesWorked(join(dir, '.branches', 'agent-other'), since, 'r1'), ['agent-second'], 'read from any worktree')
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("every branch of a session's copies of repos, its worktree's among them; none for a session with no copies (vikejs/vike#3858, #2579)", async () => {
+  const home = mkdtempSync(join(tmpdir(), 'copy-branches-'))
+  try {
+    const id = '2026-12-08T06-57-33-642Z'
+    const vike = join(home, id, 'vike')
+    mkdirSync(vike, { recursive: true })
+    git(vike, undefined, 'init', '-q', '-b', `agent-${id}`)
+    git(vike, undefined, 'commit', '-q', '--allow-empty', '-m', 'first')
+    git(vike, undefined, 'worktree', 'add', '-q', '-b', 'agent-previous-page-context-hydration', join(vike, '.branches', 'agent-previous-page-context-hydration'))
+    // A folder of the session's that is no repository has no branch.
+    mkdirSync(join(home, id, 'notes'))
+    assert.deepEqual((await copyBranches(id, undefined, home)).sort(), [`agent-${id}`, 'agent-previous-page-context-hydration'])
+    assert.deepEqual(await copyBranches('2026-12-08T07-00-00-000Z', undefined, home), [])
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })

@@ -1,5 +1,6 @@
-import { nodeGitRunner, runBranches } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { join } from 'node:path'
+import { localBranches, nodeGitRunner, runBranches, sessionCopies, sessionFolder } from '@openagt/git-branches'
+import { sessionsHome, type GitRunner } from '@openagt/hooks'
 
 /**
  * The branches a run worked on since a time: the ones its checkout has been on, as its HEAD's reflog
@@ -14,6 +15,19 @@ import type { GitRunner } from '@openagt/hooks'
 export async function branchesWorked(dir: string, since: string, runId: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   const [moved, marked] = await Promise.all([branchesSince(dir, since, git), runBranches(dir, runId, git)])
   return [...new Set([...moved, ...marked])]
+}
+
+/**
+ * Every local branch of each of the session `runId`'s copies of repos, in the sessions home
+ * (`home`): a copy is the session's alone, so a branch in it, its own checkout's or a second
+ * checkout's made in it (`branches create`), is the session's (vikejs/vike#3858, #2579). A branch
+ * it did not make there (`main`, a contributor's fetched to review it) claims only a request its
+ * account opened since it started, as its other branches do. None for a session with no copies.
+ */
+export async function copyBranches(runId: string, git: GitRunner = nodeGitRunner(), home: string = sessionsHome()): Promise<string[]> {
+  const folder = sessionFolder(home, runId)
+  const each = await Promise.all((await sessionCopies(runId, home).catch(() => [])).map(name => localBranches(join(folder, name), git)))
+  return [...new Set(each.flat())]
 }
 
 /** The branches the checkout at `dir` has been on since a time, as its HEAD's reflog says. */

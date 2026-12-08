@@ -4,7 +4,7 @@ export { openRequest, currentBranch, requestNumber, type OpenOptions, type OpenO
 export { armMerge, mergeRequest, type MergeArming, type MergeOutcome, type MergeOptions, type WatchStarter } from './merge.js'
 export { readPr, watchAndMerge, spawnMergeWatch, NO_CHECKS_GRACE_MS, WATCH_EVERY_MS, WATCH_FOR_MS, WATCH_LOG_DIR, type ChecksState, type WatchOptions, type WatchOutcome } from './merge-watch.js'
 export { homeUrlFromRemote, homeUrlFor, pushFork, GIT_HOST_NAME } from './home.js'
-export { branchesWorked } from './left-branches.js'
+export { branchesWorked, copyBranches } from './left-branches.js'
 export { runCli, USAGE, type CliIo, type CliDeps } from './cli.js'
 export { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
 export { publicProfile, type ProfileOutcome } from './profile.js'
