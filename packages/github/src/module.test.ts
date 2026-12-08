@@ -419,7 +419,7 @@ test("a copy the agent brought into its session while it went on (Auto's `add`) 
   }
 })
 
-test('on a machine shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are by its person', async () => {
+test('on a machine shared by a team, a run works as its person’s account or a shared one, never another’s, and its commits are the account’s, not its person’s', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-team-step-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -433,7 +433,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
     const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, teamOwner: 'nitedani' }
     const run = fakeRun({ project: SHOP, options: { caller } })
     await step.run(run)
-    assert.deepEqual(run.env, { GH_TOKEN: 'suleiman-token', GIT_AUTHOR_NAME: 'Suleiman', GIT_AUTHOR_EMAIL: '7+suleimansh@users.noreply.github.com' })
+    assert.deepEqual(run.env, { GH_TOKEN: 'suleiman-token' })
     assert.deepEqual(run.facts.github, { account: 'suleiman-bot' })
     await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller, github: { account: 'dani-bot' } } })), /@dani-bot is not your GitHub account here/)
     const stranger = { login: 'jo-dev', owner: false, teamOwner: 'nitedani' }
