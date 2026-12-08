@@ -108,6 +108,14 @@ const LABEL_WORD = /^(?:a|the|this|for|coding|sessions?|nam(?:e|ed|ing)|titles?|
 const NAMING_WORDS = [/\bsessions?\b/i, /\bnam(?:e|es|ed|ing)\b/i, /\btitl(?:e|es|ed|ing)\b/i]
 
 /**
+ * The word the ask calls the work by, put after the name: "Log wording test session" for a test of
+ * a log's wording, asked to "name this coding session". The name is what is before it. About half
+ * of Haiku's names of one prompt ended so, and were thrown away whole for the naming word in them:
+ * the run kept the person's whole prompt as its name.
+ */
+const SESSION_AT_END = /\s+(?:coding\s+)?sessions?$/i
+
+/**
  * The name out of what the model answered for `named` (the person's words, or the report it was
  * given): its first non-empty line, free of the wrapping a model adds on its own (quotes, a
  * trailing stop, a "Session naming:" lead-in). `undefined` when nothing usable came back, when what
@@ -122,11 +130,12 @@ export function titleOf(said: string, named: string): string | undefined {
   if (line === undefined) return undefined
   const colon = line.indexOf(':')
   const label = colon > 0 && line.slice(0, colon).trim().split(/\s+/).every(word => LABEL_WORD.test(word))
-  const name = (label ? line.slice(colon + 1) : line)
+  const quoted = (label ? line.slice(colon + 1) : line)
     .trim()
     .replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '')
     .replace(/[.。]$/, '')
     .trim()
+  const name = NAMING_WORDS[0]!.test(named) ? quoted : quoted.replace(SESSION_AT_END, '')
   if (name.length === 0) return undefined
   // A sentence is not a name. Cutting one leaves a row that reads as a broken thought, so the run
   // keeps the person's own words instead.

@@ -3,7 +3,7 @@ import { answeredQuestion } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { sentBy, whoActed } from '../lib/who-acted.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
-import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentSteps, subagentWait } from '../lib/subagents.js'
+import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentStarts, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
 import { formatAge } from '../lib/format-date.js'
@@ -27,7 +27,6 @@ import {
   foldSteps,
   inTurns,
   isFailure,
-  later,
   messageText,
   quietEnds,
   quotaChanges,
@@ -306,6 +305,8 @@ export function EventList({
   // The coding agent's own subagents, and what of the log their rows say instead.
   const subagentCalls = useMemo(() => callSubagents(events), [events])
   const subagentsOwn = useMemo(() => subagentEvents(events), [events])
+  // The calls that started them: no rows, they part the steps around where each subagent's row stands.
+  const subagentStarted = useMemo(() => subagentStarts(events), [events])
   // An answer just given to the question the chat asks: it stands where the card was until the
   // agent's own line of it arrives in that same place, as Claude Code on the web answers in place.
   // It is no message at the end, which came and then went back up.
@@ -321,7 +322,7 @@ export function EventList({
   // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
   const switches = useMemo(() => limitSwitches(events), [events])
   const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
-  const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && !subagentsOwn.has(e))
+  const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
   // Every event and the message just sent: what the turn going on is read off.
   const withSending = sendingRow === undefined ? events : [...events, sendingRow]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -335,23 +336,25 @@ export function EventList({
   const written = withoutBlocks(writing, elsewhere)
   const unfoldedRows = rowEvents.filter(e => !quietEnded.has(e) && textOf(e) !== '')
   const preferences = usePreferences()
-  const { rows, steps, current } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false)
+  const { rows, steps, current } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false, e => subagentStarted.has(e))
+  // A step just ended and the next not begun: the live row has nothing to say that the line above does not.
+  const newest = unfoldedRows[unfoldedRows.length - 1]
+  const betweenSteps = !written && current === undefined && newest?.kind === 'driver' && (newest.event.type === 'action' || newest.event.type === 'output')
   // Nothing has come since the prompt, not even a thought that is no row: the agent is starting.
   const starting = unfoldedRows.length > 0 && isPrompt(unfoldedRows[unfoldedRows.length - 1]!)
   // When the turn going on began: the line under its prompt counts from there, or from the agent's
-  // wake after it waited on its subagents (`turnWake`).
+  // wake after its turn ended while its subagents worked (`turnWake`): a part of its own.
   const woken = turnWake(withSending)
-  // Or the turn stays open with the main agent blocked on its subagents' calls, idle all the same:
-  // read off its own steps (`subagentWait`), with the same blank line and the same count from its wake.
-  const blocked = subagentWait(events)
-  const waitsOnItsOwn = woken.idle || blocked.waiting
+  // Or the turn stays open with the main agent blocked on its subagents' calls, idle all the same
+  // (`subagentWait`), with the same blank line; its turn never ended, and its line goes on counting.
+  const waitsOnItsOwn = woken.idle || subagentWait(events)
   // A turn the person began by sending a message counts from the send, not from its prompt line,
   // which its run writes seconds later: the count would go back to nothing when that line came.
   const lastSent = useRef<string | undefined>(undefined)
   if (sentAt !== undefined) lastSent.current = sentAt
   const newestPrompt = [...unfoldedRows].reverse().find(isPrompt)
   const sentTurn = lastSent.current !== undefined && newestPrompt !== undefined && newestPrompt !== sendingRow && withSending.find(e => isPrompt(e) && e !== sendingRow && e.at !== undefined && e.at > lastSent.current!) === newestPrompt
-  const turnStart = later(woken.wokeAt, blocked.wokeAt) ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
+  const turnStart = woken.wokeAt ?? (sentTurn || (sendingRow !== undefined && newestPrompt === sendingRow) ? lastSent.current : newestPrompt?.at) ?? cutTurn.find(isPrompt)?.at ?? startedAt ?? unfoldedRows[unfoldedRows.length - 1]?.at
   // A row is known by its event's place in the whole log, not among the rows shown: a row that
   // stops being shown (an end the run went on after) then changes no other row's identity, and
   // the scroller keeps its place. A message just sent is the next turn's.
@@ -365,7 +368,7 @@ export function EventList({
   const background = working ? backgroundWait(withSending) : undefined
   // Once the coding agent said its session began, it is set up: what goes on is its own thinking.
   const begun = cut || events.some(e => e.kind === 'session-update')
-  const subagentsAt = subagentSteps(rows, subagentList, e => isPrompt(e) || (e.kind === 'driver' && e.event.type === 'text'))
+  const subagentsAt = subagentSteps(rows, subagentList, e => isPrompt(e) || steps.has(e) || (e.kind === 'driver' && e.event.type === 'text'))
   const startedRows = (at: number): ReactNode => {
     // What a subagent sent is on its own row: no row for the message.
     const group = subagentsAt.get(at)
@@ -578,7 +581,7 @@ export function EventList({
             {(rows.length > 0 || head !== undefined) && (
               <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
                 {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
-                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : <LiveRow call={current} />))}
+                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : !betweenSteps && <LiveRow step={current} />))}
               </div>
             )}
             {queued.map(({ id, text, images, ...waiting }) => (

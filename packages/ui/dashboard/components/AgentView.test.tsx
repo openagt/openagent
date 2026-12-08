@@ -406,7 +406,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
   const panel = (over: object) => ({ place: 'chat.pane' as const, id: 'changes', label: 'Changes', icon: () => null, View: () => null, package: '@openagt/ui-pane-changes', projects: ['p1'], ...over })
   const openEdit = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Worked/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Changed 1 file' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Updated A.md' }))
   }
 
   test("with a pane that lists changes, it is there and asks this session's page for that file", async () => {
@@ -1041,8 +1041,8 @@ describe('a run just started', () => {
     const started = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, { kind: 'driver', event: { type: 'thought', text: 'hm' } }] as RunEvent[]
     rerender(view({ live: true, events: started, startedWith: 'Say hi' }))
     expect(screen.getAllByText('Say hi')).toHaveLength(1)
-    // The same row now says the agent thinks.
-    expect(screen.getByRole('status').textContent).toContain('Thinking')
+    // The same row now says what the agent thinks.
+    expect(screen.getByRole('status').textContent).toContain('hm')
     expect(screen.queryByText('Starting session')).toBeNull()
   })
 

@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { describe, expect, test } from 'vitest'
-import { arrange, callRow, callSubagents, subagentRows, subagentWait, subagentEvents, subagentSteps, type SubagentRow } from './subagents.js'
+import { arrange, callRow, callSubagents, subagentRows, subagentStarts, subagentWait, subagentEvents, subagentSteps, type SubagentRow } from './subagents.js'
 
 describe('subagentSteps', () => {
   const at = (time: string): RunEvent => ({ kind: 'log', message: time, at: `2026-10-01T10:${time}.000Z` }) as RunEvent
@@ -102,34 +102,33 @@ describe('subagentWait', () => {
   const thinks = ev({ type: 'thinking' }, '00:17')
 
   test('blocked on its subagents\u2019 calls, the main agent waits: what they do and hand back is no step of its own', () => {
-    expect(subagentWait([prompt, said, callA, startA]).waiting).toBe(true)
-    expect(subagentWait([prompt, said, callA, startA, callB, startB, progressA, readByA, endA, backA]).waiting).toBe(true)
+    expect(subagentWait([prompt, said, callA, startA])).toBe(true)
+    expect(subagentWait([prompt, said, callA, startA, callB, startB, progressA, readByA, endA, backA])).toBe(true)
   })
 
-  test('the last subagent\u2019s end wakes it: the count starts again there, and its next step does not restart it', () => {
-    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, endB, backB])).toEqual({ waiting: false, wokeAt: '2026-10-01T10:00:16.000Z' })
-    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, endB, backB, thinks])).toEqual({ waiting: false, wokeAt: '2026-10-01T10:00:16.000Z' })
-    // One of two ended: its next step wakes it.
-    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, thinks])).toEqual({ waiting: false, wokeAt: '2026-10-01T10:00:17.000Z' })
-    // A new prompt is a new turn: no wake carried over.
-    expect(subagentWait([prompt, callA, startA, endA, backA, thinks, ev({ type: 'start', prompt: 'again' }, '00:30')])).toEqual({ waiting: false })
+  test('the last subagent\u2019s end ends the wait; with one of two ended, its next step does', () => {
+    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, endB, backB])).toBe(false)
+    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, endB, backB, thinks])).toBe(false)
+    expect(subagentWait([prompt, said, callA, startA, callB, startB, endA, backA, thinks])).toBe(false)
+    expect(subagentWait([prompt, callA, startA, endA, backA, thinks, ev({ type: 'start', prompt: 'again' }, '00:30')])).toBe(false)
   })
 
   test('a main agent that goes on beside its subagents never waited, and a subagent\u2019s progress does not make it', () => {
     const own = ev({ type: 'action', label: 'Bash', id: 'x' }, '00:05')
-    expect(subagentWait([prompt, callA, startA, own])).toEqual({ waiting: false })
-    expect(subagentWait([prompt, callA, startA, own, progressA]).waiting).toBe(false)
-    // Its message said while they work: it waits on them, and their end wakes it.
+    expect(subagentWait([prompt, callA, startA, own])).toBe(false)
+    expect(subagentWait([prompt, callA, startA, own, progressA])).toBe(false)
+    // Its message said while they work: it waits on them, until their end.
     const done = ev({ type: 'text', text: 'Both started; waiting.' }, '00:07')
-    expect(subagentWait([prompt, callA, startA, own, done]).waiting).toBe(true)
-    expect(subagentWait([prompt, callA, startA, own, done, endA, backA, thinks])).toEqual({ waiting: false, wokeAt: '2026-10-01T10:00:10.000Z' })
+    expect(subagentWait([prompt, callA, startA, own, done])).toBe(true)
+    expect(subagentWait([prompt, callA, startA, own, done, endA, backA, thinks])).toBe(false)
   })
 
   test('the call that starts a subagent is the one its `call` names', () => {
     const call = ev({ type: 'action', label: 'spawn', id: 'item_1' }, '00:03')
     const start = ev({ type: 'subagent', id: 'item_1:t1', call: 'item_1', status: 'working' }, '00:03')
     const back = ev({ type: 'output', id: 'item_1', text: 'done' }, '00:09')
-    expect(subagentWait([prompt, start, call, back]).waiting).toBe(true)
+    expect(subagentWait([prompt, start, call, back])).toBe(true)
+    expect([...subagentStarts([prompt, start, call, back])]).toEqual([call])
   })
 })
 

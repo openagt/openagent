@@ -72,6 +72,20 @@ test('a name says what the work is, never that a name was asked for', () => {
   assert.equal(titleOf('Branch naming rules', 'how are branches named here?'), 'Branch naming rules')
 })
 
+test('a name that ends in the word "session" is the name before it', () => {
+  // Session ticket-platform/2026-12-08T02-03-11-044Z kept its whole prompt as its name: asked five
+  // times on this machine, Haiku answered "Log wording test session" three times, "Log wording test run" twice.
+  const asked = 'Log wording test, please ignore. Work only in a new temp folder, change nothing in the repo.\n1. Run exactly: cd . ; for i in 1 2 3 4; do sleep 5; done'
+  assert.equal(titleOf('Log wording test session', asked), 'Log wording test')
+  assert.equal(titleOf('Log wording test coding session', asked), 'Log wording test')
+  assert.equal(titleOf('Log wording test run', asked), 'Log wording test run')
+  // The word alone is no name, and one in the middle still says the name was asked for.
+  assert.equal(titleOf('Session', asked), undefined)
+  assert.equal(titleOf('Session naming test', asked), undefined)
+  // A session the person asked about keeps it.
+  assert.equal(titleOf('Login session', 'keep the login session for a week'), 'Login session')
+})
+
 test('a sentence is no name, and neither is an empty answer: the run keeps the person\'s words', () => {
   const asked = 'commit hello.sh'
   // What a coding agent answered when it was asked in the run's own checkout and looked around.
