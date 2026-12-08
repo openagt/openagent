@@ -58,9 +58,12 @@ describe("a session's box brings back the messages sent before (#2503)", () => {
     expect(holds()).toBe('')
   })
 
-  test('the caret goes to the end of the message brought back, and Enter sends it as it is', async () => {
+  test('↑ leaves the caret at the start of the message it brings back and ↓ at its end, and Enter sends it as it is', async () => {
     const { press, editor, box, onSubmit } = await renderBox()
     press('ArrowUp')
+    expect(editor.state.selection.from).toBe(1)
+    press('ArrowUp')
+    press('ArrowDown')
     expect(editor.state.selection.from).toBe(editor.state.doc.content.size - 1)
     act(() => void fireEvent.keyDown(box, { key: 'Enter' }))
     expect(onSubmit).toHaveBeenCalledWith('open PR now', expect.anything())
@@ -73,10 +76,10 @@ describe("a session's box brings back the messages sent before (#2503)", () => {
     expect(holds()).toBe('half a thought')
     act(() => void editor.commands.clearContent(true))
     press('ArrowUp')
-    act(() => void editor.commands.insertContent(' please'))
+    act(() => void editor.commands.insertContent('please, '))
     press('ArrowUp')
     press('ArrowDown')
-    expect(holds()).toBe('open PR now please')
+    expect(holds()).toBe('please, open PR now')
   })
 
   test('↓ in an empty box, a key held with another, or a session with nothing sent yet leaves the box as it is', async () => {

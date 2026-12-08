@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from 'tiptap-markdown'
 import { createDocument, type Editor, type JSONContent, type Range } from '@tiptap/core'
+import { Selection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
 import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
@@ -115,17 +116,20 @@ function insertToken(editor: Editor, range: Range, spec: TokenSpec): void {
     .run()
 }
 
+/** Where a loaded text leaves the caret: at its start, at its end, or not taken at all. */
+type Caret = 'start' | 'end' | false
+
 /**
  * Replace the editor content with a text. Takes the live editor instance (not a captured one),
  * so it works from the `/` menu — whose closures are built once on first render, when the
  * useEditor result is still null.
  */
-function applyTemplate(editor: Editor, text: string, focus = true): void {
+function applyTemplate(editor: Editor, text: string, caret: Caret = 'end'): void {
   editor.commands.setContent(text)
-  if (focus) editor.commands.focus('end')
   // Parsing the text as markdown drops a trailing space; a command loads as `/<name> ` so the
   // cursor waits after the space, where the `/` menu no longer matches and stays closed.
-  if (/\s$/.test(text)) editor.commands.insertContent({ type: 'text', text: ' ' })
+  if (/\s$/.test(text)) editor.commands.insertContentAt(Selection.atEnd(editor.state.doc).from, { type: 'text', text: ' ' })
+  if (caret) editor.commands.focus(caret)
 }
 
 /** The `/` menu's item that opens the panel saving what the box holds. */
@@ -209,9 +213,9 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   // Replacing a typed draft loads without a blocking confirm (#948): the replacement is one
   // undo step (history groups the draft separately after its ~500ms window), and the caller
   // gets `replaced` back so its note can say "undo brings it back".
-  const loadTemplateInto = (ed: Editor, text: string, focus = true): boolean => {
+  const loadTemplateInto = (ed: Editor, text: string, caret: Caret = 'end'): boolean => {
     const replaced = !ed.isEmpty
-    applyTemplate(ed, text, focus)
+    applyTemplate(ed, text, caret)
     // setContent emits no update, so the chips are reconciled here too.
     syncMentions(ed)
     onChangeRef.current(ed.storage.markdown.getMarkdown())
@@ -239,6 +243,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   }
   // ↑ (`step` -1) and ↓ (+1) through the sent messages, as Claude Code's box and T3 Code's take them: only from an empty box,
   // or one still showing a message they brought back, the caret on its first line for ↑ and its last for ↓; never over a draft.
+  // ↑ leaves the caret at the start of the message it brings back and ↓ at its end, as a shell's history does, so each
+  // further press in the same direction goes straight on to the next message, however many lines this one has.
   const recall = (view: EditorView, step: -1 | 1): boolean => {
     const ed = liveEditor.current
     const sentNow = sentRef.current
@@ -247,7 +253,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     const at = recalled.current?.at
     if (at === undefined) {
       if (step > 0 || !ed.isEmpty) return false
-      loadTemplateInto(ed, sentNow[sentNow.length - 1]!)
+      loadTemplateInto(ed, sentNow[sentNow.length - 1]!, 'start')
       recalled.current = { at: sentNow.length - 1, shows: ed.storage.markdown.getMarkdown() }
       return true
     }
@@ -259,7 +265,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       emptyBox(ed)
       return true
     }
-    loadTemplateInto(ed, sentNow[next]!)
+    loadTemplateInto(ed, sentNow[next]!, step < 0 ? 'start' : 'end')
     recalled.current = { at: next, shows: ed.storage.markdown.getMarkdown() }
     return true
   }
@@ -413,7 +419,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       editor.commands.insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, draft.content ?? [], { updateSelection: false })
     },
     focus: () => editor?.commands.focus('end'),
-    loadTemplate: (text: string, focus?: boolean) => (editor ? loadTemplateInto(editor, text, focus) : false),
+    loadTemplate: (text: string, focus = true) => (editor ? loadTemplateInto(editor, text, focus && 'end') : false),
     type: trigger => {
       if (!editor) return
       const before = editor.state.selection.$from.nodeBefore?.text ?? ''
@@ -444,7 +450,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     seeded.current = true
     // The draft beneath is no step of its own, so the undo of the load ends on it, not on an empty box.
     if (replacedText) editor.chain().setMeta('addToHistory', false).setContent(replacedText).run()
-    loadTemplateInto(editor, initialText, initialFocus && keysUntaken())
+    loadTemplateInto(editor, initialText, initialFocus && keysUntaken() && 'end')
   }, [editor, initialText])
 
   // The placeholder says new words where the box is given them (a session's box says another once it waits on an answer).
