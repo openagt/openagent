@@ -152,7 +152,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
         const all = [...open, ...opened]
         const items = [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf)), ...copyRequestsWaiting(runs, requestsRead())]
-        args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
+        args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, number: pr.number, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.

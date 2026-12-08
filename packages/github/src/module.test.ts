@@ -276,17 +276,18 @@ test("a session sent one task after another waits on the person with each reques
 test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of OpenAgent's accounts of theirs does", async () => {
   const pr = (number: number, author?: string) => ({ number, title: `Request ${number}`, url: `https://github.com/vikejs/vike/pull/${number}`, isDraft: false, createdAt: '2026-12-01T10:00:00Z', ...(author !== undefined ? { author } : {}) })
   const open = [pr(3813, 'nitedani-agent'), pr(3727, 'nitedani-agent'), pr(3257, 'a-contributor'), pr(3800), pr(3820, 'suleimansh-agent')]
-  const read: string[][] = []
+  const read: { url: string; number?: number }[][] = []
   const attention = githubModule({
     onGithub: async () => true,
     openRequests: async () => open,
     requestStates: async () => undefined,
     agentLogins: async () => ['suleimansh-agent'],
   }).hooks['app.attention']!
-  const items = await attention({ project: SHOP, pullRequestsRead: (prs: readonly { url: string }[]) => read.push(prs.map(one => one.url)) } as never, { runs: async () => [] } as never)
+  const items = await attention({ project: SHOP, pullRequestsRead: (prs: readonly { url: string; number?: number }[]) => read.push([...prs]) } as never, { runs: async () => [] } as never)
   assert.deepEqual(items.map(item => item.detail), ['#3820'])
-  // Every open request is still read: a run's row is marked by it all the same.
-  assert.equal(read.at(-1)?.length, open.length)
+  // Every open request is still read: a run's row is marked by it all the same. With its number: one read as a run's stays its run's by it (vike #3858).
+  const said = read.at(-1)?.filter(pr => open.some(one => one.url === pr.url)) ?? []
+  assert.deepEqual(said.map(pr => pr.number), open.map(pr => pr.number))
 })
 
 test("a pull request with no session that the person opened by hand, with their own GitHub login, is not OpenAgent's: it does not wait on them; one OpenAgent's account on this machine opened does", async () => {

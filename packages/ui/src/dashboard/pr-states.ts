@@ -16,12 +16,19 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     const before = known.get(pr.url)
     const counted = pr.additions !== undefined && pr.deletions !== undefined
     if (before?.state !== pr.state || (counted && (before.additions !== pr.additions || before.deletions !== pr.deletions)) || (pr.run !== undefined && pr.run !== before?.run)) moved = true
-    // Whose run it is stays known when a later read does not say it, and its copy with it: a project's listing knows no runs.
-    const run = pr.run ?? before?.run
-    const repo = pr.run !== undefined ? pr.repo : before?.repo
-    // So do its lines added and taken out: the list of what waits on the person names its open requests without them.
-    const lines = counted ? {} : before?.additions !== undefined && before.deletions !== undefined ? { additions: before.additions, deletions: before.deletions } : {}
-    known.set(pr.url, { ...pr, ...lines, ...(run !== undefined ? { run } : {}), ...(repo !== undefined ? { repo } : {}) })
+    // What a later read does not say stays as the read before said it: a project's listing of what waits on the person
+    // names its open requests without their numbers, their lines or whose run each is. Replaced whole, a session's
+    // request read as its own left its row at each such listing, and came back at its next read (vike #3858, #2577).
+    const said = Object.fromEntries(Object.entries(pr).filter(([, value]) => value !== undefined)) as PullRequestRead
+    const kept: PullRequestRead = { ...before, ...said }
+    // Its lines go together: a read that counted them says both.
+    if (!counted && (kept.additions === undefined || kept.deletions === undefined)) {
+      delete kept.additions
+      delete kept.deletions
+    }
+    // A read that names a run names its copy, or none: the run's own project's.
+    if (pr.run !== undefined && pr.repo === undefined) delete kept.repo
+    known.set(pr.url, kept)
   }
   if (moved) for (const listener of [...listeners]) listener()
 }
