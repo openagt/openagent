@@ -1,4 +1,4 @@
-import { freshOriginMain, originGit } from '@openagt/git-branches'
+import { originGit, originMainRefreshing } from '@openagt/git-branches'
 import { PICKED_PROFILE, PROFILES, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
 import { read, type RpcHost } from '@openagt/hooks/rpc'
 import type { UiCommand } from '@openagt/hooks/ui'
@@ -53,10 +53,14 @@ export interface SkillChoices {
   profile: { without?: string[]; project?: SkillsOptions['project'] }
 }
 
-/** The ref a new session gets, using the same refresh as the project's folder notice. */
+/**
+ * The ref a new session gets, refreshed as the project's folder notice refreshes it; while it was
+ * refreshed lately, as this clone has it now, the next refresh going on behind the answer
+ * (`originMainRefreshing`): a switch between sessions waits on no network for it.
+ */
 async function launcherMain(host: RpcHost): Promise<string | undefined> {
   const origin = await originGit(host.root, remote => host.gitAccess(remote))
-  const ref = await freshOriginMain(host.root, { origin })
+  const ref = await originMainRefreshing(host.root, { origin })
   return ref === undefined ? undefined : `refs/remotes/${ref}`
 }
 

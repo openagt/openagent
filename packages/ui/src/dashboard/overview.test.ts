@@ -4,13 +4,7 @@ import { buildOverview, buildRecentAgents } from './overview.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
-const project = (id: string, path: string, lastActivityAt?: string): ProjectSummary => ({
-  id,
-  path,
-  addedAt: '2026-01-01T00:00:00.000Z',
-  name: id,
-  ...(lastActivityAt ? { lastActivityAt } : {}),
-})
+const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 
 const meta = (status: AgentMeta['status'], intent: string, updatedAt: string): AgentMeta =>
   ({ version: 1, status, id: 'r', startedAt: updatedAt, updatedAt, intent }) as AgentMeta
@@ -33,22 +27,29 @@ test('buildOverview surfaces only running runs, most-recently-updated first', as
   )
 })
 
-test('buildOverview lists recent projects newest-first (capped at 5)', async () => {
-  const projects = Array.from({ length: 7 }, (_, i) =>
-    project(`p${i}`, `/p${i}`, `2026-07-${String(10 + i).padStart(2, '0')}T00:00:00Z`),
-  )
-  const overview = await buildOverview(projects, { agents: async () => [] })
+test('buildOverview lists recent projects newest-first (capped at 5), by their newest run', async () => {
+  const projects = Array.from({ length: 7 }, (_, i) => project(`p${i}`, `/p${i}`))
+  const day = (path: string): string => `2026-07-${String(10 + Number(path.slice(2))).padStart(2, '0')}T00:00:00Z`
+  const overview = await buildOverview(projects, { agents: async ({ path }) => [{ ...meta('done', 'an older one', '2026-07-01T00:00:00Z'), id: `${path}-old` }, { ...meta('done', 'the newest', day(path)), id: path }] })
   assert.equal(overview.active.length, 0)
-  assert.equal(overview.recent.length, 5)
   assert.deepEqual(
-    overview.recent.map(r => r.projectId),
-    ['p6', 'p5', 'p4', 'p3', 'p2'], // newest-first, top 5
+    overview.recent.map(r => [r.projectId, r.lastActivityAt]),
+    [
+      ['p6', '2026-07-16T00:00:00Z'], // newest-first, top 5
+      ['p5', '2026-07-15T00:00:00Z'],
+      ['p4', '2026-07-14T00:00:00Z'],
+      ['p3', '2026-07-13T00:00:00Z'],
+      ['p2', '2026-07-12T00:00:00Z'],
+    ],
   )
 })
 
-test('buildOverview omits projects with no activity from recent', async () => {
-  const overview = await buildOverview([project('a', '/a'), project('b', '/b', '2026-07-13T00:00:00Z')], {
-    agents: async () => [],
+test('buildOverview omits projects with no run, and one whose runs cannot be read, from recent', async () => {
+  const overview = await buildOverview([project('a', '/a'), project('b', '/b'), project('c', '/c')], {
+    agents: async ({ path }) => {
+      if (path === '/c') throw new Error('unreadable')
+      return path === '/b' ? [meta('done', 'one', '2026-07-13T00:00:00Z')] : []
+    },
   })
   assert.deepEqual(overview.recent.map(r => r.projectId), ['b'])
 })

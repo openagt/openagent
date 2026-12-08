@@ -2,8 +2,7 @@ import { basename } from 'node:path'
 import { type ProjectColor, type ProjectRecord, projectNameOf, repositoryAddress, sessionsHome } from '@openagt/hooks'
 import { listProjects } from '../distribution-hooks.js'
 import { nodeFs } from '../node-fs.js'
-import { readRuns, type AgentMeta } from '../store/index.js'
-import { contextHosts } from '../dashboard-rpc/context.js'
+import type { AgentMeta } from '../store/index.js'
 import type { ProjectError, ProjectNote } from '../project-state.js'
 import { SESSIONS_ID } from '../project-address.js'
 
@@ -36,7 +35,11 @@ export interface ProjectSummary {
   repos?: string[]
   /** Its repository's address, origin's (`git.example.com/me/shop`), as the hooks name it; none for a project with no remote. */
   remote?: string
-  /** ISO timestamp of the project's newest activity: its most recent session. */
+  /**
+   * ISO timestamp of the project's newest activity: its most recent session ({@link lastActivityOf}).
+   * Not part of the summary itself: the dashboard's project list attaches it, as it does `errors`,
+   * so finding a project by its id reads none of its runs.
+   */
   lastActivityAt?: string
   /**
    * What the person has to fix in the project (#1500), as the modules on in it say — absent when
@@ -69,8 +72,6 @@ export interface ProjectionRead<T> {
 
 /** Injectable readers so {@link summarizeProject} is unit-testable off disk. */
 export interface SummarizeDeps {
-  /** The project's runs, newest-first: its hosts' by default. */
-  readAgents?: (record: ProjectRecord) => Promise<AgentMeta[]>
   /** The project's name. Defaults to {@link projectNameOf}: its repository's. */
   name?: (path: string) => Promise<string>
   /** Its repository's address. Defaults to {@link repositoryAddress}: origin's. */
@@ -78,20 +79,13 @@ export interface SummarizeDeps {
 }
 
 /**
- * Derive a {@link ProjectSummary} from a record of the list: its name (its repository's), its
- * repository's address, and its last activity. Forgiving: a failed read reads as a project with
- * no activity, never a throw.
- *
- * Activity is the sessions themselves (B3). It used to be the newest of those and the latest
- * `LOGS.md` entry — a committed markdown re-narration of the same sessions, which could only ever
- * be older than the agent it described.
+ * Derive a {@link ProjectSummary} from a record of the list: its name (its repository's) and its
+ * repository's address. Forgiving: a failed read reads as a project named by its folder with no
+ * address, never a throw. It reads none of the project's runs: every call that names a project by
+ * its id finds it on this list, and a switch between two sessions read every run of every project
+ * six times for it.
  */
 export async function summarizeProject(record: ProjectRecord, deps: SummarizeDeps = {}): Promise<ProjectSummary> {
-  const loadAgents = deps.readAgents ?? (project => readRuns(contextHosts(), { id: project.id, name: basename(project.path), dir: project.path }))
-  const agents = await loadAgents(record).catch(() => [] as AgentMeta[])
-  // ISO timestamps sort chronologically.
-  const agentActivity = agents.map(r => r.updatedAt || r.startedAt).filter(Boolean)
-  const lastActivityAt = agentActivity.filter((a): a is string => !!a).sort().at(-1)
   const summary: ProjectSummary = {
     id: record.id,
     path: record.path,
@@ -103,10 +97,23 @@ export async function summarizeProject(record: ProjectRecord, deps: SummarizeDep
     ...(record.logo !== undefined ? { logo: record.logo } : {}),
     ...(record.repos !== undefined ? { repos: record.repos } : {}),
   }
-  if (lastActivityAt) summary.lastActivityAt = lastActivityAt
   const remote = await (deps.remote ?? (path => repositoryAddress(path)))(record.path).catch(() => undefined)
   if (remote !== undefined) summary.remote = remote
   return summary
+}
+
+/**
+ * When a project was last active: its newest session's last word, none for a project with no run.
+ * The sessions are the history (B3): it used to be the newest of those and the latest `LOGS.md`
+ * entry, a committed re-narration of the same sessions that could only ever be older.
+ */
+export function lastActivityOf(runs: readonly AgentMeta[]): string | undefined {
+  // ISO timestamps sort chronologically.
+  return runs
+    .map(run => run.updatedAt || run.startedAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
 }
 
 /**

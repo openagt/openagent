@@ -1,5 +1,15 @@
 import { posix } from 'node:path'
-import type { GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, type GitRunner } from '@openagt/hooks'
+
+/**
+ * git as it is asked about the commit a ref names: what it answers stands while the ref does
+ * (`keptGit`), since what a commit holds never changes, and every git started holds the daemon
+ * while it forks. For a ref by its full name (`refs/remotes/origin/main`), in the repository's top
+ * folder: any other spelling names no file to watch, and is asked each time.
+ */
+export function gitAt(ref: string, git: GitRunner): GitRunner {
+  return ref.startsWith('refs/') ? (args, cwd) => keptGit(git, args, cwd, folders => refFiles(folders.common, ref)) : git
+}
 
 interface Entry {
   mode: string
