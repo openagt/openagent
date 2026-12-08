@@ -98,8 +98,11 @@ export function BoxMenu({
   const labelOf = useProjectLabel()
   const launcher = controls.in === 'launcher'
   const agentPicks = launcher && controls.projectId === SESSIONS_ID
-  const project = projects.find(one => one.id === controls.projectId)
-  const projectName = project ? (project.label ?? labelOf(project.id, project.name)) : undefined
+  // A session with no project says the projects it has a copy of, the first by its mark, as a project's session says its project.
+  const nameOf = (one: (typeof projects)[number]) => one.label ?? labelOf(one.id, one.name)
+  const copied = controls.under?.flatMap(id => projects.filter(one => one.id === id)) ?? []
+  const project = projects.find(one => one.id === controls.projectId) ?? copied[0]
+  const projectName = copied.length > 0 ? copied.map(nameOf).join(', ') : project && nameOf(project)
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
   const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
@@ -112,7 +115,7 @@ export function BoxMenu({
           <Sparkles className="size-3" aria-hidden />
         </ProjectMark>
       ) : (
-        project && <ProjectMark project={{ ...project, name: projectName ?? project.name }} />
+        project && <ProjectMark project={{ ...project, name: nameOf(project) }} />
       )}
       {(agentPicks || projectName) && <span className="mr-1 min-w-0 truncate text-foreground">{agentPicks ? 'Any projects' : projectName}</span>}
       {entries.map((entry, i) => (

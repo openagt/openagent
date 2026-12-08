@@ -77,6 +77,7 @@ export function AgentComposer({
   overBox,
   options,
   codingAccount,
+  under,
   sent,
 }: {
   projectId: string
@@ -106,6 +107,8 @@ export function AgentComposer({
   contextSet?: ContextSet | undefined
   /** How far the run takes its work, as its record says (`commit`, `branch`, `pr`, `merge`); absent, none. The "Auto" menu shows it and changes it from the next message on. */
   publish?: string | undefined
+  /** A session with no project: the projects it has a copy of, by id, which the button under the box says. */
+  under?: readonly string[] | undefined
   /** The row above the box: where the session started. */
   row?: ReactNode
   /** What stands right on the box, under that row: the messages queued for after the turn. */
@@ -174,7 +177,7 @@ export function AgentComposer({
   // (a repo to copy in, say), which goes with it and is dropped once it went.
   const [next, setNext] = useState<RunOptions | null>(null)
   useEffect(() => setNext(null), [agentId])
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy }
+  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])
