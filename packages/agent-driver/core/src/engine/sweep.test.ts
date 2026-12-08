@@ -1,14 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { findRun } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
 import { type RunCard } from '../record.js'
 import { createCheckout, worktreePath } from '@openagt/git-branches'
+import { restartedPrompt } from '@openagt/hooks'
+import { takeInbox } from '../inbox.js'
 import { hideLiveDir, liveDir, readLiveCard } from './live-card.js'
 import { markerCard, writeMarker } from './records.js'
-import { acquireRunLock, runStderrPath } from './run-lock.js'
+import { acquireRunLock, runStderrPath, waitingPath } from './run-lock.js'
+import { PAUSED_DETAIL } from './session.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
@@ -68,6 +71,41 @@ test('a running checkout under a dead pid on this machine is ended, recorded fai
     assert.equal((await readLiveCard(worktreePath(repo, 'alive'), 'alive'))?.status, 'running')
     assert.equal((await readLiveCard(worktreePath(repo, 'elsewhere'), 'elsewhere'))?.status, 'running')
     assert.equal((await findRun(repo, 'elsewhere'))?.status, 'running')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a run at work when the machine went down goes on by itself once it is up, as after a restart: paused, told what was cut off, resumed once; one whose process died after the boot failed, its died line read after the NUL bytes the machine left', async () => {
+  // 2026-12-08: a hard reset at 14:32 UTC. Three runs at work then: one was recorded failed and stayed
+  // so until a person wrote to it; the two that had written in the reset's last seconds were recorded
+  // failed with no line saying so: the line came after the NUL bytes those writes left, and never read.
+  const repo = await testRepo()
+  try {
+    const booted = new Date('2026-09-16T14:20:00.000Z')
+    for (const id of ['down', 'after']) await liveRun(repo, id, 'this-box', 999_999)
+    // The run that died on its own began its leg after the boot.
+    const card = join(liveDir(worktreePath(repo, 'after')), logCardFile('after'))
+    await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), turnStartedAt: '2026-09-16T14:25:00.000Z' }))
+    const working = [
+      { kind: 'action', label: 'Bash', detail: 'pnpm test:changed', id: 'call-1', at: '2026-09-16T14:03:00.000Z' },
+      { kind: 'action', label: 'Bash', detail: 'git status', id: 'call-2', at: '2026-09-16T14:03:01.000Z' },
+      { kind: 'output', id: 'call-2', text: '', at: '2026-09-16T14:03:02.000Z' },
+      { kind: 'background', tasks: [{ id: 'b1', since: '2026-09-16T14:03:03.000Z', description: 'the dev server', command: 'pnpm dev' }], at: '2026-09-16T14:03:03.000Z' },
+    ]
+    for (const id of ['down', 'after']) await appendFile(join(liveDir(worktreePath(repo, id)), logDiaryFile(id)), working.map(l => JSON.stringify(l) + '\n').join('') + '\0'.repeat(339))
+    const asked: unknown[] = []
+    const deps = { host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
+    const result = await sweep(repo, deps)
+    assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
+    assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: 'its process died before the run ended' })
+    assert.deepEqual((await readUntimedDiary(repo, 'down')).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } })
+    assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }], 'the restart line first, with what the machine cut off')
+    assert.deepEqual(asked, [[repo, { id: 'down', inbox: true }]])
+    assert.ok(result.kept.some(k => k.id === 'down' && k.reason === 'paused'), 'its checkout is where it goes on')
+    // The next tick finds it as it left it: not resumed again.
+    await sweep(repo, deps)
+    assert.equal(asked.length, 1)
   } finally {
     await removeRepo(repo)
   }

@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type AppContext } from '@openagt/hooks'
 import { isPidAlive } from './run-lock.js'
-import { sweep } from './sweep.js'
+import { machineBooted, sweep } from './sweep.js'
 import { projectFolders } from './records.js'
 
 // The sessions with no project work in the sessions home, each in a folder of its own
@@ -19,7 +19,7 @@ export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings'>, log:
   const logs = { projects: projectFolders(async () => app.settings) }
   let sweeping: Promise<unknown> = Promise.resolve()
   const once = (): void => {
-    sweeping = sweeping.then(() => sweep(home, { host: hostname(), isAlive: isPidAlive, log, logs })).catch((err: unknown) => log(`[openagent] the sessions home could not be swept: ${errorMessage(err)}`))
+    sweeping = sweeping.then(() => sweep(home, { host: hostname(), isAlive: isPidAlive, bootedAt: machineBooted(), log, logs })).catch((err: unknown) => log(`[openagent] the sessions home could not be swept: ${errorMessage(err)}`))
   }
   once()
   const timer = setInterval(once, SWEEP_EVERY_MS)

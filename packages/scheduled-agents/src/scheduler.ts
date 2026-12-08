@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
+import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
@@ -125,7 +125,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    sweep: () => sweep(repo, { host, isAlive: isPidAlive, now, git, log }),
+    sweep: () => sweep(repo, { host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
     check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo), command),
