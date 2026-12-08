@@ -78,9 +78,11 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
   const [starting, setStarting] = useState<{ projectId: string; prompt: string } | null>(null)
   const only = projects.length === 1 ? projects[0] : undefined
 
-  // A ticked ticket the filters hide is neither counted nor acted on, and comes back ticked with its row.
+  const board = view.layout === 'board'
+  // A ticked ticket the filters hide is neither counted nor acted on, and comes back ticked with its row; the board ticks none,
+  // and the list's ticks come back with it.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const selectedShown = flatRows.filter(r => selected.has(keyOf(r)))
+  const selectedShown = board ? [] : flatRows.filter(r => selected.has(keyOf(r)))
   const hasSelection = selectedShown.length > 0
   // Escape hands the page back, as the bar's clear does, unless something open took the key first.
   useEffect(() => {
@@ -138,6 +140,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
   return (
     <Page
       title="Tickets"
+      wide={board}
       description={
         <>
           {only ? 'The backlog' : 'Every project’s backlog'} agents plan from, read from <code className="rounded-sm bg-muted px-1 font-mono text-xs">tickets/</code>.
@@ -157,7 +160,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
         {groups =>
           groups.length === 0 ? (
             <Empty title="No project has the tickets package." />
-          ) : groups.length > 1 && view.group === 'project' ? (
+          ) : groups.length > 1 && view.group === 'project' && !board ? (
             // A part per project, each with its own presses: the page's head cannot hold one project's.
             <div className="space-y-8">
               {groups.map(g => (
@@ -174,7 +177,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
               ))}
             </div>
           ) : groups.length > 1 ? (
-            // One list across projects, each row saying its own.
+            // One list or board across projects, each row or card saying its own.
             <div className="space-y-4">
               {groups
                 .filter(g => g.error !== undefined)
@@ -186,13 +189,14 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
               {rows.length === 0 ? (
                 <Empty title="No project has a ticket yet." />
               ) : (
-                <TicketsPanel projectId="" rows={flatRows.map(r => listed(r, true))} hiddenByFilter={rows.length - visible.length} onClearFilters={clearFilters} {...rowsProps} />
+                <TicketsPanel projectId="" rows={flatRows.map(r => listed(r, true))} layout={view.layout} hiddenByFilter={rows.length - visible.length} onClearFilters={clearFilters} {...rowsProps} />
               )}
             </div>
           ) : (
             <TicketsPanel
               projectId={groups[0]!.projectId}
               rows={flatRows.map(r => listed(r, false))}
+              layout={view.layout}
               error={groups[0]!.error}
               hiddenByFilter={rows.length - visible.length}
               onClearFilters={clearFilters}
@@ -202,7 +206,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
         }
       </Slot>
       {/* The selection bar's room at the list's end, 16 under it, kept whether or not a row is ticked, so ticking moves nothing. */}
-      <div aria-hidden className="h-13 max-md:h-38" />
+      {!board && <div aria-hidden className="h-13 max-md:h-38" />}
       {barRows.length > 0 && (
         <SelectionBar
           leaving={!hasSelection}

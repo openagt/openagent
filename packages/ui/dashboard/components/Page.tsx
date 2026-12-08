@@ -17,9 +17,9 @@ import { cn } from '../lib/utils.js'
  * leaves: a page's title starts at the same x on every page. What is read in it (a ticket's text)
  * is 720 at most, from its left edge.
  */
-export function PageColumn({ children }: { children: ReactNode }) {
+export function PageColumn({ wide = false, children }: { /** 1440 at most: a page whose parts stand side by side (the Tickets' board). */ wide?: boolean; children: ReactNode }) {
   // 32 around it on a wide screen, 24 on a tablet, 16 on a phone.
-  return <div className="mx-auto w-full max-w-240 lg:p-8 md:max-lg:p-6 max-md:p-4">{children}</div>
+  return <div className={cn('mx-auto w-full lg:p-8 md:max-lg:p-6 max-md:p-4', wide ? 'max-w-360' : 'max-w-240')}>{children}</div>
 }
 
 /**
@@ -50,6 +50,7 @@ export function Page({
   line,
   actions,
   bar,
+  wide = false,
   children,
 }: {
   title: string
@@ -62,13 +63,15 @@ export function Page({
   actions?: ReactNode
   /** Under the header: a bar of the page's own (the Tickets' filters). */
   bar?: ReactNode
+  /** The column 1440 wide at most, not 960 ({@link PageColumn}): what it shows stands side by side (the Tickets' board). */
+  wide?: boolean
   children: ReactNode
 }) {
   const phoneCount = useContext(PhoneBarCount)
   return (
     <div className="relative @container">
       <SidebarCorner />
-    <PageColumn>
+    <PageColumn wide={wide}>
       {count !== undefined && phoneCount !== null && createPortal(count, phoneCount)}
       <header className="mb-6 max-md:mb-4">
         {/* A phone's bar names the page and says its count: there this block shows only the buttons and the line, and is said alone when it has neither, taking no room. */}

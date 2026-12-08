@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState, type ReactElement } from 'react'
 import { useAction, useModuleHost } from '@openagt/ui/module'
 import { configureFirst, openMenu } from '../../ui/dashboard/test-utils.js'
 import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { planTicketPrompt, workOnTicketPrompt } from '../src/module.js'
 import type { WorkspaceTicket } from './lib/types.js'
+import type { TicketsLayout } from './lib/ticket-filter.js'
 import { fakeHost, renderWithHost, type FakeHost } from './test-host.js'
-import { GROUP_BY_STAGE_FROM, ProjectTicketsPresses, TicketsPanel, type ListedTicket } from './TicketsPanel.js'
+import { ProjectTicketsPresses, TicketsPanel, type ListedTicket } from './TicketsPanel.js'
 
 // The panel reaches the dashboard through the host: a run started with `startRun` (which lands
 // on the run itself), a launcher opened with `configureRun`, and the last-update stamp read with
@@ -31,8 +32,9 @@ const ticket = (over: Partial<WorkspaceTicket> = {}): WorkspaceTicket => ({
 })
 
 /** One project's list as the page wires it: its starts go to the row's project, as the page's do. */
-function Rows({ tickets, hiddenByFilter, isSelected, onToggleSelect, onOpen = () => {}, onTopic, onClaimed }: {
+function Rows({ tickets, layout, hiddenByFilter, isSelected, onToggleSelect, onOpen = () => {}, onTopic, onClaimed }: {
   tickets: WorkspaceTicket[]
+  layout?: TicketsLayout
   hiddenByFilter?: number
   isSelected?: (row: ListedTicket) => boolean
   onToggleSelect?: (row: ListedTicket) => void
@@ -49,6 +51,7 @@ function Rows({ tickets, hiddenByFilter, isSelected, onToggleSelect, onOpen = ()
       <TicketsPanel
         projectId="p1"
         rows={tickets.map(t => ({ projectId: 'p1', ticket: t }))}
+        {...(layout !== undefined ? { layout } : {})}
         {...(hiddenByFilter !== undefined ? { hiddenByFilter } : {})}
         busy={busy}
         starting={starting}
@@ -134,8 +137,12 @@ describe('the tickets list', () => {
     for (const title of ['Reviewed', 'Blocked', 'Planned too']) {
       expect(screen.queryByRole('button', { name: new RegExp(`other ways to (work on|plan) ${title}`, 'i') })).toBeNull()
     }
-    expect(screen.getByText('In review').closest('[title]')?.getAttribute('title')).toBe('In review: #12')
-    expect(screen.getAllByText('Waiting')[0]?.closest('[title]')?.getAttribute('title')).toBe('Waiting: the vendor answer')
+    // Grouped by stage: the waiting rows keep their word with its mark, saying what they wait on.
+    expect(within(screen.getByRole('region', { name: 'Waiting' })).getAllByText('Waiting', { selector: 'li *' })[0]?.closest('[title]')?.getAttribute('title')).toBe('Waiting: the vendor answer')
+    cleanup()
+    // Alone, the row in review says it, and its pull request.
+    render(<Rows tickets={[ticket({ file: 'a.md', title: 'Reviewed', pr: { label: '#12', url: 'https://example.com/pull/12' } })]} />)
+    expect((await screen.findByText('In review')).closest('[title]')?.getAttribute('title')).toBe('In review: #12')
   })
 
   test('a claimed ticket offers no start and no plan: an agent is on it', async () => {
@@ -253,11 +260,13 @@ describe('the tickets list', () => {
     expect(onOpen).toHaveBeenCalledWith({ projectId: 'p1', ticket: expect.objectContaining({ file: '2026-07-20_do-the-thing.md' }) })
   })
 
-  test('a long list in more than one stage is grouped by stage, in the order agents take them; a short one is one card', async () => {
-    const many = Array.from({ length: GROUP_BY_STAGE_FROM }, (_, i) =>
-      ticket({ file: `t${i}.md`, title: `Ticket ${i}`, planned: i % 2 === 0, ...(i === 5 ? { locked: true, lockedBy: 'agent-1' } : {}) }),
-    )
-    render(<Rows tickets={many} />)
+  test('a list in more than one stage is grouped by stage, in the order agents take them, however short; one in a single stage is one card', async () => {
+    const few = [
+      ticket({ file: 'a.md', title: 'Ticket A', planned: true }),
+      ticket({ file: 'b.md', title: 'Ticket B' }),
+      ticket({ file: 'c.md', title: 'Ticket C', locked: true, lockedBy: 'agent-1' }),
+    ]
+    render(<Rows tickets={few} />)
     const headings = (await screen.findAllByRole('heading')).map(h => h.textContent)
     expect(headings).toEqual(['Claimed', 'Planned', 'Unplanned'])
     // A part's name says its rows' stage: they do not say it again.
@@ -268,8 +277,8 @@ describe('the tickets list', () => {
     expect(claimed.getByText('agent-1', { selector: 'li *' }).parentElement!.querySelector('svg')).not.toBeNull()
     expect(claimed.queryByText('Claimed', { selector: 'li *' })).toBeNull()
     cleanup()
-    render(<Rows tickets={many.slice(0, GROUP_BY_STAGE_FROM - 1)} />)
-    await screen.findByText('Ticket 0')
+    render(<Rows tickets={[few[1]!, ticket({ file: 'd.md', title: 'Ticket D' })]} />)
+    await screen.findByText('Ticket B')
     expect(screen.queryAllByRole('heading')).toEqual([])
   })
 
@@ -299,7 +308,7 @@ describe('the tickets list', () => {
     expect(screen.queryByRole('button', { name: /^Plan/ })).toBeNull()
   })
 
-  test('on a phone, where a row offers no menu, every queued row says so on its second line, after its stage', async () => {
+  test('on a phone, where a row offers no menu, every queued row says so on its second line, after its stage where the row says it', async () => {
     // jsdom has no matchMedia: a phone's width is the one query that matches.
     const before = window.matchMedia
     window.matchMedia = query => ({ matches: query === '(width < 48rem)', media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList
@@ -310,7 +319,8 @@ describe('the tickets list', () => {
       await waitFor(() => expect(screen.getAllByText('Queued')).toHaveLength(2))
       const line = (title: string) => screen.getByText(title).closest('li')!.textContent
       expect(line('Do the thing')).toMatch(/agent-1·\s*Queued$/)
-      expect(line('Offered')).toMatch(/Unplanned·\s*Queued$/)
+      // In the Unplanned part, which names its stage.
+      expect(line('Offered')).toMatch(/^Offered\s*Queued$/)
       expect(line('Not queued')).not.toContain('Queued')
     } finally {
       window.matchMedia = before
@@ -375,3 +385,74 @@ describe("a project's own presses", () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['new'], 'p1')
   })
 })
+
+describe('the tickets board', () => {
+  const board = [
+    ticket({ file: 'a.md', title: 'Planned one', planned: true, priority: '8', topics: ['ui'] }),
+    ticket({ file: 'b.md', title: 'Unplanned one' }),
+    ticket({ file: 'c.md', title: 'Claimed one', planned: true, locked: true, lockedBy: 'agent-1' }),
+    ticket({ file: 'd.md', title: 'Waiting one', waiting: 'the API key' }),
+  ]
+  const column = (name: string) => screen.getByRole('region', { name })
+
+  test('a column per stage, the way a ticket goes, an empty one too, each with its count; a card per ticket in its column', async () => {
+    render(<Rows tickets={board} layout="board" />)
+    await screen.findByText('Planned one')
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Unplanned', 'Planned', 'Claimed', 'In review', 'Waiting'])
+    expect(within(column('Planned')).getByText('Planned one')).toBeTruthy()
+    expect(within(column('Claimed')).getByText('agent-1')).toBeTruthy()
+    expect(within(column('Waiting')).getByText('the API key')).toBeTruthy()
+    expect(within(column('In review')).getByText('No tickets')).toBeTruthy()
+    expect(within(column('Unplanned')).getByText('1')).toBeTruthy()
+    expect(within(column('Planned')).getByText('P8')).toBeTruthy()
+  })
+
+  test("a planned card's Start starts an agent on its work, as its row's does; no other card offers one", async () => {
+    render(<Rows tickets={board} layout="board" />)
+    fireEvent.click(await within(column('Planned')).findByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(started()).toEqual([['p1', workOnTicketPrompt('a.md')]]))
+    expect(screen.getAllByRole('button', { name: 'Start' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Plan/ })).toBeNull()
+  })
+
+  test('a planned card dropped into Claimed starts an agent on its work; dropped anywhere else, or another card into Claimed, nothing', async () => {
+    render(<Rows tickets={board} layout="board" />)
+    const card = (title: string) => screen.getByText(title).closest('li')!
+    await screen.findByText('Planned one')
+    // Only a planned card can be taken up.
+    expect(card('Planned one').getAttribute('draggable')).toBe('true')
+    expect(card('Unplanned one').getAttribute('draggable')).toBe('false')
+    expect(card('Claimed one').getAttribute('draggable')).toBe('false')
+    // Over any other column, the drop is refused: the column does not take it.
+    fireEvent.dragStart(card('Planned one'), { dataTransfer: dataTransfer() })
+    for (const name of ['Unplanned', 'Planned', 'In review', 'Waiting']) {
+      const over = createEvent.dragOver(column(name), { dataTransfer: dataTransfer() })
+      fireEvent(column(name), over)
+      expect(over.defaultPrevented).toBe(false)
+    }
+    fireEvent.drop(column('Waiting'), { dataTransfer: dataTransfer() })
+    fireEvent.dragEnd(card('Planned one'))
+    expect(host.startRun).not.toHaveBeenCalled()
+    // Into Claimed it is taken, and the agent starts.
+    fireEvent.dragStart(card('Planned one'), { dataTransfer: dataTransfer() })
+    expect(within(column('Claimed')).getByText('Drop to start an agent on it')).toBeTruthy()
+    const over = createEvent.dragOver(column('Claimed'), { dataTransfer: dataTransfer() })
+    fireEvent(column('Claimed'), over)
+    expect(over.defaultPrevented).toBe(true)
+    fireEvent.drop(column('Claimed'), { dataTransfer: dataTransfer() })
+    await waitFor(() => expect(started()).toEqual([['p1', workOnTicketPrompt('a.md')]]))
+    expect(screen.queryByText('Drop to start an agent on it')).toBeNull()
+  })
+
+  test('a card opens its ticket', async () => {
+    const onOpen = vi.fn()
+    render(<Rows tickets={board} layout="board" onOpen={onOpen} />)
+    fireEvent.click(await screen.findByText('Waiting one'))
+    expect(onOpen).toHaveBeenCalledWith({ projectId: 'p1', ticket: expect.objectContaining({ file: 'd.md' }) })
+  })
+})
+
+/** What a drag carries, as jsdom has none. */
+function dataTransfer() {
+  return { effectAllowed: 'all', dropEffect: 'none', setData: () => {}, getData: () => '', types: [] }
+}

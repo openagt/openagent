@@ -23,6 +23,7 @@ import {
   type SortKey,
   type TicketFilters,
   type TicketRow,
+  type TicketsLayout,
   type TicketsView,
 } from './lib/ticket-filter.js'
 import {
@@ -34,6 +35,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   RangeSlider,
+  Segmented,
   Separator,
   DropdownMenu,
   DropdownMenuContent,
@@ -361,7 +363,7 @@ export function TicketFilterBar({
             {DIR_LABELS[view.sort.key][dir]}
           </DropdownMenuCheckboxItem>
         ))}
-        {spansProjects && (
+        {spansProjects && view.layout === 'list' && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem
@@ -374,6 +376,20 @@ export function TicketFilterBar({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+
+  // The list or the board, beside the search; on a phone beside the sort.
+  const layout = (
+    <Segmented<TicketsLayout>
+      label="Show the tickets as"
+      value={view.layout}
+      options={[
+        { value: 'list', label: 'List' },
+        { value: 'board', label: 'Board', description: 'A column per stage, a card per ticket' },
+      ]}
+      onChange={next => onChange({ ...view, layout: next })}
+      className="shrink-0"
+    />
   )
 
   const hasTopic = topicFacet.topics.length > 0 || topicFacet.none > 0
@@ -495,13 +511,17 @@ export function TicketFilterBar({
 
         {!phone && sort}
       </div>
+      {phone && layout}
       {phone && sort}
       {phone ? (
         <Button variant="ghost" size="icon" aria-label="Search tickets" className="-mr-2 text-muted-foreground" onClick={() => setSearchOpen(true)}>
           <Search className="size-4" aria-hidden />
         </Button>
       ) : (
-        <div className="ml-auto">{field}</div>
+        <div className="ml-auto flex items-center gap-2">
+          {layout}
+          {field}
+        </div>
       )}
     </div>
   )

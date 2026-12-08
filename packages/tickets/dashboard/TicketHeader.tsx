@@ -26,7 +26,7 @@ import { ticketAge, ticketDay } from './lib/ticket-date.js'
 import { STAGE_LABEL, claimStanding, ticketStage } from './lib/ticket-stage.js'
 import { TicketStartActions } from './TicketStartActions.js'
 import { TicketSessions, type TicketSession } from './TicketSessions.js'
-import { StageWord } from './TicketsPanel.js'
+import { StageWord } from './TicketMarks.js'
 
 /** The ticket just saved by hand, whose head takes the focus to its title once shown: the form it was saved from is gone. */
 let saved: string | null = null

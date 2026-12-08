@@ -8,8 +8,6 @@ import {
   Panel,
   PanelGroup,
   PanelRow,
-  RunMark,
-  StateCell,
   cn,
   formatDateTime,
   formatRelative,
@@ -23,15 +21,14 @@ import { NEW_TICKET, UPDATE_TICKETS_PROMPT, heldBack, type TicketsMeta } from '.
 import { QueuedMark, TicketStartActions, useQueuedAsk } from './TicketStartActions.js'
 import { UpdateTicketsButton } from './UpdateTicketsButton.js'
 import type { WorkspaceTicket } from './lib/types.js'
-import { parsePriority } from './lib/ticket-priority.js'
-import { STAGE_LABEL, STAGE_ORDER, claimStanding, claimWorking, ticketStage, type TicketStageId } from './lib/ticket-stage.js'
+import type { TicketsLayout } from './lib/ticket-filter.js'
+import { STAGE_LABEL, STAGE_ORDER, ticketStage, type TicketStageId } from './lib/ticket-stage.js'
+import { Priority, QUIET_PRESS, StageWord, claimSaid } from './TicketMarks.js'
+import { TicketBoard } from './TicketBoard.js'
 import { ticketAge, ticketDay } from './lib/ticket-date.js'
 
 /** Captured once: `useLoaded` treats a fresh `{}` literal as a new value on every render. */
 const NO_META: TicketsMeta = {}
-
-/** From how many shown tickets a list is grouped by stage, when they stand in more than one. */
-export const GROUP_BY_STAGE_FROM = 13
 
 /** The stages whose word carries a mark: inside their own group the row keeps both, the mark never without its word. */
 const MARKED: readonly TicketStageId[] = ['claimed', 'waiting']
@@ -61,13 +58,13 @@ export interface RowsProps {
   onClaimed?: (() => void) | undefined
 }
 
-/** Tickets as one card, or once the list is long and spans stages, a card per stage in the order agents take them. */
+/** Tickets as one card, or where they stand in more than one stage, a card per stage in the order agents take them, however few they are. */
 export function TicketRows({ rows, ...props }: RowsProps & { rows: readonly ListedTicket[] }) {
   const stages = STAGE_ORDER.map(stage => ({ stage, rows: rows.filter(row => ticketStage(row.ticket) === stage) })).filter(part => part.rows.length > 0)
   const row = (listed: ListedTicket, showStage: boolean) => (
     <TicketRow key={`${listed.projectId}/${listed.ticket.file}`} listed={listed} showStage={showStage} {...props} />
   )
-  if (rows.length < GROUP_BY_STAGE_FROM || stages.length < 2) return <Panel aria-label="Tickets">{rows.map(listed => row(listed, true))}</Panel>
+  if (stages.length < 2) return <Panel aria-label="Tickets">{rows.map(listed => row(listed, true))}</Panel>
   return (
     <div className="space-y-8">
       {stages.map(part => (
@@ -180,65 +177,11 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   )
 }
 
-/** A ticket's priority as a list says it, "P8": stronger from 7, red at 10, the act-now end of the scale. */
-function Priority({ value }: { value: string | undefined }) {
-  const priority = parsePriority(value)
-  return (
-    <span
-      title={priority === undefined ? undefined : `Priority ${priority}`}
-      className={cn('w-6 text-right text-xs font-medium tabular-nums', priority === 10 ? 'text-danger' : priority !== undefined && priority >= 7 ? 'text-muted-foreground' : 'text-faint-foreground')}
-    >
-      {priority === undefined ? '' : `P${priority}`}
-    </span>
-  )
-}
-
-/** A press inside a row: above its link, quiet until a fine pointer is on it. */
-const QUIET_PRESS = 'focus-ring relative z-10 rounded-sm pointer-fine:hover:*:text-foreground'
-
-/**
- * Where a ticket stands, in a word of one size, what it waits on in a tooltip. A claim's mark is
- * its run's, and with `standing` (a list's row, where "Claimed" is the group's name or the filter's)
- * its word says how the claim stands too, never by the mark's colour alone ({@link claimSaid}).
- */
-export function StageWord({ ticket, standing = false }: { ticket: WorkspaceTicket; standing?: boolean }) {
-  const stage: TicketStageId = ticketStage(ticket)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
-  const title = stage === 'claimed' ? (holder ? `Claimed by ${holder}` : undefined) : stage === 'waiting' ? `Waiting: ${ticket.waiting}` : stage === 'in-review' && ticket.pr ? `In review: ${ticket.pr.label}` : undefined
-  return (
-    <span className={cn('flex min-w-0 items-center gap-1', stage === 'claimed' && claimWorking(ticket) && 'text-info')} title={title}>
-      {stage === 'claimed' && <ClaimMark ticket={ticket} />}
-      {stage === 'waiting' && <StateCell state="waiting" className="size-3" />}
-      <span className="min-w-0 truncate">{stage === 'claimed' && standing ? claimSaid(ticket) : STAGE_LABEL[stage]}</span>
-    </span>
-  )
-}
-
-/**
- * How a claim stands, as the ticket's page says it: its run at work or waiting on the person, or
- * the run ended ("Run done"); a claim held by anything but one of the project's runs, a person or
- * another machine, by its holder's name.
- */
-function claimSaid(ticket: WorkspaceTicket): string {
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
-  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return holder ?? STAGE_LABEL.claimed
-  const said = claimStanding(ticket.holderStatus)
-  return said.charAt(0).toUpperCase() + said.slice(1)
-}
-
-/**
- * A claim's mark, of the stage marks' one size: the holding run's own while one of the project's
- * runs holds it (pulsing while it works or waits), a still one for any other holder.
- */
-function ClaimMark({ ticket }: { ticket: WorkspaceTicket }) {
-  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="stopped" className="size-3" />
-  return <RunMark status={ticket.holderStatus} className="size-3" />
-}
-
-/** One project's tickets on the list: its rows, or why there are none. */
+/** One project's tickets, or every project's: as rows or on a board, or why there are none. */
 export function TicketsPanel({
   projectId,
   rows,
+  layout = 'list',
   error,
   hiddenByFilter = 0,
   onClearFilters,
@@ -246,6 +189,7 @@ export function TicketsPanel({
 }: RowsProps & {
   projectId: string
   rows: readonly ListedTicket[]
+  layout?: TicketsLayout
   /** Why the project's tickets could not be read. */
   error?: string | undefined
   /** How many of the project's tickets the filters hide: none shown then reads as filtered, not as an empty backlog. */
@@ -275,7 +219,7 @@ export function TicketsPanel({
     return (
       <Empty title="No tickets yet.">Update them from the tracker, or write one.</Empty>
     )
-  return <TicketRows rows={rows} {...props} />
+  return layout === 'board' ? <TicketBoard rows={rows} {...props} /> : <TicketRows rows={rows} {...props} />
 }
 
 /** When `tickets/` last caught up with the issue tracker, from the server part's `meta`, nothing known when it cannot be read; nothing is read for no project. */

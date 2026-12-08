@@ -16,6 +16,9 @@ export const STAGE_LABEL: Record<TicketStageId, string> = {
 /** The order a list grouped by stage shows its parts in: what agents hold, then what is next for them, then what is held back. */
 export const STAGE_ORDER: readonly TicketStageId[] = ['claimed', 'in-review', 'planned', 'unplanned', 'waiting']
 
+/** The board's columns, left to right: the way a ticket goes, from written to planned, claimed and in review; what waits on something at the end. */
+export const BOARD_ORDER: readonly TicketStageId[] = ['unplanned', 'planned', 'claimed', 'in-review', 'waiting']
+
 export function ticketStage(ticket: Pick<WorkspaceTicket, 'locked' | 'pr' | 'waiting' | 'planned'>): TicketStageId {
   if (ticket.locked) return 'claimed'
   return heldBack(ticket) ?? (ticket.planned ? 'planned' : 'unplanned')

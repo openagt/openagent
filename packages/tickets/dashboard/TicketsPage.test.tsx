@@ -294,6 +294,28 @@ describe('TicketsPage filters (#1144)', () => {
     expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'stage=claimed')
   })
 
+  test('the list is the default; Board shows a column per stage, across projects, writes layout=board, and ticks no row', async () => {
+    onAllTickets.mockResolvedValue([
+      { projectId: 'p1', projectName: 'Alpha', tickets: [ticket({ file: 'lock.md', title: 'Improve the lock', planned: true })] },
+      { projectId: 'p2', projectName: 'Beta', tickets: [ticket({ file: 'b.md', title: 'Something else' })] },
+    ])
+    render()
+    await screen.findByText('Improve the lock')
+    expect(screen.getByRole('radio', { name: 'List' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('checkbox', { name: /^Select / })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('radio', { name: 'Board' }))
+    const planned = await screen.findByRole('region', { name: 'Planned' })
+    // One board for both projects, each card saying its own.
+    expect(within(planned).getByText('Improve the lock')).toBeTruthy()
+    expect(within(planned).getByText('Alpha')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Unplanned' })).getByText('Beta')).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: /^Select / })).toBeNull()
+    expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'layout=board')
+    // Its Start starts the work, as a row's does.
+    fireEvent.click(within(planned).getByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(started()).toEqual([['p1', workOnTicketPrompt('lock.md')]]))
+  })
+
   test('searching narrows the rows and writes q= to the URL', async () => {
     fixture()
     render()
