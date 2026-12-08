@@ -398,6 +398,26 @@ describe('EventList tool calls', () => {
     expect(live()).toBe('next')
   })
 
+  test('of the calls one message made, the last row says the first that gave nothing back yet: the one going on; those waiting behind it are in no line', () => {
+    const run = (id: string, command: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: command, id } })
+    const printed = (id: string, text: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text } })
+    // A 20-second loop, then mktemp, in one message: Claude Code runs mktemp once the loop is over.
+    const asked = [prompt, thought('First the loop.'), run('t1', 'sleep 20'), run('t2', 'mktemp -d')]
+    const { rerender } = render(<EventList events={asked} working stick={false} />)
+    expect(live()).toBe('sleep 20')
+    expect(screen.queryByRole('button', { name: /Ran/ })).toBeNull()
+    rerender(<EventList events={[...asked, printed('t1', '')]} working stick={false} />)
+    expect(live()).toBe('mktemp -d')
+    expect(screen.getByRole('button', { name: 'Ran 1 command' })).toBeTruthy()
+    rerender(<EventList events={[...asked, printed('t1', ''), printed('t2', '/tmp/x')]} working stick={false} />)
+    expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ran 2 commands' })).toBeTruthy()
+    // Two read-only calls run together, and the second may be over first: the first is still going on.
+    rerender(<EventList events={[prompt, run('t3', 'ls'), run('t4', 'pwd'), printed('t4', '/repo')]} working stick={false} />)
+    expect(live()).toBe('ls')
+    expect(screen.getByRole('button', { name: 'Ran pwd' })).toBeTruthy()
+  })
+
   test('the first call of a turn is the last row alone: no run line above it yet', () => {
     render(<EventList events={[prompt, call('Bash', 'ls')]} working stick={false} />)
     expect(live()).toBe('ls')
