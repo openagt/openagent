@@ -147,6 +147,19 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
   assert.deepEqual(parseThreads({ errors: [{ message: 'no' }] }), [])
 })
 
+test('a failed run of a workflow wakes its pull request\'s run once, when the run ended, with all its red jobs; a status on its own (#2590)', () => {
+  const job = (name: string, conclusion: string | null, completedAt: string | null, suite = 'CS_ci', status = 'IN_PROGRESS') => ({ __typename: 'CheckRun', name, conclusion, completedAt, detailsUrl: `u-${name}`, checkSuite: { id: suite, status } })
+  const look = (contexts: unknown[]) => answersFor(parseThreads(answer([pr(1, { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: contexts } } } }] } })])), [card('r1', 1)], 'this-box')
+  // The tests job failed at 11:00; the summary job, which needs it, is not done: the run is not over.
+  assert.deepEqual(look([job('agent packages tests', 'FAILURE', AFTER), job('other packages tests', null, null), job('lint', 'FAILURE', AFTER, 'CS_lint', 'COMPLETED')]).map(a => a.text.split('\n').slice(1)), [['- The check "lint" failed (u-lint).']], 'another workflow that ended, alone')
+  const ended = (status = 'COMPLETED') => [job('agent packages tests', 'FAILURE', AFTER, 'CS_ci', status), job('other packages tests', 'SUCCESS', '2026-10-19T11:02:00Z', 'CS_ci', status), job('build', 'FAILURE', '2026-10-19T11:03:00Z', 'CS_ci', status)]
+  const [one, ...more] = look([...ended(), { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', createdAt: AFTER, targetUrl: 'u-old' }])
+  assert.deepEqual(one?.text.split('\n').slice(1), ['- The check "ci/old" failed (u-old).', '- The checks "agent packages tests" (u-agent packages tests) and "build" (u-build) failed.'], 'one item for the whole run, as of its last red job')
+  assert.deepEqual(more, [])
+  const given: Given[] = [{ run: 'r1', since: ENDED, keys: one!.keys! }]
+  assert.deepEqual(answersFor(parseThreads(answer([pr(1, { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [...ended(), { __typename: 'StatusContext', context: 'ci/old', state: 'ERROR', createdAt: AFTER, targetUrl: 'u-old' }] } } } }] } })])), [card('r1', 1)], 'this-box', undefined, given), [], 'given once, never again')
+})
+
 test("what counts on an issue: its text and its maintainers' comments that call the agent, as on a pull request", () => {
   const [read] = parseThreads(answer([], [issue(5, { body: '/agent add a README', comments: { nodes: [comment('rom', '/agent in English.', AFTER), comment('rom', 'Thanks.', AFTER), comment('someone', '/agent please', AFTER, 'NONE')] } })]))
   assert.deepEqual(read, {

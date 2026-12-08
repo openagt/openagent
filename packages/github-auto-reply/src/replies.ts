@@ -85,7 +85,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
- *   agent's own. Also a check that turned red, with no word, nobody writes one; a conflict with
+ *   agent's own. Also a check that turned red, with no word, nobody writes one: a workflow's run once
+ *   it ended, all its red jobs in one; a conflict with
  *   the base branch, once the base branch moved; and commits someone else pushed to its branch, a
  *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, with
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
@@ -217,7 +218,7 @@ const QUERY = `query($owner: String!, $name: String!) {
         commits(last: 1) {
           nodes { commit { statusCheckRollup { contexts(first: 50) { nodes {
             __typename
-            ... on CheckRun { name conclusion completedAt detailsUrl }
+            ... on CheckRun { name conclusion completedAt detailsUrl checkSuite { id status } }
             ... on StatusContext { context state createdAt targetUrl }
           } } } } }
         }
@@ -403,16 +404,8 @@ function pullRequestOf(pr: Node, agents: readonly string[], fork: string | undef
       hear(said, agents, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
     }
   }
-  const broken: Came[] = []
   const commit = (nodes(pr['commits'])[0]?.['commit'] as Node | undefined)?.['statusCheckRollup'] as Node | null | undefined
-  for (const check of nodes(commit?.['contexts'])) {
-    const run = check['__typename'] === 'CheckRun'
-    const ending = String(run ? check['conclusion'] : check['state'])
-    const at = text(run ? check['completedAt'] : check['createdAt'])
-    const name = run ? check['name'] : check['context']
-    const url = text(run ? check['detailsUrl'] : check['targetUrl'])
-    if (at && RED.has(ending)) broken.push({ at, line: `The check "${name}" failed (${url ?? 'no link'}).`, short: `The check "${name}" failed on #${pr.number}.`, ...(url !== undefined ? { url } : {}) })
-  }
+  const broken = redChecks(nodes(commit?.['contexts']), pr.number)
   const base = pr['baseRef'] as Node | null | undefined
   const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
   if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
@@ -424,6 +417,46 @@ function pullRequestOf(pr: Node, agents: readonly string[], fork: string | undef
   const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
   return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed }
 }
+
+/** A check that ended red: its name, its page, and when it ended. */
+interface Red {
+  name: string
+  url?: string
+  at: string
+}
+
+/**
+ * The red checks of the last commit of pull request `number`, as what came: a workflow's run (its
+ * check suite) once it ended, all its red jobs in one, so one failed run wakes the agent once, not
+ * once a job (#2590: a job, then three minutes later the summary job that needs it); a status, or a
+ * check of no suite, on its own.
+ */
+function redChecks(contexts: readonly Node[], number: number): Came[] {
+  const suites = new Map<string, { ended: boolean; red: Red[] }>()
+  const alone: Red[] = []
+  for (const check of contexts) {
+    const run = check['__typename'] === 'CheckRun'
+    const suite = run ? (check['checkSuite'] as Node | null | undefined) : undefined
+    const id = text(suite?.['id'])
+    let of = id !== undefined ? suites.get(id) : undefined
+    if (id !== undefined && of === undefined) suites.set(id, (of = { ended: suite?.['status'] === 'COMPLETED', red: [] }))
+    const at = text(run ? check['completedAt'] : check['createdAt'])
+    const url = text(run ? check['detailsUrl'] : check['targetUrl'])
+    if (at && RED.has(String(run ? check['conclusion'] : check['state']))) (of?.red ?? alone).push({ name: String(run ? check['name'] : check['context']), at, ...(url !== undefined ? { url } : {}) })
+  }
+  const groups = [...alone.map(red => [red]), ...[...suites.values()].flatMap(suite => (suite.ended && suite.red.length > 0 ? [suite.red] : []))]
+  return groups.map(red => {
+    const at = red.map(r => r.at).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
+    const url = red[0]!.url
+    const names = and(red.map(r => `"${r.name}"`))
+    const line = red.length === 1 ? `The check ${names} failed (${url ?? 'no link'}).` : `The checks ${and(red.map(r => `"${r.name}" (${r.url ?? 'no link'})`))} failed.`
+    const short = `The check${red.length === 1 ? '' : 's'} ${names} failed on #${number}.`
+    return { at, line, short, ...(url !== undefined ? { url } : {}) }
+  })
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+const and = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
 /**
  * A commit of pull request `number` as someone else pushed it, by whom: none for an agent's, one of
