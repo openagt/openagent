@@ -10,7 +10,7 @@ import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
-import { ASSETS_URL, byline, startedIn, writerOf } from './comment.js'
+import { ASSETS_URL, bylineOf, startedIn, writerOf } from './comment.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
 // person on stderr, an exit code that says refusal or usage error. gh is scripted throughout.
@@ -151,6 +151,9 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('experiment.tail928322.ts.net', 'openagent.build')
     assert.equal(created[2]!.at(-1), `🤖 *automated* · ticket [2026-12-06_fix-it](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closing}`)
+    // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
+    await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
+    assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
     await rm(config, { recursive: true, force: true })
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -379,6 +382,32 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no comment' })
 })
 
+test("comment in a project: the first line links the session that wrote it on the dashboard, as a pull request's does, a reply in a line comment's thread too", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
+  try {
+    await nodeGitRunner()(['init', '-q', '-b', 'main'], dir)
+    makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
+    const asked: string[][] = []
+    const gh: GhRunner = async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' }))
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }
+    const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'reply' } }
+    const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
+    const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort · [automation reply](${project}/r9)`
+    assert.equal((await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer })).code, 0)
+    assert.equal(asked[0]![3], `body=${first}\n\nDone\n\n<!-- openagent -->`)
+    // A body naming a ticket closes none: a comment links no ticket.
+    await run(dir, ['comment', '7', '--reply-to', '123', '--body', 'Closes tickets/2026-12-06_fix-it.md'], { gh, env, writer })
+    assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
+    // No run behind it: what wrote it alone.
+    await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
+    assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+    await rm(config, { recursive: true, force: true })
+  }
+})
+
 test("comment --reply-to: a reply in a line comment's thread, the line comment named by its id or the address a woken agent is told; anything else is a usage error", async () => {
   const asked: string[][] = []
   const gh: GhRunner = async args => {
@@ -403,11 +432,11 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     const record = async (id: string, card: Record<string, unknown>) => (await writeFile(join(dir, `${id}.json`), JSON.stringify({ id, ...card })), join(dir, `${id}.jsonl`))
-    assert.equal(await byline(await record('c', { driver: 'codex', model: 'gpt-5.6-terra', effort: 'medium' })), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.6-terra · medium effort`)
-    assert.match(await byline(await record('n', { driver: 'claude-code', model: 'claude-opus-5-5' })), /alt="Claude Code"> opus-5-5$/)
-    assert.equal(await byline(await record('o', { driver: 'other-agent', model: 'x' })), '🤖 *automated*')
-    assert.equal(await byline(join(dir, 'missing.jsonl')), '🤖 *automated*')
-    assert.equal(await byline(undefined), '🤖 *automated*')
+    assert.equal(bylineOf(await writerOf(await record('c', { driver: 'codex', model: 'gpt-5.6-terra', effort: 'medium' }))), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.6-terra · medium effort`)
+    assert.match(bylineOf(await writerOf(await record('n', { driver: 'claude-code', model: 'claude-opus-5-5' }))), /alt="Claude Code"> opus-5-5$/)
+    assert.equal(bylineOf(await writerOf(await record('o', { driver: 'other-agent', model: 'x' }))), '🤖 *automated*')
+    assert.equal(bylineOf(await writerOf(join(dir, 'missing.jsonl'))), '🤖 *automated*')
+    assert.equal(bylineOf(await writerOf(undefined)), '🤖 *automated*')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

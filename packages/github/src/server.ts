@@ -222,9 +222,9 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const fork = pushed.fork
   const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined
-  // Signed as the agent signs a request it opens itself: its logo, model and effort, as the session's last turn ran.
-  const writer = ended.run?.record?.options?.['agent-driver']
-  const opened = await cliAnswer(['open', `--branch=${branch}`, ...(fork !== undefined ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd, writer ? { writer } : {})
+  // Signed as the agent signs a request it opens itself: its logo, model and effort, as the session's last turn ran, and a link to the session.
+  const writer = { ...ended.run?.record?.options?.['agent-driver'], run: agentId }
+  const opened = await cliAnswer(['open', `--branch=${branch}`, ...(fork !== undefined ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd, { writer })
   forgetRequests(cwd, branch)
   if (!opened.ok) return { ok: false, error: `Could not open the pull request: ${opened.error}` }
   const request = (opened.output as { request?: { number?: unknown; url?: unknown } }).request
