@@ -78,7 +78,7 @@ export function ownerOf(caller: TeamCaller, owned: { owner?: string }): string {
   return owned.owner ?? caller.teamOwner
 }
 
-/** GitHub's own address for a person: what their runs are kept under and their commits are by, on a machine shared by a team. */
+/** GitHub's own address for a person: what their runs are kept under, on a machine shared by a team. */
 export function noreplyEmail(caller: Pick<TeamCaller, 'login' | 'id'>): string {
   return caller.id !== undefined ? `${caller.id}+${caller.login}@users.noreply.github.com` : `${caller.login}@users.noreply.github.com`
 }

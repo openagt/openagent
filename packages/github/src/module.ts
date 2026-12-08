@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, noreplyEmail, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -299,8 +299,8 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
       throw new Error(`You have no GitHub account on this machine: add yours in Settings › Accounts, or ask @${caller.teamOwner} to share one.`)
     }
     const working = await workAs(dir, login, commitsIn)
-    // Its commits are by its person, as GitHub knows them; the account they go out as commits them.
-    Object.assign(ctx.env, working.env, { GIT_AUTHOR_NAME: caller.name ?? caller.login, GIT_AUTHOR_EMAIL: noreplyEmail(caller) })
+    // Its commits are the account's, as with no team: the person who asked did not write them.
+    Object.assign(ctx.env, working.env)
     ctx.facts.github = { ...ctx.facts.github, account: working.login }
     return
   }
