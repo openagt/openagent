@@ -329,6 +329,9 @@ test('tailAgentEvents reads the message or the thought being written beside the 
     // Only the live file changes, not the diary: its watch reads it all the same.
     await writeFile(live, JSON.stringify({ text: 'I am checking the tools.', thought: true }))
     await sleep(1400)
+    // Read while it is written, not whole yet: nothing, not an empty text.
+    await writeFile(live, '{"text": "Rivers c')
+    await sleep(1400)
     await writeFile(live, JSON.stringify({ text: 'Rivers car' }))
     await sleep(1400)
     await writeFile(live, JSON.stringify({ text: 'Rivers carve valleys.' }))

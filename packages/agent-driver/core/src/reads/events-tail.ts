@@ -46,27 +46,31 @@ export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => voi
  * Reads the message or the thought a run is writing, from the live file beside its diary, for
  * {@link tailAgentEvents}' `afterPull`: the file changes in the diary's directory, so the diary's
  * watch reads it too. `send` gets the text, with `thought` for a thought, when it changed, and
- * `''` once the file is gone.
+ * `''` once the file is gone. A file read while it is being written, not yet whole JSON, says
+ * nothing: it is read again at its next change.
  */
 export function partialReader(send: (partial: { text: string; thought?: true }) => void): (diary: string) => Promise<void> {
-  let sent = ''
+  let sent: string | undefined
   return async diary => {
-    const file = await readFile(join(dirname(diary), logLiveFile(basename(diary, '.jsonl'))), 'utf8').catch(() => '')
-    if (file === sent) return
-    sent = file
-    send(livePartial(file))
+    const file = await readFile(join(dirname(diary), logLiveFile(basename(diary, '.jsonl'))), 'utf8').catch(() => undefined)
+    const partial = file === undefined ? { text: '' } : livePartial(file)
+    if (partial === undefined) return
+    const said = JSON.stringify(partial)
+    if (said === (sent ?? JSON.stringify({ text: '' }))) return
+    sent = said
+    send(partial)
   }
 }
 
-/** What a live file holds: the text, and whether it is a thought; nothing, from a file that is gone or is no such JSON. */
-function livePartial(file: string): { text: string; thought?: true } {
+/** What a live file holds: the text, and whether it is a thought; none from a file that is no such JSON (yet). */
+function livePartial(file: string): { text: string; thought?: true } | undefined {
   try {
     const parsed: unknown = JSON.parse(file)
-    if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { text?: unknown }).text !== 'string') return { text: '' }
+    if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { text?: unknown }).text !== 'string') return undefined
     const { text, thought } = parsed as { text: string; thought?: unknown }
     return thought === true ? { text, thought: true } : { text }
   } catch {
-    return { text: '' }
+    return undefined
   }
 }
 
