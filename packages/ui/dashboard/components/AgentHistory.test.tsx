@@ -49,7 +49,13 @@ vi.mock('../rpc/agents.js', () => ({
   onNamesRuns: async () => namesRuns.current,
 }))
 
+// The project's menu opens its folder and its editor.
+const sendOpenInApp = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
+vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal<object>()), sendOpenInApp }))
+
 const { AgentHistory } = await import('./AgentHistory.js')
+const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
+type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../lib/use-modules.js').MountedAction<P>
 const { forgetRemembered } = await import('../lib/use-async.js')
 
 afterEach(() => {
@@ -476,6 +482,24 @@ describe('AgentHistory (#785)', () => {
 // The rail is the shadcn Sidebar now (shared shell), a fixed-width in-flow column rather than the
 // bespoke collapsing <aside> of #862 — the shadcn Sidebar owns collapse, and the shell never drove
 // the old prop, so those strip/float tests are retired with it.
+describe("the project's menu, its name at the column's head", () => {
+  test('its folder and its editor first, then what the modules offer: Open on GitHub, Remove project', async () => {
+    const github: MountedAction<'project.menu'> = { place: 'project.menu', id: 'open-on-github', label: 'Open on GitHub', order: 10, offer: () => ({ href: 'https://github.com/o/r' }), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    const remove: MountedAction<'project.menu'> = { place: 'project.menu', id: 'remove', label: 'Remove project…', order: 1000, offer: () => ({ danger: true }), package: '@openagt/projects', module: 'projects', projects: ['p1'] }
+    const actions = { 'project.menu': [github, remove] }
+    renderRail(
+      <ModulesContext.Provider value={mountedOf({ actions })}>
+        <AgentHistory projectId="p1" scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} />
+      </ModulesContext.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: "p1: the project's menu" }))
+    await waitFor(() => expect(screen.getByText('Remove project…')).toBeTruthy())
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Open folder', 'Open in editor', 'Open on GitHub', 'Remove project…'])
+    fireEvent.click(screen.getByText('Open folder'))
+    await waitFor(() => expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'files'))
+  })
+})
+
 describe('AgentHistory rows', () => {
   test('the marks of a row stand in one order: where it runs, its pull requests and the work it left, its age, then who and which agent', async () => {
     preferences.current = { recentsAgent: true }

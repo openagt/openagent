@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-// The ⋮ menu holds the folder / editor / Stop / Delete actions, so it pulls
+// The session's menu holds the folder / editor / Stop / Delete actions, so it pulls
 // their RPC + editor reads; stub them.
 const sendOpenInApp = vi.fn(async () => ({ ok: true as const }))
 const sendStop = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
@@ -253,35 +253,7 @@ describe('the live-session action: Stop', () => {
   })
 })
 
-describe('the menu with no session: the project home (#809)', () => {
-  const openProjectMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Project actions' }))
-
-  test('it is named "Project actions" and opens the project folder', async () => {
-    render(<AgentActionsMenu projectId="p1" events={[]} />)
-    expect(screen.queryByRole('button', { name: /session actions/i })).toBeNull()
-    openProjectMenu()
-    fireEvent.click(await screen.findByText('Open folder'))
-    await waitFor(() => expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'files', undefined))
-  })
-
-  test('its editor item opens the project in the editor', async () => {
-    render(<AgentActionsMenu projectId="p1" events={[]} />)
-    openProjectMenu()
-    fireEvent.click(await screen.findByText('Open in editor'))
-    fireEvent.click(await screen.findByText('Open in your editor'))
-    await waitFor(() => expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'editor', undefined))
-  })
-
-  test('it offers nothing to stop, remove or delete, and ends on its last item with no rule under it', async () => {
-    render(<AgentActionsMenu projectId="p1" events={[]} retainedWorktree onDeleted={vi.fn()} />)
-    openProjectMenu()
-    const menu = await screen.findByRole('menu')
-    expect(screen.queryByText('Stop agent')).toBeNull()
-    expect(screen.queryByText('Remove worktree')).toBeNull()
-    expect(screen.queryByText('Delete session…')).toBeNull()
-    expect(menu.querySelector('[role="separator"]')).toBeNull()
-  })
-
+describe('the rule above Stop and Delete', () => {
   test('a finished session with something to delete has one rule above it', async () => {
     render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()

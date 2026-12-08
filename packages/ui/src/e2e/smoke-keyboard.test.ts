@@ -40,7 +40,7 @@ async function waits(page: Page, call: ReturnType<typeof hold>, press: () => Pro
 test('Remove in "Remove project" keeps the keyboard while it waits and takes no second press', needsChrome, async () => {
   await flow('waiting-remove', async page => {
     const remove = hold(page, '%40openagt%2Fprojects/removeProject')
-    await page.getByRole('button', { name: 'Project actions' }).click()
+    await page.getByRole('button', { name: "shop: the project's menu" }).click()
     await page.getByRole('menuitem', { name: 'Remove project…' }).click()
     await waits(page, remove, () => page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click(), /^Removing…$/)
   })
@@ -82,7 +82,7 @@ test('Escape in a question over a working run closes the question and stops noth
     await start(page, 'hold the escape')
     await runIn('hold the escape', ['running'])
     await page.getByRole('button', { name: 'Stop agent' }).waitFor()
-    await page.getByRole('button', { name: 'Project actions' }).click()
+    await page.getByRole('button', { name: "shop: the project's menu" }).click()
     await page.getByRole('menuitem', { name: 'Create a repository on GitHub…' }).click()
     const question = page.getByRole('alertdialog', { name: 'Create a private repository on GitHub?' })
     await question.waitFor()

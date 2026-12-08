@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { cn } from '../lib/utils.js'
 import type { ProjectError, ProjectSummary, Waiting } from '../../src/index.js'
 import { StartAgentForm } from './StartAgentForm.js'
-import { ProjectActions } from './ProjectActions.js'
+import { NewSessionBar } from './NewSessionBar.js'
 import { ComposerShape } from './Composer.js'
 import { TopBar } from './Panes.js'
 import { ProjectErrorBanner } from './ProjectErrorBanner.js'
@@ -81,7 +81,7 @@ export function ProjectHome({
           edge: its icons stand where a session's page has them. */}
       <div ref={top} data-testid="home-top" className="absolute top-0 right-2.5 left-0 z-20 bg-background/80 backdrop-blur-md">
         <div data-testid="home-top-row" className="-mr-2.5">
-          <ProjectActions projectId={projectId} />
+          <NewSessionBar />
         </div>
         {/* Above everything: what a project needs fixed holds back the agents started on it. */}
         <ProjectErrorBanner errors={errors} />

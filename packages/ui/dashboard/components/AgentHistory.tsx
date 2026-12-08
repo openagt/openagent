@@ -32,6 +32,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
 import { useMenuActions } from './Places.js'
+import { ProjectOpenItems } from './ProjectOpenItems.js'
 import { navRowClass } from './ui/nav-row.js'
 import {
   Sidebar,
@@ -1250,7 +1251,8 @@ const NO_ONE: ReadonlySet<string> = new Set()
 
 /**
  * The column's head on a project's pages: its name, which opens the project's menu as Discord's
- * server name does, with what the modules do to a project (`project.menu`). Its settings are in
+ * server name does: its folder and its editor, then what the modules do to a project
+ * (`project.menu`). It is the project's one menu: a page's top bar has none. Its settings are in
  * Settings, the one press beside it.
  */
 function ColumnProjectMenu({ projectId, name }: { projectId: string; name: string }) {
@@ -1267,6 +1269,7 @@ function ColumnProjectMenu({ projectId, name }: { projectId: string; name: strin
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">
+          <ProjectOpenItems projectId={projectId} />
           {offered.items}
         </DropdownMenuContent>
       </DropdownMenu>

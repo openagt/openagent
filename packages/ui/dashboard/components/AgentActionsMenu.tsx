@@ -1,9 +1,8 @@
-import { SESSIONS_ID } from '../../src/project-address.js'
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
 import { sessionInfo } from '../../src/client.js'
 import { RevealedTitle } from './RevealedTitle.js'
-import { MoreVertical, ChevronDown, FolderOpen, Code, Check, ExternalLink, Square, Trash2, Copy, Info } from 'lucide-react'
+import { ChevronDown, FolderOpen, Code, Check, ExternalLink, Square, Trash2, Copy, Info } from 'lucide-react'
 import {
   sendOpenInApp,
   sendDeleteAgent,
@@ -18,7 +17,6 @@ import { describeSessionLink } from '../lib/session-link.js'
 import { PreferredEditorItems } from './PreferredEditorItems.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { useMenuActions } from './Places.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -30,15 +28,11 @@ import {
   DropdownMenuSubContent,
 } from './ui/dropdown-menu.js'
 
-// The menus of a page's top bar.
-//
-// Given an agent, the agent's name is its button: the name with a small ⌄, opening to the session's
-// details, its folder, its editor, its session link, the command that resumes it, the modules'
-// items (git-branches' Remove worktree, the git host's Open on the host), and Stop, Delete.
-//
-// Given none, a ⋮ holds all of the project's: its skills, where the agents' records go, its
-// folder, its editor, and the modules' items (the git host's Open on the host and Create a repository). It stands in the same place on
-// the "New agent session" page and on an agent's page (ProjectMenu).
+// A session's menu, in its page's top bar: the session's name is its button, the name with a small ⌄,
+// opening to the session's details, its folder, its editor, its session link, the command that
+// resumes it, the modules' items (git-branches' Remove worktree, the git host's Open on the host),
+// and Stop, Delete. The project's own menu is its name at the head of the sidebar's column
+// (AgentHistory), not here: a second one in the bar, beside the session's name, read as the session's.
 //
 // The handoff's Push / Open PR are not here: they move the work forward, and sit in the bar above
 // the message box. The editor keeps its preferred-editor submenu; Delete opens its confirm dialog
@@ -56,7 +50,7 @@ export function AgentActionsMenu({
   resumeCommand,
 }: {
   projectId: string
-  agentId?: string | null | undefined
+  agentId: string
   events: RunEvent[]
   /** The run works, as its page knows it: before its feed shows the leg a message continued it with, too. */
   live?: boolean
@@ -71,8 +65,6 @@ export function AgentActionsMenu({
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
 }) {
-  // Given an agent, this is its page's menu, under the session's name; with none, the ⋮ of a page with no session.
-  const session = !!agentId
   const info = sessionInfo(events)
   const sessionLink = describeSessionLink(info)
 
@@ -96,71 +88,49 @@ export function AgentActionsMenu({
       copiedTimer.current = setTimeout(() => setCopied(false), 1500)
     })
   }
-  // Removing a project takes it off the dashboard's list and deletes nothing in its folder; it is
-  // asked once more, and the question says what stays.
-
   // Per session, as in the composer: the page keeps this menu from one session to the next, and an answer is the session's it was pressed in.
-  const { busy, error, run } = useAction(agentId ?? '')
+  const { busy, error, run } = useAction(agentId)
 
   // The message box's Stop and this one are one press (`use-stop.ts`).
-  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId ?? undefined, live)
+  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
   const down = useContext(DaemonDown)
 
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const openApp = (target: 'files' | 'editor') => run(() => sendOpenInApp(projectId, target, agentId ?? undefined), 'Failed to open.')
+  const openApp = (target: 'files' | 'editor') => run(() => sendOpenInApp(projectId, target, agentId), 'Failed to open.')
 
   // A name the run was being given comes in letter by letter, as the session's row in the list does.
   // Per session: the next one opened has a name of its own, and was not waited for because this one's was.
-  const waited = useRef<{ agent: string | null | undefined; naming: boolean }>({ agent: agentId, naming: false })
+  const waited = useRef<{ agent: string; naming: boolean }>({ agent: agentId, naming: false })
   if (waited.current.agent !== agentId) waited.current = { agent: agentId, naming: false }
   if (naming) waited.current.naming = true
   const name = label?.trim() || agentId
-  // What the button is called: the menu acts on one session, or, with none, on the project.
-  const title = session ? 'Session actions' : 'Project actions'
-  const deletable = !!onDeleted && !live && !!agentId
-  // What the modules offer in the session's menu (`chat.menu`), or in the project's (`project.menu`), asked again as it opens.
+  const deletable = !!onDeleted && !live
+  // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.
   const [open, setOpen] = useState(false)
-  const offered = useMenuActions(session ? 'chat.menu' : 'project.menu', session ? { projectId, agentId: agentId! } : projectId !== SESSIONS_ID ? { projectId } : null, projectId, open)
+  const offered = useMenuActions('chat.menu', { projectId, agentId }, projectId, open)
 
   return (
     <>
       <DropdownMenu open={open} onOpenChange={setOpen}>
-        {session ? (
-          // The session's name is the menu's button: the name, cut short when the bar is tight, and a
-          // small ⌄. A name not known yet is a grey bar in its place, so the bar is laid out the
-          // same from the first frame.
-          <DropdownMenuTrigger
-            type="button"
-            aria-label={label ? `${label}, ${title.toLowerCase()}` : title}
-            title={label}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'min-w-0 shrink justify-start gap-1 text-left data-[popup-open]:bg-accent')}
-          >
-            {label ? (
-              <span className="min-w-0 truncate text-foreground">
-                <RevealedTitle key={label} text={label} start={waited.current.naming} />
-              </span>
-            ) : <span data-testid="title-placeholder" className="h-3 w-40 max-w-full rounded-sm bg-muted" />}
-            <ChevronDown className="size-3 shrink-0 text-faint-foreground" aria-hidden />
-          </DropdownMenuTrigger>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  type="button"
-                  aria-label={title}
-                  className={cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), 'text-muted-foreground data-[popup-open]:bg-accent')}
-                />
-              }
-            >
-              <MoreVertical className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent>{title}</TooltipContent>
-          </Tooltip>
-        )}
-        <DropdownMenuContent align={session ? 'start' : 'end'} className="min-w-[14rem]">
+        {/* The session's name is the menu's button: the name, cut short when the bar is tight, and a
+            small ⌄. A name not known yet is a grey bar in its place, so the bar is laid out the
+            same from the first frame. */}
+        <DropdownMenuTrigger
+          type="button"
+          aria-label={label ? `${label}, session actions` : 'Session actions'}
+          title={label}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'min-w-0 shrink justify-start gap-1 text-left data-[popup-open]:bg-accent')}
+        >
+          {label ? (
+            <span className="min-w-0 truncate text-foreground">
+              <RevealedTitle key={label} text={label} start={waited.current.naming} />
+            </span>
+          ) : <span data-testid="title-placeholder" className="h-3 w-40 max-w-full rounded-sm bg-muted" />}
+          <ChevronDown className="size-3 shrink-0 text-faint-foreground" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-[14rem]">
           {details && (
             <DropdownMenuItem onClick={details.onToggle}>
               <Info className="h-3.5 w-3.5 shrink-0" /> {details.open ? 'Hide details' : 'Show details'}
@@ -172,10 +142,10 @@ export function AgentActionsMenu({
           <DropdownMenuItem
             disabled={busy}
             onClick={() => void openApp('files')}
-            title={agentId && !hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
+            title={!hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
           >
             <FolderOpen className="h-3.5 w-3.5 shrink-0" />{' '}
-            {agentId ? (hasOwnFolder ? "Open session's folder" : 'Open project folder') : 'Open folder'}
+            {hasOwnFolder ? "Open session's folder" : 'Open project folder'}
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger disabled={busy}>
@@ -185,9 +155,9 @@ export function AgentActionsMenu({
               <DropdownMenuItem
                 disabled={busy}
                 onClick={() => void openApp('editor')}
-                title={agentId && !hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
+                title={!hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
               >
-                <Code className="h-3.5 w-3.5 shrink-0" /> {agentId ? (hasOwnFolder ? "Open this session's checkout" : 'Open the project') : 'Open in your editor'}
+                <Code className="h-3.5 w-3.5 shrink-0" /> {hasOwnFolder ? "Open this session's checkout" : 'Open the project'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <PreferredEditorItems busy={busy} />
@@ -240,7 +210,7 @@ export function AgentActionsMenu({
       </DropdownMenu>
 
       {offered.overlay}
-      {onDeleted && agentId && (
+      {onDeleted && (
         <ConfirmDialog
           open={confirmDelete}
           onOpenChange={setConfirmDelete}

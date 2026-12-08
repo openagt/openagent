@@ -308,8 +308,8 @@ function PanelButton({ className }: { className?: string }) {
 }
 
 /**
- * The end of a page's top bar: what stands before the panel's icon (the project's ⋮, the session's
- * Activity panel), then the panel icon while the panel is closed: open, its icon is at the end of
+ * The end of a page's top bar: what stands before the panel's icon (a session's
+ * Activity panel's press), then the panel icon while the panel is closed: open, its icon is at the end of
  * its own tab bar, as Claude Code's. The presses are one kind of button, 4px apart, the last one
  * ending 8 from the bar's edge, as Claude Code's.
  */
