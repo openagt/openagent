@@ -72,7 +72,7 @@ export interface UiFileName {
 
 /** What an Overview card is given. */
 export interface UiCardProps {
-  /** The registered projects that have the module, in the registry's order; with a project picked, that one alone. */
+  /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
 }
 
@@ -333,6 +333,12 @@ export interface ViewPlaces {
        * waits on the person was first read. The first module's card that says so.
        */
       needsYou?: true
+      /**
+       * On the Overview of every project, it is given every project shown, whether its package is
+       * on there or not: a card of what the dashboard knows of each project (its runs), not only
+       * of what its package keeps. With a project picked, it is drawn as any card.
+       */
+      everyProject?: true
     }
     props: UiCardProps
   }

@@ -2,8 +2,10 @@ import { Users } from 'lucide-react'
 import { Facts, PageLink, Panel, PanelGroup, PanelNote, PartDescription, PersonMark, PanelShape, RunMark, Slot, Tooltip, TooltipContent, TooltipTrigger, formatAge, formatDateTime, personName, personSaid, rpcClient, runWord, useModuleHost, usePolled, type UiCardProps, type ModuleHostPerson } from '@openagt/ui/module'
 import { membersOf, peopleWithRuns, type Member, type PersonActivity } from '../src/people.js'
 
-// The Overview's Members card: who worked in the projects shown in the last 30 days, as the
-// package's server part reads each (what `logs people` prints), the same person counted
+// The Overview's Members card: who worked in the projects shown in the last 30 days (on the
+// Overview of all, every project, whether it has this package or not: a project without it gives
+// its runs as the dashboard lists them, and no commits), as the package's server part reads each
+// project that has it (what `logs people` prints), the same person counted
 // once, across projects and across the emails of one account at the git host: whoever started
 // agents or committed to the main branch. Each by the name git knows them by, with their runs and
 // what they cost (as the dashboard lists the runs), their commits, whether a run of theirs is

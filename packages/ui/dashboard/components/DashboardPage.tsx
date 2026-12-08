@@ -65,14 +65,15 @@ export function DashboardPage({
   // Its ✕ hides it (#958), and a switch in Settings › Appearance shows it again.
   const onboardingDismissed = usePreferences().onboardingDismissed ?? false
   const namesRuns = useNamesRuns()
-  const working = active.active.filter(agent => scope === null || agent.projectId === scope)
+  // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
+  const working = active.active.filter(agent => scope === null || agent.projectId === scope || agent.under?.some(project => project.id === scope))
   const doing = useRunsDoing(working)
   // How each coding agent words its calls: a row of At work says its run's step as the run's chat does.
   const codingAgents = useAgents()
   const shownProjects = scope === null ? projects : projects.filter(project => project.id === scope)
   // Every card the Overview can show here, each with the widths it stands at; the person's layout
   // for this page (the picked project's, else all projects') orders them, sizes them, and hides some.
-  const moduleCards = useModuleCards(shownProjects)
+  const moduleCards = useModuleCards(shownProjects, scope === null)
   // The card of what needs the person, a module's: the notices stand under it, and the cards after
   // it wait for what it shows, and for its code while its room is held.
   const needsYouCard = moduleCards.find(card => card.needsYou)

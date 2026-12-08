@@ -35,6 +35,8 @@ export interface ActiveAgent {
   host?: string
   /** The computer it runs on, only when that is not this one: the computer its record names (#1648). */
   computer?: { name: string }
+  /** A session with no project ({@link SESSIONS_ID}): the projects it has a copy of, whose Overview lists it too (`projects-under.ts`). */
+  under?: { id: string; name: string }[]
 }
 
 /** One recently active project, most-recent first. */
@@ -81,7 +83,7 @@ export interface RecentAgentsDeps {
 }
 
 /**
- * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`), so the shared sidebar (#shared-
+ * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`, and every one at work), so the shared sidebar (#shared-
  * shell) can show recents on the home/Overview where no single project is selected. Each row carries
  * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
  * whose agents cannot be read simply contributes nothing.
@@ -100,7 +102,8 @@ export async function buildRecentAgents(projects: ProjectSummary[], deps: Recent
   // One row per run (#1648): two checkouts of one repository share their archive, so every run
   // was listed once per checkout; the first project to list it keeps it.
   const seen = new Set<string>()
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).slice(0, limit)
+  // A run at work stays past the cut, however long ago it started: the list's Working is read off these rows.
+  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running')
 }
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
@@ -109,11 +112,13 @@ export interface OverviewDeps {
   agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
   /** This machine's hostname; `node:os` in production. */
   host?: string
+  /** The sessions with no project, each with the projects it is listed under; none when absent. */
+  sessions?: () => Promise<AgentMeta[]>
 }
 
 /**
  * Build the cross-project Overview: the runs at work (every one of each project's, one per
- * worktree since #736, and the ones on a host beside this computer's), and the most recently
+ * worktree since #736, the ones on a host beside this computer's, and the sessions with no project), and the most recently
  * active projects (by their newest session, {@link lastActivityOf}). Forgiving — a project with no run
  * at work simply contributes nothing to `active`.
  */
@@ -125,7 +130,7 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
   // One entry per run across projects: two checkouts of one repository share their records, so
   // the same run is in both projects' lists; the first project to list it keeps it.
   const seen = new Set<string>()
-  const entry = (project: ProjectSummary, meta: AgentMeta): ActiveAgent => ({
+  const entry = (project: Pick<ProjectSummary, 'id' | 'name'>, meta: AgentMeta): ActiveAgent => ({
     projectId: project.id,
     projectName: project.name,
     agentId: meta.id,
@@ -140,7 +145,10 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
     ...(meta.host !== undefined && meta.host !== thisHost ? { computer: { name: meta.host } } : {}),
     // A host beside this computer's (`run.host`): "no agents working" over a cloud session at work was a lie (#1668).
     ...(meta.target !== undefined ? { host: meta.target } : {}),
+    ...(meta.under && meta.under.length > 0 ? { under: meta.under } : {}),
   })
+  // At work here, or on a host beside this computer's; another computer's run is that computer's to show.
+  const atWork = (meta: AgentMeta): boolean => meta.status === 'running' && !seen.has(meta.id) && (meta.target !== undefined || meta.host === undefined || meta.host === thisHost)
   // When each project was last active, from the runs read here: the list of projects reads none.
   const lastActive = new Map<string, string>()
   for (const project of projects) {
@@ -148,11 +156,16 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
     const last = lastActivityOf(runs)
     if (last !== undefined) lastActive.set(project.id, last)
     for (const meta of runs) {
-      // At work here, or on a host beside this computer's; another computer's run is that computer's to show.
-      if (meta.status !== 'running' || seen.has(meta.id) || (meta.target === undefined && meta.host !== undefined && meta.host !== thisHost)) continue
+      if (!atWork(meta)) continue
       seen.add(meta.id)
       active.push(entry(project, meta))
     }
+  }
+  // The sessions with no project are no project's runs: each is at work in its own home, named by the projects it has a copy of, as the sidebar names it.
+  for (const meta of await (deps.sessions ?? (async () => []))().catch((): AgentMeta[] => [])) {
+    if (!atWork(meta)) continue
+    seen.add(meta.id)
+    active.push(entry({ id: SESSIONS_ID, name: (meta.under ?? []).map(project => project.name).join(', ') }, meta))
   }
   active.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 
