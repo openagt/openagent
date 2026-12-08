@@ -57,6 +57,22 @@ describe('QueueCard', () => {
     expect(screen.getByText('Login page')).toBeTruthy()
   })
 
+  test('a queue OpenAgent did not answer for (it restarts for an update) is not said: the card keeps what it showed and reads again', async () => {
+    // Projects of its own: the reads of the others' are kept for the next visit.
+    const [gamma, delta] = [{ ...alpha, id: 'p3', name: 'gamma' }, { ...beta, id: 'p4', name: 'delta' }]
+    host = fakeHost({ p3: placed(LOGIN), p4: placed() })
+    const answered = host.call.getMockImplementation()!
+    host.call.mockImplementation(async (projectId, name, input) => {
+      if (projectId === 'p4') throw Object.assign(new Error('OpenAgent did not answer'), { name: 'Unreachable' })
+      return answered(projectId, name, input)
+    })
+    renderWithHost(<QueueCard projects={[gamma, delta]} />, host)
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p4', 'entries', {}))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/did not answer/)).toBeNull()
+  })
+
   test('the play button starts one agent on that entry alone, landing on it', async () => {
     render({ p1: [LOGIN, 'Tidy the loader'] })
     await screen.findByText('Login page')

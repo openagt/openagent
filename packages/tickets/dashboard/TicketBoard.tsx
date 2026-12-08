@@ -99,8 +99,13 @@ function Column({
     <section
       aria-labelledby={heading}
       {...drop}
-      // As wide as the page lets them be, 224 at least; on a phone most of its width, the next one showing at its edge.
-      className="flex min-h-64 min-w-56 flex-1 snap-start flex-col gap-3 max-md:min-w-[80cqw]"
+      className={cn(
+        'flex min-h-64 snap-start flex-col gap-3',
+        // A column with cards is as wide as the page lets it be, 208 at least, so five stand side by side from a 1440 window
+        // with the sidebar open; on a phone most of its width, the next one showing at its edge. One with none is only as
+        // wide as its head, so the others have its room.
+        rows.length > 0 ? 'min-w-52 flex-1 max-md:min-w-[80cqw]' : 'min-w-32 flex-none',
+      )}
     >
       <div className="flex h-8 items-center gap-2 px-1">
         <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stage])} />
@@ -169,18 +174,19 @@ function Card({
       )}
     >
       {(ticket.priority !== undefined || topics.length > 0 || projectName) && (
-        <div className="flex h-5 min-w-0 items-center gap-1.5 text-xs text-faint-foreground">
-          <Priority value={ticket.priority} className="w-auto text-left" />
+        // The topics wrap onto as many lines as they take, never one cut mid-word; the priority and the project stay on the first.
+        <div className="flex min-w-0 items-start gap-1.5 text-xs text-faint-foreground">
+          {ticket.priority !== undefined && <Priority value={ticket.priority} className="w-auto shrink-0 text-left leading-5" />}
           {topics.length > 0 && (
-            <span className="flex min-w-0 gap-1 overflow-hidden">
+            <span className="flex min-w-0 flex-wrap gap-1">
               {topics.map(topic => (
-                <Badge key={topic} className="shrink-0">
-                  {topic}
+                <Badge key={topic} title={topic} className="max-w-full min-w-0">
+                  <span className="truncate">{topic}</span>
                 </Badge>
               ))}
             </span>
           )}
-          {projectName && <span className="ml-auto max-w-32 shrink-0 truncate">{projectName}</span>}
+          {projectName && <span className="ml-auto max-w-32 shrink-0 truncate leading-5">{projectName}</span>}
         </div>
       )}
       <a

@@ -59,6 +59,29 @@ test("a request that never reached OpenAgent (it restarts, say) is told apart fr
   expect(isUnreachable(given)).toBe(false)
 })
 
+test("a gateway's 502, 503 or 504 in OpenAgent's place (it restarts for an update) is OpenAgent not answering; one OpenAgent itself said is its refusal", async () => {
+  for (const status of [502, 503, 504]) {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status })))
+    expect(isUnreachable(await check('p1').catch((err: unknown) => err))).toBe(true)
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'the store is down' }), { status: 503, headers: { 'x-openagent-build': 'b1' } })))
+  const refused = await check('p1').catch((err: unknown) => err)
+  expect(isUnreachable(refused)).toBe(false)
+  expect((refused as Error).message).toBe('the store is down')
+})
+
+test("a refusal that says no reason is said in words, never by the call's name", async () => {
+  const read = rpc<() => Promise<null>>('%40openagt%2Ftickets/list')
+  for (const [status, said] of [
+    [500, 'OpenAgent ran into an error (500)'],
+    [404, 'OpenAgent does not know this request: reload the page (404)'],
+    [403, 'OpenAgent refused the request (403)'],
+  ] as const) {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>no</html>', { status, headers: { 'x-openagent-build': 'b1' } })))
+    expect(((await read().catch((err: unknown) => err)) as Error).message).toBe(said)
+  }
+})
+
 describe('a question the parts of a page each ask at once is asked once', () => {
   /** A fetch that answers only when told, each request with its own number; each call sent on its own (the batches are rpc-batch.test.ts'). */
   function held() {
