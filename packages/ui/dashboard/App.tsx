@@ -47,6 +47,7 @@ import { useDocumentTitle } from './lib/document-title.js'
 import { projectLabels, ProjectLabelsContext } from './lib/project-labels.js'
 import { onProjectsChanged, ShellProjectsContext, type ProjectsChange } from './lib/shell-projects.js'
 import { useActiveAgents } from './lib/use-working.js'
+import { workingInProjects } from './components/ProjectRail.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
 import { useContextSet } from './lib/use-context-set.js'
@@ -476,7 +477,7 @@ export function App() {
   // shared event stream.
   // The agent whose feed and controls are in play is simply the one in the URL; with none there is
   // no feed.
-  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, replayed } = useLiveEvents(projectId, agentId)
+  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, thinking, replayed } = useLiveEvents(projectId, agentId)
   // The run's feed says it ended before the runs poll does: read the runs now, so its page stops
   // reading as running (and its handoff is read) without waiting up to a poll for it. Only an end
   // that comes after what the feed replays: the page of a run that ended before it was opened read
@@ -498,7 +499,7 @@ export function App() {
   const activeAgents = useActiveAgents()
   const working = activeAgents.active.length > 0
   // The projects an agent works in now, for the rail's marks.
-  const workingIn = useMemo(() => new Set(activeAgents.active.map(agent => agent.projectId)), [activeAgents.active])
+  const workingIn = useMemo(() => workingInProjects(activeAgents.active), [activeAgents.active])
   useFavicon(working)
 
   // Whether the daemon answers at all (#948). Without this, a dead daemon froze every surface
@@ -646,6 +647,7 @@ export function App() {
       files,
       lost: lost && healthy,
       writing,
+      thinking,
       replayed,
       startedWith: justStarted ? agentStart.intent : undefined,
       picks: justStarted ? agentStart.picks : undefined,

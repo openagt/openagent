@@ -399,6 +399,28 @@ describe('useLiveEvents message being written', () => {
     ch.push({ kind: 'end', ok: false, stopped: true })
     await waitFor(() => expect(screen.getByText('1 events, writing: []')).toBeTruthy())
   })
+
+  test('the thought being written is apart from the message, and goes when the whole thought comes', async () => {
+    function Thinking() {
+      const { events, writing, thinking } = useLiveEvents('p1', 'run-a')
+      return <span>{`${events.length} events, writing: [${writing}], thinking: [${thinking}]`}</span>
+    }
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    render(<Thinking />)
+    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    act(() => ch.push({ kind: 'stream-sync' }))
+    ch.push({ kind: 'driver', event: { type: 'thinking' } })
+    ch.push({ kind: 'partial', text: 'I am checking the tools.', thought: true })
+    await waitFor(() => expect(screen.getByText('1 events, writing: [], thinking: [I am checking the tools.]')).toBeTruthy())
+    ch.push({ kind: 'driver', event: { type: 'thought', text: 'I am checking the tools. Then the docs.' } })
+    await waitFor(() => expect(screen.getByText('2 events, writing: [], thinking: []')).toBeTruthy())
+    // Thinking again, then writing its message: the message's pieces end the thought's.
+    ch.push({ kind: 'partial', text: 'Now the docs.', thought: true })
+    await waitFor(() => expect(screen.getByText('2 events, writing: [], thinking: [Now the docs.]')).toBeTruthy())
+    ch.push({ kind: 'partial', text: 'Done' })
+    await waitFor(() => expect(screen.getByText('2 events, writing: [Done], thinking: []')).toBeTruthy())
+  })
 })
 
 // A stream holds one of the six connections a browser opens to the dashboard, shared by all its

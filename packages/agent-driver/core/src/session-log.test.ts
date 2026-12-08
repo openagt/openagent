@@ -17,11 +17,31 @@ test('the message being written goes in the live file, never the diary, and goes
     void log.record({ type: 'partial', text: 'Rivers car' })
     void log.record({ type: 'partial', text: 'Rivers carve' })
     await log.record({ type: 'partial', text: 'Rivers carve valleys.' })
-    assert.equal(await readFile(join(dir, 'r1.live'), 'utf8'), 'Rivers carve valleys.')
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'r1.live'), 'utf8')), { text: 'Rivers carve valleys.' })
     assert.deepEqual(await kinds(log), [])
     await log.record({ type: 'text', text: 'Rivers carve valleys.' })
     assert.equal(existsSync(join(dir, 'r1.live')), false)
     assert.deepEqual(await kinds(log), ['said'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('the thought being written goes in the live file, marked a thought, and goes before the whole thought is in the diary', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-live-'))
+  try {
+    const log = new FileSessionLog(dir, { id: 'r1' })
+    await log.open()
+    await log.record({ type: 'thinking' })
+    await log.record({ type: 'partial', text: 'I am checking the tools.', thought: true })
+    assert.deepEqual(JSON.parse(await readFile(log.livePath, 'utf8')), { text: 'I am checking the tools.', thought: true })
+    assert.deepEqual(await kinds(log), ['thinking'])
+    // A write of the pieces still queued is dropped, and the file is gone by the time the diary has the thought.
+    void log.record({ type: 'partial', text: 'I am checking the tools. Then the docs.', thought: true })
+    const recorded = log.record({ type: 'thought', text: 'I am checking the tools. Then the docs.' })
+    await recorded
+    assert.equal(existsSync(log.livePath), false)
+    assert.deepEqual(await kinds(log), ['thinking', 'thought'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

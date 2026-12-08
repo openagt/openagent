@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { TooltipProvider } from './ui/tooltip.js'
-import { ProjectRail, waitingByProject } from './ProjectRail.js'
+import { ProjectRail, waitingByProject, workingInProjects } from './ProjectRail.js'
 
 // The projects' rail: Home, a press per project with what waits there, and at its foot Settings and the person.
 
@@ -127,4 +127,9 @@ test('what waits counts in its project and in each it is listed under, once', ()
     ['a', 2],
     ['b', 1],
   ])
+})
+
+test('an agent is at work in its project, and a session with no project in each it is listed under', () => {
+  const at = (projectId: string, under?: string[]) => ({ projectId, projectName: '', agentId: 'r', status: 'running' as const, startedAt: '2026-12-08T06:57:33.947Z', ...(under ? { under: under.map(id => ({ id, name: id })) } : {}) })
+  expect([...workingInProjects([at('a'), at('session', ['vike', 'b'])])].sort()).toEqual(['a', 'b', 'session', 'vike'])
 })

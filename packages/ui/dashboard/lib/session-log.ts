@@ -255,12 +255,33 @@ function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
 }
 
 /**
+ * The calls of the agent's newest message that have given nothing back yet, in their order. Claude
+ * Code runs a message's calls one after the other (only read-only ones together): the first is the
+ * one going on, the others wait their turn, and none of them is done. A call with no id cannot be
+ * paired with what it gave back: it is going on only while it is the last event. A call that `parts`
+ * the steps (a subagent's) ends the message's calls: its own row says it.
+ */
+function unanswered(events: readonly RunEvent[], parts: (e: RunEvent) => boolean): RunEvent[] {
+  let end = events.length
+  while (end > 0 && outputOf(events[end - 1]!) !== undefined) end--
+  let start = end
+  while (start > 0 && stepOf(events[start - 1]!)?.type === 'action' && !parts(events[start - 1]!)) start--
+  const answered = new Set(events.slice(end).map(e => outputOf(e)!.id))
+  return events.slice(start, end).filter((e, at) => {
+    const id = (stepOf(e) as Extract<ToolStep, { type: 'action' }>).id
+    return id !== undefined ? !answered.has(id) : start + at === events.length - 1
+  })
+}
+
+/**
  * Fold each run of the agent's steps (tool calls and thoughts with no other row between them)
  * into its first row, which stands for the whole run. A run with no call in it, thoughts alone,
  * is no row at all: the chat has no thinking row. What a call gave back (its `output` event, by
- * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call or
- * a thought that is the last event is the step going on now (`current`): it is not in its run yet,
- * the chat's last line says it. For a person who asked to see what the agent thought (`thoughts`), a
+ * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a
+ * thought that is the last event is the step going on now (`current`), and so is the first call of
+ * the agent's newest message that has given nothing back yet (`unanswered`): it is not in its run
+ * yet, the chat's last line says it, and the calls waiting behind it are in no run either, as they
+ * have not been made. For a person who asked to see what the agent thought (`thoughts`), a
  * thought is a step of its run, where it was thought, as T3 Code has them, and a run of thoughts
  * alone is a row. An event that `parts` the steps (the call that started a subagent, whose own row
  * stands there) ends the run before it and is no row: the steps after it are a run of their own.
@@ -272,8 +293,9 @@ export function foldSteps(
   parts: (e: RunEvent) => boolean = () => false,
 ): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: ToolStep } {
   const last = events[events.length - 1]
-  const going = live && last !== undefined && !parts(last) ? stepOf(last) : undefined
-  if (going !== undefined) return { ...foldSteps(events.slice(0, -1), false, thoughts, parts), current: going }
+  if (live && last !== undefined && stepOf(last)?.type === 'thought') return { ...foldSteps(events.slice(0, -1), false, thoughts, parts), current: stepOf(last)! }
+  const waiting = live ? unanswered(events, parts) : []
+  if (waiting.length > 0) return { ...foldSteps(events.filter(e => !waiting.includes(e)), false, thoughts, parts), current: stepOf(waiting[0]!)! }
   const rows: RunEvent[] = []
   const steps = new Map<RunEvent, ToolStep[]>()
   let run: { head: RunEvent; steps: ToolStep[] } | undefined

@@ -189,12 +189,14 @@ export interface RunReplayed {
 }
 
 /**
- * The message the agent is writing, as far as it has got; empty once there is none. Never in the
- * run's diary: a page shows it until the whole message's event arrives.
+ * The message the agent is writing, as far as it has got; empty once there is none. With
+ * `thought`, what the agent is thinking, as far as it has got. Never in the run's diary: a page
+ * shows it until the whole message's, or the whole thought's, event arrives.
  */
 export interface RunPartial {
   kind: 'partial'
   text: string
+  thought?: true
 }
 
 /** What a host's stream of a run carries: its events, the end-of-replay marker, and the message being written. */

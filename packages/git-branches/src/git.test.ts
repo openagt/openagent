@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, pushBranch, pushReason, GitTimeoutError, isGitTimeout } from './git.js'
+import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, nodeGitRunner, pushBranch, pushReason, GitTimeoutError, isGitTimeout } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 
 /**
@@ -52,6 +56,26 @@ for (const { args, ms } of BUDGETS) {
     assert.equal(gitTimeoutMs(args), ms)
   })
 }
+
+test("a status read writes no index: it takes no lock a git add of the agent's or the person's could find there", async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'git-no-locks-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo })
+    git('init', '-q')
+    await writeFile(join(repo, 'a.txt'), 'a\n')
+    git('add', '-A')
+    git('commit', '-qm', 'a')
+    // The file's times changed, its words did not: a plain `git status` refreshes the index and writes it back.
+    await utimes(join(repo, 'a.txt'), new Date('2020-01-01'), new Date('2020-01-01'))
+    const before = await readFile(join(repo, '.git', 'index'))
+    assert.equal(await nodeGitRunner()(['status', '--porcelain'], repo), '')
+    assert.deepEqual(await readFile(join(repo, '.git', 'index')), before)
+    git('status', '--porcelain')
+    assert.notDeepEqual(await readFile(join(repo, '.git', 'index')), before, 'a plain git status does write it: the test sees the difference')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
 
 test('the git budgets stay split rather than collapsing to one number (#997)', () => {
   // Pinned on purpose: widening reads to "fix" a slow op would let a hung read hold the daemon.

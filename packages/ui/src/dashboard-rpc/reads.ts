@@ -217,7 +217,7 @@ export async function onActivity(): Promise<ProjectionRead<Activity>> {
 export async function onDashboard(): Promise<DashboardData> {
   const projects = await contextProjects().list().catch(() => [])
   const of = projects.map(project => project.path).join('\n')
-  const building = (buildingDashboard ??= buildDashboard(projects)
+  const building = (buildingDashboard ??= buildDashboard(projects, { sessions: sessionRows })
     .then(view => ((lastDashboard = { of, view }), view))
     .finally(() => (buildingDashboard = undefined)))
   if (lastDashboard?.of !== of) return building

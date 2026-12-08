@@ -80,8 +80,9 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  ${event.tokens} tokens of context`
     case 'thinking':
       return `  thinking`
-    // A message being written reads as the text it has so far; a diary never holds one.
+    // A message or a thought being written reads as the text it has so far; a diary never holds one.
     case 'partial':
+      return event.thought ? `    💭 ${truncate(event.text, 140)}` : `    ${truncate(event.text)}`
     case 'text':
       return `    ${truncate(event.text)}`
     case 'action':

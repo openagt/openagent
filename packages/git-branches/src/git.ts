@@ -127,6 +127,11 @@ export function isGitTimeout(err: unknown): err is GitTimeoutError {
  *
  * `env` is added to the process's own environment for each call: an account's, for a talk with a
  * remote as that account.
+ *
+ * No call takes a lock it can do without (`GIT_OPTIONAL_LOCKS=0`): a `git status` refreshes the
+ * index, and writes it back under `index.lock` when it can. The dashboard asks a checkout's status
+ * every few seconds, and a `git add` or `git commit` there, the agent's or the person's, then
+ * failed on "index.lock: File exists".
  */
 export function nodeGitRunner(env?: Record<string, string>): GitRunner {
   // One runner for every caller with no env of its own: what git answered it is kept for all (`keptGit`).
@@ -136,11 +141,14 @@ export function nodeGitRunner(env?: Record<string, string>): GitRunner {
 
 let plainGit: GitRunner | undefined
 
+/** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's. */
+const NO_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' } as const
+
 function gitWith(env: Record<string, string> | undefined): GitRunner {
   return async (args, cwd) => {
     const timeoutMs = gitTimeoutMs(args)
     return new Promise<string>((resolvePromise, rejectPromise) => {
-      execFile('git', args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout) => {
+      execFile('git', args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...NO_OPTIONAL_LOCKS, ...env } }, (err, stdout) => {
         if (!err) return resolvePromise(String(stdout))
         // execFile kills on both timeout and a maxBuffer overrun; only the latter carries ENOBUFS.
         const killed = (err as { killed?: boolean }).killed === true

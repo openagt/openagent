@@ -40,6 +40,8 @@ export interface LiveEvents {
   lost: boolean
   /** The message the agent is writing, as far as it has got; empty when it is writing none. Never in `events`. */
   writing: string
+  /** What the agent is thinking, as far as it has got; empty when it is thinking nothing, or nothing it has said yet. Never in `events`. */
+  thinking: string
   /** What the daemon held of the run when the feed was opened has all come: what comes after is new. */
   replayed: boolean
 }
@@ -80,6 +82,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   const [olderFor, setOlderFor] = useState<string | null>(null)
   const [lost, setLost] = useState(false)
   const [writing, setWriting] = useState('')
+  const [thinking, setThinking] = useState('')
   const [replayedFor, setReplayedFor] = useState<string | null>(null)
 
   useEffect(() => {
@@ -94,6 +97,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     setOlderFor(null)
     setLost(false)
     setWriting('')
+    setThinking('')
     setReplayedFor(null)
     if (!projectId || !agentId) return
     let channel: EventChannel | undefined
@@ -169,6 +173,12 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
             setReplayedFor(agentId)
             return
           }
+          // A thought being written is the live row's until the whole thought, or anything after it, comes.
+          if (event.kind === 'partial' && event.thought) {
+            setThinking(event.text)
+            return
+          }
+          if (event.kind === 'partial' || event.kind === 'end' || (event.kind === 'driver' && event.event.type === 'thought' && event.event.subagent === undefined)) setThinking('')
           if (event.kind === 'partial') {
             const text = event.text === finished ? '' : event.text
             const before = lastPiece
@@ -215,8 +225,9 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
       hidden = now
       if (hidden) {
         close()
-        // What it was writing is read again with the rest when the tab is back in sight.
+        // What it was writing or thinking is read again with the rest when the tab is back in sight.
         setWriting('')
+        setThinking('')
       } else subscribe()
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -264,5 +275,5 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     },
     [projectId, agentId, key, show],
   )
-  return { events: window.events, window, loadOlder, loadingOlder: olderFor === key && key !== null, lost, writing, replayed: replayedFor === agentId }
+  return { events: window.events, window, loadOlder, loadingOlder: olderFor === key && key !== null, lost, writing, thinking, replayed: replayedFor === agentId }
 }

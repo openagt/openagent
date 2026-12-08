@@ -74,6 +74,7 @@ export function AgentView({
   files,
   lost = false,
   writing = '',
+  thinking = '',
   replayed = true,
   startedWith,
   onContinued,
@@ -115,6 +116,8 @@ export function AgentView({
   lost?: boolean
   /** The message the agent is writing, as far as it has got: shown after the feed while it runs. */
   writing?: string
+  /** What the agent is thinking, as far as it has got: the live row says it while it thinks. */
+  thinking?: string
   /** The live channel has brought the lines the run had written when it was opened; false while it replays them. */
   replayed?: boolean
   /** The prompt this page just started the agent with: shown until the agent's own prompt line arrives. */
@@ -425,6 +428,7 @@ export function AgentView({
           onSaid={onSending}
           focusNext={() => focusBox.current?.()}
           writing={feedLive ? writing : ''}
+          thinking={feedLive ? thinking : ''}
           {...(shownSending !== undefined ? { sending: shownSending, sendingImages } : {})}
           {...(sentAt !== undefined ? { sendingAt: sentAt } : {})}
           working={feedLive || shownSending !== undefined}
