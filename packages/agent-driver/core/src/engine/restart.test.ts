@@ -142,6 +142,86 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
   }
 })
 
+/** A coding agent that names runs: its naming session (no tools, `title.ts`) answers through `name`, its run's through `run`. */
+function naming(name: (opts: DriverStartOptions, prompt: string) => Promise<string>, run: (opts: DriverStartOptions) => Promise<DriverSession>, asked: string[] = []): Driver {
+  return {
+    id: 'fake',
+    namingModel: 'haiku',
+    start: async opts => {
+      if (!opts.noTools) return run(opts)
+      const fake = await new FakeDriver({}).start(opts)
+      return {
+        ...fake,
+        prompt: async text => {
+          asked.push(text)
+          const said = await name(opts, text)
+          if (opts.signal?.aborted) throw new Error('the naming session was ended')
+          return { text: said }
+        },
+        dispose: () => fake.dispose(),
+      }
+    },
+  }
+}
+
+test('a bare command an update paused in its first turn is named from the report of the leg that goes on with the work, once', async () => {
+  // Session 2026-12-08T15-31-51-230Z: `/work-queue` paused a minute in, went on after the update, built the
+  // fix and opened its pull request, and was still called "/work-queue": only its first leg named from a report.
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    let prompted!: () => void
+    const started = new Promise<void>(resolve => (prompted = resolve))
+    const patient = patientDriver(() => prompted(), [])
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: naming(async () => 'Not asked', opts => patient.start(opts), asked), now: () => NOW, modules: testModules() })
+    await started
+    process.kill(process.pid, PAUSE_SIGNAL)
+    const first = await running
+    assert.equal(first.status, 'paused')
+    assert.equal((await findRun(repo, first.id))?.title, undefined)
+    assert.equal(asked.length, 0, 'a pause is no report of the work')
+
+    const report = 'Pressing ↑ now brings back an earlier message with the caret at its start; it is in pull request #2596.'
+    const going = naming(async () => 'Up-arrow caret at start', opts => new FakeDriver({ turns: [{ text: report }], sessionId: 's-1' }).start(opts), asked)
+    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    assert.equal(second.status, 'done')
+    assert.equal((await findRun(repo, first.id))?.title, 'Up-arrow caret at start')
+    assert.equal(asked.length, 1)
+    assert.ok(asked[0]!.includes(`--------\n${report}\n--------`), 'named from what the leg that did the work reported')
+    const kinds = (await readUntimedDiary(repo, first.id)).map(line => line.kind)
+    assert.ok(kinds.lastIndexOf('title') < kinds.lastIndexOf('ended'))
+
+    // Named, a later leg does not name it again.
+    await resumeRun(repo, { id: first.id, text: 'Thanks.', driver: going, now: () => NOW, modules: testModules() })
+    assert.equal(asked.length, 1)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a pause that comes while a bare command is named from its report does not cut the naming: the run ends done, named', async () => {
+  // Session 2026-12-08T14-27-52-026Z: `/plan-tickets` ended done as an update paused the runs; its naming was
+  // asked, cut 0.16 s later, and no leg came after to name it.
+  const repo = await testRepo()
+  try {
+    const paused = (opts: DriverStartOptions) =>
+      new Promise<void>(resolve => {
+        process.once(PAUSE_SIGNAL, () => setImmediate(resolve))
+        process.kill(process.pid, PAUSE_SIGNAL)
+        void opts
+      })
+    const driver = naming(
+      async opts => (await paused(opts), 'Queued plan requests'),
+      opts => new FakeDriver({ turns: [{ text: 'I put requests for new plans for two tickets on the queue.' }] }).start(opts),
+    )
+    const run = await runCommand(repo, { prompt: '/plan-tickets', model: 'opus', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.equal((await findRun(repo, run.id))?.title, 'Queued plan requests')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a pause that came while no turn ran pauses the next as it begins, and that one alone', async () => {
   process.kill(process.pid, PAUSE_SIGNAL)
   await new Promise(resolve => setTimeout(resolve, 100))
