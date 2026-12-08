@@ -99,6 +99,14 @@ test('buildRecentAgents keeps the newest thirty for the sidebar, and every run w
   assert.equal(all.length, 1000)
 })
 
+test('buildRecentAgents keeps a run at work past the newest thirty, however long ago it started', async () => {
+  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
+  const working = { ...agent('s-early', '2025-12-31T00:00:00Z'), status: 'running' as const }
+  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, sessions: async () => [working] })
+  assert.equal(recent.length, 31)
+  assert.deepEqual(recent.at(-1), { projectId: 'session', projectName: '', agent: working })
+})
+
 test('buildRecentAgents tolerates a project whose runs cannot be read', async () => {
   const recent = await buildRecentAgents([project('ok', '/ok'), project('bad', '/bad')], {
     agents: async ({ path }) => {

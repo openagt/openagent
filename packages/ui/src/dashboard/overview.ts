@@ -83,7 +83,7 @@ export interface RecentAgentsDeps {
 }
 
 /**
- * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`), so the shared sidebar (#shared-
+ * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`, and every one at work), so the shared sidebar (#shared-
  * shell) can show recents on the home/Overview where no single project is selected. Each row carries
  * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
  * whose agents cannot be read simply contributes nothing.
@@ -102,7 +102,8 @@ export async function buildRecentAgents(projects: ProjectSummary[], deps: Recent
   // One row per run (#1648): two checkouts of one repository share their archive, so every run
   // was listed once per checkout; the first project to list it keeps it.
   const seen = new Set<string>()
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).slice(0, limit)
+  // A run at work stays past the cut, however long ago it started: the list's Working is read off these rows.
+  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running')
 }
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
