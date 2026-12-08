@@ -23,6 +23,8 @@ const ALLOWED: Record<string, string> = {
   'ui/dashboard/lib/run-words.ts': 'the one table',
 
   'ui/dashboard/components/ui/state.tsx': "where any piece of work stands (a queue entry, a ticket, a run), drawn as the look's cell: a run's state is mapped to one, its word and colour stay in the table",
+
+  'tickets/dashboard/TicketBoard.tsx': "a ticket's stages, not a run's states: its Waiting is a ticket's that waits on something outside, the colour of its board column's dot",
 }
 
 function said(pattern: RegExp): Record<string, string[]> {

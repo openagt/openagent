@@ -114,11 +114,16 @@ export interface TicketSort {
  *  "what is the single highest-priority ticket anywhere". */
 export type GroupBy = 'project' | 'none'
 
-/** The page's whole viewing state: filters, sort, grouping. What the URL carries. */
+/** The tickets as a list of rows (the default), or as a board: a column per stage, a card per ticket. */
+export type TicketsLayout = 'list' | 'board'
+
+/** The page's whole viewing state: filters, sort, grouping, layout. What the URL carries. */
 export interface TicketsView {
   filters: TicketFilters
   sort: TicketSort
+  /** The list's: the board is one across projects, each card saying its own. */
   group: GroupBy
+  layout: TicketsLayout
 }
 
 const INACTIVE_RANGE: RangeFilter = { buckets: [], range: null, none: false }
@@ -137,6 +142,7 @@ export function defaultView(): TicketsView {
     },
     sort: { key: 'priority', dir: 'desc' },
     group: 'project',
+    layout: 'list',
   }
 }
 
@@ -385,11 +391,12 @@ export function parseTicketsView(search: string): TicketsView {
   const dir = params.get('dir')
   view.sort.dir = dir === 'asc' || dir === 'desc' ? dir : DEFAULT_DIR[view.sort.key]
   if (params.get('group') === 'none') view.group = 'none'
+  if (params.get('layout') === 'board') view.layout = 'board'
   return view
 }
 
 /** The query parameters a view is written in; every other parameter of the address is someone else's. */
-const VIEW_PARAMS = ['q', 'priority', 'effort', 'uncertainty', 'topics', 'stage', 'issue', 'sort', 'dir', 'group'] as const
+const VIEW_PARAMS = ['q', 'priority', 'effort', 'uncertainty', 'topics', 'stage', 'issue', 'sort', 'dir', 'group', 'layout'] as const
 
 /**
  * The query string (no leading `?`) for a view; nothing of the view when everything is at its
@@ -412,5 +419,6 @@ export function formatTicketsView(view: TicketsView, search = ''): string {
   if (view.sort.key !== 'priority') params.set('sort', view.sort.key)
   if (view.sort.dir !== DEFAULT_DIR[view.sort.key]) params.set('dir', view.sort.dir)
   if (view.group === 'none') params.set('group', 'none')
+  if (view.layout === 'board') params.set('layout', 'board')
   return params.toString()
 }

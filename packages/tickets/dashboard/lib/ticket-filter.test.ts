@@ -232,7 +232,16 @@ describe('URL codec', () => {
     view.filters.unlinked = true
     view.sort = { key: 'priority', dir: 'asc' }
     view.group = 'none'
+    view.layout = 'board'
     expect(parseTicketsView(`?${formatTicketsView(view)}`)).toEqual(view)
+  })
+
+  test('the board is written as layout=board; the list, the default, as nothing', () => {
+    const view = defaultView()
+    view.layout = 'board'
+    expect(formatTicketsView(view, '?project=app-a1')).toBe('project=app-a1&layout=board')
+    expect(parseTicketsView('?layout=board').layout).toBe('board')
+    expect(parseTicketsView('?layout=table').layout).toBe('list')
   })
 
   test('parameters that are not the view\'s are kept as they are, and the view\'s own are replaced', () => {

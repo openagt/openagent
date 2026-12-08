@@ -37,7 +37,7 @@ export function TicketStartActions({
 }) {
   const step = ticket.planned
     ? {
-        prompt: workOnTicketPrompt(ticket.file),
+        ...workStart(ticket.file),
         now: compact ? 'Start' : 'Start work',
         Icon: Play,
         tooltip: 'Starts an agent working on this ticket, from its plan',
@@ -45,7 +45,6 @@ export function TicketStartActions({
         menu: `Other ways to work on ${ticket.title}`,
         queues: 'work',
         configure: "Opens the launcher with this ticket's prompt, so you can set the model and where it runs.",
-        failure: 'The work agent could not be started.',
       }
     : {
         prompt: planTicketPrompt(ticket.file),
@@ -127,6 +126,11 @@ export function TicketStartActions({
       )}
     </>
   )
+}
+
+/** Starting the work on a planned ticket: its ask, and what is said when no agent could be started. Its Start press's, and a board's drop into Claimed. */
+export function workStart(file: string): { prompt: string; failure: string } {
+  return { prompt: workOnTicketPrompt(file), failure: 'The work agent could not be started.' }
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */
