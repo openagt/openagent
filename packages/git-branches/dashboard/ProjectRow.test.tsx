@@ -107,7 +107,7 @@ describe('while the agent works', () => {
   test("a run with a pull request has its row, the request in it; the modules' words are said in it, and not the branch's", async () => {
     draw({ ...WORKING, pr: { number: 4, url: 'https://x/pull/4', state: 'open', title: 'T' } })
     await waitFor(() => expect(row()).toBeTruthy())
-    expect(within(row()!).getByRole('link', { name: '#4' }).getAttribute('href')).toBe('https://x/pull/4')
+    expect(within(row()!).getByRole('link', { name: 'This project #4' }).getAttribute('href')).toBe('https://x/pull/4')
     expect(within(row()!).getByText(`summary ${id} true`)).toBeTruthy()
     expect(within(row()!).queryByRole('button', { name: 'Next step' })).toBeNull()
   })
@@ -147,7 +147,7 @@ describe('once the agent has ended', () => {
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
     expect(row()!.getAttribute('aria-label')).toBe('This project #2521: its work')
     expect(within(row()!).getByText('120 lines added, 9 removed')).toBeTruthy()
-    expect(within(row()!).queryByRole('link', { name: '#2518' })).toBeNull()
+    expect(within(row()!).queryByRole('link', { name: 'This project #2518' })).toBeNull()
     expect(within(row()!).queryByLabelText('1 commit · 1 file · pushed')).toBeNull()
   })
 
@@ -241,8 +241,7 @@ describe('once the agent has ended', () => {
     handoff = PUSHED
     draw({ pr: { number: 7, url: 'https://x/pull/7', state: 'open' } })
     await waitFor(() => expect(row()).toBeTruthy())
-    expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-add-hello2')
-    expect(within(row()!).getByRole('link', { name: '#7' })).toBeTruthy()
+    expect((await hoverTooltip(within(row()!).getByRole('link', { name: 'This project #7' }))).textContent).toContain('agent-add-hello2')
     expect(row()!.getAttribute('aria-label')).toBe('This project #7: its work')
   })
 

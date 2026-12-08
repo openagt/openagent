@@ -344,8 +344,9 @@ function isPullRequest(value: unknown): value is { number: number; url: string }
 }
 
 /** A pull request of one of the run's copies, by the copy's name. */
-function isCopyPullRequest(value: unknown): value is { repo: string; number: number; url: string } {
-  return isPullRequest(value) && typeof (value as Record<string, unknown>)['repo'] === 'string'
+function isCopyPullRequest(value: unknown): value is { repo: string; number: number; url: string; branch?: string } {
+  const branch = (value as Record<string, unknown> | null)?.['branch']
+  return isPullRequest(value) && typeof (value as Record<string, unknown>)['repo'] === 'string' && (branch === undefined || typeof branch === 'string')
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
@@ -444,7 +445,7 @@ async function dropFolder(dir: string, id: string): Promise<void> {
  */
 function patchOf(facts: RunFacts): RunPatch | undefined {
   const pr = facts.github?.pr
-  const copyPrs = facts.github?.copyPrs?.filter(isCopyPullRequest).map(({ repo, number, url }) => ({ repo, number, url }))
+  const copyPrs = facts.github?.copyPrs?.filter(isCopyPullRequest).map(({ repo, number, url, branch }) => ({ repo, number, url, ...(branch !== undefined ? { branch } : {}) }))
   const branches = facts['git-branches']
   const landed = branches?.landed !== undefined && branches.baseCommit !== undefined ? { commit: branches.landed, from: branches.baseCommit } : undefined
   const setAside = Array.isArray(branches?.setAside) ? branches.setAside.filter(isCommitId) : undefined

@@ -97,6 +97,15 @@ describe('the Overview', () => {
     show('p2')
     await screen.findByText('Human Queue')
     expect(screen.queryByText('working on r1')).toBeNull()
+    cleanup()
+    // A session with no project counts in each project it has a copy of.
+    working = [{ ...active('s1', 'session'), under: [{ id: 'p2', name: 'beta' }] }]
+    show('p2')
+    expect(await screen.findByText('working on s1')).toBeTruthy()
+    cleanup()
+    show('p1')
+    await screen.findByText('Human Queue')
+    expect(screen.queryByText('working on s1')).toBeNull()
   })
 
   test('"Set up OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {

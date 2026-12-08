@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, copyBranches, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -43,8 +43,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  * to its fork: a session pushes there from its own checkout, its project's clone none the wiser);
  * any other fork's is someone else's. A
  * session with no project that worked on a copy of the project (its record copied into the
- * project's data) is the run of each request its record names as its copies' (`copyPrs`): its own
- * branch is its copy's, which its record does not keep.
+ * project's data) is the run of each request its record names as its copies' (`copyPrs`), every one
+ * it opened from any branch of its copy (#2577): its own branch is its copy's, which its record does
+ * not keep. While a run works, a request is its own too when its account opened it since it started
+ * from a branch it worked on: one its checkout had out, one it made beside it (`branches create`),
+ * or any branch of its copies (vikejs/vike#3858), as its page tells them.
  * Only a thread whose run is this machine's: only this machine holds that run's conversation, and
  * a thread another machine's run works on is that run's.
  *
@@ -89,12 +92,15 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nod
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
  * All that is new for an ended run is handed to it in one wake.
- * On a closed or merged issue or pull request, only a call counts (vikejs/vike#3848: a maintainer
- * named the agent's account as they closed the issue), and its callers' words to the run working
- * for it, even on the agent's own merged pull request:
- * people's thanks and red checks there are no work. It wakes the thread's run, or starts one, told
- * the thread is closed. The read has the {@link CLOSED_LIMIT} closed last of each: a comment makes
- * its thread the one changed last, and a look is every few seconds.
+ * On a closed or merged issue, or someone else's closed or merged pull request, only a call counts
+ * (vikejs/vike#3848: a maintainer named the agent's account as they closed the issue), and its
+ * callers' words to the run working for it. On the agent's own closed or merged pull request, every
+ * maintainer's word still counts, as the discussion goes on after a merge for whoever opened a pull
+ * request (vikejs/vike#3860: a design follow-up, then "Ok let's fix it then"); its red checks,
+ * conflicts and pushes do not, there is no work there. A word that needs no answer (thanks) gets
+ * none: the run clears it. It wakes the thread's run, or starts one, told the thread is closed. The
+ * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
+ * last, and a look is every few seconds.
  *
  * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
@@ -265,7 +271,7 @@ export interface Thread {
   number: number
   url: string
   title: string
-  /** A thread no longer open, and how: only its calls are read. */
+  /** A thread no longer open, and how: its words are read, and what agents wrote there; no red check, conflict or commit. */
   closed?: 'closed' | 'merged'
   /** A pull request's branch on the project's repository or on the fork this machine pushes to; none for an issue, and none for another fork's: its branch of a run's branch name is someone else's. */
   branch?: string
@@ -351,7 +357,8 @@ function threadWords(thread: Node & { number: number }, agents: readonly string[
 
 /**
  * The issues and pull requests GitHub answered, each with what came on it: of a closed or merged
- * one, only its calls and what agents wrote there. One it answered in a shape not known is left out.
+ * one, its words and what agents wrote there, no red check, conflict or commit. One it answered in
+ * a shape not known is left out.
  * `fork` is the repository this machine pushes to, when not the project's own; `agents`, OpenAgent's
  * GitHub accounts, by login, that a call may name.
  */
@@ -445,19 +452,19 @@ export const REVIEW_LINE = [
   'Review the commits above on your own, as the author of a pull request reads what a maintainer adds to it, and answer there.',
   "Bring them into your branch first, from your pull request's branch wherever it is (your fork's, when you push to one), with a merge, never a rebase, and read each one (`git show <sha>`).",
   'Then post one comment, and change nothing until they answer it:',
-  '- A table, oldest first, `| Commit | Rating |`: the short sha and headline; `✅ 10/10` when you disagree with nothing in it, however small, also a move, a rename or a step a later commit finishes or replaces; else `N/10` and each disagreement on its own line in the cell, `<br>• d1 ❌ WRONG: …`.',
-  '- Number the disagreements `d1`, `d2`… across the comment, each prefixed with its kind: `❌ WRONG: ` (it does something incorrect), `🧹 typo: `, `🤏 nit: ` (it works; something small could be better). A typo or a nit rates 9/10 at most; lower only for something wrong.',
-  '- Under the table, the suggestions, numbered `s1`, `s2`… across the comment, each the exact fix and the disagreements it answers: `- s1 (d1): …`.',
+  '- A table, oldest first, `| Commit | Rating |`: the short sha and headline; `✅ 10/10` when you disagree with nothing in it, however small, also a move, a rename or a step a later commit finishes or replaces; else `N/10` and each disagreement on its own line in the cell, `<br>• r1 ❌ WRONG: …`.',
+  '- Number the disagreements `r1`, `r2`… across the comment, each prefixed with its kind: `❌ WRONG: ` (it does something incorrect), `🧹 typo: `, `🤏 nit: ` (it works; something small could be better). A typo or a nit rates 9/10 at most; lower only for something wrong.',
+  '- Under the table, the suggestions, numbered `s1`, `s2`… across the comment, each the exact fix and the disagreements it answers: `- s1 (r1): …`.',
   "- Last, `I'd apply s1 and s2, ok?`, naming only the suggestions they will surely accept: a typo's or a wrong's fix, yes; a nit's only when plainly better. None such: leave the line out.",
   'Like this:',
   '',
   '| Commit | Rating |',
   '| --- | --- |',
   '| aaa0002 Retry the upload | ✅ 10/10 |',
-  '| aaa0008 Apply suggestion | 7/10<br>• d1 ❌ WRONG: the timeout is now in seconds; its callers pass milliseconds<br>• d2 🧹 typo: "recieve" in the log line |',
+  '| aaa0008 Apply suggestion | 7/10<br>• r1 ❌ WRONG: the timeout is now in seconds; its callers pass milliseconds<br>• r2 🧹 typo: "recieve" in the log line |',
   '',
-  '- s1 (d1): keep `timeoutMs` in milliseconds in `upload.ts`',
-  '- s2 (d2): "receive"',
+  '- s1 (r1): keep `timeoutMs` in milliseconds in `upload.ts`',
+  '- s2 (r2): "receive"',
   '',
   "I'd apply s1 and s2, ok?",
   '',
@@ -504,8 +511,8 @@ const keyOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
 interface Ran {
   id: string
   branch?: string
-  /** The branches a working run's checkout had out since it started, as its reflog says: the agent may have made its own, or renamed its branch. */
-  movedThrough: readonly string[]
+  /** The branches a working run worked on since it started: its checkout's, as its reflog says (the agent may have made its own, or renamed its branch), the ones it made beside it, and every branch of its copies of repos. */
+  worked: readonly string[]
   for?: string
   /** The pull requests its record names as its own: the one it opened, the ones before it, its copies'. */
   prs: string[]
@@ -517,8 +524,8 @@ interface Ran {
   as?: string
 }
 
-/** A run as the check reads it: its card, and for one that works here, the branches its checkout had out since it started. */
-export type ReadRun = RunCard & { movedThrough?: readonly string[] }
+/** A run as the check reads it: its card, and for one that works here, the branches it worked on since it started. */
+export type ReadRun = RunCard & { worked?: readonly string[] }
 
 const urls = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [])
 
@@ -528,7 +535,7 @@ function ran(card: ReadRun): Ran {
   const as = card.caller?.['gitAccount']
   return {
     id: card.id,
-    movedThrough: card.movedThrough ?? [],
+    worked: card.worked ?? [],
     prs: [...(card.pr !== undefined ? [card.pr.url] : []), ...urls(card.caller?.['earlierPrs']), ...urls(card.caller?.['copyPrs'])],
     ...(card.branch !== undefined ? { branch: card.branch } : {}),
     ...(typeof started === 'string' ? { for: started } : {}),
@@ -550,14 +557,15 @@ const told = (head: string, came: Came[]): { text: string; seen: string[] } => (
 const pushedFrom = (thread: Thread, run: Ran): boolean => thread.head !== undefined && run.as !== undefined && onBranchOf(thread, run, thread.head.branch) && run.as.toLowerCase() === thread.head.owner.toLowerCase()
 
 /**
- * Whether the pull request `thread`, from `branch`, is on a branch of the run's: its own, or one its
- * checkout had out since it started, for a request opened since then by its account (none known:
- * any), as its page tells a working run's requests. A branch it only passed through (`main`, say) is
- * no claim on someone else's request.
+ * Whether the pull request `thread`, from `branch`, is on a branch of the run's: its own, or one it
+ * worked on since it started (`worked`: its checkout's, one it made beside it, a branch of its
+ * copies), for a request opened since then by its account (none known: any), as its page tells a
+ * working run's requests. A branch it only passed through (`main`, say) is no claim on someone
+ * else's request.
  */
 function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
   if (run.branch === branch) return true
-  if (!run.movedThrough.includes(branch) || thread.opened === undefined || Date.parse(thread.opened.at) < Date.parse(run.startedAt)) return false
+  if (!run.worked.includes(branch) || thread.opened === undefined || Date.parse(thread.opened.at) < Date.parse(run.startedAt)) return false
   return run.as === undefined || thread.opened.by?.toLowerCase() === run.as.toLowerCase()
 }
 
@@ -606,8 +614,9 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     // words reach it, a call or not, as on its own pull request (vikejs/vike#3852: "Without test", as it began).
     const callers = new Set(thread.calls.flatMap(c => (c.by !== undefined ? [c.by.toLowerCase()] : [])))
     const followUps = last.for === thread.url ? thread.talk.filter(c => c.by !== undefined && callers.has(c.by.toLowerCase()) && (last.running || Date.parse(c.at) <= Date.parse(last.endedAt!))) : []
-    // On its own pull request every word, but once closed or merged: thanks there are no work.
-    const more = own ? [...(thread.closed === undefined ? thread.talk : []), ...thread.broken, ...thread.pushed] : followUps
+    // On its own pull request every word, merged or closed too: the discussion goes on after a merge, as with whoever
+    // opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
+    const more = own ? [...thread.talk, ...thread.broken, ...thread.pushed] : followUps
     const came = cameAfter([...thread.calls, ...more], from).filter(c => !had?.keys.includes(keyOf(c)))
     if (came.length === 0) continue
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
@@ -718,6 +727,17 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
 }
 
 /**
+ * The branches the working run `card` worked on since it started: its checkout's (`folder`, where
+ * its card names one), and the ones it made beside it (`branchesWorked`), and every branch of its
+ * copies of repos (`copyBranches`): a session with no project works in its copy alone, and its
+ * folder is no repository.
+ */
+async function workedOn(card: RunCard, folder: string | undefined): Promise<string[]> {
+  const [own, copies] = await Promise.all([folder !== undefined ? branchesWorked(folder, card.startedAt, card.id).catch(() => []) : [], copyBranches(card.id).catch(() => [])])
+  return [...new Set([...own, ...copies])]
+}
+
+/**
  * What came on the project's open issues and pull requests for this machine's agents, and the calls
  * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
  * since then too. What an earlier look handed and a run has taken since gets its 👀 first, each as
@@ -751,8 +771,8 @@ export async function listReplies(
     owedFor?: (thread: string) => string
     /** A run's card as it stands while it works, given where its runs work: its record's, with its live card over it. */
     working?: (dir: string, card: RunCard) => Promise<RunCard>
-    /** The branches the checkout at `folder` had out since `since`, as its reflog says. */
-    movedThrough?: (folder: string, since: string) => Promise<string[]>
+    /** The branches the working run `card` worked on since it started, its checkout at `folder` where its card names one: its checkout's, the ones it made beside it, and its copies'. */
+    worked?: (card: RunCard, folder: string | undefined) => Promise<string[]>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the sessions with no project that worked on a copy of it, whose folders are in the sessions home.
@@ -761,14 +781,15 @@ export async function listReplies(
   const dirOf = (run: string) => (copies.has(run) ? sessionsHome() : repo)
   const host = deps.host ?? hostname()
   // A working run's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
-  // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19): a
-  // working run of this machine is read with every branch its checkout had out since it started, as its page reads it.
+  // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19), or
+  // make a second checkout in its copy of the project and open one from there (vikejs/vike#3858): a working run of
+  // this machine is read with every branch it worked on since it started, as its page reads it.
   const cards: ReadRun[] = await Promise.all(
     listed.map(async listed => {
       const card = await (deps.working ?? workingCard)(dirOf(listed.id), listed)
+      if (card.status !== 'running' || card.caller?.['host'] !== host) return card
       const folder = card.caller?.['workspace']
-      if (card.status !== 'running' || card.caller?.['host'] !== host || typeof folder !== 'string') return card
-      return { ...card, movedThrough: await (deps.movedThrough ?? ((at, since) => branchesSince(at, since)))(folder, card.startedAt).catch(() => []) }
+      return { ...card, worked: await (deps.worked ?? workedOn)(card, typeof folder === 'string' ? folder : undefined).catch(() => []) }
     }),
   )
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))

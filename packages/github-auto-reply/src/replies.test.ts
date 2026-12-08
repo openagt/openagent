@@ -236,7 +236,8 @@ test("commits someone else pushed to the agent's own pull request wake it to rev
   ])
   assert.match(REVIEW_LINE, /\| Commit \| Rating \|/)
   assert.doesNotMatch(REVIEW_LINE, /What it does, and the idea behind it/)
-  for (const asked of [/`d1`/, /`s1`/, /✅ 10\/10/, /❌ WRONG: /, /🧹 typo: /, /🤏 nit: /, /I'd apply s1 and s2, ok\?/]) assert.match(REVIEW_LINE, asked)
+  for (const asked of [/`r1`/, /`s1`/, /✅ 10\/10/, /❌ WRONG: /, /🧹 typo: /, /🤏 nit: /, /I'd apply s1 and s2, ok\?/]) assert.match(REVIEW_LINE, asked)
+  assert.doesNotMatch(REVIEW_LINE, /\bd[0-9]\b/)
   // Its own push wakes nothing: only its own commits came.
   const own = parseThreads(answer([pr(1, { recent: { nodes: [commit(1, 'bbb0001', 'brillout-agent', AFTER)] } })]), { agents: ['brillout-agent'] })
   assert.deepEqual(answersFor(own, [card('r1', 1)], 'this-box'), [])
@@ -317,7 +318,7 @@ test("a thread whose run is another machine's is left to it, a call there too; o
   assert.deepEqual(who(answersFor(threads, [forThread('r5', 'https://github.com/o/r/issues/5')], 'this-box', SINCE)), ['r5'])
 })
 
-test("on a closed issue or pull request only a call counts: one since the row was switched on starts a run, told the thread is closed (vikejs/vike#3848: the maintainer named the agent's account as they closed the issue); on the agent's own merged pull request a call wakes its run, other words and a red check do not", () => {
+test("on a closed issue or someone else's closed pull request only a call counts: one since the row was switched on starts a run, told the thread is closed (vikejs/vike#3848: the maintainer named the agent's account as they closed the issue); on the agent's own merged or closed pull request every word wakes its run, a red check does not (vikejs/vike#3860)", () => {
   const agents = ['brillout-agent']
   const closing = comment('brillout', 'Closing but feel free to continue the discussion. @brillout-agent links to all previous discussions about this.', AFTER, 'MEMBER', 'IC_3848')
   const fresh = parseThreads(
@@ -340,12 +341,27 @@ test("on a closed issue or pull request only a call counts: one since the row wa
     },
   ])
 
-  const merged = (said: Record<string, unknown>[]) => parseThreads(answer([], [], { prs: [pr(1, { state: 'MERGED', comments: { nodes: said }, ...RED_CHECK })] }), { agents })
-  assert.deepEqual(answersFor(merged([comment('rom', 'Thanks, merged!', AFTER, 'OWNER', 'IC_1')]), [card('r1', 1)], 'this-box', SINCE), [], 'its own merged pull request: no word but a call wakes it, nor a red check')
+  const closedPr = (state: 'MERGED' | 'CLOSED', said: Record<string, unknown>[]) => parseThreads(answer([], [], { prs: [pr(1, { state, comments: { nodes: said }, ...RED_CHECK })] }), { agents })
+  const merged = (said: Record<string, unknown>[]) => closedPr('MERGED', said)
+  const thanks = comment('rom', 'Thanks, merged!', AFTER, 'OWNER', 'IC_1')
+  // Its own merged pull request: every word wakes it, as the discussion goes on after a merge; the red check does not.
+  const woken = answersFor(merged([thanks]), [card('r1', 1)], 'this-box', SINCE)
   assert.deepEqual(
-    answersFor(merged([comment('rom', 'Thanks, merged!', AFTER, 'OWNER', 'IC_1'), comment('rom', '/agent a follow-up, please', AFTER, 'OWNER', 'IC_2')]), [card('r1', 1)], 'this-box', SINCE).map(a => [who([a])[0], a.text]),
-    [['r1', 'On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent a follow-up, please']],
+    woken.map(a => [who([a])[0], a.text, a.owed, a.hand]),
+    [['r1', 'On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks, merged!', [{ url: 'https://github.com/o/r/pull/1#c-rom', said: '@rom on #1: Thanks, merged!' }], undefined]],
   )
+  assert.deepEqual(
+    answersFor(merged([thanks, comment('rom', '/agent a follow-up, please', AFTER, 'OWNER', 'IC_2')]), [card('r1', 1)], 'this-box', SINCE).map(a => [who([a])[0], a.text]),
+    [['r1', 'On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent a follow-up, please\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\nThanks, merged!']],
+  )
+  // While its run works, handed to it at once.
+  const going = (({ endedAt: _endedAt, ...rest }) => ({ ...rest, status: 'running' as const }))(card('r1', 1))
+  assert.deepEqual(answersFor(merged([thanks]), [going], 'this-box', SINCE).map(a => [who([a])[0], a.hand]), [['r1', true]])
+  // Closed without a merge: the same.
+  assert.deepEqual(answersFor(closedPr('CLOSED', [thanks]), [card('r1', 1)], 'this-box', SINCE).map(a => a.text.split('\n')[0]), ['On your pull request #1 (https://github.com/o/r/pull/1), closed, since your last turn began:'])
+  // Someone else's merged pull request a run was called on: only a call.
+  const calledOn = forThread('r9', 'https://github.com/o/r/pull/1')
+  assert.deepEqual(answersFor(merged([thanks]), [calledOn], 'this-box', SINCE), [], "a pull request it was called on is not its own: a word is no call")
   assert.match(repliesArgs().at(-1)!, /closedIssues: issues\(states: CLOSED,[^]*closedPullRequests: pullRequests\(states: \[CLOSED, MERGED\],/)
 })
 
@@ -1000,10 +1016,10 @@ test("ticket-platform#19: a working run whose agent renamed its branch and opene
     const working = async (_dir: string, card: RunCard): Promise<RunCard> => (card.status === 'running' ? { ...card, branch: `agent-${id}`, turnStartedAt: card.startedAt, caller: { ...card.caller, workspace: `/projects/tp/.branches/agent-${id}` } } : card)
     // Its reflog: the agent renamed its branch at 19:01:04, then checked main out a moment.
     const asks: string[] = []
-    const movedThrough = async (folder: string, since: string) => (asks.push(`${folder} since ${since}`), [`agent-${id}`, 'agent-mid-turn-test', 'main'])
+    const worked = async (card: RunCard, folder: string | undefined) => (asks.push(`${folder} since ${card.startedAt}`), [`agent-${id}`, 'agent-mid-turn-test', 'main'])
     const handed: string[] = []
     const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
-    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working, movedThrough })
+    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working, worked })
 
     // #19 from its fork, on the branch it renamed to, opened at 19:01:10; asked at 19:01:40. A person's request from
     // main, and one of its account's from main opened before it started: not its.
@@ -1023,6 +1039,46 @@ test("ticket-platform#19: a working run whose agent renamed its branch and opene
     prs = [request(22, { ...fromFork, headRefName: 'agent-first-try' }, [asked(22, '2026-12-06T19:08:00Z')])]
     const ended: RunCard = { ...marker, status: 'done', branch: 'agent-mid-turn-test', endedAt: '2026-12-06T19:07:20.242Z', turnStartedAt: '2026-12-06T19:07:12.315Z', pr: { number: 19, url: `${repo}/pull/19` }, caller: { ...marker.caller, earlierPrs: [{ number: 22, url: `${repo}/pull/22` }] } }
     assert.deepEqual(who(await look('b.json', [ended], '2026-12-06T19:08:30Z')), [id])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("vikejs/vike#3858: a working session with no project, whose agent made a second checkout in its copy and opened a request from there, is handed a comment on it; one its account opened before it started, or another account's, is not; ended, every request its record names as its copy's is its own", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-3858-'))
+  try {
+    const repo = 'https://github.com/vikejs/vike'
+    const request = (number: number, over: Record<string, unknown>, said: Record<string, unknown>[]) => pr(number, { url: `${repo}/pull/${number}`, comments: { nodes: said }, ...over })
+    const asked = (number: number, at: string) => ({ ...comment('brillout', 'Why not hydrate it on the client?', at, 'MEMBER', `IC_${number}`), url: `${repo}/pull/${number}#issuecomment-${number}` })
+    let prs: Record<string, unknown>[] = []
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : args[3]!.startsWith('query=mutation') ? '{}' : JSON.stringify(answer(prs)))
+    const git = async () => 'https://github.com/vikejs/vike.git\n'
+    const id = '2026-12-08T06-57-33-642Z'
+    // A session with no project: no checkout of the project, its record the request of its copy's branch.
+    const session: RunCard = { id, startedAt: '2026-12-08T06:57:33.642Z', turnStartedAt: '2026-12-08T07:50:00.000Z', status: 'running', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }] } }
+    // Its copy's branches: its own, and the one of the checkout it made in it.
+    const asks: string[] = []
+    const worked = async (card: RunCard, folder: string | undefined) => (asks.push(`${card.id} ${folder}`), ['agent-2026-12-08T06-57-33-642Z', 'agent-previous-page-context-hydration', 'main'])
+    const handed: string[] = []
+    const hand = async (_run: RunCard, message: { text: string }) => (handed.push(message.text.split('\n')[0]!), true)
+    const look = (cache: string, runs: RunCard[], at: string) => listReplies(dir, { gh, git, host: 'this-box', runs: async () => runs, cache: join(dir, cache), hand, now: () => Date.parse(at), working: async (_dir, card) => card, worked })
+
+    const fromFork = { isCrossRepository: true, headRefName: 'agent-previous-page-context-hydration', headRepository: { nameWithOwner: 'brillout-agent/vike' }, author: { login: 'brillout-agent' }, createdAt: '2026-12-08T08:00:00Z' }
+    prs = [
+      request(3858, fromFork, [asked(3858, '2026-12-08T08:20:00Z')]),
+      request(3850, { ...fromFork, headRefName: 'main', createdAt: '2026-12-01T08:00:00Z' }, [asked(3850, '2026-12-08T08:21:00Z')]),
+      request(3859, { ...fromFork, headRefName: 'main', headRepository: { nameWithOwner: 'someone/vike' }, author: { login: 'someone' }, createdAt: '2026-12-08T08:10:00Z' }, [asked(3859, '2026-12-08T08:22:00Z')]),
+    ]
+    assert.deepEqual(await look('a.json', [session], '2026-12-08T08:30:00Z'), [])
+    assert.deepEqual(handed, [`New on your pull request #3858 (${repo}/pull/3858):`], '#3858 alone, mid-turn')
+    assert.deepEqual(asks, [`${id} undefined`], 'read with no checkout: its copies are')
+
+    // Ended, its record names both of its copy's requests: a comment on #3858 wakes it.
+    handed.length = 0
+    prs = [request(3858, fromFork, [asked(3858, '2026-12-08T09:00:00Z')])]
+    const ended: RunCard = { ...session, status: 'done', endedAt: '2026-12-08T08:40:00.000Z', turnStartedAt: '2026-12-08T08:35:00.000Z', caller: { ...session.caller, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }, { repo: 'vike', number: 3858, url: `${repo}/pull/3858`, branch: 'agent-previous-page-context-hydration' }] } }
+    assert.deepEqual(who(await look('b.json', [ended], '2026-12-08T09:01:00Z')), [id])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

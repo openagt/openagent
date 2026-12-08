@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { buildOverview, buildRecentAgents } from './overview.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
-import { SESSIONS_ID } from '../project-address.js'
 
 const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 
@@ -24,24 +23,6 @@ test('buildOverview surfaces only running runs, most-recently-updated first', as
     [
       { id: 'c', intent: 'build the UI' }, // newer updatedAt first
       { id: 'a', intent: 'build the API' },
-    ],
-  )
-})
-
-test('buildOverview lists a session with no project at work, with the projects it is listed under, and none that has ended', async () => {
-  const overview = await buildOverview([project('vike', '/vike')], {
-    agents: async () => [],
-    sessions: async () => [
-      { ...meta('running', 'check a line', '2026-07-13T10:00:00Z'), id: 's1', under: [{ id: 'vike', name: 'vike' }] },
-      { ...meta('running', 'a question', '2026-07-13T09:00:00Z'), id: 's2' },
-      { ...meta('done', 'over', '2026-07-13T11:00:00Z'), id: 's3', under: [{ id: 'vike', name: 'vike' }] },
-    ],
-  })
-  assert.deepEqual(
-    overview.active.map(r => ({ project: r.projectId, id: r.agentId, under: r.under })),
-    [
-      { project: SESSIONS_ID, id: 's1', under: ['vike'] },
-      { project: SESSIONS_ID, id: 's2', under: undefined },
     ],
   )
 })
@@ -118,6 +99,14 @@ test('buildRecentAgents keeps the newest thirty for the sidebar, and every run w
   assert.equal(all.length, 1000)
 })
 
+test('buildRecentAgents keeps a run at work past the newest thirty, however long ago it started', async () => {
+  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
+  const working = { ...agent('s-early', '2025-12-31T00:00:00Z'), status: 'running' as const }
+  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, sessions: async () => [working] })
+  assert.equal(recent.length, 31)
+  assert.deepEqual(recent.at(-1), { projectId: 'session', projectName: '', agent: working })
+})
+
 test('buildRecentAgents tolerates a project whose runs cannot be read', async () => {
   const recent = await buildRecentAgents([project('ok', '/ok'), project('bad', '/bad')], {
     agents: async ({ path }) => {
@@ -189,4 +178,21 @@ test('buildRecentAgents reads the projects at once, not one after the other', as
   const read = buildRecentAgents([project('alpha', '/a'), project('beta', '/b')], { agents })
   await Promise.race([read, new Promise((_, reject) => setTimeout(() => reject(new Error('the second project waited for the first')), 1000))])
   assert.equal(started, 2)
+})
+
+test('buildOverview lists a session with no project at work, named by the projects it has a copy of, and listed once', async () => {
+  const at = '2026-07-13T12:00:00Z'
+  const run = (id: string, over: Partial<AgentMeta> = {}): AgentMeta => ({ status: 'running', id, startedAt: at, updatedAt: at, intent: id, ...over }) as AgentMeta
+  const overview = await buildOverview([project('vike', '/vike')], {
+    agents: async () => [run('own')],
+    sessions: async () => [run('copy', { under: [{ id: 'vike', name: 'vike' }] }), run('alone'), run('ended', { status: 'done' })],
+  })
+  assert.deepEqual(
+    overview.active.map(r => ({ projectId: r.projectId, project: r.projectName, id: r.agentId, under: r.under })),
+    [
+      { projectId: 'vike', project: 'vike', id: 'own', under: undefined },
+      { projectId: 'session', project: 'vike', id: 'copy', under: [{ id: 'vike', name: 'vike' }] },
+      { projectId: 'session', project: '', id: 'alone', under: undefined },
+    ],
+  )
 })

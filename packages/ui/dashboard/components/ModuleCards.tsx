@@ -34,16 +34,18 @@ type KeptCard = Pick<OverviewCard, 'id' | 'label' | 'order' | 'width' | 'minWidt
  * `order`, then package). A project's view is listed only when one of the projects handed in has
  * its package: with one project picked, the views of the packages that project does not have are
  * not, and before the projects are first read none is. A view of this computer's package is
- * always listed. Each is known by its package and its own id.
+ * always listed, and on the Overview of every project (`all`), so is a view of every project
+ * (`everyProject`), given every project. Each is known by its package and its own id.
  */
-export function useModuleCards(projects: ProjectSummary[]): OverviewCard[] {
+export function useModuleCards(projects: ProjectSummary[], all = false): OverviewCard[] {
   const { views, loaded } = useMountedModules()
   // The first card that says it is of what needs the person is the one.
   let needsYouTaken = false
   const cards = views['overview.card'].flatMap((view): OverviewCard[] => {
     const View = view.View
     // A view of this computer's is about the computer: it is on every Overview, given every project shown.
-    const having = view.computer ? projectsHaving(projects.map(project => project.id), projects) : projectsHaving(view.projects, projects)
+    // So is a view of every project on the Overview of all: what it counts is each one's, whether its package is on there or not.
+    const having = view.computer || (all && view.everyProject) ? projectsHaving(projects.map(project => project.id), projects) : projectsHaving(view.projects, projects)
     if (having.length === 0 && !view.computer) return []
     const needsYou = !needsYouTaken && view.needsYou === true
     if (needsYou) needsYouTaken = true

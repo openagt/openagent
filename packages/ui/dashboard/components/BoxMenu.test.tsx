@@ -89,6 +89,16 @@ describe('the one button under the box', () => {
     expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
   })
 
+  test('in a session with no project, the project it has a copy of, by its logo and its name; with none, no project at all', async () => {
+    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, under: ['blog-2'], pickProject: undefined } })
+    await waitFor(() => expect(button().textContent).toBe('My blogOpus 5.5 LowAda'))
+    expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
+    cleanup()
+    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, pickProject: undefined } })
+    await waitFor(() => expect(button().textContent).toBe('Opus 5.5 LowAda'))
+    expect(button().querySelector('[data-project-mark]')).toBeNull()
+  })
+
   test('with no project picked in the launcher, "Any projects", with its mark', async () => {
     renderMenu({ box: { projectId: SESSIONS_ID } })
     await waitFor(() => expect(button().textContent).toBe('Any projectsOpus 5.5 LowAda'))

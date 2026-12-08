@@ -70,6 +70,8 @@ export interface ControlBox {
   busy: boolean
   /** In the launcher: move it to another project, or none, taking what is typed along. */
   pickProject?: ((projectId: string | undefined) => void) | undefined
+  /** In a session with no project: the projects it has a copy of, by id, which its menu button says as a project's session says its project. */
+  under?: readonly string[] | undefined
 }
 
 /** What every control of a box says of its pick, by the control, for the menu button and its hover. */

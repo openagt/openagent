@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 /** Whether the keyboard in front of the person is a Mac's, whose shortcuts are pressed with ⌘. */
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -110,4 +110,57 @@ export function useShortcut(id: ShortcutId, run: () => void): void {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [id])
+}
+
+/** Whether the key is ⌘ or Ctrl itself, either on any keyboard, as `pressed` takes either. */
+const isMod = (key: string) => key === 'Meta' || key === 'Control'
+
+/**
+ * Whether ⌘ or Ctrl is held down, alone, in what `inside` says is the text: the handlers go on an
+ * element around it, and count only the keys pressed there. It shows what a press of Enter would do
+ * now, so it ends at the first other key pressed with it (Enter aside): that was another shortcut
+ * (⌘C, ⌘V, ⌘Z), which must not make it blink, and it stays ended until the key is pressed again. Held with
+ * Shift or Alt, it is not shown either: those are other shortcuts. It ends too when the text loses
+ * the keyboard, the window does, or the tab is hidden, whose let-go the page would never see.
+ */
+export function useModHeld(inside: (target: EventTarget | null) => boolean): {
+  held: boolean
+  handlers: { onKeyDown: (event: ReactKeyboardEvent) => void; onKeyUp: (event: ReactKeyboardEvent) => void; onBlur: (event: FocusEvent) => void }
+} {
+  const [held, setHeld] = useState(false)
+  // Another key went with it: not shown again before it is let go.
+  const otherKey = useRef(false)
+  useEffect(() => {
+    if (!held) return
+    const letGo = () => setHeld(false)
+    const onVisibility = () => document.visibilityState === 'hidden' && letGo()
+    window.addEventListener('blur', letGo)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('blur', letGo)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [held])
+  return {
+    held,
+    handlers: {
+      onKeyDown: event => {
+        if (!inside(event.target)) return
+        if (isMod(event.key)) {
+          // A fresh press starts over, even after a let-go the page never saw (⌘Tab away and back).
+          otherKey.current = (event.repeat && otherKey.current) || event.shiftKey || event.altKey
+          setHeld(!otherKey.current)
+        } else if (event.key !== 'Enter' && (event.metaKey || event.ctrlKey)) {
+          otherKey.current = true
+          setHeld(false)
+        }
+      },
+      onKeyUp: event => {
+        if (isMod(event.key)) setHeld(false)
+      },
+      onBlur: event => {
+        if (inside(event.target)) setHeld(false)
+      },
+    },
+  }
 }

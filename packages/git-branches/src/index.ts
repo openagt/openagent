@@ -36,6 +36,7 @@ export { reclaimWorktree, discardWorktree, type ReclaimOptions, type ReclaimOutc
 export { projectRoot } from './worktree.js'
 export { nameBranch, isSessionName, type NameBranchOutcome, type NameBranchRefusal } from './name.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
+export { localBranches, markRunBranch, runBranches } from './run-branch.js'
 export { liftSkillRules } from './cleanup.js'
 export { pushCheckout, pushBranchByName, FORK_NEEDS_WORKFLOW_SCOPE, type PushOutcome, type PushRefusal } from './push.js'
 export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'

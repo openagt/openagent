@@ -83,7 +83,7 @@ export type RunPatch = Partial<Pick<RunCard, 'branch' | 'pr'>> & {
    */
   landed?: { commit: string; from: string }
   /** The pull requests of the run's copies of other repositories, kept under the writer's key as `copyPrs`. */
-  copyPrs?: { repo: string; number: number; url: string }[]
+  copyPrs?: { repo: string; number: number; url: string; branch?: string }[]
   /** The work the person discarded, by the last commit of each branch it was on, kept under the writer's key as `setAside`. */
   setAside?: string[]
 }

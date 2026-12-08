@@ -71,7 +71,7 @@ export interface AgentMeta {
   /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch and its own lines added and taken out. */
   earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number } }[]
   /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, and its own lines added and taken out. */
-  copyPrs?: { repo: string; number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number } }[]
+  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number } }[]
   /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's, a cloud session's `web`), absent for one on this computer. */
   target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */

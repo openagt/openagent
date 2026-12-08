@@ -130,6 +130,6 @@ test('what waits counts in its project and in each it is listed under, once', ()
 })
 
 test('an agent is at work in its project, and a session with no project in each it is listed under', () => {
-  const at = (projectId: string, under?: string[]) => ({ projectId, projectName: '', agentId: 'r', status: 'running' as const, startedAt: '2026-12-08T06:57:33.947Z', ...(under ? { under } : {}) })
+  const at = (projectId: string, under?: string[]) => ({ projectId, projectName: '', agentId: 'r', status: 'running' as const, startedAt: '2026-12-08T06:57:33.947Z', ...(under ? { under: under.map(id => ({ id, name: id })) } : {}) })
   expect([...workingInProjects([at('a'), at('session', ['vike', 'b'])])].sort()).toEqual(['a', 'b', 'session', 'vike'])
 })

@@ -161,7 +161,7 @@ test('a run sent one task after another keeps the request it opened on each bran
   const asked: unknown[] = []
   const deps: GithubDeps = {
     requestOfBranch: async () => PR_14,
-    branchesSince: async (dir, since) => (asked.push(['branches', dir, since]), ['agent-first-task', 'agent-second-task', 'agent-third-task']),
+    branchesWorked: async (dir, since) => (asked.push(['branches', dir, since]), ['agent-first-task', 'agent-second-task', 'agent-third-task']),
     requestsOpened: async (dir, query) => (asked.push(['requests', dir, query]), [PR_12, PR_13]),
   }
   const ctx = fakeRun({ project: SHOP, workspace: '/projects/shop/.branches/agent-run-1', facts: { 'git-branches': { branch: 'agent-third-task' }, github: { account: 'octo-agent' } } })
@@ -184,7 +184,7 @@ test('a run sent one task after another keeps the request it opened on each bran
   await readBackAfterStart(deps, unstarted, false)
   assert.deepEqual([unstarted.facts.github, asked], [{ pr: PR_14 }, []])
   const stayed = fakeRun({ project: SHOP, workspace: '/w', facts: { 'git-branches': { branch: 'agent-third-task' } } })
-  const one: GithubDeps = { ...deps, branchesSince: async () => ['agent-third-task'] }
+  const one: GithubDeps = { ...deps, branchesWorked: async () => ['agent-third-task'] }
   await readBackAfterStart(one, stayed)
   assert.deepEqual([stayed.facts.github, asked], [{ pr: PR_14 }, []])
 })
@@ -265,7 +265,7 @@ test("a session sent one task after another waits on the person with each reques
       requestStates: async () => undefined,
       runRequests: async () => [],
       agentLogins: async () => ['me-agent'],
-      branchesSince: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
+      branchesWorked: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
     }).hooks['app.attention']!({ project: SHOP } as never, { runs: async () => runs } as never)
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
@@ -334,7 +334,7 @@ test("a session with no project waits on the request it opened from its copy of 
   )
 })
 
-test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's, one per copy", async () => {
+test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's with the ones recorded before", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
@@ -348,8 +348,47 @@ test("the requests of the run's copies of other repositories are read back off t
     const asked: string[] = []
     const ctx = fakeRun({ project: SHOP, facts: { 'git-branches': { branch: 'agent-fix-it', copies: { folder, branch: 'agent-fix-it', made: [{ name: 'site', from: '/repos/site' }, { name: 'api', from: '/repos/api' }] } }, github: { copyPrs: [{ repo: 'api', number: 3, url: 'u3' }] } } })
     await stepOf('read the pull request back', { requestOfBranch: async (dir, branch) => (asked.push(`${dir.slice(folder.length)} ${branch}`), dir.endsWith('site') ? PR_13 : dir === SHOP.dir ? PR_12 : undefined) }).run(ctx)
-    assert.deepEqual(ctx.facts.github, { pr: PR_12, copyPrs: [{ repo: 'api', number: 3, url: 'u3' }, { repo: 'site', ...PR_13 }] })
+    assert.deepEqual(ctx.facts.github, { pr: PR_12, copyPrs: [{ repo: 'api', number: 3, url: 'u3' }, { repo: 'site', ...PR_13, branch: 'agent-site' }] })
     assert.deepEqual(asked.filter(one => one.startsWith('/')).sort(), ['/api agent-api', '/site agent-site'])
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
+test("a copy keeps every request its agent opened since it started, from any of its branches: one from a second checkout made in it, and the one from the branch it switched away from (vikejs/vike#3857 and #3858, #2577)", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const folder = await mkdtemp(join(tmpdir(), 'copy-prs-worktree-'))
+  try {
+    const vike = join(folder, 'vike')
+    await mkdir(vike)
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: vike })
+    git('init', '-q', '-b', 'agent-session')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    git('worktree', 'add', '-q', '-b', 'agent-previous-page-context-hydration', join(vike, '.branches', 'agent-previous-page-context-hydration'))
+    const PR_3857 = { number: 3857, url: 'https://github.com/vikejs/vike/pull/3857' }
+    const PR_3858 = { number: 3858, url: 'https://github.com/vikejs/vike/pull/3858' }
+    const asked: unknown[] = []
+    const deps: GithubDeps = {
+      requestOfBranch: async (dir, branch) => (dir === vike && branch === 'agent-session' ? PR_3857 : undefined),
+      requestsOpened: async (dir, query) => (asked.push([dir, query]), [{ ...PR_3857, branch: 'agent-session' }, { ...PR_3858, branch: 'agent-previous-page-context-hydration' }]),
+    }
+    const ctx = fakeRun({ facts: { 'git-branches': { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } }, github: { account: 'brillout-agent' } } })
+    await readBackAfterStart(deps, ctx)
+    assert.deepEqual(ctx.facts.github?.copyPrs, [
+      { repo: 'vike', ...PR_3857, branch: 'agent-session' },
+      { repo: 'vike', ...PR_3858, branch: 'agent-previous-page-context-hydration' },
+    ])
+    const [[dir, query]] = asked as [[string, { branches: string[]; since: string; author: string }]]
+    assert.equal(dir, vike)
+    assert.deepEqual([query.branches.sort(), query.author], [['agent-previous-page-context-hydration', 'agent-session'], 'brillout-agent'], "every branch of the copy, its worktree's among them, by the run's account")
+
+    // A request recorded before stays, though no branch has it now; the next turn's read adds to it.
+    const next = fakeRun({ id: ctx.id, facts: { 'git-branches': { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } }, github: { copyPrs: [{ repo: 'vike', number: 3850, url: 'https://github.com/vikejs/vike/pull/3850' }] } } })
+    await readBackAfterStart({ ...deps, requestsOpened: async () => [{ ...PR_3858, branch: 'agent-previous-page-context-hydration' }] }, next)
+    assert.deepEqual(next.facts.github?.copyPrs?.map(pr => pr.number), [3850, 3857, 3858])
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
@@ -371,7 +410,7 @@ test("a copy the agent brought into its session while it went on (Auto's `add`) 
     // What `add` writes on a copy it makes: the folder it was copied from.
     execFileSync('git', ['config', 'openagent.from', '/repos/test-project'], { cwd: copy })
     await stepOf('read the pull request back', { requestOfBranch: async (dir, branch) => (dir === copy && branch === 'agent-readme' ? PR_13 : undefined) }).run(ctx)
-    assert.deepEqual(ctx.facts.github?.copyPrs, [{ repo: 'test-project', ...PR_13 }])
+    assert.deepEqual(ctx.facts.github?.copyPrs, [{ repo: 'test-project', ...PR_13, branch: 'agent-readme' }])
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before

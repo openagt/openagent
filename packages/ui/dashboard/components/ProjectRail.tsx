@@ -36,7 +36,7 @@ export function waitingByProject(waiting: readonly Waiting[]): Map<string, numbe
 
 /** The projects an agent is at work in now: a session with no project that has a copy of one is at work in it too, as its list says. */
 export function workingInProjects(active: readonly ActiveAgent[]): Set<string> {
-  return new Set(active.flatMap(agent => [agent.projectId, ...(agent.under ?? [])]))
+  return new Set(active.flatMap(agent => [agent.projectId, ...(agent.under ?? []).map(project => project.id)]))
 }
 
 export function ProjectRail({

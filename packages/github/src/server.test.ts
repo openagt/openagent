@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { PullRequestRead, RunFound } from '@openagt/hooks'
 import { rpcHost } from '@openagt/hooks/testing'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cachedPrStates, cachedPrsForBranch } from './pulls.js'
@@ -67,5 +67,45 @@ test("a working session's requests are read off its checkout, as soon as each is
     assert.deepEqual((await runPrs(ended, { agentId: RUN })).map(pr => pr.number), [2508, 2509, 2510])
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a working session's requests from any branch of its copies are its own as soon as each is opened: one from a second checkout made in the copy too (vikejs/vike#3858, #2577)", async () => {
+  const config = mkdtempSync(join(tmpdir(), 'run-prs-copies-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = config
+  try {
+    const vike = join(config, 'openagent-sessions', RUN, 'vike')
+    mkdirSync(vike, { recursive: true })
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: vike, encoding: 'utf8' })
+    git('init', '-q', '-b', 'agent-session')
+    git('remote', 'add', 'origin', 'https://github.com/vikejs/vike.git')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    git('worktree', 'add', '-q', '-b', 'agent-previous-page-context-hydration', join(vike, '.branches', 'agent-previous-page-context-hydration'))
+    const request = (number: number, branch: string, createdAt: string, author = 'brillout-agent'): Request => ({ number, url: `https://github.com/vikejs/vike/pull/${number}`, state: 'open', title: `Request ${number}`, draft: false, branch, head: '', createdAt, author })
+    const listed = [
+      request(3857, 'agent-session', '2026-12-08T07:10:00Z'),
+      request(3858, 'agent-previous-page-context-hydration', '2026-12-08T08:00:00Z'),
+      request(3800, 'agent-previous-page-context-hydration', '2026-12-01T08:00:00Z'),
+      request(3859, 'agent-session', '2026-12-08T08:05:00Z', 'someone-else'),
+    ]
+    // The copy's repository, as this process last read it.
+    await cachedPrStates(vike, async () => ({ requests: async () => ({ ok: true as const, requests: listed }) }))
+    const told: PullRequestRead[][] = []
+    const record = { status: 'running', startedAt: '2026-12-08T06:57:33.642Z', copyPrs: [{ repo: 'vike', number: 3857, url: listed[0]!.url }], options: { github: { account: 'brillout-agent' } } }
+    const working = rpcHost({ root: '/nowhere', run: async () => found(record), pullRequestsRead: prs => void told.push([...prs]) })
+    assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
+      [3857, 'open'],
+      [3858, 'open'],
+    ])
+    const theirs = (told.at(-1) ?? []).filter(pr => pr.run !== undefined).map(pr => [pr.number, pr.repo, pr.run])
+    assert.deepEqual(theirs.sort(), [
+      [3857, 'vike', RUN],
+      [3858, 'vike', RUN],
+    ])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(config, { recursive: true, force: true })
   }
 })

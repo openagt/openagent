@@ -31,7 +31,7 @@ A pull request whose body has a line `Closes #<number>` closes that issue when i
 github comment <number> --body "<text>"
 ```
 
-It posts a new comment, opened with what you run on, so what you post is told apart from what people write. Always comment this way, never with `gh`.
+It posts a new comment, opened with what you run on and a link to your session on the dashboard, as a pull request is, so what you post is told apart from what people write. Always comment this way, never with `gh`.
 
 To answer a line comment of a pull request (a reviewer's comment on a file and a line) in its own thread, where the reviewer reads it:
 

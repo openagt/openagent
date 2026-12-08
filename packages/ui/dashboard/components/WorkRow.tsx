@@ -7,8 +7,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 
 // A repo's row in the Changes of a session's Activity panel, drawn by the module whose work it is
 // (`chat.work`): one per pull request of the project the session opened before its last, the oldest
-// first, then the project's, then one per copy of a repo the session holds work in, each read and
-// taken further alike.
+// first, then the project's, then one per copy of a repo the session holds work in, and one per
+// other pull request of that copy, each read and taken further alike.
 
 /**
  * Where the rows are drawn: the Activity panel's Changes, or the line above the message box, which
@@ -17,7 +17,10 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
  */
 export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
 
-/** What a row's count opens: the Changes tab of its repo (none for the project), in the side panel. */
+/**
+ * What a row's count opens, and its name too on a row with no pull request: the Changes tab of its repo (none
+ * for the project), in the side panel. On a row with one, the name and the number open the request.
+ */
 export const OpenChanges = createContext<((repo?: string) => void) | undefined>(undefined)
 
 /**
@@ -31,7 +34,8 @@ export const NOTE_CLASS = 'w-0 min-w-0 flex-1 truncate'
  * One repo's row, as Claude Code's Changes rows: a mark (a pull request's, in its state's colour,
  * else a change's), the repo's name in grey, its pull request's number, what its branch holds
  * (+N −N), and at its end the next step. Every row has this one shape, so their presses line up.
- * The branch and the folder are its name's hover; the request's title its number's.
+ * The branch and the folder are its name's hover. With a pull request, the mark, the name and the number are one
+ * link to it, whose hover says the request's title and state first.
  */
 export function WorkRow({
   name,
@@ -66,38 +70,57 @@ export function WorkRow({
   const Mark = pr ? (state === 'merged' ? GitMerge : state === 'closed' ? GitPullRequestClosed : state === 'draft' ? GitPullRequestDraft : GitPullRequest) : FileDiff
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
+  const nameClass = cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')
+  const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
     <div data-work-row {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
       <div className={cn('flex min-h-8 items-center gap-3 rounded-md text-sm', onLine ? 'gap-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
-        <Mark className={cn('size-4 shrink-0', pr ? prTone(state as PullRequestState | undefined) : 'text-muted-foreground')} aria-hidden />
+        {!pr && <Mark className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
         {/* The repo, its request and what its branch holds take their own width; the words beside the press have
             what is left. Short of room, the name is cut, and nothing is drawn over anything else. */}
         <div className="flex min-w-0 shrink items-center gap-2">
-          <Tooltip>
-            {/* The repo's name opens its changes, as its count does: a row with nothing committed yet has no count to press. */}
-            <TooltipTrigger
-              render={
-                openChanges ? (
-                  <button type="button" aria-label={`${name}: its changes`} className={cn('focus-ring min-w-0 truncate rounded-sm text-left hover:underline', onLine ? 'font-medium' : 'text-muted-foreground')} onClick={() => openChanges(project ? undefined : name)} />
-                ) : (
-                  <span className={cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')} />
-                )
-              }
-            >
-              {name}
-            </TooltipTrigger>
-            <TooltipContent className="whitespace-pre-line">{[project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')}</TooltipContent>
-          </Tooltip>
-          {pr && (
+          {pr ? (
             <Tooltip>
-              <TooltipTrigger render={<a href={pr.url} target="_blank" rel="noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" />}>{`#${pr.number}`}</TooltipTrigger>
-              <TooltipContent>{[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}</TooltipContent>
+              {/* The mark, the repo's name and the request's number are one link to the request: all that names
+                  it, so a name cut to one letter still leads there. */}
+              <TooltipTrigger
+                render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className={cn('focus-ring group/pr flex min-w-0 items-center rounded-sm', onLine ? 'gap-2' : 'gap-3')} />}
+              >
+                <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
+                  <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Tooltip>
+              {/* The repo's name opens its changes, as its count does: a row with nothing committed yet has no count to press. */}
+              <TooltipTrigger
+                render={
+                  openChanges ? (
+                    <button type="button" aria-label={`${name}: its changes`} className={cn(nameClass, 'focus-ring rounded-sm text-left hover:underline')} onClick={() => openChanges(project ? undefined : name)} />
+                  ) : (
+                    <span className={nameClass} />
+                  )
+                }
+              >
+                {name}
+              </TooltipTrigger>
+              <TooltipContent className="whitespace-pre-line">{where}</TooltipContent>
             </Tooltip>
           )}
           {summary &&
             (openChanges ? (
-              // The pointer's second place for it: the name is the press a keyboard and a screen reader find.
-              <button type="button" tabIndex={-1} aria-hidden className="flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10" onClick={() => openChanges(project ? undefined : name)}>
+              // Without a request, the pointer's second place for it: the name is the press a keyboard and a screen
+              // reader find. With one, the name leads to the request, and the count is the only press for the changes.
+              <button
+                type="button"
+                {...(pr ? { 'aria-label': `${name}: its changes` } : { tabIndex: -1, 'aria-hidden': true })}
+                className="focus-ring flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10"
+                onClick={() => openChanges(project ? undefined : name)}
+              >
                 {summary}
               </button>
             ) : (

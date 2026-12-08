@@ -108,7 +108,7 @@ export function openedByAccount(author: string | undefined, account: string | un
  * after `since`, by `account` when one is given ({@link openedByAccount}), oldest first: what a working run opened on
  * the branches its checkout left, which its record names only once it ends. None for a repository that is not on GitHub.
  */
-export async function requestsReadOn(cwd: string, branches: readonly string[], since: string, account?: string): Promise<{ number: number; url: string }[]> {
+export async function requestsReadOn(cwd: string, branches: readonly string[], since: string, account?: string): Promise<{ number: number; url: string; branch: string }[]> {
   if (branches.length === 0) return []
   const home = await homeUrlFor(cwd).catch(() => undefined)
   if (home === undefined) return []
@@ -118,7 +118,7 @@ export async function requestsReadOn(cwd: string, branches: readonly string[], s
     .map(({ request }) => request)
     .filter(request => request.url.toLowerCase().startsWith(prefix) && branches.includes(request.branch) && Date.parse(request.createdAt) >= from && openedByAccount(request.author, account))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .map(request => ({ number: request.number, url: request.url }))
+    .map(request => ({ number: request.number, url: request.url, branch: request.branch }))
 }
 
 /** The request at `url` as the newest read here said it; none for one not read. */

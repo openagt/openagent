@@ -72,7 +72,7 @@ export interface UiFileName {
 
 /** What an Overview card is given. */
 export interface UiCardProps {
-  /** The registered projects that have the module, in the registry's order; with a project picked, that one alone. */
+  /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
 }
 
@@ -134,8 +134,8 @@ export interface UiWorkProps extends UiRunProps {
    * has a row of its own, before the project's, with its own next step while it is open.
    */
   earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff })[]
-  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them and how each stands. */
-  copyPrs?: (PullRequest & { repo: string; state?: PullRequestState })[]
+  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch) and how each stands. */
+  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff })[]
 }
 
 /** What a strip above a run's chat is given: the run, and the host it runs on. */
@@ -333,6 +333,12 @@ export interface ViewPlaces {
        * waits on the person was first read. The first module's card that says so.
        */
       needsYou?: true
+      /**
+       * On the Overview of every project, it is given every project shown, whether its package is
+       * on there or not: a card of what the dashboard knows of each project (its runs), not only
+       * of what its package keeps. With a project picked, it is drawn as any card.
+       */
+      everyProject?: true
     }
     props: UiCardProps
   }

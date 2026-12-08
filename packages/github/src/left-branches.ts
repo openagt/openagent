@@ -1,14 +1,37 @@
-import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { join } from 'node:path'
+import { localBranches, nodeGitRunner, runBranches, sessionCopies, sessionFolder } from '@openagt/git-branches'
+import { sessionsHome, type GitRunner } from '@openagt/hooks'
 
 /**
- * The branches a checkout has been on since a time, as its HEAD's reflog says: the ones it moved
- * from and to (`git switch`, `git checkout`), and the old and new names of one renamed. A session
- * that is sent one task after another moves to a new branch for each, and opens a pull request on
- * each, all in one run: its record then names only the branch it ended on, and these say where its
- * other requests are. A detached HEAD's commit is no branch. Nothing for a checkout git cannot read.
+ * The branches a run worked on since a time: the ones its checkout has been on, as its HEAD's reflog
+ * says (the ones it moved from and to with `git switch` or `git checkout`, and the old and new names
+ * of one renamed), and the ones it made beside its checkout, marked as the run's
+ * (`branches create`, `run-branch.ts` in git-branches), which another worktree's reflog never shows.
+ * A session that is sent one task after another moves to a new branch for each, or makes a checkout
+ * for each, and opens a pull request on each, all in one run: its record then names only the branch
+ * it ended on, and these say where its other requests are. A detached HEAD's commit is no branch.
+ * Nothing for a checkout git cannot read.
  */
-export async function branchesSince(dir: string, since: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
+export async function branchesWorked(dir: string, since: string, runId: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
+  const [moved, marked] = await Promise.all([branchesSince(dir, since, git), runBranches(dir, runId, git)])
+  return [...new Set([...moved, ...marked])]
+}
+
+/**
+ * Every local branch of each of the session `runId`'s copies of repos, in the sessions home
+ * (`home`): a copy is the session's alone, so a branch in it, its own checkout's or a second
+ * checkout's made in it (`branches create`), is the session's (vikejs/vike#3858, #2579). A branch
+ * it did not make there (`main`, a contributor's fetched to review it) claims only a request its
+ * account opened since it started, as its other branches do. None for a session with no copies.
+ */
+export async function copyBranches(runId: string, git: GitRunner = nodeGitRunner(), home: string = sessionsHome()): Promise<string[]> {
+  const folder = sessionFolder(home, runId)
+  const each = await Promise.all((await sessionCopies(runId, home).catch(() => [])).map(name => localBranches(join(folder, name), git)))
+  return [...new Set(each.flat())]
+}
+
+/** The branches the checkout at `dir` has been on since a time, as its HEAD's reflog says. */
+async function branchesSince(dir: string, since: string, git: GitRunner): Promise<string[]> {
   const from = Date.parse(since)
   if (Number.isNaN(from)) return []
   const log = await git(['reflog', 'show', '--date=iso-strict', '--format=%gd%x09%gs', 'HEAD', '--'], dir).catch(() => '')
