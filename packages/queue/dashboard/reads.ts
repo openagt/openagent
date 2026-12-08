@@ -1,4 +1,4 @@
-import { pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type ModuleAgent, type UiProject, type ReadState } from '@openagt/ui/module'
+import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type ModuleAgent, type UiProject, type ReadState } from '@openagt/ui/module'
 
 /** One project's open entries as read, or why they could not be, and its agents at work. */
 export interface ProjectRead {
@@ -27,7 +27,11 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
           const [read, agents] = await Promise.all([
             server.entries(project.id, {}).then(
               placed => ({ entries: placed.map(each => each.entry) }),
-              (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
+              (err: unknown) => {
+                // OpenAgent did not answer (it restarts for an update, say): the card keeps what it showed and asks again, rather than say it.
+                if (isUnreachable(err)) throw err
+                return { error: err instanceof Error ? err.message : String(err) }
+              },
             ),
             host.agents(project.id).catch(() => []),
           ])

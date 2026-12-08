@@ -70,3 +70,9 @@ test('a batch refused whole (signed out, say) answers each call as the request w
     { status: 'rejected', reason: { message: 'Sign in first.' } },
   ])
 })
+
+test("a gateway's 502 in OpenAgent's place, as it restarts for an update, is OpenAgent not answering, for each call of the batch", async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
+  const both = await Promise.allSettled([read('onAgents')('p1'), read('onProjects')()])
+  expect(both.map(one => one.status === 'rejected' && isUnreachable(one.reason))).toEqual([true, true])
+})

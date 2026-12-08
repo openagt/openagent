@@ -85,14 +85,36 @@ export function rpc<F extends (...args: never[]) => unknown>(
     try {
       answer = text ? (JSON.parse(text) as RpcResponse) : {}
     } catch {
-      throw new Error(`${name} got a non-JSON reply (${status})`)
+      // Something other than the mount answered: an error page, a guard's plain words.
+      answer = {}
     }
     // Signed out of a shared machine meanwhile: the page starts again, at the sign-in.
     if (status === 401) signedOutByServer()
-    if (!ok) throw new Error(answer.error ?? `${name} failed (${status})`)
+    if (!ok) throw new Error(answer.error ?? notAnswered(status))
     return answer.ret
   }
   return call as (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>
+}
+
+/**
+ * Why a call has no answer, in words, when what refused it said none: the mount always says why, so
+ * this is something else in OpenAgent's place (a guard, an error page). Never the call's name, which
+ * is the code's (`%40openagt%2Ftickets/list`), not the person's.
+ */
+function notAnswered(status: number): string {
+  if (status === 404) return `OpenAgent does not know this request: reload the page (${status})`
+  if (status >= 500) return `OpenAgent ran into an error (${status})`
+  return `OpenAgent refused the request (${status})`
+}
+
+/**
+ * Whether an answer is a gateway's in front of OpenAgent saying OpenAgent is not there (Tailscale
+ * Serve, a dev server's proxy, as OpenAgent restarts for an update): a 502, 503 or 504 that does not
+ * carry the build every answer of OpenAgent's says ({@link BUILD_HEADER}). It is no answer of
+ * OpenAgent's: the read keeps what it showed and asks again ({@link Unreachable}).
+ */
+function gatewayOnly(res: Response): boolean {
+  return (res.status === 502 || res.status === 503 || res.status === 504) && !res.headers.has(BUILD_HEADER)
 }
 
 /** What OpenAgent answered a call: its status, and its body as it came. */
@@ -183,6 +205,11 @@ async function send(name: string, body: string, signal: AbortSignal | undefined,
     if (signal?.aborted) throw err
     throw new Unreachable()
   })
+  if (gatewayOnly(res)) {
+    // Its body let go, so the connection is free for the next.
+    await res.body?.cancel().catch(() => {})
+    throw new Unreachable()
+  }
   heard()
   heardBuildOf(res)
   // A non-JSON body means something other than the mount answered (a proxy, an error page), and
@@ -249,6 +276,9 @@ function sendTogether(): void {
  */
 async function sendBatch(calls: readonly Together[]): Promise<void> {
   const left = new Map(calls.map((call, at) => [at, call]))
+  const failAll = () => {
+    for (const call of left.values()) call.failed(new Unreachable())
+  }
   try {
     // The names in the address too, so the network panel says what a batch asked.
     const res = await fetch(`${RPC_PREFIX}/${RPC_BATCH}?${calls.map(call => call.name).join('&')}`, {
@@ -256,6 +286,11 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
       headers: { 'content-type': 'application/json' },
       body: `[${calls.map(call => `[${JSON.stringify(call.name)},${call.body}]`).join(',')}]`,
     })
+    // Not OpenAgent's answer: each call is told below that OpenAgent did not answer.
+    if (gatewayOnly(res)) {
+      await res.body?.cancel().catch(() => {})
+      return void failAll()
+    }
     heard()
     heardBuildOf(res)
     if (!res.ok || !res.body) {
@@ -283,7 +318,7 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
   } catch {
     // Not sent, or cut on its way back: what did not come is told below.
   }
-  for (const call of left.values()) call.failed(new Unreachable())
+  failAll()
 }
 
 /** What the feed carries: where the window of the run's log it replays starts (`log-window.ts`), then the run's events. */
