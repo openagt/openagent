@@ -401,6 +401,9 @@ test("comment in a project: the first line links the session that wrote it on th
     assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
     // No run behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
+    // A ticket it names as made for an issue: a link to its page, as a pull request links the tickets it closes.
+    await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
+    assert.equal(asked[3]![3], `body=${first.replace(' · [automation reply]', ` · ticket [2026-12-08_auto-reply](${project}/tickets/2026-12-08_auto-reply.md) · [automation reply]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
     assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })

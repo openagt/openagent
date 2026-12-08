@@ -3,7 +3,7 @@ name: plan-tickets
 description: Queue a plan for the open tickets that have none or whose plan is outdated, unattended; at most ten a run.
 disable-model-invocation: true
 schedule:
-  every: 30m
+  every: 10m
   waits-for: when a ticket that is not waiting, claimed, in review or queued has no plan, or an outdated one
   when: |-
     tickets list | jq --argjson q "$(queue)" '[.[] | select(((.planned | not) or .outdated) and .pr == null and (.waiting | not) and (.locked | not) and ((.file | rtrimstr(".md")) as $s | $q | any(contains($s)) | not)) | .file]'

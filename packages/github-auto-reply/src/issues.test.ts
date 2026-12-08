@@ -1,0 +1,57 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import type { RunCard } from '@openagt/agent-driver'
+import { issuesArgs, listNewIssues, newIssues } from './issues.js'
+
+// The new issues an agent answers (#2588): opened since the row was switched on, and none that a
+// run, an agent or a maintainer has already taken.
+
+const SINCE = '2026-12-08T16:00:00Z'
+const LATER = '2026-12-08T16:05:00Z'
+
+/** An issue as GitHub answers it: opened after the row was switched on by someone who cannot write to the project, nothing on it, unless said. */
+const issue = (number: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt: LATER, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'NONE', comments: { nodes: [] }, ...over })
+const answer = (issues: Record<string, unknown>[]): unknown => ({ data: { repository: { issues: { nodes: issues } } } })
+const comment = (login: string, body: string, authorAssociation = 'NONE') => ({ author: { login }, authorAssociation, body })
+const forIssue = (number: number): RunCard => ({ id: `r${number}`, startedAt: LATER, status: 'running', caller: { for: `https://github.com/o/r/issues/${number}` } })
+const numbers = (found: { for: string }[]): number[] => found.map(item => Number(item.for.split('/').at(-1)))
+
+test('a new issue is told as what its run is for, with who opened it and whether they can write to the project', () => {
+  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' })]), [], SINCE), [
+    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani.' },
+    { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.' },
+  ])
+})
+
+test('left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent opened or answered, one a maintainer commented on', () => {
+  const issues = [
+    issue(1),
+    issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
+    issue(3),
+    issue(4, { authorAssociation: 'MEMBER', body: '/agent fix it' }),
+    issue(5, { authorAssociation: 'MEMBER', body: 'Fix it, @octo-agent' }),
+    issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
+    issue(7, { author: { login: 'octo-agent' } }),
+    issue(8, { comments: { nodes: [comment('octo-agent', 'Fixing this now.\n\n<!-- openagent -->')] } }),
+    issue(11, { comments: { nodes: [comment('rom', 'Known, see #3.', 'OWNER')] } }),
+    // An outsider's /agent calls nobody: reply starts no run for it, so it is answered here.
+    issue(12, { body: '/agent please' }),
+    // Someone else's comment takes nothing.
+    issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
+  ]
+  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 12, 13])
+})
+
+test('listNewIssues reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
+  const asked: { args: string[]; cwd: string }[] = []
+  const found = await listNewIssues('/repo', {
+    since: SINCE,
+    gh: async (args, cwd) => (asked.push({ args, cwd }), JSON.stringify(answer([issue(2), issue(1)]))),
+    runs: async () => [forIssue(1)],
+    agents: () => [],
+  })
+  assert.deepEqual(numbers(found), [2])
+  assert.deepEqual(asked.map(one => one.cwd), ['/repo'])
+  assert.deepEqual(asked[0]!.args, issuesArgs())
+  assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+})

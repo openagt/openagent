@@ -18,7 +18,12 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string> }
   assert.ok(manifest.bin['github-auto-reply'], 'the command is this package\'s')
   const given = await replies.hooks['run.skills']!({ options: {} })
-  assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
+  assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [
+    { name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) },
+    { name: 'answer-issue', command: 'github-auto-reply', dir: fileURLToPath(new URL('../commands/answer-issue/', import.meta.url)) },
+  ])
+  const answering = await readFile(new URL('../commands/answer-issue/SKILL.md', import.meta.url), 'utf8')
+  assert.equal(/^\s*when: (.+)$/m.exec(answering)?.[1], 'github-auto-reply issues --since "$SWITCHED_ON"')
   assert.deepEqual(replies.plugin?.needs, ['scheduled-agents'])
 })
 

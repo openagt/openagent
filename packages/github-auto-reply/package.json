@@ -1,7 +1,7 @@
 {
   "name": "@openagt/github-auto-reply",
   "version": "0.1.3",
-  "description": "The reply command for coding agents: a comment on an agent's own pull request is handed to it at once while it works, and wakes it once it ended; a red check or a conflict too. What the run owes is kept and shown on its session's page. Its skill, the plugin module that gives it to runs, and the command its scheduler row checks GitHub with.",
+  "description": "The reply command for coding agents: a comment on an agent's own pull request is handed to it at once while it works, and wakes it once it ended; a red check or a conflict too. What the run owes is kept and shown on its session's page. Its skill, the plugin module that gives it to runs, and the command its scheduler row checks GitHub with. Its second command, answer-issue, has an agent answer each new issue within a minute or two: fixing it now, a ticket made, or a question back.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -21,7 +21,8 @@
   "files": [
     "dist",
     "bin/github-auto-reply",
-    "SKILL.md"
+    "SKILL.md",
+    "commands"
   ],
   "exports": {
     "./module": {
