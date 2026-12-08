@@ -6,13 +6,13 @@ import type { ListedTicket, RowsProps } from './TicketsPanel.js'
 import { BOARD_ORDER, STAGE_LABEL, ticketStage, type TicketStageId } from './lib/ticket-stage.js'
 import { ticketAge, ticketDay } from './lib/ticket-date.js'
 
-/** Each stage's shade, from the theme's status colours: its column's tint and edge, and its name's dot. */
-const SHADE: Record<TicketStageId, { column: string; dot: string }> = {
-  unplanned: { column: 'border-foreground/10 bg-foreground/[0.025] dark:bg-foreground/[0.04]', dot: 'bg-faint-foreground' },
-  planned: { column: 'border-success/20 bg-success/[0.045] dark:border-success/25 dark:bg-success/10', dot: 'bg-success' },
-  claimed: { column: 'border-info/20 bg-info/[0.045] dark:border-info/25 dark:bg-info/10', dot: 'bg-info' },
-  'in-review': { column: 'border-merged/20 bg-merged/[0.045] dark:border-merged/25 dark:bg-merged/10', dot: 'bg-merged' },
-  waiting: { column: 'border-warning/20 bg-warning/[0.045] dark:border-warning/25 dark:bg-warning/10', dot: 'bg-warning' },
+/** Each stage's colour, from the theme's status colours: the dot before its column's name, and nowhere else. */
+const DOT: Record<TicketStageId, string> = {
+  unplanned: 'bg-faint-foreground',
+  planned: 'bg-success',
+  claimed: 'bg-info',
+  'in-review': 'bg-merged',
+  waiting: 'bg-warning',
 }
 
 /**
@@ -52,7 +52,7 @@ export function TicketBoard({ rows, ...props }: RowsProps & { rows: readonly Lis
         }
       : {}
   return (
-    <div className="flex snap-x items-stretch gap-3 overflow-x-auto pb-3">
+    <div className="flex snap-x items-stretch gap-4 overflow-x-auto pb-3">
       {BOARD_ORDER.map(stage => (
         <Column key={stage} stage={stage} rows={rows.filter(row => ticketStage(row.ticket) === stage)} target={stage === 'claimed' && dragged !== null} aimed={aimed} {...dropInto(stage)}>
           {listed => (
@@ -71,7 +71,10 @@ export function TicketBoard({ rows, ...props }: RowsProps & { rows: readonly Lis
   )
 }
 
-/** A stage's column: its name, its count, its cards; where a planned card can be dropped, ringed while one is dragged. */
+/**
+ * A stage's column: no box, only its head (its dot, its name, its count) and its cards under it. Where a
+ * planned card can be dropped, the place it lands is drawn while one is dragged; the column's whole height takes it.
+ */
 function Column({
   stage,
   rows,
@@ -96,26 +99,21 @@ function Column({
     <section
       aria-labelledby={heading}
       {...drop}
-      className={cn(
-        // As wide as the page lets them be, 256 at least; on a phone most of its width, the next one showing at its edge.
-        'flex min-h-64 min-w-64 flex-1 snap-start flex-col gap-2 rounded-lg border p-2 transition-[background-color,box-shadow] max-md:min-w-[80cqw]',
-        SHADE[stage].column,
-        target && 'ring-2 ring-info/30 ring-inset',
-        target && aimed && 'bg-info/10 ring-info/60 dark:bg-info/20',
-      )}
+      // As wide as the page lets them be, 224 at least; on a phone most of its width, the next one showing at its edge.
+      className="flex min-h-64 min-w-56 flex-1 snap-start flex-col gap-3 max-md:min-w-[80cqw]"
     >
-      <div className="flex h-8 items-center gap-2 px-0.5">
-        <span aria-hidden className={cn('size-2 shrink-0 rounded-full', SHADE[stage].dot)} />
+      <div className="flex h-8 items-center gap-2 px-1">
+        <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stage])} />
         <h3 id={heading} className="truncate text-sm font-semibold">
           {STAGE_LABEL[stage]}
         </h3>{' '}
         <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-xs border border-hairline bg-card px-1 text-xs font-medium tabular-nums text-muted-foreground">{rows.length}</span>
       </div>
       {target && (
-        <p className="rounded-md border border-dashed border-info/50 px-3 py-4 text-center text-xs text-info">Drop to start an agent on it</p>
+        <p className={cn('rounded-lg border border-dashed px-4 py-6 text-center text-xs transition-colors', aimed ? 'border-info bg-info/5 text-info' : 'border-hairline-strong text-muted-foreground')}>Drop to start an agent on it</p>
       )}
       {rows.length > 0 ? (
-        <ul aria-labelledby={heading} className="flex flex-col gap-2">
+        <ul aria-labelledby={heading} className="flex flex-col gap-3">
           {rows.map(children)}
         </ul>
       ) : (
@@ -162,8 +160,9 @@ function Card({
       }
       onDragEnd={onDragEnd}
       className={cn(
-        'group/card relative flex flex-col gap-2 rounded-md border border-hairline bg-card p-3 text-sm shadow-sm transition-[border-color,box-shadow,opacity]',
-        'pointer-fine:hover:border-foreground/20 has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus',
+        // No edge: a surface a step lighter than the page, its corners round, room inside.
+        'group/card relative flex flex-col gap-3 rounded-lg bg-card p-4 text-sm transition-[background-color,opacity]',
+        'has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus',
         onDragStart && 'cursor-grab active:cursor-grabbing',
         dragged && 'opacity-40',
       )}
