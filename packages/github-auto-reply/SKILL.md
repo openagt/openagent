@@ -20,7 +20,9 @@ If what came will take you more than about 5 minutes, first post a short comment
 
 On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
 
-For each call, comment or review: do what it asks, answer it, or leave it, and say which and why, as the author of a pull request answers every review of it, also when your answer is that nothing changes.
+On a pull request of yours that is merged or closed, the discussion may go on: a change it asks for goes on a new branch from the base branch, in a new pull request, which you link from there; never on the merged branch.
+
+For each call, comment or review: do what it asks, answer it, or leave it, and say which and why, as the author of a pull request answers every review of it, also when your answer is that nothing changes. A comment that asks nothing and needs no answer, such as thanks for a merge, gets none: clear it with `github-auto-reply owed done <its address> --how "needs no answer"`.
 
 Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a comment or a review with a comment on the pull request or the issue. A question your work answered, such as whether something would work or what you found when you tried it, gets that answer there too, not only in your final message: nobody there reads that.
 

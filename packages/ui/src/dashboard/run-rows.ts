@@ -10,7 +10,7 @@ import { pullRequestState, requestsOfRun } from './pr-states.js'
 /** How a request stands, as the modules last read it (`pr-states.ts`), and the ones read as a run's. */
 type PrStates = {
   get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number } } | undefined
-  ofRun?(id: string): readonly { number: number; url: string; branch?: string }[]
+  ofRun?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
 }
 
 /**
@@ -31,7 +31,7 @@ export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullR
   return withRead.map(agent => {
     const listed = agent.pr && known.get(agent.pr.url)
     const earlierPrs = agent.earlierPrs?.map(pr => marked(pr, true))
-    const copyPrs = agent.copyPrs?.map(pr => marked(pr))
+    const copyPrs = agent.copyPrs?.map(pr => marked(pr, pr.branch === undefined))
     const own = listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}), ...(listed.diff ? { prDiff: listed.diff } : {}) } : {}
     return listed || earlierPrs || copyPrs ? { ...agent, ...own, ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs ? { copyPrs } : {}) } : agent
   })
@@ -39,20 +39,29 @@ export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullR
 
 /**
  * A run with the requests a module read as its own (`PullRequestRead.run`) that its record does not
- * name yet: a working run's, whose record names them once it ends. The one on the branch it is on
- * is its request, the others the ones it opened before, on the branches it left.
+ * name yet: a working run's, whose record names them once it ends. The project's: the one on the
+ * branch it is on is its request, the others the ones it opened before, on the branches it left. A
+ * copy's (`repo`) goes after that copy's others (#2577).
  */
-function withRunsRequests(agent: AgentMeta, read: readonly { number: number; url: string; branch?: string }[]): AgentMeta {
-  const named = new Set([agent.pr?.url, ...(agent.earlierPrs ?? []).map(pr => pr.url)])
+function withRunsRequests(agent: AgentMeta, read: readonly { number: number; url: string; branch?: string; repo?: string }[]): AgentMeta {
+  const named = new Set([agent.pr?.url, ...(agent.earlierPrs ?? []).map(pr => pr.url), ...(agent.copyPrs ?? []).map(pr => pr.url)])
   const fresh = read.filter(pr => !named.has(pr.url)).sort((a, b) => a.number - b.number)
   if (fresh.length === 0) return agent
-  const own = agent.pr ? undefined : fresh.find(pr => pr.branch !== undefined && pr.branch === agent.branch)
-  const earlier = fresh.filter(pr => pr !== own).map(({ number, url }) => ({ number, url }))
+  const project = fresh.filter(pr => pr.repo === undefined)
+  const own = agent.pr ? undefined : project.find(pr => pr.branch !== undefined && pr.branch === agent.branch)
+  const earlier = project.filter(pr => pr !== own).map(({ number, url }) => ({ number, url }))
+  const copies = fresh.flatMap(({ number, url, branch, repo }) => (repo !== undefined ? [{ repo, number, url, ...(branch !== undefined ? { branch } : {}) }] : []))
   return {
     ...agent,
     ...(own ? { pr: { number: own.number, url: own.url } } : {}),
     ...(earlier.length > 0 ? { earlierPrs: [...(agent.earlierPrs ?? []), ...earlier] } : {}),
+    ...(copies.length > 0 ? { copyPrs: byCopy([...(agent.copyPrs ?? []), ...copies]) } : {}),
   }
+}
+
+/** A run's copies' requests, each copy's together, oldest first, the copies in the order they first appear. */
+function byCopy<T extends { repo: string; number: number }>(prs: readonly T[]): T[] {
+  return [...new Set(prs.map(pr => pr.repo))].flatMap(repo => prs.filter(pr => pr.repo === repo).sort((a, b) => a.number - b.number))
 }
 
 /**

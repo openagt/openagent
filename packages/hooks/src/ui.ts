@@ -134,8 +134,8 @@ export interface UiWorkProps extends UiRunProps {
    * has a row of its own, before the project's, with its own next step while it is open.
    */
   earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff })[]
-  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them and how each stands. */
-  copyPrs?: (PullRequest & { repo: string; state?: PullRequestState })[]
+  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch) and how each stands. */
+  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff })[]
 }
 
 /** What a strip above a run's chat is given: the run, and the host it runs on. */

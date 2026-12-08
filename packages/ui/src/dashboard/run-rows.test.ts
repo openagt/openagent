@@ -46,7 +46,7 @@ test("a working run's row has the requests read as its own before its record nam
   assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
 })
 
-test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one with its branch: each has a row of its own", () => {
+test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its branch: each has a row of its own", () => {
   const url = (number: number) => `https://example.com/pull/${number}`
   const read = new Map([
     [url(2518), { state: 'merged' as const, branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],
@@ -57,6 +57,22 @@ test("each of a run's requests is marked with its own lines added and taken out,
   const [marked] = withPrStates([ended], { get: one => read.get(one) })
   assert.deepEqual(marked!.prDiff, { additions: 120, deletions: 9 })
   assert.deepEqual(marked!.earlierPrs, [{ number: 2518, url: url(2518), state: 'merged', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }])
-  assert.deepEqual(marked!.copyPrs, [{ repo: 'site', number: 4, url: url(4), state: 'open', diff: { additions: 2, deletions: 0 } }])
+  // A copy's with its branch too, where its record does not name it: its row is the copy's row on that branch, or a row of its own.
+  assert.deepEqual(marked!.copyPrs, [{ repo: 'site', number: 4, url: url(4), state: 'open', diff: { additions: 2, deletions: 0 }, branch: 'agent-site' }])
 })
 
+test("a working session's requests read as its copy's (`repo`) are that copy's, after the ones its record names, never the project's (#2577)", () => {
+  const url = (number: number) => `https://github.com/vikejs/vike/pull/${number}`
+  const working: AgentMeta = { id: 's', status: 'running', startedAt: '2026-12-08T06:57:33.642Z', updatedAt: '2026-12-08T06:57:33.642Z', copyPrs: [{ repo: 'vike', number: 3857, url: url(3857) }] }
+  const read = new Map([[url(3858), { state: 'open' as const, branch: 'agent-previous-page-context-hydration' }], [url(3857), { state: 'merged' as const, branch: 'agent-session' }]])
+  const ofRun = () => [
+    { number: 3858, url: url(3858), branch: 'agent-previous-page-context-hydration', repo: 'vike' },
+    { number: 3857, url: url(3857), branch: 'agent-session', repo: 'vike' },
+  ]
+  const [marked] = withPrStates([working], { get: one => read.get(one), ofRun })
+  assert.deepEqual([marked!.pr, marked!.earlierPrs], [undefined, undefined])
+  assert.deepEqual(marked!.copyPrs, [
+    { repo: 'vike', number: 3857, url: url(3857), state: 'merged', branch: 'agent-session' },
+    { repo: 'vike', number: 3858, url: url(3858), branch: 'agent-previous-page-context-hydration', state: 'open' },
+  ])
+})

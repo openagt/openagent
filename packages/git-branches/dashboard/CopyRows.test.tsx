@@ -113,3 +113,27 @@ test("a copy's row has the pull request the run's record keeps for that copy", a
   expect(within(row).getByRole('link', { name: 'oa-newuser #9' }).getAttribute('href')).toBe('https://github.com/me/oa-newuser/pull/9')
   expect(within(await screen.findByRole('group', { name: 'site: its work' })).queryByRole('link')).toBeNull()
 })
+
+test("a copy with two pull requests has a row for each: the copy's row has the one of the branch it is on, the other its own row with its branch, its number and its own step (vikejs/vike#3857 and #3858, #2577)", async () => {
+  held = { vike: { ...worked, branch: 'agent-session' } }
+  const copyPrs = [
+    { repo: 'vike', number: 3857, url: 'https://github.com/vikejs/vike/pull/3857', branch: 'agent-session', state: 'open' as const },
+    { repo: 'vike', number: 3858, url: 'https://github.com/vikejs/vike/pull/3858', branch: 'agent-previous-page-context-hydration', state: 'open' as const },
+  ]
+  const asked: unknown[] = []
+  const stepOf: MountedAction<'chat.handoff'> = { ...step, offer: async (_host, on) => (asked.push(on), {}) }
+  renderWithHost(<CopyRows projectId="p1" agentId="run-4" working={false} ended saving={false} copyPrs={copyPrs} />, host, mountedOf({ actions: { 'chat.handoff': [stepOf] } }))
+  expect(await screen.findByRole('group', { name: 'vike #3857: its work' })).toBeTruthy()
+  expect(await screen.findByRole('group', { name: 'vike #3858: its work' })).toBeTruthy()
+  expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(2)
+  await waitFor(() => expect(asked).toContainEqual({ projectId: 'p1', agentId: 'run-4', repo: 'vike', pr: 3858 }))
+  expect(asked).toContainEqual({ projectId: 'p1', agentId: 'run-4', repo: 'vike' })
+})
+
+test("a copy whose branch holds no work still has a row for each of its requests", async () => {
+  held = { vike: { ...worked, commits: [], files: [], insertions: 0, deletions: 0, empty: true } }
+  const copyPrs = [{ repo: 'vike', number: 3858, url: 'https://github.com/vikejs/vike/pull/3858', branch: 'agent-previous-page-context-hydration', state: 'merged' as const }]
+  renderWithHost(<CopyRows projectId="p1" agentId="run-5" working={false} ended saving={false} copyPrs={copyPrs} />, host, modules)
+  expect(await screen.findByRole('group', { name: 'vike #3858: its work' })).toBeTruthy()
+  expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(1)
+})

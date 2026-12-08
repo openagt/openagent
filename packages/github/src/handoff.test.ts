@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GitRunner, RunFound } from '@openagt/hooks'
 import type { Handoff } from '@openagt/git-branches'
-import { prHandoffOf, readRunPr, requestText, type PrRead } from './handoff.js'
+import { prHandoffOf, readEarlierPr, readRunPr, requestText, type PrRead } from './handoff.js'
 import { HELD_MS, holdRequest, type GitHostFor, type GitHostRequest, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
@@ -206,4 +206,18 @@ test('a request of several commits is titled by the session, else the name its b
   assert.deepEqual(await requestText('/repo', id, { ...HANDOFF, name: id }, { title: 'Fix the login' }), { title: 'Fix the login', body: `- First\n- Second\n\n1 file changed, +3 −1.\n\nOpened from OpenAgent session \`${id}\`.` })
   assert.equal((await requestText('/repo', 'r1', { ...HANDOFF, name: 'fix-the-login' })).title, 'fix-the-login')
   assert.equal((await requestText('/repo', id, { ...HANDOFF, name: id })).title, 'agent/fix')
+})
+
+test("a copy's request other than its branch's is read by its copy and its number, where the copy is, by the branch its record names (#2577)", async () => {
+  const url = 'https://github.com/vikejs/vike/pull/3858'
+  const asked: string[] = []
+  const gitHost: GitHostFor = async cwd => ({
+    requests: async query => (asked.push(`${cwd} ${query.branch ?? ''}`), { ok: true, requests: [{ number: 3858, url, state: 'open', title: 'Hydrate the previous page context', draft: false, branch: 'agent-previous-page-context-hydration', head: '', createdAt: '2026-12-08T08:00:00Z' }] }),
+  })
+  const run = { record: { status: 'done', copyPrs: [{ repo: 'vike', number: 3857, url: 'https://github.com/vikejs/vike/pull/3857' }, { repo: 'vike', number: 3858, url, branch: 'agent-previous-page-context-hydration' }] } } as unknown as RunFound
+  const read = await readEarlierPr('/projects/none', run, 3858, gitHost, { repo: 'vike', cwd: '/sessions/s1/vike' })
+  assert.deepEqual([read?.pr.number, read?.pr.state, read?.cwd, read?.branch], [3858, 'OPEN', '/sessions/s1/vike', 'agent-previous-page-context-hydration'])
+  assert.ok(asked.includes('/sessions/s1/vike agent-previous-page-context-hydration'))
+  assert.equal(await readEarlierPr('/projects/none', run, 3858, gitHost, { repo: 'other', cwd: '/sessions/s1/other' }), undefined, "another copy's number is nothing")
+  assert.equal(await readEarlierPr('/projects/none', run, 3858, gitHost), undefined, "nor is it the project's")
 })
