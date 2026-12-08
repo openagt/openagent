@@ -71,9 +71,9 @@ test("what a press did is written down on a run by its id alone, as a module's f
   // Its branch and its own lines added and taken out, where the read said them.
   host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', branch: 'agent-b', additions: 12, deletions: 3 }])
   assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', branch: 'agent-b', diff: { additions: 12, deletions: 3 } })
-  // A later read that does not count them (the list of what waits on the person) leaves them as they were.
+  // A later read that does not say them (the list of what waits on the person) leaves them as they were, its branch too.
   host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', title: 'B' }])
-  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', title: 'B', diff: { additions: 12, deletions: 3 } })
+  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', title: 'B', branch: 'agent-b', diff: { additions: 12, deletions: 3 } })
 })
 
 test("what a press did goes in the run's log by whoever pressed it, the call's caller; a string that is no run's id, or no words, writes nothing", async () => {
