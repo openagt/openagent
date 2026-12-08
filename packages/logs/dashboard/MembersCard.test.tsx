@@ -124,10 +124,17 @@ test('a member with runs that wait on an answer says so beside the ones working'
   expect(within(member).getByText('2 need an answer').querySelector('svg')!.getAttribute('class')).toMatch(/text-warning/)
 })
 
-test("each project's people of the last 30 days are read through the server part; a project whose read fails counts no one, and the others still do", async () => {
-  const call = vi.fn(async (projectId: string) => (projectId === 'p2' ? { ok: false as const, error: 'not a repository' } : { ok: true as const, output: [person('s@a.dev', { name: 'Suleiman Shahbari', runs: 2 })] }))
+test("each project's people of the last 30 days are read through the server part; a project where it cannot read (the package off there) still counts the runs the dashboard lists, and no commits", async () => {
+  const call = vi.fn(async (projectId: string) => (projectId === 'p2' ? { ok: false as const, error: '@openagt/logs is no module of this project' } : { ok: true as const, output: [person('s@a.dev', { name: 'Suleiman Shahbari', commits: 2 })] }))
+  const agents = async (projectId: string): Promise<ModuleAgent[]> =>
+    projectId === 'p2'
+      ? [
+          { id: 'r1', status: 'running', startedAt: NOW, person: 'rom@b.dev' },
+          { id: 'r2', status: 'done', startedAt: NOW, person: 'rom@b.dev' },
+        ]
+      : []
   render(
-    <ModuleHostContext.Provider value={fakeHost('@openagt/logs', { call, agents: async () => [], people: async () => [] })}>
+    <ModuleHostContext.Provider value={fakeHost('@openagt/logs', { call, agents, people: async () => [] })}>
       <MembersCard
         projects={[
           { id: 'p1', name: 'alpha', remote: 'github.com/me/project' },
@@ -137,6 +144,9 @@ test("each project's people of the last 30 days are read through the server part
     </ModuleHostContext.Provider>,
   )
   expect(await screen.findByText('Suleiman Shahbari')).toBeTruthy()
+  const rom = await screen.findByRole('listitem', { name: /rom/ })
+  expect(within(rom).getByText(did('2 runs'))).toBeTruthy()
+  expect(within(rom).getByText('working')).toBeTruthy()
   expect(call.mock.calls).toEqual([
     ['p1', 'people', { days: 30 }],
     ['p2', 'people', { days: 30 }],

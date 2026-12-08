@@ -47,3 +47,21 @@ test('until the packages’ code is in, the card of what needs the person the la
   const { result: next } = renderHook(() => useModuleCards(projects), { wrapper: mounted(false, []) })
   expect(next.current).toEqual([])
 })
+
+test('a card of every project is given every project on the Overview of all, its package on there or not; with one picked, it is drawn as any card', async () => {
+  const two = [...projects, { id: 'p2', name: 'beta', path: '/p2' }] as ProjectSummary[]
+  const members: MountedView<'overview.card'> = { place: 'overview.card', package: '@x/logs', projects: ['p1'], id: 'members', label: 'members', everyProject: true, View: ({ projects }) => <p>{`given ${projects.map(project => project.name).join(', ')}`}</p> }
+  const hot: MountedView<'overview.card'> = { place: 'overview.card', package: '@x/tickets', projects: ['p1'], id: 'hot', label: 'hot', View: ({ projects }) => <p>{`hot ${projects.map(project => project.name).join(', ')}`}</p> }
+  const wrapper = ({ children }: { children: ReactNode }) => <ModulesContext.Provider value={mountedOf({ views: { 'overview.card': [members, hot] } })}>{children}</ModulesContext.Provider>
+  const drawn = (shown: ProjectSummary[], all: boolean) => {
+    const { result } = renderHook(() => useModuleCards(shown, all), { wrapper })
+    render(<>{result.current.map(one => <div key={one.id}>{one.node}</div>)}</>, { wrapper })
+  }
+  drawn(two, true)
+  expect(await screen.findByText('given alpha, beta')).toBeTruthy()
+  expect(screen.getByText('hot alpha')).toBeTruthy()
+  cleanup()
+  drawn(two.slice(1), false)
+  expect(screen.queryByText(/given/)).toBeNull()
+  expect(screen.queryByText(/hot/)).toBeNull()
+})

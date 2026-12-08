@@ -73,7 +73,7 @@ export function DashboardPage({
   const shownProjects = scope === null ? projects : projects.filter(project => project.id === scope)
   // Every card the Overview can show here, each with the widths it stands at; the person's layout
   // for this page (the picked project's, else all projects') orders them, sizes them, and hides some.
-  const moduleCards = useModuleCards(shownProjects)
+  const moduleCards = useModuleCards(shownProjects, scope === null)
   // The card of what needs the person, a module's: the notices stand under it, and the cards after
   // it wait for what it shows, and for its code while its room is held.
   const needsYouCard = moduleCards.find(card => card.needsYou)
