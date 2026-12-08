@@ -230,6 +230,72 @@ describe('Composer (#721)', () => {
     expect(await tip('Send now')).toMatch(/^Send now: the agent reads it at its next step/)
   })
 
+  describe('⌘ or Ctrl held in the text', () => {
+    const working = () => {
+      render(<Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
+      fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'after that, the docs' } })
+    }
+    /** Which press is drawn as the solid one, Enter's. */
+    const solid = () => (['Queue', 'Send now'] as const).filter(name => screen.getByRole('button', { name }).dataset.variant === 'default')
+
+    test.each(['Meta', 'Control'])('draws Queue as the solid press while %s is down, the send as the quiet one, and back once it is let go', key => {
+      working()
+      expect(solid()).toEqual(['Send now'])
+      fireEvent.keyDown(screen.getByLabelText('prompt'), { key })
+      expect(solid()).toEqual(['Queue'])
+      expect(screen.getByRole('button', { name: 'Send now' }).dataset.variant).toBe('ghost')
+      fireEvent.keyUp(screen.getByLabelText('prompt'), { key })
+      expect(solid()).toEqual(['Send now'])
+    })
+
+    test('another key pressed with it was another shortcut: no swap until the key is pressed afresh', () => {
+      working()
+      const box = screen.getByLabelText('prompt')
+      fireEvent.keyDown(box, { key: 'Meta', metaKey: true })
+      fireEvent.keyDown(box, { key: 'c', metaKey: true })
+      expect(solid()).toEqual(['Send now'])
+      fireEvent.keyDown(box, { key: 'Meta', metaKey: true, repeat: true })
+      expect(solid()).toEqual(['Send now'])
+      fireEvent.keyUp(box, { key: 'Meta' })
+      fireEvent.keyDown(box, { key: 'Meta', metaKey: true })
+      expect(solid()).toEqual(['Queue'])
+      // Enter is what the swap is shown for: it stays.
+      fireEvent.keyDown(box, { key: 'Enter', metaKey: true })
+      expect(solid()).toEqual(['Queue'])
+    })
+
+    test('held with Shift, it is another shortcut: no swap', () => {
+      working()
+      fireEvent.keyDown(screen.getByLabelText('prompt'), { key: 'Meta', metaKey: true, shiftKey: true })
+      expect(solid()).toEqual(['Send now'])
+    })
+
+    test('the text losing the keyboard, or the window, ends it', () => {
+      working()
+      const box = screen.getByLabelText('prompt')
+      fireEvent.keyDown(box, { key: 'Meta' })
+      fireEvent.blur(box)
+      expect(solid()).toEqual(['Send now'])
+      fireEvent.keyDown(box, { key: 'Meta' })
+      expect(solid()).toEqual(['Queue'])
+      act(() => void window.dispatchEvent(new Event('blur')))
+      expect(solid()).toEqual(['Send now'])
+    })
+
+    test('held on a press rather than in the text, nothing changes', () => {
+      working()
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Queue' }), { key: 'Meta' })
+      expect(solid()).toEqual(['Send now'])
+    })
+
+    test('without Queue (the launcher, an ended session) the send stays the solid one', () => {
+      renderComposer({ inAgent: true })
+      fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go on' } })
+      fireEvent.keyDown(screen.getByLabelText('prompt'), { key: 'Meta' })
+      expect(screen.getByRole('button', { name: 'Send' }).dataset.variant).toBe('default')
+    })
+  })
+
   test('without a queue label (the launcher, an ended session) there is only the send', () => {
     renderComposer({ inAgent: true })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go on' } })

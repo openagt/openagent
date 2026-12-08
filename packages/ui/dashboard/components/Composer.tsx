@@ -13,7 +13,7 @@ import { CommandsMenu } from './CommandsMenu.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { usePrompts } from '../lib/use-prompts.js'
 import { IN_BOX } from '../lib/in-box.js'
-import { shortcut } from '../lib/shortcut.js'
+import { shortcut, typedInto, useModHeld } from '../lib/shortcut.js'
 import type { SessionSetup } from './SessionSetup.js'
 import type { ControlBox } from './Places.js'
 import { BoxMenu } from './BoxMenu.js'
@@ -160,6 +160,8 @@ export const Composer = forwardRef<ComposerHandle, {
   const editorRef = useRef<PromptEditorHandle>(null)
   // The box's edge, which the tooltips of its last line's items open past.
   const surface = useRef<HTMLDivElement>(null)
+  // Where the text is typed, inside the box.
+  const textArea = useRef<HTMLDivElement>(null)
   // The registered projects for the `@` picker: the same list the launcher reads, the shell's own read of them.
   const projects = useLoaded<ProjectSummary[]>(onProjects, [], [], { remember: 'projects' })
 
@@ -375,6 +377,11 @@ export const Composer = forwardRef<ComposerHandle, {
   // Beside Queue, the send says what "now" means.
   const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
   const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
+  // Enter's press is the solid one, so while ⌘/Ctrl is held in the text, which makes Enter queue, Queue
+  // is drawn as that one and the send as the quiet one; they stay where they are, so a click mid-hold
+  // lands where it was aimed. Only the text's keys count: a focused press or a menu takes no ⌘Enter as Queue.
+  const mod = useModHeld(target => typedInto(target) && target instanceof Node && !!textArea.current?.contains(target))
+  const swapped = mod.held && queueLabel !== undefined
   /** One of the slot's presses: `later`, the Queue press, else the send. */
   const press = (later: boolean) => {
     const spins = busy && sendingLater === later
@@ -384,7 +391,7 @@ export const Composer = forwardRef<ComposerHandle, {
           render={
             <Button
               type={later ? 'button' : 'submit'}
-              variant={later ? 'ghost' : 'default'}
+              variant={later === swapped ? 'default' : 'ghost'}
               size="icon-sm"
               onClick={later ? () => submit(undefined, true) : submit}
               disabled={held || !hasPrompt}
@@ -394,7 +401,7 @@ export const Composer = forwardRef<ComposerHandle, {
               className={cn(
                 // `disabled:opacity-*` overrides the base (the button is disabled while empty/busy), so the
                 // hidden state must force it to 0 and the shown state back to full for the busy spinner.
-                'relative shrink-0 transition-[margin,opacity,scale] duration-180 ease-out motion-reduce:transition-none max-md:after:absolute max-md:after:-inset-2',
+                'relative shrink-0 transition-[margin,opacity,scale,color,background-color] duration-180 ease-out motion-reduce:transition-none max-md:after:absolute max-md:after:-inset-2',
                 IN_BOX,
                 hasPrompt
                   ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
@@ -470,6 +477,7 @@ export const Composer = forwardRef<ComposerHandle, {
           onDragLeave={onDragLeave}
           onDropCapture={onDrop}
           onMouseDown={onBoxPress}
+          {...mod.handlers}
         >
           <ImageTiles tiles={images.images.map(image => ({ key: image.key, src: image.src, going: image.name === undefined && image.error === undefined, error: image.error }))} onRemove={images.remove} className="px-2 pt-2" />
           {/* The files that go with it, a chip each, as the images do: seen without opening a menu. */}
@@ -490,7 +498,7 @@ export const Composer = forwardRef<ComposerHandle, {
           )}
           <div className="flex items-end">
             <div className="-mr-2 flex shrink-0 items-center p-1 pointer-coarse:p-1.5 pointer-coarse:pr-1">{commandsEl}</div>
-            <div className="min-w-0 flex-1">{editorEl}</div>
+            <div ref={textArea} className="min-w-0 flex-1">{editorEl}</div>
             <div className="flex shrink-0 items-center gap-1 p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
           </div>
           <input
