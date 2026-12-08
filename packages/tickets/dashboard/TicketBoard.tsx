@@ -160,8 +160,9 @@ function Card({
       }
       onDragEnd={onDragEnd}
       className={cn(
-        // No edge: a surface a step lighter than the page, its corners round, room inside.
-        'group/card relative flex flex-col gap-3 rounded-lg bg-card p-4 text-sm transition-[background-color,opacity]',
+        // No edge: a surface a step lighter than the page, its corners round, room inside. On light, where the card's
+        // white is hardly lighter than the page, the faint lift of what stands on the page; on dark the step is enough.
+        'group/card relative flex flex-col gap-3 rounded-lg bg-card p-4 text-sm shadow-sm transition-[background-color,opacity] dark:shadow-none',
         'has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus',
         onDragStart && 'cursor-grab active:cursor-grabbing',
         dragged && 'opacity-40',
