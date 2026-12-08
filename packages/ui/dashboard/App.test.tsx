@@ -92,11 +92,11 @@ vi.mock('./components/StartAgentForm.js', () => ({
       createElement('button', { onClick: () => onAgentStarted?.('from the box', '9-box') }, 'start from the box'),
     ),
 }))
-vi.mock('./components/ProjectActions.js', async importOriginal => {
+// The first items of the project's menu (the project's name at the head of the sidebar's column), stood in for: a press that removes the project, as the menu's Remove project does.
+vi.mock('./components/ProjectOpenItems.js', async () => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
   return {
-    ...(await importOriginal<typeof import('./components/ProjectActions.js')>()),
-    ProjectMenu: ({ projectId }: { projectId: string }) => createElement('button', { onClick: () => projectsChanged({ removed: projectId }) }, 'remove the project from its menu'),
+    ProjectOpenItems: ({ projectId }: { projectId: string }) => createElement('button', { onClick: () => projectsChanged({ removed: projectId }) }, 'remove the project from its menu'),
   }
 })
 
@@ -1261,6 +1261,7 @@ describe('the project select (#1513)', () => {
     await screen.findByRole('link', { name: 'Logs' })
     const reads = () => calls.filter(call => call.name === 'onModules').length
     const before = reads()
+    fireEvent.click(await screen.findByRole('button', { name: /the project's menu$/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'remove the project from its menu' }))
     await waitFor(() => expect(reads()).toBe(before + 1))
     expect(url()).toBe('/')

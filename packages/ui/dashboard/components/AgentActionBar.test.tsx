@@ -6,11 +6,11 @@ import type { RunEvent } from '@openagt/hooks'
 // handed, so what the bar lays out, and what it leaves out, is checked on what is really on screen.
 const menus = vi.hoisted(() => [] as Record<string, unknown>[])
 vi.mock('./AgentActionsMenu.js', () => ({
-  AgentActionsMenu: (props: { projectId: string; agentId?: string; label?: string; size?: string; details?: { open: boolean; onToggle: () => void } }) => {
+  AgentActionsMenu: (props: { projectId: string; agentId: string; label?: string; size?: string; details?: { open: boolean; onToggle: () => void } }) => {
     menus.push(props)
     return (
       <button type="button" onClick={props.details?.onToggle}>
-        {props.agentId ? `[${props.label ?? 'no name'} ⌄]` : '[⋮]'}
+        {`[${props.label ?? 'no name'} ⌄]`}
       </button>
     )
   },
@@ -31,37 +31,31 @@ const AGENTS = {
   'waiting for an answer': [session, said, { kind: 'end', ok: false, waiting: true }],
 } as unknown as Record<string, RunEvent[]>
 
-const lastSession = () => menus.filter(menu => menu['agentId'] !== undefined).at(-1)!
+const lastSession = () => menus.at(-1)!
 
 describe('AgentActionBar', () => {
-  test.each(Object.keys(AGENTS))('a %s agent: the name as its menu, then the project\'s; no status word, no clean or dirty, no branch, no project or place', kind => {
+  test.each(Object.keys(AGENTS))('a %s agent: the name as its menu, and no other menu (the project\'s is in the sidebar); no status word, no clean or dirty, no branch, no project or place', kind => {
     const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS[kind]!} label="Dark mode" />)
     // All the bar says, word for word: nothing of the agent's state, of its tree, of its branch.
-    expect(container.textContent).toBe('[Dark mode ⌄][⋮]')
-    expect(screen.getAllByRole('button')).toHaveLength(2)
+    expect(container.textContent).toBe('[Dark mode ⌄]')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
   test('the run\'s state stands after its name, in the run table\'s word on its soft fill', () => {
     const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" status="running" />)
-    expect(container.textContent).toBe('[Dark mode ⌄]Working[⋮]')
+    expect(container.textContent).toBe('[Dark mode ⌄]Working')
     // The mark is drawn in the pill's own colour, the state's.
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-current')
     expect(container.querySelector('svg')!.parentElement!.className).toContain('text-info')
   })
 
-  test('the project\'s ⋮ stands where the "New agent session" page has it: past the spacer, just before the panes\' icons, acting on the project', () => {
+  test('past the spacer, the count of errors and then the panes\' icons, where the "New agent session" page has them; no menu of the project\'s', () => {
     const error = { kind: 'error', message: 'The push was rejected' }
     const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={[...AGENTS.running!, error] as RunEvent[]} label="Dark mode" />)
-    const project = menus.at(-1)!
-    expect(project['agentId']).toBeUndefined()
-    expect(project['projectId']).toBe('p1')
-    expect(project['events']).toEqual([])
-    // The session's own menu keeps the session.
-    const session = menus.at(-2)!
-    expect(session['agentId']).toBe('run-1')
+    expect(menus.every(menu => menu['agentId'] === 'run-1')).toBe(true)
     const [name, ...rest] = [...container.firstElementChild!.firstElementChild!.children]
     expect(name!.textContent).toBe('[Dark mode ⌄]')
-    expect(rest.map(child => child.textContent)).toEqual(['', '1 error', '[⋮]'])
+    expect(rest.map(child => child.textContent)).toEqual(['', '1 error', ''])
     expect(rest[0]!.className).toContain('grow')
   })
 
@@ -70,7 +64,7 @@ describe('AgentActionBar', () => {
     for (const kind of ['running', 'finished', 'stopped']) {
       const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={[...AGENTS[kind]!.slice(0, 2), error, ...AGENTS[kind]!.slice(2)] as RunEvent[]} label="Dark mode" />)
       expect(screen.getByRole('alert').textContent).toBe('1 error')
-      expect(container.textContent).toBe('[Dark mode ⌄]1 error[⋮]')
+      expect(container.textContent).toBe('[Dark mode ⌄]1 error')
       cleanup()
     }
   })

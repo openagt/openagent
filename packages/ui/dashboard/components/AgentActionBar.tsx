@@ -5,8 +5,6 @@ import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles, TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
-import { ProjectMenu } from './ProjectActions.js'
-import { SESSIONS_ID } from '../../src/project-address.js'
 import { runCell, runWord } from '../lib/run-words.js'
 import { capitalized } from '../lib/utils.js'
 import { StatePill } from './ui/state.js'
@@ -14,8 +12,9 @@ import { Button } from './ui/button.js'
 
 // One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and
 // its state in a word on the state's soft fill; and at the end the count of what it could not get
-// past, the project's ⋮, and the icons of the page's panes (Panes), the ⋮ and the icons where the "New
-// agent session" page has them. It says nothing of its tree: where it runs and its project are in
+// past, and the icons of the page's panes (Panes), the icons where the "New agent session" page has
+// them. The project's menu is not here: beside the session's name it read as the session's, and it
+// is the project's name at the head of the sidebar's column. It says nothing of its tree: where it runs and its project are in
 // the row above the message box (SessionRow), and its
 // branch, what the branch holds and the next step in its Activity panel (ActivityPanel). One bar for
 // the session whether running or finished (AgentView), so the controls stay put when an agent
@@ -39,7 +38,7 @@ export function AgentActionBar({
 }: {
   projectId: string
   /** Which run Stop addresses (#749). */
-  agentId?: string | null | undefined
+  agentId: string
   events: RunEvent[]
   /** The run works, as its page knows it: its menu offers Stop. */
   live?: boolean
@@ -72,7 +71,7 @@ export function AgentActionBar({
   onBack?: (() => void) | undefined
 }) {
   return (
-    // The row is as tall as the "New agent session" page's (ProjectActions) and as an
+    // The row is as tall as the "New agent session" page's (NewSessionBar) and as an
     // open pane's header, so the three stand level; unlike a pane's, it has no line under it.
     <TopBar>
       <div className="flex h-11 shrink-0 items-center gap-2 overflow-hidden pr-2 pl-4">
@@ -106,15 +105,7 @@ export function AgentActionBar({
             at the end rather than beside the name, which gives up width as the row fills: a
             count is only useful if it is whole. */}
         {ready && <AgentErrorCount events={events} />}
-        {/* A session with no project has no project's menu. */}
-        <PaneToggles
-          before={
-            <>
-              {projectId !== SESSIONS_ID && <ProjectMenu projectId={projectId} />}
-              {activity}
-            </>
-          }
-        />
+        <PaneToggles before={activity} />
       </div>
     </TopBar>
   )

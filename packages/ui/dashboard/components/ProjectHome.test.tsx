@@ -8,7 +8,7 @@ const onDocs = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/reads.js', () => ({ onDocs }))
 
 // The sections are tested on their own; here they are stand-ins.
-vi.mock('./ProjectActions.js', () => ({ ProjectActions: () => <h1>New agent session</h1> }))
+vi.mock('./NewSessionBar.js', () => ({ NewSessionBar: () => <h1>New agent session</h1> }))
 vi.mock('./ProjectErrorBanner.js', () => ({ ProjectErrorBanner: () => null }))
 vi.mock('./StartAgentForm.js', () => ({ StartAgentForm: () => <div>start form</div> }))
 vi.mock('./WaitingList.js', () => ({ WaitingList: ({ items }: { items: unknown[] }) => <div>{items.length} rows</div>, holdsBack: (items: unknown[]) => items.length > 6 }))
