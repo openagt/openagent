@@ -125,13 +125,19 @@ export function ImageViewer({ src, name, onOpenFile, onClose }: { src: string | 
  * An image file as a pane shows it, at a size that reads in the pane: as large as it is up to the
  * pane's width and `max-h-80`, on white, so a drawing with no ground of its own reads in either
  * theme. A click shows it large, its name under it.
+ *
+ * The picture is the whole of its press (`w-full`), and the press as wide as the picture
+ * (`w-fit`, given by the pane): an image with no width of its own, an SVG with a viewBox and no
+ * width or height as most are written, was drawn 0 by 0 in a press that took its width from it.
+ * As wide as its press, it is drawn at the width the browser gives such an image, up to the
+ * pane's; any other image at its own.
  */
 export function FilePicture({ src, name, className }: { src: string; name: string; className?: string | undefined }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" title={`Open ${name}`} aria-label={`Open ${name}`} onClick={() => setOpen(true)} className={cn('focus-ring block max-w-full cursor-zoom-in rounded-md', className)}>
-        <img src={src} alt={name} draggable={false} className="max-h-80 max-w-full rounded-md bg-white object-contain ring-1 ring-hairline" />
+        <img src={src} alt={name} draggable={false} className="max-h-80 w-full max-w-full rounded-md bg-white object-contain ring-1 ring-hairline" />
       </button>
       <ImageViewer src={open ? src : undefined} name={name} onClose={() => setOpen(false)} />
     </>
