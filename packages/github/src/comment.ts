@@ -8,7 +8,8 @@ import type { GhRunner } from './gh.js'
  * of GitHub's REST API through `gh`, in the repository the working directory is in.
  *
  * It opens with what wrote it: the coding agent's logo, the model and how hard it thought, as the
- * agent's run record says, found through the log path its runner hands the agent (`AGENT_DIARY`).
+ * agent's run record says, found through the log path its runner hands the agent (`AGENT_DIARY`),
+ * then a link to the run's session on the dashboard, where its reader follows it up.
  * An agent with no run record behind it is said with the 🤖 line. The logos are this package's
  * `assets`, at the version that wrote the comment, as the npm registry serves them through
  * jsDelivr: a comment keeps its pictures however the package changes later.
@@ -60,30 +61,29 @@ export function projectUrl(base: string, projectAddress: string): string {
   return `${base}/${encodeURIComponent(projectAddress)}`
 }
 
-/** What a pull request's first line links to on the dashboard: each ticket it closes, by its file, and the session that opened it. */
-export interface RequestLinks {
-  tickets: readonly { file: string; url: string }[]
+/** What a first line links to on the dashboard: each ticket a pull request closes, by its file, and the session that wrote it. */
+export interface Links {
+  tickets?: readonly { file: string; url: string }[] | undefined
   session?: string | undefined
 }
 
 /**
- * The first line of a pull request: its {@link bylineOf}, then the tickets it closes, each a link
- * to its page on the dashboard, and whether an automation opened it or a person's session did, a
- * link to that session.
+ * The first line of a comment or a pull request, for what `writer` says: the logo, the model (a
+ * Claude model without its `claude-` prefix) and the effort, each when it is said; the 🤖 line for
+ * no coding agent with a logo. With `links`, then each ticket it closes, a link to its page on the
+ * dashboard, and who started the run that wrote it, a link to its session there when it is known:
+ * "automation X", "@login's session", "a person's session", or "session" when who started it is not.
  */
-export function requestBylineOf(writer: Writer | undefined, links: RequestLinks): string {
+export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
   const origin = started === undefined ? undefined : 'automation' in started ? `automation ${started.automation}` : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
-  const linked = links.tickets.map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
-  const said = origin !== undefined && links.session !== undefined ? `[${origin}](${links.session})` : origin
-  return [bylineOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
+  const linked = (links.tickets ?? []).map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
+  const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
+  return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
-/**
- * The first line, for what `writer` says: the logo, the model (a Claude model without its
- * `claude-` prefix) and the effort, each when it is said; the 🤖 line for no coding agent with a logo.
- */
-export function bylineOf(writer: Writer | undefined): string {
+/** The coding agent's logo, its model and its effort, each when it is said; the 🤖 line for no coding agent with a logo. */
+function agentOf(writer: Writer | undefined): string {
   const logo = writer?.driver !== undefined ? LOGOS[writer.driver] : undefined
   if (logo === undefined) return AUTOMATED
   const model = writer!.model?.replace(/^claude-/, '')
@@ -125,11 +125,6 @@ export async function startedIn(diary: string): Promise<StartedBy | undefined> {
   } finally {
     lines.close()
   }
-}
-
-/** The first line, from the run record beside the log at `diary`. */
-export async function byline(diary: string | undefined): Promise<string> {
-  return bylineOf(await writerOf(diary))
 }
 
 /** A comment as GitHub answered it: its id and its address. */
