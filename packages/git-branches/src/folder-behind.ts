@@ -15,6 +15,10 @@ const FRESH_MS = 60_000
 /** How long a read waits for the fetch that freshens it; the fetch itself goes on. */
 const FETCH_WAIT_MS = 5_000
 const fetched = new Map<string, { at: number; done: Promise<boolean> }>()
+/** How long after a refresh a read that is asked over and over is answered without waiting for the next one. */
+const LATELY_MS = 5 * 60_000
+/** When this clone's copy of the remote's main branch was last refreshed, per folder. */
+const refreshed = new Map<string, number>()
 
 export interface FolderBehindDeps {
   /** Local git. */
@@ -37,13 +41,13 @@ function fetchMain(cwd: string, ref: string, origin: GitRunner, force = false): 
   const previous = fetched.get(key)
   if (!force && previous && Date.now() - previous.at < FRESH_MS) return previous.done
   const done = origin(['fetch', '--quiet', '--no-write-fetch-head', 'origin', `+refs/heads/${ref.slice('origin/'.length)}:refs/remotes/${ref}`], cwd)
-    .then(() => true, () => false)
+    .then(() => (refreshed.set(key, Date.now()), true), () => false)
   fetched.set(key, { at: Date.now(), done })
   return done
 }
 
 /** Origin's default branch, after a best-effort refresh shared by reads of this clone. */
-export async function freshOriginMain(cwd: string, deps: FolderBehindDeps = {}): Promise<string | undefined> {
+async function freshOriginMain(cwd: string, deps: FolderBehindDeps = {}): Promise<string | undefined> {
   const ref = await originDefaultBranch(cwd, deps.git)
   if (!ref || !deps.origin) return ref
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -55,6 +59,22 @@ export async function freshOriginMain(cwd: string, deps: FolderBehindDeps = {}):
   } finally {
     clearTimeout(timer)
   }
+  return ref
+}
+
+/**
+ * Origin's default branch for a read a page asks over and over (the commands a message box
+ * offers): while this clone's copy was refreshed lately ({@link LATELY_MS}), as the clone has it
+ * now, the next refresh going on behind the answer, since each such read waited on the network
+ * once a minute, half a second each time, and what landed at origin meanwhile is in the next
+ * answer. A copy older than that is refreshed first, as {@link freshOriginMain} does.
+ */
+export async function originMainRefreshing(cwd: string, deps: FolderBehindDeps = {}): Promise<string | undefined> {
+  const ref = await originDefaultBranch(cwd, deps.git)
+  if (!ref || !deps.origin) return ref
+  const last = refreshed.get(`${cwd}\0${ref}`)
+  if (last === undefined || Date.now() - last >= LATELY_MS) return freshOriginMain(cwd, deps)
+  void fetchMain(cwd, ref, deps.origin)
   return ref
 }
 

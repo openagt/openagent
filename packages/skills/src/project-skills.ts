@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { gitTree } from './git-tree.js'
+import { gitAt, gitTree } from './git-tree.js'
 import { parse as parseYaml } from 'yaml'
 
 /** Where coding agents read a project's skills: Claude Code's folder, and the shared one Codex reads. */
@@ -41,7 +41,7 @@ export async function readProjectSkills(root: string, ref?: string): Promise<Pro
   const tree = ref === undefined ? {
     list: (path: string) => readdir(join(root, path)).catch(() => []),
     read: (path: string) => readFile(join(root, path), 'utf8').catch(() => undefined),
-  } : gitTree(root, ref, nodeGitRunner())
+  } : gitTree(root, ref, gitAt(ref, nodeGitRunner()))
   const skills = new Map<string, ProjectSkill>()
   for (const dir of SKILLS_DIRS) {
     for (const name of await tree.list(dir)) {

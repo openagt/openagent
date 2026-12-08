@@ -67,6 +67,46 @@ test("the same branch asked again a moment later is answered by the first read; 
   }
 })
 
+test("a branch with no checkout out is answered by its first read while the repository's refs stay; one with a checkout is read again after a moment, and a checkout made for a branch at once", async t => {
+  const { base, repo } = await repoWithOrigin()
+  try {
+    // A session that ended: its branch with its commit, no checkout left.
+    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    await writeFile(join(path, 'notes.md'), 'notes\n')
+    await git(['add', '-A'], path)
+    await git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'notes'], path)
+    await git(['worktree', 'remove', '--force', path], repo)
+    const working = await createCheckout(repo, { agentId: 'a2' })
+    t.mock.timers.enable({ apis: ['Date'] })
+    const { run, asked } = counting()
+    const [ended] = await readBranchStates(repo, ['agent-a1'], run)
+    assert.deepEqual(ended?.commits.map(c => c.subject), ['notes'])
+    assert.equal(ended?.pendingFiles, undefined)
+    const once = asked.length
+    t.mock.timers.tick(60_000)
+    assert.deepEqual(await readBranchStates(repo, ['agent-a1'], run), [ended])
+    assert.equal(asked.length, once, 'a minute later, nothing moved: no git started')
+
+    // An agent at work writes files no stamp sees: its branch is read again once the answer is a moment old.
+    await readBranchStates(repo, ['agent-a2'], run)
+    const withCheckout = asked.length
+    await readBranchStates(repo, ['agent-a2'], run)
+    assert.equal(asked.length, withCheckout)
+    await writeFile(join(working.path, 'draft.md'), 'draft\n')
+    t.mock.timers.tick(3_000)
+    const [atWork] = await readBranchStates(repo, ['agent-a2'], run)
+    assert.deepEqual(atWork?.pendingFiles, ['draft.md'])
+
+    // The ended session goes on: a checkout of its branch is made, and its files are read at once.
+    await git(['worktree', 'add', '-q', join(repo, '.branches', 'agent-a1'), 'agent-a1'], repo)
+    await writeFile(join(repo, '.branches', 'agent-a1', 'more.md'), 'more\n')
+    const [resumed] = await readBranchStates(repo, ['agent-a1'], run)
+    assert.deepEqual(resumed?.pendingFiles, ['more.md'])
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('whether a repository has a remote is asked again once its config changed, and not before', async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'branches-asked-')))
   try {

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
-import { followMerge, readFolderBehind, updateFolder } from './folder-behind.js'
+import { followMerge, originMainRefreshing, readFolderBehind, updateFolder } from './folder-behind.js'
 
 // A project's folder behind its remote (#2421), on real repositories: a remote, the project's
 // folder cloned from it, and another clone that pushes what "merged" since.
@@ -46,6 +46,49 @@ async function project(): Promise<{ folder: string; merge: (n: number) => Promis
   }
   return { folder, merge, cleanup }
 }
+
+test("origin's main for a read asked over and over: refreshed first, then answered as this clone has it while the refresh goes on behind, and refreshed first again once that is long ago", async t => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    t.mock.timers.enable({ apis: ['Date'] })
+    const tip = async (): Promise<string> => (await git(['rev-parse', 'refs/remotes/origin/main'], folder)).trim()
+    const start = await tip()
+    await merge(1)
+    assert.equal(await originMainRefreshing(folder), 'origin/main', 'with no git for the remote, the clone as it is')
+    assert.equal(await tip(), start)
+    assert.equal(await originMainRefreshing(folder, { origin: git }), 'origin/main')
+    const first = await tip()
+    assert.notEqual(first, start, 'never refreshed here: the remote is asked before the answer')
+
+    // A minute on, more merged: the answer does not wait for the remote, which is asked once behind it.
+    await merge(1)
+    t.mock.timers.tick(61_000)
+    let answer!: () => void
+    const held = new Promise<void>(resolve => (answer = resolve))
+    const asked: Promise<string>[] = []
+    const slow = (args: string[], cwd: string): Promise<string> => {
+      const run = held.then(() => git(args, cwd))
+      asked.push(run)
+      return run
+    }
+    assert.equal(await originMainRefreshing(folder, { origin: slow }), 'origin/main')
+    assert.equal(await originMainRefreshing(folder, { origin: slow }), 'origin/main')
+    assert.equal(asked.length, 1)
+    assert.equal(await tip(), first, 'answered before the remote was')
+    answer()
+    await Promise.all(asked)
+    const second = await tip()
+    assert.notEqual(second, first, 'what the remote had is there for the next ask')
+
+    // Long after the last refresh, the remote is asked first again.
+    await merge(1)
+    t.mock.timers.tick(6 * 60_000)
+    assert.equal(await originMainRefreshing(folder, { origin: git }), 'origin/main')
+    assert.notEqual(await tip(), second)
+  } finally {
+    await cleanup()
+  }
+})
 
 test('a folder that lacks what merged since is said to be behind by that many commits, once the remote is asked', async () => {
   const { folder, merge, cleanup } = await project()

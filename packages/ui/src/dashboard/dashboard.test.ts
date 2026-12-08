@@ -4,19 +4,13 @@ import { buildDashboard } from './dashboard.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
-const project = (id: string, path: string, lastActivityAt?: string): ProjectSummary => ({
-  id,
-  path,
-  addedAt: '2026-01-01T00:00:00.000Z',
-  name: id,
-  ...(lastActivityAt ? { lastActivityAt } : {}),
-})
+const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 
 const agent = (status: AgentMeta['status'], startedAt: string): AgentMeta =>
   ({ version: 1, status, id: startedAt, startedAt, updatedAt: startedAt }) as AgentMeta
 
 test('buildDashboard rolls up the totals and the working-now list its readers ask for', async () => {
-  const projects = [project('a', '/a', '2026-07-13T00:00:00Z'), project('b', '/b', '2026-07-10T00:00:00Z')]
+  const projects = [project('a', '/a'), project('b', '/b')]
   const data = await buildDashboard(projects, {
     agents: async project => (project.path === '/a' ? [agent('running', '2026-07-14T11:00:00Z')] : []),
   })

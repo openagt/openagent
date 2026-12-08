@@ -1,6 +1,7 @@
 import { nodeGitRunner } from './git.js'
-import { keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/hooks'
-import { basename } from 'node:path'
+import { gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/hooks'
+import { readdir, stat } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'
 import { copiedFrom } from './session-folder.js'
@@ -77,42 +78,77 @@ const SEP = String.fromCharCode(31)
  * have is no base, and the default branch is.
  *
  * A run's page asks its branch for two of its parts a moment apart (its handoff, its pull
- * request), and each read starts a dozen gits: the same read asked again within
- * {@link KEPT_MS}, while the repository's refs, HEAD, index and config stay as they are
- * (`repositoryStamp`), is answered by the first. A commit, a push or a merge writes a ref, and is
- * read at once; the uncommitted files of a checkout, which no stamp sees, are at most that old. A
- * copy with no remote is read each time: what it says of the folder it was copied from is that
- * folder's.
+ * request), and each read starts a dozen gits, every one of which holds the daemon while it
+ * forks. So an answer stands while the repository's refs, HEAD, index and config stay as they are
+ * (`repositoryStamp`), and its checkouts with what each has out ({@link checkoutsStamp}): a commit,
+ * a push or a merge writes a ref, and is read at once. What no
+ * stamp sees is at most {@link KEPT_MS} old: the uncommitted files of a checkout a branch is out
+ * in, and what an address a branch pushes to answered. A session that ended has no checkout, and
+ * a switch to it starts no git while nothing moved. A copy with no remote is read each time: what
+ * it says of the folder it was copied from is that folder's.
  */
 export async function readBranchStates(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string): Promise<BranchState[]> {
-  const [stamp, hasRemote] = await Promise.all([repositoryStamp(repo), repoHasRemote(repo, git)])
-  if (stamp === undefined || !hasRemote) return readNow(repo, branches, git, from)
+  const [refs, hasRemote] = await Promise.all([repositoryStamp(repo), repoHasRemote(repo, git)])
+  if (refs === undefined || !hasRemote) return readNow(repo, branches, git, from, { beyondStamp: false })
+  const stamp = `${refs}\n${await checkoutsStamp(repo)}`
   let answers = kept.get(git)
   if (!answers) kept.set(git, (answers = new Map()))
   const now = Date.now()
-  for (const [key, known] of answers) if (now - known.at >= KEPT_MS) answers.delete(key)
+  // An answer of this repository as it stood before, and one past its time, is no answer.
+  for (const [key, known] of answers) if (known.repo === repo ? known.stamp !== stamp : known.until !== undefined && now >= known.until) answers.delete(key)
   const key = JSON.stringify([repo, branches, from ?? null])
   const known = answers.get(key)
-  if (known?.stamp === stamp) return known.answer
-  const answer = readNow(repo, branches, git, from)
-  answers.set(key, { stamp, at: now, answer })
+  if (known && (known.until === undefined || now < known.until)) return known.answer
+  const read = { beyondStamp: false }
+  const answer = readNow(repo, branches, git, from, read)
+  const entry: KeptStates = { repo, stamp, until: now + KEPT_MS, answer }
+  answers.set(key, entry)
+  answer.then(
+    () => {
+      if (!read.beyondStamp) delete entry.until
+    },
+    () => {
+      if (answers.get(key) === entry) answers.delete(key)
+    },
+  )
   return answer
 }
 
-/** How long a read of branches answers the same read again, at most. */
+/**
+ * The repository's checkouts as they stand: which there are, and the branch each has out (its
+ * `HEAD`). Not what a checkout's index or files hold: an agent at work writes those all the time.
+ */
+async function checkoutsStamp(repo: string): Promise<string> {
+  const folders = await gitFoldersOf(repo)
+  if (!folders) return ''
+  const dir = join(folders.common, 'worktrees')
+  const names = await readdir(dir).catch((): string[] => [])
+  const stamps = await Promise.all([dir, ...names.sort().map(name => join(dir, name, 'HEAD'))].map(file => stat(file).then(found => `${file} ${found.ino} ${found.mtimeMs}`, () => `${file} -`)))
+  return stamps.join('\n')
+}
+
+/** How long a read of branches that read what no stamp sees answers the same read again, at most. */
 const KEPT_MS = 2_000
 
-/** The reads of branches lately asked, per runner (a test's own is never answered with another's), by what they ask. */
-const kept = new WeakMap<GitRunner, Map<string, { stamp: string; at: number; answer: Promise<BranchState[]> }>>()
+/** A read of branches kept: the repository as it stood, and until when it answers, while it read what no stamp sees. */
+interface KeptStates {
+  repo: string
+  stamp: string
+  until?: number
+  answer: Promise<BranchState[]>
+}
 
-async function readNow(repo: string, branches: readonly string[], git: GitRunner, from: string | undefined): Promise<BranchState[]> {
+/** The reads of branches kept, per runner (a test's own is never answered with another's), by what they ask. */
+const kept = new WeakMap<GitRunner, Map<string, KeptStates>>()
+
+async function readNow(repo: string, branches: readonly string[], git: GitRunner, from: string | undefined, read: Reads['read']): Promise<BranchState[]> {
   const ask = soft(git, repo)
   const [hasRemote, base, checkouts, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), checkoutsByBranch(repo, git), from !== undefined ? commitOf(ask, from) : undefined])
   // Only a copy with nowhere to push has its folder to answer for: one with a remote goes back by a pull request.
   const folder = hasRemote ? undefined : await copiedFrom(repo, git)
   const states: BranchState[] = []
   for (const branch of branches) {
-    const state = await readOne(repo, branch, { git, ask, hasRemote, base, from: start, checkouts })
+    const state = await readOne(repo, branch, { git, ask, hasRemote, base, from: start, checkouts, read })
     if (folder === undefined || !state.exists) states.push(state)
     else states.push({ ...state, copiedFrom: { path: folder, hasBranch: (await commitOf(soft(git, folder), `refs/heads/${branch}`)) !== undefined } })
   }
@@ -128,6 +164,8 @@ interface Reads {
   /** The commit the caller says the branches started from, when this machine has it. */
   from: string | undefined
   checkouts: Map<string, string>
+  /** Whether the read took in what the repository's stamp does not see: a checkout's uncommitted files, an address's answer. */
+  read: { beyondStamp: boolean }
 }
 
 /** A full commit id: what a caller asks in place of a branch that is gone. */
@@ -144,6 +182,7 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   // Whether it is merged is always the default branch's answer; what its own commits and files
   // are measured from is decided below, once the tip is known.
   const checkout = reads.checkouts.get(branch)
+  if (checkout) reads.read.beyondStamp = true
   const pending = checkout ? await pendingFiles(reads.git, checkout) : {}
   const name = sessionNameOf(branch, checkout ? agentIdFromWorktreeDir(basename(checkout)) : undefined)
   const named = name ? { name } : {}
@@ -154,7 +193,7 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   const [commitsOut, numstatOut, pushed, mergedOut] = await Promise.all([
     from ? ask(['log', '--format=%H%x1f%s', `${from}..${tip}`]) : Promise.resolve(''),
     from ? ask(['diff', '--numstat', `${from}...${tip}`]) : Promise.resolve(''),
-    hasRemote ? remoteHasTip(repo, reads.git, branch, tip) : Promise.resolve(false),
+    hasRemote ? remoteHasTip(repo, reads.git, branch, tip, reads.read) : Promise.resolve(false),
     base ? ask(['branch', '--list', '--merged', base, branch]) : Promise.resolve(''),
   ])
   return {
@@ -182,7 +221,7 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
  * repository answers anyone), for a moment at most; one that does not answer has not got it. Its
  * answer is kept a while ({@link addressTip}): the page reads the branch every few seconds.
  */
-async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: string): Promise<boolean> {
+async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: string, read: Reads['read']): Promise<boolean> {
   const ask = soft(git, repo)
   if ((await commitOf(ask, `refs/remotes/origin/${branch}`)) === tip) return true
   const [push = '', to = ''] = (await ask(['for-each-ref', `--format=%(push)${SEP}%(push:remotename)`, `refs/heads/${branch}`])).trim().split(SEP)
@@ -190,6 +229,7 @@ async function remoteHasTip(repo: string, git: GitRunner, branch: string, tip: s
   if (to === '' || (await remoteNames(repo, git)).includes(to)) return false
   const merge = (await ask(['config', '--get', `branch.${branch}.merge`])).trim()
   if (merge === '') return false
+  read.beyondStamp = true
   return (await addressTip(git, repo, to, merge, tip)) === tip
 }
 

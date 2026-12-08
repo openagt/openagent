@@ -1,17 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { summarizeProject, defaultProjectsProvider, type SummarizeDeps } from './projects.js'
+import { lastActivityOf, summarizeProject, defaultProjectsProvider } from './projects.js'
 import type { ProjectRecord } from '@openagt/hooks'
 import { type AgentMeta } from '../store/index.js'
 
 const RECORD: ProjectRecord = { id: 'app-a-1', path: '/repos/app-a', addedAt: '2026-07-11T00:00:00.000Z' }
-
-function deps(over: SummarizeDeps): SummarizeDeps {
-  return {
-    readAgents: async () => [],
-    ...over,
-  }
-}
 
 const agent = (id: string, updatedAt: string): AgentMeta => ({
   status: 'stopped',
@@ -21,9 +14,9 @@ const agent = (id: string, updatedAt: string): AgentMeta => ({
 })
 
 test("summarizeProject names the project as its repository is named, and one with no repository by its folder", async () => {
-  assert.equal((await summarizeProject(RECORD, deps({ name: async () => 'shop' }))).name, 'shop')
-  assert.equal((await summarizeProject(RECORD, deps({ name: async () => Promise.reject(new Error('no git')) }))).name, 'app-a')
-  const summary = await summarizeProject(RECORD, deps({}))
+  assert.equal((await summarizeProject(RECORD, { name: async () => 'shop' })).name, 'shop')
+  assert.equal((await summarizeProject(RECORD, { name: async () => Promise.reject(new Error('no git')) })).name, 'app-a')
+  const summary = await summarizeProject(RECORD, {})
   assert.equal(summary.name, 'app-a')
   assert.equal(summary.id, 'app-a-1')
   assert.equal(summary.path, '/repos/app-a')
@@ -32,41 +25,25 @@ test("summarizeProject names the project as its repository is named, and one wit
 
 test('the summary carries what the person gave the project in Settings › Project, its name staying its repository\'s', async () => {
   const given = { label: 'Shop', description: 'A shop.', color: '#16a34a', logo: 'data:image/png;base64,iVBORw0KGgo=', repos: ['github.com/vikejs/vike'] } as const
-  const summary = await summarizeProject({ ...RECORD, ...given, repos: [...given.repos] }, deps({ name: async () => 'app-a' }))
+  const summary = await summarizeProject({ ...RECORD, ...given, repos: [...given.repos] }, { name: async () => 'app-a' })
   assert.deepEqual({ name: summary.name, label: summary.label, description: summary.description, color: summary.color, logo: summary.logo, repos: summary.repos }, { name: 'app-a', ...given, repos: [...given.repos] })
 })
 
 test("the summary says its repository's address, origin's; a project with no remote, or one whose address cannot be read, has none", async () => {
-  assert.equal((await summarizeProject(RECORD, deps({ remote: async () => 'github.com/o/r' }))).remote, 'github.com/o/r')
-  assert.equal('remote' in (await summarizeProject(RECORD, deps({ remote: async () => undefined }))), false)
-  assert.equal('remote' in (await summarizeProject(RECORD, deps({ remote: async () => Promise.reject(new Error('no git')) }))), false)
+  assert.equal((await summarizeProject(RECORD, { remote: async () => 'github.com/o/r' })).remote, 'github.com/o/r')
+  assert.equal('remote' in (await summarizeProject(RECORD, { remote: async () => undefined })), false)
+  assert.equal('remote' in (await summarizeProject(RECORD, { remote: async () => Promise.reject(new Error('no git')) })), false)
 })
 
-test('lastActivityAt is the newest run (#645)', async () => {
+test('a project was last active when its newest run was (#645), and never with no run', () => {
   // The sessions are the history (B3). It used to be the newest of these and the latest LOGS.md
   // entry — a committed markdown re-narration of the same sessions, always the older of the two.
-  const summary = await summarizeProject(
-    RECORD,
-    deps({ readAgents: async () => [agent('b', '2026-07-12T00:00:00.000Z'), agent('a', '2026-07-10T00:00:00.000Z')] }),
-  )
-  assert.equal(summary.lastActivityAt, '2026-07-12T00:00:00.000Z')
+  assert.equal(lastActivityOf([agent('b', '2026-07-12T00:00:00.000Z'), agent('a', '2026-07-10T00:00:00.000Z')]), '2026-07-12T00:00:00.000Z')
+  assert.equal(lastActivityOf([]), undefined)
 })
 
-test('no runs means no lastActivityAt key at all', async () => {
-  const summary = await summarizeProject(RECORD, deps({ readAgents: async () => [] }))
-  assert.equal('lastActivityAt' in summary, false)
-})
-
-test('a throwing reader is forgiving: no activity, never throws', async () => {
-  const summary = await summarizeProject(
-    RECORD,
-    deps({
-      readAgents: async () => {
-        throw new Error('read failed')
-      },
-    }),
-  )
-  assert.equal('lastActivityAt' in summary, false)
+test('a summary reads none of the project\'s runs: a project is found by its id without them', async () => {
+  assert.equal('lastActivityAt' in (await summarizeProject(RECORD, { name: async () => 'shop' })), false)
 })
 
 const RECORD_B: ProjectRecord = { id: 'app-b-2', path: '/repos/app-b', addedAt: '2026-07-11T00:00:00.000Z' }

@@ -1,13 +1,13 @@
 import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { contextRuns } from '../dashboard-rpc/context.js'
-import type { ProjectSummary } from './projects.js'
+import { lastActivityOf, type ProjectSummary } from './projects.js'
 import { hostname } from 'node:os'
 import { SESSIONS_ID } from '../project-address.js'
 
 // The first-sidebar Overview (#437, part of #314): a cross-project glance at what the agent
 // is working on right now, and the recently active projects. It rolls up across the whole
 // registry what each project's hosts say of its runs (`run.host`), and each project's last
-// activity (ProjectSummary.lastActivityAt from its runs).
+// activity (its newest session's, `lastActivityOf`).
 
 /** One project's in-flight run, surfaced in the Overview's "working now" list. */
 export interface ActiveAgent {
@@ -114,7 +114,7 @@ export interface OverviewDeps {
 /**
  * Build the cross-project Overview: the runs at work (every one of each project's, one per
  * worktree since #736, and the ones on a host beside this computer's), and the most recently
- * active projects (by {@link ProjectSummary.lastActivityAt}). Forgiving — a project with no run
+ * active projects (by their newest session, {@link lastActivityOf}). Forgiving — a project with no run
  * at work simply contributes nothing to `active`.
  */
 export async function buildOverview(projects: ProjectSummary[], deps: OverviewDeps = {}): Promise<Overview> {
@@ -141,8 +141,13 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
     // A host beside this computer's (`run.host`): "no agents working" over a cloud session at work was a lie (#1668).
     ...(meta.target !== undefined ? { host: meta.target } : {}),
   })
+  // When each project was last active, from the runs read here: the list of projects reads none.
+  const lastActive = new Map<string, string>()
   for (const project of projects) {
-    for (const meta of await agents(project).catch((): AgentMeta[] => [])) {
+    const runs = await agents(project).catch((): AgentMeta[] => [])
+    const last = lastActivityOf(runs)
+    if (last !== undefined) lastActive.set(project.id, last)
+    for (const meta of runs) {
       // At work here, or on a host beside this computer's; another computer's run is that computer's to show.
       if (meta.status !== 'running' || seen.has(meta.id) || (meta.target === undefined && meta.host !== undefined && meta.host !== thisHost)) continue
       seen.add(meta.id)
@@ -152,10 +157,9 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
   active.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 
   const recent = projects
-    .filter(p => p.lastActivityAt)
-    .sort((a, b) => (b.lastActivityAt ?? '').localeCompare(a.lastActivityAt ?? ''))
+    .flatMap(p => (lastActive.has(p.id) ? [{ projectId: p.id, projectName: p.name, lastActivityAt: lastActive.get(p.id)! }] : []))
+    .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))
     .slice(0, RECENT_LIMIT)
-    .map(p => ({ projectId: p.id, projectName: p.name, lastActivityAt: p.lastActivityAt! }))
 
   return { active, recent }
 }

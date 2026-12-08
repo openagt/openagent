@@ -1,4 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
+import { gitAt } from './git-tree.js'
 import { SKILLS_DIRS } from './project-skills.js'
 import type { GitRunner, SkillsOptions } from '@openagt/hooks'
 
@@ -16,7 +17,7 @@ export type ProjectSkillsPick = NonNullable<SkillsOptions['project']>
 /** The names of the project's own skills: every entry git tracks right under either folder. */
 export async function projectSkillNames(repo: string, git: GitRunner = nodeGitRunner(), ref?: string): Promise<string[]> {
   const args = ref === undefined ? ['ls-files', '-z'] : ['ls-tree', '-r', '-z', '--name-only', ref]
-  const listed = await git([...args, '--', ...SKILLS_DIRS], repo).catch(() => '')
+  const listed = await (ref === undefined ? git : gitAt(ref, git))([...args, '--', ...SKILLS_DIRS], repo).catch(() => '')
   const names = new Set<string>()
   for (const file of listed.split('\0').filter(Boolean)) {
     const name = file.split('/')[2]

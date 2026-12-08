@@ -1,4 +1,4 @@
-import { contextHost, contextOtherHosts, contextProjectState, contextProjects, contextStartedIn, resolveProjectPath } from './context.js'
+import { contextHost, contextOtherHosts, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveProjectPath } from './context.js'
 import { projectRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { repositoryAddress, type RunOptions } from '@openagt/hooks'
@@ -7,14 +7,15 @@ import { isRunOptions } from '../daemon-runtime.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { hasRemote } from '../has-remote.js'
 import { openagentVersion } from '../version.js'
-import type { ProjectSummary } from '../dashboard/projects.js'
+import { lastActivityOf, type ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
 
 // The Projects sidebar behind the new dashboard (#405): the list of projects the projects module
 // keeps (`PROJECTS`) — id, path, name, last activity. The live event stream is its
 // own endpoint rather than a call (`GET /_rpc/events`).
 //
-// Each project also carries what the person has to fix there (#1500), what the modules on in it
+// Each project also carries when it was last active, read from its runs here and nowhere else a
+// project is looked up; what the person has to fix there (#1500), what the modules on in it
 // say needs setting up; and what they note
 // under its name where nothing is wrong: that it is not activated, say. Both ride this list rather than a read of their own because the
 // list is what every project surface already polls, so an error reaches the sidebar dot and the
@@ -23,8 +24,8 @@ export async function onProjects(): Promise<ProjectSummary[]> {
   const state = contextProjectState()
   return Promise.all(
     (await contextProjects().list()).map(async project => {
-      const { errors, notes } = await state(project)
-      return { ...project, ...(errors.length > 0 ? { errors } : {}), ...(notes.length > 0 ? { notes } : {}) }
+      const [{ errors, notes }, lastActivityAt] = await Promise.all([state(project), contextRuns(project).then(lastActivityOf, () => undefined)])
+      return { ...project, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}), ...(errors.length > 0 ? { errors } : {}), ...(notes.length > 0 ? { notes } : {}) }
     }),
   )
 }
