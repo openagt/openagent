@@ -171,3 +171,20 @@ test('buildRecentAgents reads the projects at once, not one after the other', as
   await Promise.race([read, new Promise((_, reject) => setTimeout(() => reject(new Error('the second project waited for the first')), 1000))])
   assert.equal(started, 2)
 })
+
+test('buildOverview lists a session with no project at work, named by the projects it has a copy of, and listed once', async () => {
+  const at = '2026-07-13T12:00:00Z'
+  const run = (id: string, over: Partial<AgentMeta> = {}): AgentMeta => ({ status: 'running', id, startedAt: at, updatedAt: at, intent: id, ...over }) as AgentMeta
+  const overview = await buildOverview([project('vike', '/vike')], {
+    agents: async () => [run('own')],
+    sessions: async () => [run('copy', { under: [{ id: 'vike', name: 'vike' }] }), run('alone'), run('ended', { status: 'done' })],
+  })
+  assert.deepEqual(
+    overview.active.map(r => ({ projectId: r.projectId, project: r.projectName, id: r.agentId, under: r.under })),
+    [
+      { projectId: 'vike', project: 'vike', id: 'own', under: undefined },
+      { projectId: 'session', project: 'vike', id: 'copy', under: [{ id: 'vike', name: 'vike' }] },
+      { projectId: 'session', project: '', id: 'alone', under: undefined },
+    ],
+  )
+})
