@@ -236,7 +236,8 @@ test("commits someone else pushed to the agent's own pull request wake it to rev
   ])
   assert.match(REVIEW_LINE, /\| Commit \| Rating \|/)
   assert.doesNotMatch(REVIEW_LINE, /What it does, and the idea behind it/)
-  for (const asked of [/`d1`/, /`s1`/, /✅ 10\/10/, /❌ WRONG: /, /🧹 typo: /, /🤏 nit: /, /I'd apply s1 and s2, ok\?/]) assert.match(REVIEW_LINE, asked)
+  for (const asked of [/`r1`/, /`s1`/, /✅ 10\/10/, /❌ WRONG: /, /🧹 typo: /, /🤏 nit: /, /I'd apply s1 and s2, ok\?/]) assert.match(REVIEW_LINE, asked)
+  assert.doesNotMatch(REVIEW_LINE, /\bd[0-9]\b/)
   // Its own push wakes nothing: only its own commits came.
   const own = parseThreads(answer([pr(1, { recent: { nodes: [commit(1, 'bbb0001', 'brillout-agent', AFTER)] } })]), { agents: ['brillout-agent'] })
   assert.deepEqual(answersFor(own, [card('r1', 1)], 'this-box'), [])
