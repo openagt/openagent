@@ -3,11 +3,11 @@ import { test } from 'node:test'
 import { needsChrome, smoke } from './smoke.js'
 
 // ↑ and ↓ in a session's box, in a real browser (smoke.ts) (#2503): the messages sent before come
-// back, and in one of two lines ↑ first takes the caret up its lines, as the box's own lines are laid out.
+// back, one per press: ↑ leaves the caret at the start of the message it brings back, ↓ at its end (#2594).
 
 const { flow, start, runIn } = smoke()
 
-test("↑ and ↓ in a session's box bring back the messages sent in it, a line at a time through one of two lines", needsChrome, async () => {
+test("↑ and ↓ in a session's box bring back the messages sent in it, one per press, through one of two lines too", needsChrome, async () => {
   await flow('sent-messages', async page => {
     await start(page, 'add a footer')
     await page.getByText(/done: .*add a footer/).waitFor()
@@ -22,9 +22,6 @@ test("↑ and ↓ in a session's box bring back the messages sent in it, a line 
 
     const holds = () => box.innerText().then(text => text.trim())
     await box.click()
-    await page.keyboard.press('ArrowUp')
-    assert.equal(await holds(), 'make it blue\nand bold')
-    // The caret is on its last line: ↑ takes it to the first, then to the message before.
     await page.keyboard.press('ArrowUp')
     assert.equal(await holds(), 'make it blue\nand bold')
     await page.keyboard.press('ArrowUp')
