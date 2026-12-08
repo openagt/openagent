@@ -196,9 +196,9 @@ function pullRequests(value: unknown): PullRequest[] | undefined {
 }
 
 /** The pull requests of a run's copies, as its card keeps them, by the copy's name; what is no such request is left out. */
-function copyPullRequests(value: unknown): { repo: string; number: number; url: string }[] | undefined {
+function copyPullRequests(value: unknown): { repo: string; number: number; url: string; branch?: string }[] | undefined {
   if (!Array.isArray(value)) return undefined
-  const prs = value.flatMap(pr => (pr && typeof pr === 'object' && typeof pr.repo === 'string' && typeof pr.number === 'number' && typeof pr.url === 'string' ? [{ repo: pr.repo as string, number: pr.number as number, url: pr.url as string }] : []))
+  const prs = value.flatMap(pr => (pr && typeof pr === 'object' && typeof pr.repo === 'string' && typeof pr.number === 'number' && typeof pr.url === 'string' ? [{ repo: pr.repo as string, number: pr.number as number, url: pr.url as string, ...(typeof pr.branch === 'string' ? { branch: pr.branch as string } : {}) }] : []))
   return prs.length > 0 ? prs : undefined
 }
 

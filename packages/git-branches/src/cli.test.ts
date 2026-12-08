@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from './git.js'
-import { CLI_BIN_DIR, pushRefusalLine, reconcileBranchLinks, runCli, worktreePath } from './index.js'
+import { CLI_BIN_DIR, pushRefusalLine, reconcileBranchLinks, runBranches, runCli, worktreePath } from './index.js'
 
 // #1725: the command line is the package's functions for an agent in a shell, so every command
 // is checked against real git the way the functions are — and the contract on top of them: JSON
@@ -74,6 +74,26 @@ test('create: a checkout on agent-<id>, the parent dependencies linked in, .bran
     assert.equal(nested.code, 0)
     assert.equal((await git(['rev-parse', '--abbrev-ref', 'HEAD'], worktreePath(repo, 'a2'))).trim(), 'agent-a2')
   } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test("create and attach in a session OpenAgent started mark the branch as the session's, and nothing else's (#2577)", async () => {
+  const repo = await repoWithOrigin()
+  const before = process.env['AGENT_ID']
+  try {
+    delete process.env['AGENT_ID']
+    assert.equal((await run(repo, 'create', 'a1')).code, 0)
+    assert.deepEqual(await runBranches(repo, 'r1'), [], 'no session: no mark')
+    process.env['AGENT_ID'] = 'r1'
+    assert.equal((await run(repo, 'create', 'a2')).code, 0)
+    await git(['branch', 'later'], repo)
+    assert.equal((await run(repo, 'attach', 'a3', 'later')).code, 0)
+    assert.deepEqual((await runBranches(worktreePath(repo, 'a1'), 'r1')).sort(), ['agent-a2', 'later'], 'read from any worktree of the repository')
+    assert.deepEqual(await runBranches(repo, 'r2'), [], "another session's are not")
+  } finally {
+    if (before === undefined) delete process.env['AGENT_ID']
+    else process.env['AGENT_ID'] = before
     await rm(repo, { recursive: true, force: true })
   }
 })

@@ -16,11 +16,12 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     const before = known.get(pr.url)
     const counted = pr.additions !== undefined && pr.deletions !== undefined
     if (before?.state !== pr.state || (counted && (before.additions !== pr.additions || before.deletions !== pr.deletions)) || (pr.run !== undefined && pr.run !== before?.run)) moved = true
-    // Whose run it is stays known when a later read does not say it: a project's listing knows no runs.
+    // Whose run it is stays known when a later read does not say it, and its copy with it: a project's listing knows no runs.
     const run = pr.run ?? before?.run
+    const repo = pr.run !== undefined ? pr.repo : before?.repo
     // So do its lines added and taken out: the list of what waits on the person names its open requests without them.
     const lines = counted ? {} : before?.additions !== undefined && before.deletions !== undefined ? { additions: before.additions, deletions: before.deletions } : {}
-    known.set(pr.url, { ...pr, ...lines, ...(run !== undefined ? { run } : {}) })
+    known.set(pr.url, { ...pr, ...lines, ...(run !== undefined ? { run } : {}), ...(repo !== undefined ? { repo } : {}) })
   }
   if (moved) for (const listener of [...listeners]) listener()
 }

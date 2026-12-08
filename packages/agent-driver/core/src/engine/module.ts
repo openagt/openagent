@@ -228,7 +228,7 @@ async function saveRecord(ctx: RunContext): Promise<void> {
   const branch = ctx.facts['git-branches']?.branch
   const { pr, earlierPrs, copyPrs } = ctx.facts.github ?? {}
   // What is kept under the writer's key beside the card's own facts: the earlier requests, and the copies'.
-  const callerFacts = { ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs?.length ? { copyPrs: copyPrs.map(({ repo, number, url }) => ({ repo, number, url })) } : {}) }
+  const callerFacts = { ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs?.length ? { copyPrs: copyPrs.map(({ repo, number, url, branch }) => ({ repo, number, url, ...(branch !== undefined ? { branch } : {}) })) } : {}) }
   const keeps = Object.keys(callerFacts).length > 0
   const where = { ...(branch !== undefined ? { branch } : {}), ...(pr ? { pr } : {}) }
   let kept: RunCard | undefined

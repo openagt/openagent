@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
+import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, noreplyEmail, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
@@ -17,7 +17,8 @@ import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
-import { branchesSince } from './left-branches.js'
+import { branchesWorked } from './left-branches.js'
+import { keptByCopy } from './copy-requests.js'
 import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
@@ -43,10 +44,10 @@ export interface WorkingAs {
 export interface GithubDeps {
   /** The newest pull request whose head is `branch` in the project at `dir`, open or closed; none when there is none, or GitHub cannot say. */
   requestOfBranch?: (dir: string, branch: string) => Promise<PullRequest | undefined>
-  /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first; none where GitHub cannot say. */
-  requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<PullRequest[]>
-  /** The branches the checkout at `dir` has been on since a time (`left-branches.ts`). */
-  branchesSince?: (dir: string, since: string) => Promise<string[]>
+  /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first, each with its branch; none where GitHub cannot say. */
+  requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<(PullRequest & { branch?: string })[]>
+  /** The branches the run `runId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
+  branchesWorked?: (dir: string, since: string, runId: string) => Promise<string[]>
   /** Whether the repository at `dir` is on GitHub. */
   onGithub?: (dir: string) => Promise<boolean>
   /** OpenAgent's account `user`, else the one runs use, as a run in the repository at `dir` works as it, its commits made in `commitsIn`; throws when OpenAgent has no such account. */
@@ -84,7 +85,7 @@ const githubPeople = keptPeople(async (dir, emails) => {
 export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const requestOfBranch = deps.requestOfBranch ?? branchRequest
   const requestsOpened = deps.requestsOpened ?? requestsOpenedOn
-  const leftOf = deps.branchesSince ?? branchesSince
+  const leftOf = deps.branchesWorked ?? branchesWorked
   // When each run's agent started, in this process: the requests it opens are the ones opened since.
   const started = new WeakMap<RunContext, string>()
   const onGithub = deps.onGithub ?? (async (dir: string) => (await homeUrlFor(dir).catch(() => undefined)) !== undefined)
@@ -96,11 +97,20 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
   const agentLogins = deps.agentLogins ?? (async () => ownLoginsFor(callerNow(), accountLogins(accountsRoot(process.env))))
-  /** The requests the run's agent opened on the branches its checkout left since it started: a session sent one task after another opens one on each. */
+  /** The requests the run's agent opened on the other branches it worked on since it started: a session sent one task after another opens one on each. */
   const left = (ctx: RunContext) => async (dir: string, branch: string): Promise<PullRequest[]> => {
     const since = started.get(ctx)
     if (since === undefined || ctx.workspace === undefined) return []
-    const branches = (await leftOf(ctx.workspace, since).catch(() => [])).filter(name => name !== branch)
+    const branches = (await leftOf(ctx.workspace, since, ctx.id).catch(() => [])).filter(name => name !== branch)
+    if (branches.length === 0) return []
+    const author = ctx.facts.github?.account
+    return (await requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])).map(({ number, url }) => ({ number, url }))
+  }
+  /** The requests the run's agent opened since it started from any branch of its copy at `dir`: a copy is the session's alone, and a second branch made in it (`branches create`) is the agent's (#2577). */
+  const openedInCopy = (ctx: RunContext) => async (dir: string): Promise<(PullRequest & { branch?: string })[]> => {
+    const since = started.get(ctx)
+    if (since === undefined) return []
+    const branches = await localBranches(dir)
     if (branches.length === 0) return []
     const author = ctx.facts.github?.account
     return requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])
@@ -151,7 +161,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         { order: RunOrder.ACCOUNTS, name: "work as the run's account", run: ctx => workAsAccount(ctx, onGithub, workAs) },
         { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.RUN - 1, name: 'note when the agent starts', run: ctx => void started.set(ctx, new Date().toISOString()) },
-        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, left(ctx)) },
+        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, left(ctx), openedInCopy(ctx)) },
       ],
     },
   })
@@ -371,10 +381,10 @@ function openedSince(pr: OpenPr, since: string): boolean {
  * The branches each working run's checkout left since it started, by run, read only when an open
  * request its account opened since one started is of no run otherwise: the ones its record will name once it ends.
  */
-async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
+async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string, runId: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
   const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined)
   if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt) && openedByAccount(pr.author, run.options?.github?.account)) && !runOfRequest(pr, runs))) return new Map()
-  return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt).catch(() => [])] as const)))
+  return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt, run.id).catch(() => [])] as const)))
 }
 
 /**
@@ -417,13 +427,13 @@ async function branchRequest(dir: string, branch: string): Promise<PullRequest |
 }
 
 /** The requests of the project at `dir` opened since a time from any of these branches, oldest first; none for a project that is not on GitHub. */
-async function requestsOpenedOn(dir: string, { branches, since, author }: { branches: readonly string[]; since: string; author?: string }): Promise<PullRequest[]> {
+async function requestsOpenedOn(dir: string, { branches, since, author }: { branches: readonly string[]; since: string; author?: string }): Promise<(PullRequest & { branch: string })[]> {
   if ((await homeUrlFor(dir).catch(() => undefined)) === undefined) return []
   const listed = await listRequests(dir, { since })
   return listed
     .filter(pr => branches.includes(pr.branch) && openedByAccount(pr.author, author))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .map(pr => ({ number: pr.number, url: pr.url }))
+    .map(pr => ({ number: pr.number, url: pr.url, branch: pr.branch }))
 }
 
 /**
@@ -435,8 +445,8 @@ async function requestsOpenedOn(dir: string, { branches, since, author }: { bran
  * run) are earlier ones too, oldest first. The earlier ones are said whenever the run has had any,
  * so a list emptied by the work moving back is said too.
  */
-async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<void> {
-  await readCopyRequests(ctx, requestOfBranch)
+async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<void> {
+  await readCopyRequests(ctx, requestOfBranch, openedInCopy)
   const branch = ctx.facts['git-branches']?.branch
   if (branch === undefined || !ctx.project) return
   const before = ctx.facts.github ?? {}
@@ -455,15 +465,22 @@ async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubD
   }
 }
 
+/** A request of one of the run's copies, as it is read back: the branch it is from where that is known. */
+type CopyRequest = PullRequest & { branch?: string }
+
 /**
- * The pull requests of the run's copies of other repositories, read back off the branch each copy
- * is on now, whoever opened them (the agent with `gh`, or a press): the newest of each copy's, kept
- * on the run's record beside the project's, so its row counts them. A copy whose branch has none
- * keeps the one recorded before. The copies are the ones its session's folder holds: the ones made
- * as it started, and the ones the agent brought in while it went on (`add`, Auto), which the run's
- * facts never name.
+ * The pull requests of the run's copies of other repositories, read back off each copy, whoever
+ * opened them (the agent with `gh`, or a press), and kept on the run's record beside the project's,
+ * so its row counts them: the one of the branch each copy is on now, and every one its agent opened
+ * since it started from any other branch of the copy (`openedInCopy`): a session that made a second
+ * checkout in its copy (`branches create`) and opened a request from it, or switched the copy to a
+ * new branch, has both (vikejs/vike#3857 and #3858, #2577). The ones recorded before stay, by their
+ * address: a request whose branch is gone is still the session's. Each copy's are together, oldest
+ * first (`keptByCopy`). The copies are the ones its session's
+ * folder holds: the ones made as it started, and the ones the agent brought in while it went on
+ * (`add`, Auto), which the run's facts never name.
  */
-async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>): Promise<void> {
+async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<void> {
   const git = nodeGitRunner()
   const home = sessionsHome()
   const made = ctx.facts['git-branches']?.copies?.made ?? []
@@ -475,11 +492,11 @@ async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<Gi
     copies.map(async ({ name }) => {
       const dir = join(folder, name)
       const branch = (await git(['branch', '--show-current'], dir).catch(() => '')).trim()
-      const pr = branch ? await requestOfBranch(dir, branch).catch(() => undefined) : undefined
-      return pr ? { repo: name, number: pr.number, url: pr.url } : undefined
+      const [pr, opened] = await Promise.all([branch ? requestOfBranch(dir, branch).catch(() => undefined) : undefined, openedInCopy(dir).catch(() => [])])
+      const current = pr ? [{ number: pr.number, url: pr.url, branch }] : []
+      return [...opened, ...current].map(({ number, url, branch }) => ({ repo: name, number, url, ...(branch !== undefined ? { branch } : {}) }))
     }),
   )
-  const found = read.filter((pr): pr is { repo: string; number: number; url: string } => pr !== undefined)
-  const copyPrs = [...before.filter(pr => !found.some(one => one.repo === pr.repo)), ...found]
+  const copyPrs = keptByCopy(before, read.flat())
   if (copyPrs.length > 0) ctx.facts.github = { ...(ctx.facts.github ?? {}), copyPrs }
 }

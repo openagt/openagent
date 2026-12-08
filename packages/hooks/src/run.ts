@@ -208,11 +208,14 @@ export interface PullRequestRead {
    * run's row from then on: its page, its Changes and its row in the sidebar show it at once.
    */
   run?: string
+  /** The run's copy of another repository it is from, by the copy's name, for a request of the run's that is a copy's (`run`): one of its `copyPrs`, not the project's. */
+  repo?: string
 }
 
-/** A pull request of one of a run's copies of other repositories, by the copy's name in the session's folder. */
+/** A pull request of one of a run's copies of other repositories, by the copy's name in the session's folder, and the copy's branch it is from where that was read. */
 export interface CopyPullRequest extends PullRequest {
   repo: string
+  branch?: string
 }
 
 /** github's facts: the run's pull request, and the ones it opened before it. */
@@ -223,7 +226,7 @@ export interface GithubFacts {
   pr?: PullRequest
   /** The requests the run opened before that one, once it has had any. */
   earlierPrs?: PullRequest[]
-  /** The requests of its copies of other repositories, one per copy at most: the newest. */
+  /** The requests of its copies of other repositories: every one it opened, each copy's oldest first (#2577). */
   copyPrs?: CopyPullRequest[]
 }
 

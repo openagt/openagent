@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, branchesSince, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, nodeGhRunner, pushFork, type CalledAs, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -768,7 +768,7 @@ export async function listReplies(
       const card = await (deps.working ?? workingCard)(dirOf(listed.id), listed)
       const folder = card.caller?.['workspace']
       if (card.status !== 'running' || card.caller?.['host'] !== host || typeof folder !== 'string') return card
-      return { ...card, movedThrough: await (deps.movedThrough ?? ((at, since) => branchesSince(at, since)))(folder, card.startedAt).catch(() => []) }
+      return { ...card, movedThrough: await (deps.movedThrough ?? ((at, since) => branchesWorked(at, since, card.id)))(folder, card.startedAt).catch(() => []) }
     }),
   )
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
