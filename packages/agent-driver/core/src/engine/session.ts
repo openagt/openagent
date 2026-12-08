@@ -36,7 +36,7 @@ import { pausedFor } from './paused-for.js'
  * it. A run that does not ask just ends, as done: the person replies with a message.
  */
 
-/** How long naming a run from its report may hold its end up: the small model answers in a few seconds. */
+/** How long naming a run from its report may hold its end up: the small model answers in a few seconds. Well within how long a restart waits for its runs to pause (`PAUSE_WAIT_MS`), which does not cut it. */
 const REPORT_NAMING_TIMEOUT_MS = 15_000
 
 /** The detail a stopped run's record carries. */
@@ -330,11 +330,19 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * started it: naming costs money for something only a person looks at, so it can be declined.
  * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
  * the git host (`/reply`), handed what was written there, is named after that as it starts.
+ *
+ * A bare command still unnamed is named from the report of whichever leg first ends done, not the
+ * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
+ * question, ends that leg with no report of its work, and its next leg, the one that does the work,
+ * was never named, so the run kept its command ("/work-queue · Needs merge").
  */
 function nameSession(leg: Leg, session: DriverSession | undefined, stopped: AbortSignal): { done: Promise<void>; fromReport(status: LogEndStatus, report: string): Promise<void> } {
-  const mayName = process.env.OPENAGENT_NAME_RUN !== '0' && session !== undefined && leg.earlier === undefined && leg.card.title === undefined
-  const handed = isBareCommand(leg.prompt) && leg.mark.for !== undefined ? leg.attached : undefined
-  let fromReport = mayName && isBareCommand(leg.prompt) && handed === undefined
+  const unnamed = process.env.OPENAGENT_NAME_RUN !== '0' && session !== undefined && leg.card.title === undefined
+  const mayName = unnamed && leg.earlier === undefined
+  // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
+  const bare = isBareCommand(leg.card.intent ?? leg.prompt)
+  const handed = mayName && bare && leg.mark.for !== undefined ? leg.attached : undefined
+  let fromReport = unnamed && bare && handed === undefined
   // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
   // not take it, and stopped with the run.
   const asked = leg.named
@@ -354,10 +362,24 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
     // name's line in the diary comes before the ended one; a stop meanwhile only cuts the naming
     // short. A question is no report of the work, and a few seconds is all a name may hold the
     // end up.
+    //
+    // A pause meanwhile does not cut it: the turn is over, the run ends done whatever comes, and
+    // the restart waits longer for its runs (`PAUSE_WAIT_MS`) than this naming may take. Cut, it
+    // left the run unnamed for good, as no leg comes after a done one to name it.
     async fromReport(status, report) {
       if (!fromReport || status !== 'done' || report.trim() === '') return
       fromReport = false
-      await titled(await nameRun(leg.driver, { prompt: report, from: 'report', signal: stopped, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
+      const cut = new AbortController()
+      const onStop = () => {
+        if (stopped.reason !== FOR_RESTART) cut.abort()
+      }
+      if (stopped.aborted) onStop()
+      else stopped.addEventListener('abort', onStop, { once: true })
+      try {
+        await titled(await nameRun(leg.driver, { prompt: report, from: 'report', signal: cut.signal, timeoutMs: REPORT_NAMING_TIMEOUT_MS }))
+      } finally {
+        stopped.removeEventListener('abort', onStop)
+      }
     },
   }
 }
