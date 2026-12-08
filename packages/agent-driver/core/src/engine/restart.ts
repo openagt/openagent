@@ -2,6 +2,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
+import type { AnyDiaryLine } from '../record.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
 import { updatedPath } from './paused-for.js'
@@ -20,6 +21,10 @@ import { detachResume } from './runner.js'
  * What cannot go on: the processes the agent ran in the background (a dev server, a long test run)
  * end with its process, and a turn's work under way (a tool call) is cut where it is. The agent is
  * told, and starts again what it needs.
+ *
+ * A machine that goes down with no stop pauses nothing: its runs' processes die with it. Once it
+ * is up, the sweep finds each such run, its leg begun before the boot, and pauses and resumes it
+ * the same way (`sweep.ts`).
  */
 
 /** The signal that pauses a run's process for a restart: of its own, so it is never taken for a Stop (SIGINT) or a kill (SIGTERM). */
@@ -66,6 +71,22 @@ export async function parkForRestart(repo: string, id: string, lines: readonly I
   // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it.
   const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, updated), by: { openagent: updated ? 'update' : 'restart' } }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
+}
+
+/**
+ * What a run's diary says its agent was still running, as its turn's `cutOff` would have named
+ * it: its commands with no output yet, and the work it last said goes on in the background. For a
+ * run whose process went down with the machine, which named nothing as it went.
+ */
+export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
+  const commands = new Map<unknown, string>()
+  let background: string[] = []
+  for (const line of diary) {
+    if (line.kind === 'action' && line['label'] === 'Bash' && typeof line['detail'] === 'string') commands.set(line['id'], line['detail'])
+    else if (line.kind === 'output') commands.delete(line['id'])
+    else if (line.kind === 'background' && Array.isArray(line['tasks'])) background = (line['tasks'] as Record<string, unknown>[]).map(task => String(task['command'] ?? task['description'] ?? task['id']))
+  }
+  return [...commands.values(), ...background]
 }
 
 export interface PauseDeps {

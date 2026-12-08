@@ -1,12 +1,16 @@
 import { readFile, stat } from 'node:fs/promises'
+import { uptime } from 'node:os'
 import { listSessionFolders, nodeGitRunner, sessionFolder, sessionsHomeOf, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { listRuns, type RecordDeps } from '../record-store.js'
-import { type RunCard } from '../record.js'
+import { type AnyDiaryLine, type RunCard } from '../record.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
 import { requestMerged } from './git-host.js'
+import { cutOffIn, parkForRestart } from './restart.js'
+import { detachResume } from './runner.js'
+import { PAUSED_DETAIL } from './session.js'
 
 /**
  * The belt (#1774): what a run's own process could not do because it died. A scheduler runs it on
@@ -14,8 +18,10 @@ import { requestMerged } from './git-host.js'
  *
  * A checkout whose live card says `running` under a dead pid is a run that died mid-work: its
  * record is written `failed` from what it left, and the checkout is reclaimed under the branches
- * rule (a dirty tree stays). A checkout whose card says the run ended is one whose process died
- * between the end and the record, or whose checkout held uncommitted work: recorded when its record
+ * rule (a dirty tree stays). One whose leg began before this machine booted died with the machine,
+ * which went down with no stop to pause it: it is recorded `paused`, as a restart leaves a run,
+ * and goes on by itself, told what was cut off (`restart.ts`). A checkout whose card says the run
+ * ended is one whose process died between the end and the record, or whose checkout held uncommitted work: recorded when its record
  * does not say that end yet, and reclaimed again; a run that ended `waiting` keeps its checkout for the answer, and one
  * whose branch holds work not merged yet keeps it for the message sent to it later (#2416), until
  * its work is merged: in the default branch, or its pull request merged at its git host. One that
@@ -39,6 +45,10 @@ export interface SweepDeps {
   git?: GitRunner
   logs?: RecordDeps
   log?: (line: string) => void
+  /** When this machine booted ({@link machineBooted}): none known when absent, and a run whose process died failed. */
+  bootedAt?: Date
+  /** Resume a run that went down with the machine, in a process of its own; {@link detachResume} when absent. */
+  resume?: typeof detachResume
   /** Whether pull request `number` of `branch` was merged at the project's git host with `tip` as the branch's last commit; the handed-down distribution's answer when absent. */
   requestMerged?: (repo: string, branch: string, number: number, tip: string) => Promise<boolean>
 }
@@ -56,6 +66,16 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const logs = deps.logs ?? {}
   const result: SweepResult = { recorded: [], reclaimed: [], kept: [] }
   const seen = new Set<string>()
+  const booted = deps.bootedAt?.getTime() ?? -Infinity
+  /** A run that went down with the machine goes on, as a paused one does once OpenAgent is back; one that cannot stays paused, for the next start of OpenAgent's. */
+  const goOn = async (id: string, diary: readonly AnyDiaryLine[]): Promise<void> => {
+    try {
+      await parkForRestart(repo, id, [], cutOffIn(diary))
+      await (deps.resume ?? detachResume)(repo, { id, inbox: true })
+    } catch (err) {
+      deps.log?.(`[openagent] the run ${id}, at work when the machine went down, could not go on: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
 
   const sessions = await sessionsHomeOf(repo)
   const recorded = await listRuns(repo, {}, logs)
@@ -69,8 +89,8 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     seen.add(card.id)
     if (sessions !== undefined && card.status !== 'running' && recorded.some(run => run.id === card!.id && run.status !== 'running')) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
-    const died = card.status === 'running'
-    if (died) card = await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
+    const wentDown = card.status === 'running' && legBegan(card) < booted
+    if (card.status === 'running') card = wentDown ? await endLiveCard(entry.path, card, 'paused', PAUSED_DETAIL, now().toISOString(), { openagent: 'restart' }) : await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
     const diary = await readLiveDiary(entry.path, card.id)
     // A record that already says this end is not written again: a
     // run that waits for its answer is here at every tick, as is one whose checkout holds work.
@@ -78,6 +98,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (!recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)) {
       const written = await recordRun(repo, card, diary, logs)
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
+      if (written.ok && wentDown) await goOn(card.id, diary)
     }
     if (sessions !== undefined) {
       result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })
@@ -146,6 +167,17 @@ function askedNow(repo: string, id: string, now: Date): boolean {
   if (last !== undefined && now.getTime() - last < MERGED_ASKED_EVERY_MS) return false
   mergedAsked.set(key, now.getTime())
   return true
+}
+
+/** When this machine booted, by the clock less its uptime. */
+export function machineBooted(): Date {
+  return new Date(Date.now() - uptime() * 1000)
+}
+
+/** When the run's leg began: its turn's start, else its own; never, for a card that says neither. */
+function legBegan(card: RunCard): number {
+  const began = Date.parse(card.turnStartedAt ?? card.startedAt)
+  return Number.isNaN(began) ? Infinity : began
 }
 
 /** The detail of a run whose process died mid-work. */

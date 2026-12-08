@@ -1,8 +1,9 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
+import type { By } from '@openagt/hooks'
 import { logCardFile, logDiaryFile } from '../session-log.js'
-import { parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type RunStatus } from '../record.js'
+import { formatDiary, parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type RunStatus } from '../record.js'
 import { DASHBOARD_DIR } from './names.js'
 import { runnerMark } from './records.js'
 
@@ -53,10 +54,16 @@ export async function readLiveDiary(checkout: string, id: string): Promise<AnyDi
   return parseDiary(raw)
 }
 
-/** Close a checkout's live record from outside its process: the `ended` line appended, the card's status set. Best-effort. */
-export async function endLiveCard(checkout: string, card: RunCard, status: Exclude<RunStatus, 'running'>, detail: string, at: string): Promise<RunCard> {
+/**
+ * Close a checkout's live record from outside its process: the `ended` line after the lines that
+ * read, the card's status set. Best-effort. The diary is written whole: a machine that went down
+ * hard leaves the last lines written before it as NUL bytes or a torn line, and a line appended
+ * after them would never read, nor would the record copied from it say how the run ended.
+ */
+export async function endLiveCard(checkout: string, card: RunCard, status: Exclude<RunStatus, 'running'>, detail: string, at: string, by?: By): Promise<RunCard> {
   const ended: RunCard = { ...card, status, endedAt: at }
-  await appendFile(join(liveDir(checkout), logDiaryFile(card.id)), JSON.stringify({ kind: 'ended', status, detail, at }) + '\n').catch(() => {})
+  const diary = await readLiveDiary(checkout, card.id)
+  await writeFileWhole(join(liveDir(checkout), logDiaryFile(card.id)), formatDiary([...diary, { kind: 'ended', status, detail, ...(by !== undefined ? { by } : {}), at }])).catch(() => {})
   await writeFileWhole(join(liveDir(checkout), logCardFile(card.id)), JSON.stringify(ended, null, 2) + '\n').catch(() => {})
   return ended
 }
