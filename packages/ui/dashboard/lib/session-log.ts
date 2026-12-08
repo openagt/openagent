@@ -33,12 +33,6 @@ export function steeredText(e: RunEvent): string | undefined {
   return e.kind === 'driver' && e.event.type === 'steered' ? e.event.text : undefined
 }
 
-/** The later of two times, either one absent. */
-export function later(a: string | undefined, b: string | undefined): string | undefined {
-  if (a === undefined || b === undefined) return a ?? b
-  return Date.parse(a) >= Date.parse(b) ? a : b
-}
-
 /**
  * Whether a row reports a failure, which reads in red (#1199). Two shapes say it: the agent (or
  * its transport) erroring mid-run, and the agent settling badly. A *stopped* run is neither, since
@@ -264,19 +258,22 @@ function outputOf(e: RunEvent): (CallOutput & { id: string }) | undefined {
  * Fold each run of the agent's steps (tool calls and thoughts with no other row between them)
  * into its first row, which stands for the whole run. A run with no call in it, thoughts alone,
  * is no row at all: the chat has no thinking row. What a call gave back (its `output` event, by
- * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call that is
- * the last event is the call going on now (`current`): it is not in its run yet, the chat's last
- * line says it. For a person who asked to see what the agent thought (`thoughts`), a thought is
- * a step of its run, where it was thought, as T3 Code has them, and a run of thoughts alone is a row.
+ * the call's id) is put on its call, wherever the call is. While the agent works (`live`), a call or
+ * a thought that is the last event is the step going on now (`current`): it is not in its run yet,
+ * the chat's last line says it. For a person who asked to see what the agent thought (`thoughts`), a
+ * thought is a step of its run, where it was thought, as T3 Code has them, and a run of thoughts
+ * alone is a row. An event that `parts` the steps (the call that started a subagent, whose own row
+ * stands there) ends the run before it and is no row: the steps after it are a run of their own.
  */
 export function foldSteps(
   events: readonly RunEvent[],
   live = false,
   thoughts = false,
-): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: Extract<ToolStep, { type: 'action' }> } {
+  parts: (e: RunEvent) => boolean = () => false,
+): { rows: RunEvent[]; steps: Map<RunEvent, ToolStep[]>; current?: ToolStep } {
   const last = events[events.length - 1]
-  const going = live && last !== undefined ? stepOf(last) : undefined
-  if (going?.type === 'action') return { ...foldSteps(events.slice(0, -1), false, thoughts), current: going }
+  const going = live && last !== undefined && !parts(last) ? stepOf(last) : undefined
+  if (going !== undefined) return { ...foldSteps(events.slice(0, -1), false, thoughts, parts), current: going }
   const rows: RunEvent[] = []
   const steps = new Map<RunEvent, ToolStep[]>()
   let run: { head: RunEvent; steps: ToolStep[] } | undefined
@@ -291,6 +288,10 @@ export function foldSteps(
     run = undefined
   }
   for (const e of events) {
+    if (parts(e)) {
+      close()
+      continue
+    }
     const output = outputOf(e)
     if (output) {
       const call = calls.get(output.id)

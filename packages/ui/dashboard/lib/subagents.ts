@@ -96,6 +96,15 @@ export function subagentEvents(events: readonly RunEvent[]): Set<RunEvent> {
   return hidden
 }
 
+/**
+ * The calls that started the log's subagents (the agent's `action` of each): where a subagent's row
+ * stands, they part the agent's steps before it from those after it.
+ */
+export function subagentStarts(events: readonly RunEvent[]): Set<RunEvent> {
+  const calls = startingCalls(events)
+  return new Set(events.filter(e => e.kind === 'driver' && e.event.type === 'action' && e.event.id !== undefined && calls.has(e.event.id)))
+}
+
 /** The ids of the calls that started the log's subagents: each one's `call`, else its own id. */
 function startingCalls(events: readonly RunEvent[]): Set<string> {
   return new Set(events.flatMap(e => (e.kind === 'driver' && e.event.type === 'subagent' ? [e.event.call ?? e.event.id] : [])))
@@ -225,61 +234,47 @@ export function subagentReport(events: readonly RunEvent[], id: string): string 
 }
 
 /**
- * Whether the main agent is idle on its own subagents now, and when one last woke it: its live line
- * shows no counter while it waits, and counts again from its wake, as Claude Code on the web's does.
+ * Whether the main agent is idle on its own subagents now: its live line shows no row while it
+ * waits. The line under its prompt goes on counting the turn, which never ended.
  *
- * Claude Code on the web ends the main agent's turn while its subagents work and starts a new one
- * when a subagent's message wakes it. Our coding agent's turn stays open instead, the main agent
- * blocked on its subagent calls, so the wait is read off the events: it waits from a subagent's
- * start, or from a message it finished while one works. The last subagent's end wakes it; with
- * others still at work, its next step of its own (a thought, a call that starts no subagent, words)
- * does, when one ended meanwhile. A main agent that goes on beside its subagents never waited, and
- * its count goes on.
+ * Our coding agent's turn stays open while its subagents work, the main agent blocked on its
+ * subagent calls, so the wait is read off the events: it waits from a subagent's start, or from a
+ * message it finished while one works. The last subagent's end ends the wait; with others still at
+ * work, its next step of its own (a thought, a call that starts no subagent, words) does. A main
+ * agent that goes on beside its subagents never waited.
  */
-export function subagentWait(events: readonly RunEvent[]): { waiting: boolean; wokeAt?: string } {
+export function subagentWait(events: readonly RunEvent[]): boolean {
   const open = new Set<string>()
   // The calls that started a subagent, and what they hand back, are known by their ids.
   const subagents = startingCalls(events)
   let waiting = false
-  let endedMeanwhile = false
-  let wokeAt: string | undefined
   for (const e of events) {
     if (e.kind !== 'driver') continue
     const event = e.event as { type: string; id?: string; status?: string; subagent?: string }
     if (event.type === 'start') {
       open.clear()
       waiting = false
-      endedMeanwhile = false
-      wokeAt = undefined
       continue
     }
     if (event.type === 'subagent' && event.id !== undefined) {
       if (event.status === 'working') {
         // A subagent just started; one already working only says how far it got.
         if (!open.has(event.id)) {
-          if (open.size === 0) endedMeanwhile = false
           open.add(event.id)
           waiting = true
         }
       } else {
         open.delete(event.id)
-        // The last one's end wakes it; with others still at work, its next step does.
-        if (waiting && open.size === 0) {
-          wokeAt = e.at
-          waiting = false
-          endedMeanwhile = false
-        } else if (waiting) endedMeanwhile = true
+        // The last one's end ends the wait; with others still at work, its next step does.
+        if (open.size === 0) waiting = false
       }
       continue
     }
     if (!isAgentsOwn(e)) continue
     // What starts a subagent, and what a subagent hands back, are no step of the main agent's own.
     if ((event.type === 'action' || event.type === 'output') && event.id !== undefined && subagents.has(event.id)) continue
-    if (waiting && endedMeanwhile) wokeAt = e.at
-    waiting = false
-    endedMeanwhile = false
     // Its message said and its subagents still at work: it waits on them.
-    if (event.type === 'text' && open.size > 0) waiting = true
+    waiting = event.type === 'text' && open.size > 0
   }
-  return { waiting: waiting && open.size > 0, ...(wokeAt !== undefined ? { wokeAt } : {}) }
+  return waiting && open.size > 0
 }

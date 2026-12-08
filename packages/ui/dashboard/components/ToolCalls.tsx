@@ -93,11 +93,12 @@ function CallLine(call: Call) {
   const openFile = useContext(OpenFile)
   const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile, useContext(Checkout))
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
-  if (!opens) return <div className="flex min-w-0 items-center gap-1.5">{icon}{words}</div>
+  // Each row 24px tall, as T3 Code's rows in an opened group are, a thought's as well.
+  if (!opens) return <div className="flex min-h-6 min-w-0 items-center gap-1.5">{icon}{words}</div>
   return (
     <div className="min-w-0">
       {/* Under the pointer and opened, the row says when the step was made. */}
-      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <HoverClock at={call.at} group="step" /> : true} className="group/step gap-1.5 hover:text-foreground">
+      <Opens open={open} label={label} onToggle={() => setOpen(o => !o)} end={call.at !== undefined ? <HoverClock at={call.at} group="step" /> : true} className="group/step min-h-6 gap-1.5 hover:text-foreground">
         {icon}
         {words}
       </Opens>
@@ -149,28 +150,25 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
 
 /**
  * A call's words on its line, once it is done: what the agent wrote about it, else the verb and
- * what it was done to, with the lines its edits changed. A read says its file by its path in the
- * run's `checkout`, else whole, its folders cut before its name. `opens` when there is more to see on a click.
+ * what it was done to: a change says its file ("Updated notes.txt"), a click on the name opens it.
+ * A read says its file by its path in the run's `checkout`, else whole, its folders cut before its
+ * name. `opens` when there is more to see on a click.
  */
 function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
   const { detail, whole, summary, output, held } = step
   const call = callOf(calls, step)
   // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
   const said = writtenWords(call, summary, false)
-  const changed = call.kind === 'edit' && call.files !== undefined ? `Changed ${call.files.length} ${call.files.length === 1 ? 'file' : 'files'}` : undefined
-  const named = said ?? changed ?? [call.verb, call.target].filter(Boolean).join(' ')
+  const named = said ?? [call.verb, call.target].filter(Boolean).join(' ')
+  const command = ranCommand(call, detail)
   const words = (
     <>
       {/* A command that ran is the command itself, in the row's own font, as T3 Code's rows say one; the
-          agent's few words for it are the pointer's to read. One that writes a file inline (a
-          here-document) is lines of that file, no command to read: it keeps its words. */}
-      {call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? (
-        <span title={named} className="min-w-0 truncate">{detail}</span>
+          agent's few words for it are the pointer's to read. */}
+      {command !== undefined ? (
+        <span title={named} className="min-w-0 truncate">{command}</span>
       ) : said !== undefined ? (
         <span className="truncate">{said}</span>
-      ) : changed !== undefined ? (
-        // A change is its count, as T3 Code says one; the files are one click further.
-        <span className="truncate">{changed}</span>
       ) : call.kind === 'read' && call.path !== undefined ? (
         <span className="flex min-w-0">
           <span className="shrink-0 whitespace-pre">{call.verb} </span>
@@ -193,6 +191,15 @@ function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: 
     </>
   )
   return { words, label: output?.failed ? `${named}, failed` : output?.stopped ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
+}
+
+/**
+ * The command a call ran, as its row says it: the command itself. None for a call that is no
+ * command, and for one that writes a file inline (a here-document), which is lines of that file and
+ * no command to read: its row keeps the agent's words for it.
+ */
+function ranCommand(call: ToolCall, detail: string | undefined): string | undefined {
+  return call.kind === 'command' && detail !== undefined && !HERE_DOCUMENT.test(detail) ? detail : undefined
 }
 
 /**
@@ -428,28 +435,61 @@ function ThoughtLine({ text, at }: { text: string; at?: string | undefined }) {
   )
 }
 
-/** The command a line of shell runs first, past what it only sets and where it goes: `printf` of `D=$(mktemp -d) && printf …`. */
-export function commandName(command: string): string | undefined {
-  for (const part of command.split(/&&|\|\||[;|\n]/)) {
-    // What it sets first, a value in `$(…)` or in quotes whole: `d=$(mktemp -d)` sets and runs nothing to name.
-    const word = part.trim().replace(/^(\w+=(\$\([^)]*\)|"[^"]*"|'[^']*'|\S*)\s*)+/, '').split(/\s+/)[0]
-    if (word === undefined || word === '') continue
-    if (word !== 'cd') return word
-  }
-  return undefined
+/**
+ * A thought as the live row says it, as T3 Code's does: its heading when it opens with one in bold
+ * ("**Checking the tools**"), else its first sentence, without the marks of its markdown.
+ */
+export function thoughtLine(text: string): string {
+  const heading = /^\s*\*\*([^*\n]+)\*\*[ \t]*(?:\n|$)/.exec(text)?.[1]
+  const plain = (heading ?? text)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, '')
+    .replace(/\*\*|`+|~~/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (heading !== undefined) return plain
+  const end = /[.?!]["'”’)]?(?=\s)/.exec(plain)
+  return end ? plain.slice(0, end.index + end[0].length) : plain
 }
 
-// The last row of the chat while the agent works, as T3 Code has one, always there: "Thinking"
-// with its mark while no step is going on (it thinks, it starts, its reply is coming), a band of
-// light passing over the row; and the step going on, its kind's mark and what it is ("Running
-// grep", "Read notes.md"), light passing through its words. No dots and no seconds: the line
-// under the prompt counts the turn. A step going on opens, on a click, to what it was given and
-// what it has printed so far. `label` says something else in its place: the session being set up.
-export function LiveRow({ call, label }: { call?: Call | undefined; label?: string | undefined }) {
+// The last row of the chat while the agent works, as T3 Code has one: the step going on, its
+// kind's mark and what it is (the command itself, "Read notes.md"), light passing through its
+// words; what the agent thinks, by its thought's first words, when a thought is its newest step;
+// and "Thinking", a band of light passing over the row, while it has done nothing yet (it starts,
+// it thinks after a message). Between two steps it is no row: the step just over is in the line
+// above. No dots and no seconds: the line under the prompt counts the turn. A step going on opens,
+// on a click, to what it was given and what it has printed so far, a thought to the whole of it.
+// `label` says something else in its place: the session being set up.
+export function LiveRow({ step, label }: { step?: ToolStep | undefined; label?: string | undefined }) {
   const [open, setOpen] = useState(false)
-  const said = callOf(useContext(RunCalls), call ?? { label: '' })
+  const calls = useContext(RunCalls)
+  const thoughts = usePreferences().showThinking !== false
+  if (step?.type === 'thought' && thoughts) {
+    return (
+      <div className="min-w-0 flex-1 font-sans text-sm leading-relaxed text-muted-foreground">
+        <button type="button" role="status" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-fit max-w-full min-w-0 cursor-pointer items-start gap-1.5 rounded-md py-0.5 text-left">
+          <Brain aria-hidden className="mt-0.5 mr-1 ml-0.5 size-4 shrink-0" />
+          <span className="live-shine line-clamp-4 min-w-0">{thoughtLine(step.text)}</span>
+        </button>
+        {open && (
+          <div className="mt-1 mb-2 pl-6.5 text-foreground">
+            <Markdown text={step.text} look="compact" />
+          </div>
+        )}
+      </div>
+    )
+  }
+  const call = step?.type === 'action' ? step : undefined
+  const said = callOf(calls, call ?? { label: '' })
   const words =
-    label ?? (call === undefined ? 'Thinking' : said.kind === 'command' ? `Running ${(call.detail !== undefined ? commandName(call.detail) : undefined) ?? 'a command'}` : said.kind === 'edit' && said.target !== undefined ? said.target : [said.verb, said.target].filter(Boolean).join(' '))
+    label ??
+    (call === undefined
+      ? 'Thinking'
+      : said.kind === 'command'
+        ? (ranCommand(said, call.detail) ?? writtenWords(said, call.summary, true) ?? 'Running a command')
+        : said.kind === 'edit' && said.target !== undefined
+          ? said.target
+          : [said.verb, said.target].filter(Boolean).join(' '))
   const row = (lit: boolean) => (
     <span className="flex min-h-6 min-w-0 items-center gap-1.5 py-0.5">
       <Icon aria-hidden className={cn('mr-1 ml-0.5 size-4 shrink-0', !lit && 'opacity-70')} />
@@ -470,7 +510,7 @@ export function LiveRow({ call, label }: { call?: Call | undefined; label?: stri
   }
   return (
     <div className="min-w-0 flex-1 font-sans text-sm leading-relaxed text-muted-foreground">
-      <button type="button" role="status" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-fit max-w-full min-w-0 cursor-pointer rounded-md text-left">
+      <button type="button" role="status" aria-expanded={open} onClick={() => setOpen(o => !o)} title={writtenWords(said, call.summary, true)} className="flex w-fit max-w-full min-w-0 cursor-pointer rounded-md text-left">
         {row(false)}
       </button>
       {open && <CallDetail {...call} />}

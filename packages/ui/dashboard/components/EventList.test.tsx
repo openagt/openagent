@@ -340,14 +340,21 @@ describe('EventList tool calls', () => {
     expect(screen.getByLabelText('Output').textContent).toBe('/repo')
   })
 
-  test('once a call has printed, it is over: it joins its run and the last row says "Thinking"', () => {
+  test('once a call has printed, it is over: it joins its run, and the last row says nothing until the next step', () => {
     const run: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
     const { rerender } = render(<EventList events={[prompt, run]} working stick={false} />)
-    expect(live()).toBe('Running ls')
+    // The command itself, as its row says it once it ran.
+    expect(live()).toBe('ls')
     rerender(<EventList events={[prompt, run, { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }]} working stick={false} />)
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
-    // Between two calls there is no step to name.
-    expect(live()).toBe('Thinking')
+    // Between two steps there is no step to name, and no bare "Thinking": the line above says the step just over.
+    expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
+    // A thinking that has no words yet is no step either.
+    rerender(<EventList events={[prompt, run, { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }, { kind: 'driver', event: { type: 'thinking' } }]} working stick={false} />)
+    expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
+    // Its words, when they come, are the last row.
+    rerender(<EventList events={[prompt, run, { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }, thought('Now the docs. Then the code.')]} working stick={false} />)
+    expect(live()).toBe('Now the docs.')
   })
 
   test('the tokens a turn wrote are no row and no words of the last row', () => {
@@ -385,15 +392,15 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Read AGENTS.md' })).toBeNull()
     expect(live()).toBe('Read AGENTS.md')
-    // The next event came: the call is over and joins its run; the agent is between calls.
+    // The next event came: the call is over and joins its run; what the agent thinks now is the last row.
     rerender(<EventList events={[prompt, call('Bash', 'ls'), call('Read', '/repo/AGENTS.md'), thought('next')]} working stick={false} />)
     expect(screen.getByRole('button', { name: 'Ran 1 command and read 1 file' })).toBeTruthy()
-    expect(live()).toBe('Thinking')
+    expect(live()).toBe('next')
   })
 
   test('the first call of a turn is the last row alone: no run line above it yet', () => {
     render(<EventList events={[prompt, call('Bash', 'ls')]} working stick={false} />)
-    expect(live()).toBe('Running ls')
+    expect(live()).toBe('ls')
     expect(screen.queryByRole('button', { name: 'Ran ls' })).toBeNull()
   })
 
@@ -756,9 +763,9 @@ describe('EventList, the session being set up', () => {
     await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(['Starting Codex']))
     // No row of its own among the chat's: the prompt is all there is.
     expect(ids()).toEqual(['turn:1'])
-    // The agent's first output: set up, and the same row says what the agent does.
+    // The agent's first output: set up, and the same row says what the agent thinks.
     rerender(<EventList events={[prompt, { kind: 'driver', event: { type: 'thought', text: 'hm' } }]} setup={setup} working stick={false} />)
-    expect(screen.getAllByRole('status').map(shownText)).toEqual(['Thinking'])
+    expect(screen.getAllByRole('status').map(shownText)).toEqual(['hm'])
   })
 
   test('a chat with no set-up to say, a subagent\u2019s, says "Thinking" from the start', () => {
@@ -1208,6 +1215,71 @@ describe('EventList subagent rows', () => {
     expect(screen.getByRole('button', { name: 'Open the subagent: Brin' })).toBeTruthy()
     expect(container.textContent).not.toMatch(/collabAgentToolCall/)
   })
+
+  // Session ticket-platform/2026-12-08T02-03-11-044Z: a command, a subagent, then two commands. The
+  // two after it were folded into the line before it, "Ran 3 commands", the subagent under them.
+  const at = (second: number): string => `2026-12-08T02:03:${String(second).padStart(2, '0')}.000Z`
+  const around: RunEvent[] = [
+    { kind: 'driver', event: { type: 'start', prompt: 'count the files' }, at: at(0) },
+    { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'grep -rn line .', id: 'g' }, at: at(47) },
+    { kind: 'driver', event: { type: 'output', id: 'g', text: 'notes.txt:1:first line' }, at: at(47) },
+    { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Count files in temp folder', id: 'a' }, at: at(49) },
+    { kind: 'driver', event: { type: 'subagent', id: 'a', status: 'working', name: 'Count files in temp folder' }, at: at(49) },
+    { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'find . -type f', id: 'f', subagent: 'a' }, at: at(50) },
+    { kind: 'driver', event: { type: 'output', id: 'f', text: './notes.txt', subagent: 'a' }, at: at(50) },
+    { kind: 'driver', event: { type: 'subagent', id: 'a', status: 'ended', name: 'Count files in temp folder' }, at: at(52) },
+    { kind: 'driver', event: { type: 'output', id: 'a', text: '1 file' }, at: at(52) },
+  ]
+  const after: RunEvent[] = [
+    { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'sleep 15 && echo done', id: 's' }, at: at(53) },
+    { kind: 'driver', event: { type: 'output', id: 's', text: 'done' }, at: at(58) },
+    { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'rm -rf tmp', id: 'r' }, at: at(59) },
+    { kind: 'driver', event: { type: 'output', id: 'r', text: '' }, at: at(59) },
+  ]
+  const order = (container: HTMLElement): string[] => Array.from(container.querySelectorAll('[data-message-id]')).map(row => row.textContent ?? '')
+
+  test('the steps keep their order around a subagent: the commands after it are a line of their own, under its row', () => {
+    const { container } = render(<EventList events={[...around, ...after, { kind: 'driver', event: { type: 'text', text: 'Done.' }, at: at(59) }]} working stick={false} />)
+    const rows = order(container)
+    const grep = rows.findIndex(row => row.includes('grep -rn line .'))
+    const subagent = rows.findIndex(row => row.includes('Count files in temp folder'))
+    const commands = rows.findIndex(row => row.includes('Ran 2 commands'))
+    expect([grep, subagent, commands].every(index => index > 0)).toBe(true)
+    expect(grep).toBeLessThan(subagent)
+    expect(subagent).toBeLessThan(commands)
+    expect(screen.queryByRole('button', { name: 'Ran 3 commands' })).toBeNull()
+  })
+
+  test('two subagents with a step between them stand each where it was started', () => {
+    const second: RunEvent[] = [
+      { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Read the docs', id: 'b' }, at: at(54) },
+      { kind: 'driver', event: { type: 'subagent', id: 'b', status: 'working', name: 'Read the docs' }, at: at(54) },
+    ]
+    const { container } = render(<EventList events={[...around, after[0]!, after[1]!, ...second]} working stick={false} />)
+    const rows = order(container)
+    const first = rows.findIndex(row => row.includes('Count files in temp folder'))
+    const sleep = rows.findIndex(row => row.includes('sleep 15 && echo done'))
+    const docs = rows.findIndex(row => row.includes('Read the docs'))
+    expect(first).toBeLessThan(sleep)
+    expect(sleep).toBeLessThan(docs)
+  })
+
+  test("the line under the prompt counts the whole turn: a subagent the agent waited on does not start it again", () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(at(51)))
+      const { rerender } = render(<EventList events={around.slice(0, 7)} working stick={false} />)
+      act(() => void vi.advanceTimersByTime(1000))
+      expect(screen.getByText('Working for 52s')).toBeTruthy()
+      // The subagent ended and the agent goes on: 35s became 4s in that session, counted from the subagent's end.
+      vi.setSystemTime(new Date(at(55)))
+      rerender(<EventList events={[...around, after[0]!]} working stick={false} />)
+      act(() => void vi.advanceTimersByTime(1000))
+      expect(screen.getByText('Working for 56s')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 // What the run's details already count is not said again in the chat, and a turn that ended
@@ -1370,7 +1442,7 @@ describe('EventList scroll anchor', () => {
     expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
   })
 
-  test('a main agent blocked on its subagents has no live line; once one ended and it thinks again, the line is back', () => {
+  test('a main agent blocked on its subagents has no live line; once one ended and it thinks again, the line is back, saying the thought', () => {
     const ev = (event: Extract<RunEvent, { kind: 'driver' }>['event'], at: string): RunEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
     const events = [
       ev({ type: 'start', prompt: 'two subagents' }, '00:00'),
@@ -1380,9 +1452,9 @@ describe('EventList scroll anchor', () => {
     ]
     const { rerender } = render(<EventList events={events} working stick={false} />)
     expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
-    const woke = [...events, ev({ type: 'subagent', id: 'a', status: 'ended' }, '00:10'), ev({ type: 'output', id: 'a', text: 'Two lines.' }, '00:10'), ev({ type: 'thinking' }, '00:11')]
+    const woke = [...events, ev({ type: 'subagent', id: 'a', status: 'ended' }, '00:10'), ev({ type: 'output', id: 'a', text: 'Two lines.' }, '00:10'), ev({ type: 'thought', text: 'Both are back.' }, '00:11')]
     rerender(<EventList events={woke} working stick={false} />)
-    expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeTruthy()
+    expect(shownText(screen.getByTestId('live-line').querySelector('[role="status"]')!)).toBe('Both are back.')
   })
 })
 
@@ -1589,14 +1661,14 @@ describe('EventList a turn that edited files', () => {
     }
   })
 
-  test("the folded line of the turn's calls counts the commands and the files changed; inside, the edit says its count", () => {
+  test("the folded line of the turn's calls counts the commands and the files changed; inside, the edit names its file", () => {
     const events = [prompt('go'), { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } } as RunEvent, ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /^Worked/ }))
     const line = screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }).parentElement!
     expect(line.textContent).toBe('Ran 1 command and changed 1 file')
     fireEvent.click(line)
-    expect(screen.getByRole('button', { name: 'Changed 1 file' }).parentElement!.textContent).toBe('Changed 1 file')
+    expect(screen.getByRole('button', { name: 'Updated A.md' }).parentElement!.textContent).toBe('UpdatedA.md')
   })
 })
 
