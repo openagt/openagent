@@ -52,13 +52,6 @@ function retryDelay(attempt: number): number {
 }
 
 /**
- * How long a reconnect waits for the server's end-of-replay marker before swapping anyway
- * (#1383). Every source sends `stream-sync` the moment its replay is delivered, so this
- * deadline fires only for a replay slower than it.
- */
-const SYNC_GRACE_MS = 1500
-
-/**
  * The key the feed a run last had on this page is remembered under: going back to a run shows its
  * chat at once, while its replay comes, as the chat it was and not its first prompt alone.
  */
@@ -97,8 +90,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   // seen here, or empty, and the live tail streams the run in as soon as its diary exists.
   useEffect(() => {
     const key = feedKey(projectId, agentId)
-    const kept = lastFeed(key)
-    show(key, kept)
+    show(key, lastFeed(key))
     setOlderFor(null)
     setLost(false)
     setWriting('')
@@ -107,10 +99,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     let channel: EventChannel | undefined
     let cancelled = false
     let attempt = 0
-    // Whether a feed of this run is on screen: a run seen before has its last one there.
-    let onScreen = kept.events.length > 0
     let timer: ReturnType<typeof setTimeout> | undefined
-    let graceTimer: ReturnType<typeof setTimeout> | undefined
     // Out of sight, the feed is closed; each opening counts, so a stream that comes after the tab
     // went out of sight is closed at once, and its end retries nothing.
     let hidden = document.visibilityState === 'hidden'
@@ -128,19 +117,23 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     }
 
     const subscribe = () => {
-      // Every subscribe replays the whole log before following live, and the replay is swapped in
-      // whole, on the server's stream-sync marker. Drawn as it arrived, a replay that took seconds
-      // showed the run's first turn as if it were going on, its timer counting from the run's
-      // start, and none of the person's later messages, until the rest came. A feed already on
-      // screen (a reconnect, or a run seen before) stays while the replay streams: blanking it was
-      // #1383's mid-run flicker. It is swapped at a grace deadline too when the marker is slow, so
-      // the feed never shows less than it already showed (#1402's rule, applied to the live channel).
-      const showing = onScreen
+      // Every subscribe replays the log before following live, and the replay is swapped in whole,
+      // on the server's stream-sync marker and at no other moment. Drawn as it arrived, a replay
+      // that took seconds showed the run's first turn as if it were going on, its timer counting
+      // from the run's start, and none of the person's later messages, until the rest came. A feed
+      // already on screen (a reconnect, a tab back in sight, a run seen before) stays while the
+      // replay comes: blanking it was #1383's mid-run flicker, and the feed never shows less than
+      // it already showed (#1402's rule, applied to the live channel).
+      //
+      // No deadline swaps it sooner. One did, once the replay held as many lines as the page: for a
+      // tab back in sight after the agent had gone on working, that was the middle of the replay,
+      // and every line written meanwhile was then drawn one by one as it arrived, as if the agent
+      // were writing it now (its steps running, its turns ending, its messages coming). The server
+      // sends the replay's lines and the marker together (`streamAgentWindow`), so there is nothing
+      // to show before the marker that the marker does not bring a moment later.
       const mine = ++opening
       // From the first line held, so the replay brings at least what is on screen.
       const from = page.current.key === key && page.current.window.events.length > 0 ? page.current.window.from : undefined
-      // The lines the page holds from there: a replay that brought fewer is short of what is on screen, and is never swapped in.
-      const onPage = (): number => (from !== undefined && page.current.key === key ? page.current.window.events.length : 0)
       void (from === undefined ? onEvents(projectId, agentId) : onEvents(projectId, agentId, from)).then(ch => {
         if (cancelled || mine !== opening) {
           void ch.close()
@@ -163,32 +156,15 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           if (cancelled || buffer === undefined) return
           const replay = buffer
           buffer = undefined
-          if (replay.length > 0) onScreen = true
           // The lines held before the replay's first stay: it is the same log.
           show(key, reachingBack({ from: start.from, turns: start.turns, earlier: start.earlier, sent: start.sent, events: replay }, page.current.window))
         }
-        // The deadline swaps what the replay has brought, once it has brought at least what is on
-        // screen. With nothing brought yet the feed on screen stays, and the deadline runs again from
-        // the first event; with less, it stays and the deadline runs again: swapped in short, a slow
-        // replay emptied the chat in view (a tab back in sight: 18,400px tall, then 1,650) and
-        // filled it again event by event. A replay that began only after the deadline (the stream waited behind the
-        // reads a tab back in sight makes) is held to the same: swapped a deadline after its first event, a long one
-        // still coming in pieces cut the chat to its first ones (11,285 characters, then 1,979) and refilled it.
-        let graceSpent = false
-        const atGrace = () => {
-          if (buffer === undefined) return
-          if (buffer.length === 0) graceSpent = true
-          else if (buffer.length < onPage()) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
-          else swap()
-        }
-        if (showing) graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
         ch.listen(event => {
           if (event.kind === 'stream-window') {
             start = event
             return
           }
           if (event.kind === 'stream-sync') {
-            if (graceTimer) clearTimeout(graceTimer)
             swap()
             setReplayedFor(agentId)
             return
@@ -213,22 +189,13 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
             lastPiece = ''
             setWriting('')
           }
-          if (buffer) {
-            buffer.push(event)
-            if (graceSpent) {
-              graceSpent = false
-              graceTimer = setTimeout(atGrace, SYNC_GRACE_MS)
-            }
-          } else {
-            onScreen = true
-            show(key, { ...page.current.window, events: [...page.current.window.events, event] })
-          }
+          if (buffer) buffer.push(event)
+          else show(key, { ...page.current.window, events: [...page.current.window.events, event] })
         })
         ch.onClose(err => {
           // A close mid-replay drops the partial buffer: swapping it in would be exactly the
           // collapse this exists to prevent, and the next attempt replays from the top anyway.
           buffer = undefined
-          if (graceTimer) clearTimeout(graceTimer)
           if (err && mine === opening) retry()
         })
       }, () => {
@@ -239,7 +206,6 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
     const close = () => {
       opening++
       if (timer) clearTimeout(timer)
-      if (graceTimer) clearTimeout(graceTimer)
       void channel?.close()
       channel = undefined
     }

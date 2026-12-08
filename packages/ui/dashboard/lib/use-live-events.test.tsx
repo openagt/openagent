@@ -122,7 +122,7 @@ describe('useLiveEvents run scoping', () => {
 // #1383: every subscribe replays the whole log before following live. Blanking the feed while
 // that replay re-streamed was the mid-run flicker — the lost banner cleared on resubscribe, then
 // the feed sat empty until the replay caught up. A reconnect now buffers the replay and swaps
-// atomically on the server's stream-sync marker (or a grace deadline when the marker is slow).
+// atomically on the server's stream-sync marker, and at no other moment.
 describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
   const log = (message: string) => ({ kind: 'log', message })
 
@@ -175,7 +175,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     await waitFor(() => expect(feed()).toBe('a,b,c,d'))
   })
 
-  test('a replay whose marker is slow still swaps at the grace deadline', async () => {
+  test('a replay slower than any wait swaps only at its marker: the lines written while the stream was down never come in one by one, as if written now', async () => {
     const first = fakeChannel()
     const second = fakeChannel()
     onEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
@@ -187,14 +187,18 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
 
     first.dropWith(new Error('connection reset'))
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2), { timeout: 3000 })
-    second.push(log('a'))
-    second.push(log('b'))
+    // The replay holds what is on screen and more, and its rest is slow to come.
+    act(() => ['a', 'b'].forEach(m => second.push(log(m))))
+    await new Promise(resolve => setTimeout(resolve, 1700))
     expect(feed()).toBe('a')
-    // No stream-sync ever arrives: the deadline swap keeps the feed from freezing.
-    await waitFor(() => expect(feed()).toBe('a,b'), { timeout: 3000 })
-  })
+    act(() => second.push(log('c')))
+    await new Promise(resolve => setTimeout(resolve, 1700))
+    expect(feed()).toBe('a')
+    act(() => second.push({ kind: 'stream-sync' }))
+    expect(feed()).toBe('a,b,c')
+  }, 10_000)
 
-  test('a reconnect that brings nothing by the deadline keeps the feed: an agent being continued has no diary to replay for a moment', async () => {
+  test('a reconnect that brings nothing for a while keeps the feed: an agent being continued has no diary to replay for a moment', async () => {
     const first = fakeChannel()
     const second = fakeChannel()
     onEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
@@ -207,7 +211,7 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
 
     first.dropWith(new Error('connection reset'))
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2), { timeout: 3000 })
-    // Past the deadline with nothing replayed: the feed is not emptied.
+    // Two seconds with nothing replayed: the feed is not emptied.
     await new Promise(resolve => setTimeout(resolve, 2000))
     expect(feed()).toBe('a,b')
     // The replay comes late, then the marker: swapped in whole.
@@ -217,25 +221,6 @@ describe('useLiveEvents reconnect keeps the feed (#1383)', () => {
     expect(feed()).toBe('a,b')
     second.push({ kind: 'stream-sync' })
     await waitFor(() => expect(feed()).toBe('a,b,c'))
-  }, 10_000)
-
-  test('a late replay whose marker is slow swaps a deadline after its first event', async () => {
-    const first = fakeChannel()
-    const second = fakeChannel()
-    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    render(<FeedProbe projectId="p1" agentId="run-a" />)
-    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
-    first.push(log('a'))
-    first.push({ kind: 'stream-sync' })
-    await waitFor(() => expect(feed()).toBe('a'))
-
-    first.dropWith(new Error('connection reset'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2), { timeout: 3000 })
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    second.push(log('a'))
-    second.push(log('b'))
-    expect(feed()).toBe('a')
-    await waitFor(() => expect(feed()).toBe('a,b'), { timeout: 3000 })
   }, 10_000)
 
   test('a reconnect that dies mid-replay drops the partial buffer rather than swapping it in', async () => {
@@ -468,7 +453,7 @@ describe('useLiveEvents out of sight', () => {
     expect(feed()).toBe('a,b,c live')
   })
 
-  test('back in sight, a replay slower than the deadline never empties the chat in view: what is on screen stays until the replay has caught up, then is swapped once', async () => {
+  test('back in sight, a slow replay never empties the chat in view: what is on screen stays until the replay is all in, then is swapped once', async () => {
     const first = closable()
     const second = closable()
     onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
@@ -484,19 +469,26 @@ describe('useLiveEvents out of sight', () => {
     setHidden(true)
     setHidden(false)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2))
-    // The replay is slow: a few events by the deadline, and more after it, never what was shown.
+    // The replay is slow: a few events at first, and more later, never what was shown.
     act(() => history.slice(0, 4).forEach(m => second.push(log(m))))
     await new Promise(resolve => setTimeout(resolve, 1700))
     expect(feed()).toBe(whole)
     act(() => history.slice(4, 30).forEach(m => second.push(log(m))))
     await new Promise(resolve => setTimeout(resolve, 1600))
     expect(feed()).toBe(whole)
-    // Caught up, and past it: swapped in whole, once.
-    act(() => [...history.slice(30), 'new'].forEach(m => second.push(log(m))))
-    await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
+    // All in: swapped in whole, once.
+    act(() => {
+      ;[...history.slice(30), 'new'].forEach(m => second.push(log(m)))
+      second.push({ kind: 'stream-sync' })
+    })
+    expect(feed()).toBe(`${[...history, 'new'].join(',')} live`)
   }, 10_000)
 
-  test('back in sight after a long absence, a replay that begins only after the deadline and comes in pieces never cuts the chat in view: it swaps once it holds what is on screen', async () => {
+  // A working session's tab, left in the background for ten minutes: back in sight, the replay
+  // brings what the page showed and then everything the agent did meanwhile. Swapped in once it
+  // held as many lines as the page, the rest was drawn line by line as it arrived, as if the agent
+  // were writing it now.
+  test('back in sight after the agent went on working, what it wrote meanwhile comes in whole when the replay is all in, however slow: never line by line, as if written now', async () => {
     const first = closable()
     const second = closable()
     onEvents.mockResolvedValueOnce(first.channel).mockResolvedValueOnce(second.channel)
@@ -511,15 +503,20 @@ describe('useLiveEvents out of sight', () => {
     setHidden(true)
     setHidden(false)
     await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(2))
-    // Nothing by the deadline: the stream waits behind the reads of a tab back in sight.
+    // The replay has what the page shows, and what was written meanwhile is still coming.
+    act(() => history.forEach(m => second.push(log(m))))
     await new Promise(resolve => setTimeout(resolve, 1700))
     expect(feed()).toBe(whole)
-    // Then the replay's first piece, and nothing more for longer than a deadline.
-    act(() => history.slice(0, 5).forEach(m => second.push(log(m))))
-    await new Promise(resolve => setTimeout(resolve, 1700))
-    expect(feed()).toBe(whole)
-    act(() => [...history.slice(5), 'new'].forEach(m => second.push(log(m))))
-    await waitFor(() => expect(feed()).toBe(`${[...history, 'new'].join(',')} live`), { timeout: 3000 })
+    for (const written of ['meanwhile-1', 'meanwhile-2', 'meanwhile-3']) {
+      act(() => second.push(log(written)))
+      expect(feed()).toBe(whole)
+      await new Promise(resolve => setTimeout(resolve, 600))
+    }
+    act(() => second.push({ kind: 'stream-sync' }))
+    expect(feed()).toBe(`${[...history, 'meanwhile-1', 'meanwhile-2', 'meanwhile-3'].join(',')} live`)
+    // What the agent writes from here on is drawn as it comes.
+    act(() => second.push(log('now')))
+    expect(feed()).toBe(`${[...history, 'meanwhile-1', 'meanwhile-2', 'meanwhile-3', 'now'].join(',')} live`)
   }, 10_000)
 
   test('back in sight, its stream is asked for before the polls of the page read again: it never waits behind them', async () => {
