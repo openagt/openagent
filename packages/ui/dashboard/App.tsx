@@ -47,6 +47,7 @@ import { useDocumentTitle } from './lib/document-title.js'
 import { projectLabels, ProjectLabelsContext } from './lib/project-labels.js'
 import { onProjectsChanged, ShellProjectsContext, type ProjectsChange } from './lib/shell-projects.js'
 import { useActiveAgents } from './lib/use-working.js'
+import { workingInProjects } from './components/ProjectRail.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
 import { useContextSet } from './lib/use-context-set.js'
@@ -498,7 +499,7 @@ export function App() {
   const activeAgents = useActiveAgents()
   const working = activeAgents.active.length > 0
   // The projects an agent works in now, for the rail's marks.
-  const workingIn = useMemo(() => new Set(activeAgents.active.map(agent => agent.projectId)), [activeAgents.active])
+  const workingIn = useMemo(() => workingInProjects(activeAgents.active), [activeAgents.active])
   useFavicon(working)
 
   // Whether the daemon answers at all (#948). Without this, a dead daemon froze every surface

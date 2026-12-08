@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { buildOverview, buildRecentAgents } from './overview.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
+import { SESSIONS_ID } from '../project-address.js'
 
 const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 
@@ -23,6 +24,24 @@ test('buildOverview surfaces only running runs, most-recently-updated first', as
     [
       { id: 'c', intent: 'build the UI' }, // newer updatedAt first
       { id: 'a', intent: 'build the API' },
+    ],
+  )
+})
+
+test('buildOverview lists a session with no project at work, with the projects it is listed under, and none that has ended', async () => {
+  const overview = await buildOverview([project('vike', '/vike')], {
+    agents: async () => [],
+    sessions: async () => [
+      { ...meta('running', 'check a line', '2026-07-13T10:00:00Z'), id: 's1', under: [{ id: 'vike', name: 'vike' }] },
+      { ...meta('running', 'a question', '2026-07-13T09:00:00Z'), id: 's2' },
+      { ...meta('done', 'over', '2026-07-13T11:00:00Z'), id: 's3', under: [{ id: 'vike', name: 'vike' }] },
+    ],
+  })
+  assert.deepEqual(
+    overview.active.map(r => ({ project: r.projectId, id: r.agentId, under: r.under })),
+    [
+      { project: SESSIONS_ID, id: 's1', under: ['vike'] },
+      { project: SESSIONS_ID, id: 's2', under: undefined },
     ],
   )
 })

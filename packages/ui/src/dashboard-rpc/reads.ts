@@ -156,7 +156,7 @@ export async function onDocs(projectId: string): Promise<WorkspaceDoc[]> {
 /** The cross-project Overview (#437): what is running now, and recent projects. */
 export function onOverview(): Promise<Overview> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
-  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects)))
+  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
 /** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail. */
@@ -217,7 +217,7 @@ export async function onActivity(): Promise<ProjectionRead<Activity>> {
 export async function onDashboard(): Promise<DashboardData> {
   const projects = await contextProjects().list().catch(() => [])
   const of = projects.map(project => project.path).join('\n')
-  const building = (buildingDashboard ??= buildDashboard(projects)
+  const building = (buildingDashboard ??= buildDashboard(projects, { sessions: sessionRows })
     .then(view => ((lastDashboard = { of, view }), view))
     .finally(() => (buildingDashboard = undefined)))
   if (lastDashboard?.of !== of) return building

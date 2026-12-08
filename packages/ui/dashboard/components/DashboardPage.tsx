@@ -65,7 +65,8 @@ export function DashboardPage({
   // Its ✕ hides it (#958), and a switch in Settings › Appearance shows it again.
   const onboardingDismissed = usePreferences().onboardingDismissed ?? false
   const namesRuns = useNamesRuns()
-  const working = active.active.filter(agent => scope === null || agent.projectId === scope)
+  // A session with no project is at work in each project it is listed under, as their lists say it.
+  const working = active.active.filter(agent => scope === null || agent.projectId === scope || agent.under?.includes(scope) === true)
   const doing = useRunsDoing(working)
   // How each coding agent words its calls: a row of At work says its run's step as the run's chat does.
   const codingAgents = useAgents()
