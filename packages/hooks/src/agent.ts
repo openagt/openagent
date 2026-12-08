@@ -662,10 +662,12 @@ export type DriverEvent =
   | { type: 'text'; text: string; subagent?: string; images?: KeptImage[] }
   /**
    * The message the agent is writing, as far as it has got: the whole text so far, not the newest
-   * piece. Its `text` event follows once the message is whole. Live only: a log keeps it beside the
-   * diary for a watcher to read, and never in the diary. A driver whose CLI sends no pieces sends none.
+   * piece. Its `text` event follows once the message is whole. With `thought`, it is what the agent
+   * is thinking, and its `thought` event follows once the thought is whole. Live only: a log keeps
+   * it beside the diary for a watcher to read, and never in the diary. A driver whose CLI sends no
+   * pieces sends none.
    */
-  | { type: 'partial'; text: string }
+  | { type: 'partial'; text: string; thought?: true }
   /**
    * The agent used a tool: its name, and `detail`, the one argument that says what it did (the
    * command, the file, the URL, the skill), on one line and cut short. A tool whose arguments hold
@@ -902,7 +904,7 @@ export interface SessionLog {
   readonly cardPath: string
   /** The diary's path: one JSON line per thing that happened. */
   readonly diaryPath: string
-  /** The live file's path: the message the agent is writing, while it writes it. */
+  /** The live file's path: the message or the thought the agent is writing, while it writes it. */
   readonly livePath: string
   /** Write one event to the diary, as the session does with each it sees. */
   record(event: DriverEvent): Promise<void>

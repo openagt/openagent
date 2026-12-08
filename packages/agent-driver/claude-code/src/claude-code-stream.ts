@@ -159,8 +159,10 @@ export class StreamJsonParser {
   private context?: number
   /** The model the CLI said it runs (its `init` line): the one whose window the turn's result says. */
   private model?: string
-  /** The text block being written, as far as its pieces have got. */
+  /** The text or thinking block being written, as far as its pieces have got. */
   private partial = ''
+  /** Whether the block being written is a thinking block. */
+  private partialThought = false
   /** The subagents of this turn that have not ended yet, by their `Agent` call's id, as they were announced. */
   private readonly subagents = new Map<string, Extract<DriverEvent, { type: 'subagent' }>>()
   /**
@@ -539,8 +541,10 @@ export class StreamJsonParser {
   }
 
   /**
-   * One piece of the message being written: a text block starts empty, and each piece of it adds
-   * to the text so far. Thinking and tool input come in pieces too; they are said once whole.
+   * One piece of the message being written: a text or thinking block starts empty, and each piece
+   * of it adds to the text so far. The CLI writes the summary of a thinking block in a few bursts as
+   * the model thinks, the first long before the block is whole: said as they come, they let a page
+   * say what the agent thinks while it thinks. Tool input comes in pieces too; it is said once whole.
    */
   private handlePiece(event: unknown): DriverEvent[] {
     if (typeof event !== 'object' || event === null) return []
@@ -548,14 +552,19 @@ export class StreamJsonParser {
     if (e['type'] === 'content_block_start') {
       this.partial = ''
       const block = e['content_block']
-      return typeof block === 'object' && block !== null && (block as Record<string, unknown>)['type'] === 'thinking' ? [{ type: 'thinking' }] : []
+      this.partialThought = typeof block === 'object' && block !== null && (block as Record<string, unknown>)['type'] === 'thinking'
+      return this.partialThought ? [{ type: 'thinking' }] : []
     }
     const delta = e['delta']
     if (e['type'] !== 'content_block_delta' || typeof delta !== 'object' || delta === null) return []
     const d = delta as Record<string, unknown>
-    if (d['type'] !== 'text_delta' || typeof d['text'] !== 'string' || d['text'] === '') return []
-    this.partial += d['text']
-    return [{ type: 'partial', text: this.partial }]
+    const piece = this.partialThought ? (d['type'] === 'thinking_delta' ? d['thinking'] : undefined) : d['type'] === 'text_delta' ? d['text'] : undefined
+    if (typeof piece !== 'string' || piece === '') return []
+    const before = this.partial.trim()
+    this.partial += piece
+    if (!this.partialThought) return [{ type: 'partial', text: this.partial }]
+    const thought = this.partial.trim()
+    return thought === before ? [] : [{ type: 'partial', text: thought, thought: true }]
   }
 
   private handleAssistant(obj: Record<string, unknown>): DriverEvent[] {

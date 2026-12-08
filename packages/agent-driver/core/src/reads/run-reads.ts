@@ -345,7 +345,7 @@ export async function* runEvents(dir: string, id: string, signal: AbortSignal): 
       if (event) push(event)
     },
     () => push({ kind: 'stream-sync' }),
-    partialReader(text => push({ kind: 'partial', text })),
+    partialReader(partial => push({ kind: 'partial', ...partial })),
   )
   const aborted = (): void => wake?.()
   signal.addEventListener('abort', aborted, { once: true })

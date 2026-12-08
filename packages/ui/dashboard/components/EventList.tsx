@@ -185,6 +185,7 @@ const NONE_QUEUED: readonly WaitingMessage[] = []
 export function EventList({
   events,
   writing = '',
+  thinking = '',
   sending,
   sendingImages,
   sendingAt,
@@ -223,6 +224,9 @@ export function EventList({
   /** The message the agent is writing, as far as it has got: the agent's row after the last, drawn
    *  as a finished reply is. Never an event: its whole message's row replaces it. */
   writing?: string
+  /** What the agent is thinking, as far as it has got: the live row says it, as it says a whole
+   *  thought that is the newest step. Never an event: the whole thought replaces it. */
+  thinking?: string
   /** A message just sent: its turn's prompt row, the first in a run with no prompt yet, until the
    *  prompt's own line arrives and takes the same row. Being a prompt, the scroller brings it into view. */
   sending?: string | undefined
@@ -336,7 +340,9 @@ export function EventList({
   const written = withoutBlocks(writing, elsewhere)
   const unfoldedRows = rowEvents.filter(e => !quietEnded.has(e) && textOf(e) !== '')
   const preferences = usePreferences()
-  const { rows, steps, current } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false, e => subagentStarted.has(e))
+  const { rows, steps, current: stepGoingOn } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false, e => subagentStarted.has(e))
+  // What the agent is thinking, as far as it has got, is the step going on: no call goes on while it thinks.
+  const current: ToolStep | undefined = thinking !== '' && preferences.showThinking !== false ? { type: 'thought', text: thinking } : stepGoingOn
   // A step just ended and the next not begun: the live row has nothing to say that the line above does not.
   const newest = unfoldedRows[unfoldedRows.length - 1]
   const betweenSteps = !written && current === undefined && newest?.kind === 'driver' && (newest.event.type === 'action' || newest.event.type === 'output')

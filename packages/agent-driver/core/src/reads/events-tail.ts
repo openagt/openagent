@@ -43,17 +43,30 @@ export function tailEvents<T = unknown>(path: string, onEvent: (event: T) => voi
 }
 
 /**
- * Reads the message a run is writing, from the live file beside its diary, for
+ * Reads the message or the thought a run is writing, from the live file beside its diary, for
  * {@link tailAgentEvents}' `afterPull`: the file changes in the diary's directory, so the diary's
- * watch reads it too. `send` gets the text when it changed, and `''` once the file is gone.
+ * watch reads it too. `send` gets the text, with `thought` for a thought, when it changed, and
+ * `''` once the file is gone.
  */
-export function partialReader(send: (text: string) => void): (diary: string) => Promise<void> {
+export function partialReader(send: (partial: { text: string; thought?: true }) => void): (diary: string) => Promise<void> {
   let sent = ''
   return async diary => {
-    const text = await readFile(join(dirname(diary), logLiveFile(basename(diary, '.jsonl'))), 'utf8').catch(() => '')
-    if (text === sent) return
-    sent = text
-    send(text)
+    const file = await readFile(join(dirname(diary), logLiveFile(basename(diary, '.jsonl'))), 'utf8').catch(() => '')
+    if (file === sent) return
+    sent = file
+    send(livePartial(file))
+  }
+}
+
+/** What a live file holds: the text, and whether it is a thought; nothing, from a file that is gone or is no such JSON. */
+function livePartial(file: string): { text: string; thought?: true } {
+  try {
+    const parsed: unknown = JSON.parse(file)
+    if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { text?: unknown }).text !== 'string') return { text: '' }
+    const { text, thought } = parsed as { text: string; thought?: unknown }
+    return thought === true ? { text, thought: true } : { text }
+  } catch {
+    return { text: '' }
   }
 }
 

@@ -476,7 +476,7 @@ export function App() {
   // shared event stream.
   // The agent whose feed and controls are in play is simply the one in the URL; with none there is
   // no feed.
-  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, replayed } = useLiveEvents(projectId, agentId)
+  const { events, window: eventsWindow, loadOlder, loadingOlder, lost, writing, thinking, replayed } = useLiveEvents(projectId, agentId)
   // The run's feed says it ended before the runs poll does: read the runs now, so its page stops
   // reading as running (and its handoff is read) without waiting up to a poll for it. Only an end
   // that comes after what the feed replays: the page of a run that ended before it was opened read
@@ -646,6 +646,7 @@ export function App() {
       files,
       lost: lost && healthy,
       writing,
+      thinking,
       replayed,
       startedWith: justStarted ? agentStart.intent : undefined,
       picks: justStarted ? agentStart.picks : undefined,

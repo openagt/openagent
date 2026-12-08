@@ -226,17 +226,24 @@ test('StreamJsonParser gives a subagent its own events, its model off its first 
   assert.equal(p.result().usage?.contextTokens, 2_105)
 })
 
-test('StreamJsonParser passes the message being written as the text so far, each text block from empty', () => {
+test('StreamJsonParser passes the message and the thought being written as the text so far, each block from empty', () => {
   const p = new StreamJsonParser()
   const piece = (event: object): string => JSON.stringify({ type: 'stream_event', event })
   const text = (t: string): object => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } })
   assert.deepEqual(p.push(piece({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })), [])
   assert.deepEqual(p.push(piece(text('Rivers car'))), [{ type: 'partial', text: 'Rivers car' }])
   assert.deepEqual(p.push(piece(text('ve valleys.'))), [{ type: 'partial', text: 'Rivers carve valleys.' }])
-  // Thinking and tool input come in pieces too; they are said once whole, not as they come. That
-  // the agent began to think is said as it begins.
+  // That the agent began to think is said as it begins; what it thinks, as its pieces come, as far
+  // as they have got, without the blank lines the summary's bursts end on.
+  const thinking = (t: string): object => ({ type: 'content_block_delta', index: 1, delta: { type: 'thinking_delta', thinking: t } })
   assert.deepEqual(p.push(piece({ type: 'content_block_start', index: 1, content_block: { type: 'thinking', thinking: '' } })), [{ type: 'thinking' }])
-  assert.deepEqual(p.push(piece({ type: 'content_block_delta', index: 1, delta: { type: 'thinking_delta', thinking: 'hm' } })), [])
+  assert.deepEqual(p.push(piece(thinking('\n\n'))), [])
+  assert.deepEqual(p.push(piece(thinking("I'm checking the tools."))), [{ type: 'partial', text: "I'm checking the tools.", thought: true }])
+  assert.deepEqual(p.push(piece(thinking('\n\n'))), [])
+  assert.deepEqual(p.push(piece(thinking('Then the docs.'))), [{ type: 'partial', text: "I'm checking the tools.\n\nThen the docs.", thought: true }])
+  assert.deepEqual(p.push(piece({ type: 'content_block_delta', index: 1, delta: { type: 'signature_delta', signature: 'x' } })), [])
+  // Tool input comes in pieces too; it is said once whole, not as it comes.
+  assert.deepEqual(p.push(piece({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 't', name: 'Bash', input: {} } })), [])
   assert.deepEqual(p.push(piece({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"a' } })), [])
   assert.deepEqual(p.push(piece({ type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } })), [])
   assert.deepEqual(p.push(piece(text('Next'))), [{ type: 'partial', text: 'Next' }])

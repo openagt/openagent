@@ -49,7 +49,10 @@ export function logCardFile(id: string): string {
 export function logDiaryFile(id: string): string {
   return `${id}.jsonl`
 }
-/** The live file's name: the message being written. */
+/**
+ * The live file's name: the message or the thought being written, as JSON (`{"text": …}`, and
+ * `"thought": true` for a thought).
+ */
 export function logLiveFile(id: string): string {
   return `${id}.live`
 }
@@ -60,7 +63,7 @@ export class FileSessionLog implements SessionLog {
   private tail: Promise<void> = Promise.resolve()
   private opened = false
   /** The newest partial text not yet written, when a write of it is queued. */
-  private partial: string | undefined
+  private partial: { text: string; thought?: true } | undefined
   /** Whether the live file holds text that a whole message has not replaced yet. */
   private liveWritten = false
 
@@ -119,9 +122,11 @@ export class FileSessionLog implements SessionLog {
       this.card.contextTokens = event.tokens
       return this.queue(() => this.writeCard())
     }
-    if (event.type === 'partial') return this.writePartial(event.text)
-    // The whole message replaces its pieces: a write of them still queued is dropped.
-    if (event.type === 'text') this.partial = undefined
+    if (event.type === 'partial') return this.writePartial(event.thought ? { text: event.text, thought: true } : { text: event.text })
+    // The whole message or thought replaces its pieces: a write of them still queued is dropped. A
+    // subagent's thought is none of the agent's pieces.
+    const ownThought = event.type === 'thought' && event.subagent === undefined
+    if (event.type === 'text' || ownThought) this.partial = undefined
     const line = { ...diaryLine(event), at: this.clock() }
     const cost = event.type === 'result' ? this.turnCost(event) : undefined
     if (cost !== undefined) this.card.cost = (this.card.cost ?? 0) + cost
@@ -135,6 +140,9 @@ export class FileSessionLog implements SessionLog {
     const images = this.images?.of(event).catch(() => [])
     return this.queue(async () => {
       const kept = (await images) ?? []
+      // The pieces of a thought go before the whole: a watcher that reads the diary, then the live
+      // file, never reads them after the thought, as if it were thought again.
+      if (ownThought) await this.clearLive()
       await appendFile(this.diaryPath, JSON.stringify(kept.length > 0 ? { ...line, images: kept } : line) + '\n')
       if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
         await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
@@ -165,9 +173,9 @@ export class FileSessionLog implements SessionLog {
    * The live file, to the newest partial text. Pieces come faster than files are written, so a
    * write already queued takes the newest text when its turn comes, and no second write is queued.
    */
-  private writePartial(text: string): Promise<void> {
+  private writePartial(partial: { text: string; thought?: true }): Promise<void> {
     const queued = this.partial !== undefined
-    this.partial = text
+    this.partial = partial
     if (queued) return this.tail
     return this.queue(async () => {
       const newest = this.partial
@@ -176,7 +184,7 @@ export class FileSessionLog implements SessionLog {
       this.liveWritten = true
       // Written aside and moved over the old one: a watcher reading the file between a write's
       // emptying it and its filling it read nothing, and the page lost the message for a frame.
-      await writeFile(`${this.livePath}.next`, newest)
+      await writeFile(`${this.livePath}.next`, JSON.stringify(newest))
       await rename(`${this.livePath}.next`, this.livePath)
     })
   }

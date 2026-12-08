@@ -357,6 +357,22 @@ describe('EventList tool calls', () => {
     expect(live()).toBe('Now the docs.')
   })
 
+  test('what the agent is thinking, as far as it has got, is the last row while it thinks, after a call as well', () => {
+    const run: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
+    const printed: RunEvent = { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }
+    const thinking: RunEvent = { kind: 'driver', event: { type: 'thinking' } }
+    const { rerender } = render(<EventList events={[prompt, thinking]} thinking={'**Checking the tools**\n\nI am looking at what the repo has.'} working stick={false} />)
+    expect(live()).toBe('Checking the tools')
+    rerender(<EventList events={[prompt, run, printed, thinking]} thinking="Now the docs. Then the code." working stick={false} />)
+    expect(live()).toBe('Now the docs.')
+    expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
+    // For a person who turned the thinking off, it is the plain "Thinking" it was.
+    act(() => updatePreferences({ showThinking: false }))
+    rerender(<EventList events={[prompt, thinking]} thinking="Now the docs." working stick={false} />)
+    expect(live()).toBe('Thinking')
+    act(() => updatePreferences({ showThinking: true }))
+  })
+
   test('the tokens a turn wrote are no row and no words of the last row', () => {
     const tokens = (n: number): RunEvent => ({ kind: 'driver', event: { type: 'tokens', tokens: n } })
     const { container } = render(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912), { kind: 'driver', event: { type: 'text', text: 'Listed.' } }, tokens(98_100)]} working stick={false} />)
