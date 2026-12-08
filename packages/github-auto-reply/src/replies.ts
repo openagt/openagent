@@ -92,6 +92,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
+ * - on a new issue a run of the answer-issue row answered (#2588, `issues.ts`), the comments of
+ *   whoever opened it too, maintainer or not: the run may have asked them a question, and their
+ *   answer reaches it while it works and wakes it once it ended. Anyone else's still counts as above.
  * All that is new for an ended run is handed to it in one wake.
  * On a closed or merged issue, or someone else's closed or merged pull request, only a call counts
  * (vikejs/vike#3848: a maintainer named the agent's account as they closed the issue), and its
@@ -164,16 +167,16 @@ const AGENT_TRAILER = /^co-authored-by:\s*claude\b/im
 const WEB_FLOW = 'web-flow'
 
 /** The authors whose words count: those who can write to the repository. */
-const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+export const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 /** What an agent puts on what it posts. */
-const AGENT_MARK = '🤖'
+export const AGENT_MARK = '🤖'
 
 /** The word that calls the agent: `/agent` with nothing of a word or a path on either side. */
 export const MENTION = /(?<![\w/])\/agent(?![\w/-])/
 
 /** The first of OpenAgent's GitHub logins, `agents`, that `body` names as GitHub mentions someone: `@login`, not inside an address nor a team's `@org/team`. */
-function named(body: string, agents: readonly string[]): string | undefined {
+export function named(body: string, agents: readonly string[]): string | undefined {
   for (const [, login] of body.matchAll(/(?<![\w@/.-])@([A-Za-z0-9][A-Za-z0-9-]*)(?![\w/-])/g)) {
     const agent = agents.find(one => one.toLowerCase() === login!.toLowerCase())
     if (agent !== undefined) return agent
@@ -292,6 +295,8 @@ export interface Thread {
   pushed: Came[]
   /** What agents wrote there, posted with OpenAgent's mark: what clears what a run owes. */
   replies: Reply[]
+  /** An issue's comments by whoever opened it, maintainer or not: what reaches the run that answered the new issue, which may have asked them a question (#2588). */
+  reporter: Came[]
 }
 
 type Node = Record<string, unknown>
@@ -387,7 +392,20 @@ function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
 
 function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
   if (!known(issue)) return undefined
-  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [] }
+  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue) }
+}
+
+/** The comments of an issue by whoever opened it, whoever they are, none an agent's: their answers to what the run that answered the issue asked. */
+function reporterWords(issue: Node & { number: number }): Came[] {
+  const opener = author(issue)?.toLowerCase()
+  if (opener === undefined) return []
+  return nodes(issue['comments']).flatMap(comment => {
+    const body = text(comment['body'])?.trim()
+    const at = writtenAt(comment, 'createdAt')
+    const url = text(comment['url'])
+    if (!body || !at || author(comment)?.toLowerCase() !== opener || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK)) return []
+    return [{ at, line: `@${login(comment)}, who opened it, commented (${url}):\n${body}`, short: `@${login(comment)} on #${issue.number}: ${body}`, body, ...(url !== undefined ? { url } : {}), ...seen(comment), ...by(comment) }]
+  })
 }
 
 /** A pull request as read: its words, and its red checks, conflict and commits when the read has them, as it has an open one's. */
@@ -415,7 +433,7 @@ function pullRequestOf(pr: Node, agents: readonly string[], fork: string | undef
   const owner = head?.split('/')[0]
   const openedAt = text(pr['createdAt'])
   const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed, reporter: [] }
 }
 
 /** A check that ended red: its name, its page, and when it ended. */
@@ -555,6 +573,8 @@ interface Ran {
   endedAt?: string
   host?: string
   as?: string
+  /** Started by the answer-issue row, for a new issue: whoever opened it talks to it. */
+  answering?: true
 }
 
 /** A run as the check reads it: its card, and for one that works here, the branches it worked on since it started. */
@@ -578,8 +598,15 @@ function ran(card: ReadRun): Ran {
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(typeof host === 'string' ? { host } : {}),
     ...(typeof as === 'string' ? { as } : {}),
+    ...(card.intent !== undefined && ANSWER_ISSUE.test(card.intent) ? { answering: true as const } : {}),
   }
 }
+
+/** The prompt of a run the answer-issue row started. */
+const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
+
+/** Each thing once: a maintainer who opened an issue says the same words as its caller and as its reporter. */
+const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c)) === i)
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
 const cameAfter = (came: Came[], since: string): Came[] => came.filter(c => Date.parse(c.at) > Date.parse(since)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -649,8 +676,11 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const followUps = last.for === thread.url ? thread.talk.filter(c => c.by !== undefined && callers.has(c.by.toLowerCase()) && (last.running || Date.parse(c.at) <= Date.parse(last.endedAt!))) : []
     // On its own pull request every word, merged or closed too: the discussion goes on after a merge, as with whoever
     // opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
-    const more = own ? [...thread.talk, ...thread.broken, ...thread.pushed] : followUps
-    const came = cameAfter([...thread.calls, ...more], from).filter(c => !had?.keys.includes(keyOf(c)))
+    // The run that answered a new issue may have asked whoever opened it a question: their words reach it, maintainer
+    // or not, while it works and once it ended, as a call does (#2588).
+    const reporter = last.for === thread.url && last.answering ? thread.reporter : []
+    const more = own ? [...thread.talk, ...thread.broken, ...thread.pushed] : [...followUps, ...reporter]
+    const came = once(cameAfter([...thread.calls, ...more], from)).filter(c => !had?.keys.includes(keyOf(c)))
     if (came.length === 0) continue
     const of = { keys: came.map(keyOf), since: from, ...(last.as !== undefined ? { as: last.as } : {}) }
     const words = toldOwing(last.running ? `New on ${own ? `your ${name}` : name}:` : `On ${own ? `your ${name}` : name}, since your last turn began:`, came)

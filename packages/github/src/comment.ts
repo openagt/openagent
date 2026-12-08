@@ -21,6 +21,17 @@ import type { GhRunner } from './gh.js'
  */
 export const COMMENT_MARK = '<!-- openagent -->'
 
+/**
+ * The tickets a comment names with its lines `Ticket: tickets/<file>`, which its first line links
+ * to their pages, as a pull request's links the tickets it closes: an agent that answered a new
+ * issue with a ticket made names it so (#2588). A comment closes none, so its `Closes` lines link nothing.
+ */
+export function ticketsOfComment(body: string): Set<string> {
+  const named = new Set<string>()
+  for (const [, file] of body.matchAll(/^\s*Ticket:\s+tickets\/(\S+?\.md)\s*$/gim)) named.add(file!)
+  return named
+}
+
 /** Where the agent's runner put its log: its run record is beside it. */
 export const DIARY_ENV = 'AGENT_DIARY'
 

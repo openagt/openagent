@@ -25,7 +25,8 @@ async function bringsComments(ctx: RunContext): Promise<void> {
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
- * package's command, `github-auto-reply replies`. What the check keeps in a project's clone goes
+ * package's command, `github-auto-reply replies`. Its second skill, answer-issue, has a row of its
+ * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588). What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  */
 export default defineModule({
@@ -34,7 +35,11 @@ export default defineModule({
   plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.', needs: ['scheduled-agents'] },
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
-    'run.skills': () => [{ name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+    'run.skills': () => [
+      { name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' },
+      // Its own row, switched on apart: an agent answers each new issue within a minute or two (#2588).
+      { name: 'answer-issue', dir: new URL('../commands/answer-issue/', import.meta.url), command: 'github-auto-reply' },
+    ],
     'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
   },

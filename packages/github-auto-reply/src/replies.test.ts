@@ -175,6 +175,11 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     broken: [],
     pushed: [],
     replies: [],
+    // Whoever opened it, maintainer or not: what reaches the run that answered it as a new issue (#2588).
+    reporter: [
+      { at: AFTER, line: '@rom, who opened it, commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', body: '/agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
+      { at: AFTER, line: '@rom, who opened it, commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
+    ],
   })
 })
 
@@ -410,6 +415,27 @@ test("on the thread a run was started for, its caller's next words reach it whil
   const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
   assert.deepEqual(who(answersFor(read('CLOSED', [followUps[0]!]), [ended], 'this-box', undefined, given)), ['r'])
   assert.deepEqual(answersFor(read('CLOSED', [said('brillout', 'Thanks!', 55, 'IC_4')]), [ended], 'this-box', undefined, given), [])
+})
+
+test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each; nobody else, and not a run another row started (#2588)", () => {
+  const url = 'https://github.com/o/r/issues/77'
+  const at = (minute: number) => `2026-12-08T16:${minute}:00Z`
+  const said = (login: string, body: string, minute: number, id: string, association = 'NONE') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
+  const read = (comments: Record<string, unknown>[], over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(77, { author: { login: 'dani' }, authorAssociation: 'NONE', createdAt: at(10), comments: { nodes: comments }, ...over })]))
+  const answered = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/answer-issue', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const question = { ...said('octo-agent', 'Which version?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' } }
+  const reply = said('dani', '2.3, on Linux.', 20, 'IC_a')
+  assert.deepEqual(told(answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e')]), [answered()], 'this-box')), [
+    { run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani, who opened it, commented (${url}#IC_a):\n2.3, on Linux.`, seen: ['IC_a'], by: 'dani' },
+  ])
+  const working = answered({ status: 'running' })
+  delete working.endedAt
+  assert.deepEqual(who(answersFor(read([reply]), [working], 'this-box')), ['r'], 'handed while it works')
+  assert.deepEqual(answersFor(read([reply]), [answered({ intent: '/reply' })], 'this-box'), [], 'a run a call started hears its callers alone')
+  assert.deepEqual(answersFor(read([said('eve', 'Any news?', 20, 'IC_e')]), [answered()], 'this-box'), [], "someone else's words are no answer")
+  // A maintainer who opened it and calls the agent again: one thing, not two.
+  const maintainer = read([said('dani', '/agent go ahead', 20, 'IC_m', 'MEMBER')], { authorAssociation: 'MEMBER' })
+  assert.deepEqual(answersFor(maintainer, [answered()], 'this-box').map(a => a.seen), [['IC_m']])
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {
