@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const { WorkRow } = await import('./WorkRow.js')
 
@@ -16,7 +16,7 @@ describe("a repo's row in the session's changes", () => {
     const project = screen.getByRole('group', { name: 'test-project #45: its work' })
     expect(within(project).getByText('test-project')).toBeTruthy()
     expect(within(project).getByText('+42 −7')).toBeTruthy()
-    expect(within(project).getByRole('link', { name: '#45' }).getAttribute('href')).toBe('https://github.com/o/r/pull/45')
+    expect(within(project).getByRole('link', { name: 'test-project #45' }).getAttribute('href')).toBe('https://github.com/o/r/pull/45')
     expect(within(project).getByRole('button', { name: 'Merge PR' })).toBeTruthy()
     const copy = screen.getByRole('group', { name: 'oa-newuser: its work' })
     expect(within(copy).queryByRole('link')).toBeNull()
@@ -31,9 +31,9 @@ describe("a repo's row in the session's changes", () => {
         <WorkRow project name="openagent" branch="agent-x" pr={{ number: 2521, url: 'https://github.com/o/r/pull/2521', state: 'OPEN' }} />
       </>,
     )
-    expect(screen.getAllByRole('group').map(row => [row.getAttribute('aria-label'), within(row).getAllByRole('link').map(link => link.textContent)])).toEqual([
-      ['openagent #2518: its work', ['#2518']],
-      ['openagent #2521: its work', ['#2521']],
+    expect(screen.getAllByRole('group').map(row => [row.getAttribute('aria-label'), within(row).getAllByRole('link').map(link => link.getAttribute('href'))])).toEqual([
+      ['openagent #2518: its work', ['https://github.com/o/r/pull/2518']],
+      ['openagent #2521: its work', ['https://github.com/o/r/pull/2521']],
     ])
   })
 
@@ -68,4 +68,31 @@ test("a row's name and its count open its repo's changes: the project's, or the 
   screen.getByText('+3 −1').click()
   screen.getByRole('button', { name: 'docs: its changes' }).click()
   expect(opened).toEqual([undefined, 'oa-newuser', 'oa-newuser', 'docs'])
+})
+
+test("on a row with a pull request, the mark, the name and the number open the request, whose hover says what it is; the count still opens the changes", async () => {
+  const { OpenChanges } = await import('./WorkRow.js')
+  const opened: (string | undefined)[] = []
+  render(
+    <OpenChanges.Provider value={repo => opened.push(repo)}>
+      <WorkRow name="oa-newuser" branch="agent-fix" summary={<span>+223 −193</span>} pr={{ number: 3856, url: 'https://github.com/o/r/pull/3856', state: 'OPEN', title: 'Fix the footer' }} actions={<button type="button">Merge PR</button>} />
+    </OpenChanges.Provider>,
+  )
+  const row = screen.getByRole('group', { name: 'oa-newuser #3856: its work' })
+  const link = within(row).getByRole('link', { name: 'oa-newuser #3856' })
+  expect(link.getAttribute('href')).toBe('https://github.com/o/r/pull/3856')
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.querySelector('svg')).toBeTruthy()
+  expect(within(link).getByText('oa-newuser')).toBeTruthy()
+  expect(within(link).getByText('#3856')).toBeTruthy()
+  // Merge PR keeps its own press, outside the link.
+  expect(link.contains(within(row).getByRole('button', { name: 'Merge PR' }))).toBe(false)
+  // The count is the press for the changes, a keyboard's and a screen reader's too.
+  within(row).getByRole('button', { name: 'oa-newuser: its changes' }).click()
+  expect(link.contains(within(row).getByRole('button', { name: 'oa-newuser: its changes' }))).toBe(false)
+  expect(opened).toEqual(['oa-newuser'])
+  fireEvent.mouseEnter(link)
+  fireEvent.pointerEnter(link)
+  fireEvent.focus(link)
+  await waitFor(() => expect(screen.getByText(/Fix the footer · open/).textContent).toBe('Fix the footer · open\noa-newuser\nagent-fix'))
 })

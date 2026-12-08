@@ -46,7 +46,7 @@ describe("a session's earlier pull requests", () => {
     ])
     expect(rows().map(row => row.getAttribute('aria-label'))).toEqual(['openagent #2515: its work', 'openagent #2516: its work'])
     const [first, second] = rows()
-    expect(within(first!).getByRole('link', { name: '#2515' }).getAttribute('href')).toBe(url(2515))
+    expect(within(first!).getByRole('link', { name: 'openagent #2515' }).getAttribute('href')).toBe(url(2515))
     expect(within(first!).getByText('12 lines added, 3 removed')).toBeTruthy()
     expect(first!.querySelector('svg')!.getAttribute('class')).toContain('text-success')
     expect(within(second!).getByText('40 lines added')).toBeTruthy()
