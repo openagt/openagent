@@ -30,6 +30,8 @@ test('a request is kept as OpenAgent\'s own shape: the state upper-cased, the he
   assert.equal(linkedPrOf({ ...REQUEST, armed: true }).armed, true)
   assert.ok(!('armed' in linkedPrOf(REQUEST)))
   assert.deepEqual(openPrOf({ ...REQUEST, draft: true }), { number: 2, title: 'Add a LICENSE file', url: 'https://github.com/o/r/pull/2', isDraft: true, headRefName: 'agent-thing', createdAt: '2026-08-21T10:47:50Z' })
+  assert.equal(openPrOf({ ...REQUEST, armed: true }).armed, true)
+  assert.ok(!('armed' in openPrOf(REQUEST)))
 })
 
 test('a branch\'s history asks the git host for every state of that branch; the newest is the branch\'s PR; a project with no git host has none', async () => {

@@ -169,6 +169,8 @@ export interface OpenPr {
   createdAt?: string
   /** Who opened it, by GitHub login: a request of no run waits on the person only when it is one of theirs. */
   author?: string
+  /** The git host will merge it by itself once its checks pass: it waits on no one (#2614). */
+  armed?: true
 }
 
 /**
@@ -211,6 +213,7 @@ export function openPrOf(request: GitHostRequest): OpenPr {
     ...(request.branch ? { headRefName: request.branch } : {}),
     ...(request.createdAt ? { createdAt: request.createdAt } : {}),
     ...(request.author ? { author: request.author } : {}),
+    ...(request.armed ? { armed: true as const } : {}),
   }
 }
 
