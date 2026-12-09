@@ -54,6 +54,8 @@ export interface TickDeps {
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
   /** How full a Codex account is now, read from its own home. */
   codexUsage?: (account: AgentAccount) => Promise<DriverRateWindow[]>
+  /** Where automations stop on an account of `owner`'s (its GitHub username; none: the computer's person's, the team owner on a machine shared by a team): their line, as points from the quota boundary. Whoever a run is for, it stops at the line of the account's owner. */
+  spendOffset: (owner: string | undefined) => Promise<number>
   mint: () => string
   writeMarker: (card: RunCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
@@ -79,7 +81,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   if (!deps.state.on) return { ...record, note: 'off' }
   if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
 
-  const held: Readings = { readiness: {}, accounts: {} }
+  const held: Readings = { readiness: {}, accounts: {}, offsets: {} }
   for (const command of deps.schedule.commands) record.decisions.push(...(await decisions(deps, command, held)))
   return record
 }
@@ -91,7 +93,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
  */
 export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
   if (!deps.state.on) return []
-  const held: Readings = { readiness: {}, accounts: {} }
+  const held: Readings = { readiness: {}, accounts: {}, offsets: {} }
   const decided: TickDecision[] = []
   for (const command of deps.schedule.commands) {
     if (command.checkEvery && due(command)) decided.push(...(await decisions(deps, command, held)))
@@ -117,7 +119,7 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  */
 export async function startNow(deps: TickDeps, command: ScheduledCommand, clock: () => number = Date.now): Promise<StartedNow> {
   const giveUpAt = clock() + NOW_READY_MS
-  const decided = await decide(deps, command, { readiness: {}, accounts: {} }, { late: () => clock() > giveUpAt })
+  const decided = await decide(deps, command, { readiness: {}, accounts: {}, offsets: {} }, { late: () => clock() > giveUpAt })
   // A row with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
   return first?.started ? { ok: true, run: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
@@ -131,6 +133,8 @@ interface Readings {
   quota?: DriverQuota
   /** The accounts runs take, per coding agent, and per teammate a run is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
+  /** Each owner's line ({@link TickDeps.spendOffset}), by their username, lower case; `''` the computer's person's. */
+  offsets: Record<string, Promise<number>>
 }
 
 /** One line of what was decided for a command, and the run it started or resumed, as the command's last run. */
@@ -349,7 +353,9 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
   if (byHand) return {}
   let account: string | undefined
-  const input = { now: deps.now().getTime(), ...(model !== undefined ? { model } : {}), limitOffset: deps.state.spendOffset }
+  const input = { now: deps.now().getTime(), ...(model !== undefined ? { model } : {}) }
+  // Each account's line is its owner's, read once a tick.
+  const offsetOf = (account: AgentAccount | undefined): Promise<number> => (held.offsets[account?.owner?.toLowerCase() ?? ''] ??= deps.spendOffset(account?.owner))
   const all = await accountsOf(deps, held, agent, caller)
   if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account here is @${caller.login}'s or shared with the team` }
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
@@ -359,17 +365,17 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (agent === 'claude-code') {
     const own = async (): Promise<DriverQuota> => (held.quota ??= await deps.quota().catch((): DriverQuota => ({ available: false, reason: 'fetch-failed' })))
     if (several) {
-      const room = await accountWithRoom(accounts, readClaudeAccount(own), input, 'Claude')
+      const room = await accountWithRoom(accounts, readClaudeAccount(own), input, offsetOf, 'Claude')
       if ('reason' in room) return { reason: `quota: ${room.reason}` }
       account = room.account
     } else {
       const quota = await own()
-      const headroom = quotaHeadroom(quota.available ? quotaBoundaryStatus({ windows: quota.windows, ...input }) : undefined)
+      const headroom = quotaHeadroom(quota.available ? quotaBoundaryStatus({ windows: quota.windows, ...input, limitOffset: await offsetOf(accounts[0]) }) : undefined)
       if (!headroom.start) return { reason: `quota: ${headroom.reason}` }
     }
   } else if (several && deps.codexUsage) {
     // Codex's one own login starts without the question, as it always did: Codex says so itself when it has none left.
-    const room = await accountWithRoom(accounts, readCodexAccount(deps.codexUsage), input, 'Codex')
+    const room = await accountWithRoom(accounts, readCodexAccount(deps.codexUsage), input, offsetOf, 'Codex')
     if ('reason' in room) return { reason: `quota: ${room.reason}` }
     account = room.account
   }

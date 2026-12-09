@@ -165,13 +165,13 @@ function timeOfDay(date: Date): string {
 }
 
 /**
- * A quota reset, as the week it sits under already places it: "Tuesday 8:59pm" (#960 Edit), not a
+ * A quota reset, as the week it sits under already places it: "Tue 8:59pm" (#960 Edit), not a
  * date — the bar above says which day of the week it is; naming the date again would be the
  * calendar repeating itself. Pair with {@link formatResetTooltip} for the exact moment.
  */
 export function formatResetDay(at: number): string {
   const date = new Date(at)
-  return `${date.toLocaleDateString(undefined, { weekday: 'long' })} ${timeOfDay(date)}`
+  return `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${timeOfDay(date)}`
 }
 
 /**

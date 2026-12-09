@@ -50,12 +50,6 @@ export const SKILL_FILE = 'SKILL.md'
 /** How far a run of a scheduled command publishes on a machine where nobody picked a level for it, and its skill names none: it commits its work and pushes nothing. */
 export const DEFAULT_PUBLISH = 'commit'
 
-/**
- * How far past the spend boundary unattended work may go, in percentage points: half a day of
- * the week's allowance, the same cushion OpenAgent's daemon used.
- */
-export const DEFAULT_SPEND_OFFSET = 100 / 14
-
 /** Runs of one command in flight at once, where neither its skill nor a person names a number. */
 export const DEFAULT_CAP = 1
 

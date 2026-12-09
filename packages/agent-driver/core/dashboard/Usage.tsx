@@ -1,22 +1,15 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { CircleHelp, TriangleAlert } from 'lucide-react'
-import type { DriverQuotaWindow } from '@openagt/hooks'
-import type { QuotaBoundary } from '../src/usage/quota-boundary.js'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
+  ACCOUNTS_SETTINGS,
+  Button,
   Card,
   MAX_SPEND_OFFSET,
   ModuleSlot,
   PanelGroup,
   Skeleton,
   Slot,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  WordsShape,
   cn,
   formatDuration,
-  formatDurationLong,
-  formatRelative,
   formatResetDay,
   formatResetTooltip,
   useModuleHost,
@@ -24,26 +17,24 @@ import {
   type UiActionResult,
   type UiCardProps,
 } from '@openagt/ui/module'
-import type { QuotaView } from '../src/server.js'
-import { notInstalled, loggedOut } from '../src/attention-items.js'
-import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, consumedQuotaMs, paceSharePercent, ONE_DAY_PERCENT, type QuotaTone } from './quota-bar.js'
-import { AccountsUsage } from './AgentAccounts.js'
-import { useAccounts } from './accounts.js'
-import { useAgentStates, useQuota } from './reads.js'
+import { QUOTA_WEEK_MS, boundaryFromResetsAt, type QuotaBoundary } from '../src/usage/quota-boundary.js'
+import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, type QuotaTone } from './quota-bar.js'
+import { timeUntil } from './AgentAccounts.js'
+import { longest, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
+import { ClaudeLogo, CodexLogo } from './logos.js'
 
-// The usage bar (#960): one week-long track, so "am I ahead or behind?" is a glance rather than a
-// calculation. It replaces the pair of flat meters that came before (#519/#879), which showed the
-// same two numbers with no shared axis — the account's week and the boundary were drawn as separate
-// bars, so nothing on screen said the second was a line through the first.
+// The Overview's usage card: the person's own accounts, and nobody else's (the accounts card in
+// Settings lists everyone's). One account at a time is drawn as its week (#960), the one runs take
+// first until a row is picked: one track edge to edge, from when the account's quota week began to
+// when it resets, its fill what has been spent, the `|` the boundary (how much of it may be gone by
+// now), its colour the two compared. Under it, each of the person's accounts is a row, a thin bar
+// with the same line on it; a press on one draws it.
 //
-// The week runs edge to edge: the left edge is when the account's quota week began, the right edge
-// is when it resets. The fill is what has been spent, the `|` is the boundary — how much of it may
-// be gone by now — and the colour is the two compared.
-//
-// The stop line is a module's: a package that starts unattended work may put on the bar the line
-// that work stops at, as an offset from the boundary. The bar then draws the room left before it,
-// dimmed, and a handle that moves it; the module reads the offset and saves the one a drag picked.
-// With no such module the bar shows the account only.
+// The stop line is a module's: a package that starts unattended work may put on the bars the line
+// that work stops at, as an offset from each account's boundary. It is the person's own line, on
+// every account of theirs, so one handle moves it on all of them: the graph draws the room left
+// before it, dimmed, and the handle; the module reads the offset and saves the one a drag picked.
+// With no such module the card shows the accounts only.
 
 /**
  * The bar's colour per tone. Fill and marker share a scale so the comparison reads at a glance.
@@ -56,373 +47,241 @@ const TONE_FILL: Record<QuotaTone, string> = {
   full: 'bg-danger',
 }
 
-/** Same scale, as text — the pace-deviation duration is coloured to match the bar it is about. */
-const TONE_TEXT: Record<QuotaTone, string> = {
-  under: 'text-primary',
-  near: 'text-info',
-  over: 'text-warning',
-  full: 'text-danger',
+/** The lists whose accounts the card shows, each account by its agent's mark, so a Claude account is told from a Codex one (#2535). */
+const LISTS = [
+  { list: 'claude', label: 'Claude', Logo: ClaudeLogo },
+  { list: 'codex', label: 'Codex', Logo: CodexLogo },
+] as const
+
+/** One of the person's accounts, as the card shows it. */
+export interface MineRow {
+  /** Its list and its name: unique across the lists. */
+  key: string
+  /** Its agent, as its mark is titled. */
+  label: string
+  Logo: (typeof LISTS)[number]['Logo']
+  account: AccountRow
 }
 
-const SEP = ' — '
-
-/** The account's own week: the window the bar is about. */
-function weekWindow(windows: DriverQuotaWindow[]): DriverQuotaWindow | undefined {
-  return windows.find(w => w.kind === 'week')
+/** An account's week, placed: how much of it is gone, and its boundary now. */
+export interface Week {
+  percent: number
+  boundary: QuotaBoundary
 }
 
 /**
- * Why the week could not be placed, said precisely enough to act on.
- *
- * There are three ways to get here and they need three different sentences — the panel's own rule
- * is that the error *is* the bug report, and a reader cannot report what the message will not name.
- * It used to have two, so the third case borrowed the wrong one: a week line carrying no reset
- * time fell through to "the readout has no week", which is false, and the readout below the alert
- * plainly showed the week it had just denied having.
- *
- * A reset-less week line is a normal shape, not a malformed one — `parseQuotaReadout` returns it
- * whenever Claude Code prints a window without its `· resets …` tail — and it is the shape an
- * untouched account is most likely to print, since there is nothing yet to count down from. So it
- * does not claim a parse failure either; it says what is missing and why that leaves nothing to draw.
- *
- * Deliberately no widening of the parser to make any of these cases go away. Which shape a given
- * account actually prints is not knowable from here, and the message naming what it saw is how
- * that gets reported back — a speculative extra label mapping would just swallow the evidence.
+ * The person's accounts, in the order the lists give them: theirs alone, not a teammate's shared
+ * with them; their own login left out where the agent has no such login, as no run takes it.
  */
-function unplaceableWeek(week: DriverQuotaWindow | undefined, windows: DriverQuotaWindow[]): string {
-  const listed = windows.map(w => `“${w.label}”`).join(', ')
-  if (!week) return `Couldn't parse quota: no “Current week (all models)” line in the readout — it reported ${listed}.`
-  if (!week.resetsAtText) {
-    // Not "couldn't parse": this readout parsed exactly as printed. The week simply arrived
-    // without a reset, and the bar is a pace comparison — it needs both ends of the span.
-    return (
-      `No quota week to place: “${week.label}” reports ${week.percentUsed}% used but no reset time, ` +
-      `and the week is drawn between its start and its reset — there is no span to place it in.`
-    )
-  }
-  return `Couldn't parse quota: the week resets “${week.resetsAtText}”, which isn't a phrasing this version recognizes.`
+export function myAccounts(views: Record<string, AccountsView>): MineRow[] {
+  return LISTS.flatMap(({ list, label, Logo }) =>
+    (views[list]?.accounts ?? []).filter(account => account.mine && !(account.own && account.loggedOut)).map(account => ({ key: `${list}:${account.id}`, label, Logo, account })),
+  )
 }
 
-/** A swatch-and-word pair for the legend below the bar. */
-function LegendItem({ swatch, children }: { swatch: ReactNode; children: ReactNode }) {
+/** Whether a teammate shares an account with the person: what their runs use while they have none. */
+function sharedWithMe(views: Record<string, AccountsView>): boolean {
+  return LISTS.some(({ list }) => (views[list]?.accounts ?? []).some(account => !account.mine))
+}
+
+/** An account's week as its reading says it, placed against `now`; one past its reset has begun again, empty. None where no reading says when it resets. */
+export function weekOf(account: AccountRow, now: number): Week | undefined {
+  const week = account.windows.find(window => window.label === 'week')
+  if (week?.resetsAt === undefined) return undefined
+  let resetsAt = week.resetsAt
+  while (resetsAt <= now) resetsAt += QUOTA_WEEK_MS
+  return { percent: resetsAt === week.resetsAt ? week.percent : 0, boundary: boundaryFromResetsAt(resetsAt, now) }
+}
+
+/** How full an account is, as its row and the graph say it: its week, else its longest window. */
+function percentOf(account: AccountRow, week: Week | undefined): number | undefined {
+  return week?.percent ?? longest(account)?.percent
+}
+
+/** How the week is going, in a word or two: "on pace" within the band the bar's colour calls near it, else how far over or under, "2d under pace". */
+export function paceWords(week: Week): string {
+  if (quotaTone(week.percent, week.boundary.percent) === 'near') return 'on pace'
+  const deviation = paceDeviationMs(week.percent, week.boundary.percent, week.boundary.resetsAt - week.boundary.startsAt)
+  return `${formatDuration(Math.abs(deviation))} ${deviation > 0 ? 'over' : 'under'} pace`
+}
+
+/** The line under the account's name: until when a limit keeps it out, else when its week resets and how it is going. */
+function standing(account: AccountRow, week: Week | undefined, now: number): { words: string; title?: string } {
+  if (account.state === 'limited' && account.limitedUntil !== undefined) return { words: `Limited, free again in ${timeUntil(account.limitedUntil, now)}` }
+  if (week) return { words: `Resets ${formatResetDay(week.boundary.resetsAt)} · ${paceWords(week)}`, title: formatResetTooltip(week.boundary.resetsAt) }
+  const window = longest(account)
+  if (window?.resetsAt !== undefined) return { words: `Resets ${formatResetDay(window.resetsAt)}`, title: formatResetTooltip(window.resetsAt) }
+  return { words: window === undefined ? 'Not read yet' : 'Reset not known yet' }
+}
+
+/** What a row says at its end: limited, full, or how full. */
+function rowWords(account: AccountRow, percent: number | undefined): string {
+  if (account.state === 'limited') return 'limited'
+  if (percent === undefined) return ''
+  return percent >= 100 ? 'full' : `${Math.round(percent)}%`
+}
+
+/**
+ * The account drawn: its mark and name, "in use" where it is the one runs take first, how full it
+ * is in large, and under its name when it resets and how its week is going.
+ */
+function AccountHead({ row, week, now }: { row: MineRow; week: Week | undefined; now: number }) {
+  const { account, label, Logo } = row
+  const percent = percentOf(account, week)
+  const { words, title } = standing(account, week, now)
   return (
-    <span className="flex items-center gap-1">
-      {swatch}
-      {children}
-    </span>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <div className="flex items-center gap-2">
+          <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
+          <span className="truncate text-sm font-medium">{account.name}</span>
+          {account.state === 'in-use' && <span className="shrink-0 text-xs text-success">in use</span>}
+        </div>
+        <p className="pl-6 text-xs text-muted-foreground" {...(title !== undefined ? { title } : {})}>
+          {words}
+        </p>
+      </div>
+      {percent !== undefined && <span className="text-2xl font-semibold tabular-nums">{account.state === 'limited' || percent < 100 ? `${Math.round(percent)}%` : 'full'}</span>}
+    </div>
   )
 }
 
 /**
- * The week as one track. With a stop line (`offset` given) it is split in two (#960 Edit): what's
- * already used, at full opacity, and the room left before unattended work stops, dimmed — one bar
- * read left-to-right rather than a used amount plus a handle floating apart from it. Dragging the
- * dim segment's own right edge is what moves that stop, so the control is the bar's shape rather
- * than a slider laid over it. Without one, the bar is what is used and the boundary.
+ * The week as a track of days, each its own segment. With a stop line (`offset` given) the fill is
+ * split in two (#960 Edit): what's already used, at full opacity, and the room left before
+ * automations stop, dimmed. The handle sits on that room's right edge, its value said under it, and
+ * dragging it is what moves the line. Without one, the track is what is used and the boundary.
  *
- * The boundary is drawn exactly where it gates the pace — continuous (#960 Edit), not a value that
- * jumps once a day, so its position on the bar always names
- * the actual instant `now` falls on. The limit is continuous too — it is a handle, not a reading.
+ * The boundary is drawn exactly where it gates the pace: continuous, not a value that jumps once a
+ * day, so its place on the track always names the instant `now` falls on.
  */
-function WeekBar({
-  boundary,
-  percentUsed,
-  offset,
-  onChangeOffset,
-  others,
-}: {
-  boundary: QuotaBoundary
-  percentUsed: number
-  /** The stop line's offset from the boundary, when a module puts one on the bar. */
-  offset?: number
-  onChangeOffset?: (offset: number) => void
-  others: DriverQuotaWindow[]
-}) {
-  // Calendar days (#960 Edit): each segment's width is how much of that day is actually in the
-  // week, so the axis places a label where most of that day falls rather than at a fixed seventh
-  // regardless of the clock. A mid-day start still leaves one day split into two same-named
-  // slivers straddling the reset — see {@link weekDays} — and only the larger keeps its label.
+function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: number; onChangeOffset?: (offset: number) => void }) {
+  const { boundary, percent } = week
+  // Calendar days (#960 Edit): each segment's width is how much of that day is in the week.
   const days = weekDays(boundary.startsAt, boundary.resetsAt)
-  const tone = quotaTone(percentUsed, boundary.percent)
+  const today = days.findIndex(day => boundary.percent >= day.startPercent && boundary.percent < day.endPercent)
+  const tone = quotaTone(percent, boundary.percent)
   const limited = offset !== undefined
   const limit = limitPercent(boundary.percent, offset ?? 0)
   // With no stop line there is no room to draw: the used fill alone.
-  const projected = projectedRange(percentUsed, limited ? limit : percentUsed)
-  const enabled = limited && projected.end > projected.start
-  // How far ahead of the boundary's own pace the knob itself sits, as a duration — the same
-  // arithmetic as the main figure's deviation, but of the limit rather than actual consumption.
-  const limitDeviationMs = paceDeviationMs(limit, boundary.percent, boundary.resetsAt - boundary.startsAt)
-  // A full day above the boundary, not merely past it — the knob already rests half a day ahead
-  // by default, so a few points past the boundary is the normal state and only worth flagging
-  // once it clears a whole day's worth of pace.
-  const eagerConsumption = limited && limit > boundary.percent + ONE_DAY_PERCENT
-  const label = `${Math.round(percentUsed)}% of the week used, against a boundary of ${Math.round(boundary.percent)}% on day ${boundary.day} of 7`
-  // How far ahead of or behind the boundary's own pace consumption is, as a duration (#960 Edit):
-  // "53% used" said almost nothing about whether today's pace was being kept; "2h" does.
-  const weekMs = boundary.resetsAt - boundary.startsAt
-  const deviationMs = paceDeviationMs(percentUsed, boundary.percent, weekMs)
-  const over = deviationMs >= 0
-  // The two readings #1367 asked for, beside the deviation rather than instead of it: what has
-  // been spent as quota *time*, and what it is as a share of the allowance elapsed so far. The
-  // dollar figure alone says nothing about whether today's rate is sustainable, and a share of the
-  // week answers "how much is left" rather than "am I burning it too fast".
-  const consumedMs = consumedQuotaMs(percentUsed, weekMs)
-  const paceShare = paceSharePercent(percentUsed, boundary.percent)
+  const room = projectedRange(percent, limited ? limit : percent)
+  const label = `${Math.round(percent)}% of the week used, against a boundary of ${Math.round(boundary.percent)}% on day ${boundary.day} of 7`
+  /** How much of a day's segment a point of the week fills, 0-100. */
+  const within = (day: (typeof days)[number], at: number): number => Math.min(Math.max(((at - day.startPercent) / (day.endPercent - day.startPercent)) * 100, 0), 100)
 
   return (
-    <div className="space-y-1.5">
-      {/* One label per day, centred in its own share of the bar. */}
+    <div>
+      {/* One label per day, centred in its own share of the track; today's stands out. */}
       <div className="relative h-4 text-xs text-muted-foreground">
         {days.map(
           (day, i) =>
             day.label && (
-              <span key={i} className="absolute top-0 -translate-x-1/2" style={{ left: `${(day.startPercent + day.endPercent) / 2}%` }}>
+              <span key={i} className={cn('absolute top-0 -translate-x-1/2', i === today && 'font-semibold text-foreground')} style={{ left: `${(day.startPercent + day.endPercent) / 2}%` }}>
                 {day.label}
               </span>
             ),
         )}
       </div>
-      <div className="relative h-4">
-        <div role="img" aria-label={label} className="absolute inset-x-0 top-[3px] h-2.5 overflow-hidden rounded-full bg-muted">
-          {/* Used, at full opacity. No corner between it and the segment after it — one bar, not
-              two pills glued together. */}
-          <div className={cn('absolute inset-y-0 left-0', TONE_FILL[tone])} style={{ width: `${projected.start}%` }} />
-          {/* The room left before unattended work stops — the same colour, dimmed, right after the
-              used fill, so the two read as one bar split in two rather than a mark over it. */}
-          {enabled && (
-            <div
-              className={cn('absolute inset-y-0 opacity-35', TONE_FILL[tone])}
-              style={{ left: `${projected.start}%`, width: `${projected.end - projected.start}%` }}
-            />
-          )}
-          {/* The day delimiters — a notch through the fill at each day's own start, white so it
-              reads against every tone the fill can be. */}
-          {days.slice(1).map((day, i) => (
-            <div key={i} className="absolute inset-y-0 w-1 bg-background/60" style={{ left: `${day.startPercent}%` }} aria-hidden />
+      <div className="relative mt-2 h-4">
+        <div role="img" aria-label={label} className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2">
+          {days.map((day, i) => (
+            <div key={i} className="absolute inset-y-0 px-0.5" style={{ left: `${day.startPercent}%`, width: `${day.endPercent - day.startPercent}%` }}>
+              <div className="relative h-full overflow-hidden rounded-full bg-muted">
+                {/* The room left before automations stop, dimmed, under what is used. */}
+                {room.end > room.start && <div className={cn('absolute inset-y-0 left-0 opacity-35', TONE_FILL[tone])} style={{ width: `${within(day, room.end)}%` }} />}
+                <div className={cn('absolute inset-y-0 left-0', TONE_FILL[tone])} style={{ width: `${within(day, room.start)}%` }} />
+              </div>
+            </div>
           ))}
-          {/* The boundary. Inside the same box as the fill, which is the whole point of one track. */}
-          <div
-            className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground"
-            style={{ left: `${Math.min(Math.max(boundary.percent, 0), 100)}%` }}
-            aria-hidden
+          {/* The boundary, through the track. */}
+          <div className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/60" style={{ left: `${Math.min(Math.max(boundary.percent, 0), 100)}%` }} aria-hidden />
+        </div>
+        {/* The line, as a real `<input type="range">` so it is draggable and keyboard-operable, valued
+            on the track's own 0-100 scale so the thumb the browser draws sits on the dimmed room's
+            edge: a native thumb is always at (value - min) / (max - min) of the box. The offset's
+            ±MAX_SPEND_OFFSET reach is held in the change handler instead, on the offset it makes. */}
+        {limited && (
+          <input
+            name="spend-offset"
+            type="range"
+            aria-label="Automations stop at"
+            aria-valuetext={`${Math.round(limit)}%`}
+            disabled={!onChangeOffset}
+            className={cn(
+              'absolute inset-0 h-full w-full appearance-none bg-transparent',
+              onChangeOffset && 'cursor-grab active:cursor-grabbing',
+              '[&::-webkit-slider-runnable-track]:bg-transparent',
+              '[&::-moz-range-track]:border-none [&::-moz-range-track]:bg-transparent',
+              '[&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full',
+              '[&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow-sm',
+              '[&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full',
+              '[&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-foreground [&::-moz-range-thumb]:shadow-sm',
+            )}
+            min={0}
+            max={100}
+            step="any"
+            value={limit}
+            onChange={e => {
+              const rawOffset = Math.round(Number(e.target.value) - boundary.percent)
+              onChangeOffset?.(Math.min(Math.max(rawOffset, -MAX_SPEND_OFFSET), MAX_SPEND_OFFSET))
+            }}
           />
-        </div>
-        {/* The limit, as a real `<input type="range">` so it is draggable and keyboard-operable —
-            but valued on the bar's own 0-100 scale rather than the offset's, so the thumb the
-            browser draws lines up with the dimmed segment's own edge instead of a second,
-            differently-scaled track. A native thumb's position is always (value - min) / (max -
-            min) of the box, so min/max have to stay 0/100 exactly — anything narrower (say,
-            clamped to the offset's own reach) would stretch that fraction and the thumb would
-            drift from that edge instead of sitting on it. The ±MAX_SPEND_OFFSET reach is enforced
-            in the change handler instead, on the offset it produces. Dragging it is what changes
-            where the dimmed segment ends. */}
-        {limited && <input
-          name="spend-offset"
-          type="range"
-          aria-label="Unattended work stops at"
-          className={cn(
-            'absolute inset-0 h-full w-full cursor-grab appearance-none bg-transparent active:cursor-grabbing',
-            '[&::-webkit-slider-runnable-track]:bg-transparent',
-            '[&::-moz-range-track]:border-none [&::-moz-range-track]:bg-transparent',
-            // A classic round knob, not the bracket-shaped mark this replaces — the split fill
-            // beneath already shows the range it sets, so the thumb only needs to read as a handle.
-            '[&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full',
-            '[&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow-sm',
-            '[&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-none',
-            '[&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-foreground [&::-moz-range-thumb]:shadow-sm',
-          )}
-          min={0}
-          max={100}
-          step="any"
-          value={limit}
-          onChange={e => {
-            const rawOffset = Math.round(Number(e.target.value) - boundary.percent)
-            onChangeOffset?.(Math.min(Math.max(rawOffset, -MAX_SPEND_OFFSET), MAX_SPEND_OFFSET))
-          }}
-        />}
-      </div>
-      {/* One sentence a person reads, each figure still explained on hover: how far from the week's
-          pace, how much is spent, what share of the pace that is, and when the week resets. */}
-      <p className="text-sm text-muted-foreground">
-        <Tooltip>
-          <TooltipTrigger render={<span className="cursor-default" />}>
-            You are <span className={cn('font-medium', TONE_TEXT[tone])}>{formatDuration(Math.abs(deviationMs))}</span> {over ? 'over' : 'under'} the week&apos;s pace
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">
-            You are {formatDurationLong(Math.abs(deviationMs))} {over ? 'above' : 'below'} the quota boundary.<br/><br/>You&apos;re{' '}
-            {over ? 'over-consuming' : 'under-consuming'}: you spend {over ? 'faster' : 'slower'} than the week&apos;s pace allows.
-          </TooltipContent>
-        </Tooltip>
-        :{' '}
-        <Tooltip>
-          <TooltipTrigger render={<span className="cursor-default" />}>
-            <span className="font-medium text-foreground">{formatDuration(consumedMs)}</span> spent
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">
-            {formatDurationLong(consumedMs)} of the week&apos;s allowance has been consumed — {Math.round(percentUsed)}% of it, said
-            in the same unit as the pace figure beside it.
-          </TooltipContent>
-        </Tooltip>
-        {/* Absent for the first moments of the week, where the allowance so far is zero and every
-            amount is infinitely above it. */}
-        {paceShare !== undefined && (
-          <>
-            ,{' '}
-            <Tooltip>
-              <TooltipTrigger render={<span className="cursor-default" />}>
-                <span className={cn('font-medium', TONE_TEXT[tone])}>{Math.round(paceShare)}%</span> of pace
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64">
-                Against the {Math.round(boundary.percent)}% of the week allowed by day {boundary.day} of 7 — 100% is exactly on
-                pace. This is the line that parks unattended work, not the week&apos;s total.
-              </TooltipContent>
-            </Tooltip>
-          </>
         )}
-        .{' '}
-        <Tooltip>
-          <TooltipTrigger render={<span className="cursor-default" />}>Resets {formatResetDay(boundary.resetsAt)}</TooltipTrigger>
-          <TooltipContent>{formatResetTooltip(boundary.resetsAt)}</TooltipContent>
-        </Tooltip>
-        .
-        {/* Only where there's something beyond the week this bar already is — a lone account week
-            has nothing left for the tooltip to add. */}
-        {others.length > 1 ? (
-          <>
-            {' '}
-            <Tooltip>
-              <TooltipTrigger render={<span className="cursor-default" />}>Show all limits</TooltipTrigger>
-              <TooltipContent>
-                {/* A table, not stacked flex rows — each column has to line up across every window,
-                    which only a real table (rather than each row sizing its own two flex items)
-                    guarantees. */}
-                <table className="border-collapse text-left">
-                  <tbody>
-                    {others.map(w => (
-                      <OtherWindowRow key={w.label} window={w} />
-                    ))}
-                  </tbody>
-                </table>
-              </TooltipContent>
-            </Tooltip>
-          </>
-        ) : null}
-      </p>
-      {/* The legend, and — on the same row (#960 Edit) — whether the knob has left any room to
-          project. Grouped on the right since both describe the same knob: the warning first, since
-          it explains why the state beside it might be worth a second look. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <LegendItem swatch={<span className={cn('h-2 w-2 rounded-sm', TONE_FILL[tone])} aria-hidden />}>Used</LegendItem>
-          {limited && <LegendItem swatch={<span className={cn('h-2 w-2 rounded-sm opacity-35', TONE_FILL[tone])} aria-hidden />}>Budget for Autonomous AI</LegendItem>}
-          <LegendItem swatch={<span className="h-2 w-0.5 bg-foreground" aria-hidden />}>
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex cursor-default items-center gap-0.5" />}>
-                Quota boundary
-                <CircleHelp className="h-3 w-3" aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-64 space-y-2">
-                <p>
-                  Not a hard limit — just an indication of whether you're over- or under-consuming. It's calculated as a pro-rated share
-                  of the weekly limit.
-                </p>
-                <p>If your usage matches the quota boundary, then you're spending exactly what the week's pace allows.</p>
-                <p>Fun fact: the quota boundary is shown exactly at the current time in the week usage bar above.</p>
-              </TooltipContent>
-            </Tooltip>
-          </LegendItem>
+      </div>
+      {/* Where the line is, under the handle. */}
+      {limited && (
+        <div className="relative mt-1 h-5" aria-hidden>
+          <span className="absolute top-0 -translate-x-1/2 rounded-sm bg-foreground px-1 text-xs font-medium tabular-nums text-background" style={{ left: `${limit}%` }}>
+            {Math.round(limit)}%
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {eagerConsumption && (
-            <Tooltip>
-              <TooltipTrigger render={<span className="inline-flex cursor-default items-center gap-1 text-warning" />}>
-                <TriangleAlert className="h-3 w-3" aria-hidden />
-                Eager consumption
-                <CircleHelp className="h-3 w-3" aria-hidden />
-              </TooltipTrigger>
-              <TooltipContent>Autonomous AI will spend tokens {formatDurationLong(limitDeviationMs)} faster than the week's pace allows</TooltipContent>
-            </Tooltip>
-          )}
-          {limited && <Tooltip>
-            {/* What the handle allows, said as a sentence, with how far it goes; how to change it after, in grey. */}
-            <TooltipTrigger render={<span className={cn('inline-flex cursor-default items-center gap-1.5 text-xs', enabled ? 'text-foreground' : 'text-warning')} />}>
-              <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', enabled ? 'bg-primary' : 'bg-warning')} />
-              {enabled ? (
-                <>
-                  Agents may start work on their own up to <strong className="tabular-nums">{Math.round(limit)}%</strong> of the week
-                  <span className="text-muted-foreground">· drag the handle to change</span>
-                </>
-              ) : (
-                <>
-                  Agents start no work on their own
-                  <span className="text-muted-foreground">· drag the handle right to allow it</span>
-                </>
-              )}
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">
-              {enabled
-                ? 'Autonomous AI enabled means that unattended work may start on its own while the account is under the line.'
-                : 'Autonomous AI disabled means that no agent starts on its own — every new agentic work is triggered by you manually.'}
-            </TooltipContent>
-          </Tooltip>}
-        </div>
+      )}
+    </div>
+  )
+}
+
+/** A row's bar: as thin as a line, filled as far as the account is gone, in the graph's colours, with the line where automations stop on it. */
+function LineBar({ percent, tone, line }: { percent: number | undefined; tone: QuotaTone; line: number | undefined }) {
+  const used = Math.min(100, Math.max(0, percent ?? 0))
+  return (
+    <span aria-hidden className="relative h-1.5 min-w-0 flex-1 rounded-full bg-foreground/10">
+      <span className={cn('absolute inset-y-0 left-0 rounded-full', TONE_FILL[tone])} style={{ width: `${used}%` }} />
+      {line !== undefined && <span data-line className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/60" style={{ left: `${line}%` }} />}
+    </span>
+  )
+}
+
+/** Each of the person's accounts as a row: a press draws it in the graph. */
+function AccountRows({ rows, shown, now, offset, onPick }: { rows: MineRow[]; shown: string; now: number; offset: number | undefined; onPick: (key: string) => void }) {
+  return (
+    <div className="border-t border-border pt-3">
+      <div className="-mx-2 space-y-1" aria-label="Your accounts">
+        {rows.map(({ key, label, Logo, account }) => {
+          const week = weekOf(account, now)
+          const percent = percentOf(account, week)
+          const tone = week ? quotaTone(week.percent, week.boundary.percent) : (percent ?? 0) >= 100 ? 'full' : 'under'
+          const words = rowWords(account, percent)
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-label={`${account.name} (${label})${words ? `: ${words}` : ''}`}
+              aria-pressed={key === shown}
+              onClick={() => onPick(key)}
+              className={cn('flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50', key === shown && 'bg-muted hover:bg-muted')}
+            >
+              <span className="flex w-32 min-w-0 shrink-0 items-center gap-2">
+                <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
+                <span className="truncate">{account.name}</span>
+              </span>
+              <LineBar percent={percent} tone={tone} line={week && offset !== undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
+              <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
-}
-
-/** How much of a window is used, and when it resets when that is known: "42% used — resets Mon 10:00". */
-function usedWords(window: DriverQuotaWindow): string {
-  return `${Math.round(window.percentUsed)}% used${window.resetsAtText ? `${SEP}resets ${window.resetsAtText}` : ''}`
-}
-
-/**
- * The windows the bar is not about (the session, and a model's own week), as one line each — for
- * the fallback that draws these directly when there is no bar to tuck them behind.
- */
-function OtherWindow({ window }: { window: DriverQuotaWindow }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 text-xs">
-      <span className="text-muted-foreground">{window.label}</span>
-      <span className="text-muted-foreground">{usedWords(window)}</span>
-    </div>
-  )
-}
-
-/** Same, as a table row for the "show all limits" tooltip, so every window's columns line up. */
-function OtherWindowRow({ window }: { window: DriverQuotaWindow }) {
-  return (
-    <tr>
-      <td className="pr-3 align-baseline text-muted-foreground">{window.label}</td>
-      <td className="whitespace-nowrap align-baseline text-muted-foreground">{usedWords(window)}</td>
-    </tr>
-  )
-}
-
-/** What the card says where Claude Code is not installed: no usage to read. */
-const NOT_FOUND = 'Claude Code was not found, so usage cannot be read.'
-
-/** Why there's no reading, in words a user can act on; `signedOut` while Claude Code itself is not logged in. */
-function unavailableNote(view: QuotaView, signedOut: boolean): string | undefined {
-  switch (view.unavailable) {
-    case undefined:
-      return undefined
-    case 'no-subscription':
-      // Claude Code logged out answers so too: it has no account at all.
-      return signedOut ? 'Claude Code is not logged in, so there is no usage to show.' : 'This account has no subscription usage to report, so there is no boundary to measure against.'
-    case 'agent-not-found':
-      return NOT_FOUND
-    case 'unrecognized':
-      // The poller no longer gives up on this (#960), so where a reading survives, say it is
-      // behind rather than that the boundary is off, which read as terminal.
-      return view.windows.length
-        ? "Claude Code's latest usage readout wasn't one this version recognizes, so these numbers are from the reading before it."
-        : 'Claude Code reported its usage in a way this version does not recognize. Trying again shortly.'
-    default:
-      return view.windows.length
-        ? "Couldn't refresh just now, so these numbers may be a little behind."
-        : 'Claude Code could not read your usage just now. Trying again in a few minutes.'
-  }
 }
 
 /** How long the handle rests before its value is saved: a drag is many changes, each a save by the module. */
@@ -473,123 +332,103 @@ export function useSpendOffset(serverOffset: number | undefined, save: (offset: 
   ]
 }
 
-/** The week's bar as a module's usage line draws it: what the bar shows comes through the context, so the component stays the same from render to render and a drag on its handle is never cut short. */
-const WeekBarData = createContext<{ boundary: QuotaBoundary; percentUsed: number; others: DriverQuotaWindow[] } | null>(null)
+/** The person's accounts as the card draws them: what it shows comes through the context, so the component a module's usage line is handed stays the same from render to render, and a drag on its handle is never cut short. */
+const Mine = createContext<{ rows: MineRow[]; now: number } | null>(null)
 
-/** The week's bar, with the stop line a module's usage line (`usage.line`) puts on it: its handle moves the line, the module saves where it rests, and a save that failed is said under the bar. */
-function ModuleWeekBar({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
-  const data = useContext(WeekBarData)
+/**
+ * The person's accounts: the one picked drawn as its week, with the line a module's usage line
+ * (`usage.line`) puts on it, how far the line goes in a sentence, and each account a row with the
+ * line on its bar. The handle moves the line on all of them; the module saves where it rests, and
+ * a save that failed is said under the graph.
+ */
+function MyAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
+  const data = useContext(Mine)
+  const [picked, setPicked] = useState<string | undefined>()
   const [offset, setOffset, error] = useSpendOffset(saved, points => onChangeOffset?.(points) ?? Promise.resolve({ ok: true }))
   if (!data) return null
+  const { rows, now } = data
+  // The one runs take first, until a row is pressed.
+  const shown = rows.find(row => row.key === picked) ?? rows.find(row => row.account.state === 'in-use') ?? rows[0]!
+  const week = weekOf(shown.account, now)
   return (
-    <>
-      <WeekBar {...data} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />
-      {error && (
-        <p role="alert" className="text-xs text-danger">
-          The limit was not saved: {error}
+    <div className="space-y-4">
+      <AccountHead row={shown} week={week} now={now} />
+      {week && <WeekGraph week={week} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
+      {week && offset !== undefined && (
+        <p className="text-xs text-muted-foreground">
+          Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of each of your accounts.
+          {onChangeOffset && ' Drag to change.'}
         </p>
       )}
-    </>
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          The line was not saved: {error}
+        </p>
+      )}
+      {rows.length > 1 && <AccountRows rows={rows} shown={shown.key} now={now} offset={offset} onPick={setPicked} />}
+    </div>
   )
 }
 
-/** The Overview's usage card (`overview.card`): the account's week, read off the coding agent that says its quota, and the stop line a module puts on it. */
+/** Where the person has no account: their runs use what the team shares with them, where it does; and adding one. */
+function NoAccounts({ shared, onAdd }: { shared: boolean; onAdd: () => void }) {
+  return (
+    <div className="flex flex-col items-center py-4 text-center">
+      <p className="text-sm font-medium">No accounts of yours here</p>
+      {shared && <p className="mt-1 text-xs text-muted-foreground">Your runs use the team&apos;s shared accounts.</p>}
+      <Button variant="secondary" className="mt-3" onClick={onAdd}>
+        Add an account
+      </Button>
+    </div>
+  )
+}
+
+/** The Overview's usage card (`overview.card`): the person's own accounts, how full each is, and the stop line a module puts on them. */
 export function Usage({ projects }: UiCardProps) {
   const host = useModuleHost()
-  const view = useQuota(host)
-  // The bar has one line: the first module's, given the projects shown that have it.
+  const { views } = useAllAccounts(host)
+  // The bars have one line: the first module's, given the projects shown that have it.
   const line = useViewsAt('usage.line', undefined)[0]
   const lineProjects = line ? projects.filter(project => line.computer || line.projects.includes(project.id)) : []
-  // Why the own login has no reading says nothing while runs use other accounts with readings of their own: a server's runs use the person's own computer's.
-  const accounts = useAccounts(host, 'claude').view
-  const others = (accounts?.accounts ?? []).filter(account => !account.own)
-  const claude = useAgentStates(host).states?.find(state => state.list === 'claude')
-  // Not before the accounts are read: an added account's reading stands for the own login's, and said first, the note went again.
-  const note = view && accounts !== undefined && !(view.windows.length === 0 && others.length > 0) ? unavailableNote(view, claude !== undefined && loggedOut(claude)) : undefined
-  // When the newest attempt failed but earlier numbers are still on screen, say how old they are.
-  // A retained reading can now outlive several failures (#960), and an undated bar claims to be now.
-  const staleAt = view?.unavailable !== undefined && view.windows.length > 0 ? view.readAt : undefined
-  const week = view ? weekWindow(view.windows) : undefined
-  // Every window, in the order Claude Code reports them — the session, the account's own week
-  // (also drawn as the bar above, but worth its own line here too), and a model's own week.
-  const windows = view?.windows ?? []
-
   return (
     <PanelGroup bare title="Usage">
-      {/* A card for the bar and the windows; where it says only why there are none, that sentence is what the card holds. */}
-      <Card className="space-y-4 px-4 py-3">
-        {/* The bar's place, drawn while it is read and when there is a bar or a window to show: an empty one would stand as a gap over the note. */}
-        {(!view || (view.boundary && week) || windows.length > 0) && (
-          <Slot
-            of={{ state: view ? 'fresh' : 'unknown', value: view }}
-            // While it is read, what it will say: where Claude Code is known not to be installed, the sentence that says
-            // so; else the week's bar as it stands, its days' line, the bar, the sentence under them.
-            shape={
-              claude !== undefined && notInstalled(claude) ? (
-                <p className="text-sm">
-                  <WordsShape words={NOT_FOUND} />
-                </p>
-              ) : (
-                // Each a bar centred on its line, so the shapes stand 16 in from the card's edges.
-                <div className="space-y-1.5">
-                  <div className="flex h-4 items-center">
-                    <Skeleton className="h-2 w-full" />
-                  </div>
-                  <div className="flex h-4 items-center">
-                    <Skeleton className="h-2.5 w-full rounded-full" />
-                  </div>
-                  <div className="flex h-5 items-center">
-                    <Skeleton className="h-3 w-2/3" />
-                  </div>
-                </div>
-              )
-            }
-          >
-            {() => (
-              <div className="space-y-4">
-                {/* Without a placeable week there is no axis to draw. Say so, loudly — no fallback (Rom):
-                    this used to degrade to the week as a plain figure, which hid a real defect for weeks —
-                    a reset phrasing the parser didn't know just made the panel quietly plainer, and nothing
-                    anywhere said the boundary was gone. Quote the text that failed: it is the bug report. */}
-                {view?.boundary && week ? (
-                  line ? (
-                    <WeekBarData.Provider value={{ boundary: view.boundary, percentUsed: week.percentUsed, others: windows }}>
-                      <ModuleSlot package={line.package} label="usage limit">
-                        <line.View projects={lineProjects} Bar={ModuleWeekBar} />
-                      </ModuleSlot>
-                    </WeekBarData.Provider>
-                  ) : (
-                    <WeekBar boundary={view.boundary} percentUsed={week.percentUsed} others={windows} />
-                  )
-                ) : view && view.windows.length ? (
-                  <p role="alert" className="text-sm text-danger">
-                    {unplaceableWeek(week, windows)}
-                  </p>
-                ) : null}
-
-                {/* Normally these live behind the bar's own "show all limits" tooltip — but without a bar
-                    to hide them in, they still have to show up somewhere; the windows Claude Code did
-                    report are data, not a fallback, and stay regardless. */}
-                {!(view?.boundary && week) && windows.length ? (
-                  <div className="space-y-1 border-t border-border pt-3">
-                    {windows.map(w => (
-                      <OtherWindow key={w.label} window={w} />
-                    ))}
-                  </div>
-                ) : null}
+      <Card className="p-4">
+        <Slot
+          of={{ state: views ? 'fresh' : 'unknown', value: views }}
+          shape={
+            <div className="space-y-4">
+              <div className="flex h-8 items-center justify-between">
+                <Skeleton className="h-3 w-1/3" />
+                <Skeleton className="h-6 w-12" />
               </div>
-            )}
-          </Slot>
-        )}
-
-        <AccountsUsage />
-
-        {note ? (
-          <p className="text-sm text-muted-foreground">
-            {note}
-            {staleAt !== undefined ? ` Last read ${formatRelative(new Date(staleAt).toISOString())}.` : ''}
-          </p>
-        ) : null}
+              <div className="flex h-4 items-center">
+                <Skeleton className="h-1.5 w-full rounded-full" />
+              </div>
+              <div className="flex h-4 items-center">
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            </div>
+          }
+        >
+          {views => {
+            if (!views) return null
+            const rows = myAccounts(views)
+            if (rows.length === 0) return <NoAccounts shared={sharedWithMe(views)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
+            // Each list's rows are counted from its own read; the lists are read together.
+            const now = Math.max(...Object.values(views).map(view => view.now))
+            return (
+              <Mine.Provider value={{ rows, now }}>
+                {line ? (
+                  <ModuleSlot package={line.package} label="usage limit">
+                    <line.View projects={lineProjects} Bar={MyAccounts} />
+                  </ModuleSlot>
+                ) : (
+                  <MyAccounts />
+                )}
+              </Mine.Provider>
+            )
+          }}
+        </Slot>
       </Card>
     </PanelGroup>
   )

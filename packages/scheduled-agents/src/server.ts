@@ -1,12 +1,13 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import { PICKED_GITHUB_ACCOUNT, PROFILES, profileOf } from '@openagt/hooks'
-import { read } from '@openagt/hooks/rpc'
+import { PICKED_GITHUB_ACCOUNT, PROFILES, SPEND_OFFSET, profileOf } from '@openagt/hooks'
+import { act, read } from '@openagt/hooks/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 import { schedulerStatus, type Status } from './scheduler.js'
 
 // The scheduler's server part (`@openagt/hooks/rpc`): what the Automations page, the Overview's
 // card, the Scheduler section of Settings and the stop line on the usage bar read. They change the
-// scheduler through its command, as a person does from the command line.
+// scheduler through its command, as a person does from the command line; the line, a person's own
+// setting, is saved here.
 
 /**
  * The project's scheduler, as `status` says it: the state with this computer's switches and paces,
@@ -14,6 +15,17 @@ import { schedulerStatus, type Status } from './scheduler.js'
  * files say it now, each command with its last run.
  */
 export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, nodeGitRunner(), host.settings))
+
+/** Where the caller's automations stop on each of their accounts ({@link SPEND_OFFSET}): their line, in points from the quota boundary. The person's, so the same in every project. */
+export const spendOffset = read((host, _input: object): Promise<number> => host.settings.get(SPEND_OFFSET))
+
+/** Move the caller's line: held to the handle's reach. Answers the line as saved. */
+export const saveSpendOffset = act(async (host, input: { points: number }): Promise<number> => {
+  const points = SPEND_OFFSET.parse(input.points)
+  if (points === undefined) throw new Error('a line is a number of percentage points')
+  await host.settings.set(SPEND_OFFSET, points)
+  return host.settings.get(SPEND_OFFSET)
+})
 
 /**
  * An automation saved with `add`, as `show` says it: what its file says, the file, and its version,

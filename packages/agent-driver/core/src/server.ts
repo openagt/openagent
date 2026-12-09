@@ -14,7 +14,6 @@ import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from 
 import { isRunId } from './record.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
-import { quotaHere, type QuotaView } from './usage/quota.js'
 
 // agent-driver's server part (`@openagt/hooks/rpc`), called in no project, since what it reads is
 // this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the picks made for every next run, the
@@ -22,7 +21,7 @@ import { quotaHere, type QuotaView } from './usage/quota.js'
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; and the images a message box keeps for its message.
 
-export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, QuotaView }
+export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -112,12 +111,6 @@ function wiringFor(host: RpcComputerHost) {
 
 /** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
 export const adding = read((_host: RpcComputerHost, _input: object) => addingAll(loginWiring()))
-
-/** Where the account's quota stands against its boundary, as the first coding agent that says its quota reads it: `quota`. */
-export const quota = read(async (_host: RpcComputerHost, _input: object): Promise<QuotaView> =>
-  // No windows and no boundary rather than zeroes: an empty bar reads as "nothing used", which is the one thing the bar must never imply.
-  quotaHere().read().catch((): QuotaView => ({ windows: [], unavailable: 'fetch-failed' })),
-)
 
 /** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
 export const states = read((_host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates())

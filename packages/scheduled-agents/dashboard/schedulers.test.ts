@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { STATUS, hostAnswering } from './fixtures.js'
-import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, loosestSpendOffset, nextWords, offsetsThatDiffer, ownPace, pace, paceArgs, paceProblem, publishChoices, publishLabel, publishes, readSchedulers, saveSpendOffset, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, typedOffset, withDraft, rowTitle, unlistedWords } from './schedulers.js'
+import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, nextWords, ownPace, pace, paceArgs, paceProblem, publishChoices, publishLabel, publishes, readSchedulers, readSpendOffset, saveSpendOffset, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, typedOffset, withDraft, rowTitle, unlistedWords } from './schedulers.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -11,7 +11,7 @@ const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 describe('a scheduler row, from what status printed', () => {
   test("each scheduled command carries this machine's switch and publish pick, off until switched on here and commit until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
-    expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, spendOffset: 7, unreadable: [] })
+    expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, unreadable: [] })
     expect(row.commands).toEqual([
       // Switched on here; nobody picked a level.
       { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'commit', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
@@ -136,10 +136,9 @@ describe('a scheduler row, from what status printed', () => {
   })
 
   test('an answer with no schedule lists no command; a field that is not what the command promises reads as absent', () => {
-    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, spendOffset: 7.14, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, spendOffset: 7.14, commands: [], unreadable: [], codingAccounts: {} })
+    expect(schedulerRow(GEMSTACK, { ok: true, on: false, keepAlive: false, running: false })).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, commands: [], unreadable: [], codingAccounts: {} })
     const odd = schedulerRow(GEMSTACK, {
       on: 'yes',
-      spendOffset: 'far',
       model: 3,
       switches: { a: 'yes' },
       publishes: { a: 'push' },
@@ -154,7 +153,7 @@ describe('a scheduler row, from what status printed', () => {
   })
 })
 
-describe('reading through the server part, saving through the command', () => {
+describe('reading and saving through the server part', () => {
   test("status is read in every project; a project whose scheduler cannot be read is a row that says why", async () => {
     const { host, call, runCommand } = hostAnswering(projectId => (projectId === 'p1' ? { ok: true, output: STATUS } : { ok: false, error: 'not inside a git repository' }))
     const rows = await readSchedulers(host, [GEMSTACK, OTHER])
@@ -163,20 +162,6 @@ describe('reading through the server part, saving through the command', () => {
     expect(rows[0]!.commands).toHaveLength(2)
     expect(rows[1]).toEqual({ project: OTHER, error: 'not inside a git repository', on: false, keepAlive: false, running: false, commands: [], unreadable: [], codingAccounts: {} })
     expect(schedulerStatus(rows[1]!).label).toBe('not readable')
-  })
-
-  test('the offset in force is the loosest one; none when no project answered one', () => {
-    const row = (spendOffset?: number) => ({ ...schedulerRow(GEMSTACK, {}), ...(spendOffset !== undefined ? { spendOffset } : {}) })
-    expect(loosestSpendOffset([row(-5), row(12), row()])).toBe(12)
-    expect(loosestSpendOffset([row(), row()])).toBeUndefined()
-    expect(loosestSpendOffset([])).toBeUndefined()
-  })
-
-  test('the projects whose offset is not the one in force are named with their own; none when they agree or did not answer', () => {
-    const row = (name: string, spendOffset?: number) => ({ ...schedulerRow({ id: name, name, remote: 'github.com/me/project' }, {}), ...(spendOffset !== undefined ? { spendOffset } : {}) })
-    expect(offsetsThatDiffer([row('a', 12), row('b', -5.04), row('c'), row('d', 12)])).toEqual([{ name: 'b', offset: -5 }])
-    expect(offsetsThatDiffer([row('a', 4), row('b', 4)])).toEqual([])
-    expect(offsetsThatDiffer([row('a')])).toEqual([])
   })
 
   test('a typed offset is a whole number held to the reach of the bar; text that is no number yet is none', () => {
@@ -189,11 +174,13 @@ describe('reading through the server part, saving through the command', () => {
     expect(typedOffset('')).toBeUndefined()
   })
 
-  test('the offset is saved in every project, a negative one after `--`; each failing project is named', async () => {
-    const { host, runCommand } = hostAnswering(projectId => (projectId === 'p2' ? { ok: false, error: 'exit 2' } : { ok: true, output: { ok: true } }))
-    expect(await saveSpendOffset(host, [GEMSTACK], -12.5)).toEqual({ ok: true })
-    expect(runCommand).toHaveBeenLastCalledWith('p1', ['offset', '--', '-12.5'])
-    expect(await saveSpendOffset(host, [GEMSTACK, OTHER], 3)).toEqual({ ok: false, error: 'other: exit 2' })
+  test("the person's line is read and saved in the first project, the same in every one; with no project there is none", async () => {
+    const { host, call } = hostAnswering((_projectId, args) => (args[0] === 'spendOffset' ? { ok: true, output: 7 } : { ok: false, error: 'a line is a number of percentage points' }))
+    expect(await readSpendOffset(host, [GEMSTACK, OTHER])).toBe(7)
+    expect(await saveSpendOffset(host, [GEMSTACK, OTHER], -12.5)).toEqual({ ok: false, error: 'a line is a number of percentage points' })
+    expect(call.mock.calls).toEqual([['p1', 'spendOffset', {}], ['p1', 'saveSpendOffset', { points: -12.5 }]])
+    expect(await readSpendOffset(host, [])).toBeUndefined()
+    expect(await saveSpendOffset(host, [], 3)).toEqual({ ok: false, error: 'no project has the scheduler' })
   })
 })
 

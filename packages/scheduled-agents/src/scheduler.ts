@@ -7,7 +7,7 @@ import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, 
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { callerEnv, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type DriverQuota, type TeamCaller } from '@openagt/hooks'
+import { SPEND_OFFSET, callerEnv, originUrl, readTeam, remoteHostOf, sameLogin, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type Team, type GitRunner, type Settings, type DriverQuota, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -114,6 +114,24 @@ export function agentAccounts(agent: AgentName, caller?: TeamCaller): AgentAccou
   return caller !== undefined ? accountsOfRun(path, caller) : readAccounts(path)
 }
 
+/**
+ * The person an account of `owner`'s (a GitHub username; none: the computer's person's) is, as the
+ * settings keep their picks: the team owner's are the computer's, a teammate's their own. With Team
+ * mode off, every account is the computer's person's.
+ */
+export function ownerOfAccount(team: Team, owner: string | undefined): TeamCaller {
+  const teamOwner = team.on ? team.owner?.login : undefined
+  const teammate = owner !== undefined && teamOwner !== undefined && !sameLogin(owner, teamOwner)
+  return { login: teammate ? owner : (teamOwner ?? ''), owner: !teammate, teamOwner: teamOwner ?? '' }
+}
+
+/** Where automations stop on an account of `owner`'s: their line, kept in OpenAgent's settings; the default outside OpenAgent, where its settings are not handed down. */
+export async function ownersLine(owner: string | undefined): Promise<number> {
+  const settings = await picksSettings.of()
+  if (!settings) return SPEND_OFFSET.default
+  return settingsAs(settings, ownerOfAccount(await readTeam(teamPath(process.env)), owner)).get(SPEND_OFFSET)
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -137,6 +155,8 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     quota: keptQuota(repo),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller),
+    // Each account's line is its owner's, read from OpenAgent's settings.
+    spendOffset: ownersLine,
     // The person's own Codex login from their own home; an added one from its folder, where its login is.
     codexUsage: account => readCodexUsage({ home: account.login === undefined ? personalCodexHome() : accountFolder(account) }),
     mint: () => runIdFrom(now().toISOString()),

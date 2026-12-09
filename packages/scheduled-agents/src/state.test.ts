@@ -18,14 +18,13 @@ async function repo(): Promise<string> {
   return path
 }
 
-test('no state file reads as the default: off, no keep-alive, the half-day cushion; the scheduler\'s own model, once kept in it, is read no more', async () => {
+test('no state file reads as the default: off, no keep-alive; the scheduler\'s own model and the one spend offset of every account, once kept in it, are read no more', async () => {
   const root = await repo()
   try {
     assert.deepEqual(await readState(root), DEFAULT_STATE)
-    assert.equal(DEFAULT_STATE.on, false)
-    assert.ok(Math.abs(DEFAULT_STATE.spendOffset - 100 / 14) < 1e-9)
+    assert.deepEqual(DEFAULT_STATE, { on: false, keepAlive: false })
     await writeState(root, { ...DEFAULT_STATE, on: true })
-    await writeFile(statePath(root), '{"on": true, "model": "opus"}')
+    await writeFile(statePath(root), '{"on": true, "model": "opus", "spendOffset": 50}')
     assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -40,9 +39,9 @@ test('the first write hides the directory from git through the exclude file; a r
     assert.equal((await git(['status', '--porcelain'], root)).trim(), '', 'nothing of the state shows in the project')
     await writeFile(statePath(root), '{"on": true}')
     assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
-    const next = await updateState(root, s => ({ ...s, spendOffset: 50 }))
-    assert.equal(next.spendOffset, 50)
-    assert.equal((await readState(root)).spendOffset, 50)
+    const next = await updateState(root, s => ({ ...s, keepAlive: true }))
+    assert.equal(next.keepAlive, true)
+    assert.equal((await readState(root)).keepAlive, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

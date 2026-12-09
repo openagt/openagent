@@ -35,7 +35,7 @@ describe('the Automations card of the Overview', () => {
   })
 
   test('per project: the rows that are on, each with when it starts next, and one line for the rows that are off; a row whose last look started a run opens that agent', async () => {
-    const { host } = hostAnswering(projectId => ({ ok: true, output: projectId === 'p1' ? RAN : { ok: true, on: false, keepAlive: true, running: false, model: 'opus', spendOffset: 7 } }))
+    const { host } = hostAnswering(projectId => ({ ok: true, output: projectId === 'p1' ? RAN : { ok: true, on: false, keepAlive: true, running: false, model: 'opus' } }))
     show(host)
     const row = within(await screen.findByRole('listitem', { name: 'gemstack' }))
     expect(row.getByText('/post-merge-cleanup')).toBeTruthy()

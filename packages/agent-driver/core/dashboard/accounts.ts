@@ -27,6 +27,8 @@ export interface AccountRow {
   name: string
   /** The person's own login, which the agent keeps. */
   own: boolean
+  /** Theirs, not a teammate's shared with them, on a machine shared by a team: every account is, on a machine of one person. */
+  mine: boolean
   /** The person's own, and the agent has no such login: runs skip it while another account is there. */
   loggedOut?: true
   /** How full it is, shortest window first; none when nothing said it yet. */
@@ -51,6 +53,8 @@ interface Listed {
   who?: string
   signedOut?: true
   own: boolean
+  /** Whether the caller owns it, on a machine shared by a team; unsaid on a machine of one person. */
+  mine?: boolean
   limitedUntil?: number
 }
 
@@ -83,6 +87,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       id: account.name,
       name: account.who ?? account.name,
       own: account.own,
+      mine: account.mine ?? true,
       ...(account.signedOut ? { loggedOut: true as const } : {}),
       windows: accountWindows(usage?.windows ?? []),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),

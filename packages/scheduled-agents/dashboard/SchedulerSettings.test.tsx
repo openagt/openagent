@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ModuleHostContext, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
+import { ModuleHostContext, forgetRemembered, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { SchedulerSettings } from './SchedulerSettings.js'
-import { STATUS, hostAnswering } from './fixtures.js'
+import { hostAnswering } from './fixtures.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -15,12 +15,22 @@ function show(host: ModuleHost, projects: UiProject[] = [GEMSTACK]) {
   )
 }
 
-/** A host whose `status` answers {@link STATUS} and whose saves are answered by `saved`. */
-function scheduler(saved: (projectId: string, args: string[]) => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) {
-  return hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: STATUS } : saved(projectId, args)))
+/** A host whose server part reads the person's line as `line` and answers each save by `saved`. */
+function scheduler(line = 7, saved: (points: unknown) => ModuleCommandResult = points => ({ ok: true, output: points })) {
+  const answers = hostAnswering(() => ({ ok: true, output: line }))
+  answers.call.mockImplementation(async (_projectId: string, name: string, input: object) => (name === 'saveSpendOffset' ? saved((input as { points: unknown }).points) : { ok: true, output: line }))
+  return answers
 }
 
-afterEach(cleanup)
+/** The points each save asked for, in order. */
+function saves(call: ReturnType<typeof scheduler>['call']): unknown[] {
+  return call.mock.calls.filter(([, name]) => name === 'saveSpendOffset').map(([, , input]) => (input as { points: unknown }).points)
+}
+
+afterEach(() => {
+  cleanup()
+  forgetRemembered()
+})
 
 describe('Settings → Scheduler', () => {
   test('no project with the package, no section', () => {
@@ -29,30 +39,30 @@ describe('Settings → Scheduler', () => {
     expect(container.textContent).toBe('')
   })
 
-  test('while the scheduler is read, the section says so', async () => {
+  test('while the line is read, the section says so', async () => {
     const { host, call } = scheduler()
     call.mockImplementation(() => new Promise<ModuleCommandResult>(() => {}))
-    // A project of its own: a read is shared by everything that asks it under the same projects, and this one never answers.
     show(host, [{ id: 'p3', name: 'slow' }])
     expect(screen.getByText('Loading…')).toBeTruthy()
     expect(screen.queryByLabelText('Spend offset')).toBeNull()
   })
 
-  test('the section holds the spend offset alone: no scheduled command is listed, switched or given a publish level here', async () => {
-    const { host } = scheduler()
+  test("the section holds the person's line alone, read in the first project: no scheduled command is listed, switched or given a publish level here", async () => {
+    const { host, call } = scheduler()
     show(host, [GEMSTACK, OTHER])
-    expect(await screen.findByLabelText('Spend offset')).toBeTruthy()
-    expect(screen.getByText(/What a project starts by itself is on the/)).toBeTruthy()
+    expect(((await screen.findByLabelText('Spend offset')) as HTMLInputElement).value).toBe('7')
+    expect(call).toHaveBeenCalledWith('p1', 'spendOffset', {})
+    expect(call.mock.calls.some(([projectId]) => projectId === 'p2')).toBe(false)
+    expect(screen.getByText(/Where your automations stop on each of your accounts\. What a project starts by itself is on the/)).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Automations page' }))
     expect(host.openPage).toHaveBeenCalledWith('automations')
-    expect(screen.getByText(/The handle on the usage bar moves the same number/)).toBeTruthy()
-    expect(screen.queryByText(/work-queue/)).toBeNull()
+    expect(screen.getByText(/The handle on the usage card moves the same number/)).toBeTruthy()
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
-  test('a spend offset in tenths is a valid number of the field, and the arrows step it by a tenth', async () => {
-    const { host } = hostAnswering((_projectId, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, spendOffset: 7.1 } } : { ok: true, output: { ok: true } }))
+  test('a line in tenths is a valid number of the field, and the arrows step it by a tenth', async () => {
+    const { host } = scheduler(7.1)
     show(host)
     const offset = (await screen.findByLabelText('Spend offset')) as HTMLInputElement
     expect(offset.validity.valid).toBe(true)
@@ -60,8 +70,8 @@ describe('Settings → Scheduler', () => {
     expect(offset.value).toBe('7.2')
   })
 
-  test('the spend offset shows the loosest one, and a typed one is saved in every project once it rests, held to the reach of the bar', async () => {
-    const { host, runCommand } = hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, spendOffset: projectId === 'p1' ? 7.1428 : -3 } } : { ok: true, output: { ok: true } }))
+  test('a typed line is saved once it rests, held to the reach of the handle', async () => {
+    const { host, call } = scheduler(7.1428)
     show(host, [GEMSTACK, OTHER])
     const offset = (await screen.findByLabelText('Spend offset')) as HTMLInputElement
     expect(offset.value).toBe('7.1')
@@ -71,13 +81,12 @@ describe('Settings → Scheduler', () => {
     fireEvent.change(offset, { target: { value: '-200' } })
     fireEvent.blur(offset)
     expect(offset.value).toBe('-50')
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['offset', '--', '-50']))
-    expect(runCommand).toHaveBeenCalledWith('p1', ['offset', '--', '-50'])
-    // Typing is several changes: only the resting value is saved.
-    expect(runCommand.mock.calls.filter(([, args]) => args[0] === 'offset')).toHaveLength(2)
+    // Typing is several changes: only the resting value is saved, in the first project.
+    await waitFor(() => expect(saves(call)).toEqual([-50]))
+    expect(call).toHaveBeenCalledWith('p1', 'saveSpendOffset', { points: -50 })
   })
 
-  test('an offset that was saved says so, until it is changed again', async () => {
+  test('a line that was saved says so, until it is changed again', async () => {
     const { host } = scheduler()
     show(host)
     const offset = (await screen.findByLabelText('Spend offset')) as HTMLInputElement
@@ -87,35 +96,21 @@ describe('Settings → Scheduler', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  test('an offset the command refused says why, and the number shown is the saved one again', async () => {
-    const { host } = scheduler(() => ({ ok: false, error: 'not inside a git repository' }))
+  test('a save that was refused says why, and the number shown is the saved one again', async () => {
+    const { host } = scheduler(7, () => ({ ok: false, error: 'a line is a number of percentage points' }))
     show(host)
     const offset = (await screen.findByLabelText('Spend offset')) as HTMLInputElement
     fireEvent.change(offset, { target: { value: '20' } })
     fireEvent.blur(offset)
-    expect((await screen.findByRole('alert')).textContent).toBe('The spend offset was not saved: gemstack: not inside a git repository')
+    expect((await screen.findByRole('alert')).textContent).toBe('The spend offset was not saved: a line is a number of percentage points')
     expect(offset.value).toBe('7')
   })
 
-  test('projects holding different offsets: the loosest is shown and each other one is named with its own; projects that agree are not', async () => {
-    const offsets: Record<string, number> = { p1: 7, p2: -10.04 }
-    const { host } = hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, spendOffset: offsets[projectId] } } : { ok: true, output: { ok: true } }))
-    show(host, [GEMSTACK, OTHER])
-    await screen.findByLabelText('Spend offset')
-    expect(screen.getByText(/Shown: the loosest\. other is at -10; saving sets each of them to the same number\./)).toBeTruthy()
-    cleanup()
-    const { host: agreeing } = scheduler()
-    show(agreeing, [GEMSTACK, OTHER])
-    await screen.findByLabelText('Spend offset')
-    expect(screen.queryByText(/Shown: the loosest/)).toBeNull()
-  })
-
-  test('an offset save that could not even be asked says why, and the next one still saves', async () => {
+  test('a save that could not even be asked says why, and the next one still saves', async () => {
     let down = true
-    const { host, runCommand } = hostAnswering((projectId, args) => {
-      if (args[0] === 'status') return { ok: true, output: STATUS }
+    const { host, call } = scheduler(7, points => {
       if (down) throw new Error('Failed to fetch')
-      return { ok: true, output: { ok: true } }
+      return { ok: true, output: points }
     })
     show(host)
     const offset = (await screen.findByLabelText('Spend offset')) as HTMLInputElement
@@ -123,20 +118,15 @@ describe('Settings → Scheduler', () => {
     expect((await screen.findByRole('alert', undefined, { timeout: 3000 })).textContent).toBe('The spend offset was not saved: Failed to fetch')
     down = false
     fireEvent.change(offset, { target: { value: '21' } })
-    await waitFor(() => expect(runCommand.mock.calls.filter(([, args]) => args[0] === 'offset').map(([, args]) => args[2])).toEqual(['20', '21']), { timeout: 3000 })
+    await waitFor(() => expect(saves(call)).toEqual([20, 21]), { timeout: 3000 })
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
-  test('a project whose scheduler cannot be read is named with the reason, and the offset of the others still shows', async () => {
-    const { host } = hostAnswering(projectId => (projectId === 'p1' ? { ok: true, output: STATUS } : { ok: false, error: 'not inside a git repository' }))
-    show(host, [GEMSTACK, OTHER])
-    expect((await screen.findByRole('alert')).textContent).toBe('The scheduler of other could not be read: not inside a git repository')
-    expect((screen.getByLabelText('Spend offset') as HTMLInputElement).value).toBe('7')
-    cleanup()
-    // No project answered: no number to show, only why.
-    const { host: none } = hostAnswering(() => ({ ok: false, error: 'not inside a git repository' }))
-    show(none)
-    expect((await screen.findByRole('alert')).textContent).toBe('The scheduler of gemstack could not be read: not inside a git repository')
+  test('a line that cannot be read says so, with no number to show', async () => {
+    const { host, call } = scheduler()
+    call.mockImplementation(async () => ({ ok: false, error: 'not inside a git repository' }))
+    show(host)
+    expect((await screen.findByRole('alert')).textContent).toBe('Your line could not be read.')
     expect(screen.queryByLabelText('Spend offset')).toBeNull()
   })
 })

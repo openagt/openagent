@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { AccountsUsage, timeUntil } from './AgentAccounts.js'
+import { timeUntil } from './AgentAccounts.js'
 import { accountRows, firstAccount, runAccounts } from './accounts.js'
 import { InstallAgent } from './setup.js'
 
@@ -41,61 +41,21 @@ describe('Agent accounts', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  test("the usage card shows the added Claude accounts under the person's own bar and every Codex one, each by its agent's mark, and nothing with no other account", async () => {
-    const listed = {
-      claude: [{ name: 'This computer', who: 'Suleiman', own: true }, { name: 'Dani', own: false }],
-      codex: [{ name: 'This computer', who: 'Suleiman', own: true }, { name: 'Rom', own: false }],
-      notInstalled: [],
-    }
-    const used = {
-      claude: [{ name: 'This computer', windows: [{ window: 'seven_day', percentUsed: 22 }] }, { name: 'Dani', windows: [{ window: 'seven_day', percentUsed: 20 }], at: NOW - HOUR }],
-      codex: [{ name: 'This computer', windows: [{ window: 'seven_day', percentUsed: 9 }] }, { name: 'Rom', windows: [{ window: 'seven_day', percentUsed: 40 }] }],
-    }
-    const { host } = hostAnswering({ list: listed, usage: used })
-    const { unmount } = renderWithHost(<AccountsUsage />, host)
-    const rows = await screen.findByLabelText("Accounts' usage")
-    // Claude's own login is the bar above; Codex has none, so its own is a row too.
-    expect([...rows.children].map(row => row.textContent)).toEqual([expect.stringMatching(/^ClaudeDani20% this week·as of /), 'CodexSuleiman9% this week', 'CodexRom40% this week'])
-    expect(screen.getAllByRole('img', { name: 'Claude' })).toHaveLength(1)
-    expect(screen.getAllByRole('img', { name: 'Codex' })).toHaveLength(2)
-    unmount()
-    forgetRemembered()
-    const alone = hostAnswering({ list: { claude: [listed.claude[0]], codex: [{ ...listed.codex[0], signedOut: true }], notInstalled: [] }, usage: used })
-    const { container } = renderWithHost(<AccountsUsage />, alone.host)
-    await waitFor(() => expect(alone.callComputer).toHaveBeenCalledWith('usage', {}))
-    expect(container.textContent).toBe('')
-  })
-
-  test('the usage card says when an account resets: a limited one, and one whose window is full though no limit was hit yet', async () => {
-    const now = Date.now()
-    const listed = { claude: [{ name: 'This computer', own: true }, { name: 'Rom', own: false, limitedUntil: now + 2 * 24 * HOUR + 60_000 }, { name: 'Dani_4', own: false }, { name: 'Ada', own: false }], codex: [], notInstalled: [] }
-    const used = {
-      claude: [
-        { name: 'Dani_4', windows: [{ window: 'five_hour', percentUsed: 40, resetsAt: now + 2 * HOUR }, { window: 'seven_day', percentUsed: 100, resetsAt: now + 3 * HOUR + 60_000 }] },
-        { name: 'Ada', windows: [{ window: 'five_hour', percentUsed: 100, resetsAt: now + 2 * HOUR + 60_000 }, { window: 'seven_day', percentUsed: 30, resetsAt: now + 5 * 24 * HOUR }] },
-      ],
-      codex: [],
-    }
-    const { host } = hostAnswering({ list: listed, usage: used })
-    renderWithHost(<AccountsUsage />, host)
-    const rows = await screen.findByLabelText("Accounts' usage")
-    expect([...rows.children].map(row => row.textContent)).toEqual(['ClaudeRomlimited, resets in 2 days', 'ClaudeDani_4full, resets in 3 h 1 min', 'ClaudeAda5 h full, resets in 2 h 1 min'])
-  })
-
   test('a limit says when it frees: the one limited is said so, the first free one is in use and the one after it next', () => {
     const rows = accountRows(
       [
         { name: 'This computer', who: 'Suleiman', own: true, limitedUntil: NOW + 2 * HOUR },
-        { name: 'Dani', own: false },
-        { name: 'Old', own: false, limitedUntil: NOW - HOUR },
+        { name: 'Dani', own: false, mine: true },
+        { name: 'Old', own: false, mine: false, limitedUntil: NOW - HOUR },
       ],
       [{ name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 20 }] }],
       NOW,
     )
-    expect(rows.map(row => [row.name, row.state, row.limitedUntil])).toEqual([
-      ['Suleiman', 'limited', NOW + 2 * HOUR],
-      ['Dani', 'in-use', undefined],
-      ['Old', 'next', undefined],
+    // Whose each is: the caller's own unless a teammate shares it, and all of them on a machine of one person, where the list says nothing of it.
+    expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.mine])).toEqual([
+      ['Suleiman', 'limited', NOW + 2 * HOUR, true],
+      ['Dani', 'in-use', undefined, true],
+      ['Old', 'next', undefined, false],
     ])
     expect(rows[1]!.windows).toEqual([{ label: '5 h', percent: 3 }, { label: 'week', percent: 20 }])
   })
@@ -110,7 +70,7 @@ describe('Agent accounts', () => {
   })
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
-    const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, windows: [], ...more })
+    const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, mine: true, windows: [], ...more })
     const view = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true }), row('test', false), row('Suleiman', false)] }
     expect(runAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
     expect(firstAccount(view)?.name).toBe('test')
