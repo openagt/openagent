@@ -126,7 +126,7 @@ export function newsItems(text: string): NewsItem[] | undefined {
       close()
       thread = undefined
       if (changed) items.push({ kind: 'changed', place: { label: `issue #${changed[1]}`, url: changed[3]! }, title: changed[2]! })
-      if (merged) items.push({ kind: 'merged', ...(merged[4] !== undefined ? { login: merged[4] } : {}), place: { label: `pull request #${merged[1]}`, url: merged[3]! }, title: merged[2]!, tickets: [] })
+      if (merged) items.push({ kind: 'merged', ...(merged[4] !== undefined ? { login: merged[4] } : {}), place: { label: threadLabel('pull request', merged[1]!), url: merged[3]! }, title: merged[2]!, tickets: [] })
       continue
     }
     const closes = CLOSES.exec(line)

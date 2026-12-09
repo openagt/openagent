@@ -129,8 +129,8 @@ test("update-tickets' check: an issue that changed, a pull request that merged, 
   ].join('\n')
   expect(schedulerNews(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', row: 'update-tickets' } }))?.items).toEqual([
     { kind: 'changed', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, title: 'Frontend deploy sync' },
-    { kind: 'merged', login: 'suleimansh', place: { label: 'pull request #2650', url: 'https://github.com/o/r/pull/2650' }, title: 'An open page stays put', tickets: ['Frontend deploy sync'] },
-    { kind: 'merged', place: { label: 'pull request #2652', url: 'https://github.com/o/r/pull/2652' }, title: 'By a bot', tickets: ['2026-12-01_gone.md'] },
+    { kind: 'merged', login: 'suleimansh', place: { label: 'PR #2650', url: 'https://github.com/o/r/pull/2650' }, title: 'An open page stays put', tickets: ['Frontend deploy sync'] },
+    { kind: 'merged', place: { label: 'PR #2652', url: 'https://github.com/o/r/pull/2652' }, title: 'By a bot', tickets: ['2026-12-01_gone.md'] },
   ])
 })
 
