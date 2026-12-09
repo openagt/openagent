@@ -11,6 +11,8 @@ import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { RailTip } from './RailTip.js'
+import { UpdateMark, UpdateTip } from './UpdateMark.js'
+import { noticeWords, useUpdateNotice } from '../lib/update-notice.js'
 import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
@@ -24,6 +26,8 @@ import { ScrollArea } from './ui/scroll-area.js'
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
 // have no tooltips, which would only cover the column, whose head already names what the press is.
+// An update of OpenAgent is the gear's (Rom's pick D2, `lib/update-notice.ts`): a blue badge with an up
+// arrow, bobbing, while it starts again into it; a still blue dot after, until Settings › Updates is opened.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -80,6 +84,8 @@ export function ProjectRail({
   onPointSettings?: () => void
 }) {
   const label = useProjectLabel()
+  const update = useUpdateNotice()
+  const updateWords = noticeWords(update)
   const counts = waitingByProject(waiting)
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
@@ -134,8 +140,17 @@ export function ProjectRail({
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
-        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onPoint={onPointSettings} onClick={() => (scope !== null ? onSettings(PROJECT_SETTINGS, scope) : onSettings())}>
+        <FootPress
+          label={updateWords !== undefined ? <UpdateTip notice={update} /> : 'Settings'}
+          name={updateWords !== undefined ? `Settings, ${updateWords}` : 'Settings'}
+          lit={settingsShown}
+          tip={tips}
+          onPoint={onPointSettings}
+          onClick={() => (scope !== null ? onSettings(PROJECT_SETTINGS, scope) : onSettings())}
+        >
           <Settings className="size-5" aria-hidden />
+          {/* On the gear's top right corner, as the picture of a person has its dot. */}
+          <UpdateMark notice={update} className={update.updating ? 'absolute top-0.5 right-0.5' : 'absolute top-1.5 right-1.5'} />
         </FootPress>
         <PersonMenu compact onSettings={onSettings} />
       </div>
@@ -170,13 +185,13 @@ function RailPress({ label, name, lit, href, onClick, tip, onPoint, children }: 
 }
 
 /** A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, it is filled, with no bar: the bar is a picked project's. */
-function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }: { label: string; name: string; lit?: boolean; tip: boolean; onPoint?: (() => void) | undefined; onClick: () => void; children: ReactNode }) {
+function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }: { /** What its tip says. */ label: ReactNode; name: string; lit?: boolean; tip: boolean; onPoint?: (() => void) | undefined; onClick: () => void; children: ReactNode }) {
   const press = {
     'aria-label': name,
     ...(lit ? { 'aria-current': 'page' as const } : {}),
     // As wide as the rail, as a project's press: the square in its middle.
     className: 'group/press focus-ring flex w-full justify-center rounded-lg outline-none',
-    children: <span className={cn('flex size-10 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
+    children: <span className={cn('relative flex size-10 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
   }
   return (
     <Tipped tip={tip} label={label}>
@@ -186,6 +201,6 @@ function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }
 }
 
 /** A press, with its tooltip on the rail's right, or without one. */
-function Tipped({ tip, label, children }: { tip: boolean; label: string; children: ReactElement }) {
+function Tipped({ tip, label, children }: { tip: boolean; label: ReactNode; children: ReactElement }) {
   return tip ? <RailTip label={label}>{children}</RailTip> : children
 }

@@ -8,7 +8,7 @@ import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-m
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { TeamSettings } from './TeamSettings.js'
-import { PageSyncMark, UpdateSettings } from './UpdateSettings.js'
+import { UpdateRowMark, UpdateSettings } from './UpdateSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
 import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
@@ -54,7 +54,7 @@ interface Entry {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   /** The entry's settings. */
   body: ReactNode
-  /** What its row shows at its end: a status of the entry's (Updates: whether this page is in sync). */
+  /** What its row shows at its end: a status of the entry's (Updates: an update of OpenAgent, going or not seen yet). */
   status?: ReactNode
 }
 
@@ -320,7 +320,7 @@ function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | '
       title: 'Updates',
       icon: ArrowUpCircle,
       body: <UpdateSettings />,
-      status: <PageSyncMark />,
+      status: <UpdateRowMark />,
     },
     {
       id: SHORTCUTS_ENTRY,

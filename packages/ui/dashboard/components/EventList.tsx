@@ -120,7 +120,7 @@ interface ChatOfRows {
   acted: ReturnType<typeof whoActed>
   /** Who acted, when that is someone else than the session's person. */
   byOther: (by: By | undefined) => By | undefined
-  /** Where OpenAgent stopped the session to start again, by the row that shows its card (`restart-stop.ts`). */
+  /** Where OpenAgent stopped the session to restart, by the row that shows its card (`restart-stop.ts`). */
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
@@ -140,9 +140,9 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
   }
-  // OpenAgent's own stop, for an update or to start again: its card, who and when on hover, and whether the session went on.
+  // OpenAgent's own stop to restart: its card, who and when on hover, and whether the session went on. An update's is no row.
   const restart = chat.restarts.get(e)
-  if (restart) return <RestartCard stop={restart} hover={stoppedHover({ openagent: restart.updated ? 'update' : 'restart' }, e.at)} />
+  if (restart) return <RestartCard stop={restart} hover={stoppedHover({ openagent: 'restart' }, e.at)} />
   if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
   if (message !== null) {
     // The agent's reply, shown whole, and the last of a finished turn with its footer.

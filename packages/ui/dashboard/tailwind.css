@@ -358,7 +358,7 @@ html[data-pinned] body {
     background-position: 16.667% 0;
   }
 }
-/* The thin bar along the bottom of the card of a session OpenAgent paused to update or restart
+/* The thin bar along the bottom of the card of a session OpenAgent paused to restart
    (RestartCard.tsx), moving while it is away. */
 .restart-bar {
   animation: restart-bar 1.6s ease-in-out infinite;
@@ -369,6 +369,20 @@ html[data-pinned] body {
   }
   to {
     transform: translateX(300%);
+  }
+}
+/* The badge on the rail's Settings gear while OpenAgent starts again into an update (UpdateMark.tsx):
+   it bobs gently, up and back. */
+.update-bob {
+  animation: update-bob 1.6s ease-in-out infinite;
+}
+@keyframes update-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -2px;
   }
 }
 /* The chat's last row while the agent works (ToolCalls.tsx `LiveRow`), as T3 Code's: light passing
@@ -478,6 +492,9 @@ html[data-pinned] body {
   ::before,
   ::after {
     transition-duration: 0s !important;
+  }
+  .update-bob {
+    animation: none;
   }
   .text-shimmer {
     animation: none;

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { heardBuild, resetBuildWatch } from '../lib/build-watch.js'
+import { resetBuildWatch } from '../lib/build-watch.js'
+import { UpdateNoticeContext, type UpdateNotice } from '../lib/update-notice.js'
 import { refreshPreferences } from '../lib/preferences.js'
 import { forgetRemembered } from '../lib/use-async.js'
 
@@ -248,12 +249,23 @@ describe('the Settings list', () => {
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
 
-  test('the Updates row marks a page OpenAgent was updated under (#2637)', () => {
-    heardBuild('aaaa1111')
-    show('', 'p1')
+  test("the Updates row shows the rail gear's mark: the badge while OpenAgent updates, the dot after (#2637)", () => {
+    const list = (notice: UpdateNotice) => (
+      <UpdateNoticeContext.Provider value={notice}>
+        <ModulesContext.Provider value={MODULES}>
+          <SettingsList entry="" onEntry={() => {}} onClose={onClose} scope="p1" projects={PROJECTS as ProjectSummary[]} />
+        </ModulesContext.Provider>
+      </UpdateNoticeContext.Provider>
+    )
+    const { rerender, container } = render(list({ updating: false, see: () => {} }))
     expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
-    act(() => heardBuild('bbbb2222'))
-    expect(screen.getByRole('button', { name: 'Updates: OpenAgent was updated under this page' })).toBeTruthy()
+    rerender(list({ updating: true, see: () => {} }))
+    const going = screen.getByRole('button', { name: 'Updates: Updating OpenAgent' })
+    expect(going.querySelector('[data-update-mark="updating"]')).toBeTruthy()
+    expect(going.querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
+    rerender(list({ updating: false, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' }, see: () => {} }))
+    expect(screen.getByRole('button', { name: 'Updates: OpenAgent updated to bbbb222' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    expect(container.querySelectorAll('[data-update-mark]')).toHaveLength(1)
   })
 
   test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {

@@ -51,6 +51,7 @@ import { useActiveAgents } from './lib/use-working.js'
 import { workingInProjects } from './components/ProjectRail.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
+import { UpdateNoticeContext, useUpdateNoticeOf } from './lib/update-notice.js'
 import { useContextSet } from './lib/use-context-set.js'
 import { TriangleAlert } from 'lucide-react'
 import type { StartPicks } from './lib/started-from.js'
@@ -506,6 +507,8 @@ export function App() {
   // under it would only repeat one part, so a run's view is told the stream is lost only then.
   const daemon = useDaemonHealth()
   const healthy = daemon === 'answering'
+  // An update of OpenAgent, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
+  const updateNotice = useUpdateNoticeOf(!healthy)
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const pagesIn = (within: string | null) => {
@@ -743,6 +746,7 @@ export function App() {
     <ProjectLabelsContext.Provider value={labels}>
     <ShellProjectsContext.Provider value={projects}>
     <DaemonDown.Provider value={!healthy}>
+    <UpdateNoticeContext.Provider value={updateNotice}>
     {/* As tall as what the screen shows, never taller: a phone's 100vh reaches under its browser's
         bars, and the page then scrolled around the column that scrolls. */}
     {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
@@ -903,6 +907,7 @@ export function App() {
         go={go}
       />
     </SidebarProvider>
+    </UpdateNoticeContext.Provider>
     </DaemonDown.Provider>
     </ShellProjectsContext.Provider>
     </ProjectLabelsContext.Provider>

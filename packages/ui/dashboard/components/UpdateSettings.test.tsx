@@ -10,6 +10,7 @@ import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), checkCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn(), onKeepLatest: vi.fn(), setKeepLatest: vi.fn() }))
 vi.mock('../rpc/update.js', () => update)
 const { UpdateSettings } = await import('./UpdateSettings.js')
+const { UpdateNoticeContext } = await import('../lib/update-notice.js')
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
@@ -165,4 +166,19 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     act(() => heardBuild('bbbb2222'))
     expect(reload).not.toHaveBeenCalled()
   })
+})
+
+test("opened, the page sees the update the rail's gear marked: it says it, with what changed, and the mark goes", async () => {
+  update.onCheckoutUpdate.mockResolvedValue({ commit: NEXT, state: { step: 'idle' } })
+  const see = vi.fn()
+  render(
+    <UpdateNoticeContext.Provider value={{ updating: false, updated: { from: COMMIT, to: NEXT }, see }}>
+      <TeamContext.Provider value={{ team: { on: false }, reload: async () => {} }}>
+        <UpdateSettings />
+      </TeamContext.Provider>
+    </UpdateNoticeContext.Provider>,
+  )
+  expect(await screen.findByText('OpenAgent was updated from 012345678 to fedcba987.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'What changed' })).toBeTruthy()
+  expect(see).toHaveBeenCalled()
 })
