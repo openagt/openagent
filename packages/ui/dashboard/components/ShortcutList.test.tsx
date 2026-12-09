@@ -29,7 +29,7 @@ test('every shortcut is listed under where it works, with its keys as the keyboa
   expect(rows('Jump')).toEqual(['Open the marked place in a new tab = Ctrl Enter'])
   expect(rows('The message box')).toEqual(['Send; to a working agent, read at its next step = Enter', 'Start a new line = Shift Enter', 'Queue: read by a working agent after its turn = Ctrl Enter', "Bring back the session's message sent before, from an empty box = ↑", 'Go back to the message sent after it, then to the empty box = ↓'])
   expect(rows('A question')).toEqual(['Pick that answer = 1–9', 'Send the answer = Ctrl Enter'])
-  expect(rows('Settings')).toEqual(['Leave Settings, for the page it was opened over = Esc'])
+  expect(rows('Settings')).toEqual(['Leave Settings, for the page it was opened from = Esc'])
 })
 
 test('on a Mac the keys are ⌘ and ⇧', async () => {

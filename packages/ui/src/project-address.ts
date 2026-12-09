@@ -10,9 +10,8 @@
 
 /**
  * The words the dashboard keeps for itself, after a project's address and in its place: `new`,
- * a project's "New agent session" page (`/vike/new`; `/vike` is its Overview), and `settings` (#958),
- * where Settings was a page. Settings is a dialog over the page you are on now, carried as
- * `?settings=`; the old address still opens it, over the Overview. No module's page takes either.
+ * a project's "New agent session" page (`/vike/new`; `/vike` is its Overview), and `settings`,
+ * Settings' own address (`/settings/<entry>`, #2638). No module's page takes either.
  */
 export const NEW_SEGMENT = 'new'
 export const SETTINGS_SEGMENT = 'settings'

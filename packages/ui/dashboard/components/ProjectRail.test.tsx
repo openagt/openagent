@@ -114,11 +114,11 @@ describe('ProjectRail', () => {
     expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
     expect(rail.getAllByRole('button').slice(-3).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Search', 'Settings', 'the person'])
     fireEvent.click(rail.getByRole('button', { name: 'Settings' }))
-    expect(onSettings).toHaveBeenCalledWith('project')
+    expect(onSettings).toHaveBeenCalledWith('project', 'app-1')
     cleanup()
     const home = renderRail()
     fireEvent.click(home.rail.getByRole('button', { name: 'Settings' }))
-    expect(home.onSettings).toHaveBeenCalledWith(undefined)
+    expect(home.onSettings).toHaveBeenCalledWith()
   })
 })
 

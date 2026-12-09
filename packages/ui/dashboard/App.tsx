@@ -38,7 +38,7 @@ import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
-import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
+import { formatRoute, parseRoute, settingsPath, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
 import { WaitingContext, withoutRuns } from './lib/use-waiting.js'
@@ -189,17 +189,14 @@ export function App() {
     }
   }, [pageSegment, openagentIds, route, adjust])
 
-  /** An address as the shell writes it once the projects are read: an id is its project's name. */
-  const readAs = (address: string) => keepPageQuery(formatRoute(parseRoute(address, addresses), addresses), address.split('?')[1] ?? '')
-
   // Every navigation keeps the picked project, and one into another project's page, or into a
   // page in a named project, picks that project: the pages never show a project the select does not name.
   // A session's page, which has no project, keeps the project picked: it is listed under it.
   // A page about OpenAgent, with no row (Discover), is no project's, as Settings is (his ask,
-  // 12-02): its address names none (`/discover`), whichever was picked.
+  // 12-02): its address names none (`/discover`, `/settings/appearance`), whichever was picked.
   // From the column out over the page, it is the project of that column that is kept (`within`).
   const scoped = (next: Route, within = scope): Route => {
-    if (next.page !== undefined && openagentIds.has(next.page)) {
+    if (next.settings !== undefined || (next.page !== undefined && openagentIds.has(next.page))) {
       const { scope: _none, ...unscoped } = next
       return unscoped
     }
@@ -220,7 +217,7 @@ export function App() {
   // segment, which is the project just left's (a ticket of it), and one the picked project does
   // not have becomes the Overview.
   const selectScope = (next: string | null) => {
-    // A press on the rail leaves Settings, for that project's page or Home, and a page about OpenAgent (Discover), for their Overview.
+    // A press on the rail leaves Settings and a page about OpenAgent (Discover), for that project's Overview or Home.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
     if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
@@ -411,26 +408,25 @@ export function App() {
   // showed before it, and to the Overview when there is none (a link opened cold).
   const backFromSession = () => back(() => true, showDashboard)
 
-  // Settings (#958): a page in place of the page you are on, which waits under it in the address, its own query too;
-  // with `item`, at that page inside the entry. Moving between its entries, from its list or from a
-  // link inside one, replaces the address, so Back closes it rather than stepping through them.
-  // Opened over the page here, it closes by Back too: the page's own entry is there again, as the page left it.
+  // Settings (#958): a page of its own, `/settings/<entry>` (#2638), which names neither the page it
+  // was opened from nor the project picked there (#2639); with `item`, at that page inside the entry.
+  // Moving between its entries, from its list or from a link inside one, replaces the address, so
+  // Back closes it rather than stepping through them. Closed, it goes back to the page it was opened
+  // from, as the page left it; opened from a link, to the Overview.
+  // The project picked where it was opened is the one a project's entry opens on when it is given none.
+  const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
-    const { settingsItem: _item, ...rest } = route
-    const next = { ...rest, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings === undefined) navigate(next, { keepQuery: true })
-    else leaving(() => adjust(next))
+    const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
+    if (route.settings !== undefined) return leaving(() => adjust(next, ''))
+    setSettingsOver(scope)
+    navigate(next)
   }
   useShortcut('shortcuts', () => showSettings(SHORTCUTS_ENTRY))
-  const closeSettings = () => {
-    const { settings: _settings, settingsItem: _item, ...under } = route
-    const page = keepPageQuery(formatRoute(under, addresses), window.location.search)
-    back(address => readAs(address) === page, () => navigate(under, { keepQuery: true }))
-  }
+  const closeSettings = () => back(address => parseRoute(address, addresses).settings === undefined, showDashboard)
   // Settings as a page (his pick, 11-28): its list in the column, the entry in the main area; on a phone, one of them at a time.
   // Once what the address names is read: the project a project's entry opens on, and the entries the projects and their packages add.
   const settingsShown = route.settings !== undefined && addressesRead
-  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope, projects }
+  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope: settingsShown ? settingsOver : scope, projects }
 
   // A module's page (#1774): its own segment, in the picked project, like the Overview.
   const showPage = (segment: string) => {
@@ -459,6 +455,7 @@ export function App() {
         () => go(pageRoute(segment, path, inProject)),
       ),
     openSettings: (entry, item) => showSettings(entry, item),
+    settingsHref: settingsPath,
     startRun: async (inProject, prompt, opts) => {
       const result = await sendStart(inProject, prompt, startPicks(preferences))
       if (!result.ok) return result

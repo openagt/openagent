@@ -32,7 +32,7 @@ export interface UiHost {
   act(projectId: string, args: string[], command?: string): Promise<UiCommandResult>
   /** Call one function of the package's server part in the project (`@openagt/hooks/rpc`), its answer read as JSON. */
   call(projectId: string, name: string, input: object): Promise<UiCommandResult>
-  /** Open an entry of Settings over the page, by its id; with `item`, at that page inside it (a project's entry: the project's id). */
+  /** Open an entry of Settings, by its id; with `item`, at that page inside it (a project's entry: the project's id). */
   openSettings(entry: string, item?: string): void
   /** Start a run in the project with this prompt, with the person's own picks, and land on it: the run's id, or in words why there is none. */
   startRun(projectId: string, prompt: string): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
@@ -422,7 +422,7 @@ export interface ViewPlaces {
   /** An entry in Settings: the module's own settings. */
   'settings.section': {
     entry: {
-      /** Which entry this is: the shell's key, and its name in the address (`?settings=<id>`). */
+      /** Which entry this is: the shell's key, and its name in the address (`/settings/<id>`). */
       id: string
       title: string
       icon: UiIcon

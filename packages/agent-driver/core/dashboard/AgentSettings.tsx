@@ -47,7 +47,7 @@ export function AgentSettings() {
               <>
                 {' '}
                 <span className="text-warning">{missing.label} is not installed on this computer.</span>{' '}
-                <a href={`?settings=${ACCOUNTS_SETTINGS}`} onClick={inPlace(() => host.openSettings(ACCOUNTS_SETTINGS))} className="text-primary hover:underline">
+                <a href={host.settingsHref(ACCOUNTS_SETTINGS)} onClick={inPlace(() => host.openSettings(ACCOUNTS_SETTINGS))} className="text-primary hover:underline">
                   Install it in Accounts
                 </a>
                 .

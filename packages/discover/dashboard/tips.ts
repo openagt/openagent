@@ -47,7 +47,7 @@ export function useTips(projectId: string | undefined): Tip[] {
 
   const settings = (press: string, entry: string, item?: string): Pick<Tip, 'press' | 'href' | 'go'> => ({
     press,
-    href: `?settings=${entry}`,
+    href: host.settingsHref(entry, item),
     go: () => host.openSettings(entry, item),
   })
   const places: Record<TipId, Pick<Tip, 'press' | 'href' | 'go'> | undefined> = {

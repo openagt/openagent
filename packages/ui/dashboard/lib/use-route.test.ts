@@ -94,19 +94,25 @@ describe('useRoute', () => {
     }
   })
 
-  it('a new page opens at its top, its own page and another project\'s alike; Settings over the page and a change of the query alone leave the page where it was scrolled', () => {
+  it('a new page opens at its top, its own page, another project\'s and Settings alike; a change of the query alone leaves the page where it was scrolled', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     try {
       at('/my-repo/logs')
-      const { result } = renderHook(() => useRoute(projects))
+      const { result, rerender } = renderHook(() => useRoute(projects))
       act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
       act(() => result.current.go({ projectId: null, agentId: null, page: 'accounts' }))
       expect(scrollTo).toHaveBeenCalledWith(0, 0)
       scrollTo.mockClear()
-      act(() => result.current.go({ ...result.current.route, settings: 'general' }, { keepQuery: true }))
-      act(() => result.current.go({ projectId: null, agentId: null, page: 'accounts', settings: 'profile' }, { keepQuery: true }))
+      act(() => result.current.go({ projectId: null, agentId: null, settings: 'general' }))
+      expect(scrollTo).toHaveBeenCalledWith(0, 0)
+      act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+      scrollTo.mockClear()
+      at('/logs?q=races')
+      rerender()
+      act(() => result.current.go({ projectId: null, agentId: null, page: 'logs' }))
+      expect(window.location.search).toBe('')
       expect(scrollTo).not.toHaveBeenCalled()
     } finally {
       vi.restoreAllMocks()

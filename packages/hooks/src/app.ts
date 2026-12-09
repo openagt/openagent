@@ -147,7 +147,7 @@ export interface AppRoute {
 /** What a route's path may be: `/_`, then a name of lower-case words joined by dashes. */
 export const ROUTE_PATH = /^\/_[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
-/** What fixes an item: one of the module's own `ui.action`s, by its id, a page to open, or an entry of Settings to open, by its id (`?settings=<id>`). */
+/** What fixes an item: one of the module's own `ui.action`s, by its id, a page to open, or an entry of Settings to open, by its id (`/settings/<id>`). */
 export type AttentionFix = { label: string; action: string } | { label: string; href: string } | { label: string; settings: string }
 
 /** How a list marks an item at a glance: a question to answer, a pull request to merge, a branch never published, files never committed. */

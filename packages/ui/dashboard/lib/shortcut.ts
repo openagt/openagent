@@ -46,7 +46,7 @@ export const SHORTCUTS = {
   deletePrompt: { keys: ['Delete', 'Backspace'], where: 'Saved prompts', does: 'Delete the marked prompt' },
   savePrompt: { keys: ['Enter'], mod: true, where: 'Saved prompts', does: 'Save the prompt being written' },
   leaveCustomize: { keys: ['Escape'], where: 'Customizing the Overview', does: 'Leave Customize, as Done does' },
-  leaveSettings: { keys: ['Escape'], outsideFields: true, where: 'Settings', does: 'Leave Settings, for the page it was opened over' },
+  leaveSettings: { keys: ['Escape'], outsideFields: true, where: 'Settings', does: 'Leave Settings, for the page it was opened from' },
 } as const satisfies Record<string, Shortcut>
 
 export type ShortcutId = keyof typeof SHORTCUTS

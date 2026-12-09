@@ -88,17 +88,16 @@ describe('parseRoute', () => {
     expect(parse('/%E0%A4%A')).toEqual({ projectId: null, agentId: null, scope: '%E0%A4%A' })
   })
 
-  it('reads the Settings dialog over any page, by its entry', () => {
-    expect(parse('/?settings=agent')).toEqual({ projectId: null, agentId: null, settings: 'agent' })
-    expect(parse('/?settings=')).toEqual({ projectId: null, agentId: null, settings: '' })
-    expect(parse('/app/1-run?settings=skills')).toEqual({ projectId: 'app-a1', agentId: '1-run', scope: 'app-a1', settings: 'skills' })
-    expect(parse('/app/logs/x?settings=agent')).toEqual({ projectId: null, agentId: null, page: 'logs', pagePath: ['x'], scope: 'app-a1', settings: 'agent' })
-  })
-
-  it("reads the old Settings page's address as the dialog over the Overview (#958)", () => {
+  it('reads Settings at its own address, by its entry, with no page or project under it (#2638)', () => {
     expect(parse('/settings')).toEqual({ projectId: null, agentId: null, settings: '' })
     expect(parse('/settings/')).toEqual({ projectId: null, agentId: null, settings: '' })
     expect(parse('/settings/skills')).toEqual({ projectId: null, agentId: null, settings: 'skills' })
+    expect(parse('/settings/skills?all')).toEqual({ projectId: null, agentId: null, settings: 'skills' })
+  })
+
+  it('reads `?settings=` as nothing: the query is no address of Settings', () => {
+    expect(parse('/?settings=agent')).toEqual({ projectId: null, agentId: null })
+    expect(parse('/app/1-run?settings=skills&item=x')).toEqual({ projectId: 'app-a1', agentId: '1-run', scope: 'app-a1' })
   })
 
   it('names a project by its name only once the projects are known', () => {
@@ -109,14 +108,14 @@ describe('parseRoute', () => {
 })
 
 describe('a page inside a Settings entry, as a link from elsewhere names it', () => {
-  it('rides the address beside its entry, only while Settings is open, and goes when the page under it is kept', () => {
+  it('is the segment after its entry, encoded, and none with no entry', () => {
     const at = 'shop-b2/a & b?'
-    const route = parse(`/app/new?settings=skills&item=${encodeURIComponent(at)}`)
-    expect(route).toEqual({ projectId: 'app-a1', agentId: null, scope: 'app-a1', settings: 'skills', settingsItem: at })
+    const route = parse(`/settings/skills/${encodeURIComponent(at)}`)
+    expect(route).toEqual({ projectId: null, agentId: null, settings: 'skills', settingsItem: at })
+    expect(format(route)).toBe('/settings/skills/shop-b2%2Fa%20%26%20b%3F')
     expect(parse(format(route))).toEqual(route)
-    // Settings closed, no item; an item with no Settings is none.
-    expect(parse(`/app/new?item=${encodeURIComponent(at)}`)).toEqual({ projectId: 'app-a1', agentId: null, scope: 'app-a1' })
-    expect(keepPageQuery('/app', `?settings=skills&item=x&filter=open`)).toBe('/app?filter=open')
+    expect(format({ projectId: null, agentId: null, settings: '', settingsItem: at })).toBe('/settings')
+    expect(parse('/settings/skills/x/whatever')).toEqual({ projectId: null, agentId: null, settings: 'skills', settingsItem: 'x' })
   })
 })
 
@@ -141,10 +140,12 @@ describe('formatRoute', () => {
     expect(format({ projectId: 'a b-1', agentId: '1/d', scope: 'a b-1' })).toBe('/a%20b-1/1%2Fd')
   })
 
-  it('writes the Settings dialog after the page it is open over', () => {
-    expect(format({ projectId: null, agentId: null, settings: '' })).toBe('/?settings=')
-    expect(format({ projectId: 'app-a1', agentId: '1-run', scope: 'app-a1', settings: 'agent' })).toBe('/app/1-run?settings=agent')
-    expect(format({ projectId: null, agentId: null, scope: 'app-a1', settings: 'agent' })).toBe('/app?settings=agent')
+  it('writes Settings at its own address, whatever page and project the route names beside it (#2639)', () => {
+    expect(format({ projectId: null, agentId: null, settings: '' })).toBe('/settings')
+    expect(format({ projectId: null, agentId: null, settings: 'appearance' })).toBe('/settings/appearance')
+    expect(format({ projectId: 'app-a1', agentId: '1-run', scope: 'app-a1', settings: 'agent' })).toBe('/settings/agent')
+    expect(format({ projectId: null, agentId: null, scope: 'app-a1', settings: 'appearance' })).toBe('/settings/appearance')
+    expect(format({ projectId: null, agentId: null, settings: 'project', settingsItem: 'app-a1' })).toBe('/settings/project/app-a1')
   })
 
   it('round-trips', () => {
@@ -157,7 +158,8 @@ describe('formatRoute', () => {
       { projectId: 'shop-2def', agentId: '1-run', scope: 'shop-2def' },
       { projectId: 'a b-1', agentId: '1/d', scope: 'a b-1' },
       { projectId: null, agentId: null, settings: '' },
-      { projectId: 'app-a1', agentId: '1-run', scope: 'app-a1', settings: 'agent' },
+      { projectId: null, agentId: null, settings: 'agent' },
+      { projectId: null, agentId: null, settings: 'project', settingsItem: 'app-a1' },
       { projectId: null, agentId: null, scope: 'app-a1' },
       { projectId: null, agentId: null, page: 'tickets', pagePath: ['2026-07-20_thing.md', 'plan'], scope: 'app-a1' },
       { projectId: null, agentId: null, page: 'logs', pagePath: [] },
@@ -172,10 +174,10 @@ describe('formatRoute', () => {
 describe('the picked project (#1513)', () => {
   it("on a project's own page, the picked project is that project unless `?all` says every project shows", () => {
     expect(parse('/app/1-run?all')).toEqual({ projectId: 'app-a1', agentId: '1-run' })
-    expect(parse('/app/new?all&settings=agent')).toEqual({ projectId: 'app-a1', agentId: null, settings: 'agent' })
+    expect(parse('/app/new?all')).toEqual({ projectId: 'app-a1', agentId: null })
     expect(format({ projectId: 'app-a1', agentId: null, scope: 'shop-1abc' })).toBe('/app/new')
     expect(format({ projectId: 'app-a1', agentId: '1-run' })).toBe('/app/1-run?all')
-    expect(format({ projectId: 'app-a1', agentId: null, settings: 'agent' })).toBe('/app/new?all&settings=agent')
+    expect(format({ projectId: 'app-a1', agentId: null })).toBe('/app/new?all')
   })
 
   it('has no `?all` anywhere else, and no `?project=`', () => {
@@ -187,11 +189,8 @@ describe('the picked project (#1513)', () => {
   it("keeps what a page mirrored into the query, and drops what is the route's own", () => {
     expect(keepPageQuery('/app/tickets', '?q=races')).toBe('/app/tickets?q=races')
     expect(keepPageQuery('/', '?all')).toBe('/')
-    // Settings opening or closing over a page keeps the page's own query, and never a stale entry.
-    expect(keepPageQuery('/tickets?settings=agent', '?q=races')).toBe('/tickets?q=races&settings=agent')
-    expect(keepPageQuery('/tickets', '?q=races&settings=agent')).toBe('/tickets?q=races')
     // A project's own page says "every project" with a bare word, and drops it when one is picked.
-    expect(keepPageQuery('/app/new?all', '?settings=agent')).toBe('/app/new?all')
-    expect(keepPageQuery('/app/new?settings=', '?all')).toBe('/app/new?settings=')
+    expect(keepPageQuery('/app/new?all', '?q=races')).toBe('/app/new?q=races&all')
+    expect(keepPageQuery('/app/new', '?all&q=races')).toBe('/app/new?q=races')
   })
 })
