@@ -6,6 +6,7 @@ import { resetRunHostsForTest } from '../lib/run-hosts.js'
 import { gear, hoverTooltip, imageStore, linePress, openMenu } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { forgetRemembered } from '../lib/use-async.js'
+import { Unreachable } from '../lib/rpc.js'
 import type { UiPrompt, UiPromptSaveProps } from '../module/index.js'
 
 // Preferences are the shared daemon store; stub them so the composer reads a fixed value.
@@ -781,6 +782,15 @@ describe('images', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove image 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, images: [kept(2)] })
+  })
+
+  test('a keep OpenAgent refused says why on its tile; only one that never reached it asks whether OpenAgent is running', async () => {
+    sendImage.mockRejectedValueOnce(new Error('the call input is too large')).mockRejectedValueOnce(new Unreachable())
+    renderComposer({ inAgent: true })
+    drop([image('big.png')])
+    expect(await screen.findByRole('img', { name: 'Image 1: The image could not be kept: the call input is too large' })).toBeTruthy()
+    drop([image('later.png')])
+    expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept: is OpenAgent running?' })).toBeTruthy()
   })
 
   test('the X on a tile takes it out; a paste of words is the editor\'s, a kind the agent cannot read is refused on its tile, and a drop of no image says so', async () => {

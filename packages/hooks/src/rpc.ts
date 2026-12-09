@@ -96,29 +96,38 @@ export interface ModuleOn {
 export type RpcKind = 'read' | 'act'
 
 /**
- * One function of a module's server part: called with a JSON object, bounded in size, its answer
- * JSON. A project's module's is called in one project (`RpcHost`); the input's `agentId`, when it
- * has one, names the run the call is about. A module of the computer's is called in none, and
- * handed only what every function is (`RpcComputerHost`).
+ * One function of a module's server part: called with a JSON object, bounded in size
+ * ({@link RpcOptions.maxInput}), its answer JSON. A project's module's is called in one project
+ * (`RpcHost`); the input's `agentId`, when it has one, names the run the call is about. A module of
+ * the computer's is called in none, and handed only what every function is (`RpcComputerHost`).
  */
-export interface RpcFunction<I extends object = object, O = unknown, H extends RpcComputerHost = RpcHost> {
+export interface RpcFunction<I extends object = object, O = unknown, H extends RpcComputerHost = RpcHost> extends RpcOptions {
   (host: H, input: I): Promise<O>
   /** Whether it only reads ({@link read}) or changes something ({@link act}). */
   readonly rpc: RpcKind
 }
 
-function wrapped<I extends object, O, H extends RpcComputerHost>(rpc: RpcKind, fn: (host: H, input: I) => Promise<O>): RpcFunction<I, O, H> {
-  return Object.assign((host: H, input: I) => fn(host, input), { rpc })
+/** What a function says of itself beside whether it reads or acts. */
+export interface RpcOptions {
+  /**
+   * The most its input may be, as JSON, in characters: for one that takes a payload whole (an
+   * image's bytes, in base64). Without it, the bound every call has, which fits what a page asks with.
+   */
+  readonly maxInput?: number
+}
+
+function wrapped<I extends object, O, H extends RpcComputerHost>(rpc: RpcKind, fn: (host: H, input: I) => Promise<O>, options: RpcOptions): RpcFunction<I, O, H> {
+  return Object.assign((host: H, input: I) => fn(host, input), { ...options, rpc })
 }
 
 /** A function that only reads. */
-export function read<I extends object, O, H extends RpcComputerHost = RpcHost>(fn: (host: H, input: I) => Promise<O>): RpcFunction<I, O, H> {
-  return wrapped('read', fn)
+export function read<I extends object, O, H extends RpcComputerHost = RpcHost>(fn: (host: H, input: I) => Promise<O>, options: RpcOptions = {}): RpcFunction<I, O, H> {
+  return wrapped('read', fn, options)
 }
 
 /** A function that changes something: what was read of the project's data is read anew after it. */
-export function act<I extends object, O, H extends RpcComputerHost = RpcHost>(fn: (host: H, input: I) => Promise<O>): RpcFunction<I, O, H> {
-  return wrapped('act', fn)
+export function act<I extends object, O, H extends RpcComputerHost = RpcHost>(fn: (host: H, input: I) => Promise<O>, options: RpcOptions = {}): RpcFunction<I, O, H> {
+  return wrapped('act', fn, options)
 }
 
 /** Whether `value` is a function wrapped by {@link read} or {@link act}, and which: undefined for anything else. */

@@ -98,6 +98,7 @@ export const nothing = read(async () => undefined)
 export const throws = read(async () => { throw new Error('broken read') })
 export const hangs = read(() => new Promise(() => {}))
 export const claim = act(async (host, input) => ({ claimed: input.id }))
+export const keep = act(async (host, input) => ({ kept: input.data.length }), { maxInput: 64 * 1024 })
 export const plain = async () => 'not wrapped'
 export default { echo }`,
     )
@@ -111,6 +112,9 @@ export default { echo }`,
     for (const name of ['missing', 'plain', 'default', 'toString']) assert.deepEqual(await callModuleFunction(file, name, host, {}), { ok: false, error: `the module has no function ${name}` })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, ['x']), { ok: false, error: 'a call takes an object' })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, { big: 'x'.repeat(MAX_CALL_INPUT) }), { ok: false, error: 'the call input is too large' })
+    // One that takes a payload says how large: more than any call takes, and no more than it says.
+    assert.deepEqual(await callModuleFunction(file, 'keep', host, { data: 'x'.repeat(MAX_CALL_INPUT) }), { ok: true, output: { kept: MAX_CALL_INPUT } })
+    assert.deepEqual(await callModuleFunction(file, 'keep', host, { data: 'x'.repeat(64 * 1024) }), { ok: false, error: 'the call input is too large' })
 
     const broken = join(dir, 'broken.mjs')
     await writeFile(broken, 'export const echo = ')

@@ -90,6 +90,8 @@ is installed from outside a checkout yet:
   reads it with `settings.get`, and a person never has to write a file.
 - **The server part**: `export const list = read(async (host, input) => …)` in `src/server.ts`, called
   from the UI part with `rpcClient<typeof import('../src/server.js')>(host).list(projectId, input)`.
+  A call's input is up to 16 KB of JSON; one that takes a payload whole (an image) says how much:
+  `act(fn, { maxInput })`.
 - **Tests**: `@openagt/hooks/testing` has fakes of everything a hook is given, and
   `@openagt/ui/module/testing` renders a UI part alone.
 - **Examples**, small to large: [`discover`](../discover) (a page and a card),
