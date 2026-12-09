@@ -16,15 +16,15 @@ export function RestartCard({ stop, hover }: { stop: RestartStop; hover: string 
   const { from, to } = stop.commits
   const Icon = stop.wentOn ? (stop.updated ? CircleArrowUp : RotateCw) : LoaderCircle
   return (
-    <div {...(stop.wentOn ? {} : { role: 'status' })} data-testid="restart-card" className="relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-[12px] border border-border px-3 py-2.5 font-sans">
-      <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] bg-muted text-muted-foreground">
+    <div {...(stop.wentOn ? {} : { role: 'status' })} data-testid="restart-card" className="relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg border border-border px-3 py-2 font-sans">
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
         <Icon aria-hidden className={stop.wentOn ? 'size-4' : 'size-4 animate-spin'} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <Hovered hover={hover} className="min-w-0 truncate text-[13.5px] font-medium text-foreground">
+        <Hovered hover={hover} className="min-w-0 truncate text-sm font-medium text-foreground">
           {restartTitle(stop)}
         </Hovered>
-        <Hovered hover={restartEnded(stop)} className="min-w-0 text-[12.5px] text-muted-foreground">
+        <Hovered hover={restartEnded(stop)} className="min-w-0 text-xs text-muted-foreground">
           {restartSaid(stop)}
         </Hovered>
       </div>
@@ -47,7 +47,7 @@ function WhatChanged({ from, to }: { from: string; to: string }) {
   }
   return (
     <Popover onOpenChange={read}>
-      <PopoverTrigger className="shrink-0 rounded-md px-2 py-1 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground">What changed</PopoverTrigger>
+      <PopoverTrigger className="shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">What changed</PopoverTrigger>
       <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))]">
         {commits === undefined ? (
           <p className="text-xs text-muted-foreground">Reading the commits…</p>
