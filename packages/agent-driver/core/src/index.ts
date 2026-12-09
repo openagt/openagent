@@ -5,7 +5,7 @@ export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyO
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
 // What an adapter package builds its driver with: the event stream, the framing and stop
 // signals, and reading a file back (the log and the end of a turn are exported above).
-export { makeEmit, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX } from './session-support.js'
+export { makeEmit, promptExtras, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX } from './session-support.js'
 export { ConversationGoneError, continuingTurn } from './gone.js'
 export { readyPrompt } from './ready-prompt.js'
 // The run's record (#2394, decision 15): its card and its diary, how they read and are written.

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
-import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Options for {@link CodexDriver}. */
@@ -308,11 +308,7 @@ export class CodexSession implements DriverSession {
         cwd: this.cwd,
         env: agentEnv(env, this.log),
         prompt: text,
-        ...(opts.added !== undefined ? { added: opts.added } : {}),
-        ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
-        ...(opts.skills !== undefined ? { skills: opts.skills } : {}),
-        ...(opts.images !== undefined ? { images: opts.images } : {}),
-        ...(opts.by !== undefined ? { by: opts.by } : {}),
+        ...promptExtras(opts),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, opts.signal),

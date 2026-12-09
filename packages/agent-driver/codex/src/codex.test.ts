@@ -153,10 +153,11 @@ test('a text attached to a prompt and a sentence added after it reach Codex as o
   const events: DriverEvent[] = []
   let seen: Seen | undefined
   const session = await new CodexDriver({ spawn: fakeAppServer({}, s => (seen = s)) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
-  await session.prompt('/answer-comments', { attached: 'Found:\n[1]', added: 'Commit your work.' })
+  await session.prompt('/answer-comments', { attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
   const turn = seen!.messages.find(m => m['method'] === 'turn/start')!['params'] as { input: { text: string }[] }
-  assert.equal(turn.input[0]!.text, '/answer-comments\n\nFound:\n[1]\n\nCommit your work.')
-  assert.deepEqual(events.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]', added: 'Commit your work.' })
+  assert.equal(turn.input[0]!.text, '/answer-comments\n\nFound:\n[1]\n\nBrings comments.\n\nCommit your work.')
+  // What the scheduler's check found, named apart as well: the agent reads it only in the attached text.
+  assert.deepEqual(events.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
 })
 
 test('a Codex turn streams its messages word by word, what each tool call did, and its thoughts', async () => {

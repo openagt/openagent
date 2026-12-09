@@ -91,3 +91,29 @@ test("a new issue, the answer-issue check's: who opened it, its number and its t
     { kind: 'issue', login: 'suleimansh', place: { label: 'issue #2610', url: 'https://github.com/o/r/issues/2610' }, title: 'Automations: the two "/triage" rows' },
   ])
 })
+
+// The three sessions the scheduler started on 2026-12-09 that showed no bubble (their drivers did not record what the
+// check found): their first messages as their logs have them, with `found` as the drivers now record it.
+const BRINGS = 'OpenAgent brings you new comments on your pull requests, and what whoever called you on an issue or a pull request writes there next, as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+const started = (prompt: string, found: string, by: { openagent: 'scheduler'; row: string; for?: string }) => driver({ type: 'start', prompt, attached: `${found}\n\n${BRINGS}`, found, by })
+
+test('a session started for a call in a discussion: who called, the discussion, the words; not what the agent is told of where to answer', () => {
+  const found = `${FOUND}\nYou are called on discussion #3869 (https://github.com/vikejs/vike/discussions/3869), "Benchmark review: is this Vike setup (vike-react, Hono) the one you recommend?":\n- @brillout commented (https://github.com/vikejs/vike/discussions/3869#discussioncomment-20259474):\n@brillout-agent answer\n\nAnswer in the discussion, in the thread of the comment that called you, where its writer reads it: \`github comment 3869 --reply-to <that comment's address> --body "<text>"\`; a call in the discussion's own text, with no --reply-to.`
+  expect(schedulerNews(started('/reply', found, { openagent: 'scheduler', row: 'reply', for: 'brillout' }))?.items).toEqual([
+    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'discussion #3869', url: 'https://github.com/vikejs/vike/discussions/3869#discussioncomment-20259474' }, body: '@brillout-agent answer' },
+  ])
+})
+
+test('a session started for a call on an issue: who called, the issue, the words', () => {
+  const found = `${FOUND}\nYou are called on issue #695 (https://github.com/vikejs/vike/issues/695), "[HTML placeholders for asset injection] Improve DX, performance, and docs":\n- @brillout commented (https://github.com/vikejs/vike/issues/695#issuecomment-7546261300):\n@brillout-agent do it`
+  expect(schedulerNews(started('/reply', found, { openagent: 'scheduler', row: 'reply', for: 'brillout' }))?.items).toEqual([
+    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'issue #695', url: 'https://github.com/vikejs/vike/issues/695#issuecomment-7546261300' }, body: '@brillout-agent do it' },
+  ])
+})
+
+test('a session started for a new issue: who opened it, its number and its title', () => {
+  const found = `${FOUND}\nA new issue: #2636, "Root project page URL" (https://github.com/openagt/openagent/issues/2636), opened by @brillout, who can write to the project.`
+  expect(schedulerNews(started('/answer-issue', found, { openagent: 'scheduler', row: 'answer-issue' }))?.items).toEqual([
+    { kind: 'issue', login: 'brillout', place: { label: 'issue #2636', url: 'https://github.com/openagt/openagent/issues/2636' }, title: 'Root project page URL' },
+  ])
+})

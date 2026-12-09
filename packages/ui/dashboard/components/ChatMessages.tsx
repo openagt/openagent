@@ -399,8 +399,8 @@ function NewsItemView({ item }: { item: NewsItem }) {
         <ul className="mt-1 flex flex-col gap-0.5">
           {item.lines.map((line, at) => (
             <li key={at} className="flex items-start gap-1.5">
-              {/* A red check is red, a conflict yellow: in the line's height, before its words. */}
-              <span className="flex h-[1lh] shrink-0 items-center">{line.what === 'check' ? <CircleX aria-label="Failed" className="size-3.5 text-danger" /> : <TriangleAlert aria-label="Conflict" className="size-3.5 text-warning" />}</span>
+              {/* A red check is red, a conflict yellow: centered on the first line of its words, a line of the chat's text (`1lh` of its size, not of the bubble's small one). */}
+              <span className="flex h-[1lh] shrink-0 items-center text-chat">{line.what === 'check' ? <CircleX aria-label="Failed" className="size-3.5 text-danger" /> : <TriangleAlert aria-label="Conflict" className="size-3.5 text-warning" />}</span>
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 <Markdown text={line.text} />
               </div>

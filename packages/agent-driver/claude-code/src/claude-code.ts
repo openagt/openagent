@@ -8,7 +8,7 @@ import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverQuota, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -225,11 +225,7 @@ export class ClaudeCodeSession implements DriverSession {
         cwd: this.cwd,
         env: this.envOf(env),
         prompt: said,
-        ...(sent.added !== undefined ? { added: sent.added } : {}),
-        ...(sent.attached !== undefined ? { attached: sent.attached } : {}),
-        ...(sent.skills !== undefined ? { skills: sent.skills } : {}),
-        ...(sent.images !== undefined ? { images: sent.images } : {}),
-        ...(sent.by !== undefined ? { by: sent.by } : {}),
+        ...promptExtras(sent),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),

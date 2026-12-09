@@ -1,9 +1,9 @@
 import { createInterface } from 'node:readline'
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
-import { promptSent, startEvent } from './session-support.js'
+import { promptSent, startEvent, type PromptExtras } from './session-support.js'
 import { appendInbox, imagesOf, takeInbox } from './inbox.js'
-import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type ListedSkill, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each
@@ -109,23 +109,17 @@ export interface SteeredMessage {
   by?: By
 }
 
-/** How to run one agent-CLI invocation. */
-export interface RunCliSessionOptions {
+/**
+ * How to run one agent-CLI invocation. What the caller says around the prompt ({@link PromptExtras}: the text it
+ * hands over, the sentence after it, the skills, the images, who it is from) the `start` event names apart; the
+ * parser hands the images to the agent.
+ */
+export interface RunCliSessionOptions extends PromptExtras {
   bin: string
   args: string[]
   cwd: string
   env: NodeJS.ProcessEnv
   prompt: string
-  /** The sentence the caller adds after the prompt; the `start` event names it apart. */
-  added?: string
-  /** The text the caller hands over with the prompt; the `start` event names it apart. */
-  attached?: string
-  /** The skills the caller gave the agent with the prompt; the `start` event names them. */
-  skills?: ListedSkill[]
-  /** The images the prompt goes with, by their names in the image store; the `start` event names them. The parser hands them to the agent. */
-  images?: string[]
-  /** Who the prompt is from; the `start` event names them. */
-  by?: By
   /** What goes to the CLI's stdin, for a CLI that reads the prompt wrapped. Default the prompt with the attached text and the added sentence after it. Unused when the parser converses. */
   stdin?: string
   spawn: SpawnLike
