@@ -168,9 +168,9 @@ test("a ticket sync: a changed issue and a merged pull request, each with its ti
     />,
   )
   const [sync, unread] = screen.getAllByRole('group', { name: 'Message from the scheduler' })
-  expect(sync!.textContent).toBe('Changed on GitHub ·issue #2637Frontend deploy sync@suleimansh mergedpull request #2650An open page stays putCloses the ticket Frontend deploy sync')
+  expect(sync!.textContent).toBe('Changed on GitHub ·issue #2637Frontend deploy sync@suleimansh mergedPR #2650An open page stays putCloses the ticket Frontend deploy sync')
   expect(within(sync!).getByRole('link', { name: 'issue #2637' }).getAttribute('href')).toBe('https://github.com/o/r/issues/2637')
-  expect(within(sync!).getByRole('link', { name: 'pull request #2650' }).getAttribute('href')).toBe('https://github.com/o/r/pull/2650')
+  expect(within(sync!).getByRole('link', { name: 'PR #2650' }).getAttribute('href')).toBe('https://github.com/o/r/pull/2650')
   expect(unread!.textContent).toBe('Nothing was imported yet: this is the first import.')
 })
 
