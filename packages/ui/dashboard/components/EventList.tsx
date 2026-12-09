@@ -511,12 +511,12 @@ export function EventList({
       <MessageScroller className="isolate flex-1">
         <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
           {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
-          {/* The chat's column: 16 in on a phone, 20 on a desktop, its words 4 in from the message box's edges, as T3 Code's are. */}
+          {/* The chat's column: 16 in on a phone, 32 on a desktop, its words 16 in from the message box's edges, as Claude Code on the web's are (his pick, 12-09): the box is the wider of the two. */}
           {/* In a pane the column fills the pane, at any width it is given, and its right padding is
               less by the scroll bar's room (`--log-gutter`), so it stands as far from both of its edges. */}
           <MessageScrollerContent
             spacerClassName="order-last"
-            className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(5)-var(--log-gutter,0px))] md:pl-5' : 'mx-auto max-w-3xl px-4 md:px-5')}
+            className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(8)-var(--log-gutter,0px))] md:pl-8' : 'mx-auto max-w-3xl px-4 md:px-8')}
           >
             {/* First in the page, so never the row the browser keeps in place when a row above
                 it grows: a steps line opened at the log's end opens under the line, the line

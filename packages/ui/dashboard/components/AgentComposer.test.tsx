@@ -49,7 +49,9 @@ vi.mock('./Composer.js', async () => {
       <span data-testid="composer-setup" data-said={props.setup?.said} data-short={props.setup?.short?.words} data-warn={props.setup?.warn === true}>{props.setup?.lines}</span>
       <span data-testid="composer-controls">{props.controls}</span>
       <span data-testid="composer-files">{props.attached?.join(', ')}</span>
-      {props.sessionRow}
+      <span data-testid="composer-ran-on">{props.ranOn}</span>
+      <span data-testid="composer-row-end">{props.rowEnd}</span>
+      <span data-testid="composer-on-box">{props.onBox}</span>
     </div>
     )
   })
@@ -91,10 +93,12 @@ describe('AgentComposer column', () => {
   })
 })
 
-describe('AgentComposer row', () => {
-  test('the row it is given goes to the composer, which draws it above the box', () => {
-    renderComposer({ row: <span>the session's row</span> })
-    expect(screen.getByText("the session's row")).toBeTruthy()
+describe('AgentComposer: what the session says at its box', () => {
+  test('where it runs, when not here, and its next step go to the composer: the step\'s label for the right end of the row under the box, its card for the box', () => {
+    renderComposer({ ranOn: <span>a host</span>, step: { label: <span>the step's label</span>, card: <span>the step's card</span> } })
+    expect(screen.getByTestId('composer-ran-on').textContent).toBe('a host')
+    expect(screen.getByTestId('composer-row-end').textContent).toBe("the step's label")
+    expect(screen.getByTestId('composer-on-box').textContent).toBe("the step's card")
   })
 })
 

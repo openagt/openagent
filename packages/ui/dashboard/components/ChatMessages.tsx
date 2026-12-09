@@ -134,7 +134,7 @@ function MessageBox({ text, label }: { text: string; label: string }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   return (
-    <div role="group" aria-label={label} className="max-w-[80%] min-w-0 rounded-box bg-card p-3 shadow-sm ring-1 ring-hairline">
+    <div role="group" aria-label={label} className="max-w-[85%] min-w-0 rounded-lg bg-(--sent) px-4 py-3">
       {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
       <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
         <Markdown text={text} typed />

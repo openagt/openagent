@@ -1,14 +1,13 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '../lib/utils.js'
-import type { ProjectError, ProjectSummary, Waiting } from '../../src/index.js'
+import type { ProjectError, ProjectSummary } from '../../src/index.js'
+import { SESSIONS_ID } from '../../src/project-address.js'
 import { StartAgentForm } from './StartAgentForm.js'
 import { NewSessionBar } from './NewSessionBar.js'
 import { ComposerShape } from './Composer.js'
 import { TopBar } from './Panes.js'
-import { ProjectErrorBanner } from './ProjectErrorBanner.js'
-import { WaitingList } from './WaitingList.js'
+import { ProjectErrorLines } from './ProjectErrorLines.js'
 import { ProjectItemsLine } from './Attention.js'
-import { ScrollArea } from './ui/scroll-area.js'
 import type { StartPicks } from '../lib/started-from.js'
 import { useIsMobile } from '../lib/use-mobile.js'
 
@@ -16,22 +15,22 @@ import { useIsMobile } from '../lib/use-mobile.js'
 // one appends an agent to the rail and adds that agent's own view (AgentView) alongside, and this
 // page stays put, so you can launch again.
 //
-// The box to start an agent is what the page is for: with nothing waiting, from 768px up it stands at
-// the page's optical centre under the page's question. What waits on the person (#1455 item 4), the Human
-// Queue's own rows, comes first, in the chat's column, and the box at the bottom, where an agent's
-// message box is; so on a phone. Starting a run carries the box to its place on the run's page (StartAgentForm). The
+// The box to start an agent is what the page is for, and the page holds nothing else (his pick): the
+// page's question, the box under it, and under the box what the project needs fixed, a quiet line
+// each. From 768px up the three stand as one group in the page's middle, a little above its centre;
+// on a phone the box is at the bottom, in the thumb's reach, and the question in the middle of the
+// room over it. What waits on the person is not here: it is the sidebar's "Waiting on you" and the
+// Overview. Starting a run carries the box to its place on the run's page (StartAgentForm). The
 // project's Docs are not here: they are the Docs pane (Panes), on this page as on an agent's.
 export function ProjectHome({
   projectId,
   projectName,
-  waiting,
   onAgentStarted,
   files,
   context,
   addContext,
   removeContext,
   toggleContext,
-  onOpenAgent,
   errors,
   projects,
   onPickProject,
@@ -43,8 +42,6 @@ export function ProjectHome({
   onPickProject: (projectId: string) => void
   /** The project's name, for the launcher's chip; absent until the projects are read. */
   projectName?: string | null | undefined
-  /** The Human Queue, already only the project picked in the sidebar's (#1513) when one is picked. */
-  waiting: readonly Waiting[]
   /** Carries the started agent's id through to the shell; dropping it is what #1169 was. */
   onAgentStarted?: ((intent: string, agentId: string, runsOn?: string, picks?: StartPicks) => void) | undefined
   files: string[]
@@ -53,95 +50,53 @@ export function ProjectHome({
   addContext: (path: string) => void
   removeContext: (path: string) => void
   toggleContext: (path: string) => void
-  /** Open the session a row is about (#1455 item 4) — possibly another project's. */
-  onOpenAgent: (projectId: string, agentId: string) => void
   /** What the daemon currently finds wrong with the project (#1500), off the shell's project list. */
   errors?: ProjectError[] | undefined
 }) {
-  // The list comes first, the box at the foot: while something waits, and on a phone.
-  const isMobile = useIsMobile()
-  const listFirst = waiting.length > 0 || isMobile
-  // The room the top bar and its notices take, written for the page to start under it, as an
-  // agent's page does (ChatPane, `--chat-top`).
-  const room = useRef<HTMLDivElement>(null)
-  const top = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const read = () => room.current!.style.setProperty('--home-top', `${top.current!.getBoundingClientRect().height}px`)
-    read()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(read)
-    observer.observe(top.current!)
-    return () => observer.disconnect()
-  }, [])
+  const noProject = projectId === SESSIONS_ID
   return (
-    <div ref={room} data-testid="home-room" className="relative isolate flex min-h-0 flex-1 flex-col">
-      {/* Over the page's top, as an agent's page has it: what scrolls under it shows through, blurred.
-          It stops short of the list's scroll bar (ui/scroll-area, 10 wide), which is drawn over the
-          page's whole height; only the bar's row, its icons and its line, crosses it, to the page's
-          edge: its icons stand where a session's page has them. */}
-      <div ref={top} data-testid="home-top" className="absolute top-0 right-2.5 left-0 z-20 bg-background/80 backdrop-blur-md">
-        <div data-testid="home-top-row" className="-mr-2.5">
-          <NewSessionBar />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <NewSessionBar />
+      <Middle question={noProject ? 'What should we work on?' : `What should we build in ${projectName ?? projectId}?`}>
+        <StartAgentForm
+          projectId={projectId}
+          projectName={projectName}
+          onAgentStarted={onAgentStarted}
+          files={files}
+          context={context}
+          addContext={addContext}
+          removeContext={removeContext}
+          toggleContext={toggleContext}
+          onPickProject={onPickProject}
+        />
+        {/* What the project needs, 12 under the box's row (the form keeps 16 under itself), on the box's edges; with nothing to say, no room is kept. */}
+        <div data-testid="home-notices" className="mx-auto -mt-1 flex w-full max-w-3xl flex-col gap-2 px-4 pb-4 empty:hidden">
+          {/* What holds back the agents started on the project first, then what a press fixes. */}
+          <ProjectErrorLines errors={errors} />
+          <ProjectItemsLine projectId={projectId} />
         </div>
-        {/* Above everything: what a project needs fixed holds back the agents started on it. */}
-        <ProjectErrorBanner errors={errors} />
-      </div>
-      {/* What waits for the person comes first, and the box under it, at the bottom, as an agent's
-          page has its chat (his pick); so on a phone, where the box is in the thumb's reach. With
-          nothing waiting, from 768px up the box stands where the eye lands. No question stands over the
-          box (his pick): the bar names the page, and the box says what it is for. The column keeps a scroll bar's room at its right, as the chat's does
-          (ChatPane), so the box stands on a session's box's edges and is carried without a sideways step. */}
-      <div className="scrollbar-thin scrollbar-gutter-stable flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {/* With nothing waiting the list is empty, so what the project needs stands in the room over the box: at the page's top either way. */}
-        {!listFirst && (
-          <Lift>
-            <ProjectItemsLine projectId={projectId} />
-          </Lift>
-        )}
-        <div className={cn('shrink-0', listFirst && 'order-last')}>
-          <StartAgentForm
-            projectId={projectId}
-            projectName={projectName}
-            onAgentStarted={onAgentStarted}
-            files={files}
-            context={context}
-            addContext={addContext}
-            removeContext={removeContext}
-            toggleContext={toggleContext}
-            onPickProject={onPickProject}
-          />
-        </div>
-        <ScrollArea className="min-h-0 flex-1" viewportClassName="h-full">
-          {/* Its rows start under the top bar, which lies over the list's start, where the list is first. */}
-          <div className={cn('mx-auto w-full max-w-3xl', listFirst && 'pt-(--home-top)')}>
-            <div className="space-y-8 px-4 pt-12 pb-4">
-              {/* No part at all when nothing waits: an empty "Waiting on you" is noise on every launch. On
-                  the box's edges, as an agent's chat is: its name and its card start where the box does. */}
-              {waiting.length > 0 && (
-                <section aria-label="Waiting on you">
-                  <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Waiting on you · {waiting.length}</h2>
-                  <WaitingList key={projectId} items={waiting} onOpenAgent={onOpenAgent} />
-                </section>
-              )}
-              {/* Under what waits (his pick): what the project needs (`app.attention`, about the project), each with its fix. */}
-              {listFirst && <ProjectItemsLine projectId={projectId} />}
-            </div>
-          </div>
-        </ScrollArea>
-      </div>
+      </Middle>
     </div>
   )
 }
 
 /**
- * The room over the box when nothing waits, so the box stands where the eye lands (about a third
- * down the page). What it is given stands at its top, under the top bar, in the box's column.
+ * The page under its top bar: the question, and under it the box with what stands under the box.
+ * From 768px up they are one group in the middle, a little above the centre (more room is kept
+ * under the group than over it), and a group taller than the page scrolls from its top. On a phone
+ * the box is at the bottom and the question in the middle of the room over it.
  */
-function Lift({ children }: { children?: ReactNode }) {
+function Middle({ question, children }: { question?: string; children: ReactNode }) {
+  const isMobile = useIsMobile()
   return (
-    <div className="shrink-0 basis-[30%]">
-      <div className="mx-auto w-full max-w-3xl px-4 pt-(--home-top)">
-        <div className="pt-12 pb-4">{children}</div>
+    <div className="scrollbar-thin scrollbar-gutter-stable flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div data-testid="home-middle" className={cn('flex shrink-0 flex-col', isMobile ? 'flex-1' : 'my-auto pt-6 pb-[14vh]')}>
+        {/* The question's room, a line of it, is kept while it is not known yet, so the box does not step down under it. 24 over the box, 8 of them the form's own. */}
+        <div className={cn('mx-auto flex w-full max-w-3xl flex-col justify-center px-4', isMobile ? 'min-h-7 flex-1 py-4' : 'mb-4 min-h-8')}>
+          {/* The scale's largest steps: a page's title from 768px up, a title on a phone. */}
+          {question !== undefined && <h2 className={cn('text-center font-medium text-balance break-words', isMobile ? 'text-xl' : 'text-2xl tracking-[-0.015em]')}>{question}</h2>}
+        </div>
+        <div className="shrink-0">{children}</div>
       </div>
     </div>
   )
@@ -152,21 +107,16 @@ function Lift({ children }: { children?: ReactNode }) {
  * top bar's row and its box's shape where the box will stand.
  */
 export function ProjectHomeShape() {
-  const isMobile = useIsMobile()
   return (
-    <div className="relative isolate flex min-h-0 flex-1 flex-col">
-      <div className="absolute top-0 right-2.5 left-0 z-20">
-        <TopBar>
-          <div className="h-11" />
-        </TopBar>
-      </div>
-      <div className="scrollbar-thin scrollbar-gutter-stable flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {!isMobile && <Lift />}
-        <div className={cn('mx-auto w-full max-w-3xl shrink-0 px-4 pt-2 pb-4', isMobile && 'order-last')}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <TopBar>
+        <div className="h-11" />
+      </TopBar>
+      <Middle>
+        <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
           <ComposerShape />
         </div>
-        <div className="min-h-0 flex-1" />
-      </div>
+      </Middle>
     </div>
   )
 }

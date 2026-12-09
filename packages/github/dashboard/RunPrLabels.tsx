@@ -6,7 +6,7 @@ import { server } from './calls.js'
 const EVERY_MS = 15_000
 
 /**
- * The run's pull requests, at the end of the row above its message box (`chat.labels`), each as the
+ * The run's pull requests, at the right of the row under its message box (`chat.labels`), each as the
  * shell's list of runs marks it (`prs`): the state its row in the sidebar, its title bar and its
  * Changes rows show, so a merge pressed here turns all four at once. While the page shows, its
  * requests are read again at GitHub, its copies' too, which the list then marks them by.
@@ -18,8 +18,7 @@ export function RunPrs({ projectId, agentId, prs }: UiChatLabelsProps) {
 }
 
 /**
- * The run's pull requests, at the right end of the row above its message box, the last one ending
- * on the box's edge: one label each (his pick), oldest first, its mark in GitHub's colour for how
+ * The run's pull requests, at the right of the row under its message box: one label each (his pick), oldest first, its mark in GitHub's colour for how
  * it stands, as its row in the sidebar marks it, and its number; a link to the request. The
  * state's word is in the label's hover and its name, not drawn. A run that moved its work to a new
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.

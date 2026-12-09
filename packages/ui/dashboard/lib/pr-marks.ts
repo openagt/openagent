@@ -7,7 +7,7 @@ export type PrState = NonNullable<AgentMeta['prState']>
 
 /**
  * A run's pull request, one glyph per state in the git host's own colours, wherever the run's
- * request is marked (its row in the sidebar, the row above its message box), so a list of runs
+ * request is marked (its row in the sidebar, the labels under its message box), so a list of runs
  * says which have work waiting for review and which landed without opening one. Each state has its
  * own shape too, for a reader who cannot tell the colours apart. A request whose state is not
  * known, older than the git host lists or not read yet, has no mark: a plain one read as one more
@@ -37,7 +37,7 @@ export interface RunPr {
  * A run's pull requests, the earlier ones first and each once: the ones it opened before, the one
  * its record names now, then its copies' of other repositories, each with how it stands as the
  * list of runs marks it. Every mark of a run's requests reads them here (its row in the sidebar,
- * the labels above its message box), so a merge turns them all at once.
+ * the labels under its message box), so a merge turns them all at once.
  */
 export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'earlierPrs' | 'copyPrs'>): RunPr[] {
   const own = agent.pr

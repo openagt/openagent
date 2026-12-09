@@ -4,8 +4,8 @@ import type { Attention } from '@openagt/hooks'
 import { forgetRemembered } from '../lib/use-async.js'
 import { ModulesContext, mountedOf, type MountedAction } from '../lib/use-modules.js'
 
-// What a project needs (`app.attention` items about the project), at the top of its "New agent
-// session" page: each item's words, and its fix, a module's action (`attention.fix`).
+// What a project needs (`app.attention` items about the project), under the box of its "New agent
+// session" page: each item's words in a quiet line, and its fix, a module's action (`attention.fix`).
 
 const attention = vi.hoisted(() => ({ onAttention: vi.fn() }))
 vi.mock('../rpc/attention.js', () => attention)

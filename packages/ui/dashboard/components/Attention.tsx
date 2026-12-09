@@ -7,6 +7,7 @@ import { useAttention } from '../lib/use-attention.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Button } from './ui/button.js'
+import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
 import { InlineMarkdown } from './Markdown.js'
 import { useRunOffer, type Offered } from './Places.js'
 
@@ -15,7 +16,7 @@ import { useRunOffer, type Offered } from './Places.js'
 // (`attention.fix`), a page to open, or an entry of Settings. The shell says nothing of its own here. Where each kind is
 // drawn: the onboarding card and the person's menu the `setup` items about this computer, the line
 // above the message box those about the run it would start (`scope: 'run'`, asked with the picks),
-// a project's banner those about the project.
+// the lines under the launcher's box those about the project.
 
 /** A key an item is told apart by among a list's, as its module says it. */
 export function attentionKey(item: Attention): string {
@@ -104,8 +105,8 @@ export function SetupItemsLine({ items, projectId, onFixed }: { items: readonly 
 }
 
 /**
- * The `setup` items about a project (`scope: 'project'`), at the top of its "New agent session"
- * page: each in a line of its own, with its fix and, when the fix failed, its words under it.
+ * The `setup` items about a project (`scope: 'project'`), under the box of its "New agent session"
+ * page: each a quiet line of its own, with its fix and, when the fix failed, its words under it.
  */
 export function ProjectItemsLine({ projectId }: { projectId: string }) {
   const [fixed, setFixed] = useState(0)
@@ -120,11 +121,11 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
   })
   if (items.length === 0) {
     return done === null ? null : (
-      <section aria-label="Project" className="rounded-md border border-border px-3 py-2 text-sm">
-        <div role="status" className="flex items-center gap-x-3">
-          <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="flex-1 text-muted-foreground">{done}</span>
-        </div>
+      <section aria-label="Project">
+        <p role="status" className={NOTICE}>
+          <Check className={NOTICE_MARK} aria-hidden />
+          <span className="min-w-0 flex-1">{done}</span>
+        </p>
       </section>
     )
   }
@@ -134,21 +135,22 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
         const fix = fixOf(item)
         const detail = attentionDetail(item)
         return (
-          <section key={attentionKey(item)} aria-label="Project" className="rounded-md border border-border px-3 py-2 text-sm">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Info className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="flex-1">
+          <section key={attentionKey(item)} aria-label="Project">
+            <div className={NOTICE}>
+              <Info className={NOTICE_MARK} aria-hidden />
+              <span className="min-w-0 flex-1">
                 <InlineMarkdown text={item.words} />
-                {detail !== undefined && <span className="text-muted-foreground"> {detail}</span>}
+                {detail !== undefined && <> {detail}</>}
               </span>
               {fix && item.fix && (
-                <Button size="sm" variant="outline" loading={pending} onClick={fix}>
+                // A small grey press at the line's end; its hover is a shade of the words' colour, the theme's own hover being this grey.
+                <Button size="sm" variant="ghost" className="-my-0.5 h-6 bg-muted text-xs text-foreground hover:bg-foreground/10" loading={pending} onClick={fix}>
                   {item.fix.label}
                 </Button>
               )}
             </div>
             {failed !== null && (
-              <p role="alert" className="mt-1 text-xs whitespace-pre-wrap text-danger">
+              <p role="alert" className="mt-1 pl-6 text-xs whitespace-pre-wrap text-danger">
                 {failed}
               </p>
             )}

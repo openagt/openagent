@@ -4,7 +4,7 @@ import type { Waiting } from '../../src/index.js'
 import type { ReadState } from './use-async.js'
 
 // What waits on the person, read once by the shell for every part that shows it: the sidebar's
-// "Waiting on you", the launcher's, the tab's title, and a module's part of it (`ui-card-waiting`'s
+// "Waiting on you", the tab's title, and a module's part of it (`ui-card-waiting`'s
 // Human Queue, `notifications-browser`'s notifier). A part reads the shell's read here, never one
 // of its own.
 

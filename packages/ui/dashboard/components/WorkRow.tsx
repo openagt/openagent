@@ -11,9 +11,9 @@ import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 // other pull request of that copy, each read and taken further alike.
 
 /**
- * Where the rows are drawn: the Activity panel's Changes, or the line above the message box, which
- * shows the first of them with a step waiting (NextStepLine). On the line the repo's name reads in
- * full and in the foreground, as the line's subject.
+ * Where the rows are drawn: the Activity panel's Changes, or the card of the next step on the message
+ * box, which shows the first of them with a step waiting (NextStep). There the repo's name reads in
+ * full and in the foreground, as the card's subject.
  */
 export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
 
@@ -63,7 +63,7 @@ export function WorkRow({
   actions?: ReactNode
   /** Why the next step just failed. */
   error?: string | null | undefined
-  /** The person discarded its work: its steps are still offered here, and nothing waits, so the line above the message box leaves it out. */
+  /** The person discarded its work: its steps are still offered here, and nothing waits, so the next step's card on the message box leaves it out. */
   setAside?: boolean | undefined
 }) {
   const state = pr?.state?.toLowerCase()

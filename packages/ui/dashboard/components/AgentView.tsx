@@ -6,7 +6,6 @@ import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/l
 import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
-import { SessionRow } from './SessionRow.js'
 import type { StartPicks } from '../lib/started-from.js'
 import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer } from './AgentComposer.js'
@@ -31,7 +30,9 @@ import { ContextCircle } from './ContextCircle.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { HOST_ICON, THIS_MACHINE } from './RunOnMenu.js'
 import { ActivityButton, ActivityPanel, useActivityPlace } from './ActivityPanel.js'
-import { NextStepLine } from './NextStepLine.js'
+import { useNextStep } from './NextStep.js'
+import { RunOnWords } from './RunOnMenu.js'
+import { RowSaid } from './ui/row-item.js'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
@@ -105,11 +106,11 @@ export function AgentView({
   label?: string | undefined
   /** The name is still being made, so the bar holds its place and shows it letter by letter. */
   naming?: boolean | undefined
-  /** The session's project, said in the row above the message box. */
+  /** The session's project, said by the button under the message box. */
   projectName?: string | null | undefined
   /** Where the agent executes: a host beside this computer's, by its id (`run.host`: a CI runner's, Claude Code on the web's `web`); none, or `local`, for this computer's. */
   target?: string | undefined
-  /** The host a run just started goes to, by its name, until its card says where it runs: the row above the message box says it. */
+  /** The host a run just started goes to, by its name, until its card says where it runs: said under the message box. */
   startedOn?: string | undefined
   files: string[]
   /** The live channel's health (#948) — surfaced as a banner under the top bar. */
@@ -161,7 +162,7 @@ export function AgentView({
   // The window its CLI said at the run's last turn, else what its agent says of the model; its
   // session's cap where that is less, which is where its agent compacts it.
   const contextWindow = cappedWindow(card?.contextWindow ?? modelContextWindow(ranOn, model), card?.contextCap)
-  // Where the agent runs, for the row above the message box: a host by its own name. A run another
+  // Where the agent runs, for the Activity panel and, when not here, under the message box: a host by its own name. A run another
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)
   const hosts = useRunHosts(host !== undefined ? projectId : null)
@@ -298,17 +299,18 @@ export function AgentView({
     </OpenChanges.Provider>
   )
   const { column } = useActivityPlace()
-  // Where the session runs, right above the message box. It is there whatever stands in the box's place.
-  // Its pull requests, as its row in the sidebar marks them: the labels above the box turn with it.
+  // Its pull requests, as its row in the sidebar marks them: the labels under the box turn with it.
   // Read again as those fields change, not at each poll's new card.
   const prs = useMemo(() => runPrs(card ?? {}), [card?.pr, card?.prState, card?.earlierPrs, card?.copyPrs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const row = (
-    <SessionRow
-      runsOn={runsOn}
-      target={target}
-      elsewhere={elsewhere || card?.otherHost === true}
-      run={{ projectId, agentId, working, prs }}
-    />
+  const labels = useMemo(() => ({ projectId, agentId, working, prs }), [projectId, agentId, working, prs])
+  // The step that waits, at the box: its label under the box, its card on it (NextStep).
+  const step = useNextStep({ work, labels })
+  // Where the session runs is the Activity panel's to say (its Environment). Under the box it is said
+  // only when that is not this computer, which a person typing a message here should know.
+  const runsElsewhere = (elsewhere || card?.otherHost === true) && (
+    <RowSaid tip={`Runs on — ${runsOn}`}>
+      <RunOnWords icon={host !== undefined ? HOST_ICON : Laptop} elsewhere label={runsOn} />
+    </RowSaid>
   )
 
   return (
@@ -346,17 +348,14 @@ export function AgentView({
       }
       bottom={
         <>
-          {/* The first step waiting among the session's repos, above the message box; all of them are in the Activity panel. */}
-          <OpenChanges.Provider value={openChanges}>
-            <NextStepLine work={work} />
-          </OpenChanges.Provider>
+          {/* Why a step's press was refused, above the message box; the step itself is at the box (NextStep). */}
+          {step.refused}
           {/* Until the run's record or its feed says whether it works, no box: it would say an ended run's words. */}
           {live === null && !feedLive ? null : card?.otherHost && card.host ? (
             // A run another computer started is only read here: a
             // message would continue it on this computer, under its id, with this computer's
             // logins and none of its conversation.
             <div className="@container mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
-              {row}
               <p role="note" className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
                 {`This run is on ${card.host}. Continue it there.`}
               </p>
@@ -382,7 +381,9 @@ export function AgentView({
             contextSet={contextSet}
             // A card with no level has none: a message may have taken it away.
             publish={card ? card.publish : picks?.publish}
-            row={row}
+            ranOn={runsElsewhere}
+            // Its rows open the Changes of their repo, as the Activity panel's do.
+            step={{ label: step.label, card: <OpenChanges.Provider value={openChanges}>{step.card}</OpenChanges.Provider> }}
             // The messages queued for after the turn, right on the box: under the pull request's bar, as Claude Code on the web keeps them.
             overBox={<QueuedBar messages={queuedRows} busy={queuedBusy} refused={queuedRefused} />}
             // The options as the record keeps them; the launcher's until it is there.

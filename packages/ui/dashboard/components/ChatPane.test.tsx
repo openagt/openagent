@@ -39,7 +39,7 @@ const room = (name: string) => pane().style.getPropertyValue(name)
 describe('ChatPane', () => {
   test('the page says the room the message box\'s bar takes, and again when the bar changes its size', () => {
     render(<ChatPane top={<b>top bar</b>} bottom={<b>message box</b>}><p>chat</p></ChatPane>)
-    // To the part of a pixel: the bar's fade starts where the bar ends.
+    // To the part of a pixel: the chat's room ends where the bar starts.
     expect(room('--chat-bottom')).toBe('96.5px')
     // A question opens above the message box: the bar is taller.
     heights['chat-bottom'] = 400
@@ -114,12 +114,10 @@ describe('ChatPane', () => {
     expect(screen.getByTestId('chat-bottom').className.split(' ')).toEqual(expect.arrayContaining(['max-h-full', 'overflow-y-auto']))
   })
 
-  test('the chat fades out above the message box\'s bar, clear of the scroll bar, and not under the top bar, whose line parts the two', () => {
+  test('no fade lies over the chat above the message box: the chat ends at the box (his pick)', () => {
     render(<ChatPane top={<b>top bar</b>} bottom={<b>message box</b>}><p>chat</p></ChatPane>)
     const chatRoom = screen.getByText('chat').parentElement!
-    const fades = [...chatRoom.querySelectorAll<HTMLElement>(':scope > [aria-hidden]')].filter(el => el.className.includes('to-transparent')).map(el => el.className.split(' '))
-    expect(fades).toHaveLength(1)
-    expect(fades[0]).toEqual(expect.arrayContaining(['pointer-events-none', 'absolute', 'left-0', 'right-(--chat-edge)', 'bottom-(--chat-bar)', 'bg-gradient-to-t']))
+    expect([...chatRoom.querySelectorAll<HTMLElement>('[aria-hidden]')].filter(el => el.className.includes('to-transparent'))).toEqual([])
   })
 
   test('a note stands in the middle of the room the message box leaves', () => {
@@ -151,7 +149,7 @@ describe('the chat\'s rows and the message box over their end', () => {
     expect(end.className.split(' ')).toContain('h-[calc(var(--chat-bottom,0px)+4rem)]')
     expect(viewport().className.split(' ')).toContain('scroll-pb-(--chat-bottom)')
     expect(viewport().className.split(' ')).toContain('scroll-pt-(--chat-top)')
-    // "Jump to latest" stands above the message box and its fade, and nowhere else; it never lies over a bar.
+    // "Jump to latest" stands above the message box, and nowhere else; it never lies over a bar.
     const button = document.querySelector<HTMLElement>('[data-slot="message-scroller-button"]')!.className.split(' ')
     expect(button).toContain('data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)]')
     expect(button).not.toContain('data-[direction=end]:bottom-3')

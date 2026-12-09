@@ -391,7 +391,7 @@ export interface ViewPlaces {
   'chat.activity': { entry: { id: string; order?: number }; props: UiRunProps }
   /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
   'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
-  /** Words at the end of the row above a session's message box: github's pull request labels. */
+  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**
    * A control of the message box, writing its module's run options, in the one menu the button

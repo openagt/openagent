@@ -14,8 +14,7 @@ import { Button } from './ui/button.js'
 // its state in a word on the state's soft fill; and at the end the count of what it could not get
 // past, and the icons of the page's panes (Panes), the icons where the "New agent session" page has
 // them. The project's menu is not here: beside the session's name it read as the session's, and it
-// is the project's name at the head of the sidebar's column. It says nothing of its tree: where it runs and its project are in
-// the row above the message box (SessionRow), and its
+// is the project's name at the head of the sidebar's column. It says nothing of its tree: its project is the button under the message box, and where it runs, its
 // branch, what the branch holds and the next step in its Activity panel (ActivityPanel). One bar for
 // the session whether running or finished (AgentView), so the controls stay put when an agent
 // reaches Done.

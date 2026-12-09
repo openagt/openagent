@@ -31,15 +31,15 @@ import { ImageTiles } from './ImageTiles.js'
 import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from '../lib/box-images.js'
 
 /**
- * The message box, as Claude Code's (DECISIONS.md, his pick): the raised surface with the hairline,
- * holding only the +, the text and the send. Where the agent starts is a row above it, how it runs a
+ * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
+ * (`--box-edge`, `--box-shadow`, tailwind.css), holding only the +, the text and the send. Where the agent starts is a row above it, how it runs a
  * row under it. It is focused almost all the time it is on screen, so focus is quiet, as Claude Code
  * web's box (his pick, over a 2 wide edge in the focus colour and over shadcn's ring): no ring and no
- * colour. With the keyboard in it, or in the menu its + opened, its hairline is a step brighter and
- * its shadow a step deeper; the caret says the rest, and the +'s own ring stands alone.
+ * colour. With the keyboard in it, or in the menu its + opened, its shadow is a step deeper, and on
+ * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone.
  */
 const BOX =
-  '[view-transition-name:composer] flex flex-col rounded-box border border-hairline bg-card shadow-lg transition-[border-color,box-shadow] focus-within:border-hairline-strong focus-within:shadow-lift has-[[aria-expanded=true]]:border-hairline-strong has-[[aria-expanded=true]]:shadow-lift'
+  '[view-transition-name:composer] relative flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-180 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
 
 /** A box whose caller adds no line of its own to the menu. */
 const NO_SETUP: SessionSetup = { lines: null, said: '' }
@@ -87,7 +87,7 @@ export const BoxNotes = createContext<HTMLElement | null>(null)
 // holds the commands menu (+), the text (the Tiptap editor, `/` `@` `#` triggers) and the submit at
 // its right; under it one button (BoxMenu.tsx, his pick A, 2026-11-27) saying the project, the
 // model and its effort, which opens the one menu of everything the session starts with; inside a
-// session, a row above the box saying where it started (`sessionRow`).
+// session, at that row's right, its pull requests or the step that waits, whose card opens on the box.
 // Factored out of the launcher (StartAgentForm) so the run-view chat (AgentComposer) gets the
 // same surface, wired to the same data (files, commands, saved prompts, prefs). The caller owns
 // what happens on submit: the launcher starts a run, the chat says the text to the run. The `@`
@@ -130,9 +130,13 @@ export const Composer = forwardRef<ComposerHandle, {
   /** Inside a session: the "Runs on" line is the launcher's, since a session already runs where it
    *  was started. */
   inAgent?: boolean | undefined
-  /** Inside a session: the row above the box, which says what the launcher's row picks. */
-  sessionRow?: ReactNode
-  /** What stands right on the box, under the session's row: the messages queued for after the turn (`QueuedBar.tsx`). */
+  /** Inside a session that runs somewhere else than this computer: where, in words, after the button under the box. */
+  ranOn?: ReactNode
+  /** Inside a session: what stands at the right of the row under the box, before how full its context is: its pull requests, or the step that waits (`NextStep.tsx`). */
+  rowEnd?: ReactNode
+  /** What lies on the box, at its right edge, while it is open: the card of the session's next step. */
+  onBox?: ReactNode
+  /** What stands right on the box: the messages queued for after the turn (`QueuedBar.tsx`). */
   overBox?: ReactNode
   /** Occupies the submit slot while the box is empty (#1455): the session page's Stop while the
    *  run is live, its Resume once stopped — so Start/Stop/Resume and the send ↑ are one slot,
@@ -151,7 +155,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** Inside a session: the messages the person sent in it, oldest first, which ↑ and ↓ bring back into the empty box. */
   sent?: readonly string[] | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, queueLabel, placeholder, inAgent = false, sessionRow, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, queueLabel, placeholder, inAgent = false, ranOn, rowEnd, onBox, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -458,8 +462,6 @@ export const Composer = forwardRef<ComposerHandle, {
   return (
     <>
       <div className="relative">
-        {/* Above the box, in a session: where it runs and its labels. What the launcher's picks are is the button under the box. */}
-        {inAgent && sessionRow}
         {overBox}
 
         {/* The box, as Claude Code's: the raised surface, the commands menu (+) at its left, the text,
@@ -513,13 +515,18 @@ export const Composer = forwardRef<ComposerHandle, {
               if (picked.length > 0) addImages(picked)
             }}
           />
+          {onBox}
         </div>
 
         {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
-            session how full its context is at the right. */}
+            session, at the right, its pull requests or the step that waits, then how full its context is. */}
         <TooltipsPastBox value={surface}>
           <div className={cn('mt-1', rowClass)}>
-            <div className={rowLeftClass}>{controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}</div>
+            <div className={rowLeftClass}>
+              {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}
+              {ranOn}
+            </div>
+            {rowEnd}
             {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
           </div>
         </TooltipsPastBox>

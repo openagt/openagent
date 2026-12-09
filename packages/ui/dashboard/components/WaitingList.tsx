@@ -93,8 +93,8 @@ export function holdsBack(items: readonly Waiting[]): boolean {
 }
 
 /**
- * The things only a person can clear (#632/#1139), one row each, as the Human Queue and the
- * launcher's "Waiting on you" both list them: what is needed, by the sidebar's waiting hexagon in its colour, the
+ * The things only a person can clear (#632/#1139), one row each, as the Human Queue
+ * lists them: what is needed, by the sidebar's waiting hexagon in its colour, the
  * run's name as the sidebar says it, then what it is about, its project, how long ago, and an arrow
  * to where the row goes. A row is one line that lights up under the pointer, with no rule between
  * rows and no panel around them (his picks). The rows read as columns: what is needed takes one

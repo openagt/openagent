@@ -71,18 +71,6 @@ vi.mock('./AgentActionBar.js', () => ({
     </>
   ),
 }))
-// The row above the box has its own tests: here it says what the view told it.
-vi.mock('./SessionRow.js', async () => {
-  return {
-  SessionRow: ({ runsOn, elsewhere, projectName }: { runsOn: string; elsewhere: boolean; projectName?: string | null }) => (
-    <div data-testid="row">
-      <span data-testid="row-runs-on">{runsOn}</span>
-      <span data-testid="row-elsewhere">{String(elsewhere)}</span>
-      <span data-testid="row-project">{projectName ?? ''}</span>
-    </div>
-  ),
-  }
-})
 // The composer shows only what the view tells it about the run going: the one fact of it under test here.
 let queuedIds = 0
 const edited: string[] = []
@@ -90,7 +78,7 @@ const givenBack: string[] = []
 /** Why each of those was given back, as the box says it. */
 const givenWhy: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, row, overBox, publish }: { publish?: string; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, images: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, ranOn, step, overBox, publish }: { publish?: string; ranOn?: ReactNode; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, images: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack)
       giveBack.current = (text, _images, why) => {
@@ -99,7 +87,9 @@ vi.mock('./AgentComposer.js', () => ({
       }
     return (
       <>
-        {row}
+        <span data-testid="ran-on">{ranOn}</span>
+        <span data-testid="step-label">{step?.label}</span>
+        {step?.card}
         {overBox}
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'and then this', later: false })}>queue-one</button>
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'after the turn', later: true })}>queue-later</button>
@@ -247,8 +237,9 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     render(withWork(view()))
     const panel = screen.getByRole('complementary', { name: 'Activity panel' })
     expect(within(within(panel).getByRole('region', { name: 'Changes' })).getByTestId('work-row')).toBeTruthy()
-    // Above the box only the line of the first step waiting: a row with none is no line.
-    expect(within(screen.getByTestId('chat-bottom')).getByRole('group', { name: 'Next step', hidden: true }).parentElement!.hidden).toBe(true)
+    // At the box only the first step waiting: a row with none is no label under the box, and its card stays shut.
+    expect(within(screen.getByTestId('chat-bottom')).getByRole('group', { name: 'Next step', hidden: true }).hasAttribute('data-shown')).toBe(false)
+    expect(screen.getByTestId('step-label').textContent).toBe('')
   })
 
   test('they are told whether the run works or has ended, whether its clean-up is going, the project and the request its record names', () => {
@@ -919,13 +910,13 @@ describe('a message sent while the agent works', () => {
   })
 })
 
-describe('where the agent runs, for the row above the message box', () => {
-  test("this machine by itself; a host by the name the project's module gives it", () => {
-    const runsOn = () => screen.getByTestId('row-runs-on').textContent
+describe('where the agent runs, under the message box', () => {
+  test("this machine is not said, the Activity panel says it; a host is, by the name the project's module gives it", () => {
+    const runsOn = () => screen.getByTestId('ran-on').querySelector('.truncate')?.textContent ?? ''
     const { rerender } = render(view({ live: true }))
-    expect(runsOn()).toBe('This machine')
+    expect(runsOn()).toBe('')
     rerender(view({ live: true, target: 'local' }))
-    expect(runsOn()).toBe('This machine')
+    expect(runsOn()).toBe('')
     rerender(view({ live: true, target: 'web' }))
     expect(runsOn()).toBe('Claude Code on the web')
     rerender(view({ live: true, target: 'actions' }))
@@ -935,20 +926,10 @@ describe('where the agent runs, for the row above the message box', () => {
     expect(runsOn()).toBe('Another host')
   })
 
-  test('a run of another computer is named by that computer: it did not run on this one', () => {
-    const card = { status: 'done' as const, host: 'rom-thinkpad-x280', otherHost: true }
-    render(view({ card }))
-    expect(screen.getByTestId('row-runs-on').textContent).toBe('rom-thinkpad-x280')
-  })
-
   test('a run of another computer is only read: in place of the message box, a line says where to continue it', () => {
     const { rerender } = render(view({ card: { status: 'done' as const, host: 'rom-thinkpad-x280', otherHost: true } }))
     expect(screen.getByRole('note').textContent).toBe('This run is on rom-thinkpad-x280. Continue it there.')
     expect(screen.queryByTestId('composer-live')).toBeNull()
-    // Its row stays, above that line: with no box to sit on, the page still says where it started.
-    expect(within(screen.getByTestId('chat-bottom')).getByTestId('row-runs-on').textContent).toBe('rom-thinkpad-x280')
-    expect(screen.getByTestId('row').compareDocumentPosition(screen.getByRole('note')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByTestId('row-elsewhere').textContent).toBe('true')
     // This computer's own run keeps its box.
     rerender(view({ card: { status: 'done' as const, host: 'this-mac' } }))
     expect(screen.getByTestId('composer-live')).toBeTruthy()
@@ -961,7 +942,7 @@ describe('the page\'s two bars', () => {
   test('the top bar and its notices are the page\'s first row; the message box and what sits on it lie over the chat\'s end', () => {
     render(view({ live: true }))
     expect(within(screen.getByTestId('chat-top')).getByTestId('bar-frame')).toBeTruthy()
-    for (const part of ['row', 'composer-live']) expect(within(screen.getByTestId('chat-bottom')).getByTestId(part)).toBeTruthy()
+    expect(within(screen.getByTestId('chat-bottom')).getByTestId('composer-live')).toBeTruthy()
     expect(screen.getByTestId('chat-top').contains(screen.getByText(/the channel delivered this line/))).toBe(false)
   })
 
@@ -974,9 +955,9 @@ describe('the page\'s two bars', () => {
     expect(within(screen.getByTestId('chat-top')).getByRole('status')).toBeTruthy()
   })
 
-  test('an agent on a host has no notice of it: the row above the box says where it runs', () => {
+  test('an agent on a host has no notice of it: the row under the box says where it runs', () => {
     render(view({ live: true, target: 'web' }))
-    expect(screen.getByTestId('row-runs-on').textContent).toBe('Claude Code on the web')
+    expect(screen.getByTestId('ran-on').querySelector('.truncate')!.textContent).toBe('Claude Code on the web')
     expect(screen.queryByText(/Running on/)).toBeNull()
     expect(within(screen.getByTestId('chat-top')).queryByRole('status')).toBeNull()
   })

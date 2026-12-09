@@ -1,0 +1,300 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ModulesContext, mountedOf, type MountedAction, type MountedView } from '../lib/use-modules.js'
+import { HandoffOffers } from './Places.js'
+import type { UiChatLabelsProps, UiWorkProps } from '../module/index.js'
+import { WorkRow } from './WorkRow.js'
+
+const { useNextStep } = await import('./NextStep.js')
+
+// A session's next step at its message box: its label under the box, its card on it.
+
+const work: UiWorkProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
+type Prs = UiChatLabelsProps['prs']
+
+/** The three places a session's page gives the step: above the box, on it, and at the right of the row under it. */
+function Step({ work: props, prs }: { work: UiWorkProps; prs: Prs }) {
+  const step = useNextStep({ work: props, labels: { projectId: props.projectId, agentId: props.agentId, working: props.working, prs } })
+  return (
+    <>
+      <div data-testid="above">{step.refused}</div>
+      <div data-testid="box">{step.card}</div>
+      <div data-testid="row">{step.label}</div>
+    </>
+  )
+}
+
+/** The repos' rows as the modules draw them: each with its next step's press, or with none. */
+let steps: Record<string, string | undefined> = {}
+/** The repos whose work the person discarded: their steps are still offered. */
+let aside = new Set<string>()
+const Rows = () => (
+  <>
+    {Object.entries(steps).map(([name, step]) => (
+      <WorkRow key={name} name={name} branch="b" actions={step ? <button type="button" data-next-step>{step}</button> : undefined} setAside={aside.has(name)} />
+    ))}
+  </>
+)
+const rows: MountedView<'chat.work'> = { place: 'chat.work', id: 'rows', View: Rows, package: '@openagt/git-branches', projects: ['p1'] }
+/** The session's pull requests as the git host's module labels them: a link each. */
+const Labels = ({ prs }: UiChatLabelsProps) => (
+  <>
+    {prs.map(pr => (
+      <a key={pr.url} href={pr.url}>{`#${pr.number}`}</a>
+    ))}
+  </>
+)
+const labels: MountedView<'chat.labels'> = { place: 'chat.labels', id: 'prs', View: Labels, package: '@openagt/github', projects: ['p1'] }
+const draw = (props: UiWorkProps = work, prs: Prs = []) => (
+  <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [rows], 'chat.labels': [labels] } })}>
+    <Step work={props} prs={prs} />
+  </ModulesContext.Provider>
+)
+
+const card = () => screen.getByRole('group', { name: 'Next step', hidden: true })
+const shown = () => card().hasAttribute('data-shown')
+const label = () => screen.getByTestId('row').firstElementChild as HTMLElement
+const shownRows = () => [...card().querySelectorAll<HTMLElement>('[data-work-row]')].filter(row => !row.hidden).map(row => row.getAttribute('aria-label'))
+/** Long enough for a card left by the pointer to have closed. */
+const leftAWhile = () => act(() => vi.advanceTimersByTime(1000))
+
+beforeEach(() => {
+  aside = new Set()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
+
+describe("the next step's label, under the message box", () => {
+  test('with no pull request it says the step that waits, by its press\'s words; with nothing waiting there is none', () => {
+    steps = { 'test-project': undefined, 'oa-newuser': 'Commit', 'recipe-box': 'Open PR' }
+    render(draw())
+    expect(screen.getByRole('button', { name: 'Next step: Commit' }).textContent).toBe('Commit')
+    cleanup()
+    steps = { 'test-project': undefined }
+    render(draw())
+    expect(label().childElementCount).toBe(0)
+  })
+
+  test("with pull requests it is their labels, as the git host's module draws them, and no step's words", () => {
+    steps = { 'oa-newuser': 'Merge PR' }
+    render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'open' }]))
+    expect(screen.getByRole('link', { name: '#7' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Next step/ })).toBeNull()
+  })
+})
+
+describe("the next step's card, on the message box", () => {
+  test('is closed until the pointer is on the label; it shows the first repo with a step waiting, and that step alone; "N more" says how many others wait', () => {
+    steps = { 'test-project': undefined, 'oa-newuser': 'Commit', 'recipe-box': 'Open PR' }
+    render(draw())
+    expect(shown()).toBe(false)
+    expect(card().className).toContain('invisible')
+    fireEvent.pointerEnter(label())
+    expect(shown()).toBe(true)
+    expect(card().className).not.toContain('invisible')
+    expect(shownRows()).toEqual(['oa-newuser: its work'])
+    expect(screen.getByRole('button', { name: '1 more' })).toBeTruthy()
+  })
+
+  test('it lies on the box: at its right and bottom edges, over its border, as tall as a box of one line', () => {
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    expect(card().className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-right-px', '-bottom-px', 'min-h-[min(calc(100%+2px),3rem)]', 'rounded-box']))
+  })
+
+  test('the pointer leaving the label closes it after a moment; crossing to the card keeps it, and leaving the card closes it', () => {
+    vi.useFakeTimers()
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    fireEvent.pointerEnter(label())
+    fireEvent.pointerLeave(label())
+    expect(shown()).toBe(true)
+    fireEvent.pointerEnter(card())
+    leftAWhile()
+    expect(shown()).toBe(true)
+    fireEvent.pointerLeave(card())
+    leftAWhile()
+    expect(shown()).toBe(false)
+  })
+
+  test('it stays while a menu its press opened is open', () => {
+    vi.useFakeTimers()
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    fireEvent.pointerEnter(label())
+    const press = screen.getByRole('button', { name: 'Commit' })
+    press.setAttribute('aria-expanded', 'true')
+    fireEvent.pointerLeave(card())
+    leftAWhile()
+    expect(shown()).toBe(true)
+    press.setAttribute('aria-expanded', 'false')
+    leftAWhile()
+    expect(shown()).toBe(false)
+  })
+
+  test('the keyboard on the label opens it, and Escape closes it', () => {
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    fireEvent.focus(screen.getByRole('button', { name: 'Next step: Commit' }))
+    expect(shown()).toBe(true)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Next step: Commit' }), { key: 'Escape' })
+    expect(shown()).toBe(false)
+  })
+
+  test("on a touch screen a pull request's label opens the card at its first tap, and is its link at the next; a tap anywhere else closes the card", () => {
+    steps = { 'oa-newuser': 'Merge PR' }
+    render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'open' }]))
+    const link = screen.getByRole('link', { name: '#7' })
+    fireEvent.pointerDown(link, { pointerType: 'touch' })
+    expect(fireEvent.click(link)).toBe(false)
+    expect(shown()).toBe(true)
+    fireEvent.pointerDown(link, { pointerType: 'touch' })
+    expect(fireEvent.click(link)).toBe(true)
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+    expect(shown()).toBe(false)
+  })
+
+  test('with a pointer, a pull request\'s label is its link at the first press', () => {
+    steps = { 'oa-newuser': 'Merge PR' }
+    render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'open' }]))
+    const link = screen.getByRole('link', { name: '#7' })
+    fireEvent.pointerEnter(label(), { pointerType: 'mouse' })
+    fireEvent.pointerDown(link, { pointerType: 'mouse' })
+    expect(fireEvent.click(link)).toBe(true)
+  })
+
+  test('with no step waiting the pointer on a pull request\'s label opens nothing', () => {
+    steps = { 'oa-newuser': undefined }
+    render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'merged' }]))
+    fireEvent.pointerEnter(label())
+    expect(shown()).toBe(false)
+  })
+
+  test('a step that goes is read and drawn in one go: no moment between, where a press would land on a card standing empty', async () => {
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw())
+    fireEvent.pointerEnter(label())
+    expect(shown()).toBe(true)
+    // The step taken away as a module's row takes it, outside React's own turn; then the observer's turn, and no other.
+    screen.getByRole('button', { name: 'Commit' }).removeAttribute('data-next-step')
+    await Promise.resolve()
+    expect(shown()).toBe(false)
+    expect(label().childElementCount).toBe(0)
+  })
+
+  test('work the person discarded waits on nobody: the card leaves its repo out, though its steps are still offered, and takes it back once it waits again', async () => {
+    steps = { 'oa-newuser': 'Open PR', 'recipe-box': 'Open PR' }
+    aside = new Set(['oa-newuser'])
+    const { rerender } = render(draw())
+    expect(shownRows()).toEqual(['recipe-box: its work'])
+    expect(screen.queryByRole('button', { name: '1 more' })).toBeNull()
+    // Discarded: with nothing else waiting the label goes.
+    steps = { 'oa-newuser': 'Open PR' }
+    aside = new Set()
+    await act(async () => rerender(draw({ ...work, saving: true })))
+    expect(screen.getByRole('button', { name: 'Next step: Open PR' })).toBeTruthy()
+    aside = new Set(['oa-newuser'])
+    await act(async () => rerender(draw()))
+    expect(screen.queryByRole('button', { name: /^Next step/ })).toBeNull()
+    // New work on it: it waits again.
+    aside = new Set()
+    await act(async () => rerender(draw({ ...work, saving: true })))
+    expect(screen.getByRole('button', { name: 'Next step: Open PR' })).toBeTruthy()
+  })
+
+  test('a step that comes after the page was drawn is read as it comes', async () => {
+    steps = { 'oa-newuser': undefined }
+    const { rerender } = render(draw())
+    expect(screen.queryByRole('button', { name: /^Next step/ })).toBeNull()
+    steps = { 'oa-newuser': 'Commit' }
+    await act(async () => rerender(draw({ ...work, saving: true })))
+    expect(screen.getByRole('button', { name: 'Next step: Commit' })).toBeTruthy()
+  })
+})
+
+describe('the card after a press', () => {
+  /** A run whose next step is one press, `label`, which says `said` and leaves nothing to press after it. */
+  function pressing(pressed: string, said: string) {
+    let merged = false
+    const run = vi.fn(async () => {
+      merged = true
+      return { ok: true as const, said }
+    })
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label: pressed, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches', module: 'git-branches', projects: ['p1'] }
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} />} />
+    const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
+    const modules = mountedOf({ views: { 'chat.work': [row], 'chat.labels': [labels] }, actions: { 'chat.handoff': [merge] } })
+    return (props: UiWorkProps = work, prs: Prs = []) => (
+      <ModulesContext.Provider value={modules}>
+        <Step work={props} prs={prs} />
+      </ModulesContext.Provider>
+    )
+  }
+
+  test('a press that leaves nothing to press says what it did where its row was, the card still open under the pointer', async () => {
+    const page = pressing('Merge', 'Merged into main.')
+    render(page())
+    fireEvent.pointerEnter(await screen.findByRole('button', { name: 'Next step: Merge' }))
+    fireEvent.pointerEnter(card())
+    fireEvent.click(screen.getByRole('button', { name: 'Merge' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull())
+    expect(shown()).toBe(true)
+    expect(screen.getByRole('status').textContent).toBe('Merged into main.')
+  })
+
+  test("what is now waiting is said too, at the pull request's label, until the run's pull request moves on", async () => {
+    const page = pressing('Merge PR', 'PR #4 merges when its checks pass.')
+    const open = { ...work, agentId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
+    const { rerender } = render(page(open, [{ number: 4, url: 'u4', state: 'open' }]))
+    await screen.findByRole('button', { name: 'Merge PR' })
+    fireEvent.pointerEnter(label())
+    fireEvent.click(screen.getByRole('button', { name: 'Merge PR' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('PR #4 merges when its checks pass.'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge PR' })).toBeNull())
+    expect(shown()).toBe(true)
+    // Its checks passed and it merged: the card has nothing to say any more.
+    rerender(page({ ...open, pr: { ...open.pr, state: 'merged' as const } }, [{ number: 4, url: 'u4', state: 'merged' }]))
+    await waitFor(() => expect(shown()).toBe(false))
+  })
+})
+
+describe('after a refused press', () => {
+  test('why it was refused is said whole above the box, the card open or not, and stays as the step is read again, until it is dismissed or the press says otherwise', async () => {
+    const reason = 'Could not push the branch: GitHub refused it: the branch changes the workflow file .github/workflows/ci.yml, and the GitHub login OpenAgent pushes with may not change workflows. Give that login the workflow permission (`gh auth refresh -s workflow` in a terminal) and press again, or take the change to .github/workflows/ci.yml out of the branch.'
+    let answer: { ok: true } | { ok: false; error: string } = { ok: false, error: reason }
+    const run = vi.fn(async () => answer)
+    let reads = 0
+    const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
+    const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
+    const modules = mountedOf({ views: { 'chat.work': [row] }, actions: { 'chat.handoff': [open] } })
+    const page = (props: UiWorkProps) => (
+      <ModulesContext.Provider value={modules}>
+        <Step work={props} prs={[]} />
+      </ModulesContext.Provider>
+    )
+    const session = { ...work, agentId: 'r9' }
+    const { rerender } = render(page(session))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open PR' }))
+    const alert = await screen.findByRole('alert')
+    expect(screen.getByTestId('above').contains(alert)).toBe(true)
+    expect(alert.textContent).toBe(reason)
+    expect(alert.querySelector('p')!.className).not.toContain('truncate')
+    // The step is read again (the branch moved): the reason stays, said once, the press still on the card.
+    const before = reads
+    rerender(page({ ...session, saving: true }))
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
+    expect(screen.getAllByRole('alert').map(each => each.textContent)).toEqual([reason])
+    expect(screen.getByRole('button', { name: 'Open PR' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Refused again, then pressed once more and done: what it says now takes the reason's place.
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await screen.findByRole('alert')
+    answer = { ok: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})

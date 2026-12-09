@@ -43,9 +43,10 @@ export interface QueuedMessage {
   images?: string[] | undefined
 }
 
-// One composer for a session, live or finished (#1026). Above the box is only where the session
-// started (SessionRow): how the agent ended, that it works, a message that waits and subagents that
-// still work are all said by the chat, and a question by its panel.
+// One composer for a session, live or finished (#1026). Nothing stands above the box but a message
+// queued: how the agent ended, that it works, a message that waits and subagents that still work
+// are all said by the chat, and a question by its panel. Under it, at the right, its pull requests
+// or the step that waits (NextStep).
 //
 // A send is always the same call, `sendMessage`: the person's words, the next prompt of the same
 // conversation (#1774). What happens to them is the daemon's side of it: a run that is working
@@ -73,7 +74,8 @@ export function AgentComposer({
   context,
   contextSet,
   publish,
-  row,
+  ranOn,
+  step,
   overBox,
   options,
   codingAccount,
@@ -109,9 +111,11 @@ export function AgentComposer({
   publish?: string | undefined
   /** A session with no project: the projects it has a copy of, by id, which the button under the box says. */
   under?: readonly string[] | undefined
-  /** The row above the box: where the session started. */
-  row?: ReactNode
-  /** What stands right on the box, under that row: the messages queued for after the turn. */
+  /** Where the session runs, in words, when that is not this computer: after the button under the box. */
+  ranOn?: ReactNode
+  /** The session's next step (`NextStep.tsx`): its label at the right of the row under the box, and its card, which opens on the box. */
+  step?: { label: ReactNode; card: ReactNode } | undefined
+  /** What stands right on the box: the messages queued for after the turn. */
   overBox?: ReactNode
   /** The session's run options, as its record keeps them: what its box's controls say (`composer.control`). */
   options?: RunOptions | undefined
@@ -325,7 +329,9 @@ export function AgentComposer({
         submitBusyLabel={live ? 'Sending…' : 'Continuing…'}
         inAgent
         {...(sent ? { sent } : {})}
-        sessionRow={row}
+        ranOn={ranOn}
+        rowEnd={step?.label}
+        onBox={step?.card}
         overBox={overBox}
         sessionContext={context}
         {...(contextSet ? { addContext: contextSet.add, removeContext: contextSet.remove } : {})}
