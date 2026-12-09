@@ -1,7 +1,7 @@
 import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/hooks'
 import { homedir } from 'node:os'
 import { nodeGhRunner, type GhRunner } from '@openagt/github'
-import { ANSWER_ISSUE, forgetLooks } from './replies.js'
+import { ANSWER_ISSUE, REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its caller's next words where it was called, so it never looks for them itself, and how it clears one. */
@@ -55,7 +55,7 @@ export default defineModule({
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [
-      { name: 'reply', dir: new URL('../', import.meta.url), command: 'github-auto-reply' },
+      { name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' },
       // Its own row, switched on apart: an agent answers each new issue within a minute or two (#2588).
       { name: 'answer-issue', dir: new URL('../commands/answer-issue/', import.meta.url), command: 'github-auto-reply' },
     ],

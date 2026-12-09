@@ -196,6 +196,19 @@ export function sentWith(e: RunEvent, answered: boolean): SentWith | undefined {
   return Object.keys(sent).length > 0 ? sent : undefined
 }
 
+/**
+ * What each command means, by its name without the slash: the description of the skill of that name the log's
+ * messages gave the agent, the last given.
+ */
+export function givenSkills(events: readonly RunEvent[]): Map<string, string> {
+  const given = new Map<string, string>()
+  for (const e of events) {
+    if (e.kind !== 'driver' || e.event.type !== 'start') continue
+    for (const skill of e.event.skills ?? []) if (skill.description !== undefined) given.set(skill.name, skill.description)
+  }
+  return given
+}
+
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
 function subagentTasks(events: readonly RunEvent[]): Set<string> {
   return new Set(events.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))

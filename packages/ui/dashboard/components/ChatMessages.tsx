@@ -11,6 +11,7 @@ import { capitalized, cn } from '../lib/utils.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { GitHubMark } from './TeamSignIn.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Caret, OpenChevron } from './ToolCalls.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), the agent's
@@ -316,9 +317,10 @@ const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.add
 // an ended one, or was handed to one at work. Over it an icon and "Scheduler"; in its bubble each thing it brought
 // (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
 // GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark.
-// What was written for the agent around them is not in the bubble: the small command under it (`/reply`) beside its
-// time opens the whole text the agent was sent (`sent`). A text not read as such things is shown as it was sent (`text`).
-export function SchedulerMessage({ news, text, sent, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; at?: string | undefined; started: boolean; fresh?: boolean }) {
+// What was written for the agent around them is not in the bubble: the small command of its automation under it
+// (`/reply`, `command`) beside its time opens the whole text the agent was sent (`sent`), and says on hover what the
+// command does. A text not read as such things is shown as it was sent (`text`).
+export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; command: { name: string; description?: string | undefined } | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
@@ -340,9 +342,7 @@ export function SchedulerMessage({ news, text, sent, at, started, fresh = false 
           {at !== undefined && <SaidAt at={at} />}
           <CopyMessage text={sentText(sent)} />
         </div>
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className={cn('text-xs hover:text-foreground', news?.command !== undefined && 'font-mono')}>
-          {news?.command ?? 'Sent text'}
-        </button>
+        <CommandButton command={command} open={open} onToggle={() => setOpen(o => !o)} />
       </div>
       {open && (
         <div className="flex w-full max-w-[85%] min-w-0">
@@ -350,6 +350,25 @@ export function SchedulerMessage({ news, text, sent, at, started, fresh = false 
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * The command of a scheduler's message, under it: a press opens the whole text the agent was sent; on hover, what the
+ * command does, as its skill says it. "Sent text" for a message of no command.
+ */
+function CommandButton({ command, open, onToggle }: { command: { name: string; description?: string | undefined } | undefined; open: boolean; onToggle: () => void }) {
+  const button = (
+    <button type="button" onClick={onToggle} aria-expanded={open} aria-description={command?.description} className={cn('text-xs hover:text-foreground', command !== undefined && 'font-mono')}>
+      {command !== undefined ? `/${command.name}` : 'Sent text'}
+    </button>
+  )
+  if (command?.description === undefined) return <span title="The whole text the agent was sent">{button}</span>
+  return (
+    <Tooltip>
+      <TooltipTrigger render={button} />
+      <TooltipContent className="max-w-[22rem]">{command.description}</TooltipContent>
+    </Tooltip>
   )
 }
 

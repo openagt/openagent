@@ -31,10 +31,9 @@ export interface GitHubLine {
   text: string
 }
 
-/** What a message of the scheduler's brought, and the command it went with, as its text says. */
+/** What a message of the scheduler's brought, as its text says. */
 export interface SchedulerNews {
   items: NewsItem[]
-  command?: string
 }
 
 /** The scheduler's first sentence to the agent: it says what the text after it is. */
@@ -167,8 +166,7 @@ function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string
 }
 
 /**
- * What the scheduler's message `e` brought, as items, and the command it went with (`/reply`), when it is the
- * scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its
+ * What the scheduler's message `e` brought, as items, when it is the scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its
  * prompt, a working one by the message it was handed.
  */
 export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
@@ -178,7 +176,17 @@ export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   const opening = OPENING.exec(sent)
   const words = opening ? sent.slice(opening.index + opening[0].length) : sent
   const items = newsItems(words)
-  if (items === undefined) return undefined
-  const command = event.type === 'start' ? /^\/\S+/.exec(event.prompt)?.[0] : undefined
-  return { items, ...(command !== undefined ? { command } : {}) }
+  return items !== undefined ? { items } : undefined
+}
+
+/**
+ * The command of the automation whose message `e` is, without its slash (`reply`): what a session it started or went
+ * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
+ * None for an automation kept on this machine, whose prompt is its own text.
+ */
+export function schedulerCommand(e: RunEvent): string | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
+  if (e.event.type === 'start') return /^\/(\S+)/.exec(e.event.prompt)?.[1]
+  const by = e.event.by
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
 }

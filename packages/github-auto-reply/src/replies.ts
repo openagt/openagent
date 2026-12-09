@@ -602,6 +602,9 @@ function ran(card: ReadRun): Ran {
   }
 }
 
+/** The skill whose scheduler row checks for replies (`/reply`), and so that row's name. */
+export const REPLY = 'reply'
+
 /** The prompt of a run the answer-issue row started. */
 export const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
 
@@ -909,8 +912,8 @@ export async function listReplies(
   for (const answer of found) {
     if (!answer.hand || !('run' in answer)) continue
     const card = cards.find(one => one.id === answer.run)
-    // OpenAgent's scheduler hands them, for whoever wrote them: the run's log says so.
-    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
+    // OpenAgent's scheduler hands them, by the reply row whose check this is, for whoever wrote them: the run's log says so.
+    const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
     if (card === undefined || !(await hand(card, message).catch(() => false))) continue
     given = give(given, answer.run, answer.since!, answer.keys ?? [])
     await markSeen(repo, answer.seen, answer.as, actAs)
