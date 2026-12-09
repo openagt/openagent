@@ -4,7 +4,7 @@ import { overlayOpen } from './shortcut.js'
 /**
  * An open page and the OpenAgent it talks to, across an update (#2452): every answer of OpenAgent's
  * says the build it serves (`BUILD_HEADER`, `src/dashboard/build-id.ts`); the first the page hears,
- * as it loads, is its own. One that says another runs old code against a new OpenAgent: it reloads
+ * as it loads, is its own. One that says another runs old code against a new OpenAgent: it reloads (a full page load)
  * itself when nothing would be lost (nothing typed in a box, no dialog open, no change on its way:
  * `rpc.ts`), else says so in one line with a Reload press, and reloads at the next answer that
  * finds it safe.
