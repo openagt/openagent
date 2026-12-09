@@ -35,7 +35,11 @@ export function heardBuild(build: string | null, deps: { safe?: () => boolean; r
   if (!build) return
   mine ??= build
   if (build === mine) return
-  if ((deps.safe ?? safeToReload)()) return (deps.reload ?? (() => location.reload()))()
+  if ((deps.safe ?? safeToReload)()) {
+    console.info(`[openagent] OpenAgent serves build ${build}, this page ${mine}: reloading`)
+    return (deps.reload ?? (() => location.reload()))()
+  }
+  if (!outdated) console.info(`[openagent] OpenAgent serves build ${build}, this page ${mine}: a reload would lose something, so it waits`)
   if (outdated) return
   outdated = true
   for (const listener of listeners) listener()
