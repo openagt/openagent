@@ -283,9 +283,10 @@ test('ClaudeCodeDriver asks for thinking text, then sends the prompt, both as st
   written = ''
   const handed: DriverEvent[] = []
   const given = await new ClaudeCodeDriver({ spawn }).start({ cwd: process.cwd(), onEvent: e => handed.push(e) })
-  await given.prompt('/answer-comments', { attached: 'Found:\n[1]', added: 'Commit your work.' })
-  assert.deepEqual(JSON.parse(written.trim().split('\n')[1]!).message, { role: 'user', content: '/answer-comments\n\nFound:\n[1]\n\nCommit your work.' })
-  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]', added: 'Commit your work.' })
+  await given.prompt('/answer-comments', { attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
+  assert.deepEqual(JSON.parse(written.trim().split('\n')[1]!).message, { role: 'user', content: '/answer-comments\n\nFound:\n[1]\n\nBrings comments.\n\nCommit your work.' })
+  // What the scheduler's check found, named apart as well: the agent reads it only in the attached text.
+  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
 })
 
 test('a prompt with images goes as image blocks, then its words; the start event names the images, and one no longer kept is said in words', async () => {

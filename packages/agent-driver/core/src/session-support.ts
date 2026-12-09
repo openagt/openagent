@@ -28,6 +28,21 @@ export function makeEmit(onEvent: ((event: DriverEvent) => void) | undefined, dr
 /** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it and what of it the scheduler's check found, the sentence added after it, the skills given with it, who it is from. */
 export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'found' | 'added' | 'skills' | 'images' | 'by'>
 
+/**
+ * Of a prompt's options, what the caller says around it ({@link PromptExtras}), each one it gave: what a driver hands
+ * its CLI session whole, so the `start` event names every one, a new one too.
+ */
+export function promptExtras(opts: PromptExtras): PromptExtras {
+  return {
+    ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
+    ...(opts.found !== undefined ? { found: opts.found } : {}),
+    ...(opts.added !== undefined ? { added: opts.added } : {}),
+    ...(opts.skills !== undefined ? { skills: opts.skills } : {}),
+    ...(opts.images !== undefined ? { images: opts.images } : {}),
+    ...(opts.by !== undefined ? { by: opts.by } : {}),
+  }
+}
+
 /** What the agent is sent: the prompt, then the caller's attached text, then its added sentence, each after an empty line when there is one. */
 export function promptSent(prompt: string, extras: PromptExtras): string {
   return [prompt, extras.attached, extras.added].filter(part => part !== undefined).join('\n\n')
