@@ -232,8 +232,10 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const fork = pushed.fork
   const text = await requestText(cwd, agentId, read.handoff, { title: ended.run?.record?.title })
   const base = repo === undefined ? ended.run?.record?.options?.github?.prBase : undefined
-  // Signed as the agent signs a request it opens itself: its logo, model and effort, as the session's last turn ran, and a link to the session.
-  const writer = { ...ended.run?.record?.options?.['agent-driver'], run: agentId }
+  // Signed as the agent signs a request it opens itself: its logo, model and effort, as the session's last turn ran, and a link to the session,
+  // in its project's pages, however the folder of a copy it opens from is named (#2657).
+  const project = await host.project()
+  const writer = { ...ended.run?.record?.options?.['agent-driver'], run: agentId, ...(project !== undefined ? { project: project.dir } : {}) }
   const opened = await cliAnswer(['open', `--branch=${branch}`, ...(fork !== undefined ? [`--fork=${fork}`] : []), `--title=${text.title}`, `--body=${text.body}`, ...(base !== undefined ? [`--base=${base}`] : []), ...(draft ? ['--draft'] : [])], cwd, { writer })
   forgetRequests(cwd, branch)
   if (!opened.ok) return { ok: false, error: `Could not open the pull request: ${opened.error}` }

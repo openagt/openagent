@@ -59,13 +59,14 @@ const AUTOMATED = '🤖 *automated*'
  */
 export type StartedBy = { automation: string } | { person: true; login?: string }
 
-/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, and who started it. */
+/** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, who started it, and the folder of the project it is in. */
 export interface Writer {
   driver?: string | undefined
   model?: string | undefined
   effort?: string | undefined
   run?: string | undefined
   started?: StartedBy | undefined
+  project?: string | undefined
 }
 
 /** Where a project's pages are on the dashboard at `base` (`https://experiment.tail928322.ts.net`): the project by its address there, its folder's name as its id writes it. */
