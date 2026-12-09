@@ -23,14 +23,16 @@ test('a new issue is told as what its run is for, with who opened it and whether
   ])
 })
 
-test('left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent opened or answered, one a maintainer commented on', () => {
+test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent's account opened or an agent answered, one a maintainer commented on; a person's issue with an agent's mark in its body is answered", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
     issue(3),
     issue(4, { authorAssociation: 'MEMBER', body: '/agent fix it' }),
     issue(5, { authorAssociation: 'MEMBER', body: 'Fix it, @octo-agent' }),
+    // A person's issue is theirs, whatever its body holds: 🤖, or an agent's words pasted with their mark.
     issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
+    issue(14, { body: 'The 🤖 header overlaps the title.' }),
     issue(7, { author: { login: 'octo-agent' } }),
     issue(8, { comments: { nodes: [comment('octo-agent', 'Fixing this now.\n\n<!-- openagent -->')] } }),
     issue(11, { comments: { nodes: [comment('rom', 'Known, see #3.', 'OWNER')] } }),
@@ -39,7 +41,7 @@ test('left out: opened before the row was switched on, one a run is for, one tha
     // Someone else's comment takes nothing.
     issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 12, 13])
+  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 12, 13])
 })
 
 test('listNewIssues reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {

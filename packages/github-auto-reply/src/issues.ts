@@ -14,7 +14,8 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, MENTION, named } from './replies
  * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account:
  *   `reply` starts its run, maybe in the same tick, before either run has a record;
  * - one an agent answered, from this machine or another (a comment with an agent's mark);
- * - one an agent opened (its mark, or one of OpenAgent's accounts);
+ * - one an agent opened: one of OpenAgent's accounts, whatever its body says. A person may write
+ *   🤖 or paste an agent's words in their own issue, and it is still theirs to be answered;
  * - one a maintainer commented on before any look saw it: a person took it.
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last.
@@ -57,15 +58,19 @@ const author = (node: Node): string | undefined => {
   return typeof login === 'string' && login !== '' ? login : undefined
 }
 const maintainer = (node: Node): boolean => MAINTAINERS.has(String(node['authorAssociation']))
+const byAgent = (node: Node, agents: readonly string[]): boolean => {
+  const login = author(node)?.toLowerCase()
+  return login !== undefined && agents.some(one => one.toLowerCase() === login)
+}
+/** A comment an agent wrote: by one of OpenAgent's accounts, or with an agent's mark, as an agent on another machine signs. */
 const agentWrote = (node: Node, agents: readonly string[]): boolean => {
   const body = text(node['body'])
-  const login = author(node)?.toLowerCase()
-  return body.includes(COMMENT_MARK) || body.includes(AGENT_MARK) || (login !== undefined && agents.some(one => one.toLowerCase() === login))
+  return body.includes(COMMENT_MARK) || body.includes(AGENT_MARK) || byAgent(node, agents)
 }
 
 /**
  * The issues of GitHub's answer `output` that a new run answers: opened after `since`, none a run of
- * `cards` is for, nor one that calls the agent, that an agent opened or answered, or that a
+ * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered, or that a
  * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = []): NewIssue[] {
@@ -77,7 +82,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (agentWrote(issue, agents) || (maintainer(issue) && (MENTION.test(body) || named(body, agents) !== undefined))) return []
+    if (byAgent(issue, agents) || (maintainer(issue) && (MENTION.test(body) || named(body, agents) !== undefined))) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
     return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.` }]
