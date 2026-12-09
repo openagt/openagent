@@ -3,6 +3,7 @@ import { existsSync, openSync, closeSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { BUILT_MARK, MAIN, buildFolder, buildsOf, git, headOf, pointAt } from './checkout.js'
+import { addressOfRemote, originUrl } from '@openagt/hooks'
 import { errorMessage } from '../error-message.js'
 
 /**
@@ -51,7 +52,25 @@ export interface CheckoutUpdater {
    * one (`keep-latest.ts`) does not build again the commit whose build failed: it waits for the next.
    */
   update(how?: { auto?: boolean }): Promise<UpdateStep>
+  /** The commits an update from `from` to `to` brought, newest first: none when either is no commit this repository has. */
+  commits(from: string, to: string): Promise<UpdateCommit[]>
 }
+
+/** A commit an update brought, as a session's page lists it under "What changed": the pull request its title ends with, linked, when its repository is on GitHub. */
+export interface UpdateCommit {
+  hash: string
+  title: string
+  pr?: { number: number; url: string }
+}
+
+/** The most commits one update lists. */
+const COMMITS_MAX = 200
+
+/** A commit as a caller names it: a full or short hash, never an option git would take. */
+const COMMIT = /^[0-9a-f]{7,64}$/
+
+/** The pull request a squash merge's title names last: "Fix it (#2630) (#2632)" is #2632's. */
+const PULL = /\(#(\d+)\)\s*$/
 
 /** Run a command in `cwd`, its output appended to `log`; rejects when it fails. */
 export type Exec = (command: string, args: string[], cwd: string, log: string) => Promise<void>
@@ -171,6 +190,17 @@ export function checkoutUpdater(opts: CheckoutUpdaterOptions): CheckoutUpdater {
         looking = undefined
       })
       return looking
+    },
+    async commits(from, to) {
+      if (!COMMIT.test(from) || !COMMIT.test(to)) return []
+      const out = await git(opts.home, ['log', '--format=%H%x1f%s', `--max-count=${COMMITS_MAX}`, `${from}..${to}`]).catch(() => '')
+      const address = addressOfRemote((await originUrl(opts.home)) ?? '')
+      const pulls = address?.startsWith('github.com/') ? `https://${address}/pull/` : undefined
+      return out.split('\n').filter(line => line !== '').map(line => {
+        const [hash = '', title = ''] = line.split('\x1f')
+        const number = PULL.exec(title)?.[1]
+        return { hash, title, ...(number !== undefined && pulls !== undefined ? { pr: { number: Number(number), url: `${pulls}${number}` } } : {}) }
+      })
     },
     update(how = {}) {
       job ??= run(how.auto === true).finally(() => {

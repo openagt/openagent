@@ -18,6 +18,7 @@ const shownText = (el: Element): string | null => {
 const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
+vi.mock('../rpc/update.js', () => ({ updateCommits: vi.fn(async () => []) }))
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
 const { EventList } = await import('./EventList.js')
@@ -558,38 +559,62 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(/○ Red/)).toBeNull()
   })
 
-  test("OpenAgent stopped for an update: a Stop's rule with a turning line under it, then a green check once it went on, and its prompt no row of its own", () => {
+  test("OpenAgent stopped for an update: a slim card, its icon turning and a bar moving, then how long it stood paused once it went on, and its prompt no row of its own", () => {
+    const by = { openagent: 'update' as const, from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }
     const before: RunEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
-      { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: '2026-12-09T15:33:42.000Z' },
+      { kind: 'end', ok: false, paused: true, by, at: '2026-12-09T15:33:42.000Z' },
     ]
     const { rerender } = render(<EventList events={before} stick={false} />)
-    expect(screen.getByText('Stopped')).toBeTruthy()
-    expect(screen.queryByText(/Stopped by/)).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('OpenAgent is updating: the session goes on by itself')
-    expect(screen.getByRole('status').querySelector('svg.animate-spin')).toBeTruthy()
+    const card = screen.getByRole('status')
+    expect(within(card).getByText('Updating OpenAgent')).toBeTruthy()
+    expect(within(card).getByText('The session is paused and goes on by itself.')).toBeTruthy()
+    expect(card.querySelector('svg.animate-spin')).toBeTruthy()
+    expect(card.querySelector('.restart-bar')).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'What changed' })).toBeTruthy()
+    expect(screen.queryByText('Stopped')).toBeNull()
 
-    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true), by: { openagent: 'update' } } }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
+    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true), by }, at: '2026-12-09T15:34:54.000Z' }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
     rerender(<EventList events={after} stick={false} />)
-    expect(screen.getByText('OpenAgent updated, and the session went on by itself')).toBeTruthy()
-    expect(screen.queryByText(/OpenAgent is updating/)).toBeNull()
-    expect(document.querySelector('svg.text-success')).toBeTruthy()
+    const went = screen.getByTestId('restart-card')
+    expect(within(went).getByText('OpenAgent updated')).toBeTruthy()
+    expect(within(went).getByText('The session paused for 1m 12s and went on by itself.')).toBeTruthy()
+    expect(went.querySelector('svg.animate-spin')).toBeNull()
+    expect(went.querySelector('.restart-bar')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
     // One message is mine; the words OpenAgent told the agent are no bubble of mine, nor a row of their own.
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
     expect(screen.queryByText(restartedPrompt(['pnpm test'], true))).toBeNull()
-    expect(screen.queryByText(/went on where it was/)).toBeNull()
-    expect(screen.getAllByText('Stopped')).toHaveLength(1)
+    expect(screen.getAllByTestId('restart-card')).toHaveLength(1)
     expect(screen.getByText('Going on with the parser.')).toBeTruthy()
   })
 
-  test('a restart with no update looks the same, with "restarting" and "restarted"', () => {
+  test('"What changed" opens the commits the update brought: each short hash, its title linking its pull request', async () => {
+    const { updateCommits } = await import('../rpc/update.js')
+    vi.mocked(updateCommits).mockResolvedValueOnce([
+      { hash: 'f8c9db516590c68ca548d5fc22b003349a238f92', title: 'A picked project links its own settings (#2640) (#2641)', pr: { number: 2641, url: 'https://github.com/openagt/openagent/pull/2641' } },
+      { hash: '0123456789abcdef0123456789abcdef01234567', title: 'A commit of no pull request' },
+    ])
+    const by = { openagent: 'update' as const, from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }
+    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, { kind: 'end', ok: false, paused: true, by }]} stick={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'What changed' }))
+    const list = await screen.findByRole('list', { name: 'What changed' })
+    expect(vi.mocked(updateCommits)).toHaveBeenCalledWith(by.from, by.to)
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows.map(row => row.textContent)).toEqual(['f8c9db5A picked project links its own settings (#2640) (#2641)', '0123456A commit of no pull request'])
+    expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('https://github.com/openagt/openagent/pull/2641')
+    expect(within(rows[1]!).queryByRole('link')).toBeNull()
+  })
+
+  test('a restart with no update is the same card, "Restarting OpenAgent" then "OpenAgent restarted", with no "What changed"', () => {
     const paused: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' } }
     const { rerender } = render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, paused]} stick={false} />)
-    expect(screen.getByRole('status').textContent).toBe('OpenAgent is restarting: the session goes on by itself')
+    expect(within(screen.getByRole('status')).getByText('Restarting OpenAgent')).toBeTruthy()
     rerender(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, paused, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]) } }]} stick={false} />)
-    expect(screen.getByText('OpenAgent restarted, and the session went on by itself')).toBeTruthy()
-    expect(screen.getByText('Stopped')).toBeTruthy()
+    expect(screen.getByText('OpenAgent restarted')).toBeTruthy()
+    expect(screen.getByText('The session paused and went on by itself.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'What changed' })).toBeNull()
   })
 
   test("after a usage limit, the prompt the run went on with once there was room again is OpenAgent's note, not my message", () => {
@@ -1617,7 +1642,7 @@ describe('EventList finished turns', () => {
   const settled = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'result', text: '' }, at: at(seconds) })
   const turn = [prompt('go', 0), said('Looking at it.', 5), ran('one', 10), said('Half way.', 60), ran('two', 70), said('All done.', 130), settled(131)]
 
-  test('the turn OpenAgent went on with after an update says "Continued for", under the rule of its stop', () => {
+  test('the turn OpenAgent went on with after an update says "Continued for", under the card of its stop', () => {
     const events: RunEvent[] = [
       ...turn.slice(0, 3),
       { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: at(12) },
@@ -1632,7 +1657,7 @@ describe('EventList finished turns', () => {
     // The part the stop cut is shown whole, as one a person stopped is.
     expect(screen.getByText('Looking at it.')).toBeTruthy()
     const text = document.body.textContent ?? ''
-    expect(text.indexOf('OpenAgent updated, and the session went on by itself')).toBeLessThan(text.indexOf('Continued for 3s'))
+    expect(text.indexOf('The session paused for 8s and went on by itself.')).toBeLessThan(text.indexOf('Continued for 3s'))
   })
 
   test('its steps and what the agent wrote on the way are behind one line, which says how long it worked and opens them', () => {

@@ -175,8 +175,9 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     // Said while the agent works: the stand-in reads no message mid-turn, so it waits in the inbox.
     await appendInbox(inboxPath(checkout), { kind: 'message', text: 'Also update the docs.' })
 
-    // An update is why: the line the run goes on with says so.
-    const told = await pauseRuns([repo], { ...PAUSE, updated: true })
+    // An update is why: the line the run goes on with says so, and the commits it went from and to.
+    const updated = { from: 'a'.repeat(40), to: 'b'.repeat(40) }
+    const told = await pauseRuns([repo], { ...PAUSE, updated })
     assert.equal(told.length, 1, "the run's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
     const paused = await findRun(repo, id)
@@ -188,6 +189,7 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
       [restartedPrompt([], true), 'Also update the docs.'],
       'the restart first, then what the agent never read',
     )
+    assert.deepEqual((JSON.parse(waiting.split('\n')[0]!) as { by: unknown }).by, { openagent: 'update', ...updated }, 'said by OpenAgent, for its update from and to those commits')
 
     assert.deepEqual(await resumePaused([repo]), [id])
     await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
@@ -209,7 +211,7 @@ test('a run whose agent only waits on a command in the background pauses for an 
     assert.ok(isPidAlive(background))
 
     const started = Date.now()
-    const told = await pauseRuns([repo], { ...PAUSE, updated: true })
+    const told = await pauseRuns([repo], { ...PAUSE, updated: {} })
     assert.equal(told.length, 1, "the run's process was told")
     assert.ok(!isPidAlive(told[0]!), 'and it ended')
     assert.ok(Date.now() - started < 5_000, `paused in ${Date.now() - started} ms, not after the agent's process was ended by force`)

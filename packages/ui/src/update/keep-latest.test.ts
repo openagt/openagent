@@ -14,6 +14,7 @@ test('off, nothing is looked at; on, an automatic update at each look; stopped w
     read: async () => ({ commit: 'a'.repeat(40), state: { step: 'idle' } }),
     check: async () => ({ step: 'current', at: 'now' }),
     update: async how => (asked.push(how), { step: 'current', at: 'now' } as UpdateStep),
+    commits: async () => [],
   }
   const app = new AbortController()
   keepLatest(updater, hooks.settings, app.signal, 20)

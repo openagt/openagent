@@ -248,3 +248,31 @@ test('a checkout with commits of its own past origin’s main is up to date: nei
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test("the commits an update brought, newest first, each title's last pull request linked on GitHub; nothing for what is no commit", async () => {
+  const { root, home, push } = await repos()
+  try {
+    const from = git(home, 'rev-parse', 'HEAD')
+    const fix = push('fix')
+    const updater = checkoutUpdater({ home, running: home })
+    git(home, 'fetch', '-q', 'origin')
+    // An origin on disk: no pull request is linked.
+    assert.deepEqual(await updater.commits(from, fix), [{ hash: fix, title: 'fix' }])
+    git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
+    const work = join(root, 'work')
+    execFileSync('sh', ['-c', 'echo b > b'], { cwd: work })
+    git(work, 'add', '.')
+    git(work, 'commit', '-q', '-m', 'A closed ticket stays (#2629) (#2632)')
+    git(work, 'push', '-q', join(root, 'origin'), 'HEAD:main')
+    git(home, 'fetch', '-q', join(root, 'origin'), 'main')
+    const merged = git(home, 'rev-parse', 'FETCH_HEAD')
+    assert.deepEqual(await updater.commits(from, merged), [
+      { hash: merged, title: 'A closed ticket stays (#2629) (#2632)', pr: { number: 2632, url: 'https://github.com/openagt/openagent/pull/2632' } },
+      { hash: fix, title: 'fix' },
+    ])
+    assert.deepEqual(await updater.commits('--all', merged), [])
+    assert.deepEqual(await updater.commits(from, 'f'.repeat(40)), [], 'a commit the repository lacks')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

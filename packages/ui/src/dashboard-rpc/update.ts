@@ -2,7 +2,7 @@ import { distributionSettings } from '../distribution-hooks.js'
 import { currentCaller } from '../team/caller.js'
 import { KEEP_LATEST } from '../update/keep-latest.js'
 import { contextCheckoutUpdate } from './context.js'
-import type { CheckoutUpdate, UpdateStep } from '../update/updater.js'
+import type { CheckoutUpdate, UpdateCommit, UpdateStep } from '../update/updater.js'
 
 // The update of an OpenAgent run from a git checkout (#2452): where it stands, for Settings and for
 // `openagent --update`; and the press that starts one, the machine owner's alone. Null throughout
@@ -23,6 +23,11 @@ export async function checkCheckoutUpdate(): Promise<CheckoutUpdate | null> {
   if (!updater) return null
   await updater.check()
   return updater.read()
+}
+
+/** The commits an update from `from` to `to` brought, for "What changed" on a session it paused; null for an install from npm. */
+export async function updateCommits(from: string, to: string): Promise<UpdateCommit[] | null> {
+  return (await contextCheckoutUpdate()?.commits(String(from), String(to))) ?? null
 }
 
 /** Start an update unless one is under way, answered at once with its step; null for an install from npm. */

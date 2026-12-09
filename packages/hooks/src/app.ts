@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { UpdatedCommits } from './by.js'
 import type { GitAccess } from './account.js'
 import type { ProjectRef } from './project.js'
 import type { GivenSkill } from './loader.js'
@@ -79,8 +80,8 @@ export interface AppStart {
 /** How the app stops: for good, or to start again (#2452). */
 export interface AppStopping {
   restart: boolean
-  /** It starts again because it was updated: a restart said to the runs it pauses as an update. */
-  updated?: boolean
+  /** It starts again because it was updated, from and to these commits, as far as it knows them: a restart said to the runs it pauses as an update. */
+  updated?: UpdatedCommits
 }
 
 /** The app's life, for a module that does work of its own: its timers, its own process. */

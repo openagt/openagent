@@ -61,7 +61,7 @@ export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWor
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
 export { sessionsHome } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, noreplyEmail, ownedFor, ownerOf, ownsIt, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
-export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, type By, type OpenAgentDid, type Person } from './by.js'
+export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, updatedCommitsOf, type By, type OpenAgentDid, type Person, type UpdatedCommits } from './by.js'
 export { TEAM_FILE, mayEnter, readTeam, teamPath, teammateOf, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
 export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'
