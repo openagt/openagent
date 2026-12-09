@@ -257,7 +257,8 @@ export function TicketFacts({
             <PrLinkTo pr={ticket.pr} />
           </Fact>
         )}
-        {ticket.waiting && (
+        {/* A closed ticket waits on nothing, whatever its `Waiting:` line still says (#2630). */}
+        {ticket.waiting && !ticket.closed && (
           <Fact name="Waiting on">
             <InlineMarkdown text={ticket.waiting} />
           </Fact>

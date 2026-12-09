@@ -215,8 +215,9 @@ describe('TicketDetailPage (#1144)', () => {
   })
 
   // #2626's first comment linked a ticket whose page said "This ticket does not exist." once its pull request merged.
-  test('a closed ticket still opens: closed, on which day, by its pull request, with nothing to start or edit', async () => {
-    onTicket.mockResolvedValue(ticket({ closed: { on: '2026-12-09' }, pr: { label: '#2627', url: 'https://github.com/o/r/pull/2627' }, planned: true }))
+  // #2630: and its `Waiting:` line, left as it was when it closed, is not said: a closed ticket waits on nothing.
+  test('a closed ticket still opens: closed, on which day, by its pull request, with nothing to start or edit, waiting on nothing', async () => {
+    onTicket.mockResolvedValue(ticket({ closed: { on: '2026-12-09' }, pr: { label: '#2627', url: 'https://github.com/o/r/pull/2627' }, planned: true, waiting: 'the vendor answer' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     expect(await screen.findByRole('heading', { name: 'Do the thing' })).toBeTruthy()
     expect(screen.getByText(/More detail below the fold/)).toBeTruthy()
@@ -226,6 +227,8 @@ describe('TicketDetailPage (#1144)', () => {
     expect(screen.getByText(/^Closed on/).textContent).toBe(`Closed on ${new Date(2026, 11, 9).toLocaleDateString()} by #2627`)
     expect(screen.queryByRole('button', { name: /plan|start|work/i })).toBeNull()
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect((await facts()).queryByText('Waiting on', { selector: 'dt' })).toBeNull()
+    expect(screen.queryByText('the vendor answer')).toBeNull()
   })
 
   test('a claimed ticket says so, names its holder, and offers its release (#1420)', async () => {
