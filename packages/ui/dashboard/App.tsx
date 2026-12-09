@@ -53,8 +53,6 @@ import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
 import { useContextSet } from './lib/use-context-set.js'
 import { TriangleAlert } from 'lucide-react'
-import { OutdatedPage } from './components/OutdatedPage.js'
-import { useOutdatedPage } from './lib/build-watch.js'
 import type { StartPicks } from './lib/started-from.js'
 import { useShortcut } from './lib/shortcut.js'
 import { FocusHome } from './lib/focus-home.js'
@@ -417,7 +415,7 @@ export function App() {
   const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
     const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings !== undefined) return leaving(() => adjust(next, ''))
+    if (route.settings !== undefined) return leaving(() => adjust(next, '', { move: true }))
     setSettingsOver(scope)
     navigate(next)
   }
@@ -508,7 +506,6 @@ export function App() {
   // under it would only repeat one part, so a run's view is told the stream is lost only then.
   const daemon = useDaemonHealth()
   const healthy = daemon === 'answering'
-  const outdated = useOutdatedPage()
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const pagesIn = (within: string | null) => {
@@ -750,7 +747,7 @@ export function App() {
         bars, and the page then scrolled around the column that scrolls. */}
     {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && !outdated ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
@@ -776,7 +773,6 @@ export function App() {
           </div>
         </TopStrip>
       )}
-      {healthy && outdated && <OutdatedPage pinned={pageScrolls} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
           `relative` is load-bearing (#904): overflow only clips a descendant this box is the

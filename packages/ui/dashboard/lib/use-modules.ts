@@ -5,6 +5,7 @@ import { onModules, type DashboardModule } from '../rpc/modules.js'
 import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import { usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
+import { missingFile } from './build-watch.js'
 import { pluginsAgain } from './plugins-switched.js'
 import { isPageSegment, SESSIONS_ID } from '../../src/project-address.js'
 
@@ -88,7 +89,7 @@ export function mountedOf(
   }
 }
 
-/** Each module's browser part, imported once per page load, by URL; a module that fails to load is skipped. */
+/** Each module's browser part, imported once per page load, by URL; a module that fails to load is skipped, or reloads a page of an old build. */
 const imported = new Map<string, Promise<UiModuleDefinition | undefined>>()
 /** The same, once imported (or skipped). */
 const importedBy = new Map<string, UiModuleDefinition | undefined>()
@@ -104,6 +105,8 @@ function load(url: string): Promise<UiModuleDefinition | undefined> {
       },
       (error: unknown) => {
         console.warn(`[openagent] the module at ${url} did not load:`, error)
+        // On a page OpenAgent was updated under, the module's part of the old build may be gone: the page reloads into the new one.
+        missingFile()
         return undefined
       },
     )

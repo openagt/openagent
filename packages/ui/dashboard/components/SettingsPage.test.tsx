@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { heardBuild, resetBuildWatch } from '../lib/build-watch.js'
 import { refreshPreferences } from '../lib/preferences.js'
 import { forgetRemembered } from '../lib/use-async.js'
 
@@ -66,6 +67,7 @@ const open = (entry = '', { scope = null, projects = [] }: { scope?: string | nu
 afterEach(() => {
   cleanup()
   forgetRemembered()
+  resetBuildWatch()
   localStorage.clear()
   prefsSaved.mockClear()
   onClose.mockClear()
@@ -244,6 +246,14 @@ describe('the Settings list', () => {
     expect(title()).toBe('Profile')
     expect(screen.getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
+  })
+
+  test('the Updates row marks a page OpenAgent was updated under (#2637)', () => {
+    heardBuild('aaaa1111')
+    show('', 'p1')
+    expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
+    act(() => heardBuild('bbbb2222'))
+    expect(screen.getByRole('button', { name: 'Updates: OpenAgent was updated under this page' })).toBeTruthy()
   })
 
   test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {

@@ -1,7 +1,7 @@
 import type { RunFeedEvent } from '@openagt/hooks'
 import type { LogWindowStart } from '../../src/client.js'
 import { signedOutByServer } from './team.js'
-import { BUILD_HEADER, heardBuild, safeToReload } from './build-watch.js'
+import { BUILD_HEADER, heardBuild } from './build-watch.js'
 import { BATCH_MOST, RPC_BATCH, parseBatchLine } from '../../src/rpc-batch.js'
 
 // The dashboard's whole transport (F3): `POST /_rpc/<name>` for calls, `GET /_rpc/events` for the
@@ -134,9 +134,6 @@ const reading = new Map<string, Promise<Answered>>()
 /** How many calls that change something this page made so far. */
 let changes = 0
 
-/** How many calls that change something are on their way: the page does not reload itself for a new build meanwhile (`build-watch.ts`). */
-let changing = 0
-
 /**
  * The most a call that changes something may send to go with `keepalive`, so that leaving the page,
  * a reload or a closed tab never cancels it: the browser keeps 64 KiB for all such requests at once.
@@ -173,8 +170,7 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   if (!onlyReads(name)) {
     reading.clear()
     changes++
-    changing++
-    return send(name, body, signal, true).finally(() => changing--)
+    return send(name, body, signal, true)
   }
   if (signal !== undefined) return send(name, body, signal)
   const key = `${name}\n${body}`
@@ -185,11 +181,6 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   })
   reading.set(key, sending)
   return sending
-}
-
-/** The build an answer says OpenAgent serves: a reload for a new one waits for the changes on their way, as it would cut off what is done with their answers. */
-function heardBuildOf(res: Response): void {
-  heardBuild(res.headers.get(BUILD_HEADER), { safe: () => changing === 0 && safeToReload() })
 }
 
 /** Send one call; `change`, one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). */
@@ -211,7 +202,7 @@ async function send(name: string, body: string, signal: AbortSignal | undefined,
     throw new Unreachable()
   }
   heard()
-  heardBuildOf(res)
+  heardBuild(res.headers.get(BUILD_HEADER))
   // A non-JSON body means something other than the mount answered (a proxy, an error page), and
   // reporting "unexpected token <" from deep in a component is how that used to surface.
   return { status: res.status, ok: res.ok, text: await res.text() }
@@ -292,7 +283,7 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
       return void failAll()
     }
     heard()
-    heardBuildOf(res)
+    heardBuild(res.headers.get(BUILD_HEADER))
     if (!res.ok || !res.body) {
       const text = await res.text()
       for (const call of left.values()) call.answered({ status: res.status, ok: res.ok, text })

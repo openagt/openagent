@@ -1,8 +1,8 @@
-import agentDriver from '@openagt/agent-driver/module'
+import { agentDriverWith } from '@openagt/agent-driver/module'
 import claudeCode from '@openagt/agent-driver-claude-code/module'
 import codex from '@openagt/agent-driver-codex/module'
 import type { DashboardDistribution } from '../distribution-packages.js'
-import { fakeRunHost, readyAgents } from './fake-runs.js'
+import { FAKE_HOST, readyAgents } from './fake-runs.js'
 import { DASHBOARD_PACKAGES } from '../test-distribution.js'
 
 /**
@@ -18,7 +18,8 @@ const SCRIPTED: Record<string, DashboardDistribution[number]> = {
 
 const DEMO: DashboardDistribution = [
   ...DASHBOARD_PACKAGES.map(entry => (entry.package !== undefined ? SCRIPTED[entry.package] : undefined) ?? entry),
-  { package: '@openagt/agent-driver', for: 'computer', module: { ...agentDriver, hooks: { ...agentDriver.hooks, 'run.host': [fakeRunHost()] } } },
+  // Its host the scripted one, which also has the runs it paused for a restart go on.
+  { package: '@openagt/agent-driver', for: 'computer', module: agentDriverWith(FAKE_HOST) },
 ]
 
 export default DEMO

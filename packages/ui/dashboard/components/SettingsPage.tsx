@@ -8,7 +8,7 @@ import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-m
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { TeamSettings } from './TeamSettings.js'
-import { UpdateSettings } from './UpdateSettings.js'
+import { PageSyncMark, UpdateSettings } from './UpdateSettings.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
 import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
@@ -54,6 +54,8 @@ interface Entry {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   /** The entry's settings. */
   body: ReactNode
+  /** What its row shows at its end: a status of the entry's (Updates: whether this page is in sync). */
+  status?: ReactNode
 }
 
 export interface SettingsProps {
@@ -115,7 +117,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
   const current = ownShown ?? tab ?? yours[0]!
   const inProject = tab !== undefined && current === tab && project !== null
 
-  const row = (key: string, picked: boolean, onClick: () => void, mark: ReactNode, title: string) => (
+  const row = (key: string, picked: boolean, onClick: () => void, mark: ReactNode, title: string, status?: ReactNode) => (
     <li key={key}>
       <button
         type="button"
@@ -126,13 +128,14 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
       >
         {mark}
         <span className="truncate">{title}</span>
+        {status}
       </button>
     </li>
   )
   const item = (e: Entry) => {
     const Icon = e.icon
     // The entry shown, pressed again, goes nowhere.
-    return row(e.id, e === current, () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title)
+    return row(e.id, e === current, () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title, e.status)
   }
   // A project's row opens its page on the tab shown, where that project has it, else on its first.
   const projectRow = (p: ProjectSummary) => {
@@ -317,6 +320,7 @@ function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | '
       title: 'Updates',
       icon: ArrowUpCircle,
       body: <UpdateSettings />,
+      status: <PageSyncMark />,
     },
     {
       id: SHORTCUTS_ENTRY,

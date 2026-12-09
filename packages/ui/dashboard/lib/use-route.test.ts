@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { holdEntry, useRoute } from './use-route.js'
+import { heardBuild, reloadWith, resetBuildWatch } from './build-watch.js'
 import { projectAddresses } from '../../src/project-address.js'
 
 // F1: this used to mock Vike's `usePageContext` and `navigate`. There is nothing to mock now —
@@ -144,6 +145,71 @@ describe('useRoute', () => {
     expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null })
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run')
+  })
+})
+
+describe('a page OpenAgent was updated under (#2637)', () => {
+  let reload = vi.fn()
+  beforeEach(() => {
+    at('/')
+    reload = vi.fn()
+    reloadWith(reload)
+    heardBuild('aaaa1111')
+  })
+  afterEach(() => resetBuildWatch())
+
+  it('moves in the page as any while in sync', () => {
+    const { result } = renderHook(() => useRoute(projects))
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    expect(result.current.route.agentId).toBe('1-run')
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('stays as it is when the new build is heard, and its next move writes the entry and loads it anew', () => {
+    const { result } = renderHook(() => useRoute(projects))
+    act(() => heardBuild('bbbb2222'))
+    expect(reload).not.toHaveBeenCalled()
+    const entries = window.history.length
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    expect(window.location.pathname).toBe('/my-repo/1-run')
+    expect(window.history.length).toBe(entries + 1)
+    expect(reload).toHaveBeenCalledOnce()
+    // Not drawn by the old build: the page loading anew draws it.
+    expect(result.current.route.agentId).toBe(null)
+  })
+
+  it('Back or Forward loads the address reached anew', () => {
+    const { result } = renderHook(() => useRoute(projects))
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    heardBuild('bbbb2222')
+    act(() => {
+      window.history.replaceState(null, '', '/my-repo/new')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(reload).toHaveBeenCalledOnce()
+    expect(result.current.route.agentId).toBe('1-run')
+  })
+
+  it("a move that replaces the entry (Settings' entries) loads anew; a correction of the address does not", () => {
+    const { result } = renderHook(() => useRoute(projects))
+    heardBuild('bbbb2222')
+    act(() => result.current.adjust({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
+    expect(reload).not.toHaveBeenCalled()
+    act(() => result.current.adjust({ projectId: null, agentId: null, settings: 'updates' }, '', { move: true }))
+    expect(window.location.pathname).toBe('/settings/updates')
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('a move off an entry held asks first, then loads anew', () => {
+    const { result } = renderHook(() => useRoute(projects))
+    heardBuild('bbbb2222')
+    let leave = (): void => {}
+    const release = holdEntry(step => (leave = step))
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    expect(reload).not.toHaveBeenCalled()
+    release()
+    act(() => leave())
+    expect(reload).toHaveBeenCalledOnce()
   })
 })
 

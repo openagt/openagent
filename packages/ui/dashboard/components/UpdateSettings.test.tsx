@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { TeamContext, type TeamState } from '../lib/team.js'
+import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 
 // Settings › Updates (#2452): the commit that runs, a look at origin's main as the page opens, the
-// owner's Update now once a newer main is out, and the update's steps to its end.
+// owner's Update now once a newer main is out, and the update's steps to its end. First, whether
+// this page runs the build OpenAgent serves (#2637).
 
 const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn(), checkCheckoutUpdate: vi.fn(), startCheckoutUpdate: vi.fn(), onKeepLatest: vi.fn(), setKeepLatest: vi.fn() }))
 vi.mock('../rpc/update.js', () => update)
@@ -23,6 +25,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetBuildWatch()
   update.onCheckoutUpdate.mockReset()
   update.checkCheckoutUpdate.mockReset()
   update.startCheckoutUpdate.mockReset()
@@ -117,4 +120,49 @@ test('the owner switches keeping the machine on the latest main, off until then;
   inTeam({ on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } })
   const theirs = await screen.findByRole('switch', { name: 'Keep this machine on the latest main' })
   expect(theirs.hasAttribute('disabled') || theirs.getAttribute('aria-disabled') === 'true' || theirs.hasAttribute('data-disabled')).toBe(true)
+})
+
+describe('whether this page runs the build OpenAgent serves (#2637)', () => {
+  test('in sync, it says so; OpenAgent updated under it, it says the next page opened loads the new version, and Reload loads it now', async () => {
+    const reload = vi.fn()
+    reloadWith(reload)
+    heardBuild('aaaa1111')
+    update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'idle' } })
+    inTeam({ on: false })
+    expect(await screen.findByText('This page runs the version OpenAgent serves.')).toBeTruthy()
+    act(() => heardBuild('bbbb2222'))
+    expect(screen.getByText('OpenAgent was updated under this page: the next page you open loads the new version.')).toBeTruthy()
+    expect(reload).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  test('an install from npm says it too: it is the page\'s, not the checkout\'s', async () => {
+    update.onCheckoutUpdate.mockResolvedValue(null)
+    inTeam({ on: false })
+    expect(await screen.findByText('This page runs the version OpenAgent serves.')).toBeTruthy()
+  })
+
+  test('the page that showed OpenAgent starting again into its update loads the new build once it answers', async () => {
+    const reload = vi.fn()
+    reloadWith(reload)
+    heardBuild('aaaa1111')
+    update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'restarting', commit: NEXT, since: '2026-12-03T21:00:00Z' } })
+    inTeam({ on: false })
+    expect(await screen.findByText(/Starting again into fedcba987\. This page reloads once it is back\./)).toBeTruthy()
+    expect(reload).not.toHaveBeenCalled()
+    act(() => heardBuild('bbbb2222'))
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  test('a page that did not see that step does not reload for a new build', async () => {
+    const reload = vi.fn()
+    reloadWith(reload)
+    heardBuild('aaaa1111')
+    update.onCheckoutUpdate.mockResolvedValue({ commit: COMMIT, state: { step: 'idle' } })
+    inTeam({ on: false })
+    await screen.findByText('This page runs the version OpenAgent serves.')
+    act(() => heardBuild('bbbb2222'))
+    expect(reload).not.toHaveBeenCalled()
+  })
 })

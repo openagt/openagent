@@ -21,6 +21,10 @@ A word in the prompt picks what the scripted agent does:
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |
 | anything else | answers `done: <prompt>`, and the run ends |
 
+Every run pauses as OpenAgent stops to start again, and goes on by itself once it is back, as
+agent-runner's does: `Demo.restart()` stops the dashboard as a service's stop does and starts it again
+on the same home and port.
+
 ## The backend stories: `story-*.test.ts`
 
 The daemon's own functions, wired as `runDaemon` wires them (`harness.ts`) and called as the page
