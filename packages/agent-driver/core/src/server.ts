@@ -2,6 +2,7 @@ import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rp
 import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT, type AgentPick } from '@openagt/hooks'
 import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.js'
 import { codingAgents } from './agents.js'
+import { IMAGE_CALL_INPUT } from './image-bounds.js'
 import { keepImage as keepImageHere } from './images.js'
 import { addingAll, listing } from './accounts/reads.js'
 import { takeReading, usageNow } from './accounts/usage.js'
@@ -137,7 +138,7 @@ export const update = act((_host: RpcComputerHost, input: { agent: string }): Pr
 export const keepImage = act(async (_host: RpcComputerHost, input: { type: string; data: string }): Promise<{ ok: true; name: string } | { ok: false; error: string }> => {
   if (typeof input?.type !== 'string' || typeof input.data !== 'string' || !BASE64.test(input.data)) return { ok: false, error: 'An image is sent as its kind and its bytes in base64.' }
   return keepImageHere(input.type, Buffer.from(input.data, 'base64'))
-})
+}, { maxInput: IMAGE_CALL_INPUT })
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 

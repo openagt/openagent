@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ModuleHost, OptionPlaces } from '../module/index.js'
 import { useOptionsAt } from '../components/Places.js'
 import { keepDraftImages, keptDraftImages } from './draft-handoff.js'
+import { isUnreachable } from './rpc.js'
 
 // The images a message goes with: read from what was dropped or pasted into the box, kept as soon
 // as they are in the box by the module that keeps them (`composer.images`), and named in the message
@@ -122,7 +123,7 @@ function release(image: BoxImage): void {
 /**
  * Keep `file` in `store`: answers the name it was kept under, or why it was not. An image past the
  * store's bounds (too large, too many pixels) goes smaller first, as it would have to have it; a
- * kind it does not keep at all is refused.
+ * kind it does not keep at all is refused. A keep refused says why, in the store's words.
  */
 async function keepBoxImage(file: File, store: ImageStore): Promise<{ name: string } | { error: string }> {
   if (!isBoxImage(file, store)) return { error: `${file.type.replace('image/', '').toUpperCase() || 'This file'} is not an image the agent reads: ${store.option.kinds}` }
@@ -135,8 +136,10 @@ async function keepBoxImage(file: File, store: ImageStore): Promise<{ name: stri
   try {
     const kept = await store.option.keep(store.host, fitted)
     return kept.ok ? { name: kept.name } : { error: kept.error }
-  } catch {
-    return { error: 'The image could not be kept: is OpenAgent running?' }
+  } catch (err) {
+    // Only a call that never reached OpenAgent is OpenAgent's absence: one it refused says why.
+    if (isUnreachable(err) || !(err instanceof Error)) return { error: 'The image could not be kept: is OpenAgent running?' }
+    return { error: `The image could not be kept: ${err.message}` }
   }
 }
 

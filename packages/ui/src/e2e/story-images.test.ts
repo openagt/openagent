@@ -18,6 +18,9 @@ import { callModule } from '../dashboard-rpc/module-calls.js'
 /** The smallest PNG there is: one pixel. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
+/** The most bytes the agent takes of an image (agent-driver's `IMAGE_MAX_BYTES`). */
+const IMAGE_MAX_BYTES = 3.75 * 1024 * 1024
+
 type Kept = { ok: true; name: string } | { ok: false; error: string }
 
 test('a screenshot goes with the start and with a message to the ended run, and the chat names it with each after a reload', async () => {
@@ -66,6 +69,10 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // Bytes that are no image of the kind they say are not kept.
     assert.deepEqual(await keep('image/jpeg', PNG), { ok: false, error: 'This is not a JPG image' })
     assert.deepEqual(await keep('image/png', 'not base64!'), { ok: false, error: 'An image is sent as its kind and its bytes in base64.' })
+    // A screenshot is kept up to the size the agent takes (#2439 let none past 16 KB through), and one past it is refused in the store's words.
+    const sized = (bytes: number) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(bytes - Buffer.from(PNG, 'base64').length)]).toString('base64')
+    assert.ok((await keep('image/png', sized(IMAGE_MAX_BYTES))).ok, 'an image as large as the agent takes is kept')
+    assert.deepEqual(await keep('image/png', sized(IMAGE_MAX_BYTES + 1)), { ok: false, error: 'The image is larger than the agent takes' })
   } finally {
     await world.close()
   }
