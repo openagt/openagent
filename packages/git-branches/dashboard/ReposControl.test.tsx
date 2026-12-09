@@ -235,7 +235,7 @@ describe('repos only on GitHub', () => {
       repos: async () => ({ repos: [{ folder: '/home/me/oss/vike', label: 'vike', detail: 'github.com/me/vike', address: 'github.com/me/vike' }] }),
     }
     // It says whose host it is drawn with: its own module's, which its server answers.
-    const Panel = ({ address, onAdded, onClose }: { address: string; onAdded: (path: string) => void; onClose: () => void }) => (
+    const Panel = ({ address = '', onAdded, onClose }: { address?: string; onAdded: (path: string) => void; onClose: () => void }) => (
       <div role="dialog" aria-label={`Add ${address}`} data-host={useModuleHost().package}>
         <button type="button" onClick={() => (added(address), onAdded(`/home/me/${address.split('/').pop()}`), onClose())}>
           I trust it, add it

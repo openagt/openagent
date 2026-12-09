@@ -1,15 +1,18 @@
 // What the jump (JumpPalette) lists for what is typed into it: its groups in their order, each place
 // in the first group that has it, what matches best first. Typed into, every candidate is scored
 // on each key, so it has to stay a plain pass over plain strings: a thousand runs are ranked in
-// the frame of the key.
+// the frame of the key. A place can have a short key of its own (`0` the newest session, `v` the
+// project vike, #2628): typed whole, it is the first row, its group first, the search's under it.
 
-/** A place the jump goes to: a run, a page or a project. */
+/** A place the jump goes to: a run, a page, a project or a repo. */
 export interface JumpRow {
   /** One per place: a run's project and id, a page's segment, a project's id. */
   key: string
   name: string
   /** What else it is found by: a run's branch, its pull request's number. */
   also?: readonly string[]
+  /** Its short key: typed whole, it is the first row. One place has it. */
+  hotkey?: string
 }
 
 export interface JumpCandidates<R extends JumpRow> {
@@ -58,20 +61,52 @@ function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[])
     .map(scored => scored.row)
 }
 
-/** The groups the jump shows for `query`, in the order given, empty ones left out. */
+/**
+ * The groups the jump shows for `query`, in the order given, empty ones left out; the row whose
+ * short key is typed first, in its group, first.
+ */
 export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidates<R>[], query: string): JumpGroup<R>[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const typed = words.join(' ')
   const placed = new Set<string>()
   const groups: JumpGroup<R>[] = []
+  let keyed: JumpGroup<R> | undefined
   for (const { label, rows, later = [], limit, typedOnly } of candidates) {
     const own = (list: readonly R[]) => list.filter(row => !placed.has(row.key) && placed.add(row.key))
     const mine = own(rows)
     const read = own(later)
     if (typedOnly && words.length === 0) continue
-    const matched = [...ranked(mine, words), ...ranked(read, words)]
-    if (matched.length > 0) groups.push({ label, items: matched.slice(0, limit), more: Math.max(0, matched.length - limit) })
+    const hit = typed === '' ? undefined : [...mine, ...read].find(row => row.hotkey === typed)
+    const matched = [...(hit ? [hit] : []), ...[...ranked(mine, words), ...ranked(read, words)].filter(row => row !== hit)]
+    if (matched.length === 0) continue
+    const group = { label, items: matched.slice(0, limit), more: Math.max(0, matched.length - limit) }
+    if (hit) keyed = group
+    groups.push(group)
   }
-  return groups
+  return keyed ? [keyed, ...groups.filter(group => group !== keyed)] : groups
+}
+
+/**
+ * Each project's short key, by id: the shortest start of its name, in lower case, that no project
+ * added before it has. Given out oldest first, so a project added never changes another's key. A
+ * key is never all digits, which are the recent sessions' (`0`, `1`…), nor ends in a space; a
+ * name all of whose starts are taken has none.
+ */
+export function projectHotkeys(projects: readonly { id: string; name: string; addedAt: string }[]): Map<string, string> {
+  const keys = new Map<string, string>()
+  const taken = new Set<string>()
+  const oldestFirst = [...projects].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id))
+  for (const project of oldestFirst) {
+    const name = project.name.trim().toLowerCase()
+    for (let end = 1; end <= name.length; end++) {
+      const key = name.slice(0, end)
+      if (/^\d+$/.test(key) || /\s$/.test(key) || taken.has(key)) continue
+      keys.set(project.id, key)
+      taken.add(key)
+      break
+    }
+  }
+  return keys
 }
 
 /** A name cut into what the typed words found in it and the rest, in order: each word's first place, the places never overlapping. */
