@@ -39,7 +39,7 @@ import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from 
  * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone.
  */
 const BOX =
-  '[view-transition-name:composer] relative flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-200 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
+  '[view-transition-name:composer] relative flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-180 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
 
 /** A box whose caller adds no line of its own to the menu. */
 const NO_SETUP: SessionSetup = { lines: null, said: '' }
