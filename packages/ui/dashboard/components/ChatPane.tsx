@@ -15,7 +15,9 @@ import { cn } from '../lib/utils.js'
 // where the bar starts (`--chat-bar`), since a phone draws its scroll bar the chat's whole height,
 // and under the bar it went behind it. It is written straight to the element as the bar changes its size,
 // with no render in between: the chat moves in the same frame as the bar. The bar's height is read
-// to the part of a pixel, so its fade starts where it ends. The bar stops short of the scroll bar
+// to the part of a pixel. The room the bar keeps over the message box is see-through, so the chat's
+// words run up to the box's edge, with no strip of page between them (his pick, 12-09); under that
+// it is filled as the page. The bar stops short of the scroll bar
 // (`--chat-scroll-bar`): its width is read off a probe styled as the chat's scroller is, so the
 // bar's sides are the chat's and what is in the chat and the box share both edges. A scroll bar
 // that lies over the content (a Mac's) takes none, and the bar went over its end: there the bar
@@ -24,8 +26,8 @@ import { cn } from '../lib/utils.js'
 //
 // The chat's room is a layer of its own (`isolate`): what the dashboard opens over the page (a
 // file's preview, from the Files pane) stays over the message box's bar. And what lies over the
-// chat is cut at the room's edges: over a bar as tall as the room (a tall question on a short
-// window), the bar's fade stays off the top bar.
+// chat is cut at the room's edges: a bar as tall as the room (a tall question on a short
+// window) stays off the top bar.
 export function ChatPane({ top, bottom, side, children }: { top: ReactNode; bottom: ReactNode; /** A column beside the chat, under the top bar, which runs over it too: the session's Activity panel. */ side?: ReactNode; children?: ReactNode }) {
   const pane = useRef<HTMLDivElement>(null)
   const topBar = useRef<HTMLDivElement>(null)
@@ -74,8 +76,8 @@ export function ChatPane({ top, bottom, side, children }: { top: ReactNode; bott
         {/* Styled as the chat's scroller is (MessageScrollerViewport): a gutter kept, a thin bar. */}
         <div ref={probe} className="scrollbar-thin scrollbar-gutter-stable invisible absolute h-0 w-8 overflow-y-auto" aria-hidden />
         {children}
-        {/* On a window too short for a tall question, the bar scrolls inside itself. */}
-        <div ref={bottomBar} data-testid="chat-bottom" className="absolute right-(--chat-edge) bottom-0 left-0 z-10 max-h-full overflow-y-auto bg-background pl-[calc(var(--chat-edge)_-_var(--chat-scroll-bar))] pointer-coarse:right-(--chat-scroll-bar) pointer-coarse:pl-0">
+        {/* On a window too short for a tall question, the bar scrolls inside itself. Its fill starts 8 down, where what it holds starts (`pt-2`). */}
+        <div ref={bottomBar} data-testid="chat-bottom" className="absolute right-(--chat-edge) bottom-0 left-0 z-10 max-h-full overflow-y-auto bg-[linear-gradient(transparent_--spacing(2),var(--background)_--spacing(2))] pl-[calc(var(--chat-edge)_-_var(--chat-scroll-bar))] pointer-coarse:right-(--chat-scroll-bar) pointer-coarse:pl-0">
           <BoxNotes.Provider value={notes}>{bottom}</BoxNotes.Provider>
         </div>
         {/* The box's notes, over the chat right above the bar and on the box's edges: the bar scrolls
