@@ -1,6 +1,6 @@
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown, Settings } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, personName } from './PersonMark.js'
@@ -548,6 +548,10 @@ export function AgentHistory({
                       {known.map(page => (
                         <NavRow key={page.segment} icon={page.icon ?? Blocks} label={page.label} active={activePage === page.segment} href={pageHref(page.segment)} onClick={leave(() => onPage(page.segment))} />
                       ))}
+                      {/* The picked project's own settings (#2640), last: never lit, as Settings' list then stands in place of this group. */}
+                      {scope !== null && (
+                        <NavRow icon={Settings} label="Settings" active={false} href={hrefOf({ projectId: null, agentId: null, scope, settings: 'project' })} onClick={leave(() => onSettings('project'))} />
+                      )}
                     </>
                   )}
                 </Slot>
