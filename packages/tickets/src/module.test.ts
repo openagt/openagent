@@ -52,6 +52,8 @@ test('heldBack: a PR: line is in review, a Waiting: line is waiting, in review f
   assert.equal(heldBack({ pr, waiting: 'the vendor' }), 'in-review')
   assert.equal(heldBack({}), undefined)
   assert.equal(heldBack({ waiting: '' }), undefined)
+  // A closed ticket is never worked again, whatever else it says.
+  assert.equal(heldBack({ closed: { on: '2026-12-09' }, pr }), 'closed')
 })
 
 test('hotLane: a ticket in review is in no lane; a waiting one is in Waiting at any priority; a claim outranks both', () => {

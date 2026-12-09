@@ -240,16 +240,17 @@ export function planLink(ticket: LinkableTicket): TicketAsLink {
   return { text: planTicketPrompt(ticket.file), priority: queuePriorityForTicket(ticket.priority) }
 }
 
-/** Why no agent is started on a ticket, nor a plan for it, and no page queues it: in review (a `PR:` line) or waiting (a `Waiting:` line). */
-export type HeldBack = 'in-review' | 'waiting'
+/** Why no agent is started on a ticket, nor a plan for it, and no page queues it: closed, in review (a `PR:` line) or waiting (a `Waiting:` line). */
+export type HeldBack = 'closed' | 'in-review' | 'waiting'
 
 /**
- * Whether a ticket is held back from work, and why: in review, its pull request open, until the
+ * Whether a ticket is held back from work, and why: closed, its work done or not wanted; in review, its pull request open, until the
  * tracker update closes it; waiting on something outside the work until a person removes the
  * line. The same rule the tickets skill gives an agent, so a page offers no start, no plan and
  * no queue entry the agent would refuse.
  */
-export function heldBack(ticket: { pr?: unknown; waiting?: string | undefined }): HeldBack | undefined {
+export function heldBack(ticket: { closed?: unknown; pr?: unknown; waiting?: string | undefined }): HeldBack | undefined {
+  if (ticket.closed) return 'closed'
   if (ticket.pr) return 'in-review'
   if (ticket.waiting) return 'waiting'
   return undefined

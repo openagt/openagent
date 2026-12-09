@@ -39,7 +39,7 @@ export function TicketPlanPage({
             <TicketPageNote>This ticket does not exist.</TicketPageNote>
           ) : (
             <>
-              <TicketHeader projectId={projectId} ticket={ticket} holderStatus={read.holderStatus} tab="plan" onEdit={() => openToEdit(host, projectId, ticket.file)} onReleased={released} />
+              <TicketHeader projectId={projectId} ticket={ticket} holderStatus={read.holderStatus} tab="plan" onEdit={ticket.closed ? undefined : () => openToEdit(host, projectId, ticket.file)} onReleased={released} />
               <div className="max-w-180">
                 {read.plan === null ? (
                   // No `.plan.md` beside the ticket: never written, or removed since.

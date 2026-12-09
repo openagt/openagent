@@ -26,6 +26,12 @@ export function ticketAge(ticket: { file: string; date: string }, now = new Date
   return `${Math.floor(days / 365)}y ago`
 }
 
+/** A day written yyyy-mm-dd (the day a ticket closed), as a local date; as written where it is not one. */
+export function dayAsWritten(day: string): string {
+  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) ?? []
+  return y ? new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString() : day
+}
+
 /** The day a ticket is dated by, as a local date, for the age's tooltip: a day has no hour to show. */
 export function ticketDay(ticket: { file: string; date: string }): string {
   return dayOf(ticket)?.toLocaleDateString() ?? '—'

@@ -3,10 +3,11 @@ import { GIT_FAILED, nodeGitRunner } from '@openagt/git-branches'
 import { Refused, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { commandReader, commandWrite, nodeDataFiles, type DataFiles } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
-import { isTicketFile, META_FILE, nameInTickets, noTicketSaid, TICKETS_DIR, ticketClaimsName, ticketLockName, ticketOfPlan, ticketPlanName } from './names.js'
+import { CLOSED_DIR, isTicketFile, META_FILE, nameInTickets, noTicketSaid, TICKETS_DIR, ticketOfPlan } from './names.js'
 import { readShownTicket, readTickets, readTicketsMeta } from './tickets.js'
 import { applyClaim, applyRelease, lockOn } from './locks.js'
 import { holderOf } from './holder.js'
+import { closeTicket } from './close.js'
 
 /**
  * The command line over the package: the same operations a daemon calls, for an agent (and a
@@ -26,7 +27,7 @@ ${helpRows([
   ['show <file>', 'one ticket: its text, its plan, who holds it'],
   ['meta', 'when the tickets last caught up with the issue tracker'],
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
-  ['close <file>', 'remove a ticket with its plan and lock (not while someone else holds it)'],
+  ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
   ['release <file> [--force]', `lift your own claim; --force lifts anyone's (a person's act)`],
 ])}
@@ -80,8 +81,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   },
 
   async close(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 1)
+    const { positionals, values } = parseCommandArgs(args, { pr: { type: 'string' } }, 1)
     const file = ticketArg(positionals[0]!)
+    const pr = values.pr
     const holder = await identity(io.cwd, git)
     type CloseOutcome = { ok: true } | { ok: false; reason: 'no-ticket' } | { ok: false; reason: 'not-holder'; holder?: string }
     const outcome = await commandWrite(io.cwd, async (dir): Promise<CloseOutcome> => {
@@ -90,7 +92,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       // Someone else's claim outranks the close: closing takes their lock with the ticket.
       const lock = await lockOn(dir, file, fs)
       if (lock && lock.holder !== holder) return { ok: false, reason: 'not-holder', ...(lock.holder === undefined ? {} : { holder: lock.holder }) }
-      for (const name of [file, ticketPlanName(file), ticketLockName(file), ticketClaimsName(file)]) await fs.remove(join(dir, TICKETS_DIR, name)).catch(() => {})
+      await closeTicket(dir, file, fs, pr === undefined ? {} : { pr: { url: pr } })
       return { ok: true }
     }, git)
     if (!outcome.ok) {

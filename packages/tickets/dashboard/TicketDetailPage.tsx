@@ -51,9 +51,9 @@ export function TicketDetailPage({
               <span role="alert">Could not read the ticket: {read.error}</span>
             </TicketPageNote>
           ) : !ticket || !read ? (
-            // Deleted between the list read and this one, or a stale/hand-typed link.
+            // Deleted by hand, or a stale/hand-typed link: a closed ticket still reads, as closed.
             <TicketPageNote>This ticket does not exist.</TicketPageNote>
-          ) : editing ? (
+          ) : editing && !ticket.closed ? (
             <>
               <h1 className="mb-6 text-2xl font-semibold tracking-tight max-md:text-xl">Edit ticket</h1>
               <TicketEditor
@@ -74,7 +74,8 @@ export function TicketDetailPage({
                 ticket={ticket}
                 holderStatus={read.holderStatus}
                 tab="ticket"
-                onEdit={() => setEditing(true)}
+                // A closed ticket is kept as it closed: saved, it would be open again.
+                onEdit={ticket.closed ? undefined : () => setEditing(true)}
                 onReleased={released}
               />
               <div className="max-w-180">
