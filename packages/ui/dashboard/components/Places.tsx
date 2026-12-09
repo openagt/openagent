@@ -301,7 +301,7 @@ const SETTLE_MS = 10_000
 
 /**
  * The places that show a repo's next step, by the run and the repo: the Activity panel's row and
- * the line above the box show the same one, and a press in one changes what the other offers.
+ * the card on the message box show the same one, and a press in one changes what the other offers.
  */
 const stepShown = new Map<string, Set<() => void>>()
 
@@ -394,7 +394,7 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
   const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
   return (
     <>
-      {/* Why a press was refused, whole: in the line above the message box it is said under the line instead (`NextStepLine`). */}
+      {/* Why a press was refused, whole: on the message box's card it is said above the box instead (`NextStep`). */}
       {said && !(said.error && place === 'line') && (
         <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
           {said.text}

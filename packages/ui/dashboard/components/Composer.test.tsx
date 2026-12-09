@@ -562,14 +562,24 @@ describe('Composer (#721)', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull() // nothing seeded
   })
 
-  test('the launcher has no row above the box, "Runs on" being in its menu; inside a session, the row it is given stands right before the box', async () => {
+  test('no row stands above the box, on the launcher or inside a session: "Runs on" is in the launcher\'s menu, and a session says where it runs, when not here, after the button under the box', async () => {
     withHost()
     renderComposer({ controlBox: LAUNCHER_BOX })
     await linePress('Runs on')
     expect(box().previousElementSibling).toBeNull()
     cleanup()
-    renderComposer({ inAgent: true, sessionRow: <div><span>where it started</span></div> })
-    expect(box().previousElementSibling!.textContent).toBe('where it started')
+    renderComposer({ inAgent: true, ranOn: <span>a host</span> })
+    expect(box().previousElementSibling).toBeNull()
+    expect(box().nextElementSibling!.firstElementChild!.contains(screen.getByText('a host'))).toBe(true)
+  })
+
+  test("inside a session, what it is given for the row's right end stands before how full its context is, and what it is given for the box lies in the box", () => {
+    renderComposer({ inAgent: true, rowEnd: <span>its pull requests</span>, sessionContext: <span>its context</span>, onBox: <span>the step's card</span> })
+    const row = box().nextElementSibling!
+    expect(screen.getByText('its pull requests').compareDocumentPosition(screen.getByText('its context')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row.contains(screen.getByText('its pull requests'))).toBe(true)
+    expect(box().contains(screen.getByText("the step's card"))).toBe(true)
+    expect(box().className.split(' ')).toContain('relative')
   })
 
   test('the caller\'s notes lie over the page above the box, none in the box\'s flow; a page that keeps a place for them gets them there', () => {

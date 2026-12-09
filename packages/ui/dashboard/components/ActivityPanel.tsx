@@ -196,7 +196,7 @@ export function ActivityButton({ children }: { children: ReactNode }) {
   const { column, asColumn } = useActivityPlace()
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
-  // Asked for from elsewhere on the page (the line above the box's "N more"): where it is no column, it opens.
+  // Asked for from elsewhere on the page (the next step's card's "N more"): where it is no column, it opens.
   const asked = useActivityAsked()
   const [seen, setSeen] = useState(asked)
   if (asked !== seen) {
