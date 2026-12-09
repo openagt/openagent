@@ -11,6 +11,7 @@ const DOT: Record<TicketStageId, string> = {
   unplanned: 'bg-faint-foreground',
   planned: 'bg-success',
   claimed: 'bg-info',
+  closed: 'bg-faint-foreground',
   'in-review': 'bg-merged',
   waiting: 'bg-warning',
 }

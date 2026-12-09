@@ -18,7 +18,8 @@ tickets list                 every open ticket, as one JSON array; a row: file, 
                                                     planned, and when set priority, topics, issue, pr (set: the ticket is in
                                                     review), waiting (what it waits on), effort, uncertainty, outdated (the
                                                     plan says so), locked, lockedBy
-tickets show <file>          one ticket: its text, its plan, who holds it
+tickets show <file>          one ticket: its text, its plan, who holds it; a closed one too, its
+                                                    closed set ({"on": <yyyy-mm-dd>}): never work it
 tickets meta                 when the tickets last caught up with the issue tracker:
                                                     {"lastImportedAt": <ISO 8601>}, or {} when no import was recorded
 ```
@@ -29,10 +30,13 @@ tickets meta                 when the tickets last caught up with the issue trac
 tickets put <file>           write one whole file under tickets/ from stdin, creating it if new
                                                     (tickets put <file> < draft.md): a ticket, its plan, or meta.json
                                                     holding the object meta shows
-tickets close <file>         when the ticket is not wanted, when its work is done with no pull
-                                                    request to merge, or for the tracker update once its pull request merged:
-                                                    remove the ticket with its plan and claim; refused while someone else
-                                                    holds it; its queue entry, if any, stays: `queue done` it
+tickets close <file> [--pr <url>]
+                             when the ticket is not wanted, when its work is done with no pull
+                                                    request to merge, or for the tracker update once its pull request merged
+                                                    (--pr: its address, written as the ticket's PR: line where it has none):
+                                                    the ticket goes to tickets/closed/ with its plan, its claim lifted, out of
+                                                    list but its page still opening; refused while someone else holds it;
+                                                    its queue entry, if any, stays: `queue done` it
 ```
 
 ## Claim before you plan or work a ticket

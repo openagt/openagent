@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { isSibling, isTicketFile, META_FILE, onScale, ticketLockName, ticketPlanName, ticketStem } from './names.js'
+import { CLOSED_DIR, isSibling, isTicketFile, META_FILE, onScale, ticketLockName, ticketPlanName, ticketStem } from './names.js'
 import { lockHolder } from './locks.js'
 
 /**
@@ -47,6 +47,11 @@ export interface Ticket {
   uncertainty?: number
   /** Whether the `.plan.md` preamble says `Outdated: yes`: the ticket changed in a way that makes the plan outdated. Absent otherwise. */
   outdated?: true
+  /**
+   * Set for a closed ticket, one read from `tickets/closed/`, which no list holds: `on`, the day it
+   * closed (yyyy-mm-dd), as the `Closed:` line closing writes says it. Absent for an open ticket.
+   */
+  closed?: { on?: string }
 }
 
 /** A ticket's `Issue:` or `PR:` link, split into what a reader clicks and where it goes. */
@@ -124,7 +129,7 @@ function linkIn(text: string): TicketLink | undefined {
  * `Issue:`, `PR:`, `Waiting:` — all optional), the `# ` heading, and the `## TLDR`. Deliberately tolerant: a ticket
  * predating the format still lists, with whatever it has.
  */
-function describe(md: string): { title?: string; summary: string; priority?: string; topics?: string[]; issue?: TicketLink; pr?: PrLink; waiting?: string } {
+function describe(md: string): { title?: string; summary: string; priority?: string; topics?: string[]; issue?: TicketLink; pr?: PrLink; waiting?: string; closedOn?: string } {
   const lines = md.split('\n')
   const headingAt = lines.findIndex(line => line.startsWith('# '))
   const heading = headingAt === -1 ? undefined : lines[headingAt]!.slice(2).trim()
@@ -147,6 +152,8 @@ function describe(md: string): { title?: string; summary: string; priority?: str
   const pr = prLine ? (linkIn(prLine) ?? { label: prLine }) : undefined
   // `Waiting: web runs to come back` — free text; an empty value waits on nothing.
   const waiting = keyValue(preamble, 'waiting')
+  // `Closed: 2026-12-09` — the day closing wrote, read only for a ticket read where the closed ones are.
+  const closedOn = keyValue(preamble, 'closed')
   // The TLDR is the ticket in one line, which is exactly what a list row wants.
   const tldrAt = lines.findIndex(line => line.trim().toLowerCase() === '## tldr')
   const body = tldrAt === -1 ? lines.slice(headingAt + 1) : lines.slice(tldrAt + 1)
@@ -158,6 +165,7 @@ function describe(md: string): { title?: string; summary: string; priority?: str
     ...(issue ? { issue } : {}),
     ...(pr ? { pr } : {}),
     ...(waiting ? { waiting } : {}),
+    ...(closedOn ? { closedOn } : {}),
     summary,
   }
 }
@@ -196,8 +204,8 @@ function planMeta(md: string | undefined): { effort?: number; uncertainty?: numb
  * and `.lock.md` beside it add. The lock's existence is the claim; the holder is display sugar,
  * so an unreadable or malformed lock still locks.
  */
-async function ticketRow(dir: string, file: string, head: string, siblings: Set<string>, fs: TicketsFs): Promise<Ticket> {
-  const { title, summary, priority, topics, issue, pr, waiting } = describe(head)
+async function ticketRow(dir: string, file: string, head: string, siblings: Set<string>, fs: TicketsFs, closed = false): Promise<Ticket> {
+  const { title, summary, priority, topics, issue, pr, waiting, closedOn } = describe(head)
   const planName = ticketPlanName(file)
   const lockName = ticketLockName(file)
   const [date, plan, lock] = await Promise.all([
@@ -220,6 +228,7 @@ async function ticketRow(dir: string, file: string, head: string, siblings: Set<
     ...(siblings.has(lockName) ? { locked: true } : {}),
     ...(lockedBy !== undefined ? { lockedBy } : {}),
     ...planMeta(plan),
+    ...(closed ? { closed: closedOn ? { on: closedOn } : {} } : {}),
   }
 }
 
@@ -245,14 +254,20 @@ export async function readTickets(dir: string, fs: TicketsFs = nodeTicketsFs()):
 }
 
 /**
- * One ticket by filename, full text included. `null` when `file` is not a bare ticket name, is a
- * sibling rather than a ticket, or does not exist.
+ * One ticket by filename, full text included: the open one, else the closed one of that name (its
+ * `closed` set). `null` when `file` is not a bare ticket name, is a sibling rather than a ticket, or
+ * is neither open nor closed.
  */
 export async function readTicket(dir: string, file: string, fs: TicketsFs = nodeTicketsFs()): Promise<TicketDetail | null> {
   if (!isTicketFile(file)) return null
+  return (await ticketIn(dir, file, fs, false)) ?? ticketIn(join(dir, CLOSED_DIR), file, fs, true)
+}
+
+/** Ticket `file` as `dir` holds it, `closed` or not; `null` when it holds none. */
+async function ticketIn(dir: string, file: string, fs: TicketsFs, closed: boolean): Promise<TicketDetail | null> {
   const [content, names] = await Promise.all([fs.read(join(dir, file)), fs.list(dir)])
   if (content === undefined) return null
-  return { ...(await ticketRow(dir, file, content, new Set(names), fs)), content }
+  return { ...(await ticketRow(dir, file, content, new Set(names), fs, closed)), content }
 }
 
 /** One ticket as `show` reads it: its whole text, its plan when it has one, and who holds it when it is claimed. */
@@ -266,7 +281,7 @@ export interface ShownTicket {
 export async function readShownTicket(dir: string, file: string, fs: TicketsFs = nodeTicketsFs()): Promise<ShownTicket | null> {
   const ticket = await readTicket(dir, file, fs)
   if (!ticket) return null
-  const plan = await fs.read(join(dir, ticketPlanName(file)))
+  const plan = await fs.read(join(ticket.closed ? join(dir, CLOSED_DIR) : dir, ticketPlanName(file)))
   return { ticket, ...(plan === undefined ? {} : { plan }), ...(ticket.lockedBy === undefined ? {} : { holder: ticket.lockedBy }) }
 }
 

@@ -22,7 +22,7 @@ import { TICKETS_DIR } from '../src/names.js'
 import type { WorkspaceTicketDetail } from './lib/types.js'
 import { releaseClaim } from './lib/release.js'
 import { parsePriority } from './lib/ticket-priority.js'
-import { ticketAge, ticketDay } from './lib/ticket-date.js'
+import { dayAsWritten, ticketAge, ticketDay } from './lib/ticket-date.js'
 import { STAGE_LABEL, claimStanding, ticketStage } from './lib/ticket-stage.js'
 import { TicketStartActions } from './TicketStartActions.js'
 import { TicketSessions, type TicketSession } from './TicketSessions.js'
@@ -109,7 +109,19 @@ export function TicketHeader({
       <h1 ref={title} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none max-md:text-xl" title={ticket.file}>
         {ticket.title}
       </h1>
-      {/* What decides the next step, under the title where the facts are not beside it. */}
+      {/* A closed ticket says so under its title on every screen, with the pull request that closed it. */}
+      {ticket.closed ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Closed{ticket.closed.on ? ` on ${dayAsWritten(ticket.closed.on)}` : ''}
+          {ticket.pr && (
+            <>
+              {' by '}
+              <PrLinkTo pr={ticket.pr} />
+            </>
+          )}
+        </p>
+      ) : (
+      /* What decides the next step, under the title where the facts are not beside it. */
       <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground lg:hidden">
         {priority !== undefined && (
           <>
@@ -119,6 +131,7 @@ export function TicketHeader({
         )}
         <span>{STAGE_LABEL[stage]}</span>
       </p>
+      )}
       {(offered || claimed || more.length > 0) && (
         <PagePresses className="mt-6 flex flex-wrap items-center gap-2 max-md:mt-4">
           {/* A ticket in review, waiting or claimed is never handed to an agent: a claimed one offers its release. */}
@@ -234,11 +247,14 @@ export function TicketFacts({
             {holderStatus !== undefined && claimState(holderStatus) !== 'working' && <span className="text-faint-foreground">{claimStanding(holderStatus)}</span>}
           </Fact>
         )}
+        {ticket.closed?.on && (
+          <Fact name="Closed">
+            <span>{dayAsWritten(ticket.closed.on)}</span>
+          </Fact>
+        )}
         {ticket.pr && (
-          <Fact name="In review">
-            <a href={ticket.pr.url} target="_blank" rel="noreferrer" className="focus-ring rounded-sm text-info pointer-fine:hover:underline">
-              {ticket.pr.label}
-            </a>
+          <Fact name={ticket.closed ? 'Pull request' : 'In review'}>
+            <PrLinkTo pr={ticket.pr} />
           </Fact>
         )}
         {ticket.waiting && (
@@ -284,6 +300,16 @@ export function TicketFacts({
         </div>
       )}
     </aside>
+  )
+}
+
+/** A ticket's pull request, opening on the host where its `PR:` line links it; its text alone where the line names it bare. */
+function PrLinkTo({ pr }: { pr: NonNullable<WorkspaceTicketDetail['pr']> }) {
+  if (!pr.url) return <span>{pr.label}</span>
+  return (
+    <a href={pr.url} target="_blank" rel="noreferrer" className="focus-ring rounded-sm text-info pointer-fine:hover:underline">
+      {pr.label}
+    </a>
   )
 }
 

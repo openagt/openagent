@@ -149,7 +149,7 @@ test('the holder is AGENT_ID when the process that started the agent set it, the
   }
 })
 
-test('put writes a ticket, a plan or meta.json from stdin, never a lock; close removes the ticket with its siblings', async () => {
+test('put writes a ticket, a plan or meta.json from stdin, never a lock; close moves the ticket with its siblings to tickets/closed/', async () => {
   const { agents, tickets, file, cleanup } = await rig(2)
   const [a, b] = agents
   try {
@@ -178,11 +178,23 @@ test('put writes a ticket, a plan or meta.json from stdin, never a lock; close r
     const theirs = await run(a!, ['close', '2026-08-30_a.md'])
     assert.equal(theirs.code, 1)
     assert.deepEqual(theirs.json, { ok: false, reason: 'not-holder', holder: 'agent-a1', file: '2026-08-30_a.md' })
-    const closed = await run(a!, ['close', '2026-08-31_c.md'])
+    const closed = await run(a!, ['close', '2026-08-31_c.md', '--pr', 'https://github.com/o/r/pull/7'])
     assert.deepEqual(closed.json, { ok: true, file: 'tickets/2026-08-31_c.md' })
     const left = await readdir(tickets)
     // b's claim on a.md stands: the close touched c's files only.
-    assert.deepEqual(left.sort(), ['2026-08-29_b.md', '2026-08-29_b.plan.md', '2026-08-30_a.claims.md', '2026-08-30_a.lock.md', '2026-08-30_a.md', 'meta.json'])
+    assert.deepEqual(left.sort(), ['2026-08-29_b.md', '2026-08-29_b.plan.md', '2026-08-30_a.claims.md', '2026-08-30_a.lock.md', '2026-08-30_a.md', 'closed', 'meta.json'])
+    // Kept, with its plan and who claimed it, its claim lifted; its text says the day it closed and the pull request.
+    assert.deepEqual((await readdir(join(tickets, 'closed'))).sort(), ['2026-08-31_c.claims.md', '2026-08-31_c.md', '2026-08-31_c.plan.md'])
+    assert.match((await file('closed/2026-08-31_c.md'))!, /^Closed: \d{4}-\d{2}-\d{2}\nPR: \[#7\]\(https:\/\/github\.com\/o\/r\/pull\/7\)\n\n# C\n$/)
+    // Out of the list, but shown, as closed, with its plan; never claimed, put back or closed again.
+    assert.equal((await run(a!, ['list'])).json.some((t: { file: string }) => t.file === '2026-08-31_c.md'), false)
+    const shown = await run(a!, ['show', '2026-08-31_c.md'])
+    assert.equal(shown.code, 0)
+    assert.deepEqual(shown.json.ticket.closed, { on: (await file('closed/2026-08-31_c.md'))!.slice('Closed: '.length, 'Closed: '.length + 10) })
+    assert.deepEqual(shown.json.ticket.pr, { label: '#7', url: 'https://github.com/o/r/pull/7' })
+    assert.equal(shown.json.ticket.locked, undefined)
+    assert.equal(shown.json.plan, 'Effort: 2\n\n# [Plan] C\n')
+    assert.equal((await run(a!, ['claim', '2026-08-31_c.md'])).json.reason, 'no-ticket')
     assert.equal((await run(a!, ['close', '2026-08-31_c.md'])).json.reason, 'no-ticket')
   } finally {
     await cleanup()

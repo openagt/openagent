@@ -9,9 +9,17 @@
 
 /**
  * The directory of the project's data that holds the tickets — `tickets/<DATE>_<SLUG>.md`, their `.plan.md`,
- * `.lock.md` and `.claims.md` siblings, and `meta.json`. It holds only open tickets: closing one deletes it.
+ * `.lock.md` and `.claims.md` siblings, and `meta.json`. Its own files are the open tickets; the closed ones
+ * are in {@link CLOSED_DIR} under it.
  */
 export const TICKETS_DIR = 'tickets'
+
+/**
+ * The directory inside `tickets/` a ticket goes to when it closes, with its plan and who claimed it:
+ * a link to it still opens its page, which says it closed, while the list, the board and `tickets
+ * list` read only `tickets/` itself.
+ */
+export const CLOSED_DIR = 'closed'
 
 /** What the command says of a ticket it does not have, the line its refusal leaves: how a page that runs it tells a gone ticket from a failed read. */
 export function noTicketSaid(file: string): string {

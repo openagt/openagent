@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 import { commandWrite, nodeDataFiles } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
-import { TICKETS_DIR, ticketClaimsName, ticketLockName, ticketPlanName } from './names.js'
+import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'
 import { lockOn } from './locks.js'
+import { closeTicket } from './close.js'
 
 // The tickets a pull request closes, closed the moment it merges (2026-12-03). A ticket whose
 // pull request merged waited for the next update from the issue tracker (`update-tickets`), up to
@@ -45,7 +46,7 @@ export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullReques
 
 /**
  * Close the tickets of the project at `cwd` that `pr` closes, now that it merged: each with its
- * plan and its claim, as `tickets close` does. A ticket someone holds stays, as the update from
+ * plan and its claim, as `tickets close --pr` does, naming `pr` where it named none. A ticket someone holds stays, as the update from
  * the tracker leaves it. Answers the files closed. Throws where the project's data cannot be written.
  */
 export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner): Promise<string[]> {
@@ -54,7 +55,7 @@ export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git
     const closed: string[] = []
     for (const file of ticketsClosedBy(await readTickets(join(dir, TICKETS_DIR), nodeTicketsFs()), pr)) {
       if (await lockOn(dir, file, fs)) continue
-      for (const name of [file, ticketPlanName(file), ticketLockName(file), ticketClaimsName(file)]) await fs.remove(join(dir, TICKETS_DIR, name)).catch(() => {})
+      await closeTicket(dir, file, fs, { pr: { url: pr.url, number: pr.number } })
       closed.push(file)
     }
     return closed

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
@@ -30,7 +30,7 @@ test("a merged request closes the tickets whose PR: line links it, and the ones 
   assert.deepEqual(ticketsClosedBy(tickets, { number: 12, url: 'https://github.com/suleimansh/ticket-platform/pull/12' }), ['2026-12-03_other-pr.md'])
 })
 
-test('the merge closes them in the project\'s data, each with its plan; one someone holds stays open', async () => {
+test('the merge closes them in the project\'s data, each with its plan, kept under closed/ naming the request; one someone holds stays open', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-merged-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
@@ -44,9 +44,15 @@ test('the merge closes them in the project\'s data, each with its plan; one some
     await writeFileWhole(join(tickets, '2026-12-03_clean-event-urls.plan.md'), '# [Plan] Clean event URLs\n')
     await writeFileWhole(join(tickets, '2026-12-03_held.md'), `PR: [#11](${PR.url})\n\n# Held\n`)
     await writeFileWhole(join(tickets, '2026-12-03_held.lock.md'), 'Holder: agent-other\n')
+    await writeFileWhole(join(tickets, '2026-12-03_named.md'), 'Priority: 3\n\n# Named in the body\n')
     await writeFileWhole(join(tickets, '2026-12-03_unrelated.md'), '# Unrelated\n')
-    assert.deepEqual(await closeMergedTickets(root, PR, git), ['2026-12-03_clean-event-urls.md'])
-    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-03_held.lock.md', '2026-12-03_held.md', '2026-12-03_unrelated.md'])
+    assert.deepEqual(await closeMergedTickets(root, { ...PR, body: 'Closes tickets/2026-12-03_named.md' }, git), ['2026-12-03_clean-event-urls.md', '2026-12-03_named.md'])
+    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-03_held.lock.md', '2026-12-03_held.md', '2026-12-03_unrelated.md', 'closed'])
+    const closed = join(tickets, 'closed')
+    assert.deepEqual((await readdir(closed)).sort(), ['2026-12-03_clean-event-urls.md', '2026-12-03_clean-event-urls.plan.md', '2026-12-03_named.md'])
+    // Its own PR: line stands; one the body named gets the request's.
+    assert.match(await readFile(join(closed, '2026-12-03_clean-event-urls.md'), 'utf8'), /^Closed: \d{4}-\d{2}-\d{2}\nPR: \[#11\]\(https:\/\/github\.com\/suleimansh\/ticket-platform\/pull\/11\)\n\n# Clean event URLs\n$/)
+    assert.match(await readFile(join(closed, '2026-12-03_named.md'), 'utf8'), /^Closed: \d{4}-\d{2}-\d{2}\nPR: \[#11\]\(https:\/\/github\.com\/suleimansh\/ticket-platform\/pull\/11\)\nPriority: 3\n\n# Named in the body\n$/)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

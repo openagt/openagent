@@ -253,8 +253,9 @@ test("merge: a request merged at once brings the project's folder, clean and on 
     const landed = await run(checkout, ['merge', '5'], { gh })
     assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closedTickets: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    // Closed by the merge, not at the next update from the tracker: the Tickets page lists it no more.
-    assert.deepEqual(await readdir(tickets), ['2026-12-03_other.md'])
+    // Closed by the merge, not at the next update from the tracker: the Tickets page lists it no more, and its own page still opens, as closed.
+    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-03_other.md', 'closed'])
+    assert.deepEqual(await readdir(join(tickets, 'closed')), ['2026-12-03_clean-event-urls.md'])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

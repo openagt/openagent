@@ -14,8 +14,8 @@ export const list = read(async (host): Promise<Ticket[]> => readTickets(TICKETS_
 
 /**
  * One ticket, named by its file or its `tickets/<file>` path, with its whole text, its plan and who
- * holds it: what `show` prints. `null` for a ticket the project does not have: deleted since the
- * list was read, or a stale link.
+ * holds it: what `show` prints; a closed one too, its `closed` set. `null` for a ticket the project
+ * does not have: deleted by hand, or a stale link.
  */
 export const show = read(async (host, input: { file: string }): Promise<ShownTicket | null> => {
   if (typeof input.file !== 'string') return null
