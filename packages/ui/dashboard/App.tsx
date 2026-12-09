@@ -290,8 +290,8 @@ export function App() {
   )
 
   // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
-  // on this machine. Polled here in the shell so the sidebar badge, the Overview card and the
-  // launcher's "Waiting on you" share one poll. Read again the moment a run changes, as the sidebar
+  // on this machine. Polled here in the shell so the sidebar's badge and its "Waiting on you" and the
+  // Overview card share one poll. Read again the moment a run changes, as the sidebar
   // is, and every five seconds for what no run tells (a pull request on the git host, read no more
   // often for it, its listing being cached); while the daemon tells of every change, every fifteen:
   // each read costs it a tenth of a second, and every tab open made twelve a minute.
@@ -622,14 +622,12 @@ export function App() {
         <ProjectHome
           projectId={projectId}
           projectName={projectName}
-          waiting={waiting}
           onAgentStarted={onAgentStarted}
           files={files}
           context={context}
           addContext={addContext}
           removeContext={removeContext}
           toggleContext={toggleContext}
-          onOpenAgent={selectAgentInProject}
           errors={project?.errors}
           projects={projects}
           onPickProject={newAgentInProject}

@@ -73,7 +73,7 @@ function near(projectId: string | null, agent: AgentMeta): { onNear?: () => void
 // The Runs rail (#314 second sidebar), now the shadcn Sidebar (#shared-shell): one component on
 // every route, so the home/Overview and a session page share the exact same left column instead of
 // the rail vanishing the moment no project is selected. "New" is the permanent home/launcher —
-// selecting it shows the Start form + cards (ProjectHome), and it is never consumed by an agent. Below
+// selecting it shows the page's question over the Start form (ProjectHome), and it is never consumed by an agent. Below
 // it sit the recent sessions: the one project's own agents when the project select at the top names
 // one (#1513), and every project's sessions pooled newest-first (`recentAgents`) when it says all
 // projects, each row naming its project and jumping into it when selected. `agents`/`recentAgents` are owned by the shell
@@ -163,7 +163,7 @@ export function AgentHistory({
   activePage?: string | null
   /** Open a module's page by its segment. */
   onPage?: (segment: string) => void
-  /** What waits on the person (the Human Queue, #632), the picked project's or every project's: the "Waiting on you" part, named as the launcher names it. */
+  /** What waits on the person (the Human Queue, #632), the picked project's or every project's: the "Waiting on you" part. */
   waiting?: readonly Waiting[]
   /** What waits on the person in every project, whichever is picked: the rail's counts. */
   waitingAll?: readonly Waiting[]

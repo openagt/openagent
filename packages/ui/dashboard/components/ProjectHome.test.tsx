@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import type { Waiting } from '../../src/index.js'
+import { SESSIONS_ID } from '../../src/project-address.js'
 
 // The project has a document, and the page must still show none: the documents are the side
 // panel's "Docs" tab. The read is stubbed to prove the page does not even ask for them.
@@ -9,98 +9,99 @@ vi.mock('../rpc/reads.js', () => ({ onDocs }))
 
 // The sections are tested on their own; here they are stand-ins.
 vi.mock('./NewSessionBar.js', () => ({ NewSessionBar: () => <h1>New agent session</h1> }))
-vi.mock('./ProjectErrorBanner.js', () => ({ ProjectErrorBanner: () => null }))
+const says = vi.hoisted(() => ({ errors: true, items: true }))
+vi.mock('./ProjectErrorLines.js', () => ({ ProjectErrorLines: () => (says.errors ? <p>what holds p1 back</p> : null) }))
 vi.mock('./StartAgentForm.js', () => ({ StartAgentForm: () => <div>start form</div> }))
-vi.mock('./WaitingList.js', () => ({ WaitingList: ({ items }: { items: unknown[] }) => <div>{items.length} rows</div>, holdsBack: (items: unknown[]) => items.length > 6 }))
+vi.mock('./Attention.js', () => ({ ProjectItemsLine: ({ projectId }: { projectId: string }) => (says.items ? <div>what {projectId} needs</div> : null) }))
+const screenSize = vi.hoisted(() => ({ phone: false }))
+vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
 
-vi.mock('./Attention.js', () => ({ ProjectItemsLine: ({ projectId }: { projectId: string }) => <div>what {projectId} needs</div> }))
+const { ProjectHome, ProjectHomeShape } = await import('./ProjectHome.js')
 
-const { ProjectHome } = await import('./ProjectHome.js')
-
-const WAITS: Waiting = { projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'run', run: 'r1', id: 'r1:q1', words: 'Needs answer', title: 'Auth store', detail: 'Cache it?', mark: 'question' }
+const page = (over: Partial<Parameters<typeof ProjectHome>[0]> = {}) => (
+  <ProjectHome projectId="p1" projectName="shop" files={[]} context={new Set()} addContext={() => {}} removeContext={() => {}} toggleContext={() => {}} projects={[]} onPickProject={() => {}} {...over} />
+)
+const middle = () => screen.getByTestId('home-middle')
+const classes = (el: Element) => el.className.split(' ')
 
 beforeEach(() => {
   onDocs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# the plan' }])
+  says.errors = true
+  says.items = true
+  screenSize.phone = false
 })
 
 afterEach(cleanup)
 
 describe('ProjectHome', () => {
-  test('its top bar names it, no question stands over the box, and it shows the launcher and what waits on you, and no Docs section', async () => {
-    render(
-      <ProjectHome
-        projectId="p1"
-        waiting={[WAITS]}
-        files={[]}
-        context={new Set()}
-        addContext={() => {}}
-        removeContext={() => {}}
-        toggleContext={() => {}}
-        onOpenAgent={() => {}}
-        projects={[]}
-        onPickProject={() => {}}
-       
-      />,
-    )
+  test('under its top bar the page is its question, the box and what the project needs, and nothing else: no list of what waits, no Docs (his pick)', async () => {
+    render(page())
     await act(async () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    // What waits comes first and the box is drawn last, at the bottom, on every screen: no room is
-    // kept above the box to stand it at 38% of the page while something waits.
-    expect(screen.getByRole('region', { name: 'Waiting on you' })).toBeTruthy()
-    // The bar names the page; the box says what it is for: no question over it (his pick).
-    expect(screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)).toEqual(['New agent session'])
-    expect(screen.getByRole('heading', { name: 'Waiting on you · 1' })).toBeTruthy()
-    const questions = screen.getByText('1 rows')
+    // The bar names the page; the question, under it, is the page's own heading.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New agent session')
+    const question = screen.getByRole('heading', { level: 2 })
+    expect(question.textContent).toBe('What should we build in shop?')
     const form = screen.getByText('start form')
-    expect(form.parentElement!.className.split(' ')).toContain('order-last')
-    expect(document.querySelector('.md\\:basis-\\[38\\%\\]')).toBeNull()
-    // The top bar lies over the page's top, see-through and blurred, short of the list's scroll bar,
-    // and the list, first, starts under it.
-    expect(screen.getByTestId('home-top').className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'top-0', 'left-0', 'right-2.5', 'z-20', 'bg-background/80', 'backdrop-blur-md']))
-    // Its row runs on over the scroll bar's strip, so its icons stand where a session's page has them.
-    expect(screen.getByTestId('home-top-row').className).toBe('-mr-2.5')
-    expect(screen.getByTestId('home-room').style.getPropertyValue('--home-top')).toBe('0px')
-    expect(questions.closest('.max-w-3xl')!.className.split(' ')).toContain('pt-(--home-top)')
-    // The rows scroll in the chat's column; the box is outside what scrolls, so it stays in place.
-    expect(questions.closest('.max-w-3xl')).toBeTruthy()
-    expect(form.closest('[data-slot="scroll-area"]')).toBeNull()
-    expect(questions.closest('[data-slot="scroll-area"]')).toBeTruthy()
+    expect(question.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(middle().contains(question) && middle().contains(form)).toBe(true)
+    // What waits on the person is the sidebar's and the Overview's.
+    expect(screen.queryByRole('region', { name: 'Waiting on you' })).toBeNull()
+    expect(screen.queryByText(/Waiting on you/)).toBeNull()
     expect(screen.queryByRole('region', { name: 'Docs' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Docs' })).toBeNull()
     expect(screen.queryByText('PLAN.md')).toBeNull()
     expect(onDocs).not.toHaveBeenCalled()
   })
 
-  test('what the project needs is said under what waits on you', () => {
-    render(<ProjectHome projectId="p1" waiting={[WAITS]} files={[]} context={new Set()} addContext={() => {}} removeContext={() => {}} toggleContext={() => {}} onOpenAgent={() => {}} projects={[]} onPickProject={() => {}} />)
-    const line = screen.getByText('what p1 needs')
-    const waiting = screen.getByRole('region', { name: 'Waiting on you' })
-    expect(waiting.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(line.parentElement).toBe(waiting.parentElement)
-  })
-
-  test('with nothing waiting, what the project needs stands over the box, at the page’s top, not under it', () => {
-    render(<ProjectHome projectId="p1" waiting={[]} files={[]} context={new Set()} addContext={() => {}} removeContext={() => {}} toggleContext={() => {}} onOpenAgent={() => {}} projects={[]} onPickProject={() => {}} />)
-    const lines = screen.getAllByText('what p1 needs')
-    expect(lines).toHaveLength(1)
-    expect(lines[0]!.compareDocumentPosition(screen.getByText('start form')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(lines[0]!.closest('.max-w-3xl')!.className.split(' ')).toContain('pt-(--home-top)')
-  })
-
-  test('the page’s first row stands 48px under the top bar, with something waiting and with nothing (his pick)', () => {
-    const page = (waiting: Waiting[]) => render(<ProjectHome projectId="p1" waiting={waiting} files={[]} context={new Set()} addContext={() => {}} removeContext={() => {}} toggleContext={() => {}} onOpenAgent={() => {}} projects={[]} onPickProject={() => {}} />)
-    page([WAITS])
-    expect(screen.getByRole('region', { name: 'Waiting on you' }).parentElement!.className.split(' ')).toContain('pt-12')
+  test('the question names the project by its name, by its id until the name is read; with no project it asks what to work on', () => {
+    render(page({ projectName: undefined }))
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('What should we build in p1?')
     cleanup()
-    page([])
-    expect(screen.getByText('what p1 needs').parentElement!.className.split(' ')).toContain('pt-12')
+    render(page({ projectId: SESSIONS_ID, projectName: undefined }))
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('What should we work on?')
   })
 
-  test('nothing waits: no section, no heading', () => {
-    render(<ProjectHome projectId="p1" waiting={[]} files={[]} context={new Set()} addContext={() => {}} removeContext={() => {}} toggleContext={() => {}} onOpenAgent={() => {}} projects={[]} onPickProject={() => {}} />)
-    expect(screen.queryByRole('region', { name: 'Waiting on you' })).toBeNull()
-    expect(screen.queryByText(/Waiting on you/)).toBeNull()
+  test('from 768px up the question, the box and the notices are one group in the middle, a little above the centre, and a group taller than the page scrolls from its top', () => {
+    render(page())
+    // Auto margins centre it and never push its top out of reach, as centring the row would.
+    expect(classes(middle())).toEqual(expect.arrayContaining(['my-auto', 'pt-6', 'pb-[14vh]', 'shrink-0']))
+    expect(classes(middle().parentElement!)).toEqual(expect.arrayContaining(['flex', 'flex-col', 'overflow-y-auto', 'min-h-0', 'flex-1']))
+    expect(classes(screen.getByRole('heading', { level: 2 }))).toEqual(expect.arrayContaining(['text-center', 'text-2xl', 'text-balance']))
+    // 24 over the box: 16 here and the form's own 8.
+    expect(classes(screen.getByRole('heading', { level: 2 }).parentElement!)).toContain('mb-4')
+  })
+
+  test('on a phone the box is at the bottom, and the question in the middle of the room over it', () => {
+    screenSize.phone = true
+    render(page())
+    expect(classes(middle())).toContain('flex-1')
+    expect(classes(middle())).not.toContain('my-auto')
+    const question = screen.getByRole('heading', { level: 2 })
+    expect(classes(question)).toContain('text-xl')
+    expect(classes(question.parentElement!)).toEqual(expect.arrayContaining(['flex-1', 'justify-center']))
+    expect(classes(screen.getByText('start form').parentElement!)).toContain('shrink-0')
+  })
+
+  test('what the project needs is said under the box, on its edges: what holds its agents back first, then what a press fixes; with nothing to say no room is kept', () => {
+    render(page())
+    const notices = screen.getByTestId('home-notices')
+    expect(screen.getByText('start form').compareDocumentPosition(notices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...notices.children].map(each => each.textContent)).toEqual(['what holds p1 back', 'what p1 needs'])
+    expect(classes(notices)).toEqual(expect.arrayContaining(['max-w-3xl', '-mt-1', 'gap-2', 'empty:hidden']))
+    cleanup()
+    says.errors = false
+    says.items = false
+    render(page())
+    expect(screen.getByTestId('home-notices').childNodes).toHaveLength(0)
+  })
+
+  test("while the projects are read, the page's shape keeps the question's room over the box's shape, so the box does not step down when the question comes", () => {
+    render(<ProjectHomeShape />)
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    expect(classes(middle().firstElementChild!)).toEqual(expect.arrayContaining(['min-h-8', 'mb-4']))
+    expect(classes(middle())).toContain('my-auto')
   })
 })
