@@ -558,21 +558,38 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(/○ Red/)).toBeNull()
   })
 
-  test("after an update restarted OpenAgent, the prompt that resumed the run is OpenAgent's note, not my message", () => {
-    const events: RunEvent[] = [
+  test("OpenAgent stopped for an update: a Stop's rule with a turning line under it, then a green check once it went on, and its prompt no row of its own", () => {
+    const before: RunEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
-      { kind: 'end', ok: false, paused: true },
-      { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) } },
-      { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } },
+      { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: '2026-12-09T15:33:42.000Z' },
     ]
-    render(<EventList events={events} stick={false} />)
-    // One message is mine; the words OpenAgent told the agent are not shown as a bubble of mine.
+    const { rerender } = render(<EventList events={before} stick={false} />)
+    expect(screen.getByText('Stopped')).toBeTruthy()
+    expect(screen.queryByText(/Stopped by/)).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('OpenAgent is updating: the session goes on by itself')
+    expect(screen.getByRole('status').querySelector('svg.animate-spin')).toBeTruthy()
+
+    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true), by: { openagent: 'update' } } }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
+    rerender(<EventList events={after} stick={false} />)
+    expect(screen.getByText('OpenAgent updated, and the session went on by itself')).toBeTruthy()
+    expect(screen.queryByText(/OpenAgent is updating/)).toBeNull()
+    expect(document.querySelector('svg.text-success')).toBeTruthy()
+    // One message is mine; the words OpenAgent told the agent are no bubble of mine, nor a row of their own.
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
-    expect(screen.queryByText(restartedPrompt([], true))).toBeNull()
-    const note = screen.getByText(/^OpenAgent restarted \(it was updated\) and the agent went on where it was/).closest('[data-message-id]')!
-    expect(note.hasAttribute('data-prompt')).toBe(false)
+    expect(screen.queryByText(restartedPrompt(['pnpm test'], true))).toBeNull()
+    expect(screen.queryByText(/went on where it was/)).toBeNull()
+    expect(screen.getAllByText('Stopped')).toHaveLength(1)
     expect(screen.getByText('Going on with the parser.')).toBeTruthy()
+  })
+
+  test('a restart with no update looks the same, with "restarting" and "restarted"', () => {
+    const paused: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' } }
+    const { rerender } = render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, paused]} stick={false} />)
+    expect(screen.getByRole('status').textContent).toBe('OpenAgent is restarting: the session goes on by itself')
+    rerender(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, paused, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]) } }]} stick={false} />)
+    expect(screen.getByText('OpenAgent restarted, and the session went on by itself')).toBeTruthy()
+    expect(screen.getByText('Stopped')).toBeTruthy()
   })
 
   test("after a usage limit, the prompt the run went on with once there was room again is OpenAgent's note, not my message", () => {
@@ -1599,6 +1616,24 @@ describe('EventList finished turns', () => {
   const said = (text: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'text', text }, at: at(seconds) })
   const settled = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'result', text: '' }, at: at(seconds) })
   const turn = [prompt('go', 0), said('Looking at it.', 5), ran('one', 10), said('Half way.', 60), ran('two', 70), said('All done.', 130), settled(131)]
+
+  test('the turn OpenAgent went on with after an update says "Continued for", under the rule of its stop', () => {
+    const events: RunEvent[] = [
+      ...turn.slice(0, 3),
+      { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: at(12) },
+      { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) }, at: at(20) },
+      ran('three', 21),
+      said('Back at it, done.', 23),
+      settled(23),
+    ]
+    render(<EventList events={events} stick={false} />)
+    expect(screen.getByRole('button', { name: 'Continued for 3s' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Worked for/ })).toBeNull()
+    // The part the stop cut is shown whole, as one a person stopped is.
+    expect(screen.getByText('Looking at it.')).toBeTruthy()
+    const text = document.body.textContent ?? ''
+    expect(text.indexOf('OpenAgent updated, and the session went on by itself')).toBeLessThan(text.indexOf('Continued for 3s'))
+  })
 
   test('its steps and what the agent wrote on the way are behind one line, which says how long it worked and opens them', () => {
     render(<EventList events={turn} stick={false} />)

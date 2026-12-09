@@ -1,9 +1,10 @@
 import type { By, KeptImage } from '@openagt/hooks'
 import type { ReactNode } from 'react'
-import { ChevronRight, CircleStop } from 'lucide-react'
+import { Check, ChevronRight, CircleStop, LoaderCircle } from 'lucide-react'
 import { actWords } from '../../src/client.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
 import type { RowWords } from '../lib/row-words.js'
+import { restartEnded, restartLine, type RestartStop } from '../lib/restart-stop.js'
 import { useNow } from '../lib/use-now.js'
 import { CallImages, OpenChevron } from './ToolCalls.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
@@ -17,6 +18,25 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
  */
 export function StoppedRule({ by, hover }: { by?: By | undefined; hover?: string | undefined }) {
   return <ChatRule words={actWords('Stopped', by)} hover={hover} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
+}
+
+/**
+ * Where OpenAgent stopped the session to start again, for an update or a restart alone: the rule of a
+ * person's Stop, who and when on hover, and one small line under it, turning while OpenAgent is
+ * away, a green check once the session went on. What the stop ended is that line's hover.
+ */
+export function RestartRule({ stop, hover }: { stop: RestartStop; hover: string | undefined }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <StoppedRule hover={hover} />
+      <div {...(stop.wentOn ? {} : { role: 'status' })} className="flex justify-center font-sans text-xs text-muted-foreground">
+        <Hovered hover={restartEnded(stop)} className="flex items-center gap-1.5">
+          {stop.wentOn ? <Check aria-hidden className="size-3.5 text-success" /> : <LoaderCircle aria-hidden className="size-3.5 animate-spin" />}
+          {restartLine(stop)}
+        </Hovered>
+      </div>
+    </div>
+  )
 }
 
 /** Who stopped the session and when, as its log says, for the hover of its stop: "Stopped by Suleiman, 3:12 AM". None when the log says neither. */

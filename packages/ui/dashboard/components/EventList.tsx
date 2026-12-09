@@ -44,7 +44,8 @@ import {
   type ChoiceRow,
 } from '../lib/session-log.js'
 import { Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
-import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
+import { FoldLine, Hovered, RestartRule, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
+import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
 import { FollowSent, Glide, KeepFollowing, OlderLines, OpenAtReply, SCROLL_KEYS, useEndKept, useGutterRead, usePlaceKept } from './ChatScroll.js'
 import {
   MessageScroller,
@@ -118,6 +119,8 @@ interface ChatOfRows {
   acted: ReturnType<typeof whoActed>
   /** Who acted, when that is someone else than the session's person. */
   byOther: (by: By | undefined) => By | undefined
+  /** Where OpenAgent stopped the session to start again, by the row that shows it (`restart-stop.ts`). */
+  restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
 }
@@ -136,6 +139,9 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
   }
+  // OpenAgent's own stop, for an update or to start again: a person's Stop's rule, who and when on hover, and whether the session went on under it.
+  const restart = chat.restarts.get(e)
+  if (restart) return <RestartRule stop={restart} hover={stoppedHover({ openagent: restart.updated ? 'update' : 'restart' }, e.at)} />
   if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
   if (message !== null) {
     // The agent's reply, shown whole, and the last of a finished turn with its footer.
@@ -169,8 +175,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
       </div>
     )
   }
-  // OpenAgent's own stop, for an update or to start again: who and when on hover, as a person's Stop has it.
-  if (words) return <RowLine words={words} tone={rowTone(e)} hover={e.kind === 'end' && e.paused && e.by !== undefined ? stoppedHover(e.by, e.at) : undefined} />
+  if (words) return <RowLine words={words} tone={rowTone(e)} />
   if (e.kind === 'screen') return <ScreenRow label={e.label} onOpen={chat.openScreen(e)} />
   return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>{(formatRunEvent(e) ?? '').trim()}</span>
 }
@@ -288,6 +293,8 @@ export function EventList({
   const quietEnded = useMemo(() => quietEnds(events), [events])
   // Who stopped the session where it was stopped and when, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
+  // Where OpenAgent stopped it to start again; the prompt it went on with is said by that stop's row, and is none of its own.
+  const restarts = useMemo(() => restartStops(events), [events])
   // A message or a Stop by someone else than the session's person says who; theirs, nothing, and
   // none says who while the person is not known yet.
   const byOther = (by: By | undefined): By | undefined => (by !== undefined && person !== null && !isPerson(by, person) ? by : undefined)
@@ -465,7 +472,8 @@ export function EventList({
       <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className={ROW}>
         <FoldLine
           ms={work.get(fold.prompt ?? cutTurn.find(isPrompt))?.[fold.part]}
-          continued={fold.continued}
+          // The turn OpenAgent went on with after it started again continues the one it stopped.
+          continued={fold.continued || (fold.part === 0 && wentOnFrom(fold.prompt ?? cutTurn.find(isPrompt)))}
           open={!isFolded(fold)}
           endedAt={fold.last.at}
           images={[...fold.hidden].flatMap(row => stepsImages(steps.get(row) ?? []))}
@@ -503,6 +511,7 @@ export function EventList({
     sendingRow,
     acted,
     byOther,
+    restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
   }
 
@@ -566,11 +575,11 @@ export function EventList({
                 {e === liveFirst && wokenLine()}
                 {!foldedAt(i) && startedRows(i)}
                 {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
-                {!behindFold.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
+                {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
                   <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                   {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                       Code's has none: the column it takes would narrow a message being written as it lands. */}
-                  {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && (
+                  {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
                     <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
                       {formatAge(at)}
                     </Hovered>

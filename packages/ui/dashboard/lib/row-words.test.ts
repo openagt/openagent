@@ -10,8 +10,8 @@ import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 describe('the chat says a row in its own words', () => {
   test('how a run ended: stopped is not a failure, and a failure says what went wrong', () => {
     expect(rowWords({ kind: 'end', ok: false, stopped: true })).toEqual({ said: 'Stopped' })
-    // Paused for an update: no error, and never "stopped" (#2452).
-    expect(rowWords({ kind: 'end', ok: false, paused: true })).toEqual({ said: 'Paused for an OpenAgent restart: it goes on by itself once OpenAgent is back.' })
+    // Paused by OpenAgent to start again: no error, the same word as a person's Stop (its line under the rule is `restart-stop.ts`'s).
+    expect(rowWords({ kind: 'end', ok: false, paused: true, by: { openagent: 'update' } })).toEqual({ said: 'Stopped' })
     expect(rowWords({ kind: 'end', ok: false, detail: 'exited 1' })).toEqual({ said: 'Failed — exited 1' })
     expect(rowWords({ kind: 'end', ok: false })).toEqual({ said: 'Failed — unknown error' })
     // A clean end and an end waiting on an answer are no rows: the agent's own last word is the end.
@@ -31,19 +31,8 @@ describe('the chat says a row in its own words', () => {
   test('what was said: a log line, a notice and an error keep their own text', () => {
     expect(rowWords({ kind: 'log', message: 'the checkout was reclaimed' })).toEqual({ said: 'the checkout was reclaimed' })
     expect(rowWords({ kind: 'driver', event: { type: 'notice', message: 'resumed from the record' } })).toEqual({ said: 'resumed from the record' })
-    // OpenAgent's prompt to a run it restarted is its note; the person's own prompt is their message, no row words.
-    // "It was updated" only when an update was why; a machine started again is a restart alone.
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) } })?.said).toMatch(/^OpenAgent restarted \(it was updated\) and the agent went on/)
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]) } })?.said).toMatch(/^OpenAgent restarted and the agent went on where it was/)
-    // What the restart ended is named in the note, short: nothing when it ended nothing.
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], true) } })).toEqual({ said: 'OpenAgent restarted (it was updated) and the agent went on where it was.' })
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['sleep 150 && echo finished'], true) } })).toEqual({
-      said: 'OpenAgent restarted (it was updated) and the agent went on where it was. It ended sleep 150 && echo finished.',
-    })
-    const long = `pnpm exec vitest run ${'components/'.repeat(10)}EventList.test.tsx`
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test:changed', long, 'Review the diff', 'pnpm dev']) } })?.said).toBe(
-      `OpenAgent restarted and the agent went on where it was. It ended pnpm test:changed; ${long.slice(0, 59)}…; Review the diff and 1 more.`,
-    )
+    // OpenAgent's prompt to a run it restarted is said by its stop's rule (`restart-stop.ts`), no row words; nor the person's own prompt.
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true) } })).toBeUndefined()
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
