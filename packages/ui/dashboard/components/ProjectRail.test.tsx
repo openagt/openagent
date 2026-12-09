@@ -24,7 +24,7 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
     workingIn: new Set<string>(),
     homeHref: '/',
     onHome: vi.fn(),
-    projectHref: (id: string) => `/${id}/overview`,
+    projectHref: (id: string) => `/${id}`,
     onProject: vi.fn(),
     onSettings: vi.fn(),
     ...over,
@@ -44,7 +44,7 @@ describe('ProjectRail', () => {
     expect(links.map(link => link.getAttribute('aria-label'))).toEqual(['Home: every project', 'app', 'my-site'])
     expect(links.slice(1).map(link => link.textContent)).toEqual(['AP', 'MS'])
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page', null])
-    expect(links[1]!.getAttribute('href')).toBe('/app-1/overview')
+    expect(links[1]!.getAttribute('href')).toBe('/app-1')
     fireEvent.click(links[2]!)
     fireEvent.click(links[0]!)
     expect(onProject).toHaveBeenCalledWith('site-2')

@@ -41,12 +41,12 @@ describe('useRoute', () => {
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
     const entries = window.history.length
     act(() => result.current.adjust({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
-    expect(window.location.pathname).toBe('/my-repo')
+    expect(window.location.pathname).toBe('/my-repo/new')
     expect(window.history.length).toBe(entries)
   })
 
   it('does not add a history entry for where it already is', () => {
-    at('/my-repo')
+    at('/my-repo/new')
     const { result } = renderHook(() => useRoute(projects))
     const entries = window.history.length
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' }))
@@ -58,7 +58,7 @@ describe('useRoute', () => {
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
     // jsdom dispatches popstate asynchronously for back(), so drive the event the way it would.
     act(() => {
-      window.history.replaceState(null, '', '/my-repo')
+      window.history.replaceState(null, '', '/my-repo/new')
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
@@ -123,7 +123,7 @@ describe('useRoute', () => {
   })
 
   it('reads the address again when the projects it names change', () => {
-    at('/my-repo')
+    at('/my-repo/new')
     const { result, rerender } = renderHook(({ named }) => useRoute(named), { initialProps: { named: projectAddresses([], []) } })
     expect(result.current.route).toEqual({ projectId: 'my-repo', agentId: null, scope: 'my-repo' })
     rerender({ named: projects })
@@ -131,10 +131,10 @@ describe('useRoute', () => {
   })
 
   it("on a project's own page the project is picked, and `?all` is every project", () => {
-    at('/my-repo')
+    at('/my-repo/new')
     const { result } = renderHook(() => useRoute(projects))
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null }))
-    expect(window.location.pathname + window.location.search).toBe('/my-repo?all')
+    expect(window.location.pathname + window.location.search).toBe('/my-repo/new?all')
     expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null })
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run')

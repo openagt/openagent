@@ -1,6 +1,6 @@
 // The dashboard's address (#784), project first: `/` is the Overview of every project, `/logs` a
 // module's page over every project, and a project's own pages start with its address:
-// `/gemstack` its "New agent session" page, `/gemstack/overview` its Overview, `/gemstack/logs` a module's
+// `/gemstack` its Overview (#2636), `/gemstack/new` its "New agent session" page, `/gemstack/logs` a module's
 // page with that project picked, `/gemstack/<agentId>` one agent. The project in the address is the
 // one every page shows (#1513), the pick of the sidebar's select; a project's agent and "New agent session"
 // pages show every project instead with `?all`. The URL is the selection — what used to be three
@@ -20,7 +20,7 @@
 // The ids are URL-safe by construction (the registry derives a project id from its path, an agent
 // id from its start time), so the segments are still encoded/decoded — a URL typed by hand is input.
 
-import { OVERVIEW_SEGMENT, SESSIONS_ID, SETTINGS_SEGMENT, isPageSegment, type ProjectAddresses } from '../../src/project-address.js'
+import { NEW_SEGMENT, SESSIONS_ID, SETTINGS_SEGMENT, isPageSegment, type ProjectAddresses } from '../../src/project-address.js'
 
 /** What the dashboard is looking at, as carried by the URL. */
 export interface Route {
@@ -77,12 +77,11 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
   const [first, ...rest] = pathname.split('/').filter(Boolean).map(decodeSegment)
   // The old page's address, `/settings/<entry>` included: Settings over the Overview.
   if (first === SETTINGS_SEGMENT) return { projectId: null, agentId: null, settings: entry ?? rest[0] ?? '' }
-  if (!first || first === OVERVIEW_SEGMENT) return { projectId: null, agentId: null, ...settings }
+  if (!first) return { projectId: null, agentId: null, ...settings }
   const named = projects.projectOf(first)
   if (named === undefined && isPageSegment(first)) return { projectId: null, agentId: null, page: first, pagePath: rest, ...settings }
   const projectId = named ?? first
   const [second, ...after] = rest
-  if (second === OVERVIEW_SEGMENT) return { projectId: null, agentId: null, scope: projectId, ...settings }
   if (second !== undefined && isPageSegment(second)) return { projectId: null, agentId: null, page: second, pagePath: after, scope: projectId, ...settings }
   // The sessions with no project are no project to show alone: every project shows beside them, or the one picked over them.
   if (projectId === SESSIONS_ID) {
@@ -90,7 +89,8 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
     const picked = over ? projects.projectOf(over) : undefined
     return { projectId, agentId: second ?? null, ...(picked !== undefined ? { scope: picked } : {}), ...settings }
   }
-  return { projectId, agentId: second ?? null, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }), ...settings }
+  if (second === undefined) return { projectId: null, agentId: null, scope: projectId, ...settings }
+  return { projectId, agentId: second === NEW_SEGMENT ? null : second, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }), ...settings }
 }
 
 /** The URL for a route, its path and its query — the inverse of {@link parseRoute}. */
@@ -119,7 +119,8 @@ function formatPath({ projectId, agentId, page, pagePath, scope }: Route, projec
   // A project's own page starts with its project, any other page with the picked one, if any.
   const project = !page && projectId ? projectId : scope
   const head = project ? [projects.addressOf(project)] : []
-  const tail = page ? [page, ...(pagePath ?? [])] : projectId ? (agentId ? [agentId] : []) : project ? [OVERVIEW_SEGMENT] : []
+  // A project's "New agent session" page is `/<project>/new`; the sessions with no project's is `/session`.
+  const tail = page ? [page, ...(pagePath ?? [])] : !projectId ? [] : agentId ? [agentId] : projectId === SESSIONS_ID ? [] : [NEW_SEGMENT]
   return '/' + [...head, ...tail].map(encodeURIComponent).join('/')
 }
 

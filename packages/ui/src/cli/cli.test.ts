@@ -197,7 +197,7 @@ test('a second run hands its repository to the dashboard on the port, prints the
       const { io, out, err } = capture()
       assert.equal(await cli(['--port', String(running.port)], io), 0, err.join('\n'))
       const url = `http://127.0.0.1:${running.port}`
-      assert.deepEqual(out, [`◆ dashboard already running: ${url}`, '◆ project added: /code/gemstack', `◆ project: ${url}/gemstack`])
+      assert.deepEqual(out, [`◆ dashboard already running: ${url}`, '◆ project added: /code/gemstack', `◆ project: ${url}/gemstack/new`])
       // Asked first whether a dashboard answers; then run from inside this repository: that is the folder handed over.
       assert.equal(asked.length, 2)
       assert.match(JSON.stringify(asked[1]), /"path":"\/_rpc\/sendStartedAgain","args":\["\/[^"]+"\]/)

@@ -39,7 +39,7 @@ import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
-import { projectAddresses, SESSIONS_ID } from '../src/project-address.js'
+import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
 import { WaitingContext, withoutRuns } from './lib/use-waiting.js'
 import { usePreferences, OpenProjectContext } from './lib/preferences.js'
@@ -107,8 +107,8 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 // live or finished — the same frame either way (#1026). Everything over the wire is
 // `POST /_rpc/<name>`. A projection of the files each run's own tool writes: its card and its diary.
 //
-// The selection IS the URL (#784): `/` the Overview, `/{project}` the project home,
-// `/{project}/{agentId}` one session. It used to be three pieces of React state — the
+// The selection IS the URL (#784): `/` the Overview, `/{project}` that project's, `/{project}/new` its
+// "New agent session" page, `/{project}/{agentId}` one session. It used to be three pieces of React state — the
 // selected agent, the just-started agent, and a "follow the live feed" flag — reconciled at render,
 // and each of #761/#766/#768/#774 was a case where they disagreed about which run was in play.
 // A route cannot disagree with itself, and a session becomes a link: paste it, reload it,
@@ -117,7 +117,7 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 //
 // The project picked on the sidebar's rail of projects (#1513, ProjectRail) is in the URL too: the one
 // project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
-// rides along on every navigation as the address's first segment (`/{project}/overview`,
+// rides along on every navigation as the address's first segment (`/{project}`,
 // `/{project}/logs`). A project's own pages pick their project unless `?all` is there.
 export function App() {
   // The registered projects, for the browser-tab title (#695/U3) — the selected project's name
@@ -324,11 +324,12 @@ export function App() {
   // read, and a non-empty one, is the answer: the list this browser kept from its last load may lack
   // a project added since. Until that read, a project the kept list has is drawn from the first
   // frame and any other address waits, so "No such project" never replaces a project's page.
+  // The project the address starts with, on its own pages and on its Overview (`/vike`).
   const projectsRead = projectsState === 'fresh'
-  const projectAddress = projectId !== null && !noProject
-  const listedProject = projectAddress && projects.some(p => p.id === projectId)
-  const unknownProject = projectAddress && projectsRead && projects.length > 0 && !listedProject
-  const projectPending = projectAddress && !projectsRead && !listedProject
+  const addressed = projectId !== null ? (noProject ? null : projectId) : pageSegment === null ? (route.scope ?? null) : null
+  const listedProject = addressed !== null && projects.some(p => p.id === addressed)
+  const unknownProject = addressed !== null && projectsRead && projects.length > 0 && !listedProject
+  const projectPending = addressed !== null && !projectsRead && !listedProject
 
   // The person's picks: whether runs are named, and what a run starts with.
   const preferences = usePreferences()
@@ -546,12 +547,13 @@ export function App() {
   // What a listed session's page is called, in its heading and its tab: nothing while its name is on its way.
   const sessionLabel = selectedAgent && !awaitingName(selectedAgent, namesRuns) ? agentLabel(selectedAgent) : undefined
   // Before the projects are read, a project's address reads as a page's word. A word no page this
-  // browser listed may be a project's: its page waits as its shape, the launcher's, or with a run's
-  // id after it a session's. Any other page word waits as its page's frame until its code is in.
+  // browser listed may be a project's: alone its Overview waits, as a project's Overview does, and its
+  // page waits as its shape: after it `new` the launcher's, a run's id a session's. Any other page word
+  // waits as its page's frame until its code is in.
   const [run, ...pastRun] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  const projectShape = !projectWord ? null : run === undefined ? <ProjectHomeShape /> : pastRun.length === 0 && startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
+  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <ProjectHomeShape /> : startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
   const renderMain = () => {
     if (settingsShown) return <SettingsMain {...settingsProps} />
     if (pageSegment) {
@@ -578,6 +580,16 @@ export function App() {
         />
       )
     }
+    if (unknownProject)
+      return (
+        <NotFound
+          title="No such project"
+          detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another machine.`}
+          actionLabel="Go to the Overview"
+          href={hrefOf({ projectId: null, agentId: null })}
+          onAction={showDashboard}
+        />
+      )
     if (!projectId) {
       // A project's Overview whose project is not read yet: not every project's.
       if (scopePending) return null
@@ -607,16 +619,6 @@ export function App() {
     }
     // Which project the address names is not known yet: the page's shape, launcher or session.
     if (projectPending) return agentId === null ? <ProjectHomeShape /> : <ChatShape />
-    if (unknownProject)
-      return (
-        <NotFound
-          title="No such project"
-          detail={`No project is registered as "${projectId}". It may have been removed, or the link may be from another machine.`}
-          actionLabel="Go to the Overview"
-          href={hrefOf({ projectId: null, agentId: null })}
-          onAction={showDashboard}
-        />
-      )
     if (agentId === null) {
       return (
         <ProjectHome
@@ -705,7 +707,7 @@ export function App() {
   // An address that shows a "No such …" page: its own words are further down.
   const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : projectWord && run === undefined ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the
