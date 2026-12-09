@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { issuesArgs, listNewIssues, newIssues } from './issues.js'
+import { answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
 // run, an agent or a maintainer has already taken.
@@ -23,14 +23,16 @@ test('a new issue is told as what its run is for, with who opened it and whether
   ])
 })
 
-test('left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent opened or answered, one a maintainer commented on', () => {
+test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent's account opened or an agent answered, one a maintainer commented on; a person's issue with an agent's mark in its body is answered", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
     issue(3),
     issue(4, { authorAssociation: 'MEMBER', body: '/agent fix it' }),
     issue(5, { authorAssociation: 'MEMBER', body: 'Fix it, @octo-agent' }),
+    // A person's issue is theirs, whatever its body holds: 🤖, or an agent's words pasted with their mark.
     issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
+    issue(14, { body: 'The 🤖 header overlaps the title.' }),
     issue(7, { author: { login: 'octo-agent' } }),
     issue(8, { comments: { nodes: [comment('octo-agent', 'Fixing this now.\n\n<!-- openagent -->')] } }),
     issue(11, { comments: { nodes: [comment('rom', 'Known, see #3.', 'OWNER')] } }),
@@ -39,7 +41,7 @@ test('left out: opened before the row was switched on, one a run is for, one tha
     // Someone else's comment takes nothing.
     issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 12, 13])
+  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 12, 13])
 })
 
 test('listNewIssues reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
@@ -54,4 +56,21 @@ test('listNewIssues reads the issues opened last, newest first, in one gh call f
   assert.deepEqual(asked.map(one => one.cwd), ['/repo'])
   assert.deepEqual(asked[0]!.args, issuesArgs())
   assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+})
+
+test('answering: the issues the running answer-issue runs are for, oldest run first; an ended run, another command\'s run, or one for nothing is not answering', async () => {
+  const run = (id: string, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'running', intent: '/answer-issue', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...over })
+  const cards = [
+    run('r3', {}, 3),
+    run('r1', {}, 1),
+    run('r4', { status: 'done' }, 4),
+    run('r5', { intent: '/reply' }, 5),
+    run('r6', { caller: {} }, 6),
+    run('r7', { intent: '/answer-issue-later' }, 7),
+  ]
+  assert.deepEqual(answering(cards), [
+    { for: 'https://github.com/o/r/issues/1', run: 'r1' },
+    { for: 'https://github.com/o/r/issues/3', run: 'r3' },
+  ])
+  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards }), answering(cards))
 })

@@ -1,7 +1,7 @@
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { nodeGhRunner, type GhRunner } from './gh.js'
-import { armMerge, type MergeArming, type WatchStarter } from './merge.js'
+import { armMerge, type MergeArming, type OutsidersIssue, type WatchStarter } from './merge.js'
 import { openRequestOf } from './requests.js'
 import { pushFork } from './home.js'
 
@@ -28,6 +28,8 @@ export interface OpenOptions {
   draft?: boolean
   /** Arm the merge: the request lands on its own once its checks pass. */
   merge?: boolean
+  /** A person asks, outside any agent's run: the merge is armed whoever opened the issues the request closes. */
+  byPerson?: boolean
   git?: GitRunner
   gh?: GhRunner
   watch?: WatchStarter
@@ -41,6 +43,8 @@ export type OpenOutcome =
   | { ok: false; reason: 'open-failed'; branch: string; detail: string }
   /** The request is open, but its merge could not be armed. */
   | { ok: false; reason: 'merge-failed'; branch: string; request: { number: number; url: string }; detail: string }
+  /** The request is open, and its merge not armed: it closes these issues, opened by someone who cannot write to the project. */
+  | { ok: false; reason: 'merge-refused'; branch: string; request: { number: number; url: string }; issues: OutsidersIssue[] }
 
 /** The current branch of a directory, or undefined when detached or outside a repository. */
 export async function currentBranch(cwd: string, git: GitRunner): Promise<string | undefined> {
@@ -83,7 +87,8 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
     }
   }
   if (!opts.merge) return { ok: true, branch, request, existing }
-  const merge = await armMerge(cwd, request.number, gh, opts.watch)
+  const merge = await armMerge(cwd, request.number, gh, { ...(opts.watch !== undefined ? { watch: opts.watch } : {}), ...(opts.byPerson ? { byPerson: true } : {}) })
   if (merge.outcome === 'failed') return { ok: false, reason: 'merge-failed', branch, request, detail: merge.error }
+  if (merge.outcome === 'refused') return { ok: false, reason: 'merge-refused', branch, request, issues: merge.issues }
   return { ok: true, branch, request, existing, merge }
 }

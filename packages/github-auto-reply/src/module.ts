@@ -1,5 +1,7 @@
 import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/hooks'
-import { forgetLooks } from './replies.js'
+import { homedir } from 'node:os'
+import { nodeGhRunner, type GhRunner } from '@openagt/github'
+import { ANSWER_ISSUE, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its caller's next words where it was called, so it never looks for them itself, and how it clears one. */
@@ -21,12 +23,29 @@ async function bringsComments(ctx: RunContext): Promise<void> {
   if (ctx.resume === undefined && ctx.for !== undefined) await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
 }
 
+/** An issue's address on its git host: the host, the repository's owner and name, and its number. */
+const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
+
+/**
+ * An answer-issue run puts 👀 on its issue as it starts, so whoever opened it sees an agent took it,
+ * as a /reply run's does on the comment it goes on with. Put as the account the run works as
+ * (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run with no account of OpenAgent's
+ * puts none. Once, on the run's first start; one that cannot be put is left, and the run goes on.
+ */
+export async function seeIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()): Promise<void> {
+  if (ctx.resume !== undefined || ctx.for === undefined || !ANSWER_ISSUE.test(ctx.prompt) || !ctx.env['GH_TOKEN']) return
+  const issue = ISSUE_URL.exec(ctx.for)
+  if (issue === null) return
+  const [, host, owner, repo, number] = issue
+  await gh(['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', 'content=eyes'], ctx.project?.dir ?? homedir(), ctx.env).catch(() => undefined)
+}
+
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
  * package's command, `github-auto-reply replies`. Its second skill, answer-issue, has a row of its
- * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588). What the check keeps in a project's clone goes
+ * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 on the issue as its run starts. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  */
 export default defineModule({
@@ -40,7 +59,10 @@ export default defineModule({
       // Its own row, switched on apart: an agent answers each new issue within a minute or two (#2588).
       { name: 'answer-issue', dir: new URL('../commands/answer-issue/', import.meta.url), command: 'github-auto-reply' },
     ],
-    'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
+    'run.step': [
+      { order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments },
+      { order: RunOrder.CONTEXT, name: "put 👀 on the issue an answer-issue run answers", run: ctx => seeIssue(ctx) },
+    ],
     'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
   },
 })

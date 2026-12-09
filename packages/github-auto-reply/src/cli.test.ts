@@ -71,6 +71,17 @@ test('issues lists the open issues opened since --since, as the account the run 
   }
 })
 
+test('answering lists the issues an answer-issue run is answering now, from the project\'s run records: none in a project with no runs', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-answering-'))
+  try {
+    const listed = await run(dir, ['answering'])
+    assert.deepEqual([listed.code, listed.out], [0, []])
+    assert.equal((await run(dir, ['answering', 'extra'])).code, 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("owed lists what the run owes, and owed done clears one by its address, saying how; outside a run, or for an address it does not owe, it refuses", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-owed-'))
   try {

@@ -66,3 +66,9 @@ test("the first update over tickets written here matches the tracker to them ins
   assert.match(text, /each ticket whose `PR:` line links one of them/, 'a ticket in review closes when its pull request merged')
   assert.match(text, /5\. Record the time you noted as the new import time\./)
 })
+
+test('an issue an answer-issue run is answering gets no second ticket, nor its work queued (#2610)', async () => {
+  // On #2610 an update started 25 seconds after the answer-issue run, read the tickets before that run wrote its own, and made a second one and queued it.
+  const text = await readFile(SKILL, 'utf8')
+  assert.match(text, /an issue an answer-issue run is answering now, as `github-auto-reply answering` lists them[^\n]*, gets no ticket from you, nor its work queued: that run writes its ticket;/)
+})
