@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import replies, { BRINGS_COMMENTS } from './module.js'
+import replies, { BRINGS_COMMENTS, seeIssue } from './module.js'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -72,4 +72,22 @@ test('a run started for a thread takes, as it starts, the comments that waited u
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("an answer-issue run puts 👀 on its issue as it starts, as the run's account; a resume, another command's run, or one with no account of OpenAgent's puts none", async () => {
+  const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
+  const gh = async (args: string[], _cwd: string, env?: Record<string, string>) => (asked.push({ args, env }), '{}')
+  const account = { GH_TOKEN: 'gho_octo', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
+  const run = (over: Record<string, unknown> = {}) => ({ id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/9', env: { ...account }, context: [], ...over }) as unknown as RunContext
+  await seeIssue(run(), gh)
+  assert.deepEqual(asked, [{ args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=eyes'], env: account }])
+  asked.length = 0
+  await seeIssue(run({ resume: { text: 'go on' } }), gh)
+  await seeIssue(run({ prompt: '/reply' }), gh)
+  await seeIssue(run({ env: {} }), gh)
+  await seeIssue(run({ for: 'https://github.com/o/r/pull/9' }), gh)
+  assert.deepEqual(asked, [])
+  // GitHub saying no leaves the run going.
+  await seeIssue(run(), async () => { throw new Error('HTTP 403') })
+  assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('👀')))
 })
