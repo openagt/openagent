@@ -11,17 +11,25 @@ import { WorkRowPlace } from './WorkRow.js'
 // row under the box: the session's pull requests, as the modules draw them (`chat.labels`), or, with
 // none, the step that waits by its press's words. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
-// label on a touch screen: the first of the session's repos with a step waiting, as its row in the
-// Activity panel says it (the modules' `chat.work` rows), with that step's press, and "N more" when
-// other repos wait too, which opens the Activity panel. Nothing waiting, no card: the labels are then
-// what they are alone, links to their requests. A press that leaves nothing to press next (a merge,
-// a pull request set to merge once its checks pass) leaves its words on the card, until the next
-// step or the run's request moving on. Work the person discarded (its row's `setAside`) waits on
-// nobody: the card leaves it out, and its steps stay in the Activity panel. Why a press was refused
+// label on a touch screen. It shows one repo's row as the Activity panel says it (the modules'
+// `chat.work` rows): a pull request's label opens its own request's row (`data-pr-url`), with its
+// step's press while one waits, and "Merged" in place of a press once it merged; the step's words
+// open the first row with a step waiting. "N more" says the other rows waiting that no label leads
+// to, and opens the Activity panel. Nothing to show, no card: the labels are then what they are
+// alone, links to their requests. A press that leaves nothing to press next (a merge, a pull request
+// set to merge once its checks pass) leaves its words on the card, until the next step or the run's
+// request moving on. Work the person discarded (its row's `setAside`) waits on nobody: the step's
+// words and "N more" leave it out, its label still opens it, and its steps stay in the Activity panel. Why a press was refused
 // is not the card's to hide: it is said whole, above the box, until it is dismissed.
 
 /** The rows of the card with a step waiting: a row whose next step is offered (`HandoffOffers`' press), and whose work the person did not discard. */
 const waiting = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('[data-work-row]:not([data-set-aside])')].filter(row => row.querySelector('[data-next-step]') !== null)
+
+/** The pull request a label within `place` is of, by its address (the git host's labels have it, as `WorkRow` does). */
+const prUrlOf = (target: EventTarget | null, place: HTMLElement | null): string | null => {
+  const found = target instanceof Element ? target.closest('[data-pr-url]') : null
+  return found && place?.contains(found) ? found.getAttribute('data-pr-url') : null
+}
 
 /** How long the card stays once the pointer has left it and its label: the time to cross from one to the other. */
 const LEAVE_MS = 150
@@ -38,25 +46,30 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   refused: ReactNode
 } {
   const [rows, setRows] = useState<HTMLDivElement | null>(null)
-  // What the rows hold now: how many wait, and which step the first is, by its repo and its press's words.
-  const [now, setNow] = useState<{ count: number; step: string }>({ count: 0, step: '' })
+  // The pull request whose label the pointer or the keyboard is on (or a tap was), by its address.
+  const [aim, setAim] = useState<string | null>(null)
+  const labelled = labels.prs.map(pr => pr.url).join('\n')
+  // What the rows hold now: how many wait, how many of them no label leads to besides the one shown, and which the shown one is, by its repo and its press's words.
+  const [now, setNow] = useState<{ count: number; more: number; step: string }>({ count: 0, more: 0, step: '' })
   const read = useCallback(() => {
     if (!rows) return
     const all = [...rows.querySelectorAll<HTMLElement>('[data-work-row]')]
     const ready = waiting(rows)
-    const first = ready[0]
-    // The card shows the first row with a step waiting, and no other.
+    const urls = labelled === '' ? [] : labelled.split('\n')
+    // The card shows one row and no other: the aimed request's, with pull requests; else the first with a step waiting.
+    const first = urls.length > 0 ? all.find(row => aim !== null && row.getAttribute('data-pr-url') === aim) : ready[0]
     for (const row of all) row.hidden = row !== first
+    const more = ready.filter(row => row !== first && !urls.includes(row.getAttribute('data-pr-url') ?? '')).length
     const step = first ? `${first.getAttribute('aria-label') ?? ''}\n${first.querySelector('[data-next-step]')?.textContent ?? ''}` : ''
-    setNow(was => (was.count === ready.length && was.step === step ? was : { count: ready.length, step }))
-  }, [rows])
+    setNow(was => (was.count === ready.length && was.more === more && was.step === step ? was : { count: ready.length, more, step }))
+  }, [rows, aim, labelled])
   useLayoutEffect(() => {
     read()
     if (typeof MutationObserver === 'undefined' || !rows) return
     // Read and drawn in one go: `read` hides the rows at once, so a card drawn a task later stood empty
     // between the two while the press's words were still to come.
     const observer = new MutationObserver(() => flushSync(read))
-    observer.observe(rows, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step', 'data-set-aside'] })
+    observer.observe(rows, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-next-step', 'data-set-aside', 'data-pr-url'] })
     return () => observer.disconnect()
   }, [read, rows])
   // What the last press said, while no step waits: once the run's request moves on it is old news.
@@ -68,9 +81,10 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     prSeen.current = prState
   }, [prState, forget])
   const refused = said?.error === true ? said.text : undefined
-  const saying = now.count === 0 && said !== undefined && refused === undefined
-  const holds = now.count > 0 || saying
-  const more = now.count - 1
+  const showing = now.step !== ''
+  const saying = !showing && said !== undefined && refused === undefined
+  const holds = showing || saying
+  const more = now.more
 
   const [open, setOpen] = useState(false)
   const shown = open && holds
@@ -78,6 +92,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   const cardEl = useRef<HTMLDivElement>(null)
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
   const touched = useRef(false)
+  // The tap is on the label whose card is open: it is the label's own.
+  const tappedOpen = useRef(false)
   const stay = useCallback(() => {
     clearTimeout(leaving.current)
     setOpen(true)
@@ -105,6 +121,10 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     document.addEventListener('pointerdown', outside, true)
     return () => document.removeEventListener('pointerdown', outside, true)
   }, [shown])
+  const aimAt = (event: { target: EventTarget | null }) => {
+    const url = prUrlOf(event.target, labelEl.current)
+    if (url !== null) setAim(url)
+  }
   const over = {
     onPointerEnter: (event: PointerEvent) => void (event.pointerType !== 'touch' && stay()),
     onPointerLeave: (event: PointerEvent) => void (event.pointerType !== 'touch' && leave()),
@@ -119,10 +139,21 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       data-next-step-label=""
       className="flex shrink-0 items-center gap-1.5"
       {...over}
-      onPointerDownCapture={event => void (touched.current = event.pointerType === 'touch')}
-      // On a touch screen a label's first tap opens the card, where its link is again; the next one is the label's own.
+      // Between two labels the card stays the last one's.
+      onPointerOver={aimAt}
+      onFocus={event => {
+        aimAt(event)
+        stay()
+      }}
+      onPointerDownCapture={event => {
+        touched.current = event.pointerType === 'touch'
+        const url = prUrlOf(event.target, labelEl.current)
+        tappedOpen.current = shown && url === aim
+        if (url !== null) setAim(url)
+      }}
+      // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own.
       onClickCapture={event => {
-        if (!touched.current || shown || !holds) return
+        if (!touched.current || tappedOpen.current || !holds) return
         event.preventDefault()
         event.stopPropagation()
         stay()

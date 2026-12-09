@@ -28,19 +28,21 @@ function Step({ work: props, prs }: { work: UiWorkProps; prs: Prs }) {
 let steps: Record<string, string | undefined> = {}
 /** The repos whose work the person discarded: their steps are still offered. */
 let aside = new Set<string>()
+/** The rows' pull requests, by the repo. */
+let rowPrs: Record<string, { number: number; url: string; state?: string }> = {}
 const Rows = () => (
   <>
     {Object.entries(steps).map(([name, step]) => (
-      <WorkRow key={name} name={name} branch="b" actions={step ? <button type="button" data-next-step>{step}</button> : undefined} setAside={aside.has(name)} />
+      <WorkRow key={name} name={name} branch="b" pr={rowPrs[name]} actions={step ? <button type="button" data-next-step>{step}</button> : undefined} setAside={aside.has(name)} />
     ))}
   </>
 )
 const rows: MountedView<'chat.work'> = { place: 'chat.work', id: 'rows', View: Rows, package: '@openagt/git-branches', projects: ['p1'] }
-/** The session's pull requests as the git host's module labels them: a link each. */
+/** The session's pull requests as the git host's module labels them: a link each, with its address. */
 const Labels = ({ prs }: UiChatLabelsProps) => (
   <>
     {prs.map(pr => (
-      <a key={pr.url} href={pr.url}>{`#${pr.number}`}</a>
+      <a key={pr.url} href={pr.url} data-pr-url={pr.url}>{`#${pr.number}`}</a>
     ))}
   </>
 )
@@ -60,6 +62,7 @@ const leftAWhile = () => act(() => vi.advanceTimersByTime(1000))
 
 beforeEach(() => {
   aside = new Set()
+  rowPrs = {}
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -145,6 +148,7 @@ describe("the next step's card, on the message box", () => {
 
   test("on a touch screen a pull request's label opens the card at its first tap, and is its link at the next; a tap anywhere else closes the card", () => {
     steps = { 'oa-newuser': 'Merge PR' }
+    rowPrs = { 'oa-newuser': { number: 7, url: 'https://github.com/o/r/pull/7', state: 'open' } }
     render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'open' }]))
     const link = screen.getByRole('link', { name: '#7' })
     fireEvent.pointerDown(link, { pointerType: 'touch' })
@@ -165,11 +169,53 @@ describe("the next step's card, on the message box", () => {
     expect(fireEvent.click(link)).toBe(true)
   })
 
-  test('with no step waiting the pointer on a pull request\'s label opens nothing', () => {
-    steps = { 'oa-newuser': undefined }
+  test("each pull request's label opens its own request's row: an open one's with its press, a merged one's saying so, with none", () => {
+    const merged = { number: 2623, url: 'https://github.com/o/r/pull/2623', state: 'merged' }
+    const open = { number: 2633, url: 'https://github.com/o/r/pull/2633', state: 'open' }
+    steps = { 'oa-newuser #2623': undefined, 'oa-newuser': 'Merge PR' }
+    rowPrs = { 'oa-newuser #2623': merged, 'oa-newuser': open }
+    render(draw(work, [merged, open] as Prs))
+    fireEvent.pointerOver(screen.getByRole('link', { name: '#2623' }))
+    fireEvent.pointerEnter(label())
+    expect(shown()).toBe(true)
+    expect(shownRows()).toEqual(['oa-newuser #2623 #2623: its work'])
+    const row = () => card().querySelector<HTMLElement>('[data-work-row]:not([hidden])')!
+    expect(row().textContent).toContain('Merged')
+    expect(row().querySelector('button')).toBeNull()
+    // The open one waits, and its own label leads to it: no "1 more".
+    expect(screen.queryByRole('button', { name: '1 more' })).toBeNull()
+    fireEvent.pointerOver(screen.getByRole('link', { name: '#2633' }))
+    expect(shownRows()).toEqual(['oa-newuser #2633: its work'])
+    expect(screen.getByRole('button', { name: 'Merge PR' })).toBeTruthy()
+    // The keyboard on a label opens its own too.
+    fireEvent.focus(screen.getByRole('link', { name: '#2623' }))
+    expect(shownRows()).toEqual(['oa-newuser #2623 #2623: its work'])
+  })
+
+  test("with no row of its own a pull request's label opens nothing", () => {
+    steps = { 'oa-newuser': 'Commit' }
     render(draw(work, [{ number: 7, url: 'https://github.com/o/r/pull/7', state: 'merged' }]))
+    fireEvent.pointerOver(screen.getByRole('link', { name: '#7' }))
     fireEvent.pointerEnter(label())
     expect(shown()).toBe(false)
+  })
+
+  test("on a touch screen, with the card of one label open, another's first tap opens its own", () => {
+    const one = { number: 1, url: 'u1', state: 'merged' }
+    const two = { number: 2, url: 'u2', state: 'open' }
+    steps = { a: undefined, b: 'Merge PR' }
+    rowPrs = { a: one, b: two }
+    render(draw(work, [one, two] as Prs))
+    const first = screen.getByRole('link', { name: '#1' })
+    const second = screen.getByRole('link', { name: '#2' })
+    fireEvent.pointerDown(first, { pointerType: 'touch' })
+    expect(fireEvent.click(first)).toBe(false)
+    expect(shownRows()).toEqual(['a #1: its work'])
+    fireEvent.pointerDown(second, { pointerType: 'touch' })
+    expect(fireEvent.click(second)).toBe(false)
+    expect(shownRows()).toEqual(['b #2: its work'])
+    fireEvent.pointerDown(second, { pointerType: 'touch' })
+    expect(fireEvent.click(second)).toBe(true)
   })
 
   test('a step that goes is read and drawn in one go: no moment between, where a press would land on a card standing empty', async () => {
@@ -223,7 +269,7 @@ describe('the card after a press', () => {
       return { ok: true as const, said }
     })
     const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label: pressed, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches', module: 'git-branches', projects: ['p1'] }
-    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} />} />
+    const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" pr={props.pr} actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.pr?.state} />} />
     const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.work': [row], 'chat.labels': [labels] }, actions: { 'chat.handoff': [merge] } })
     return (props: UiWorkProps = work, prs: Prs = []) => (
@@ -244,19 +290,22 @@ describe('the card after a press', () => {
     expect(screen.getByRole('status').textContent).toBe('Merged into main.')
   })
 
-  test("what is now waiting is said too, at the pull request's label, until the run's pull request moves on", async () => {
+  test("what is now waiting is said on its request's row, until the request moves on: merged, the row says so", async () => {
     const page = pressing('Merge PR', 'PR #4 merges when its checks pass.')
     const open = { ...work, agentId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
     const { rerender } = render(page(open, [{ number: 4, url: 'u4', state: 'open' }]))
-    await screen.findByRole('button', { name: 'Merge PR' })
+    fireEvent.pointerOver(screen.getByRole('link', { name: '#4' }))
     fireEvent.pointerEnter(label())
+    await screen.findByRole('button', { name: 'Merge PR' })
     fireEvent.click(screen.getByRole('button', { name: 'Merge PR' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('PR #4 merges when its checks pass.'))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge PR' })).toBeNull())
     expect(shown()).toBe(true)
-    // Its checks passed and it merged: the card has nothing to say any more.
+    // Its checks passed and it merged: its row says so, and nothing else.
     rerender(page({ ...open, pr: { ...open.pr, state: 'merged' as const } }, [{ number: 4, url: 'u4', state: 'merged' }]))
-    await waitFor(() => expect(shown()).toBe(false))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    expect(shown()).toBe(true)
+    expect(card().querySelector('[data-work-row]')!.textContent).toBe('ticket-platform#4Merged')
   })
 })
 

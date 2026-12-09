@@ -22,6 +22,8 @@ export function RunPrs({ projectId, agentId, prs }: UiChatLabelsProps) {
  * it stands, as its row in the sidebar marks it, and its number; a link to the request. The
  * state's word is in the label's hover and its name, not drawn. A run that moved its work to a new
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.
+ * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
+ * on the message box shows that row, its own.
  */
 export function RunPrLabels({ prs }: { prs: readonly { number: number; url: string; state?: string | undefined }[] }) {
   if (prs.length === 0) return null
@@ -37,6 +39,7 @@ export function RunPrLabels({ prs }: { prs: readonly { number: number; url: stri
               render={
                 <a
                   href={pr.url}
+                  data-pr-url={pr.url}
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`PR #${pr.number}${mark ? ` ${mark.word}` : ''}, on GitHub`}
