@@ -35,7 +35,8 @@ export const NOTE_CLASS = 'w-0 min-w-0 flex-1 truncate'
  * else a change's), the repo's name in grey, its pull request's number, what its branch holds
  * (+N −N), and at its end the next step. Every row has this one shape, so their presses line up.
  * The branch and the folder are its name's hover. With a pull request, the mark, the name and the number are one
- * link to it, whose hover says the request's title and state first.
+ * link to it, whose hover says the request's title and state first, and a request merged or closed
+ * says "Merged" or "Closed" at the row's end when it has no step, nor words, of its own.
  */
 export function WorkRow({
   name,
@@ -68,12 +69,13 @@ export function WorkRow({
 }) {
   const state = pr?.state?.toLowerCase()
   const Mark = pr ? (state === 'merged' ? GitMerge : state === 'closed' ? GitPullRequestClosed : state === 'draft' ? GitPullRequestDraft : GitPullRequest) : FileDiff
+  const ended = state === 'merged' ? 'Merged' : state === 'closed' ? 'Closed' : undefined
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
   const nameClass = cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')
   const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
-    <div data-work-row {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
+    <div data-work-row {...(pr ? { 'data-pr-url': pr.url } : {})} {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
       <div className={cn('flex min-h-8 items-center gap-3 rounded-md text-sm', onLine ? 'gap-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
         {!pr && <Mark className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
         {/* The repo, its request and what its branch holds take their own width; the words beside the press have
@@ -127,8 +129,14 @@ export function WorkRow({
               <span className="flex min-w-0 shrink-0 items-center text-xs">{summary}</span>
             ))}
         </div>
-        {/* It gives way before the name does: what it says beside its press has no width of its own (`NOTE_CLASS`), and its press keeps its own. */}
-        {actions && <span className="flex flex-1 items-center justify-end gap-2 empty:hidden">{actions}</span>}
+        {/* It gives way before the name does: what it says beside its press has no width of its own (`NOTE_CLASS`), and its press keeps its own.
+            A request merged or closed says so where its step would be, while nothing else stands there: the word is drawn only as the span's one child. */}
+        {(actions || ended) && (
+          <span className="flex flex-1 items-center justify-end gap-2 empty:hidden">
+            {ended && <span className="hidden text-xs text-muted-foreground only:inline">{ended}</span>}
+            {actions}
+          </span>
+        )}
       </div>
       {error && (
         <span role="alert" className="block pb-1 pl-7 text-xs whitespace-pre-line text-danger">
