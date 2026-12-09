@@ -239,6 +239,16 @@ test("the project's open requests that wait on the person to merge them: a run's
   assert.deepEqual(items[2], { kind: 'waiting', scope: 'project', id: 'https://github.com/o/r/pull/3', words: 'Needs merge', title: 'Request 3', detail: '#3', mark: 'pull-request', since: '2026-08-21T10:00:00Z', fix: { label: 'Open PR #3', href: 'https://github.com/o/r/pull/3' } })
 })
 
+test('a request set to merge by itself once its checks pass waits on no one: neither its run nor the project lists it (#2614)', () => {
+  const pr = (number: number, over: Record<string, unknown> = {}) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, author: 'me-agent', ...over })
+  const runs: RunSummary[] = [{ id: 'r1', host: 'here', status: 'done', startedAt: '2026-12-09T02:20:00Z', prompt: '', title: 'Each /triage row says only its own part', pr: { number: 2611, url: 'https://github.com/o/r/pull/2611' } }]
+  const items = requestsWaiting([pr(2611, { armed: true }), pr(2612, { armed: true }), pr(2613)], runs, ['me-agent'])
+  assert.deepEqual(
+    items.map(item => item.detail),
+    ['#2613'],
+  )
+})
+
 test("a session sent one task after another waits on the person with each request it opened, under its own name: by the requests its record names, and while it works by the ones its account opened on the branches its checkout left since it started", async () => {
   const pr = (number: number, branch: string, createdAt: string, author = 'me-agent') => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, headRefName: branch, createdAt, author })
   // #2507 is a contributor's, opened while the session worked, which it checked out to review it and left: not its own, nor the person's.

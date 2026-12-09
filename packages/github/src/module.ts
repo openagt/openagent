@@ -340,10 +340,12 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
  * opened by hand with their own login, someone else's, another person's agent's, are left out, and
  * out of the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
  * branch is not: the agent opened it as a draft so it does not ask reviewers, and nothing else would
- * say the work is there.
+ * say the work is there. A request set to merge by itself once its checks pass waits on no one (#2614): it is left
+ * out, its run's with the rest.
  */
 export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map()): AttentionItem[] {
   return open.flatMap((pr): AttentionItem[] => {
+    if (pr.armed) return []
     const run = runOfRequest(pr, runs, left)
     if (!run && (pr.isDraft || pr.author === undefined || !agents.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
