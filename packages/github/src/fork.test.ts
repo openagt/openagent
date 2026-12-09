@@ -177,7 +177,7 @@ test('what could not be done is said as it is: a GitHub not reached says nothing
   }
 })
 
-test("an account's fork, once GitHub named it, is kept for its next sessions: they ask GitHub only to bring it up, and all of it again once that fails or a day went by", async () => {
+test("an account's fork, once GitHub named it, is kept for its next sessions: they ask GitHub only whether the account may write to the project and to bring the fork up, and all of it again once that fails or a day went by", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
   try {
     const { folder, checkout } = project(root)
@@ -187,26 +187,26 @@ test("an account's fork, once GitHub named it, is kept for its next sessions: th
     const first = github(false)
     assert.deepEqual(await pushTarget(checkout, { gh: first.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
     assert.deepEqual(first.asked, ['api repos/vikejs/vike --jq', 'api -X POST', 'api -X POST'])
-    assert.deepEqual(kept.of('vikejs/Vike'), { fork: 'brillout-agent/vike', main: 'main' })
-    // The next one, in a checkout of its own, only brings the fork up, and pushes there.
+    assert.equal(kept.of('vikejs/Vike'), 'brillout-agent/vike')
+    // The next one, in a checkout of its own, asks whether the account may write, brings the fork up, and pushes there.
     const next = join(folder, '.branches', 'agent-y')
     git(folder, 'worktree', 'add', '-q', '-b', 'agent-y', next)
     const second = github(false)
     assert.deepEqual(await pushTarget(next, { gh: second.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
-    assert.deepEqual(second.asked, ['api -X POST'])
+    assert.deepEqual(second.asked, ['api repos/vikejs/vike --jq', 'api -X POST'])
     assert.equal(git(next, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/brillout-agent/vike.git')
     // So does a later turn of the first, whose checkout pushes there already.
     const turn = github(false)
     assert.deepEqual(await pushTarget(checkout, { gh: turn.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
-    assert.deepEqual(turn.asked, ['api -X POST'])
+    assert.deepEqual(turn.asked, ['api repos/vikejs/vike --jq', 'api -X POST'])
     // A fork GitHub does not bring up (it is gone, or behind for want of a scope) is asked about anew, and said as it is.
     const gone = github(false, 'gh: Not Found (HTTP 404)')
     assert.deepEqual(await pushTarget(next, { gh: gone.gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike', behind: 'gh: Not Found (HTTP 404)' })
-    assert.deepEqual(gone.asked, ['api -X POST', 'api repos/vikejs/vike --jq', 'api repos/brillout-agent/vike --jq', 'api -X POST'])
+    assert.deepEqual(gone.asked, ['api repos/vikejs/vike --jq', 'api -X POST', 'api repos/brillout-agent/vike --jq', 'api -X POST'])
     assert.equal(kept.of('vikejs/vike'), undefined)
     // Kept again once it is brought up, for a day.
     await pushTarget(next, { gh: github(false).gh, point: true, kept })
-    assert.deepEqual(kept.of('vikejs/vike'), { fork: 'brillout-agent/vike', main: 'main' })
+    assert.equal(kept.of('vikejs/vike'), 'brillout-agent/vike')
     at += FORK_KEPT_MS
     assert.equal(kept.of('vikejs/vike'), undefined)
     // An account that may write to the project has no fork to keep.
@@ -215,6 +215,54 @@ test("an account's fork, once GitHub named it, is kept for its next sessions: th
     git(folder, 'worktree', 'add', '-q', '-b', 'agent-z', third)
     assert.deepEqual(await pushTarget(third, { gh: github(true).gh, point: true, kept: writer }), { ok: true })
     assert.equal(writer.of('vikejs/vike'), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("an account given write access to the project since pushes there: a later turn of a session that pushed to its fork is pointed back at the project and keeps the fork no more, so no new session goes back to it; a fork kept while it could not write is dropped", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  try {
+    const { folder, checkout } = project(root)
+    let at = Date.parse('2026-12-08T10:00:00Z')
+    const kept = keptForksIn(join(root, 'account'), () => at)
+    const session = (name: string): string => {
+      const dir = join(folder, '.branches', name)
+      git(folder, 'worktree', 'add', '-q', '-b', name, dir)
+      return dir
+    }
+    const pushesOf = (cwd: string) => git(cwd, 'remote', 'get-url', '--push', '--all', 'origin').trim().split('\n')
+    // While the account could not write to the project, two sessions pushed to its fork, the first's left behind for want of the workflow scope.
+    assert.deepEqual(await pushTarget(checkout, { gh: github(false).gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    const second = session('agent-y')
+    assert.deepEqual(await pushTarget(second, { gh: github(false).gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    git(checkout, 'config', '--worktree', 'openagent.forkNeedsWorkflowScope', 'brillout-agent/vike')
+
+    // A day later the account may write to the project. A message to the first session points it back at the project, its mark gone, and keeps the fork no more.
+    at += FORK_KEPT_MS
+    const turn = github(true)
+    assert.deepEqual(await pushTarget(checkout, { gh: turn.gh, point: true, kept }), { ok: true })
+    assert.deepEqual(turn.asked, ['api repos/vikejs/vike --jq'], 'its fork is neither asked about nor brought up')
+    assert.deepEqual(pushesOf(checkout), ['https://github.com/vikejs/vike.git'])
+    assert.equal(behindMark(checkout), '')
+    assert.equal(kept.of('vikejs/vike'), undefined)
+    // So a new session pushes to the project.
+    const fresh = session('agent-z')
+    const started = github(true)
+    assert.deepEqual(await pushTarget(fresh, { gh: started.gh, point: true, kept }), { ok: true })
+    assert.deepEqual(started.asked, ['api repos/vikejs/vike --jq'])
+    assert.deepEqual(pushesOf(fresh), ['https://github.com/vikejs/vike.git'])
+
+    // A fork kept less than a day ago, before the account was given the right, is no way for it either: dropped, the session pointed back.
+    kept.keep('vikejs/vike', 'brillout-agent/vike')
+    assert.deepEqual(await pushTarget(second, { gh: github(true).gh, point: true, kept }), { ok: true })
+    assert.deepEqual(pushesOf(second), ['https://github.com/vikejs/vike.git'])
+    assert.equal(kept.of('vikejs/vike'), undefined)
+    // The project's folder, whose pushes are the person's, pushes where the person set it.
+    git(folder, 'remote', 'set-url', '--push', 'origin', 'https://github.com/brillout-agent/vike.git')
+    assert.deepEqual(await pushTarget(folder, { gh: github(true).gh, point: true, kept }), { ok: true, fork: 'brillout-agent/vike' })
+    assert.deepEqual(pushesOf(folder), ['https://github.com/brillout-agent/vike.git'])
+    assert.equal(kept.of('vikejs/vike'), undefined)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
