@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import { metaOf, type AgentMeta } from '../store/index.js'
 import { contextHost } from '../dashboard-rpc/context.js'
+import { somethingChanged } from './kept-reads.js'
 
 /**
  * Who is told at once when this computer's runs of a project change: a page that lists them
@@ -98,7 +99,10 @@ export class RunsWatch {
       const shown = runs.map(shownOf).join('\n')
       const before = watched.shown
       watched.shown = shown
-      if (before !== undefined && before !== shown) for (const listener of [...watched.listeners]) listener()
+      if (before === undefined || before === shown) return
+      // What a page reads on it is answered as the runs stand now: a run that ended naming its pull request waits on the person at once (kept-reads.ts).
+      somethingChanged()
+      for (const listener of [...watched.listeners]) listener()
     } finally {
       watched.looking = false
       this.lookIn(watched, cwd, this.everyMs)

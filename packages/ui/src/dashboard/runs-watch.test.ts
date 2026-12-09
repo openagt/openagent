@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { AgentMeta } from '../store/index.js'
 import { RunsWatch } from './runs-watch.js'
+import { FRESH_WAIT_MS, forgetKept, keptRead } from './kept-reads.js'
 
 const until = async (done: () => boolean): Promise<void> => {
   for (let i = 0; i < 200 && !done(); i++) await new Promise(resolve => setTimeout(resolve, 5))
@@ -102,4 +103,25 @@ test('a project nobody listens to is read a while more, then not at all', async 
   const stoppedAt = reads()
   await settle()
   assert.equal(reads(), stoppedAt)
+})
+
+test('a run that changed is never answered by what was read before it: a run that ended naming its pull request waits on the person at once (#2619)', async () => {
+  forgetKept()
+  const { source, cards } = project()
+  cards.set('01', card('01', 'running'))
+  const watch = new RunsWatch(source, Date.now, 5)
+  let told = 0
+  const stop = watch.follow('/p', () => told++)
+  await settle()
+  await keptRead('waiting', async () => 'working')
+  // Its card written again, saying nothing new: the kept answer still stands in for a slow read.
+  cards.set('01', card('01', 'running', { cost: 0.3 }))
+  await settle()
+  assert.equal(await keptRead('waiting', () => new Promise<string>(() => {})), 'working')
+  cards.set('01', card('01', 'done', { endedAt: '2026-10-26T10:05:00.000Z', pr: { number: 2619, url: 'https://github.com/o/r/pull/2619' } }))
+  await until(() => told === 1)
+  const asked = keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('needs merge'), FRESH_WAIT_MS * 2)))
+  assert.equal(await asked, 'needs merge')
+  stop()
+  forgetKept()
 })

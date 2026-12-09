@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { afterEach, test } from 'node:test'
 import { forgetPullRequestStates, onPrMoved, pullRequestsRead, requestsOfRun } from './pr-states.js'
+import { FRESH_WAIT_MS, forgetKept, keptRead } from './kept-reads.js'
 
 afterEach(forgetPullRequestStates)
 
@@ -28,4 +29,19 @@ test("a session's request stays its own when a project's listing of what waits o
   // A read that names another run names its copy, or none: the request is not the copy's any more.
   pullRequestsRead([{ url, state: 'open', number: 3858, run: 'session-2' }])
   assert.deepEqual([requestsOfRun('session-1'), requestsOfRun('session-2').map(pr => pr.repo)], [[], [undefined]])
+})
+
+test('a request that moved is never answered by what was read before it: "Waiting on you" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
+  forgetKept()
+  const url = 'https://github.com/o/r/pull/2619'
+  pullRequestsRead([{ url, state: 'open', number: 2619 }])
+  await keptRead('waiting', async () => 'open')
+  // Read again and the same: the kept answer still stands in for a slow read.
+  pullRequestsRead([{ url, state: 'open', number: 2619 }])
+  assert.equal(await keptRead('waiting', () => new Promise<string>(() => {})), 'open')
+  // Merged: what the lists read on it waits for the fresh answer.
+  pullRequestsRead([{ url, state: 'merged', number: 2619 }])
+  const asked = keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2)))
+  assert.equal(await asked, 'merged')
+  forgetKept()
 })
