@@ -83,11 +83,11 @@ export interface Links {
  * Claude model without its `claude-` prefix) and the effort, each when it is said; the 🤖 line for
  * no coding agent with a logo. With `links`, then each ticket it closes, a link to its page on the
  * dashboard, and who started the run that wrote it, a link to its session there when it is known:
- * "automation X", "@login's session", "a person's session", or "session" when who started it is not.
+ * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
-  const origin = started === undefined ? undefined : 'automation' in started ? `automation ${started.automation}` : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
+  const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
   const linked = (links.tickets ?? []).map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
   const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
   return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
