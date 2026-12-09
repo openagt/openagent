@@ -136,7 +136,7 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     const body = '- Fix it\n\nOpened from OpenAgent session `r1`.'
     const opened = await run(dir, ['open', '--title=Fix it', `--body=${body}`], { gh, env: { AGENT_DIARY: join(dir, 'r1.jsonl') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' } })
     assert.equal(opened.code, 0)
-    assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort\n\n${body}`)
+    assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort)\n\n${body}`)
 
     // With the tickets it closes, each a link to its page on the dashboard, the project by its folder's name; and the automation that opened it,
     // a link to its run. The dashboard is where people reach it: the name its secure address's certificate is for, here a Tailscale name.
@@ -146,11 +146,11 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'work-queue' } } })
     assert.equal(automatic.code, 0, automatic.err)
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
-    assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort · ticket [2026-12-06_fix-it](${project}/tickets/2026-12-06_fix-it.md) · [Agent session](${project}/r9)\n\n${closing}`)
+    assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-06_fix-it.md) · [Agent session](${project}/r9)\n\n${closing}`)
     // A person's session, by their username on a machine shared by a team; with no secure address here, the one every install answers itself.
     await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('experiment.tail928322.ts.net', 'openagent.build')
-    assert.equal(created[2]!.at(-1), `🤖 *automated* · ticket [2026-12-06_fix-it](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closing}`)
+    assert.equal(created[2]!.at(-1), `🤖 *automated* · [Ticket](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closing}`)
     // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
     await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
@@ -387,7 +387,7 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   try {
     await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'claude-code', model: 'claude-sonnet-5-5', effort: 'high' }))
     await run('/r', ['comment', '7', '--body', 'Done'], { gh, env: { AGENT_DIARY: join(dir, 'r1.jsonl') } })
-    assert.equal(asked[1]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> sonnet-5-5 · high effort\n\nDone\n\n<!-- openagent -->`)
+    assert.equal(asked[1]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (sonnet-5-5, high effort)\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -414,7 +414,7 @@ test("comment in a project: the first line links the session that wrote it on th
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }
     const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'reply' } }
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
-    const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> opus-5-5 · high effort · [Agent session](${project}/r9)`
+    const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)`
     assert.equal((await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer })).code, 0)
     assert.equal(asked[0]![3], `body=${first}\n\nDone\n\n<!-- openagent -->`)
     // A body naming a ticket closes none: a comment links no ticket.
@@ -422,9 +422,12 @@ test("comment in a project: the first line links the session that wrote it on th
     assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
     // No run behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
-    // A ticket it names as made for an issue: a link to its page, as a pull request links the tickets it closes.
+    // A ticket it names as made for an issue: a link to its page, as a pull request links the tickets it closes, with its plan's effort and uncertainty (#2642).
+    const tickets = join(await projectDataDir(dir), 'tickets')
+    await writeFileWhole(join(tickets, '2026-12-08_auto-reply.md'), '# Auto reply\n')
+    await writeFileWhole(join(tickets, '2026-12-08_auto-reply.plan.md'), 'Effort: 3\nUncertainty: 1\n\n# [Plan] Auto reply\n')
     await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
-    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · ticket [2026-12-08_auto-reply](${project}/tickets/2026-12-08_auto-reply.md) · [Agent session]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
+    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (e=3, u=1) · [Agent session]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
     assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -493,8 +496,8 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
   try {
     const record = async (id: string, card: Record<string, unknown>) => (await writeFile(join(dir, `${id}.json`), JSON.stringify({ id, ...card })), join(dir, `${id}.jsonl`))
-    assert.equal(bylineOf(await writerOf(await record('c', { driver: 'codex', model: 'gpt-5.6-terra', effort: 'medium' }))), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.6-terra · medium effort`)
-    assert.match(bylineOf(await writerOf(await record('n', { driver: 'claude-code', model: 'claude-opus-5-5' }))), /alt="Claude Code"> opus-5-5$/)
+    assert.equal(bylineOf(await writerOf(await record('c', { driver: 'codex', model: 'gpt-5.6-terra', effort: 'medium' }))), `<picture><source media="(prefers-color-scheme: dark)" srcset="${ASSETS_URL}/codex-dark.svg"><img src="${ASSETS_URL}/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> (gpt-5.6-terra, medium effort)`)
+    assert.match(bylineOf(await writerOf(await record('n', { driver: 'claude-code', model: 'claude-opus-5-5' }))), /alt="Claude Code"> \(opus-5-5\)$/)
     assert.equal(bylineOf(await writerOf(await record('o', { driver: 'other-agent', model: 'x' }))), '🤖 *automated*')
     assert.equal(bylineOf(await writerOf(join(dir, 'missing.jsonl'))), '🤖 *automated*')
     assert.equal(bylineOf(await writerOf(undefined)), '🤖 *automated*')
