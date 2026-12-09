@@ -223,15 +223,16 @@ function isOptions(options: unknown): options is RunOptions {
 /**
  * A run's options as its box says them: as it was asked, and where it was asked no agent, model or
  * effort, the ones it ran on (the coding agent's own default model, by its name): a session's model
- * button says what ran, never nothing. Its repos are the ones its record says it has now: the ones
- * it started with, and the ones it took in while it went on (a repo given with a message, or a
- * project its agent brought in with `add`), which its options, written at its start, do not name.
+ * button says what ran, never nothing. Its repos and its Context are the ones its record says it has
+ * now: the repos it started with, and the ones it took in while it went on (a repo given with a
+ * message, or a project its agent brought in with `add`); the Context it started with, or the one a
+ * message gave it since. Its options, written at its start, say neither.
  */
 function withRan(options: RunOptions | undefined, card: Listed): { options?: RunOptions } {
   const asked = options?.['agent-driver'] ?? {}
   const ran = { ...(card.driver !== undefined ? { driver: card.driver } : {}), ...(card.model !== undefined ? { model: card.model } : {}), ...(card.effort !== undefined ? { effort: card.effort } : {}) }
-  const agent = { ...ran, ...asked }
-  const has = lasting(runnerMarkOf(card)).repos
+  const { repos: has, context } = lasting(runnerMarkOf(card))
+  const agent = { ...ran, ...asked, ...(context !== undefined ? { context } : {}) }
   const branches = has !== undefined && has.length > 0 ? { ...options?.['git-branches'], repos: has } : options?.['git-branches']
   const merged = { ...options, ...(Object.keys(agent).length > 0 ? { 'agent-driver': agent } : {}), ...(branches !== undefined ? { 'git-branches': branches } : {}) }
   return Object.keys(merged).length > 0 ? { options: merged } : {}

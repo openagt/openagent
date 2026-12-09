@@ -221,7 +221,7 @@ export class ClaudeCodeSession implements DriverSession {
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'claude',
-        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), resumeId),
+        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), resumeId, sent.contextCap),
         cwd: this.cwd,
         env: this.envOf(env),
         prompt: said,
@@ -316,7 +316,7 @@ export class ClaudeCodeSession implements DriverSession {
     return agentEnv(this.startOpts.noTools ? { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1' } : env, this.log)
   }
 
-  private buildArgs(system: string, resumeId?: string): string[] {
+  private buildArgs(system: string, resumeId?: string, cap?: number): string[] {
     // `--include-partial-messages`: the reply also comes in pieces as it is written, before the whole message.
     // `--replay-user-messages`: a message handed over while the turn runs is repeated once the agent read it.
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages']
@@ -330,9 +330,9 @@ export class ClaudeCodeSession implements DriverSession {
     // How hard the model may think (`claude --effort <level>`); the one its settings name, else its own, when none is given.
     if (this.startOpts.effort) args.push('--effort', this.startOpts.effort)
     // How much conversation the session holds before Claude Code compacts it: its auto-compact
-    // window (`claude --autocompact <tokens>`, at least 100k), each prompt's process told again. A
-    // model known to hold no more than that is left to its own window.
-    const cap = this.startOpts.contextCap
+    // window (`claude --autocompact <tokens>`, at least 100k), each prompt's process told the cap
+    // the prompt goes with, which a message can change. A model known to hold no more than that is
+    // left to its own window.
     const window = this.startOpts.model !== undefined ? contextWindowOf(this.startOpts.model) : undefined
     if (cap !== undefined && !(window !== undefined && window <= cap)) args.push('--autocompact', String(cap))
     // Nothing to do in the folder, so nothing to do it with: the CLI's built-in tools and the MCP

@@ -27,7 +27,7 @@ ${helpRows([
   ['run --resume <id> … --row <name>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own; its log says the scheduler went on with it`],
   ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and logged in, and its warnings; what this computer's host answers before a Start`],
   'Options of run:',
-  ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed run goes on with it`],
+  ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed run goes on with it, or with the one its --resume names`],
   ['--publish <commit|branch|pr|merge>', 'with --publish, the agent is told, in one sentence after the prompt, how far to take its work when it finishes: commit it, and from there push its branch, open its pull request, or set the request to merge once its checks pass; without it the prompt goes as written, and nothing is committed or published unless the prompt asks'],
   ['--attach <text>', `with --attach, the agent is handed <text> with the prompt, after it and before the --publish sentence, and with no later message; the run's record keeps it apart from the prompt, which alone names the run`],
   ['--image <name>', `with --image, once per image, the prompt (a resume's text too) goes with the image this computer keeps under <name> in its image store (~/.openagent-images, or $XDG_CONFIG_HOME/openagent-images), and the agent looks at it with the prompt alone; the run's record names it`],
@@ -133,7 +133,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
       if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a run continues on its own branch')
       if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
-      if (values.context !== undefined) throw new UsageError('--resume takes no --context: a session keeps the context it started with')
       if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
       if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
       if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a run')
@@ -209,6 +208,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(calledBy !== undefined ? { calledBy } : {}),
         ...(publish !== undefined ? { publish } : noLevel ? { publish: NO_PUBLISH } : {}),
         ...(repos !== undefined ? { repos: repos.map(repo => repo.from) } : {}),
+        ...(context !== undefined ? { context } : {}),
       }
       if (values.detach) return { ok: true, detached: true, ...(await detachResume(repo, resume)) }
       return answered(await resumeProject(repo, { ...resume, log: io.stderr }))

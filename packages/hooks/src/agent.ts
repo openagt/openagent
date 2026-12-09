@@ -219,12 +219,6 @@ export interface DriverStartOptions {
    */
   noTools?: boolean
   /**
-   * The most tokens of conversation the session holds: its agent compacts it there, as its CLI
-   * allows (`AgentDriverOptions.context`). Absent: the model's full window. A driver whose agent
-   * has no such setting ignores it.
-   */
-  contextCap?: number
-  /**
    * Variables this session's agent gets on top of the driver's own environment: the run's
    * (`RunContext.env` in `@openagt/hooks`), such as the account it works as at its git host.
    */
@@ -371,6 +365,14 @@ export interface DriverPromptOptions {
   images?: string[]
   /** Who the prompt is from: a person, or OpenAgent itself. The `start` event names them; the agent is told only what the caller hands over. */
   by?: By
+  /**
+   * The most tokens of conversation the session holds from this prompt on: its agent compacts it
+   * there, as its CLI allows (`AgentDriverOptions.context`). Absent: the model's full window. Given
+   * with each prompt, as a session's pick can change between two (a message sent with another
+   * Context): an inbox line goes with the one {@link onInboxLine} answers. A driver whose agent
+   * has no such setting ignores it.
+   */
+  contextCap?: number
   /**
    * The question a turn's last message ends on, as the caller reads it (the block a skill taught
    * the agent), for a turn whose agent asked with no tool of its own; absent, a message asks

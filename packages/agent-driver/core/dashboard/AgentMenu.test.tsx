@@ -193,6 +193,8 @@ function Box({ box, start = {}, seen, say = () => {}, codingAccount }: { box: Ui
       in={box}
       {...(codingAccount !== undefined ? { codingAccount } : {})}
       options={options}
+      // A session's options as its record keeps them: the ones it started with.
+      {...(box === 'session' ? { recorded: start } : {})}
       onChange={next => {
         setOptions(next)
         seen?.(next)
@@ -238,18 +240,39 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: entries('Opus 5.5 High', 'Ada') }))
   })
 
-  test("in the launcher, how much conversation the session holds: 500k where none is picked, or the model's full window; a pick is the next run's option and every next run's, and switching agents keeps it", async () => {
+  test("in the launcher, how much conversation the session holds: a pick that opens its list (#2598), 500k where none is picked, other caps, or the model's full window; a pick is the next run's option and every next run's", async () => {
     const { host, callComputer } = hostFor({ picked: { driver: 'claude-code', model: 'opus', effort: 'high' } })
     const seen = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} />, host)
-    await waitFor(() => expect(pickedIn('Context')).toBe('500k'))
-    expect(within(segments('Context')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['500k', 'Full window'])
-    fireEvent.click(within(segments('Context')).getByRole('radio', { name: 'Full window' }))
+    const context = await screen.findByRole('button', { name: 'Context' })
+    expect(context.textContent).toBe('500k')
+    await openMenu(context)
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '300k', '500kDefault', '750k', "Full windowThe model's whole window"])
+    fireEvent.click(screen.getByRole('menuitem', { name: /Full window/ }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' } })
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' }))
-    expect(pickedIn('Context')).toBe('Full window')
-    fireEvent.click(within(segments('Context')).getByRole('radio', { name: '500k' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Context' }).textContent).toBe('Full window'))
+    await openMenu(screen.getByRole('button', { name: 'Context' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '300k' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 300_000 } })
+  })
+
+  test('in a session its Context is offered (#2598): the one its record keeps, a cap the list does not offer among the others; a pick goes with the next message, and says so', async () => {
+    const { host } = hostFor()
+    const seen = vi.fn()
+    renderWithHost(<Box box="session" seen={seen} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 250_000 } }} />, host)
+    const context = await screen.findByRole('button', { name: 'Context' })
+    expect(context.textContent).toBe('250k')
+    expect(screen.queryByText('From your next message on')).toBeNull()
+    await openMenu(context)
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '250k', '300k', '500kDefault', '750k', "Full windowThe model's whole window"])
+    fireEvent.click(screen.getByRole('menuitem', { name: /500k/ }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } })
+    expect(await screen.findByText('From your next message on')).toBeTruthy()
+    cleanup()
+    // A run from before sessions were capped holds the model's full window.
+    renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'opus' } }} />, host)
+    expect((await screen.findByRole('button', { name: 'Context' })).textContent).toBe('Full window')
   })
 
   test('switching back restores the model and effort into the next session options', async () => {

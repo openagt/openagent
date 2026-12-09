@@ -1,9 +1,9 @@
 import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { byField, byOf, continuationPrompt } from '@openagt/hooks'
+import { byField, byOf, contextPickOf, continuationPrompt } from '@openagt/hooks'
 import { promptSent } from './session-support.js'
 import { isAgentImage } from './images.js'
-import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
+import type { ContextPick, DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
 
 /**
  * The inbox: what reaches a running agent from outside, a file at a path the caller gives, one
@@ -144,4 +144,12 @@ export function givenRepos(line: PromptLine): string[] {
   if (line.kind !== 'message') return []
   const repos = line.options?.['git-branches']?.repos
   return Array.isArray(repos) ? repos.flatMap(repo => (typeof repo?.from === 'string' && repo.from.trim() !== '' ? [repo.from] : [])) : []
+}
+
+/**
+ * The Context a message gives the session from it on (the session box's Context): how much
+ * conversation it holds before its agent compacts it; none for a message that names none.
+ */
+export function givenContext(line: PromptLine): ContextPick | undefined {
+  return line.kind === 'message' ? contextPickOf(line.options?.['agent-driver']?.context) : undefined
 }

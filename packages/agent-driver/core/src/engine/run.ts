@@ -1,11 +1,11 @@
 import { errorMessage, moreRepos, sessionsHomeOf, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { contextCapOf, startingContext, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
+import { startingContext, projectNameOf, repositoryAddress, sessionsHome, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
-import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
+import { appendInbox, givenContext, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
 import type { ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
@@ -179,7 +179,6 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         driver: opts.driver,
         ...(opts.model !== undefined ? { model: opts.model } : {}),
         ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
-        ...capOf(mark.context),
         prompt: opts.prompt,
         // The run's first prompt is from the scheduler's row that started it, else from the person it was started for.
         ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
@@ -218,6 +217,8 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   effort?: string
   /** The repos the message gives the session, by their folders: named beside the ones its record names, and copied as its modules start the leg. */
   repos?: string[]
+  /** How much conversation the session holds from here on, as the message gives it (the session box's Context); the one its record keeps when absent. */
+  context?: ContextPick
   /** It goes on with what was said to it while no process of it worked ({@link waitingPath}), in order: the first as its text or answer, the rest after it. */
   inbox?: true
 }
@@ -237,6 +238,12 @@ async function waitingLines(repo: string, id: string, asking: boolean): Promise<
   }
   const ordered = asking ? [...answers, ...lines.filter(line => !answers.includes(line))] : lines
   return ordered as [PromptLine, ...PromptLine[]]
+}
+
+/** The Context a line gives the session from it on, as a resume is given it. */
+function contextOf(line: PromptLine): Pick<ResumeOptions, 'context'> {
+  const context = givenContext(line)
+  return context !== undefined ? { context } : {}
 }
 
 /** The level a line takes the run to from it on, as a resume is given it. */
@@ -283,7 +290,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...publishOf(first), ...byField(first.by) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...publishOf(first), ...byField(first.by) }
     }
 
     // A resume its scheduler's row asks for is the scheduler's.
@@ -310,7 +317,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     // The repos the message gives the session join the ones it has: git-branches copies them as the leg starts, and tells the agent where.
     const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
     const repos = [...(had ?? []), ...given]
-    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
+    // The Context the message gives the session from here on, over the one its record keeps.
+    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.context !== undefined ? { context: opts.context } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
     const model = opts.model ?? card.model
     const effort = opts.effort ?? card.effort
 
@@ -322,7 +330,6 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         driver: opts.driver,
         ...(model !== undefined ? { model } : {}),
         ...(effort !== undefined ? { effort } : {}),
-        ...capOf(mark.context),
         prompt,
         ...byField(opts.by),
         ...(queued.length > 0 ? { queued } : {}),
@@ -339,12 +346,6 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
 /** The scheduler's row `row` as who did something to a run, for `calledBy`'s words when someone's called for it. */
 function scheduled(row: string, calledBy: string | undefined): By {
   return { openagent: 'scheduler', row, ...(calledBy !== undefined ? { for: calledBy } : {}) }
-}
-
-/** The cap a leg's session holds, as its mark keeps the run's pick: none for the model's full window. */
-function capOf(context: ContextPick | undefined): { contextCap?: number } {
-  const cap = contextCapOf(context)
-  return cap !== undefined ? { contextCap: cap } : {}
 }
 
 /** A distribution with no agent-driver has nothing to run a run's agent: refused before anything is written. */
