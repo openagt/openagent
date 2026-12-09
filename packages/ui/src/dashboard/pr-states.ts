@@ -1,4 +1,5 @@
 import type { PullRequestDiff, PullRequestRead, PullRequestState } from '@openagt/hooks'
+import { somethingChanged } from './kept-reads.js'
 
 // How pull requests stand, as the modules last read them at their git host (`pullRequestsRead`):
 // what the lists of runs mark each run's requests by, and what tells a branch with an open request
@@ -8,7 +9,7 @@ import type { PullRequestDiff, PullRequestRead, PullRequestState } from '@openag
 const known = new Map<string, PullRequestRead>()
 const listeners = new Set<() => void>()
 
-/** What a module read of pull requests: kept, and the lists told when one is read for the first time, or stands otherwise than before. */
+/** What a module read of pull requests: kept, and the lists told when one is read for the first time, or stands otherwise than before, their reads answered fresh then. */
 export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
   let moved = false
   for (const pr of prs) {
@@ -30,7 +31,10 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     if (pr.run !== undefined && pr.repo === undefined) delete kept.repo
     known.set(pr.url, kept)
   }
-  if (moved) for (const listener of [...listeners]) listener()
+  if (!moved) return
+  // The lists read again on it: each is answered as the request stands now, never by what was read before it (kept-reads.ts).
+  somethingChanged()
+  for (const listener of [...listeners]) listener()
 }
 
 /** How the request at `url` stands, as a module last read it, with its branch and its own lines added and taken out where it said them; none for one not read. */
