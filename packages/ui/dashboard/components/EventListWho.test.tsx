@@ -77,11 +77,12 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
       stick={false}
     />,
   )
-  // Over its message an icon and its name, no line across the chat.
-  expect(screen.getByText('Scheduler started this session')).toBeTruthy()
-  expect(screen.getByText('Scheduler')).toBeTruthy()
+  // Under its message one line: the scheduler started the session with its command, no bubble that is only the
+  // command; a message of no command says "Scheduler" alone. No line across the chat, nothing over a message.
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /reply' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Scheduler' })).toBeTruthy()
   expect(screen.queryByText(/Started by/)).toBeNull()
-  expect(screen.getAllByRole('group', { name: 'Message from the scheduler' })).toHaveLength(2)
+  expect(screen.getAllByRole('group', { name: 'Message from the scheduler' })).toHaveLength(1)
   expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
 })
 
@@ -115,9 +116,39 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   // What was written for the agent is behind the command, beside the time.
   expect(container.textContent).not.toContain('The scheduler starts this command')
   expect(container.textContent).not.toContain('OpenAgent brings you')
-  fireEvent.click(screen.getByRole('button', { name: '/reply' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scheduler started this session with /reply' }))
   expect(container.textContent).toContain('The scheduler starts this command')
   expect(container.textContent).toContain('OpenAgent brings you new comments.')
+})
+
+test("under each of the scheduler's messages its automation's command, a working session's too", () => {
+  const PR = 'https://github.com/openagt/openagent/pull/2618'
+  render(
+    <EventList
+      events={[
+        driver({ type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', row: 'update-tickets' } }),
+        driver({ type: 'text', text: 'Updated.' }),
+        { kind: 'end', ok: true },
+        driver({ type: 'start', prompt: 'and answer the review', by: suleiman }),
+        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler', row: 'reply' } }),
+      ]}
+      person="suleimansh"
+      stick={false}
+    />,
+  )
+  // A message handed to the session at work is its automation's too.
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /update-tickets' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Scheduler ran /reply' })).toBeTruthy()
+})
+
+test("a session the scheduler started for a new issue: the issue in its bubble, who opened it, its number and title, not the command", () => {
+  const url = 'https://github.com/openagt/openagent/issues/2628'
+  const found = `The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.\nA new issue: #2628, "Using Ctrl-K to select projects" (${url}), opened by @brillout, who can write to the project.`
+  const by = { openagent: 'scheduler' as const, row: 'answer-issue' }
+  render(<EventList events={[driver({ type: 'start', prompt: '/answer-issue', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by })]} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@brillout openedissue #2628Using Ctrl-K to select projects')
+  expect(screen.getByRole('link', { name: 'issue #2628' }).getAttribute('href')).toBe(url)
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /answer-issue' })).toBeTruthy()
 })
 
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {

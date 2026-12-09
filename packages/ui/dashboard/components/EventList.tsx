@@ -2,7 +2,7 @@ import type { By, QuestionAnswered, RunEvent } from '@openagt/hooks'
 import { answeredQuestion } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
-import { schedulerNews } from '../lib/scheduler-message.js'
+import { schedulerCommand, schedulerNews } from '../lib/scheduler-message.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentStarts, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { rowWords, type RowWords } from '../lib/row-words.js'
@@ -133,7 +133,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
   if (answer) return <Answer {...answer} sent={sentWith(e, true)} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={message} sent={{ said: message, ...sentWith(e, false) }} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
   }
   if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />

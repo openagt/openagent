@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { expect, test } from 'vitest'
-import { newsItems, schedulerNews } from './scheduler-message.js'
+import { newsItems, schedulerCommand, schedulerNews } from './scheduler-message.js'
 
 // The scheduler's texts as runs' logs have them (github-auto-reply's lines, after the scheduler's opening).
 const PR = 'https://github.com/openagt/openagent/pull/2589'
@@ -13,7 +13,6 @@ test('a new session: what its check found, a comment with its words, none of wha
   const found = `${FOUND}\nYou are called on issue #2598 (https://github.com/openagt/openagent/issues/2598), "Make \`500k\` a dropdown":\n- @suleimansh commented (https://github.com/openagt/openagent/issues/2598#issuecomment-1):\n@suleimansh-agent can it change mid-session?\n\nOnly answer, no PR.`
   const e = driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments on your pull requests.`, found, added: 'When you finish, commit.', by: scheduler })
   expect(schedulerNews(e)).toEqual({
-    command: '/reply',
     items: [{ kind: 'words', login: 'suleimansh', did: 'commented', place: { label: 'issue #2598', url: 'https://github.com/openagt/openagent/issues/2598#issuecomment-1' }, body: '@suleimansh-agent can it change mid-session?\n\nOnly answer, no PR.' }],
   })
 })
@@ -63,8 +62,21 @@ test('the comments an ended session was handed and did not clear, said again: ea
   ])
 })
 
-test("what reads as no such thing is shown as sent: another row's check, a new session's log from before its check's words were kept apart, a person's message", () => {
+test("what reads as no such thing is shown as sent: another row's check, a start whose check's words are not named apart, a person's message", () => {
   expect(schedulerNews(driver({ type: 'start', prompt: `/work-queue\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: '/reply', attached: `${FOUND}\nYou are called on issue #1 (u):\n- @a commented (u):\nhi`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: `New on your pull request #1 (${PR}):\n- @a commented (u):\nhi` }))).toBeUndefined()
+})
+
+test("the command of the automation a message is from: a session's by what it was sent first, a message handed while it worked by its row; none for an automation kept on this machine, nor a person's", () => {
+  expect(schedulerCommand(driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\n…`, by: scheduler }))).toBe('reply')
+  expect(schedulerCommand(driver({ type: 'steered', text: `New on your pull request #2589 (${PR}):`, by: { openagent: 'scheduler', row: 'reply' } }))).toBe('reply')
+  expect(schedulerCommand(driver({ type: 'start', prompt: 'Tidy the docs', by: { openagent: 'scheduler', row: 'Tidy the docs' } }))).toBeUndefined()
+  expect(schedulerCommand(driver({ type: 'start', prompt: '/reply' }))).toBeUndefined()
+})
+
+test("a new issue, the answer-issue check's: who opened it, its number and its title, the issue's address the link", () => {
+  expect(newsItems('A new issue: #2610, "Automations: the two "/triage" rows" (https://github.com/o/r/issues/2610), opened by @suleimansh, who can write to the project.')).toEqual([
+    { kind: 'issue', login: 'suleimansh', place: { label: 'issue #2610', url: 'https://github.com/o/r/issues/2610' }, title: 'Automations: the two "/triage" rows' },
+  ])
 })

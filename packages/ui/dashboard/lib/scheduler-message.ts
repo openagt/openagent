@@ -20,6 +20,8 @@ export interface NewsPlace {
 export type NewsItem =
   /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
   | { kind: 'words'; login: string; did: string; place: NewsPlace; body: string }
+  /** A new issue, the answer-issue check's: who opened it, and its title. */
+  | { kind: 'issue'; login: string; place: NewsPlace; title: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: NewsPlace; sha: string; headline: string; url: string }
   /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, in one item. */
@@ -31,10 +33,9 @@ export interface GitHubLine {
   text: string
 }
 
-/** What a message of the scheduler's brought, and the command it went with, as its text says. */
+/** What a message of the scheduler's brought, as its text says. */
 export interface SchedulerNews {
   items: NewsItem[]
-  command?: string
 }
 
 /** The scheduler's first sentence to the agent: it says what the text after it is. */
@@ -50,6 +51,8 @@ const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 const REVIEW = 'Review the commits above on your own'
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
+/** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
+const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
 const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
 const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
 const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\S+)\)$`)
@@ -101,6 +104,13 @@ export function newsItems(text: string): NewsItem[] | undefined {
       continue
     }
     if (skipping) continue
+    const issue = NEW_ISSUE.exec(line)
+    if (issue) {
+      close()
+      thread = undefined
+      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      continue
+    }
     if (line.startsWith(REVIEW)) {
       close()
       skipping = true
@@ -167,8 +177,7 @@ function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string
 }
 
 /**
- * What the scheduler's message `e` brought, as items, and the command it went with (`/reply`), when it is the
- * scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its
+ * What the scheduler's message `e` brought, as items, when it is the scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its
  * prompt, a working one by the message it was handed.
  */
 export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
@@ -176,9 +185,18 @@ export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   const event = e.event
   const sent = event.type === 'steered' ? event.text : event.found !== undefined ? event.found : event.prompt
   const opening = OPENING.exec(sent)
-  const words = opening ? sent.slice(opening.index + opening[0].length) : sent
-  const items = newsItems(words)
-  if (items === undefined) return undefined
-  const command = event.type === 'start' ? /^\/\S+/.exec(event.prompt)?.[0] : undefined
-  return { items, ...(command !== undefined ? { command } : {}) }
+  const items = newsItems(opening ? sent.slice(opening.index + opening[0].length) : sent)
+  return items !== undefined ? { items } : undefined
+}
+
+/**
+ * The command of the automation whose message `e` is, without its slash (`reply`): what a session it started or went
+ * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
+ * None for an automation kept on this machine, whose prompt is its own text.
+ */
+export function schedulerCommand(e: RunEvent): string | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
+  if (e.event.type === 'start') return /^\/(\S+)/.exec(e.event.prompt)?.[1]
+  const by = e.event.by
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
 }

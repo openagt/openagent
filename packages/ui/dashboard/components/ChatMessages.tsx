@@ -312,20 +312,19 @@ function SentText({ sent }: { sent: SentWith }) {
 
 const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
 
-// The scheduler's message: a comment, a red check or a conflict from GitHub, as it started the session, went on with
-// an ended one, or was handed to one at work. Over it an icon and "Scheduler"; in its bubble each thing it brought
+// The scheduler's message: a comment, a red check, a conflict or a new issue from GitHub, as it started the session,
+// went on with an ended one, or was handed to one at work. In its bubble each thing it brought
 // (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
 // GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark.
-// What was written for the agent around them is not in the bubble: the small command under it (`/reply`) beside its
-// time opens the whole text the agent was sent (`sent`). A text not read as such things is shown as it was sent (`text`).
-export function SchedulerMessage({ news, text, sent, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; at?: string | undefined; started: boolean; fresh?: boolean }) {
+// What was written for the agent around them is not in the bubble. Under it one line says the scheduler ran its
+// automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
+// for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
+// beside it on hover. A text not read as such things is shown as it was sent (`text`); none when it is the command.
+
+export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
-      <div className="mb-1 flex items-center gap-1.5 pr-1 text-xs text-muted-foreground">
-        <CalendarClock aria-hidden className="size-3.5" />
-        <span>{started ? 'Scheduler started this session' : 'Scheduler'}</span>
-      </div>
       {news !== undefined ? (
         <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
           {news.items.map((item, at) => (
@@ -333,15 +332,25 @@ export function SchedulerMessage({ news, text, sent, at, started, fresh = false 
           ))}
         </div>
       ) : (
-        <MessageBox text={text} label="Message from the scheduler" />
+        text.trim() !== `/${command}` && <MessageBox text={text} label="Message from the scheduler" />
       )}
       <div className="mt-1 flex h-6 max-w-full items-center gap-2 pr-1 text-muted-foreground">
         <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
           {at !== undefined && <SaidAt at={at} />}
           <CopyMessage text={sentText(sent)} />
         </div>
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className={cn('text-xs hover:text-foreground', news?.command !== undefined && 'font-mono')}>
-          {news?.command ?? 'Sent text'}
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
+          <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+          <span>
+            {started ? 'Scheduler started this session' : 'Scheduler'}
+            {command !== undefined && (
+              <>
+                {started ? ' with ' : ' ran '}
+                <span className="font-mono">/{command}</span>
+              </>
+            )}
+          </span>
+          <OpenChevron open={open} className="size-3.5 shrink-0" />
         </button>
       </div>
       {open && (
@@ -377,13 +386,15 @@ function NewsItemView({ item }: { item: NewsItem }) {
           <>
             <img src={`https://github.com/${item.login}.png?size=32`} alt="" className="size-4 shrink-0 rounded-full" />
             <span className="shrink-0">
-              @{item.login} {item.kind === 'pushed' ? 'pushed to' : item.did}
+              @{item.login} {item.kind === 'pushed' ? 'pushed to' : item.kind === 'issue' ? 'opened' : item.did}
             </span>
           </>
         )}
         {place}
       </div>
       {body !== undefined && body !== '' && <NewsWords text={body} />}
+      {/* An issue's title, as GitHub shows it: plain words. */}
+      {item.kind === 'issue' && <div className="mt-1 text-chat [overflow-wrap:anywhere]">{item.title}</div>}
       {item.kind === 'github' && (
         <ul className="mt-1 flex flex-col gap-0.5">
           {item.lines.map((line, at) => (

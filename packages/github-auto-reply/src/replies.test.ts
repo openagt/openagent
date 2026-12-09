@@ -804,6 +804,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.equal(queued[0]!.run, 'r1')
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
     assert.match(queued[0]!.message.id, /^github-/)
+    assert.deepEqual((queued[0]!.message as { by?: unknown }).by, { openagent: 'scheduler', row: 'reply' }, "the reply row's (a red check with the comment: nobody's alone): the page names its command")
     assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the run's account")
     assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [{ url: url('r1'), said: "@brillout on #3841, src/a.ts line 3: Why? Let's remove?", handed: '2026-12-06T15:18:40.000Z' }], 'the comment is owed; the red check is not')
 
