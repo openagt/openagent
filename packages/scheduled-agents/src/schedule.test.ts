@@ -31,6 +31,14 @@ test("a skill's schedule names its command, its check, what the check waits for 
     ['triage consensual', 'Queue the ready tickets.'],
   ])
   assert.equal('description' in read('a', skill('a', 'description: [a, list]\nschedule:\n  every: 6h\n')).commands[0]!, false)
+  // A row that says what its own mode does says it over the skill's; a row that says nothing shows the skill's, and a row's that is no line of text is refused.
+  assert.deepEqual(read('triage', skill('triage', 'description: Queue the ready tickets.\nschedule:\n  - word: quick\n    description: "  Queue the quick wins.  "\n    every: 6h\n  - word: consensual\n    every: 7d\n')).commands.map(c => [c.name, c.description]), [
+    ['triage quick', 'Queue the quick wins.'],
+    ['triage consensual', 'Queue the ready tickets.'],
+  ])
+  assert.deepEqual(read('a', skill('a', 'schedule:\n  description: Do the job.\n  every: 6h\n')).commands.map(c => c.description), ['Do the job.'])
+  assert.deepEqual(read('a', skill('a', 'schedule:\n  description: "two\\nlines"\n  every: 6h\n')).unreadable, [{ skill: 'a', reason: 'description is one line of text' }])
+  assert.deepEqual(read('a', skill('a', 'schedule:\n  description: [a, list]\n  every: 6h\n')).unreadable, [{ skill: 'a', reason: 'description is one line of text' }])
   assert.deepEqual(read('tickets', skill('tickets', '')), { commands: [], unreadable: [] })
   assert.deepEqual(read('notes', 'No front matter at all.\n'), { commands: [], unreadable: [] })
 })

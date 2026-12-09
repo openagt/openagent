@@ -32,6 +32,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  *       - word: consensual
  *         every: 7d
  *
+ * Each row may say what its own mode does, in one line, as its `description`: it stands over the
+ * skill's own, which the command of a row that says none shows.
+ *
  * A command is named as a person types it, without the slash: the skill's folder name, then the
  * row's word when it has one. The whole name is the command's identity (its prompt, its switch,
  * its interval, its cap, its run records).
@@ -99,7 +102,7 @@ export interface ScheduledCommand {
   agent?: AgentName
   /** The model the skill is made for, when it names one: a model of the agent the skill names, of Claude Code when it names none. A run on that agent starts on it where no person picked another; a run on another agent does not. */
   model?: string
-  /** What the skill does, in its own words: the `description` of its front matter, when it has one. */
+  /** What the command does, in the skill's own words: its row's `description`, else the `description` of the skill's front matter, when either says one. */
   description?: string
   /** The plugin that gives the skill, for a command of a plugin's skill: its files are the plugin's, linked into each run's checkout, and no checkout needs to hold them. */
   plugin?: string
@@ -151,7 +154,7 @@ export interface Schedule {
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
 const WORD = SKILL
-const ROW_KEYS = ['word', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'publish']
+const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'publish']
 
 /** `check-every`: a whole number of seconds from 10 to 59, and `s`. */
 const CHECK_EVERY = /^([1-5][0-9])s$/
@@ -185,14 +188,14 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
     const command = parseRow(skill, row, dir)
     if (typeof command === 'string') return unreadable(rows.length > 1 ? `row ${commands.length + 1}: ${command}` : command)
     if (commands.some(c => c.name === command.name)) return unreadable(`two rows are named ${command.name}`)
-    commands.push({ ...command, ...description })
+    commands.push({ ...description, ...command })
   }
   return { commands, unreadable: [] }
 }
 
 /**
  * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `agents: <N>`,
- * `word: <the skill's argument>`, `each: true`, `publish: <commit|branch|pr|merge>`. At least one of `every` and `when`, else nothing says when.
+ * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `publish: <commit|branch|pr|merge>`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so a row without `when` has none. A row with `each`
@@ -203,10 +206,11 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (!isMap(row)) return 'a row is a list of keys'
   const unknown = Object.keys(row).find(key => !ROW_KEYS.includes(key))
   if (unknown !== undefined) return `unknown key ${unknown}`
-  const { word, every, when, agents, agent, model, each, publish } = row
+  const { word, description, every, when, agents, agent, model, each, publish } = row
   const waitsFor = row['waits-for']
   const checkEvery = row['check-every']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
+  if (description !== undefined && !(typeof description === 'string' && description.trim() && !description.trim().includes('\n'))) return 'description is one line of text'
   const asEvery = every === undefined ? undefined : parseInterval(String(every))
   if (every !== undefined && !asEvery) return 'every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)'
   if (when !== undefined && !(typeof when === 'string' && when.trim())) return 'when is a shell command line'
@@ -223,6 +227,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (each === true && when === undefined) return 'a row with each needs when, the check that names the runs'
   return {
     name: word === undefined ? skill : `${skill} ${word}`,
+    ...(typeof description === 'string' ? { description: description.trim() } : {}),
     ...(typeof when === 'string' ? { when: when.trim() } : {}),
     ...(asEvery ? { every: asEvery } : {}),
     ...(typeof waitsFor === 'string' ? { waitsFor: waitsFor.trim() } : {}),
