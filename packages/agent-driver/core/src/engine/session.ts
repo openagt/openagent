@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, byField, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, byField, isOpenAgent, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -246,9 +246,12 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           // Who it is from, when that is not the session's person.
           const from = fromLine(by, leg.mark.startedFor)
           const extras = (): DriverPromptOptions => {
-            const handed = [...(from !== undefined ? [from] : []), ...(opening ? told.newParts(parts) : []), ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
+            const untold = opening ? told.newParts(parts) : []
+            const handed = [...(from !== undefined ? [from] : []), ...untold, ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
             const listed = opening ? told.newSkills(skills) : []
-            return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
+            // What the scheduler's check found goes first (no line says who for OpenAgent): its log names it apart too, for the page to show it alone.
+            const found = leg.attached !== undefined && untold[0] === leg.attached && by !== undefined && isOpenAgent(by) && by.openagent === 'scheduler' ? { found: leg.attached } : {}
+            return { ...(handed !== undefined ? { attached: handed, ...found } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
           }
           const base = context.capped({
             ...(last ? { inbox, onInboxLine } : {}),

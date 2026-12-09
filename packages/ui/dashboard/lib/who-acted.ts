@@ -22,16 +22,13 @@ export interface Stop {
 }
 
 /**
- * The Stop of each stopped end of the log, the one written in its turn, and the scheduler that
- * started the session, by its first message, when the log has its start (`whole`): each by the
- * event its row is.
+ * The Stop of each stopped end of the log, the one written in its turn, each by the event its row
+ * is; and the message the scheduler started the session with, when the log has its start (`whole`).
  */
-export function whoActed(events: readonly RunEvent[], whole = true): { stops: Map<RunEvent, Stop>; startedBy: Map<RunEvent, By> } {
+export function whoActed(events: readonly RunEvent[], whole = true): { stops: Map<RunEvent, Stop>; scheduled: RunEvent | undefined } {
   const stops = new Map<RunEvent, Stop>()
-  const startedBy = new Map<RunEvent, By>()
   const first = whole ? events.find(isPrompt) : undefined
-  const firstBy = first !== undefined ? sentBy(first) : undefined
-  if (first !== undefined && firstBy !== undefined && scheduler(firstBy)) startedBy.set(first, firstBy)
+  const scheduled = first !== undefined && fromScheduler(first) ? first : undefined
   let stop: Stop | undefined
   for (const e of events) {
     if (e.kind === 'act' && e.act === STOPPED_ACT) stop = { ...(e.by !== undefined ? { by: e.by } : {}), ...(e.at !== undefined ? { at: e.at } : {}) }
@@ -40,10 +37,11 @@ export function whoActed(events: readonly RunEvent[], whole = true): { stops: Ma
       stop = undefined
     } else if (isPrompt(e)) stop = undefined
   }
-  return { stops, startedBy }
+  return { stops, scheduled }
 }
 
-/** Whether `by` is OpenAgent's scheduler. */
-function scheduler(by: By): boolean {
-  return 'openagent' in by && by.openagent === 'scheduler'
+/** Whether a message is OpenAgent's scheduler's. */
+export function fromScheduler(e: RunEvent): boolean {
+  const by = sentBy(e)
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler'
 }

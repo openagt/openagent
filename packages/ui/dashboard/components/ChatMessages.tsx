@@ -1,15 +1,16 @@
 import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, PencilLine } from 'lucide-react'
-import { actWords, byOpenAgent, whoWords } from '../../src/client.js'
+import { CalendarClock, Check, Copy, PencilLine } from 'lucide-react'
+import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
 import type { SentWith } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
+import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { capitalized, cn } from '../lib/utils.js'
-import { ChatRule } from './ChatLines.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
+import { GitHubMark } from './TeamSignIn.js'
 import { Caret, OpenChevron } from './ToolCalls.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), the agent's
@@ -230,12 +231,11 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
-// over it with their picture. `started`: the scheduler that started the session with it.
-export function Prompt({ text, at, sent, images, fresh = false, from, started }: { text: string; at?: string | undefined; sent?: SentWith | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined; started?: By | undefined }) {
+// over it with their picture.
+export function Prompt({ text, at, sent, images, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentWith | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
-      {started !== undefined && <ChatRule words={actWords('Started', started)} className="mb-3 self-stretch" />}
-      {from !== undefined && started === undefined && <SentBy by={from} />}
+      {from !== undefined && <SentBy by={from} />}
       <MessageImages images={images} />
       <MessageBox text={text} label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} />
       {sent !== undefined && <SentWithMessage sent={sent} />}
@@ -276,30 +276,130 @@ export interface WaitingMessage extends Waiting {
 // name and the line its harness lists it by.
 function SentWithMessage({ sent, className }: { sent: SentWith; className?: string }) {
   const [open, setOpen] = useState(false)
-  const text = [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
   return (
     <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 hover:text-foreground">
         <span>Sent with this message</span>
         <OpenChevron open={open} className="h-3.5 w-3.5 shrink-0" />
       </button>
-      {open && (
-        <div className="mt-1 flex max-h-80 w-full flex-col gap-2 overflow-auto rounded-lg border border-border px-3 py-2 text-left">
-          {text !== '' && <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>}
-          {sent.skills !== undefined && (
-            <section aria-label="Skills">
-              <h4 className="font-medium text-foreground">Skills</h4>
-              <ul className="mt-0.5 flex flex-col gap-1">
-                {sent.skills.map(skill => (
-                  <li key={skill.name}>
-                    <span className="font-mono text-foreground">{skill.name}</span>
-                    {skill.description !== undefined && <span>: {skill.description}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+      {open && <SentText sent={sent} />}
+    </div>
+  )
+}
+
+/** What was sent the agent, opened: its text as the agent read it, then the skills it was given. */
+function SentText({ sent }: { sent: SentWith }) {
+  const text = sentText(sent)
+  return (
+    <div className="mt-1 flex max-h-80 w-full flex-col gap-2 overflow-auto rounded-lg border border-border px-3 py-2 text-left text-xs text-muted-foreground">
+      {text !== '' && <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>}
+      {sent.skills !== undefined && (
+        <section aria-label="Skills">
+          <h4 className="font-medium text-foreground">Skills</h4>
+          <ul className="mt-0.5 flex flex-col gap-1">
+            {sent.skills.map(skill => (
+              <li key={skill.name}>
+                <span className="font-mono text-foreground">{skill.name}</span>
+                {skill.description !== undefined && <span>: {skill.description}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
+
+// The scheduler's message: a comment, a red check or a conflict from GitHub, as it started the session, went on with
+// an ended one, or was handed to one at work. Over it an icon and "Scheduler"; in its bubble each thing it brought
+// (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words.
+// What was written for the agent around them is not in the bubble: the small command under it (`/reply`) beside its
+// time opens the whole text the agent was sent (`sent`). A text not read as such things is shown as it was sent (`text`).
+export function SchedulerMessage({ news, text, sent, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; at?: string | undefined; started: boolean; fresh?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
+      <div className="mb-1 flex items-center gap-1.5 pr-1 text-xs text-muted-foreground">
+        <CalendarClock aria-hidden className="size-3.5" />
+        <span>{started ? 'Scheduler started this session' : 'Scheduler'}</span>
+      </div>
+      {news !== undefined ? (
+        <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
+          {news.items.map((item, at) => (
+            <NewsItemView key={at} item={item} />
+          ))}
         </div>
+      ) : (
+        <MessageBox text={text} label="Message from the scheduler" />
+      )}
+      <div className="mt-1 flex h-6 max-w-full items-center gap-2 pr-1 text-muted-foreground">
+        <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+          {at !== undefined && <SaidAt at={at} />}
+          <CopyMessage text={sentText(sent)} />
+        </div>
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className={cn('text-xs hover:text-foreground', news?.command !== undefined && 'font-mono')}>
+          {news?.command ?? 'Sent text'}
+        </button>
+      </div>
+      {open && (
+        <div className="flex w-full max-w-[85%] min-w-0">
+          <SentText sent={sent} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One thing the scheduler brought: its small grey line, then its words. */
+function NewsItemView({ item }: { item: NewsItem }) {
+  const place = item.place.url ? (
+    <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
+      {item.place.label}
+    </a>
+  ) : (
+    <span className="min-w-0 truncate" title={item.place.path}>
+      {item.place.label}
+    </span>
+  )
+  const body = item.kind === 'words' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : item.text
+  return (
+    <div className="py-3">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        {item.kind === 'github' ? (
+          <>
+            <GitHubMark className="size-4 shrink-0" />
+            <span className="shrink-0">GitHub</span>
+          </>
+        ) : (
+          <>
+            <img src={`https://github.com/${item.login}.png?size=32`} alt="" className="size-4 shrink-0 rounded-full" />
+            <span className="shrink-0">
+              @{item.login} {item.kind === 'pushed' ? 'pushed to' : item.did}
+            </span>
+          </>
+        )}
+        {place}
+      </div>
+      {body !== '' && <NewsWords text={body} />}
+    </div>
+  )
+}
+
+/** A thing's words, as Markdown: a long one cut short, with "Show more" under it, as the person's message is. */
+function NewsWords({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const tall = isTall(text)
+  return (
+    <div className="mt-1">
+      <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
+        <Markdown text={text} />
+      </div>
+      {tall && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="mt-1 text-xs text-muted-foreground hover:text-foreground">
+          {open ? 'Show less' : 'Show more'}
+        </button>
       )}
     </div>
   )

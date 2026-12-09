@@ -1,0 +1,64 @@
+import type { RunEvent } from '@openagt/hooks'
+import { expect, test } from 'vitest'
+import { newsItems, schedulerNews } from './scheduler-message.js'
+
+// The scheduler's texts as runs' logs have them (github-auto-reply's lines, after the scheduler's opening).
+const PR = 'https://github.com/openagt/openagent/pull/2589'
+const FOUND = 'The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.'
+const RESUMED = 'The scheduler continues this run with this command when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the command says.'
+const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
+const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+
+test('a new session: what its check found, a comment with its words, none of what the modules hand the agent after it', () => {
+  const found = `${FOUND}\nYou are called on issue #2598 (https://github.com/openagt/openagent/issues/2598), "Make \`500k\` a dropdown":\n- @suleimansh commented (https://github.com/openagt/openagent/issues/2598#issuecomment-1):\n@suleimansh-agent can it change mid-session?\n\nOnly answer, no PR.`
+  const e = driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments on your pull requests.`, found, added: 'When you finish, commit.', by: scheduler })
+  expect(schedulerNews(e)).toEqual({
+    command: '/reply',
+    items: [{ kind: 'words', login: 'suleimansh', did: 'commented', place: { label: 'issue #2598', url: 'https://github.com/openagt/openagent/issues/2598#issuecomment-1' }, body: '@suleimansh-agent can it change mid-session?\n\nOnly answer, no PR.' }],
+  })
+})
+
+test('an ended session woken: a red check and a conflict, said by GitHub, each linked when GitHub gave a link', () => {
+  const e = driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\nOn your pull request #2589 (${PR}), since your last turn began:\n- The check "build" failed (https://ci.example/1).\n- The check "lint" failed (no link).\n- The checks "a" (https://ci.example/a) and "b" (no link) failed.\n- It conflicts with main, which moved since.`, by: scheduler })
+  expect(schedulerNews(e)?.items).toEqual([
+    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The check [build](https://ci.example/1) failed.' },
+    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The check "lint" failed.' },
+    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The checks [a](https://ci.example/a) and "b" failed.' },
+    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'It conflicts with main, which moved since.' },
+  ])
+})
+
+test('a working session handed two comments, one on a line, in one message; a review; the commits pushed, without what the agent is told of them', () => {
+  const text = [
+    `New on your pull request #2618 (${PR}):`,
+    `- @brillout on packages/vike/src/renderPageClient.ts line 100 (${PR}#discussion_r1):`,
+    'Why this?',
+    `- @brillout requested changes (${PR}#pullrequestreview-2):`,
+    'See the line comments.',
+    `- @brillout pushed 79c8958 "comment" (${PR}/commits/79c8958)`,
+    '',
+    'Review the commits above on your own, as the author of a pull request reads what a maintainer adds to it, and answer there.',
+    '- A table, oldest first.',
+  ].join('\n')
+  expect(schedulerNews(driver({ type: 'steered', text, by: { openagent: 'scheduler' } }))).toEqual({
+    items: [
+      { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'renderPageClient.ts:100', url: `${PR}#discussion_r1`, path: 'packages/vike/src/renderPageClient.ts' }, body: 'Why this?' },
+      { kind: 'words', login: 'brillout', did: 'requested changes', place: { label: 'PR #2618', url: `${PR}#pullrequestreview-2` }, body: 'See the line comments.' },
+      { kind: 'pushed', login: 'brillout', place: { label: 'PR #2618', url: PR }, sha: '79c8958', headline: 'comment', url: `${PR}/commits/79c8958` },
+    ],
+  })
+})
+
+test('the comments an ended session was handed and did not clear, said again: each by its one line, its address the link', () => {
+  const items = newsItems(`On GitHub, you were handed these and have not cleared them:\n- @rom on #7: Fix it,\nplease. (https://github.com/o/r/pull/7#issuecomment-3)\n- @rom on #7, a.ts line 3: typo (https://github.com/o/r/pull/7#discussion_r4)`)
+  expect(items).toEqual([
+    { kind: 'words', login: 'rom', did: 'commented', place: { label: 'PR #7', url: 'https://github.com/o/r/pull/7#issuecomment-3' }, body: 'Fix it,\nplease.' },
+    { kind: 'words', login: 'rom', did: 'commented', place: { label: 'a.ts:3', url: 'https://github.com/o/r/pull/7#discussion_r4', path: 'a.ts' }, body: 'typo' },
+  ])
+})
+
+test("what reads as no such thing is shown as sent: another row's check, a new session's log from before its check's words were kept apart, a person's message", () => {
+  expect(schedulerNews(driver({ type: 'start', prompt: `/work-queue\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBeUndefined()
+  expect(schedulerNews(driver({ type: 'start', prompt: '/reply', attached: `${FOUND}\nYou are called on issue #1 (u):\n- @a commented (u):\nhi`, by: scheduler }))).toBeUndefined()
+  expect(schedulerNews(driver({ type: 'start', prompt: `New on your pull request #1 (${PR}):\n- @a commented (u):\nhi` }))).toBeUndefined()
+})
