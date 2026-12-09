@@ -4,11 +4,13 @@ description: Put the tickets whose plan says they are ready on the project's age
 disable-model-invocation: true
 schedule:
   - word: quick
+    description: Put the planned quick wins on the project's agent queue, unattended.
     every: 10m
     waits-for: when a planned ticket is a quick win and is not waiting, claimed, in review or queued
     when: |-
       tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and .effort <= 2 and .uncertainty <= 2 and (.file as $f | $q | any(contains($f)) | not)) | .file]'
   - word: consensual
+    description: Put the planned consensual work on the project's agent queue, unattended.
     every: 7d
     waits-for: when a planned ticket is consensual work and is not waiting, claimed, in review or queued
     when: |-
