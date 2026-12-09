@@ -20,6 +20,8 @@ export interface NewsPlace {
 export type NewsItem =
   /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
   | { kind: 'words'; login: string; did: string; place: NewsPlace; body: string }
+  /** A new issue, the answer-issue check's: who opened it, and its title. */
+  | { kind: 'issue'; login: string; place: NewsPlace; title: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: NewsPlace; sha: string; headline: string; url: string }
   /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, in one item. */
@@ -49,6 +51,8 @@ const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 const REVIEW = 'Review the commits above on your own'
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
+/** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
+const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
 const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
 const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
 const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\S+)\)$`)
@@ -100,6 +104,13 @@ export function newsItems(text: string): NewsItem[] | undefined {
       continue
     }
     if (skipping) continue
+    const issue = NEW_ISSUE.exec(line)
+    if (issue) {
+      close()
+      thread = undefined
+      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      continue
+    }
     if (line.startsWith(REVIEW)) {
       close()
       skipping = true
@@ -172,11 +183,27 @@ function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string
 export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const event = e.event
+  if (event.type === 'start' && event.found === undefined && event.attached !== undefined) return beforeFound(event.attached)
   const sent = event.type === 'steered' ? event.text : event.found !== undefined ? event.found : event.prompt
-  const opening = OPENING.exec(sent)
-  const words = opening ? sent.slice(opening.index + opening[0].length) : sent
-  const items = newsItems(words)
+  const items = newsItems(afterOpening(sent))
   return items !== undefined ? { items } : undefined
+}
+
+/** The scheduler's words after its opening sentence, or all of them with none. */
+function afterOpening(sent: string): string {
+  const opening = OPENING.exec(sent)
+  return opening ? sent.slice(opening.index + opening[0].length) : sent
+}
+
+/**
+ * What a new session's check found, in a log from before its start named it apart (`found`): in what was attached,
+ * up to the first empty line, where what every conversation is handed begins. Someone's words may hold an empty line
+ * too, and would be cut there: only things of one line each are read so (a new issue, red checks).
+ */
+function beforeFound(attached: string): SchedulerNews | undefined {
+  if (!OPENING.test(attached)) return undefined
+  const items = newsItems(afterOpening(attached).replace(/^\n/, '').split('\n\n')[0]!)
+  return items !== undefined && items.every(item => item.kind !== 'words') ? { items } : undefined
 }
 
 /**

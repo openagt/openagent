@@ -74,3 +74,9 @@ test("the command of the automation a message is from: a session's by what it wa
   expect(schedulerCommand(driver({ type: 'start', prompt: 'Tidy the docs', by: { openagent: 'scheduler', row: 'Tidy the docs' } }))).toBeUndefined()
   expect(schedulerCommand(driver({ type: 'start', prompt: '/reply' }))).toBeUndefined()
 })
+
+test("a new issue, the answer-issue check's: who opened it, its number and its title, the issue's address the link", () => {
+  expect(newsItems('A new issue: #2610, "Automations: the two "/triage" rows" (https://github.com/o/r/issues/2610), opened by @suleimansh, who can write to the project.')).toEqual([
+    { kind: 'issue', login: 'suleimansh', place: { label: 'issue #2610', url: 'https://github.com/o/r/issues/2610' }, title: 'Automations: the two "/triage" rows' },
+  ])
+})
