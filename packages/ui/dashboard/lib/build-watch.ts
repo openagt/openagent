@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
  * synchronization (https://vike.dev/deploy-sync, #2637): every answer of OpenAgent's says the build
  * it serves (`BUILD_HEADER`, `src/dashboard/build-id.ts`); the first the page hears, as it loads, is
  * its own. One that says another marks the page out of sync, and nothing more: the page goes on as
- * it is, and its next move to another page is a full page load into the new build (`use-route.ts`).
+ * it is, and its next move to another page is one full page load into the new build (`use-route.ts`).
  * A file of the old build the page loads late and finds gone reloads it too (`missingFile`).
  * Settings › Updates says whether the page is in sync.
  */
