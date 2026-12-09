@@ -435,6 +435,45 @@ test("comment in a project: the first line links the session that wrote it on th
   }
 })
 
+test("comment from a run's copy of a repo its project adds: the first line links the session and the tickets in the run's project, not in one named as the copy (#2657)", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  try {
+    const git = nodeGitRunner()
+    const vike = join(dir, 'vike')
+    const checkout = join(vike, '.branches', 'agent-r9')
+    const config = join(dir, 'config')
+    const sessions = join(config, 'openagent-sessions')
+    const copy = join(sessions, 'r9', 'vike-react')
+    for (const repo of [vike, checkout, copy]) (mkdirSync(repo, { recursive: true }), await git(['init', '-q', '-b', 'main'], repo))
+    makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
+    // The run's log is kept in its checkout of the project, its record beside it.
+    mkdirSync(join(checkout, '.openagent'))
+    writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
+    writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'answer-issue' } })}\n`)
+    const tickets = join(await projectDataDir(vike), 'tickets')
+    await writeFileWhole(join(tickets, '2026-12-09_meta.md'), '# Meta\n')
+    await writeFileWhole(join(tickets, '2026-12-09_meta.plan.md'), 'Effort: 1\nUncertainty: 1\n\n# [Plan] Meta\n')
+    const asked: string[][] = []
+    const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(checkout, '.openagent', 'r9.jsonl') }
+    assert.equal((await run(copy, ['comment', '7', '--body', 'Ticket: tickets/2026-12-09_meta.md'], { gh, env })).code, 0)
+    const project = 'https://experiment.tail928322.ts.net/vike'
+    assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-09_meta.md) (e=1, u=1) · [Agent session](${project}/r9)\n\nTicket: tickets/2026-12-09_meta.md\n\n<!-- openagent -->`)
+    // The dashboard's Open PR names the project itself.
+    await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
+    assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
+    // A session with no project keeps its log in its own folder: its copy is no project's, and nothing is linked.
+    const own = join(sessions, 'r10', 'vike-react')
+    mkdirSync(join(sessions, 'r10', '.openagent'), { recursive: true })
+    mkdirSync(own)
+    await git(['init', '-q', '-b', 'main'], own)
+    await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { run: 'r10' } })
+    assert.equal(asked[2]![3], `body=🤖 *automated*\n\nDone\n\n<!-- openagent -->`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("comment --reply-to: a reply in a line comment's thread, the line comment named by its id or the address a woken agent is told; anything else is a usage error", async () => {
   const asked: string[][] = []
   const gh: GhRunner = onIssues(async args => {

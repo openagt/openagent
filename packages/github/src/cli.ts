@@ -1,5 +1,5 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
-import { errorMessage, followMerge, nodeGitRunner, projectRoot } from '@openagt/git-branches'
+import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
@@ -16,6 +16,7 @@ import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
 import { DIARY_ENV, ticketsOfComment, bylineOf, replyToOf, projectUrl, writeComment, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { closeMergedTickets, namedInBody, ticketRatings } from '@openagt/tickets'
@@ -150,14 +151,30 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
  */
 async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner, tickets: Iterable<string> = []): Promise<string> {
   const writes = await writing(writer, env)
+  const root = await runsProject(writes, env, cwd, git)
+  if (root === undefined) return bylineOf(writes)
   // The project by its address on the dashboard: its folder's name, as its id writes it.
-  const address = await projectRoot(cwd, git).then(root => projectId(root).replace(/-[^-]+$/, ''), () => undefined)
-  if (address === undefined) return bylineOf(writes)
-  const project = projectUrl(await dashboardUrl(env), address)
+  const project = projectUrl(await dashboardUrl(env), projectId(root).replace(/-[^-]+$/, ''))
   return bylineOf(writes, {
-    tickets: (await ticketRatings(cwd, tickets, git)).map(ticket => ({ ...ticket, url: `${project}/tickets/${encodeURIComponent(ticket.file)}` })),
+    tickets: (await ticketRatings(root, tickets, git)).map(ticket => ({ ...ticket, url: `${project}/tickets/${encodeURIComponent(ticket.file)}` })),
     ...(writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}),
   })
+}
+
+/**
+ * The folder of the project the run that writes is in: the one its writer names, else the one
+ * whose checkout keeps the agent's log (`AGENT_DIARY`), else the one `cwd` is in. Not `cwd`'s
+ * first: a run works in its copies of the repos its project adds beside its own too, and a copy of
+ * `vike-react` in a session of the project `vike` is no project's (#2657). Nothing out of a project.
+ */
+async function runsProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<string | undefined> {
+  if (writes?.project !== undefined) return writes.project
+  const diary = env[DIARY_ENV]
+  const kept = diary !== undefined ? await projectRoot(dirname(diary), git).catch(() => undefined) : undefined
+  if (kept !== undefined) return kept
+  // A session's own folder, and the copies in it, are no project's.
+  if ((await sessionsHomeOf(cwd, env)) !== undefined) return undefined
+  return projectRoot(cwd, git).catch(() => undefined)
 }
 
 /** Run the CLI: `argv` is everything after the program name. Resolves to the exit code. */
