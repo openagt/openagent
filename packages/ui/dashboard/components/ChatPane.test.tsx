@@ -148,8 +148,8 @@ describe('the chat\'s rows and the message box over their end', () => {
     render(<EventList events={ended} projectId="p1" />)
     expect(content().className.split(' ')).toEqual(expect.arrayContaining(['px-4', 'pt-[calc(var(--chat-top,0px)+1rem)]']))
     const end = screen.getByTestId('log-end-room')
-    // Room for "Jump to latest" above the message box, so at the end the last line is never under it.
-    expect(end.className.split(' ')).toContain('h-[calc(var(--chat-bottom,0px)+4rem)]')
+    // The message box's room and 16 more: no room is kept for "Jump to latest", which is not shown at the end (his pick).
+    expect(end.className.split(' ')).toContain('h-[calc(var(--chat-bottom,0px)+1rem)]')
     expect(viewport().className.split(' ')).toContain('scroll-pb-(--chat-bottom)')
     expect(viewport().className.split(' ')).toContain('scroll-pt-(--chat-top)')
     // "Jump to latest" stands above the message box, and nowhere else; it never lies over a bar.
