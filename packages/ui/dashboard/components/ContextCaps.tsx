@@ -2,6 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, type ContextPick } from '@openagt/hooks'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick } from './ui/dropdown-menu.js'
 import { tokenWords } from './ContextCircle.js'
+import { buttonVariants } from './ui/button.js'
+import { cn } from '../lib/utils.js'
 
 // How much conversation a session holds (#2598): the caps a person picks among, the same in the
 // launcher's and the session's Context row (agent-driver's) and on a session's Context meter.
@@ -55,7 +57,7 @@ export function pickWords(pick: ContextPick, window: number | undefined): string
 /**
  * The size on a session's Context meter as the press that changes it (#2598): its menu the caps
  * under the model's window and its full window, the one in force ticked, the one the next message
- * goes with where there is one.
+ * goes with where there is one. It is drawn as a small press (#2624), sized to the meter's line.
  */
 export function ContextSize({ size, used, choice }: { size: number; used: number; choice: ContextChoice }) {
   const { window, onPick } = choice
@@ -63,7 +65,7 @@ export function ContextSize({ size, used, choice }: { size: number; used: number
   const full = holdsFullWindow(pick, window)
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger type="button" aria-label={`Context size: ${tokenWords(size)}`} className="focus-ring -my-0.5 inline-flex items-center gap-0.5 rounded-sm px-0.5 hover:text-foreground data-[popup-open]:text-foreground">
+      <DropdownMenuTrigger type="button" aria-label={`Context size: ${tokenWords(size)}`} className={cn(buttonVariants({ variant: 'secondary' }), '-my-1 h-6 gap-0.5 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground data-[popup-open]:bg-accent data-[popup-open]:text-foreground')}>
         {tokenWords(size)}
         <ChevronDown className="size-3 shrink-0" aria-hidden />
       </DropdownMenuTrigger>
