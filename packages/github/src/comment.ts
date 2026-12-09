@@ -73,35 +73,39 @@ export function projectUrl(base: string, projectAddress: string): string {
   return `${base}/${encodeURIComponent(projectAddress)}`
 }
 
-/** What a first line links to on the dashboard: each ticket a pull request closes, by its file, and the session that wrote it. */
+/** What a first line links to on the dashboard: each ticket a pull request closes, by its file, with its plan's ratings when it has them, and the session that wrote it. */
 export interface Links {
-  tickets?: readonly { file: string; url: string }[] | undefined
+  tickets?: readonly { file: string; url: string; effort?: number | undefined; uncertainty?: number | undefined }[] | undefined
   session?: string | undefined
 }
 
 /**
- * The first line of a comment or a pull request, for what `writer` says: the logo, the model (a
- * Claude model without its `claude-` prefix) and the effort, each when it is said; the 🤖 line for
- * no coding agent with a logo. With `links`, then each ticket it closes, a link to its page on the
- * dashboard, and who started the run that wrote it, a link to its session there when it is known:
+ * The first line of a comment or a pull request, for what `writer` says: the logo, then in
+ * parentheses the model (a Claude model without its `claude-` prefix) and the effort, each when it
+ * is said; the 🤖 line for no coding agent with a logo. With `links`, then each ticket it closes,
+ * "Ticket" linking its page on the dashboard, followed by its plan's effort and uncertainty
+ * (`(e=1, u=1)`) when it rates them (#2642), and who started the run that wrote it, a link to its session there when it is known:
  * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
   const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
-  const linked = (links.tickets ?? []).map(ticket => `ticket [${ticket.file.replace(/\.md$/, '')}](${ticket.url})`)
+  const linked = (links.tickets ?? []).map(ticket => {
+    const rated = [ticket.effort !== undefined ? `e=${ticket.effort}` : undefined, ticket.uncertainty !== undefined ? `u=${ticket.uncertainty}` : undefined].filter(part => part !== undefined)
+    return rated.length > 0 ? `[Ticket](${ticket.url}) (${rated.join(', ')})` : `[Ticket](${ticket.url})`
+  })
   const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
   return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
-/** The coding agent's logo, its model and its effort, each when it is said; the 🤖 line for no coding agent with a logo. */
+/** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */
 function agentOf(writer: Writer | undefined): string {
   const logo = writer?.driver !== undefined ? LOGOS[writer.driver] : undefined
   if (logo === undefined) return AUTOMATED
   const model = writer!.model?.replace(/^claude-/, '')
   const effort = writer!.effort !== undefined ? `${writer!.effort} effort` : undefined
-  const on = [model, effort].filter(part => part !== undefined).join(' · ')
-  return on === '' ? logo : `${logo} ${on}`
+  const on = [model, effort].filter(part => part !== undefined).join(', ')
+  return on === '' ? logo : `${logo} (${on})`
 }
 
 /** What wrote, from the run record beside the log at `diary`, and who started the run from the log's first prompt; nothing for no log. */
