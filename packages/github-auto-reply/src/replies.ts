@@ -603,7 +603,7 @@ function ran(card: ReadRun): Ran {
 }
 
 /** The prompt of a run the answer-issue row started. */
-const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
+export const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
 
 /** Each thing once: a maintainer who opened an issue says the same words as its caller and as its reporter. */
 const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c)) === i)

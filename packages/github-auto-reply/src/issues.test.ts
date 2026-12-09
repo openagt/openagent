@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { issuesArgs, listNewIssues, newIssues } from './issues.js'
+import { answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
 // run, an agent or a maintainer has already taken.
@@ -54,4 +54,21 @@ test('listNewIssues reads the issues opened last, newest first, in one gh call f
   assert.deepEqual(asked.map(one => one.cwd), ['/repo'])
   assert.deepEqual(asked[0]!.args, issuesArgs())
   assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+})
+
+test('answering: the issues the running answer-issue runs are for, oldest run first; an ended run, another command\'s run, or one for nothing is not answering', async () => {
+  const run = (id: string, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'running', intent: '/answer-issue', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...over })
+  const cards = [
+    run('r3', {}, 3),
+    run('r1', {}, 1),
+    run('r4', { status: 'done' }, 4),
+    run('r5', { intent: '/reply' }, 5),
+    run('r6', { caller: {} }, 6),
+    run('r7', { intent: '/answer-issue-later' }, 7),
+  ]
+  assert.deepEqual(answering(cards), [
+    { for: 'https://github.com/o/r/issues/1', run: 'r1' },
+    { for: 'https://github.com/o/r/issues/3', run: 'r3' },
+  ])
+  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards }), answering(cards))
 })
