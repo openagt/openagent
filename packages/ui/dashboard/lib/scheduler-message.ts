@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import { fromScheduler } from './who-acted.js'
 
 // What the scheduler's message says, read back from the text it sent the agent, so the chat shows each comment, red
-// check or conflict on its own: who wrote it, where, and its words, without what is written for the agent around them.
+// check or conflict on its own (a thread's red checks and conflict together, as GitHub's): who wrote it, where, and its words, without what is written for the agent around them.
 // The text is the github-auto-reply check's (its `replies.ts` writes each line), after the scheduler's opening
 // sentence (`scheduled-agents`' `check.ts`): a thread's head, `New on your pull request #2618 (<url>):`, then one item
 // a line, `- @suleimansh commented (<url>):` and the comment's words under it. A text read as no such thing is shown
@@ -22,8 +22,14 @@ export type NewsItem =
   | { kind: 'words'; login: string; did: string; place: NewsPlace; body: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: NewsPlace; sha: string; headline: string; url: string }
-  /** What GitHub says, no person's: red checks, a conflict. The text is Markdown, its links in it. */
-  | { kind: 'github'; place: NewsPlace; text: string }
+  /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, in one item. */
+  | { kind: 'github'; place: NewsPlace; lines: GitHubLine[] }
+
+/** A line of what GitHub says: a check that failed, or a conflict. The text is Markdown, its links in it. */
+export interface GitHubLine {
+  what: 'check' | 'conflict'
+  text: string
+}
 
 /** What a message of the scheduler's brought, and the command it went with, as its text says. */
 export interface SchedulerNews {
@@ -101,6 +107,13 @@ export function newsItems(text: string): NewsItem[] | undefined {
       continue
     }
     const item = reminder ? owedItem(line) : thread !== undefined ? threadItem(line, thread) : undefined
+    // What GitHub says of a thread in one message is one item: its lines go under the first.
+    const github = item?.kind === 'github' ? items.find((one): one is Extract<NewsItem, { kind: 'github' }> => one.kind === 'github' && one.place.url === item.place.url) : undefined
+    if (item?.kind === 'github' && github !== undefined) {
+      close()
+      github.lines.push(...item.lines)
+      continue
+    }
     if (item !== undefined) {
       close()
       items.push(item)
@@ -120,15 +133,15 @@ function threadItem(line: string, thread: { label: string; url: string }): NewsI
   const said = WORDS.exec(line)
   if (said) return { kind: 'words', login: said[1]!, did: said[2] === 'opened it' ? 'opened' : said[2]!, place: { label: thread.label, url: said[3]! }, body: '' }
   const onLine = LINE_COMMENT.exec(line)
-  if (onLine) return { kind: 'words', login: onLine[1]!, did: 'commented', place: lineCommentPlace(onLine[2]!, onLine[3]!), body: '' }
+  if (onLine) return { kind: 'words', login: onLine[1]!, did: 'commented on', place: lineCommentPlace(onLine[2]!, onLine[3]!), body: '' }
   const pushed = PUSHED.exec(line)
   if (pushed) return { kind: 'pushed', login: pushed[1]!, place: thread, sha: pushed[2]!, headline: pushed[3]!, url: pushed[4]! }
   const one = CHECK.exec(line)
-  if (one) return { kind: 'github', place: thread, text: `The check ${check(one[1]!, one[2]!)} failed.` }
+  if (one) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The check ${check(one[1]!, one[2]!)} failed.` }] }
   const checks = CHECKS.exec(line)
-  if (checks) return { kind: 'github', place: thread, text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }
+  if (checks) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
   const conflict = CONFLICT.exec(line)
-  if (conflict) return { kind: 'github', place: thread, text: `It conflicts with ${conflict[1]}, which moved since.` }
+  if (conflict) return { kind: 'github', place: thread, lines: [{ what: 'conflict', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
   return undefined
 }
 
@@ -136,7 +149,7 @@ function threadItem(line: string, thread: { label: string; url: string }): NewsI
 function owedItem(line: string): NewsItem | undefined {
   const owed = OWED.exec(line)
   if (!owed) return undefined
-  const did = owed[2] === 'on' ? 'commented' : owed[2] === 'requested changes on' ? 'requested changes' : owed[2]!
+  const did = owed[2] === 'on' ? (owed[3] !== undefined ? 'commented on' : 'commented') : owed[2] === 'requested changes on' ? 'requested changes' : owed[2]!
   const place: NewsPlace = owed[3] !== undefined ? lineCommentPlace(owed[3], '') : { label: `#${/#(\d+)/.exec(line)![1]}` }
   return { kind: 'words', login: owed[1]!, did, place, body: line.slice(owed[0].length) }
 }

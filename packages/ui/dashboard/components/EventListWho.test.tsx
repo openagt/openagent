@@ -95,7 +95,7 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
         driver({ type: 'text', text: 'Answered.' }),
         { kind: 'end', ok: true },
         driver({ type: 'start', prompt: 'go on', by: suleiman }),
-        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler' } }),
+        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- The check "build" failed (https://ci.example/1).\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler' } }),
       ]}
       person="suleimansh"
       stick={false}
@@ -103,12 +103,14 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   )
   const [first, second] = screen.getAllByRole('group', { name: 'Message from the scheduler' })
   // Two comments in one bubble, each with its line: the writer's picture, what they did, the place as a link.
-  expect(first!.textContent).toBe('@suleimansh commentedPR #2618Can it change mid-session?@suleimansh commenteda.ts:12A typo here.')
+  expect(first!.textContent).toBe('@suleimansh commentedPR #2618Can it change mid-session?@suleimansh commented ona.ts:12A typo here.')
   expect(within(first!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(`${PR}#issuecomment-1`)
   expect(within(first!).getByRole('link', { name: 'a.ts:12' }).getAttribute('href')).toBe(`${PR}#discussion_r2`)
   expect(container.querySelector('img[src="https://github.com/suleimansh.png?size=32"]')).toBeTruthy()
-  // A conflict has the same shape, GitHub's.
-  expect(second!.textContent).toBe('GitHubPR #2618It conflicts with main, which moved since.')
+  // A red check and a conflict have the same shape, GitHub's: one line over both, each with its mark (the text as written: no module draws Markdown here).
+  expect(second!.textContent).toBe('GitHubPR #2618The check [build](https://ci.example/1) failed.It conflicts with main, which moved since.')
+  expect(within(second!).getByLabelText('Failed')).toBeTruthy()
+  expect(within(second!).getByLabelText('Conflict')).toBeTruthy()
   expect(within(second!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(PR)
   // What was written for the agent is behind the command, beside the time.
   expect(container.textContent).not.toContain('The scheduler starts this command')

@@ -1,6 +1,6 @@
 import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, Copy, PencilLine } from 'lucide-react'
+import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
@@ -314,7 +314,8 @@ const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.add
 
 // The scheduler's message: a comment, a red check or a conflict from GitHub, as it started the session, went on with
 // an ended one, or was handed to one at work. Over it an icon and "Scheduler"; in its bubble each thing it brought
-// (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words.
+// (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
+// GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark.
 // What was written for the agent around them is not in the bubble: the small command under it (`/reply`) beside its
 // time opens the whole text the agent was sent (`sent`). A text not read as such things is shown as it was sent (`text`).
 export function SchedulerMessage({ news, text, sent, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; at?: string | undefined; started: boolean; fresh?: boolean }) {
@@ -363,7 +364,7 @@ function NewsItemView({ item }: { item: NewsItem }) {
       {item.place.label}
     </span>
   )
-  const body = item.kind === 'words' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : item.text
+  const body = item.kind === 'words' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : undefined
   return (
     <div className="py-3">
       <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -382,7 +383,20 @@ function NewsItemView({ item }: { item: NewsItem }) {
         )}
         {place}
       </div>
-      {body !== '' && <NewsWords text={body} />}
+      {body !== undefined && body !== '' && <NewsWords text={body} />}
+      {item.kind === 'github' && (
+        <ul className="mt-1 flex flex-col gap-0.5">
+          {item.lines.map((line, at) => (
+            <li key={at} className="flex items-start gap-1.5">
+              {/* A red check is red, a conflict yellow: in the line's height, before its words. */}
+              <span className="flex h-[1lh] shrink-0 items-center">{line.what === 'check' ? <CircleX aria-label="Failed" className="size-3.5 text-danger" /> : <TriangleAlert aria-label="Conflict" className="size-3.5 text-warning" />}</span>
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <Markdown text={line.text} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

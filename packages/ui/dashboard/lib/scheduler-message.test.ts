@@ -18,13 +18,19 @@ test('a new session: what its check found, a comment with its words, none of wha
   })
 })
 
-test('an ended session woken: a red check and a conflict, said by GitHub, each linked when GitHub gave a link', () => {
+test("an ended session woken: red checks and a conflict, GitHub's, one item of a line each, a check linked when GitHub gave a link", () => {
   const e = driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\nOn your pull request #2589 (${PR}), since your last turn began:\n- The check "build" failed (https://ci.example/1).\n- The check "lint" failed (no link).\n- The checks "a" (https://ci.example/a) and "b" (no link) failed.\n- It conflicts with main, which moved since.`, by: scheduler })
   expect(schedulerNews(e)?.items).toEqual([
-    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The check [build](https://ci.example/1) failed.' },
-    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The check "lint" failed.' },
-    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'The checks [a](https://ci.example/a) and "b" failed.' },
-    { kind: 'github', place: { label: 'PR #2589', url: PR }, text: 'It conflicts with main, which moved since.' },
+    {
+      kind: 'github',
+      place: { label: 'PR #2589', url: PR },
+      lines: [
+        { what: 'check', text: 'The check [build](https://ci.example/1) failed.' },
+        { what: 'check', text: 'The check "lint" failed.' },
+        { what: 'check', text: 'The checks [a](https://ci.example/a) and "b" failed.' },
+        { what: 'conflict', text: 'It conflicts with main, which moved since.' },
+      ],
+    },
   ])
 })
 
@@ -42,7 +48,7 @@ test('a working session handed two comments, one on a line, in one message; a re
   ].join('\n')
   expect(schedulerNews(driver({ type: 'steered', text, by: { openagent: 'scheduler' } }))).toEqual({
     items: [
-      { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'renderPageClient.ts:100', url: `${PR}#discussion_r1`, path: 'packages/vike/src/renderPageClient.ts' }, body: 'Why this?' },
+      { kind: 'words', login: 'brillout', did: 'commented on', place: { label: 'renderPageClient.ts:100', url: `${PR}#discussion_r1`, path: 'packages/vike/src/renderPageClient.ts' }, body: 'Why this?' },
       { kind: 'words', login: 'brillout', did: 'requested changes', place: { label: 'PR #2618', url: `${PR}#pullrequestreview-2` }, body: 'See the line comments.' },
       { kind: 'pushed', login: 'brillout', place: { label: 'PR #2618', url: PR }, sha: '79c8958', headline: 'comment', url: `${PR}/commits/79c8958` },
     ],
@@ -53,7 +59,7 @@ test('the comments an ended session was handed and did not clear, said again: ea
   const items = newsItems(`On GitHub, you were handed these and have not cleared them:\n- @rom on #7: Fix it,\nplease. (https://github.com/o/r/pull/7#issuecomment-3)\n- @rom on #7, a.ts line 3: typo (https://github.com/o/r/pull/7#discussion_r4)`)
   expect(items).toEqual([
     { kind: 'words', login: 'rom', did: 'commented', place: { label: 'PR #7', url: 'https://github.com/o/r/pull/7#issuecomment-3' }, body: 'Fix it,\nplease.' },
-    { kind: 'words', login: 'rom', did: 'commented', place: { label: 'a.ts:3', url: 'https://github.com/o/r/pull/7#discussion_r4', path: 'a.ts' }, body: 'typo' },
+    { kind: 'words', login: 'rom', did: 'commented on', place: { label: 'a.ts:3', url: 'https://github.com/o/r/pull/7#discussion_r4', path: 'a.ts' }, body: 'typo' },
   ])
 })
 
