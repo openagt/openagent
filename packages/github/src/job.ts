@@ -78,7 +78,10 @@ export async function startJob(files: JobFiles, script: string, args: readonly s
 /** Stop a job's shell, and all it started. */
 export function stopJob(files: JobFiles): void {
   try {
-    process.kill(-Number(readFileSync(files.pid, 'utf8').trim()), 'SIGTERM')
+    const group = Number(readFileSync(files.pid, 'utf8').trim())
+    // An empty or torn pid file says no group: `kill(-0)` would stop this process's own, `kill(-1)` every process of the user.
+    if (!Number.isInteger(group) || group <= 1) return
+    process.kill(-group, 'SIGTERM')
   } catch {
     // Gone already.
   }
