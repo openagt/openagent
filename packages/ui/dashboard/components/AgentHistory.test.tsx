@@ -921,6 +921,20 @@ describe('the rail marks the page that is open', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     expect(onSettings).toHaveBeenCalledTimes(1)
   })
+
+  test("a picked project's column links its own settings, last in the nav (#2640); with every project showing there is none", () => {
+    const onSettings = vi.fn()
+    const { unmount } = renderRail(<AgentHistory projectId={null} scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} onSettings={onSettings} />)
+    const link = screen.getByRole('link', { name: 'Settings' })
+    expect(link.getAttribute('href')).toBe('/p1/overview?settings=project')
+    expect(link.hasAttribute('aria-current')).toBe(false)
+    expect(link.previousElementSibling).toBe(screen.getByRole('link', { name: 'Logs' }))
+    fireEvent.click(link)
+    expect(onSettings).toHaveBeenCalledWith('project')
+    unmount()
+    renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} />)
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
+  })
 })
 
 describe('AgentHistory reads a log ahead', () => {
