@@ -610,8 +610,9 @@ export interface OptionPlaces {
   }
   /**
    * The panel that makes a repository a project: asked the trust question, cloned to this computer
-   * from its address, and added (the projects module's). The Repos menu under a message box opens
-   * it for a repo only at an address, then copies the project's folder into the session. The first
+   * from its address, or taken as it is from its folder here, and added (the projects module's). The
+   * Repos menu under a message box opens it for a repo only at an address, then copies the project's
+   * folder into the session; the jump (⌘K) for a repo that is no project, then opens it. The first
    * module's.
    */
   'project.add': {
@@ -685,8 +686,10 @@ export interface UiJumpPlace {
 
 /** What the panel that makes a repository a project is given (`project.add`). */
 export interface UiAddProjectProps {
-  /** The repository's address, as `UiWhereRepo.address` names it: the trust question is the first thing shown. */
-  address: string
+  /** The repository's address, as `UiWhereRepo.address` names it, cloned; or, with `folder`, none. The trust question is the first thing shown. */
+  address?: string
+  /** The repository's folder on this computer, as `UiWhereRepo.folder` names it: added as it is. */
+  folder?: string
   /** The control that opened it, given focus back when it closes. */
   opener: RefObject<HTMLElement | null>
   /** It is a project now: its folder on this computer. */

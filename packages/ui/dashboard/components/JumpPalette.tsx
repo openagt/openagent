@@ -1,14 +1,17 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
-import { Blocks, Folder, LayoutDashboard, Search, X } from 'lucide-react'
+import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, X } from 'lucide-react'
 import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
+import { SESSIONS_ID } from '../../src/project-address.js'
 import { useMountedModules } from '../lib/use-modules.js'
-import { moduleHost } from '../module/index.js'
+import { ModuleHostContext, moduleHost, type UiWhereRepo } from '../module/index.js'
+import { useOptionsAt } from './Places.js'
+import { ProjectMark } from './ProjectMark.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { onAllAgents } from '../rpc/reads.js'
 import type { Route } from '../lib/route.js'
-import { foundParts, jumpGroups, type JumpRow } from '../lib/jump.js'
+import { foundParts, jumpGroups, projectHotkeys, type JumpRow } from '../lib/jump.js'
 import { agentLabel } from '../lib/agent-label.js'
 import { inPlace } from '../lib/in-place.js'
 import { pressed, shortcutKeys, useShortcut } from '../lib/shortcut.js'
@@ -22,19 +25,23 @@ import { BACKDROP_CLASS } from './ui/dialog.js'
 import { buttonVariants } from './ui/button.js'
 import { Facts } from './ui/panel.js'
 
-// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page or the
-// project meant. What this page has read already is searched in the frame of the key; every run
-// of every project is read as it opens, and what that read adds comes in under what is shown, so
-// no row moves under a press. It only goes somewhere: each row is a link with its address.
+// The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page, the
+// project or the repo meant. The recent sessions and the projects have short keys (#2628): `0`
+// and Enter is the newest session, `v` and Enter the project vike. What this page has read already
+// is searched in the frame of the key; every run of every project and every repo are read as it
+// opens, and what those reads add comes in under what is shown, so no row moves under a press. A
+// row goes somewhere, a link with its address, but for a repo that is no project: it offers to add it.
 
-/** A place to jump to, with where it takes the page. */
-interface Place extends JumpRow {
-  /** Before the name, in a 16 square: a run's state, a page's icon, a project's folder. */
+/** A repo that is no project, as the panel that makes it one takes it: its folder here, or its address. */
+type RepoToAdd = { folder: string } | { address: string }
+
+/** A place to jump to, with where it takes the page, or the repo it offers to add as a project. */
+type Place = JumpRow & {
+  /** Before the name, in a 16 square: a run's state, a page's icon, a project's mark. */
   mark: ReactNode
   /** Quieter, at the right: the project, what the run waits on, its pull request. */
   meta?: (string | undefined)[]
-  to: Route
-}
+} & ({ to: Route; add?: undefined } | { to?: undefined; add: RepoToAdd })
 
 /** A page's or a project's icon, as the sidebar draws it, in a row's mark. */
 const iconMark = (Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>): ReactNode => <Icon className="size-4 text-muted-foreground" aria-hidden />
@@ -70,8 +77,17 @@ export function openJump(): void {
 
 const runKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
 
-/** The runs last opened, and the newest after them, that the jump lists before anything is typed. */
+/** The runs last opened, and the newest after them, that the jump lists before anything is typed: keyed `0` to `4`. */
 const RECENT_SHOWN = 5
+
+/** The recent sessions' heading, which says whose they are beside it. */
+const RECENT = 'Recent sessions'
+
+/** How soon the repos are read again while a module is still looking for some, in ms: as the project picker does. */
+const REPOS_AGAIN_MS = 1500
+
+/** A repository's name in the list: its address without the host, `vikejs/vike`. */
+const repoName = (address: string): string => address.split('/').slice(1).join('/') || address
 
 export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefOf, go }: {
   /** What waits on the person, in its order. */
@@ -90,11 +106,18 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  useShortcut('jump', () => setOpen(true))
+  // What had the focus before it opened: given it back when a repo's panel opened from it closes.
+  const before = useRef<HTMLElement | null>(null)
+  const show = () => {
+    before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setOpen(true)
+  }
+  useShortcut('jump', show)
   useEffect(() => {
-    const show = () => setOpen(true)
+    // `show` reads only the ref and the setter: the first one does for every press.
     openers.add(show)
     return () => void openers.delete(show)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const hereKey = here.projectId !== null && here.agentId !== null ? runKey(here.projectId, here.agentId) : null
@@ -155,7 +178,40 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, finders, scope, services, mounted.views])
 
+  // Every repo the modules offer (`composer.where`: this computer's, a module's accounts'), read at
+  // each opening, and again shortly while one is still looking: listed last, so what comes in is
+  // under what is shown. One that is no project is offered to be added by the panel that adds one (`project.add`).
+  const where = useOptionsAt('composer.where', undefined)
+  const adder = useOptionsAt('project.add', undefined)[0]
+  const [repos, setRepos] = useState<UiWhereRepo[]>([])
+  useEffect(() => {
+    if (!open || where.length === 0) return
+    let shown = true
+    let again: ReturnType<typeof setTimeout> | undefined
+    const read = () =>
+      void Promise.all(where.map(({ option, host }) => option.repos(host).catch(() => ({ repos: [], loading: false })))).then(answers => {
+        if (!shown) return
+        setRepos(answers.flatMap(answer => answer.repos))
+        if (answers.some(answer => answer.loading)) again = setTimeout(read, REPOS_AGAIN_MS)
+      })
+    read()
+    return () => {
+      shown = false
+      clearTimeout(again)
+    }
+  }, [open, where])
+  // The repo being added, and the folder it was added at until the projects read again have it: then the page goes to it.
+  const [adding, setAdding] = useState<RepoToAdd | null>(null)
+  const [addedAt, setAddedAt] = useState<string | null>(null)
+  useEffect(() => {
+    const project = addedAt !== null ? projects.find(one => one.path === addedAt) : undefined
+    if (!project) return
+    setAddedAt(null)
+    go({ projectId: project.id, agentId: null })
+  }, [addedAt, projects, go])
+
   const label = useProjectLabel()
+  const scopeProject = scope !== null ? projects.find(project => project.id === scope) : undefined
   const runPlace = (projectId: string, projectName: string, agent: FoundAgent['agent']): Place => {
     const pr = agent.pr && `#${agent.pr.number}`
     return {
@@ -168,6 +224,10 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       to: { projectId, agentId: agent.id },
     }
   }
+
+  // The recent sessions as the jump opened, each with its index for a key: `0` stays the row it was while it is open.
+  const recentAtOpening = useRef<Place[] | null>(null)
+  if (!open) recentAtOpening.current = null
 
   const groups = useMemo(() => {
     if (!open) return []
@@ -187,37 +247,68 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         to: { projectId: item.projectId, agentId: item.run },
       }]
     })
-    const opened = readOpened().flatMap(key => known.get(key) ?? [])
-    // Not the run on the page, nor one listed as waiting.
-    const taken = new Set([hereKey, ...waitingRows.map(place => place.key)])
-    const recent = [...new Map([...opened, ...pageRuns].filter(place => !taken.has(place.key)).map(place => [place.key, place])).values()].slice(0, RECENT_SHOWN)
+    // The runs last opened, then the newest, of the picked project (its sessions with no project too), not the one on the page;
+    // one that waits on the person drawn as it waits.
+    recentAtOpening.current ??= (() => {
+      const waits = new Map(waitingRows.map(place => [place.key, place]))
+      const ours = (place: Place) => scope === null || place.to?.projectId === scope || place.to?.projectId === SESSIONS_ID
+      const opened = readOpened().flatMap(key => known.get(key) ?? [])
+      const unique = new Map([...opened, ...pageRuns].filter(place => place.key !== hereKey && ours(place)).map(place => [place.key, place]))
+      return [...unique.values()].slice(0, RECENT_SHOWN).map((place, at) => ({ ...(waits.get(place.key) ?? place), hotkey: String(at) }))
+    })()
     const pageRows: Place[] = [{ segment: '', label: 'Overview', icon: LayoutDashboard }, ...pages].map(page => ({
       key: `page:${page.segment}`,
       mark: iconMark(page.icon ?? Blocks),
       name: page.label,
       to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
     }))
-    const projectRows: Place[] = projects
-      .filter(project => project.id !== scope)
-      .map(project => ({ key: `project:${project.id}`, mark: iconMark(Folder), name: label(project.id, project.name), to: { projectId: project.id, agentId: null } }))
+    // Every project, the picked one too, so its key is the same wherever the jump opens.
+    const hotkeys = projectHotkeys(projects.map(project => ({ id: project.id, name: project.label ?? project.name, addedAt: project.addedAt })))
+    const projectRows = projects.map((project): Place => {
+      const name = label(project.id, project.name)
+      const hotkey = hotkeys.get(project.id)
+      return {
+        key: `project:${project.id}`,
+        mark: <ProjectMark project={{ ...project, name }} small />,
+        name,
+        ...(hotkey !== undefined ? { hotkey } : {}),
+        to: { projectId: project.id, agentId: null },
+      }
+    })
+    // A project's repos open it: its own, and those added beside it in its sessions.
+    const repoMark = iconMark(FolderGit2)
+    const inProjects = projects.flatMap(project =>
+      [project.remote, ...(project.repos ?? [])].flatMap((address): Place[] =>
+        address === undefined ? [] : [{ key: `repo:${address.toLowerCase()}`, mark: repoMark, name: repoName(address), also: [address], meta: [label(project.id, project.name)], to: { projectId: project.id, agentId: null } }],
+      ),
+    )
+    // The others are offered to be added, where something adds them: one here by its folder, one only at an address cloned. An
+    // address that is a project's, or that a folder here has, is listed once, as that.
+    const listed = new Set([...inProjects.map(place => place.key), ...repos.flatMap(repo => (repo.folder !== undefined && repo.address !== undefined ? [`repo:${repo.address.toLowerCase()}`] : []))])
+    const toAdd = adder === undefined ? [] : repos.flatMap((repo): Place[] => {
+      if (repo.folder !== undefined) return [{ key: `repo:folder:${repo.folder}`, mark: repoMark, name: repo.label, also: [repo.folder, ...(repo.address !== undefined ? [repo.address] : []), ...(repo.detail !== undefined ? [repo.detail] : [])], meta: ['Add as a project'], add: { folder: repo.folder } }]
+      if (repo.address === undefined || listed.has(`repo:${repo.address.toLowerCase()}`)) return []
+      return [{ key: `repo:${repo.address.toLowerCase()}`, mark: iconMark(Cloud), name: repo.label, also: [repo.address, ...(repo.detail !== undefined ? [repo.detail] : [])], meta: ['Not on this computer', 'Add as a project'], add: { address: repo.address } }]
+    })
     const readRows = (read?.runs ?? []).filter(run => scope === null || run.projectId === scope).map(run => runPlace(run.projectId, run.projectName, run.agent))
     // What the read added while this was typed comes under what was shown; typed after it came, it is among the rest.
     const cameNow = read !== null && read.for === query
     const added = new Set(cameNow ? readRows.filter(place => !read.before.has(place.key)) : [])
     return jumpGroups<Place>(
       [
+        { label: RECENT, rows: recentAtOpening.current, limit: RECENT_SHOWN },
+        { label: 'Projects', rows: projectRows, limit: 10 },
         { label: 'Waiting on you', rows: waitingRows, limit: 5 },
-        { label: 'Recent', rows: recent, limit: RECENT_SHOWN },
         { label: 'Pages', rows: pageRows, limit: 10 },
-        { label: 'Projects', rows: projectRows, limit: 8 },
         { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
         ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
+        { label: 'Repos', rows: [...inProjects, ...toAdd], limit: 20 },
       ],
       query,
     )
     // The places are drawn from what the props say; `label` and `runPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, read, runs, waiting, pages, projects, scope, hereKey, found])
+  }, [open, query, read, runs, waiting, pages, projects, scope, hereKey, found, repos, adder])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
 
   // A pick lands on its page, which puts the focus where it puts it; closed without one, the focus is back where it was.
@@ -231,125 +322,147 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
   const pick = (place: Place) => {
     picked.current = true
     close(false)
-    go(place.to)
+    if (place.add) setAdding(place.add)
+    else go(place.to)
   }
+  const AddPanel = adder?.option.Panel
   const input = useRef<HTMLInputElement>(null)
 
   return (
-    <BaseDialog.Root
-      open={open}
-      onOpenChange={next => {
-        if (next) picked.current = false
-        close(next)
-      }}
-    >
-      <BaseDialog.Portal>
-        <BaseDialog.Backdrop className={BACKDROP_CLASS} />
-        <BaseDialog.Popup
-          data-overlay="dialog"
-          aria-label="Jump to"
-          initialFocus={input}
-          finalFocus={() => !picked.current}
-          className={cn(
-            'jump-popup fixed z-50 flex flex-col overflow-hidden border border-hairline bg-card text-card-foreground shadow-lg outline-none',
-            'md:top-24 md:left-1/2 md:w-[min(36rem,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-lg',
-            'max-md:inset-x-2 max-md:top-2 max-md:rounded-lg',
-            // Where no foot is drawn (a phone, a touch screen), the list ends 16 over the box's edge, as it starts under the field.
-            'max-md:pb-4 pointer-coarse:pb-4',
-            'origin-top transition-[opacity,scale] duration-180 data-[ending-style]:duration-120 data-[starting-style]:scale-97 data-[starting-style]:opacity-0 data-[ending-style]:scale-97 data-[ending-style]:opacity-0',
-          )}
-        >
-          <Autocomplete.Root
-            inline
-            open
-            mode="none"
-            items={groups}
-            value={query}
-            onValueChange={setQuery}
-            autoHighlight="always"
-            itemToStringValue={(place: Place) => place.name}
-            onItemHighlighted={(place: Place | undefined) => {
-              marked.current = place
-            }}
+    <>
+      {adder && AddPanel && adding !== null && (
+        <ModuleHostContext.Provider value={adder.host}>
+          <AddPanel {...adding} opener={before} onAdded={setAddedAt} onClose={() => setAdding(null)} />
+        </ModuleHostContext.Provider>
+      )}
+      <BaseDialog.Root
+        open={open}
+        onOpenChange={next => {
+          if (next) picked.current = false
+          close(next)
+        }}
+      >
+        <BaseDialog.Portal>
+          <BaseDialog.Backdrop className={BACKDROP_CLASS} />
+          <BaseDialog.Popup
+            data-overlay="dialog"
+            aria-label="Jump to"
+            initialFocus={input}
+            finalFocus={() => !picked.current}
+            className={cn(
+              'jump-popup fixed z-50 flex flex-col overflow-hidden border border-hairline bg-card text-card-foreground shadow-lg outline-none',
+              'md:top-24 md:left-1/2 md:w-[min(36rem,calc(100vw-2rem))] md:-translate-x-1/2 md:rounded-lg',
+              'max-md:inset-x-2 max-md:top-2 max-md:rounded-lg',
+              // Where no foot is drawn (a phone, a touch screen), the list ends 16 over the box's edge, as it starts under the field.
+              'max-md:pb-4 pointer-coarse:pb-4',
+              'origin-top transition-[opacity,scale] duration-180 data-[ending-style]:duration-120 data-[starting-style]:scale-97 data-[starting-style]:opacity-0 data-[ending-style]:scale-97 data-[ending-style]:opacity-0',
+            )}
           >
-            {/* The field's words 16 in and 16 over and under, its glyph on the rows' marks' edge, 12 before the words as before a row's name. */}
-            <div className="flex h-13 shrink-0 items-center gap-3 border-b border-hairline px-4">
-              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <Autocomplete.Input
-                ref={input}
-                // The caret is in the field as it is drawn: Base UI's `initialFocus` moves it a frame later, and a
-                // letter typed in that frame went to the box behind, which kept it and grew its send under the jump.
-                autoFocus
-                aria-label="Jump to"
-                placeholder="Jump to a session, a project or a page"
-                className="h-5 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground max-md:text-base"
-                onKeyDown={event => {
-                  const place = marked.current
-                  // Base UI leaves a key held with ⌘ or Ctrl to the page.
-                  if (!place || !pressed(event, 'newTab')) return
-                  window.open(hrefOf(place.to), '_blank', 'noopener')
-                }}
-              />
-              {/* Where the foot that says the keys is not drawn, a close to touch, pulled out by its own padding so its glyph ends on the inset. */}
-              <BaseDialog.Close
-                aria-label="Close"
-                className={cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), '-mr-1.5 hidden text-muted-foreground hover:text-foreground max-md:inline-flex pointer-coarse:inline-flex')}
-              >
-                <X className="size-4" aria-hidden />
-              </BaseDialog.Close>
-            </div>
-            {/* What a screen reader hears of the list; with nothing in it, the empty line says so. */}
-            <Autocomplete.Status className="sr-only">{count === 0 ? '' : count === 1 ? '1 place' : `${count} places`}</Autocomplete.Status>
-            {/* One height whatever it holds: the box keeps its size and its foot its place as a person types. */}
-            {/* The rows' fill 8 in from the box's edges, their marks and the groups' names 16 in, as the field's glyph. */}
-            <Autocomplete.List className="jump-list h-[min(26rem,60dvh)] scroll-py-2 overflow-y-auto overscroll-contain p-2 empty:hidden">
-              {(group: (typeof groups)[number]) => (
-                <Autocomplete.Group key={group.label} items={group.items} className="not-last:pb-2">
-                  <Autocomplete.GroupLabel className="flex h-8 items-center px-2 text-xs font-medium text-muted-foreground">{group.label}</Autocomplete.GroupLabel>
-                  <Autocomplete.Collection>
-                    {(place: Place) => (
-                      <Autocomplete.Item
-                        key={place.key}
-                        value={place}
-                        render={<a href={hrefOf(place.to)} onClick={inPlace(() => pick(place))} />}
-                        // A name too long for one line goes on to a second: 36 high with one line, 56 with two; on a phone 44 and 64.
-                        className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-sm outline-none select-none max-md:py-3 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                      >
-                        {/* The mark and the facts on the name's first line. */}
-                        <span aria-hidden className="flex h-5 w-4 shrink-0 items-center justify-center">
-                          {place.mark}
+            <Autocomplete.Root
+              inline
+              open
+              mode="none"
+              items={groups}
+              value={query}
+              onValueChange={setQuery}
+              autoHighlight="always"
+              itemToStringValue={(place: Place) => place.name}
+              onItemHighlighted={(place: Place | undefined) => {
+                marked.current = place
+              }}
+            >
+              {/* The field's words 16 in and 16 over and under, its glyph on the rows' marks' edge, 12 before the words as before a row's name. */}
+              <div className="flex h-13 shrink-0 items-center gap-3 border-b border-hairline px-4">
+                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <Autocomplete.Input
+                  ref={input}
+                  // The caret is in the field as it is drawn: Base UI's `initialFocus` moves it a frame later, and a
+                  // letter typed in that frame went to the box behind, which kept it and grew its send under the jump.
+                  autoFocus
+                  aria-label="Jump to"
+                  placeholder="Jump to a session, a project, a page or a repo"
+                  className="h-5 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground max-md:text-base"
+                  onKeyDown={event => {
+                    const place = marked.current
+                    // Base UI leaves a key held with ⌘ or Ctrl to the page. A repo to add has no page.
+                    if (!place?.to || !pressed(event, 'newTab')) return
+                    window.open(hrefOf(place.to), '_blank', 'noopener')
+                  }}
+                />
+                {/* Where the foot that says the keys is not drawn, a close to touch, pulled out by its own padding so its glyph ends on the inset. */}
+                <BaseDialog.Close
+                  aria-label="Close"
+                  className={cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), '-mr-1.5 hidden text-muted-foreground hover:text-foreground max-md:inline-flex pointer-coarse:inline-flex')}
+                >
+                  <X className="size-4" aria-hidden />
+                </BaseDialog.Close>
+              </div>
+              {/* What a screen reader hears of the list; with nothing in it, the empty line says so. */}
+              <Autocomplete.Status className="sr-only">{count === 0 ? '' : count === 1 ? '1 place' : `${count} places`}</Autocomplete.Status>
+              {/* One height whatever it holds: the box keeps its size and its foot its place as a person types. */}
+              {/* The rows' fill 8 in from the box's edges, their marks and the groups' names 16 in, as the field's glyph. */}
+              <Autocomplete.List className="jump-list h-[min(26rem,60dvh)] scroll-py-2 overflow-y-auto overscroll-contain p-2 empty:hidden">
+                {(group: (typeof groups)[number]) => (
+                  <Autocomplete.Group key={group.label} items={group.items} className="not-last:pb-2">
+                    {group.label === RECENT ? (
+                      // Whose they are, at the heading's end: the picked project's, else every project's.
+                      <div className="flex h-8 items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
+                        <Autocomplete.GroupLabel className="font-medium">{group.label}</Autocomplete.GroupLabel>
+                        <span data-whose className="flex min-w-0 items-center gap-1.5">
+                          {scopeProject && <ProjectMark project={{ ...scopeProject, name: label(scopeProject.id, scopeProject.name) }} small />}
+                          <span className="truncate">{scopeProject ? label(scopeProject.id, scopeProject.name) : 'All projects'}</span>
                         </span>
-                        {/* What was typed stands out in the name, so a person sees why the row is there. */}
-                        <span data-name className="min-w-0 flex-1 line-clamp-2">
-                          {foundParts(place.name, query).map((part, index) => (part.found ? <strong key={index} className="font-semibold">{part.text}</strong> : part.text))}
-                        </span>
-                        {place.meta?.some(Boolean) && <Facts oneLine facts={place.meta} className="max-w-[45%] shrink-0 text-xs leading-5 text-muted-foreground" />}
-                      </Autocomplete.Item>
+                      </div>
+                    ) : (
+                      <Autocomplete.GroupLabel className="flex h-8 items-center px-2 text-xs font-medium text-muted-foreground">{group.label}</Autocomplete.GroupLabel>
                     )}
-                  </Autocomplete.Collection>
-                  {group.more > 0 && <p className="flex h-8 items-center px-2 text-xs text-muted-foreground">{group.more} more: keep typing</p>}
-                </Autocomplete.Group>
-              )}
-            </Autocomplete.List>
-            {/* Where no foot is drawn, over the list's last 32 above the box's 16: what goes on under it fades out, so the list says it goes on. */}
-            <div aria-hidden className="jump-fade pointer-events-none absolute inset-x-0 bottom-4 hidden h-8 bg-gradient-to-t from-card to-transparent max-md:block pointer-coarse:block" />
-            {/* On the rows' edge, where the first row's mark would be. */}
-            <Autocomplete.Empty className="flex h-[min(26rem,60dvh)] items-start px-4 py-3 text-sm text-muted-foreground empty:hidden">Nothing matches “{query}”</Autocomplete.Empty>
-            {/* Its keys 16 in from the band's every edge, as the field is in the band at the top. */}
-            <div className="flex h-13 shrink-0 items-center gap-4 border-t border-hairline px-4 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden">
-              <span className="flex items-center gap-1.5">
-                <KeyCaps keys={['Enter']} /> Go
-              </span>
-              <span className="flex items-center gap-1.5">
-                <KeyCaps keys={shortcutKeys('newTab')} /> New tab
-              </span>
-              <span className="flex items-center gap-1.5">
-                <KeyCaps keys={['Esc']} /> Close
-              </span>
-            </div>
-          </Autocomplete.Root>
-        </BaseDialog.Popup>
-      </BaseDialog.Portal>
-    </BaseDialog.Root>
+                    <Autocomplete.Collection>
+                      {(place: Place) => (
+                        <Autocomplete.Item
+                          key={place.key}
+                          value={place}
+                          render={place.to ? <a href={hrefOf(place.to)} onClick={inPlace(() => pick(place))} /> : <div onClick={() => pick(place)} />}
+                          // A name too long for one line goes on to a second: 36 high with one line, 56 with two; on a phone 44 and 64.
+                          className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 text-sm outline-none select-none max-md:py-3 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                        >
+                          {/* The mark and the facts on the name's first line. */}
+                          <span aria-hidden className="flex h-5 w-4 shrink-0 items-center justify-center">
+                            {place.mark}
+                          </span>
+                          {/* What was typed stands out in the name, so a person sees why the row is there. */}
+                          <span data-name className="min-w-0 flex-1 line-clamp-2">
+                            {foundParts(place.name, query).map((part, index) => (part.found ? <strong key={index} className="font-semibold">{part.text}</strong> : part.text))}
+                          </span>
+                          {place.meta?.some(Boolean) && <Facts oneLine facts={place.meta} className="max-w-[45%] shrink-0 text-xs leading-5 text-muted-foreground" />}
+                          {/* Its short key: typed, and Enter goes there. */}
+                          {place.hotkey !== undefined && <KeyCaps keys={[place.hotkey]} />}
+                        </Autocomplete.Item>
+                      )}
+                    </Autocomplete.Collection>
+                    {group.more > 0 && <p className="flex h-8 items-center px-2 text-xs text-muted-foreground">{group.more} more: keep typing</p>}
+                  </Autocomplete.Group>
+                )}
+              </Autocomplete.List>
+              {/* Where no foot is drawn, over the list's last 32 above the box's 16: what goes on under it fades out, so the list says it goes on. */}
+              <div aria-hidden className="jump-fade pointer-events-none absolute inset-x-0 bottom-4 hidden h-8 bg-gradient-to-t from-card to-transparent max-md:block pointer-coarse:block" />
+              {/* On the rows' edge, where the first row's mark would be. */}
+              <Autocomplete.Empty className="flex h-[min(26rem,60dvh)] items-start px-4 py-3 text-sm text-muted-foreground empty:hidden">Nothing matches “{query}”</Autocomplete.Empty>
+              {/* Its keys 16 in from the band's every edge, as the field is in the band at the top. */}
+              <div className="flex h-13 shrink-0 items-center gap-4 border-t border-hairline px-4 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden">
+                <span className="flex items-center gap-1.5">
+                  <KeyCaps keys={['Enter']} /> Go
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <KeyCaps keys={shortcutKeys('newTab')} /> New tab
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <KeyCaps keys={['Esc']} /> Close
+                </span>
+              </div>
+            </Autocomplete.Root>
+          </BaseDialog.Popup>
+        </BaseDialog.Portal>
+      </BaseDialog.Root>
+    </>
   )
 }

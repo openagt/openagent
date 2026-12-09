@@ -69,7 +69,7 @@ function Jump() {
       waiting={[{ projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'run', run: 'r1', words: 'Needs answer', title: 'Ask which colour the login page should be', mark: 'question' }]}
       runs={[jumpRun('r2', 'Move the cart to a page of its own', { pr: { number: 42, url: '' } }), jumpRun('r3', 'Commit a login page with session cookies'), { ...jumpRun('r4', 'Write the first post'), projectId: 'blog', projectName: 'blog' }]}
       pages={[{ segment: 'tickets', label: 'Tickets' }, { segment: 'agents', label: 'Agents' }]}
-      projects={['shop', 'blog'].map(name => ({ id: name, path: `/${name}`, addedAt: '2026-01-01T00:00:00.000Z', name }))}
+      projects={['shop', 'blog', 'shop-admin'].map((name, at) => ({ id: name, path: `/${name}`, addedAt: `2026-0${at + 1}-01T00:00:00.000Z`, name }))}
       scope={null}
       here={{ projectId: null, agentId: null }}
       hrefOf={() => '#'}
@@ -924,7 +924,7 @@ export const PREVIEWS: Preview[] = [
     path: 'patterns/jump.html',
     group: 'Patterns',
     name: 'Jump',
-    subtitle: '⌘K or Ctrl+K: what waits on you, the recent runs, the pages, the projects',
+    subtitle: '⌘K or Ctrl+K: the recent sessions and the projects, each with its short key, what else waits on you, the pages, the repos',
     width: 900,
     height: 560,
     node: <Jump />,
