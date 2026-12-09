@@ -31,15 +31,15 @@ import { ImageTiles } from './ImageTiles.js'
 import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from '../lib/box-images.js'
 
 /**
- * The message box, as Claude Code's (DECISIONS.md, his pick): the raised surface with the hairline,
- * holding only the +, the text and the send. Where the agent starts is a row above it, how it runs a
+ * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
+ * (`--box-edge`, `--box-shadow`, tailwind.css), holding only the +, the text and the send. Where the agent starts is a row above it, how it runs a
  * row under it. It is focused almost all the time it is on screen, so focus is quiet, as Claude Code
  * web's box (his pick, over a 2 wide edge in the focus colour and over shadcn's ring): no ring and no
- * colour. With the keyboard in it, or in the menu its + opened, its hairline is a step brighter and
- * its shadow a step deeper; the caret says the rest, and the +'s own ring stands alone.
+ * colour. With the keyboard in it, or in the menu its + opened, its shadow is a step deeper, and on
+ * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone.
  */
 const BOX =
-  '[view-transition-name:composer] flex flex-col rounded-box border border-hairline bg-card shadow-lg transition-[border-color,box-shadow] focus-within:border-hairline-strong focus-within:shadow-lift has-[[aria-expanded=true]]:border-hairline-strong has-[[aria-expanded=true]]:shadow-lift'
+  '[view-transition-name:composer] flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-200 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
 
 /** A box whose caller adds no line of its own to the menu. */
 const NO_SETUP: SessionSetup = { lines: null, said: '' }

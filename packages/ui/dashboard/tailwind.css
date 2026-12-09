@@ -202,6 +202,25 @@
   --primary-foreground: var(--color-neutral-950);
 }
 
+/* A sent message and the message box, as Claude Code on the web draws them (his picks, 12-09,
+   measured there on light): the message a faint fill with no edge; the box a thin edge and a wide
+   soft shadow, which deepens with the caret in it. Dark has no page to shade, so its box's edge
+   brightens instead, over a deep shadow. */
+:root {
+  --sent: rgb(0 0 0 / 5%);
+  --box-edge: rgb(0 0 0 / 12%);
+  --box-edge-lit: rgb(0 0 0 / 12%);
+  --box-shadow: 0 4px 20px rgb(0 0 0 / 3.5%);
+  --box-shadow-lit: 0 4px 20px rgb(0 0 0 / 7.5%);
+}
+:root.dark {
+  --sent: rgb(255 255 255 / 8%);
+  --box-edge: rgb(255 255 255 / 10%);
+  --box-edge-lit: rgb(255 255 255 / 20%);
+  --box-shadow: 0 0 #0000;
+  --box-shadow-lit: 0 6px 24px rgb(0 0 0 / 60%);
+}
+
 /* A menu's surface (dropdowns, selects, the composer's suggestions), as Claude Code on the web
    draws its menus in each mode (his asks, 2026-11-27, measured there), in the theme's own colours:
    solid, the theme's card on light with a hairline and a light shadow for an edge (a white menu on

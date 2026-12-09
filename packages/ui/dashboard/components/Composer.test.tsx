@@ -628,10 +628,10 @@ describe('the box', () => {
     expect(await screen.findByRole('menuitem', { name: /^File from / })).toBeTruthy()
   })
 
-  test('with the keyboard in it, or in the menu its + opened, its hairline is a step brighter and its shadow a step deeper: no ring, and no colour', () => {
+  test('with the keyboard in it, or in the menu its + opened, its edge and its shadow are the lit ones: no ring, and no colour', () => {
     renderComposer()
     const cls = box().className.split(' ')
-    expect(cls).toEqual(expect.arrayContaining(['border-hairline', 'shadow-lg', 'focus-within:border-hairline-strong', 'focus-within:shadow-lift', 'has-[[aria-expanded=true]]:border-hairline-strong', 'has-[[aria-expanded=true]]:shadow-lift']))
+    expect(cls).toEqual(expect.arrayContaining(['border-(--box-edge)', 'shadow-(--box-shadow)', 'focus-within:border-(--box-edge-lit)', 'focus-within:shadow-(--box-shadow-lit)', 'has-[[aria-expanded=true]]:border-(--box-edge-lit)', 'has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)']))
     expect(cls.filter(c => c.includes('outline') || c.includes('ring') || c.includes('border-primary'))).toEqual([])
   })
 
