@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -35,9 +35,9 @@ function issue(number: number, over: Record<string, unknown> = {}): Record<strin
   return { id: `I_${number}`, number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Something.', createdAt: BEFORE, comments: { nodes: [] }, ...over }
 }
 
-/** GitHub's answer to the one read: the open pull requests and issues, and the ones closed last. */
-const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[] = [], closed: { prs?: Record<string, unknown>[]; issues?: Record<string, unknown>[] } = {}): unknown => ({
-  data: { repository: { issues: { nodes: issues }, pullRequests: { nodes: prs }, closedIssues: { nodes: closed.issues ?? [] }, closedPullRequests: { nodes: closed.prs ?? [] } } },
+/** GitHub's answer to the one read: the open pull requests and issues, the ones closed last, and the discussions changed last. */
+const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[] = [], closed: { prs?: Record<string, unknown>[]; issues?: Record<string, unknown>[] } = {}, discussions: Record<string, unknown>[] = []): unknown => ({
+  data: { repository: { url: 'https://github.com/o/r', issues: { nodes: issues }, pullRequests: { nodes: prs }, closedIssues: { nodes: closed.issues ?? [] }, closedPullRequests: { nodes: closed.prs ?? [] }, discussions: { nodes: discussions } } },
 })
 
 const comment = (login: string, body: string, createdAt: string, association = 'OWNER', id = `C-${login}`) => ({ id, author: { login }, authorAssociation: association, body, createdAt, url: `https://github.com/o/r/pull/1#c-${login}` })
@@ -1119,6 +1119,109 @@ test("vikejs/vike#3858: a working session with no project, whose agent made a se
     prs = [request(3858, fromFork, [asked(3858, '2026-12-08T09:00:00Z')])]
     const ended: RunCard = { ...session, status: 'done', endedAt: '2026-12-08T08:40:00.000Z', turnStartedAt: '2026-12-08T08:35:00.000Z', caller: { ...session.caller, copyPrs: [{ repo: 'vike', number: 3857, url: `${repo}/pull/3857` }, { repo: 'vike', number: 3858, url: `${repo}/pull/3858`, branch: 'agent-previous-page-context-hydration' }] } }
     assert.deepEqual(who(await look('b.json', [ended], '2026-12-08T09:01:00Z')), [id])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+/** A discussion's comment, or a reply, as GitHub answers it: by its id, at the repository's address. */
+const discussionComment = (login: string, body: string, createdAt: string, association: string, id: number, replies?: Record<string, unknown>[]) => ({
+  id: `DC_${id}`, author: { login }, authorAssociation: association, body, createdAt, lastEditedAt: null, url: `https://github.com/o/r/discussions/3869#discussioncomment-${id}`, ...(replies !== undefined ? { replies: { nodes: replies } } : {}),
+})
+
+/** A discussion as GitHub answers it, at the organization's address as it gives an organization's discussion, a question from someone outside, its comments said. */
+const discussion = (comments: Record<string, unknown>[], over: Record<string, unknown> = {}) => ({
+  id: 'D_3869', number: 3869, title: 'Benchmark review', closed: false, isAnswered: false, updatedAt: AFTER, author: { login: 'fdumay' }, authorAssociation: 'NONE', body: 'Is this setup the one you recommend?', createdAt: BEFORE, lastEditedAt: null, url: 'https://github.com/orgs/o/discussions/3869', comments: { nodes: comments }, ...over,
+})
+
+/** vikejs/vike#3869's shape: a maintainer's answer, the asker's reply under it, then the maintainer's call, a reply in that thread. */
+const VIKE_3869 = [
+  discussionComment('brillout', 'Hono might not be needed.', BEFORE, 'MEMBER', 1, [
+    discussionComment('fdumay', 'Where would I put the routes then?', AFTER, 'NONE', 2),
+    discussionComment('brillout', '@brillout-agent answer', AFTER, 'MEMBER', 3),
+  ]),
+]
+
+test("a maintainer's call in a discussion, a reply under a comment, starts a run for the discussion, by the repository's address, told to answer in that comment's thread; the asker's words are no call, and an agent's reply in the thread answers it (vikejs/vike#3869)", () => {
+  const threads = parseThreads(answer([], [], {}, [discussion(VIKE_3869)]), { agents: ['brillout-agent'] })
+  const [read] = threads
+  assert.equal(read?.kind, 'discussion')
+  assert.equal(read?.url, 'https://github.com/o/r/discussions/3869', "the repository's address, as its comments have, not the organization's")
+  assert.deepEqual(read?.calls.map(c => [c.by, c.thread, c.named]), [['brillout', 'https://github.com/o/r/discussions/3869#discussioncomment-1', 'brillout-agent']])
+  assert.deepEqual(read?.talk.map(c => c.by), ['brillout'], "the maintainer's first answer is talk; the asker's reply is nobody's to the agent")
+
+  const [started] = answersFor(threads, [], 'this-box', SINCE)
+  assert.deepEqual(told([started!]), [
+    {
+      for: 'https://github.com/o/r/discussions/3869',
+      text: `You are called on discussion #3869 (https://github.com/o/r/discussions/3869), "Benchmark review":\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-3):\n@brillout-agent answer\n\n${discussionLine(3869)}`,
+      seen: ['DC_3'],
+      by: 'brillout',
+      named: 'brillout-agent',
+    },
+  ])
+  assert.match(discussionLine(3869), /github comment 3869 --reply-to <that comment's address>/)
+  assert.deepEqual(started!.owed, [{ url: 'https://github.com/o/r/discussions/3869#discussioncomment-3', said: '@brillout on #3869: @brillout-agent answer' }])
+
+  // Once started, the run is the discussion's: the caller's next words reach it while it works; the asker's do not.
+  const working = (({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const, turnStartedAt: SINCE }))(forThread('rd', 'https://github.com/o/r/discussions/3869'))
+  const later = parseThreads(answer([], [], {}, [discussion([{ ...VIKE_3869[0]!, replies: { nodes: [...(VIKE_3869[0]!['replies'] as { nodes: unknown[] }).nodes, discussionComment('brillout', 'Keep it short.', '2026-10-19T11:05:00Z', 'MEMBER', 4), discussionComment('fdumay', 'Thanks!', '2026-10-19T11:06:00Z', 'NONE', 5)] } }])]), { agents: ['brillout-agent'] })
+  assert.deepEqual(answersFor(later, [working], 'this-box', SINCE, [{ run: 'rd', since: SINCE, keys: ['DC_3@' + AFTER] }]).map(a => a.text), ['New on discussion #3869 (https://github.com/o/r/discussions/3869):\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-4):\nKeep it short.'])
+
+  // The agent's reply in the thread of the comment it was called in answers the call; one in another thread does not.
+  const call = read!.calls[0]!
+  const reply = (thread: string) => ({ by: 'brillout-agent', body: 'Put them in +server.ts.\n\n<!-- openagent -->', at: '2026-10-19T11:10:00Z', thread })
+  assert.notEqual(answeredBy({ url: call.url! }, call, [reply('https://github.com/o/r/discussions/3869#discussioncomment-1')], 'brillout-agent'), undefined)
+  assert.equal(answeredBy({ url: call.url! }, call, [reply('https://github.com/o/r/discussions/3869#discussioncomment-9')], 'brillout-agent'), undefined)
+  const answeredThreads = parseThreads(answer([], [], {}, [discussion([{ ...VIKE_3869[0]!, replies: { nodes: [discussionComment('brillout-agent', 'Put them in +server.ts.\n\n<!-- openagent -->', '2026-10-19T11:10:00Z', 'NONE', 6)] } }])]))
+  assert.deepEqual(answeredThreads[0]?.replies.map(r => r.thread), ['https://github.com/o/r/discussions/3869#discussioncomment-1'], "an agent's reply is read with its thread")
+})
+
+test("a discussion's own text that calls the agent is a call; a closed discussion, or one marked answered, is said so; no address of the repository: the discussion's own", () => {
+  const opened = discussion([], { author: { login: 'rom' }, authorAssociation: 'OWNER', body: '/agent compare the two setups', createdAt: AFTER })
+  assert.deepEqual(answersFor(parseThreads(answer([], [], {}, [opened])), [], 'this-box', SINCE).map(a => a.text.split('\n').slice(0, 2)), [['You are called on discussion #3869 (https://github.com/o/r/discussions/3869), "Benchmark review":', '- @rom opened it (https://github.com/o/r/discussions/3869):']])
+  assert.deepEqual(answersFor(parseThreads(answer([], [], {}, [{ ...opened, closed: true }])), [], 'this-box', SINCE).map(a => a.text.split('\n')[0]), ['You are called on discussion #3869 (https://github.com/o/r/discussions/3869), closed, "Benchmark review":'])
+  assert.deepEqual(answersFor(parseThreads(answer([], [], {}, [{ ...opened, isAnswered: true }])), [], 'this-box', SINCE).map(a => a.text.split('\n')[0]), ['You are called on discussion #3869 (https://github.com/o/r/discussions/3869), answered, "Benchmark review":'])
+  const bare = { data: { repository: { discussions: { nodes: [opened] } } } }
+  assert.equal(parseThreads(bare)[0]?.url, 'https://github.com/orgs/o/discussions/3869')
+})
+
+test("a look lists the discussions changed last, and reads one whole only when it changed since, every page of it: a call in a reply under its first comment, of more than a page, is found; what counts of it is kept, and nothing is read of it again until it changes (#2631)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-discussions-'))
+  try {
+    const cache = join(dir, 'replies.json')
+    let updatedAt = AFTER
+    const calls: string[][] = []
+    // A discussion of 150 comments: the call is a reply under the first, on the first page; the second page has the rest.
+    const comments = [discussionComment('dani', 'First answer.', BEFORE, 'NONE', 1, [discussionComment('brillout', '@brillout-agent answer', AFTER, 'MEMBER', 3)]), ...Array.from({ length: 149 }, (_, i) => discussionComment('fan', `+1 #${i}`, BEFORE, 'NONE', 100 + i, []))]
+    const pages = [comments.slice(0, 100), comments.slice(100)]
+    const gh: GhRunner = async args => {
+      calls.push(args)
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+      if (args[3]!.startsWith('query=mutation')) return '{}'
+      if (!args.includes('number=3869')) return JSON.stringify(answer([], [], {}, [{ number: 3869, updatedAt }]))
+      const page = args.includes('after=c1') ? 1 : 0
+      return JSON.stringify({ data: { repository: { discussion: discussion(pages[page]!, { updatedAt, comments: { pageInfo: { hasNextPage: page === 0, endCursor: 'c1' }, nodes: pages[page] } }) } } })
+    }
+    let now = 1_000_000
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) })
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/discussions/3869'])
+    assert.deepEqual(calls.filter(c => c.includes('number=3869')).map(c => c.slice(0, -1)), [discussionArgs(3869).slice(0, -1), discussionArgs(3869, 'c1').slice(0, -1)], 'read whole, page after page')
+
+    // Nothing changed in it: the next whole read reads it no more, and still finds the call, from what it kept.
+    calls.length = 0
+    now += WHOLE_READ_EVERY_MS
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/discussions/3869'])
+    assert.equal(calls.filter(c => c.includes('number=3869')).length, 0)
+    const kept = JSON.stringify(JSON.parse(await readFile(cache, 'utf8')).discussions)
+    assert.ok(kept.includes('@brillout-agent answer') && !kept.includes('+1 #'), "what counts is kept, not everyone's words")
+
+    // It changed: read whole again.
+    calls.length = 0
+    now += WHOLE_READ_EVERY_MS
+    updatedAt = '2026-10-19T11:30:00Z'
+    await look()
+    assert.equal(calls.filter(c => c.includes('number=3869')).length, 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

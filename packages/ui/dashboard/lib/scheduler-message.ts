@@ -8,7 +8,7 @@ import { fromScheduler } from './who-acted.js'
 // a line, `- @suleimansh commented (<url>):` and the comment's words under it. A text read as no such thing is shown
 // as it was sent.
 
-/** Where an item is: a pull request or an issue by its number, or a file and its line; and its address on GitHub. */
+/** Where an item is: a pull request, an issue or a discussion by its number, or a file and its line; and its address on GitHub. */
 export interface NewsPlace {
   label: string
   url?: string
@@ -42,13 +42,13 @@ export interface SchedulerNews {
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 
 /** A thread's head: `New on your pull request #2618 (<url>):`, `On issue #7 (<url>), closed, since your last turn began:`, `You are called on issue #7 (<url>), "Title":`. */
-const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue) #(\d+) \((\S+)\).*:$/
+const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|discussion) #(\d+) \((\S+)\).*:$/
 
 /** The head of the comments the agent was handed and has not cleared, said again once it ended. */
 const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 
-/** What the agent is told after commits someone pushed: how it reviews them. Its words are the agent's, not news. */
-const REVIEW = 'Review the commits above on your own'
+/** What the agent is told after commits someone pushed, how it reviews them, and after a call in a discussion, how it answers there. Its words are the agent's, not news. */
+const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
@@ -69,7 +69,7 @@ function lineCommentPlace(where: string, url: string): NewsPlace {
   return { label: line !== undefined ? `${file}:${line}` : file, url, path: path! }
 }
 
-const threadLabel = (kind: string, number: string): string => `${kind === 'pull request' ? 'PR' : 'issue'} #${number}`
+const threadLabel = (kind: string, number: string): string => `${kind === 'pull request' ? 'PR' : kind} #${number}`
 
 /** A check by its name, a link to its page when it has one (GitHub may give none: `no link`). */
 const check = (name: string, url: string): string => (/^https?:\/\//.test(url) ? `[${name.replace(/[[\]]/g, '\\$&')}](${url})` : `"${name}"`)
@@ -84,7 +84,7 @@ export function newsItems(text: string): NewsItem[] | undefined {
   let reminder = false
   // The words being read, line by line, until the next item.
   let words: string[] | undefined
-  // In what the agent is told after commits: no news until the next head.
+  // In what the agent is told after commits, or after a discussion's call: no news until the next head.
   let skipping = false
   const close = (): void => {
     const last = items.at(-1)
@@ -111,7 +111,7 @@ export function newsItems(text: string): NewsItem[] | undefined {
       items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
       continue
     }
-    if (line.startsWith(REVIEW)) {
+    if (FOR_THE_AGENT.some(words => line.startsWith(words))) {
       close()
       skipping = true
       continue
@@ -169,9 +169,9 @@ function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string
   const address = / \((https:\/\/\S+)\)$/.exec(body)
   if (!address) return body
   const url = address[1]!
-  // The place says the thread by the address: a pull request's or an issue's.
-  const thread = /\/(pull|issues)\/(\d+)/.exec(url)
-  if (item.place.path === undefined && thread) item.place = { label: threadLabel(thread[1] === 'pull' ? 'pull request' : 'issue', thread[2]!), url }
+  // The place says the thread by the address: a pull request's, an issue's or a discussion's.
+  const thread = /\/(pull|issues|discussions)\/(\d+)/.exec(url)
+  if (item.place.path === undefined && thread) item.place = { label: threadLabel({ pull: 'pull request', issues: 'issue', discussions: 'discussion' }[thread[1]!]!, thread[2]!), url }
   else item.place = { ...item.place, url }
   return body.slice(0, address.index)
 }

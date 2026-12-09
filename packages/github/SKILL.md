@@ -25,7 +25,7 @@ An account that cannot write to the project pushes to its own fork, and its pull
 
 A pull request whose body has a line `Closes #<number>` closes that issue when it merges.
 
-## Commenting on an issue or a pull request
+## Commenting on an issue, a pull request or a discussion
 
 ```
 github comment <number> --body "<text>"
@@ -39,9 +39,15 @@ To answer a line comment of a pull request (a reviewer's comment on a file and a
 github comment <pull request number> --reply-to <the line comment's url, …#discussion_r<id>, or its id> --body "<text>"
 ```
 
+`<number>` may be a discussion's (GitHub Discussions): the comment goes there. To answer a comment of a discussion, or a reply to one, in its thread, where its writer reads it:
+
+```
+github comment <discussion number> --reply-to <the comment's url, …#discussioncomment-<id>, or its id> --body "<text>"
+```
+
 ### Answers go where the question was asked
 
-When your work answers a question or a request someone wrote on GitHub (you were started from a link to an issue, a pull request, a comment or a line comment, or your task names one), post the answer there, not only in your final message: whoever asked reads GitHub, not your chat. Say what you found and what you did or did not change, also when the answer is that nothing changes, such as "a better type cannot replace the `!` here, because …". A line comment's question is answered in its own thread (`--reply-to`), anything else with a comment on its issue or pull request.
+When your work answers a question or a request someone wrote on GitHub (you were started from a link to an issue, a pull request, a comment or a line comment, or your task names one), post the answer there, not only in your final message: whoever asked reads GitHub, not your chat. Say what you found and what you did or did not change, also when the answer is that nothing changes, such as "a better type cannot replace the `!` here, because …". A line comment's question is answered in its own thread (`--reply-to`), a discussion comment's in its thread too (`--reply-to`), anything else with a comment on its issue, pull request or discussion.
 
 ## Reading pull requests and issues
 

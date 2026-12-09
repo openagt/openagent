@@ -17,6 +17,17 @@ test('a new session: what its check found, a comment with its words, none of wha
   })
 })
 
+test('a new session for a call in a discussion: the reply that called, without how the agent answers there; a reminder of a discussion comment (#2631)', () => {
+  const url = 'https://github.com/vikejs/vike/discussions/3869'
+  const found = `${FOUND}\nYou are called on discussion #3869 (${url}), "Benchmark review":\n- @brillout commented (${url}#discussioncomment-20259474):\n@brillout-agent answer\n\nAnswer in the discussion, in the thread of the comment that called you, where its writer reads it: \`github comment 3869 --reply-to <that comment's address> --body "<text>"\`; a call in the discussion's own text, with no --reply-to.`
+  expect(schedulerNews(driver({ type: 'start', prompt: '/reply', attached: found, found, by: scheduler }))).toEqual({
+    items: [{ kind: 'words', login: 'brillout', did: 'commented', place: { label: 'discussion #3869', url: `${url}#discussioncomment-20259474` }, body: '@brillout-agent answer' }],
+  })
+  expect(newsItems(`On GitHub, you were handed these and have not cleared them:\n- @brillout on #3869: @brillout-agent answer (${url}#discussioncomment-20259474)`)).toEqual([
+    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'discussion #3869', url: `${url}#discussioncomment-20259474` }, body: '@brillout-agent answer' },
+  ])
+})
+
 test("an ended session woken: red checks and a conflict, GitHub's, one item of a line each, a check linked when GitHub gave a link", () => {
   const e = driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\nOn your pull request #2589 (${PR}), since your last turn began:\n- The check "build" failed (https://ci.example/1).\n- The check "lint" failed (no link).\n- The checks "a" (https://ci.example/a) and "b" (no link) failed.\n- It conflicts with main, which moved since.`, by: scheduler })
   expect(schedulerNews(e)?.items).toEqual([
