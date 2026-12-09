@@ -68,7 +68,7 @@ test("a Stop and what a person says to a run go to the host the run is on: the f
   }
 })
 
-test("what the session box's controls changed goes with the message to the run's host, as one slice per module; anything else is refused", async () => {
+test("what the session box's controls changed goes with the message to the run's host, as one slice per module beside the run's level and host, each a word; anything else is refused", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -81,8 +81,14 @@ test("what the session box's controls changed goes with the message to the run's
     const options = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
     assert.deepEqual(await sendMessage(id, 'compare with it', HERE, null, { options }), { ok: true })
     assert.deepEqual(lines, [{ kind: 'message', text: 'compare with it', options }])
+    // The session's options whole, as its box sends them, of a session started to open a pull request: its level a word,
+    // beside the slices, its Context changed for this message (#2598).
+    const session = { publish: 'pr' as const, 'agent-driver': { driver: 'claude-code', model: 'opus', context: 200_000 }, 'git-branches': { base: 'main' } }
+    assert.deepEqual(await sendMessage(id, 'keep less', HERE, null, { options: session }), { ok: true })
+    assert.deepEqual(lines[1], { kind: 'message', text: 'keep less', options: session })
     assert.deepEqual(await sendMessage(id, 'compare', HERE, null, { options: ['vike'] as never }), { ok: false, error: 'Options are one slice per module.' })
-    assert.equal(lines.length, 1)
+    assert.deepEqual(await sendMessage(id, 'compare', HERE, null, { options: { publish: 2 } as never }), { ok: false, error: 'Options are one slice per module.' })
+    assert.equal(lines.length, 2)
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

@@ -825,8 +825,9 @@ test("a message changes a session's Context from it on (#2598): sent while it wo
   try {
     const caps: (number | undefined)[] = []
     // While the first prompt runs, the person sends a message with another Context: the prompt it becomes goes with its cap.
+    // The box sends the session's options whole: its level, a word, with them.
     const driver = capsDriver(caps, async (cwd, i) => {
-      if (i === 0) await appendInbox(inboxPath(cwd), { kind: 'message', text: 'keep less', options: { 'agent-driver': { context: 200_000 } } })
+      if (i === 0) await appendInbox(inboxPath(cwd), { kind: 'message', text: 'keep less', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 200_000 } } })
     })
     const run = await runCommand(repo, { prompt: 'read some', driver, now: () => NOW, modules: testModules() })
     assert.equal(run.status, 'done')
@@ -841,7 +842,7 @@ test("a message changes a session's Context from it on (#2598): sent while it wo
     assert.deepEqual(caps, [undefined, undefined])
     // What waited for it: the first line's Context goes with the resume, a later line's from that line on.
     caps.length = 0
-    await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'less again', options: { 'agent-driver': { context: 300_000 } } })
+    await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'less again', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 300_000 } } })
     await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'and less still', options: { 'agent-driver': { context: 200_000 } } })
     await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, modules: testModules() })
     assert.deepEqual(caps, [300_000, 200_000])

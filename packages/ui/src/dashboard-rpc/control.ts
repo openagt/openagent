@@ -6,6 +6,7 @@ import { runRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { isRunId } from '../store/index.js'
 import { withAgentLock } from '../agent-locks.js'
+import { isRunOptions } from '../daemon-runtime.js'
 import type { RunOptions } from '@openagt/hooks'
 import type {
   DeleteAgentResult,
@@ -63,7 +64,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   const level = publish ?? undefined
   if (level !== undefined && !isPublishPick(level)) return { ok: false, error: 'unknown publish level' }
   const options = sent?.options
-  if (options !== undefined && !isOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
+  // The session's options whole, as its box holds them: a level a session was started with (`publish`) goes too.
+  if (options !== undefined && !isRunOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
   const id = typeof sent?.id === 'string' && sent.id !== '' ? sent.id : undefined
   const later = sent?.later === true
   const cwd = await resolveProjectPath(projectId)
@@ -74,11 +76,6 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   const by = callerPerson()
   if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })
   return sayToRun(projectId, cwd, agentId, { kind: 'message', text: message, ...(level !== undefined ? { publish: level } : {}), ...(id !== undefined ? { id } : {}), ...(later ? { later: true as const } : {}), ...(images.length > 0 ? { images } : {}), ...(options !== undefined ? { options } : {}), ...byField(by) })
-}
-
-/** A run's options as a call may carry them: one plain object per module. */
-function isOptions(value: unknown): value is RunOptions {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(slice => typeof slice === 'object' && slice !== null && !Array.isArray(slice))
 }
 
 /**
