@@ -50,7 +50,9 @@ test('open: the request is opened with the given words on the current branch, an
     assert.deepEqual(first, { ok: true, branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, existing: false, merge: { outcome: 'auto-armed' } })
     assert.deepEqual(calls[0]!.slice(0, 6), ['pr', 'list', '--state', 'open', '--head', 'agent-fix'])
     assert.deepEqual(calls[1], ['pr', 'create', '--head', 'agent-fix', '--title', 'Fix it', '--body', 'Fixed.'])
-    assert.deepEqual(calls[2], ['pr', 'merge', '42', '--squash', '--auto'])
+    // Asked first whom the issues it closes were opened by: it closes none.
+    assert.deepEqual(calls[2], ['pr', 'view', '42', '--json', 'url,body,closingIssuesReferences'])
+    assert.deepEqual(calls[3], ['pr', 'merge', '42', '--squash', '--auto'])
 
     const again = await openRequest(dir, { title: 'ignored', gh })
     assert.deepEqual(again, { ok: true, branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, existing: true })
@@ -144,10 +146,10 @@ test('merge: a draft is marked ready, then the merge is armed as --merge arms it
     return ''
   }
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: true }) }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'ready', '5'], ['pr', 'merge', '5', '--squash', '--auto'], ['pr', 'view', '5', '--json', 'state']])
+  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'view', '5', '--json', 'url,body,closingIssuesReferences'], ['pr', 'ready', '5'], ['pr', 'merge', '5', '--squash', '--auto'], ['pr', 'view', '5', '--json', 'state']])
   calls.length = 0
-  assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: false }) }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'merge', 'view'])
+  assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: false }), byPerson: true }), { outcome: 'auto-armed' })
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'merge', 'view'], "a person's merge asks nothing of the issues it closes")
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'MERGED' }) }), { outcome: 'not-open', state: 'MERGED' })
   const failing: GhRunner = async () => {
     throw new Error('gh: not logged in')
@@ -155,4 +157,75 @@ test('merge: a draft is marked ready, then the merge is armed as --merge arms it
   assert.deepEqual(await mergeRequest('/r', 5, { gh: failing }), { outcome: 'failed', error: 'gh: not logged in' })
   assert.equal(requestNumber('https://github.com/o/r/pull/42'), 42)
   assert.equal(requestNumber('https://github.com/o/r/pulls'), undefined)
+})
+
+/**
+ * GitHub with request 42 open, closing the issues `closes` links, its body `body`; each issue's author
+ * by number, and the authors who can write to the project.
+ */
+function closingGh(opts: { body?: string; closes?: number[]; authors: Record<number, string | null>; writers: string[]; prs?: number[] }): { gh: GhRunner; calls: string[][] } {
+  const calls: string[][] = []
+  const gh: GhRunner = async args => {
+    calls.push(args)
+    if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) {
+      return JSON.stringify({ url: 'https://github.com/o/r/pull/42', body: opts.body ?? '', closingIssuesReferences: (opts.closes ?? []).map(number => ({ number, repository: { name: 'r', owner: { login: 'o' } } })) })
+    }
+    if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: true })
+    const issue = /^repos\/o\/r\/issues\/(\d+)$/.exec(args[1] ?? '')
+    if (args[0] === 'api' && issue) {
+      const number = Number(issue[1])
+      return JSON.stringify({ by: opts.authors[number] ?? null, url: `https://github.com/o/r/issues/${number}`, pr: opts.prs?.includes(number) ?? false })
+    }
+    const permission = /^repos\/o\/r\/collaborators\/([^/]+)\/permission$/.exec(args[1] ?? '')
+    if (args[0] === 'api' && permission) return opts.writers.includes(permission[1]!) ? 'write\n' : 'read\n'
+    if (args[1] === 'merge' || args[1] === 'ready') return ''
+    throw new Error(`unexpected gh ${args.join(' ')}`)
+  }
+  return { gh, calls }
+}
+
+test("an agent's request for an issue opened by someone who cannot write to the project is never armed to merge by itself, by open --merge or merge; a person's merge is", async () => {
+  const outsider = closingGh({ body: 'The fix.\n\nCloses #9\nFixes: https://github.com/o/r/issues/11\nCloses other/repo#3', closes: [9], authors: { 9: 'dani', 11: 'rom' }, writers: ['rom'] })
+  assert.deepEqual(await mergeRequest('/r', 42, { gh: outsider.gh }), { outcome: 'refused', issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
+  assert.deepEqual(outsider.calls.filter(c => c[1] === 'ready' || c[1] === 'merge'), [], 'a refused draft is left a draft, and nothing is armed')
+  // A link GitHub has not made yet: the body's words count.
+  const unlinked = closingGh({ body: 'resolves #9', authors: { 9: 'dani' }, writers: [] })
+  assert.equal((await mergeRequest('/r', 42, { gh: unlinked.gh })).outcome, 'refused')
+  // An issue whose author GitHub names no more counts as an outsider's.
+  assert.deepEqual((await mergeRequest('/r', 42, { gh: closingGh({ closes: [9], authors: { 9: null }, writers: [] }).gh })), { outcome: 'refused', issues: [{ number: 9, url: 'https://github.com/o/r/issues/9' }] })
+
+  // A maintainer's issue, a pull request the body names, another repository's issue: armed.
+  const own = closingGh({ body: 'Closes #11, fixes #12', closes: [11], authors: { 11: 'rom', 12: 'dani' }, writers: ['rom'], prs: [12] })
+  assert.deepEqual(await mergeRequest('/r', 42, { gh: own.gh }), { outcome: 'auto-armed' })
+  assert.equal(own.calls.filter(c => c[1] === 'repos/o/r/collaborators/rom/permission').length, 1)
+
+  assert.deepEqual(await mergeRequest('/r', 42, { gh: closingGh({ closes: [9], authors: { 9: 'dani' }, writers: [] }).gh, byPerson: true }), { outcome: 'auto-armed' }, "a person's own merge: they looked")
+
+  const dir = await repo()
+  try {
+    const opened = closingGh({ closes: [9], authors: { 9: 'dani' }, writers: [] })
+    const list = opened.gh
+    let made = false
+    const gh: GhRunner = async (args, cwd) => {
+      if (args[1] === 'list') return JSON.stringify(made ? [{ number: 42, url: 'https://github.com/o/r/pull/42', state: 'OPEN', headRefName: 'agent-fix' }] : [])
+      if (args[1] === 'create') return (made = true), 'https://github.com/o/r/pull/42\n'
+      return list(args, cwd)
+    }
+    assert.deepEqual(await openRequest(dir, { title: 'Fix it', body: 'Closes #9', merge: true, gh }), { ok: false, reason: 'merge-refused', branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
+    assert.deepEqual(opened.calls.filter(c => c[1] === 'merge'), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("whom the issues are by that GitHub cannot say holds the merge back: a failure, said, never an arming", async () => {
+  const gh: GhRunner = async args => {
+    if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) return JSON.stringify({ url: 'https://github.com/o/r/pull/42', body: 'Closes #9' })
+    if (args[1] === 'view') return JSON.stringify({ state: 'OPEN' })
+    if (args[0] === 'api') throw new Error('HTTP 502')
+    throw new Error(`unexpected gh ${args.join(' ')}`)
+  }
+  const failed = await mergeRequest('/r', 42, { gh })
+  assert.equal(failed.outcome, 'failed')
+  assert.match(failed.outcome === 'failed' ? failed.error : '', /could not be read: HTTP 502/)
 })

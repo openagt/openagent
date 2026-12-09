@@ -191,6 +191,26 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   assert.match(stuck.err, /could not be landed: Pull request is not mergeable/)
 })
 
+test("merge and watch, in an agent's run: a request for an issue opened by someone who cannot write to the project is refused, said with the issue; a person's merge, outside any run, is armed", async () => {
+  const gh: GhRunner = async args => {
+    if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) return JSON.stringify({ url: 'https://github.com/o/r/pull/5', body: 'Closes #9' })
+    if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
+    if (args[1] === 'repos/o/r/issues/9') return JSON.stringify({ by: 'dani', url: 'https://github.com/o/r/issues/9', pr: false })
+    if (args[1] === 'repos/o/r/collaborators/dani/permission') return 'read\n'
+    if (args[1] === 'merge') return ''
+    throw new Error(`unexpected gh ${args.join(' ')}`)
+  }
+  const inRun = { AGENT_DIARY: '/runs/r1.jsonl' }
+  const refused = await run('/r', ['merge', '5'], { gh, env: inRun })
+  assert.equal(refused.code, 1)
+  assert.deepEqual(refused.out, { ok: false, reason: 'merge-refused', number: 5, issues: [{ number: 9, url: 'https://github.com/o/r/issues/9', by: 'dani' }] })
+  assert.equal(refused.err, 'pull request 5 does not merge by itself: it closes an issue opened by someone who cannot write to the project (#9 by @dani): a person with write access merges it')
+  const watched = await run('/r', ['watch', '5'], { gh, env: inRun })
+  assert.deepEqual([watched.code, (watched.out as { reason?: string }).reason], [1, 'merge-refused'])
+  const pressed = await run('/r', ['merge', '5'], { gh })
+  assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
+})
+
 test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and closes the tickets it closes", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-merge-folder-')))
   const git = nodeGitRunner()

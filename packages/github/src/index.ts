@@ -1,7 +1,7 @@
 export { nodeGhRunner, installCommand, type GhRunner } from './gh.js'
 export { listRequests, parseRequests, requestsArgs, sinceFilter, openRequestOf, REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 export { openRequest, currentBranch, requestNumber, type OpenOptions, type OpenOutcome } from './open.js'
-export { armMerge, mergeRequest, type MergeArming, type MergeOutcome, type MergeOptions, type WatchStarter } from './merge.js'
+export { armMerge, mergeRequest, outsidersIssues, type ArmOptions, type MergeArming, type MergeOutcome, type MergeOptions, type OutsidersIssue, type WatchStarter } from './merge.js'
 export { readPr, watchAndMerge, spawnMergeWatch, NO_CHECKS_GRACE_MS, WATCH_EVERY_MS, WATCH_FOR_MS, WATCH_LOG_DIR, type ChecksState, type WatchOptions, type WatchOutcome } from './merge-watch.js'
 export { homeUrlFromRemote, homeUrlFor, pushFork, GIT_HOST_NAME } from './home.js'
 export { branchesWorked, copyBranches } from './left-branches.js'
