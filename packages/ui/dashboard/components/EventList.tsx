@@ -15,7 +15,6 @@ import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/u
 import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
-import { useCommands } from '../lib/use-commands.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { BackgroundLine, Dots, LiveRow, ToolCalls, stepsImages } from './ToolCalls.js'
 import type { ToolStep } from '../lib/tool-calls.js'
@@ -24,7 +23,6 @@ import { railItems } from '../lib/prompt-rail.js'
 import {
   askedReplies,
   backgroundWait,
-  givenSkills,
   chatGate,
   foldChoiceRows,
   foldSteps,
@@ -122,8 +120,6 @@ interface ChatOfRows {
   byOther: (by: By | undefined) => By | undefined
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
-  /** What a command means, by its name without the slash, when known. */
-  described: (command: string) => string | undefined
 }
 
 /**
@@ -137,10 +133,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
   if (answer) return <Answer {...answer} sent={sentWith(e, true)} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) {
-      const command = schedulerCommand(e)
-      return <SchedulerMessage news={schedulerNews(e)} text={message} sent={{ said: message, ...sentWith(e, false) }} command={command !== undefined ? { name: command, description: chat.described(command) } : undefined} at={e.at} started={e === acted.scheduled} />
-    }
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
   }
   if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
@@ -295,10 +288,6 @@ export function EventList({
   const quietEnded = useMemo(() => quietEnds(events), [events])
   // Who stopped the session where it was stopped and when, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
-  // What a command named under a message means: as the skill the agent was given said it, else as the project's
-  // commands say it now (the lines read may not reach the message that gave it).
-  const given = useMemo(() => givenSkills(events), [events])
-  const commands = useCommands(projectId ?? null)
   // A message or a Stop by someone else than the session's person says who; theirs, nothing, and
   // none says who while the person is not known yet.
   const byOther = (by: By | undefined): By | undefined => (by !== undefined && person !== null && !isPerson(by, person) ? by : undefined)
@@ -515,7 +504,6 @@ export function EventList({
     acted,
     byOther,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
-    described: command => given.get(command) ?? commands.find(one => one.name === command)?.description,
   }
 
   return (

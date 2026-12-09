@@ -120,14 +120,12 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   expect(container.textContent).toContain('OpenAgent brings you new comments.')
 })
 
-test("under each of the scheduler's messages its automation's command, a working session's too, and on hover what the command does, as the skill the agent was given says it", async () => {
+test("under each of the scheduler's messages its automation's command, a working session's too", () => {
   const PR = 'https://github.com/openagt/openagent/pull/2618'
-  const reply = { name: 'reply', description: 'Answer where a maintainer calls you.' }
-  const updateTickets = { name: 'update-tickets', description: "Bring the project's tickets up to date." }
   render(
     <EventList
       events={[
-        driver({ type: 'start', prompt: '/update-tickets', skills: [reply, updateTickets], by: { openagent: 'scheduler', row: 'update-tickets' } }),
+        driver({ type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', row: 'update-tickets' } }),
         driver({ type: 'text', text: 'Updated.' }),
         { kind: 'end', ok: true },
         driver({ type: 'start', prompt: 'and answer the review', by: suleiman }),
@@ -137,16 +135,10 @@ test("under each of the scheduler's messages its automation's command, a working
       stick={false}
     />,
   )
-  const tip = async (command: string): Promise<string | null> => {
-    fireEvent.focus(screen.getByRole('button', { name: command }))
-    const shown = (await screen.findByRole('tooltip')).textContent
-    fireEvent.blur(screen.getByRole('button', { name: command }))
-    return shown
-  }
   // A message handed to the session at work is its automation's too: no "Sent text".
   expect(screen.queryByText('Sent text')).toBeNull()
-  expect(await tip('/update-tickets')).toBe(updateTickets.description)
-  expect(await tip('/reply')).toBe(reply.description)
+  expect(screen.getByRole('button', { name: '/update-tickets' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '/reply' })).toBeTruthy()
 })
 
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
