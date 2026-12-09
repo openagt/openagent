@@ -521,8 +521,8 @@ export function EventList({
             {/* First in the page, so never the row the browser keeps in place when a row above
                 it grows: a steps line opened at the log's end opens under the line, the line
                 where it was, as Claude Code's does, not pushed up by the room held still. */}
-            {/* As tall as the message box and "Jump to latest" over it, with a gap: at the end, the last line is above the arrow, never under it. */}
-            <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+4rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
+            {/* As tall as the message box, and 16 more: with the rows the last answer keeps under its words (its presses, the line of the step going on), the last word stands about 100 over the box (his pick, 12-09: with room for "Jump to latest" too it stood 146 over it, and the arrow is not shown at the end). */}
+            <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+1rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
             {/* Over the first row while lines are before it: its place is kept, and it moves while they are read. */}
             {cut && (
               <div data-testid="older-lines" {...(loadingOlder ? { role: 'status', 'aria-label': 'Loading earlier messages' } : { 'aria-hidden': true })} className="flex h-5 shrink-0 items-center justify-center text-muted-foreground [overflow-anchor:none]">
