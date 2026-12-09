@@ -151,6 +151,29 @@ test("a session the scheduler started for a new issue: the issue in its bubble, 
   expect(screen.getByRole('button', { name: 'Scheduler started this session with /answer-issue' })).toBeTruthy()
 })
 
+test("a ticket sync: a changed issue and a merged pull request, each with its title, in today's style; what the page cannot read, as the check printed it", () => {
+  const FOUND = 'The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.'
+  const by = { openagent: 'scheduler' as const, row: 'update-tickets' }
+  const found = `${FOUND}\nAn issue changed: #2637, "Frontend deploy sync" (https://github.com/o/r/issues/2637).\nA pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.\n- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).`
+  render(
+    <EventList
+      events={[
+        driver({ type: 'start', prompt: '/update-tickets', found, by }),
+        driver({ type: 'text', text: 'Updated.' }),
+        { kind: 'end', ok: true },
+        driver({ type: 'start', prompt: '/update-tickets\n\nThe scheduler continues this run with this command when its check names the run.\nNothing was imported yet: this is the first import.', by }),
+      ]}
+      person="suleimansh"
+      stick={false}
+    />,
+  )
+  const [sync, unread] = screen.getAllByRole('group', { name: 'Message from the scheduler' })
+  expect(sync!.textContent).toBe('Changed on GitHub ·issue #2637Frontend deploy sync@suleimansh mergedpull request #2650An open page stays putCloses the ticket Frontend deploy sync')
+  expect(within(sync!).getByRole('link', { name: 'issue #2637' }).getAttribute('href')).toBe('https://github.com/o/r/issues/2637')
+  expect(within(sync!).getByRole('link', { name: 'pull request #2650' }).getAttribute('href')).toBe('https://github.com/o/r/pull/2650')
+  expect(unread!.textContent).toBe('Nothing was imported yet: this is the first import.')
+})
+
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
   const pressed = '2026-12-07T01:12:34.692Z'
   const ended = '2026-12-07T01:12:34.694Z'

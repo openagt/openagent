@@ -377,10 +377,15 @@ function NewsItemView({ item }: { item: NewsItem }) {
   return (
     <div className="py-3">
       <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        {item.kind === 'github' ? (
+        {item.kind === 'github' || item.kind === 'changed' || (item.kind === 'merged' && item.login === undefined) ? (
           <>
             <GitHubMark className="size-4 shrink-0" />
-            <span className="shrink-0">GitHub</span>
+            <span className="shrink-0">{item.kind === 'changed' ? 'Changed on GitHub ·' : item.kind === 'merged' ? 'Merged on GitHub ·' : 'GitHub'}</span>
+          </>
+        ) : item.kind === 'merged' ? (
+          <>
+            <img src={`https://github.com/${item.login}.png?size=32`} alt="" className="size-4 shrink-0 rounded-full" />
+            <span className="shrink-0">@{item.login} merged</span>
           </>
         ) : (
           <>
@@ -394,7 +399,13 @@ function NewsItemView({ item }: { item: NewsItem }) {
       </div>
       {body !== undefined && body !== '' && <NewsWords text={body} />}
       {/* An issue's title, as GitHub shows it: plain words. */}
-      {item.kind === 'issue' && <div className="mt-1 text-chat [overflow-wrap:anywhere]">{item.title}</div>}
+      {(item.kind === 'issue' || item.kind === 'changed' || item.kind === 'merged') && <div className="mt-1 text-chat [overflow-wrap:anywhere]">{item.title}</div>}
+      {item.kind === 'merged' &&
+        item.tickets.map((ticket, at) => (
+          <div key={at} className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            Closes the ticket {ticket}
+          </div>
+        ))}
       {item.kind === 'github' && (
         <ul className="mt-1 flex flex-col gap-0.5">
           {item.lines.map((line, at) => (
