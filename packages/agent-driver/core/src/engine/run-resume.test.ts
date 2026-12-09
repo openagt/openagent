@@ -774,17 +774,30 @@ test('a resume waits while another process of the run holds its lock, then reads
   }
 })
 
-test("a session's context cap reaches its agent's start, its mark keeps the pick, and a resume goes on with it; none picked is the default cap, full is none, and a run recorded with none ran before the cap, on the full window", async () => {
+/** A driver whose sessions say the context cap each prompt goes with, `during` run as a prompt is sent (the first one is #0). */
+function capsDriver(caps: (number | undefined)[], during?: (cwd: string, i: number) => Promise<void>): Driver {
+  return {
+    id: 'fake',
+    start: async opts => {
+      const fake = await new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
+      const prompt = fake.prompt.bind(fake)
+      let i = 0
+      // On the session itself: a line the turn's end takes from the inbox is sent by the session's own prompt.
+      fake.prompt = async (text, sent = {}) => {
+        caps.push(sent.contextCap)
+        await during?.(opts.cwd, i++)
+        return prompt(text, sent)
+      }
+      return fake
+    },
+  }
+}
+
+test("a session's context cap goes with each prompt to its agent, its mark keeps the pick, and a resume goes on with it; none picked is the default cap, full is none, and a run recorded with none ran before the cap, on the full window", async () => {
   const repo = await testRepo()
   try {
     const caps: (number | undefined)[] = []
-    const driver: Driver = {
-      id: 'fake',
-      start: opts => {
-        caps.push(opts.contextCap)
-        return new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
-      },
-    }
+    const driver = capsDriver(caps)
     const full = await runCommand(repo, { prompt: 'read it all', context: 'full', driver, now: () => NOW, modules: testModules() })
     assert.equal(full.status, 'done')
     assert.equal(runnerMark((await findRun(repo, full.id))!)?.context, 'full')
@@ -802,6 +815,38 @@ test("a session's context cap reaches its agent's start, its mark keeps the pick
     await resumeRun(repo, { id: capped.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
     await resumeRun(repo, { id: older.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
     assert.deepEqual(caps, [undefined, 500_000, undefined])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a message changes a session's Context from it on (#2598): sent while it works, sent to it ended, or queued for it; its record keeps the new pick", async () => {
+  const repo = await testRepo()
+  try {
+    const caps: (number | undefined)[] = []
+    // While the first prompt runs, the person sends a message with another Context: the prompt it becomes goes with its cap.
+    // The box sends the session's options whole: its level, a word, with them.
+    const driver = capsDriver(caps, async (cwd, i) => {
+      if (i === 0) await appendInbox(inboxPath(cwd), { kind: 'message', text: 'keep less', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 200_000 } } })
+    })
+    const run = await runCommand(repo, { prompt: 'read some', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.deepEqual(caps, [500_000, 200_000])
+    assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 200_000, 'the record says it at once')
+    // Sent to it ended, the message's Context is the resumed leg's, from its first prompt on; one that names none keeps it.
+    caps.length = 0
+    const plain = capsDriver(caps)
+    await resumeRun(repo, { id: run.id, text: 'read it all', context: 'full', driver: plain, now: () => NOW, modules: testModules() })
+    assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 'full')
+    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, modules: testModules() })
+    assert.deepEqual(caps, [undefined, undefined])
+    // What waited for it: the first line's Context goes with the resume, a later line's from that line on.
+    caps.length = 0
+    await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'less again', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 300_000 } } })
+    await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'and less still', options: { 'agent-driver': { context: 200_000 } } })
+    await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, modules: testModules() })
+    assert.deepEqual(caps, [300_000, 200_000])
+    assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 200_000)
   } finally {
     await removeRepo(repo)
   }

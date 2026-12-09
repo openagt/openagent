@@ -641,20 +641,21 @@ test("the model a Codex conversation runs on is said with its effort: the one Co
   assert.deepEqual((await run({}, 'low')).asked, [], 'picked: its list is not read')
 })
 
-test("CodexDriver caps a session's context where its model holds more, as Codex's auto-compact threshold; a model that holds less, and no cap, are left to Codex", async () => {
-  const run = async (start: { model?: string; contextCap?: number }) => {
-    let seen: Seen | undefined
-    const app = fakeAppServer({}, s => (seen = s))
+test("CodexDriver caps a session's context where its model holds more, as Codex's auto-compact threshold, prompt by prompt; a model that holds less, and no cap, are left to Codex", async () => {
+  const run = async (model: string | undefined, ...caps: (number | undefined)[]) => {
+    const seen: Seen[] = []
+    const app = fakeAppServer({}, s => seen.push(s))
     const catalog = JSON.stringify({ models: [{ slug: 'gpt-big', display_name: 'GPT-Big', visibility: 'list', priority: 1, context_window: 1_000_000 }, { slug: 'gpt-5.6-terra', display_name: 'GPT-5.6-Terra', visibility: 'list', priority: 2, context_window: 272_000 }] })
     const spawn: SpawnLike = (command, args, opts) => (args[0] === 'debug' ? fakeSpawn([catalog])(command, args, opts) : app(command, args, opts))
-    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', ...start })
-    await session.prompt('go')
-    return [...seen!.args].filter(arg => arg.startsWith('model_auto_compact_token_limit='))
+    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', ...(model !== undefined ? { model } : {}) })
+    for (const cap of caps) await session.prompt('go', cap !== undefined ? { contextCap: cap } : {})
+    return seen.map(one => [...one.args].filter(arg => arg.startsWith('model_auto_compact_token_limit=')))
   }
-  assert.deepEqual(await run({ model: 'gpt-big', contextCap: 500_000 }), ['model_auto_compact_token_limit=500000'])
-  assert.deepEqual(await run({ contextCap: 500_000 }), ['model_auto_compact_token_limit=500000'], 'its default model, the first it lists')
-  assert.deepEqual(await run({ model: 'gpt-5.6-terra', contextCap: 500_000 }), [], 'a 272k model compacts by its own window')
-  assert.deepEqual(await run({ model: 'gpt-big' }), [], 'the full window')
+  assert.deepEqual(await run('gpt-big', 500_000), [['model_auto_compact_token_limit=500000']])
+  assert.deepEqual(await run(undefined, 500_000), [['model_auto_compact_token_limit=500000']], 'its default model, the first it lists')
+  assert.deepEqual(await run('gpt-5.6-terra', 500_000), [[]], 'a 272k model compacts by its own window')
+  assert.deepEqual(await run('gpt-big', undefined), [[]], 'the full window')
+  assert.deepEqual(await run('gpt-big', 500_000, 200_000, undefined), [['model_auto_compact_token_limit=500000'], ['model_auto_compact_token_limit=200000'], []], 'each prompt’s process with the cap it goes with')
 })
 
 test('CodexDriver.listModels asks `codex debug models`, and says why when Codex fails', async () => {

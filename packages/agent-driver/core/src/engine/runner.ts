@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'
-import { CALLER_ENV, callerEnv, createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type TeamCaller, type Driver, type DriverReadiness, type PersonalSetup, type Profile, type RunAgent } from '@openagt/hooks'
+import { CALLER_ENV, callerEnv, createHooks, DISTRIBUTION_ENV, loadHandedDown, type ContextPick, type DistributionEntry, type TeamCaller, type Driver, type DriverReadiness, type PersonalSetup, type Profile, type RunAgent } from '@openagt/hooks'
 import { readPersonal } from './config.js'
 import { runProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
@@ -110,6 +110,8 @@ export interface SpawnedResume {
   account?: string
   /** The repos its message gives the session, by their folders (`run --resume --repos`): copied into the session's folder as it goes on. */
   repos?: string[]
+  /** How much conversation the session holds from here on (`run --resume --context`); the one its record keeps when absent. */
+  context?: ContextPick
   /** It goes on with what waits for it ({@link waitingPath}), in order, in place of a text or an answer (`run --resume --inbox`). */
   inbox?: true
 }
@@ -127,6 +129,7 @@ export function resumeArgs(run: SpawnedResume): string[] {
   if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
   if (run.publish !== undefined) args.push('--publish', run.publish)
   if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.join('\n')}`)
+  if (run.context !== undefined) args.push('--context', String(run.context))
   return args
 }
 
@@ -296,6 +299,7 @@ export async function resumeProject(
     ...(opts.calledBy !== undefined ? { calledBy: opts.calledBy } : {}),
     ...(opts.publish !== undefined ? { publish: publishChange(opts.publish) ?? null } : {}),
     ...(opts.repos !== undefined && opts.repos.length > 0 ? { repos: opts.repos } : {}),
+    ...(opts.context !== undefined ? { context: opts.context } : {}),
     driver: (deps.driverFor ?? driverFor)(agent, opts.id, setup, accounts, previous?.startedFor),
     profileOptions: profile.options,
     ...(opts.log ? { log: opts.log } : {}),

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { DEFAULT_CONTEXT_CAP, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
 import {
   MenuTick,
   DropdownMenu,
@@ -32,11 +32,14 @@ import {
   type UiComposerControlProps,
   type UiSaidEntry,
   ACCOUNTS_SETTINGS,
+  CapItems,
+  FULL_WINDOW,
+  fullWindowWords,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
 import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
+import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
@@ -275,10 +278,17 @@ function shortOf(name: string | undefined, level: string | undefined, logo: stri
   ]
 }
 
-/** In a session, say the agent, model, effort and coding account from its record. */
-function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProps) {
+/**
+ * In a session, say the agent, model, effort and coding account from its record, and offer its
+ * Context (#2598): a pick goes with the next message, and the session holds that much from it on.
+ * A record with none is of a run from before sessions were capped, which holds the full window.
+ */
+function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
   const agents = useAgentsOffered(useModuleHost())
-  const { driver, model, effort } = sliceOf(options)
+  const slice = sliceOf(options)
+  const { driver, model, effort } = slice
+  const context = slice.context ?? 'full'
+  const kept = sliceOf(recorded ?? options).context ?? 'full'
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
@@ -292,27 +302,58 @@ function SessionAgent({ codingAccount: on, options, say }: UiComposerControlProp
     <>
       <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
       {name !== undefined && <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />}
+      <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: 'From your next message on' } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
       {on !== undefined && <SetupSaid icon={<UserRound aria-hidden />} label="Account" value={on} tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room" />}
     </>
   )
 }
 
-/** The cap a session holds by default, in words: "500k". */
-const CAP_WORDS = `${DEFAULT_CONTEXT_CAP / 1000}k`
-
 /**
- * How much conversation a session holds (Dani's ask, 2026-12-03): the default cap, under which its
- * agent compacts it, or the model's full window. Each pick by its segment's value.
+ * How much conversation a session holds (Dani's ask, 2026-12-03; #2598): its cap, a press whose menu
+ * holds the caps under the model's window, at which its agent compacts the conversation (less usage,
+ * better answers, faster); or the model's full window. What is lit is what the session gets: a cap
+ * at or above the window is its full window, the pick kept. A cap the menu does not list (a run's
+ * `--context`, a profile's) is read on the press, lit, and ticked in none. A model under the
+ * smallest cap has none to offer: the press is greyed out, its hover saying why.
  */
-const CONTEXT_CHOICES = [
-  { value: String(DEFAULT_CONTEXT_CAP), label: CAP_WORDS, description: `The agent compacts the conversation once it holds ${CAP_WORDS} tokens: less usage, better answers, faster` },
-  { value: 'full', label: 'Full window', description: "The model's whole window, before its agent compacts the conversation" },
-] as const
-
-/** A context pick as its segment: the default cap where none is picked; none lit for a cap the launcher does not offer. */
-function contextSegment(pick: ContextPick | undefined): string | null {
-  const value = String(pick ?? DEFAULT_CONTEXT_CAP)
-  return CONTEXT_CHOICES.some(choice => choice.value === value) ? value : null
+function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: ContextPick; window: number | undefined; modelName: string | undefined; busy: boolean; note?: string | undefined; onPick: (pick: ContextPick) => void }) {
+  const caps = capsUnder(window)
+  const full = holdsFullWindow(pick, window)
+  const cap = full ? DEFAULT_CONTEXT_CAP : (pick as number)
+  const none = caps.length === 0 && window !== undefined ? `${modelName ?? 'The model'} holds ${capWords(window)}: no cap under it to compact at` : undefined
+  const press = (
+    <DropdownMenuTrigger
+      type="button"
+      disabled={busy || none !== undefined}
+      aria-label={`Context cap: ${capWords(cap)}`}
+      {...(!full ? { 'data-checked': '' } : {})}
+      {...(none !== undefined ? { title: none } : {})}
+      className={cn(segmentClass('sm'), 'gap-1 data-[disabled]:pointer-events-auto', full && 'data-[popup-open]:bg-transparent data-[popup-open]:text-foreground')}
+    >
+      {capWords(cap)}
+      <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+    </DropdownMenuTrigger>
+  )
+  return (
+    <SetupRow icon={<Shrink aria-hidden />} label="Context" {...(note !== undefined ? { note } : {})}>
+      <Segmented
+        size="sm"
+        label="Context"
+        value={full ? 'full' : null}
+        disabled={busy}
+        options={[{ value: 'full', label: FULL_WINDOW, description: `${fullWindowWords(window)}, before its agent compacts the conversation` }]}
+        onChange={() => onPick('full')}
+        lead={
+          <DropdownMenu>
+            {press}
+            <DropdownMenuContent align="start">
+              <CapItems caps={caps} pick={full ? undefined : pick} onPick={onPick} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+    </SetupRow>
+  )
 }
 
 /**
@@ -320,7 +361,7 @@ function contextSegment(pick: ContextPick | undefined): string | null {
  * levels, each a row of segments, one press each; how much conversation the session holds; then
  * the agent's accounts, the one its runs take first, where it has more than none.
  */
-function AgentRows({ agents, current, model, effort, context, busy, onAgent, onModel, onContext }: { agents: MenuAgent[]; current: MenuAgent | undefined; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
+function AgentRows({ agents, current, model, effort, context, window, modelName, busy, onAgent, onModel, onContext }: { agents: MenuAgent[]; current: MenuAgent | undefined; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; /** How much the model in force holds, where its agent said. */ window: number | undefined; modelName: string | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
   const level = effort.level
   return (
     <>
@@ -346,9 +387,7 @@ function AgentRows({ agents, current, model, effort, context, busy, onAgent, onM
           />
         </SetupRow>
       )}
-      <SetupRow icon={<Shrink aria-hidden />} label="Context">
-        <Segmented size="sm" label="Context" value={contextSegment(context)} disabled={busy} options={CONTEXT_CHOICES} onChange={value => onContext(value === 'full' ? 'full' : DEFAULT_CONTEXT_CAP)} />
-      </SetupRow>
+      <ContextRow pick={context ?? DEFAULT_CONTEXT_CAP} window={window} modelName={modelName} busy={busy} onPick={onContext} />
       {current?.account && current.accounts && (
         <SetupLine icon={<UserRound aria-hidden />} label="Account" value={<Facts oneLine facts={[{ fact: current.account.name, className: 'not-last:shrink' }, current.account.percent !== undefined && { fact: current.account.percent, className: 'shrink-0 text-muted-foreground' }]} />} disabled={busy} className="min-w-[15rem]">
           {current.accounts}
@@ -472,6 +511,8 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
           // Keep the model in force when explicitly picking its effort.
           effort={{ levels, level: on.effort, onChange: effort => change({ driver: agent?.id, model: on.model, effort }) }}
           context={shown.context}
+          window={modelWindow(agent, on.model)}
+          modelName={name}
           // Keep the model and effort in force, as a pick of the effort does.
           onContext={context => change({ driver: agent?.id, model: on.model, effort: on.effort, context })}
           busy={busy || switching.busy}

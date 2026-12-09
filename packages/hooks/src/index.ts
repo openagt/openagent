@@ -69,7 +69,11 @@ export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } fro
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {
   PUBLISH_LEVELS,
+  CONTEXT_CAPS,
   DEFAULT_CONTEXT_CAP,
+  capWords,
+  capsUnder,
+  holdsFullWindow,
   LEAST_CONTEXT_CAP,
   contextCapOf,
   startingContext,

@@ -18,6 +18,28 @@ export const DEFAULT_CONTEXT_CAP = 500_000
 /** The least a cap may be: Claude Code takes no smaller window to compact at. */
 export const LEAST_CONTEXT_CAP = 100_000
 
+/** The caps a person picks among (#2598), the default with them: less is not worth a press. */
+export const CONTEXT_CAPS = [200_000, DEFAULT_CONTEXT_CAP, 1_000_000] as const
+
+/** A cap in words, as a person picks it: "200k", "1M", "1.5M". */
+export function capWords(tokens: number): string {
+  return tokens >= 1_000_000 ? `${Math.round(tokens / 100_000) / 10}M` : `${Math.round(tokens / 1_000)}k`
+}
+
+/**
+ * The caps offered for a model whose window is `window` tokens (#2598): the ones under it, as a cap
+ * at or above it is the model's full window (neither coding agent is told one then). All of them
+ * where nobody said the window.
+ */
+export function capsUnder(window: number | undefined): number[] {
+  return CONTEXT_CAPS.filter(cap => window === undefined || cap < window)
+}
+
+/** Whether a session given `pick` holds the model's full window: `full`, or a cap at or above the window. */
+export function holdsFullWindow(pick: ContextPick, window: number | undefined): boolean {
+  return pick === 'full' || (window !== undefined && pick >= window)
+}
+
 /** A context pick as a setting, a record or a command line keeps one, as far as it is one: `full`, or a whole number of tokens of at least {@link LEAST_CONTEXT_CAP}. */
 export function contextPickOf(value: unknown): ContextPick | undefined {
   if (value === 'full') return 'full'

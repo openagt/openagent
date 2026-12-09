@@ -300,7 +300,7 @@ export class CodexSession implements DriverSession {
     const resumeId = parser.resumeId
     // Resolved every turn, not at start: the agent may `git init` in turn 1.
     const gitDir = await gitCommonDir(this.cwd)
-    const cap = await this.capInForce()
+    const cap = await this.capInForce(opts.contextCap)
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'codex',
@@ -357,12 +357,11 @@ export class CodexSession implements DriverSession {
   }
 
   /**
-   * The session's context cap where it is under its model's window: a model that holds less is
-   * left to compact by its own default, which is sooner. A model Codex does not list, or a list it
-   * cannot give, takes the cap as it is.
+   * The context cap a prompt goes with where it is under its model's window: a model that holds
+   * less is left to compact by its own default, which is sooner. A model Codex does not list, or a
+   * list it cannot give, takes the cap as it is.
    */
-  private async capInForce(): Promise<number | undefined> {
-    const cap = this.startOpts.contextCap
+  private async capInForce(cap: number | undefined): Promise<number | undefined> {
     if (cap === undefined || !this.models) return cap
     const listed = await (this.listed ??= this.models()).catch((): DriverModel[] => [])
     const model = this.startOpts.model !== undefined ? listed.find(one => one.id === this.startOpts.model) : (listed.find(one => one.recommended) ?? listed[0])

@@ -18,7 +18,8 @@ export function segmentClass(size: 'md' | 'sm' = 'md'): string {
  * card on the track, as the filter chips draw theirs. A radio group: the arrow keys move the pick,
  * and a screen reader says the group's name and each word. `null` picks none of them (no model
  * pinned). `sm` is the box's menu's: a step smaller, and the segments wrap where the row is narrow, filling each line on a phone.
- * `more` is a press at the track's end that holds the picks not in view, a menu's button drawn as a segment ({@link segmentClass}).
+ * `more` is a press at the track's end that holds the picks not in view, a menu's button drawn as a segment ({@link segmentClass});
+ * `lead` one at its start, a pick of its own that a menu holds (the Context row's cap, before its full window).
  */
 export function Segmented<T extends string>({
   label,
@@ -28,6 +29,7 @@ export function Segmented<T extends string>({
   disabled,
   size = 'md',
   more,
+  lead,
   className,
 }: {
   label: string
@@ -37,6 +39,7 @@ export function Segmented<T extends string>({
   disabled?: boolean | undefined
   size?: 'md' | 'sm'
   more?: ReactNode
+  lead?: ReactNode
   className?: string
 }) {
   return (
@@ -47,6 +50,7 @@ export function Segmented<T extends string>({
       onValueChange={next => onChange(next as T)}
       className={cn('inline-flex gap-0.5 rounded-lg bg-accent p-0.5', size === 'sm' && 'max-w-full flex-wrap', className)}
     >
+      {lead}
       {options.map(option => (
         <Radio.Root
           key={option.value}

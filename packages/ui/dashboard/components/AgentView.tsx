@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentMeta } from '../../src/index.js'
-import type { AgentCalls, RunEvent } from '@openagt/hooks'
+import type { AgentCalls, ContextPick, RunEvent, RunOptions } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/live-state.js'
 import { personAsked } from '../../src/asks-person.js'
@@ -26,6 +26,8 @@ import { useMountedModules } from '../lib/use-modules.js'
 import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
 import { usePaneOpeners } from '../lib/reveal.js'
 import { agentOf, cappedWindow, modelContextWindow, useAgents } from '../lib/agents.js'
+import { useNextOptions } from '../lib/next-options.js'
+import type { ContextChoice } from './ContextCaps.js'
 import { ContextCircle } from './ContextCircle.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { HOST_ICON, THIS_MACHINE } from './RunOnMenu.js'
@@ -161,7 +163,8 @@ export function AgentView({
   const ranOn = agentOf(useAgents(), driver)
   // The window its CLI said at the run's last turn, else what its agent says of the model; its
   // session's cap where that is less, which is where its agent compacts it.
-  const contextWindow = cappedWindow(card?.contextWindow ?? modelContextWindow(ranOn, model), card?.contextCap)
+  const modelWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
+  const contextWindow = cappedWindow(modelWindow, card?.contextCap)
   // Where the agent runs, for the Activity panel and, when not here, under the message box: a host by its own name. A run another
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)
@@ -279,6 +282,23 @@ export function AgentView({
     [shown],
   )
   const openChanges = useOpenChanges()
+  // The session's options as the record keeps them, the launcher's until it is there; and what its next message goes with.
+  const options = card ? card.options : picks?.options
+  const [next, setNext] = useNextOptions(projectId, agentId)
+  // A message box under the chat: until the run's record or its feed says whether it works there is none, nor for a run another computer started.
+  const hasBox = !(live === null && !feedLive) && !(card?.otherHost && card.host)
+  // The meter's size is the Context the next message goes with (#2598), where the session takes one from here: the box's menu picks the same.
+  const contextChoice = useMemo<ContextChoice | undefined>(() => {
+    if (!hasBox) return undefined
+    const pending = next?.['agent-driver']?.context
+    return {
+      // A record with none is of a run from before sessions were capped, which holds the full window.
+      pick: options?.['agent-driver']?.context ?? 'full',
+      ...(pending !== undefined ? { pending } : {}),
+      ...(modelWindow !== undefined ? { window: modelWindow } : {}),
+      onPick: (pick: ContextPick) => setNext(withContext(next ?? options ?? {}, pick)),
+    }
+  }, [hasBox, next, options, modelWindow, setNext])
   // What the person sent in the session, which ↑ and ↓ bring back into its box.
   const sentByPerson = useMemo(() => sentMessages(window), [window])
   const activity = (
@@ -289,6 +309,7 @@ export function AgentView({
       project={projectName ? { name: projectName, address: listedProject?.remote } : undefined}
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
+      contextChoice={contextChoice}
       quota={quota}
       background={background}
       finished={finished}
@@ -387,7 +408,7 @@ export function AgentView({
             // The messages queued for after the turn, right on the box: under the pull request's bar, as Claude Code on the web keeps them.
             overBox={<QueuedBar messages={queuedRows} busy={queuedBusy} refused={queuedRefused} />}
             // The options as the record keeps them; the launcher's until it is there.
-            options={card ? card.options : picks?.options}
+            options={options}
             codingAccount={card?.codingAccount}
             under={card?.under?.map(project => project.id)}
             sent={sentByPerson}
@@ -493,4 +514,9 @@ function useIssueLinks(projectId: string): ((number: number) => string | undefin
     const project = { id: projectId, name, ...(remote !== undefined ? { remote } : {}) }
     return (number: number) => references.map(({ option }) => option.issue(project, number)).find(page => page !== undefined)
   }, [references, projectId, name, remote])
+}
+
+/** The options with how much conversation the session holds set to `pick`. */
+function withContext(options: RunOptions, pick: ContextPick): RunOptions {
+  return { ...options, 'agent-driver': { ...options['agent-driver'], context: pick } }
 }

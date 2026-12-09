@@ -1,10 +1,10 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { appendInbox, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { appendInbox, givenContext, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
-import { sessionsHome } from '@openagt/hooks'
+import { contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
 import { FOR_RESTART, byField, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
@@ -137,6 +137,8 @@ interface Queued {
   publish?: string
   /** The repos its message gives the session, by their folders: each copied before it is sent. */
   repos?: string[]
+  /** The Context its message gives the session from it on. */
+  context?: ContextPick
   /** The images it goes with, by their names in the image store. */
   images?: string[]
   /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
@@ -152,6 +154,7 @@ function queued(line: PromptLine): Queued {
     prompt: promptOf(line),
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
+    ...(givenContext(line) !== undefined ? { context: givenContext(line)! } : {}),
     ...imagesOf(line),
     ...byField(line.by),
   }
@@ -183,7 +186,6 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       env,
       ...modelOf(leg.model),
       ...effortOf(leg.effort),
-      ...(leg.contextCap !== undefined ? { contextCap: leg.contextCap } : {}),
       signal: leg.killed,
       stop: stopped,
       ...(resumeSessionId !== undefined ? { resumeSessionId } : {}),
@@ -196,6 +198,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
   const naming = nameSession(leg, driverSession, stopped)
   const repos = runRepos(leg, driverSession, copies)
   const level = publishLevel(leg, driverSession, copies, repos, told)
+  const context = sessionContext(leg, driverSession)
+  // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, and the cap in force from it on.
+  const onInboxLine = async (line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> => {
+    const said = await level.onInboxLine(line, sent)
+    await context.take(givenContext(line))
+    return context.capped(said)
+  }
   const unwatch = repos.watch()
   try {
     // The prompts this process owes the agent: the run's own, then the lines that reached the
@@ -221,11 +230,12 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, repos: given, by }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, repos: given, context: pick, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
           await level.take(publish)
+          await context.take(pick)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
           const where = given !== undefined ? await repos.add(given) : undefined
           // Only the last one drains the inbox: a line written meanwhile comes after these.
@@ -240,13 +250,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
             const listed = opening ? told.newSkills(skills) : []
             return { ...(handed !== undefined ? { attached: handed } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
           }
-          const base = {
-            ...(last ? { inbox, onInboxLine: level.onInboxLine } : {}),
+          const base = context.capped({
+            ...(last ? { inbox, onInboxLine } : {}),
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...byField(by),
-          }
+          })
           const session = driverSession
           const anew = (): Promise<DriverTurn> => {
             told.forget()
@@ -425,6 +435,26 @@ function publishLevel(
       const attached = [fromLine(line.by, leg.mark.startedFor), where].filter(part => part !== undefined).join('\n\n')
       const { added: _was, attached: _attached, ...rest } = sent
       return { ...rest, ...added(), ...(attached !== '' ? { attached } : {}) }
+    },
+  }
+}
+
+/**
+ * How much conversation the session holds as its process goes on: the pick its mark keeps, which a
+ * message can change from it on (the session box's Context, #2598), the record saying so at once;
+ * each prompt goes with its cap, which the coding agent compacts the conversation at.
+ */
+function sessionContext(leg: Leg, session: DriverSession | undefined): { take(pick: ContextPick | undefined): Promise<void>; capped(sent: DriverPromptOptions): DriverPromptOptions } {
+  return {
+    async take(pick) {
+      if (pick === undefined || pick === leg.mark.context) return
+      leg.mark = { ...leg.mark, context: pick }
+      await session?.log?.patch({ caller: { runner: leg.mark } })
+    },
+    capped(sent) {
+      const { contextCap: _was, ...rest } = sent
+      const cap = contextCapOf(leg.mark.context)
+      return cap !== undefined ? { ...rest, contextCap: cap } : rest
     },
   }
 }

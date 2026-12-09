@@ -634,22 +634,25 @@ test('ClaudeCodeDriver tells the CLI how hard to think when the caller asked, an
   assert.ok(!(await run()).includes('--effort'), 'the CLI thinks as it does by default')
 })
 
-test("ClaudeCodeDriver caps a session's context as Claude Code's auto-compact window; a model known to hold no more, and no cap, are left to the CLI", async () => {
-  const run = async (start: { model?: string; contextCap?: number }): Promise<string[]> => {
-    let captured: string[] = []
+test("ClaudeCodeDriver caps a session's context as Claude Code's auto-compact window, prompt by prompt; a model known to hold no more, and no cap, are left to the CLI", async () => {
+  const run = async (model: string | undefined, ...caps: (number | undefined)[]): Promise<string[][]> => {
+    const captured: string[][] = []
     const spawn: SpawnLike = (_cmd, args) => {
-      captured = [...args]
+      captured.push([...args])
       return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(_cmd, args, { cwd: '/ws', env: {} })
     }
-    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', ...start })
-    await session.prompt('go')
-    const at = captured.indexOf('--autocompact')
-    return at === -1 ? [] : captured.slice(at, at + 2)
+    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', ...(model !== undefined ? { model } : {}) })
+    for (const cap of caps) await session.prompt('go', cap !== undefined ? { contextCap: cap } : {})
+    return captured.map(args => {
+      const at = args.indexOf('--autocompact')
+      return at === -1 ? [] : args.slice(at, at + 2)
+    })
   }
-  assert.deepEqual(await run({ model: 'claude-opus-5-5', contextCap: 500_000 }), ['--autocompact', '500000'])
-  assert.deepEqual(await run({ contextCap: 500_000 }), ['--autocompact', '500000'], 'the CLI’s default model')
-  assert.deepEqual(await run({ model: 'claude-sonnet-4-5-20250929', contextCap: 500_000 }), [], 'a 200k model')
-  assert.deepEqual(await run({ model: 'claude-opus-5-5' }), [], 'the full window')
+  assert.deepEqual(await run('claude-opus-5-5', 500_000), [['--autocompact', '500000']])
+  assert.deepEqual(await run(undefined, 500_000), [['--autocompact', '500000']], 'the CLI’s default model')
+  assert.deepEqual(await run('claude-sonnet-4-5-20250929', 500_000), [[]], 'a 200k model')
+  assert.deepEqual(await run('claude-opus-5-5', undefined), [[]], 'the full window')
+  assert.deepEqual(await run('claude-opus-5-5', 500_000, 200_000, undefined), [['--autocompact', '500000'], ['--autocompact', '200000'], []], 'each prompt’s process with the cap it goes with')
 })
 
 test('a session with nothing to do in its folder is started with no tools, no MCP servers and no CLAUDE.md', async () => {
