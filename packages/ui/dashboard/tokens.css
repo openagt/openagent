@@ -9,11 +9,11 @@
   /* Let the browser paint native theme-matched scrollbars + form controls (the shadcn way).
      `.dark` flips it below. */
   color-scheme: light;
-  /* Discord's light greys, read from its page (his ask, 12-02): a page a step off white, the rail and the
-     sidebar one cool grey a step under it, a box white over the page; ink a soft near-black, a second
-     line and an icon a cool grey; a fill and a hover the tile's grey. */
-  --background: #fbfbfb;
-  --sidebar: #f3f3f4;
+  /* A white page, as Claude Code on the web's, the rail and the sidebar its lightest grey a step
+     under it (his picks, 12-09), a box white as the page, told from it by its edge; ink a soft
+     near-black, a second line and an icon a cool grey; a fill and a hover Discord's tile grey. */
+  --background: #ffffff;
+  --sidebar: #fafafa;
   --foreground: #2e2e34;
   --card: #ffffff;
   --card-foreground: #2e2e34;
@@ -21,7 +21,8 @@
   --muted-foreground: #5f6069;
   /* A row's second line, an age. */
   --faint-foreground: #7d7e87;
-  --border: #e0e0e2;
+  /* An edge is black at a tenth, as dark's is white at a tenth: it darkens whichever grey it lies on. */
+  --border: rgb(0 0 0 / 10%);
   /* The edge of what a person types into or ticks, as shadcn's: the border's own colour in light,
      white at 15% in dark, where the field is also filled (input.tsx). */
   --input: var(--border);
@@ -71,7 +72,8 @@
 .dark [data-swatch=''] {
   color-scheme: dark;
   --background: oklch(0.145 0 0);
-  --sidebar: oklch(0.205 0 0);
+  /* The rail and the sidebar one grey, a step above the page and under a card (his pick, 12-09). */
+  --sidebar: #121212;
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
