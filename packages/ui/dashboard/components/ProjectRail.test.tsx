@@ -24,7 +24,7 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
     workingIn: new Set<string>(),
     homeHref: '/',
     onHome: vi.fn(),
-    projectHref: (id: string) => `/${id}/overview`,
+    projectHref: (id: string) => `/${id}`,
     onProject: vi.fn(),
     onSettings: vi.fn(),
     ...over,
@@ -44,7 +44,7 @@ describe('ProjectRail', () => {
     expect(links.map(link => link.getAttribute('aria-label'))).toEqual(['Home: every project', 'app', 'my-site'])
     expect(links.slice(1).map(link => link.textContent)).toEqual(['AP', 'MS'])
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page', null])
-    expect(links[1]!.getAttribute('href')).toBe('/app-1/overview')
+    expect(links[1]!.getAttribute('href')).toBe('/app-1')
     fireEvent.click(links[2]!)
     fireEvent.click(links[0]!)
     expect(onProject).toHaveBeenCalledWith('site-2')
@@ -114,11 +114,11 @@ describe('ProjectRail', () => {
     expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
     expect(rail.getAllByRole('button').slice(-3).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Search', 'Settings', 'the person'])
     fireEvent.click(rail.getByRole('button', { name: 'Settings' }))
-    expect(onSettings).toHaveBeenCalledWith('project')
+    expect(onSettings).toHaveBeenCalledWith('project', 'app-1')
     cleanup()
     const home = renderRail()
     fireEvent.click(home.rail.getByRole('button', { name: 'Settings' }))
-    expect(home.onSettings).toHaveBeenCalledWith(undefined)
+    expect(home.onSettings).toHaveBeenCalledWith()
   })
 })
 

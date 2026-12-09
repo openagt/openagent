@@ -91,7 +91,7 @@ export function smoke(): Smoke {
       await page.addInitScript(LOST_FOCUS)
       if (options?.callsEach) await page.addInitScript(CALLS_EACH)
       try {
-        await page.goto(`${theDemo().url}/${theDemo().project.id}`)
+        await page.goto(`${theDemo().url}/${theDemo().project.id}/new`)
         await steps(page)
         assert.deepEqual(thrown, [], 'the page threw')
         await page.waitForTimeout(300)

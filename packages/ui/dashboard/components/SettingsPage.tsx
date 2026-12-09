@@ -27,9 +27,10 @@ import { SettingsFootContext } from './SettingsRows.js'
 
 // Settings (#958) is a page (his pick, 11-28: option A). The rail stays, its gear marked; the
 // column beside it holds Settings' list in place of the sessions; the rest of the window is the
-// entry picked. It is opened over the page you were on, which the address keeps
-// (`?settings=<entry>`, and for a project's entry `&item=<project>`): "←" at the top of the list,
-// Esc and Back go back there, a press on the rail goes where it goes.
+// entry picked. Its address is its own (`/settings/<entry>`, and for a project's entry
+// `/settings/<entry>/<project>`, #2638), not the page it was opened from's: "←" at the top of the
+// list, Esc and Back go back to that page, or to the Overview when Settings was opened from a link;
+// a press on the rail goes where it goes.
 //
 // The list has two parts. First, with no title: the dashboard's own entries (how it looks, the
 // accounts its work goes as) and the entries of the packages that are the computer's or the
@@ -62,7 +63,7 @@ export interface SettingsProps {
   openItem?: string | undefined
   /** Show another entry, for a project's entry with the project as `item`; with `''` the list on a phone. */
   onEntry: (id: string, item?: string) => void
-  /** Leave Settings, for the page it was opened over. */
+  /** Leave Settings, for the page it was opened from, or the Overview when it was opened from a link. */
   onClose: () => void
   /** The project picked on the rail: the one a project's entry opens on when the address names none. */
   scope: string | null
@@ -170,7 +171,7 @@ export function SettingsList(props: SettingsProps) {
 
 /** The entry shown, Settings' main part: its top bar, a project's tabs in it, its settings and its presses. */
 export function SettingsMain(props: SettingsProps) {
-  const { entry, onEntry, onClose } = props
+  const { entry, openItem, onEntry, onClose } = props
   const model = useSettingsModel(props)
   const { phone, listOnly, label, tabs, current, iconPress } = model
   // The project whose page shows, tabs and all; none on an entry of the person's.
@@ -178,11 +179,11 @@ export function SettingsMain(props: SettingsProps) {
   // Where an entry's presses go (`SettingsFoot`): under what scrolls, so they hold their place.
   const [foot, setFoot] = useState<HTMLDivElement | null>(null)
   // Opened, the page's title takes the keyboard, as a page's heading does: not the first control of the
-  // entry, where the keyboard would land when the page under Settings had it (the launcher's box).
+  // entry, where the keyboard would land when the page it was opened from had it (the launcher's box).
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
   // Left, the keyboard goes back to what opened it (the rail's Settings), when it is still in Settings: before its
-  // parts are taken away, so the page under it does not hand the keyboard to its own first control.
+  // parts are taken away, so the page it goes back to does not hand the keyboard to its own first control.
   const opener = useRef(document.activeElement)
   useLayoutEffect(
     () => () => {
@@ -193,10 +194,13 @@ export function SettingsMain(props: SettingsProps) {
     },
     [],
   )
-  // Opened with no entry, a computer shows the first: the address names it, as it names every other.
+  // Opened with no entry, a computer shows the first, and a project's entry opened with no project
+  // shows the one picked where Settings was opened: the address names them, as it names every other.
+  const shownId = project?.id
   useEffect(() => {
     if (!phone && entry === '') onEntry(current.id)
-  }, [phone, entry, current.id, onEntry])
+    else if (shownId !== undefined && entry === current.id && openItem !== shownId) onEntry(entry, shownId)
+  }, [phone, entry, current.id, openItem, shownId, onEntry])
   // Esc leaves Settings, as its "←" does: not while a popup over it takes the key, nor while a field is typed in.
   useShortcut('leaveSettings', onClose)
 

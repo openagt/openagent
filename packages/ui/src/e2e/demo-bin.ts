@@ -3,7 +3,7 @@
 // removes it.
 import { openInBrowser } from '../cli/browser.js'
 import { portOf } from '../cli/cli.js'
-import { projectAddresses } from '../project-address.js'
+import { NEW_SEGMENT, projectAddresses } from '../project-address.js'
 import { startDemo } from './demo.js'
 
 const USAGE = `Usage: pnpm demo [--port <n>]
@@ -47,10 +47,10 @@ const demo = await startDemo({
   console.error(err instanceof Error ? err.message : String(err))
   process.exit(1)
 })
-// Printed at the address the page shows, opened by its id, as `openagent` does with a project.
+// Its "New agent session" page, printed at the address the page shows, opened by its id, as `openagent` does with a project.
 const address = projectAddresses([demo.project.id], []).addressOf(demo.project.id)
 console.log(`
-◆ OpenAgent demo: ${demo.url}/${address}
+◆ OpenAgent demo: ${demo.url}/${address}/${NEW_SEGMENT}
 
   A dashboard of its own, on a throwaway home: none of your projects, agents or logins are in it.
   Its coding agent is scripted and offline. A word in the prompt picks what a run does:
@@ -69,7 +69,7 @@ console.log(`
 
   Ctrl+C stops the demo and removes all of it.
 `)
-openInBrowser(`${demo.url}/${demo.project.id}`)
+openInBrowser(`${demo.url}/${demo.project.id}/${NEW_SEGMENT}`)
 
 // Kept for every signal, not only the first: a second Ctrl+C must not cut the clean-up short and
 // leave the dashboard, which runs in a process group of its own, behind.

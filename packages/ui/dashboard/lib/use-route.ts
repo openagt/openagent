@@ -190,7 +190,7 @@ export function useRoute(projects: ProjectAddresses): {
     // Going where you already are is not a history entry.
     if (url === current) return
     leaving(() => {
-      // A new page opens at its top; Settings over the page and a change of the query alone leave it where it was scrolled.
+      // A new page opens at its top, Settings too; a change of the query alone leaves it where it was scrolled.
       const otherPage = new URL(url, window.location.href).pathname !== window.location.pathname
       keepScroll()
       push(url, options?.beside ?? false)

@@ -38,8 +38,8 @@ import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
-import { formatRoute, keepPageQuery, parseRoute, type Route } from './lib/route.js'
-import { projectAddresses, SESSIONS_ID } from '../src/project-address.js'
+import { formatRoute, parseRoute, settingsPath, type Route } from './lib/route.js'
+import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
 import { WaitingContext, withoutRuns } from './lib/use-waiting.js'
 import { usePreferences, OpenProjectContext } from './lib/preferences.js'
@@ -107,8 +107,8 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 // live or finished — the same frame either way (#1026). Everything over the wire is
 // `POST /_rpc/<name>`. A projection of the files each run's own tool writes: its card and its diary.
 //
-// The selection IS the URL (#784): `/` the Overview, `/{project}` the project home,
-// `/{project}/{agentId}` one session. It used to be three pieces of React state — the
+// The selection IS the URL (#784): `/` the Overview, `/{project}` that project's, `/{project}/new` its
+// "New agent session" page, `/{project}/{agentId}` one session. It used to be three pieces of React state — the
 // selected agent, the just-started agent, and a "follow the live feed" flag — reconciled at render,
 // and each of #761/#766/#768/#774 was a case where they disagreed about which run was in play.
 // A route cannot disagree with itself, and a session becomes a link: paste it, reload it,
@@ -117,7 +117,7 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 //
 // The project picked on the sidebar's rail of projects (#1513, ProjectRail) is in the URL too: the one
 // project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
-// rides along on every navigation as the address's first segment (`/{project}/overview`,
+// rides along on every navigation as the address's first segment (`/{project}`,
 // `/{project}/logs`). A project's own pages pick their project unless `?all` is there.
 export function App() {
   // The registered projects, for the browser-tab title (#695/U3) — the selected project's name
@@ -189,17 +189,14 @@ export function App() {
     }
   }, [pageSegment, openagentIds, route, adjust])
 
-  /** An address as the shell writes it once the projects are read: an id is its project's name. */
-  const readAs = (address: string) => keepPageQuery(formatRoute(parseRoute(address, addresses), addresses), address.split('?')[1] ?? '')
-
   // Every navigation keeps the picked project, and one into another project's page, or into a
   // page in a named project, picks that project: the pages never show a project the select does not name.
   // A session's page, which has no project, keeps the project picked: it is listed under it.
   // A page about OpenAgent, with no row (Discover), is no project's, as Settings is (his ask,
-  // 12-02): its address names none (`/discover`), whichever was picked.
+  // 12-02): its address names none (`/discover`, `/settings/appearance`), whichever was picked.
   // From the column out over the page, it is the project of that column that is kept (`within`).
   const scoped = (next: Route, within = scope): Route => {
-    if (next.page !== undefined && openagentIds.has(next.page)) {
+    if (next.settings !== undefined || (next.page !== undefined && openagentIds.has(next.page))) {
       const { scope: _none, ...unscoped } = next
       return unscoped
     }
@@ -220,7 +217,7 @@ export function App() {
   // segment, which is the project just left's (a ticket of it), and one the picked project does
   // not have becomes the Overview.
   const selectScope = (next: string | null) => {
-    // A press on the rail leaves Settings, for that project's page or Home, and a page about OpenAgent (Discover), for their Overview.
+    // A press on the rail leaves Settings and a page about OpenAgent (Discover), for that project's Overview or Home.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
     if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
@@ -324,11 +321,12 @@ export function App() {
   // read, and a non-empty one, is the answer: the list this browser kept from its last load may lack
   // a project added since. Until that read, a project the kept list has is drawn from the first
   // frame and any other address waits, so "No such project" never replaces a project's page.
+  // The project the address starts with, on its own pages and on its Overview (`/vike`).
   const projectsRead = projectsState === 'fresh'
-  const projectAddress = projectId !== null && !noProject
-  const listedProject = projectAddress && projects.some(p => p.id === projectId)
-  const unknownProject = projectAddress && projectsRead && projects.length > 0 && !listedProject
-  const projectPending = projectAddress && !projectsRead && !listedProject
+  const addressed = projectId !== null ? (noProject ? null : projectId) : pageSegment === null ? (route.scope ?? null) : null
+  const listedProject = addressed !== null && projects.some(p => p.id === addressed)
+  const unknownProject = addressed !== null && projectsRead && projects.length > 0 && !listedProject
+  const projectPending = addressed !== null && !projectsRead && !listedProject
 
   // The person's picks: whether runs are named, and what a run starts with.
   const preferences = usePreferences()
@@ -410,26 +408,25 @@ export function App() {
   // showed before it, and to the Overview when there is none (a link opened cold).
   const backFromSession = () => back(() => true, showDashboard)
 
-  // Settings (#958): a page in place of the page you are on, which waits under it in the address, its own query too;
-  // with `item`, at that page inside the entry. Moving between its entries, from its list or from a
-  // link inside one, replaces the address, so Back closes it rather than stepping through them.
-  // Opened over the page here, it closes by Back too: the page's own entry is there again, as the page left it.
+  // Settings (#958): a page of its own, `/settings/<entry>` (#2638), which names neither the page it
+  // was opened from nor the project picked there (#2639); with `item`, at that page inside the entry.
+  // Moving between its entries, from its list or from a link inside one, replaces the address, so
+  // Back closes it rather than stepping through them. Closed, it goes back to the page it was opened
+  // from, as the page left it; opened from a link, to the Overview.
+  // The project picked where it was opened is the one a project's entry opens on when it is given none.
+  const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
-    const { settingsItem: _item, ...rest } = route
-    const next = { ...rest, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings === undefined) navigate(next, { keepQuery: true })
-    else leaving(() => adjust(next))
+    const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
+    if (route.settings !== undefined) return leaving(() => adjust(next, ''))
+    setSettingsOver(scope)
+    navigate(next)
   }
   useShortcut('shortcuts', () => showSettings(SHORTCUTS_ENTRY))
-  const closeSettings = () => {
-    const { settings: _settings, settingsItem: _item, ...under } = route
-    const page = keepPageQuery(formatRoute(under, addresses), window.location.search)
-    back(address => readAs(address) === page, () => navigate(under, { keepQuery: true }))
-  }
+  const closeSettings = () => back(address => parseRoute(address, addresses).settings === undefined, showDashboard)
   // Settings as a page (his pick, 11-28): its list in the column, the entry in the main area; on a phone, one of them at a time.
   // Once what the address names is read: the project a project's entry opens on, and the entries the projects and their packages add.
   const settingsShown = route.settings !== undefined && addressesRead
-  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope, projects }
+  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope: settingsShown ? settingsOver : scope, projects }
 
   // A module's page (#1774): its own segment, in the picked project, like the Overview.
   const showPage = (segment: string) => {
@@ -458,6 +455,7 @@ export function App() {
         () => go(pageRoute(segment, path, inProject)),
       ),
     openSettings: (entry, item) => showSettings(entry, item),
+    settingsHref: settingsPath,
     startRun: async (inProject, prompt, opts) => {
       const result = await sendStart(inProject, prompt, startPicks(preferences))
       if (!result.ok) return result
@@ -546,12 +544,13 @@ export function App() {
   // What a listed session's page is called, in its heading and its tab: nothing while its name is on its way.
   const sessionLabel = selectedAgent && !awaitingName(selectedAgent, namesRuns) ? agentLabel(selectedAgent) : undefined
   // Before the projects are read, a project's address reads as a page's word. A word no page this
-  // browser listed may be a project's: its page waits as its shape, the launcher's, or with a run's
-  // id after it a session's. Any other page word waits as its page's frame until its code is in.
+  // browser listed may be a project's: alone its Overview waits, as a project's Overview does, and its
+  // page waits as its shape: after it `new` the launcher's, a run's id a session's. Any other page word
+  // waits as its page's frame until its code is in.
   const [run, ...pastRun] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  const projectShape = !projectWord ? null : run === undefined ? <ProjectHomeShape /> : pastRun.length === 0 && startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
+  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <ProjectHomeShape /> : startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
   const renderMain = () => {
     if (settingsShown) return <SettingsMain {...settingsProps} />
     if (pageSegment) {
@@ -578,6 +577,16 @@ export function App() {
         />
       )
     }
+    if (unknownProject)
+      return (
+        <NotFound
+          title="No such project"
+          detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another machine.`}
+          actionLabel="Go to the Overview"
+          href={hrefOf({ projectId: null, agentId: null })}
+          onAction={showDashboard}
+        />
+      )
     if (!projectId) {
       // A project's Overview whose project is not read yet: not every project's.
       if (scopePending) return null
@@ -607,16 +616,6 @@ export function App() {
     }
     // Which project the address names is not known yet: the page's shape, launcher or session.
     if (projectPending) return agentId === null ? <ProjectHomeShape /> : <ChatShape />
-    if (unknownProject)
-      return (
-        <NotFound
-          title="No such project"
-          detail={`No project is registered as "${projectId}". It may have been removed, or the link may be from another machine.`}
-          actionLabel="Go to the Overview"
-          href={hrefOf({ projectId: null, agentId: null })}
-          onAction={showDashboard}
-        />
-      )
     if (agentId === null) {
       return (
         <ProjectHome
@@ -705,7 +704,7 @@ export function App() {
   // An address that shows a "No such …" page: its own words are further down.
   const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : projectWord && run === undefined ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the

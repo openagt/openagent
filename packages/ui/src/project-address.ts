@@ -9,12 +9,11 @@
 // Pure and browser-safe: the dashboard imports it, and so does the server.
 
 /**
- * The words the dashboard keeps for itself, after a project's address and in its place: `overview`,
- * a project's Overview, and `settings` (#958), where Settings was a page. Settings is a dialog over
- * the page you are on now, carried as `?settings=`; the old address still opens it, over the
- * Overview. No module's page takes either.
+ * The words the dashboard keeps for itself, after a project's address and in its place: `new`,
+ * a project's "New agent session" page (`/vike/new`; `/vike` is its Overview), and `settings`,
+ * Settings' own address (`/settings/<entry>`, #2638). No module's page takes either.
  */
-export const OVERVIEW_SEGMENT = 'overview'
+export const NEW_SEGMENT = 'new'
 export const SETTINGS_SEGMENT = 'settings'
 
 /**
@@ -32,7 +31,7 @@ export const SESSIONS_ID = 'session'
  * that adds it.
  */
 export function isPageSegment(segment: string): boolean {
-  return /^[a-z][a-z0-9]*$/.test(segment) && segment !== OVERVIEW_SEGMENT && segment !== SETTINGS_SEGMENT && segment !== SESSIONS_ID
+  return /^[a-z][a-z0-9]*$/.test(segment) && segment !== NEW_SEGMENT && segment !== SETTINGS_SEGMENT && segment !== SESSIONS_ID
 }
 
 /** Each registered project's address, and the project an address or an id names; the sessions with no project's too ({@link SESSIONS_ID}). */
@@ -51,7 +50,7 @@ export interface ProjectAddresses {
  * no address in use.
  */
 export function projectAddresses(projectIds: readonly string[], pageWords: readonly string[]): ProjectAddresses {
-  const taken = new Set<string>([OVERVIEW_SEGMENT, SETTINGS_SEGMENT, SESSIONS_ID, ...pageWords, ...projectIds])
+  const taken = new Set<string>([NEW_SEGMENT, SETTINGS_SEGMENT, SESSIONS_ID, ...pageWords, ...projectIds])
   const byId = new Map<string, string>([[SESSIONS_ID, SESSIONS_ID]])
   const byAddress = new Map<string, string>([[SESSIONS_ID, SESSIONS_ID]])
   for (const id of projectIds) {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useRef } from 'react'
 import type { ModuleHostBase } from '../module/index.js'
+import { settingsPath } from './route.js'
 
 // The dashboard's services for modules (#1774), as the shell provides them once: navigation, a
 // run's start, a project's runs. Every module page and every link action gets the same services,
@@ -22,6 +23,7 @@ export const INERT_HOST_SERVICES: HostServices = {
   adjustPage() {},
   backToPage() {},
   openSettings() {},
+  settingsHref: settingsPath,
   async people() {
     return []
   },

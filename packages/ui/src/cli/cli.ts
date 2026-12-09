@@ -4,6 +4,7 @@ import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
 import { handDownDistribution } from './distribution.js'
 import { openInBrowser } from './browser.js'
+import { NEW_SEGMENT } from '../project-address.js'
 import { openagentPackage, openagentVersion } from '../version.js'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
 import { checkoutOf } from '../update/checkout.js'
@@ -196,14 +197,15 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO): Promise<number>
 }
 
 /**
- * Say where the project is and open its page, which picks it in the sidebar too. What is printed
- * is the address the page shows; what is opened is its id, which always opens it, whatever the
- * page's modules call their pages: the dashboard then writes the address in its place.
+ * Say where the project is and open its "New agent session" page (`/<project>/new`), which picks it
+ * in the sidebar too. What is printed is the address the page shows; what is opened is its id, which
+ * always opens it, whatever the page's modules call their pages: the dashboard then writes the
+ * address in its place.
  */
 function openProject(url: string, started: StartedProject, io: CliIO): void {
   if (started.added) io.out(`◆ project added: ${started.path}`)
-  io.out(`◆ project: ${url}/${encodeURIComponent(started.address)}`)
-  openInBrowser(`${url}/${encodeURIComponent(started.id)}`)
+  io.out(`◆ project: ${url}/${encodeURIComponent(started.address)}/${NEW_SEGMENT}`)
+  openInBrowser(`${url}/${encodeURIComponent(started.id)}/${NEW_SEGMENT}`)
 }
 
 /**

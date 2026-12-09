@@ -104,11 +104,13 @@ export interface ModuleHost {
    */
   backToPage(segment: string, path?: string[], projectId?: string): void
   /**
-   * Open an entry of Settings over the page, by its id: `openSettings('skills')`; with `item`, at
-   * that page inside it. From inside Settings, it moves to that entry in place: Back and closing
-   * still go to the page under it.
+   * Open an entry of Settings, by its id: `openSettings('skills')`; with `item`, at that page inside
+   * it. From inside Settings, it moves to that entry in place: Back and closing still go to the page
+   * Settings was opened from.
    */
   openSettings(entry: string, item?: string): void
+  /** The address `openSettings` with the same arguments goes to (`/settings/skills`): a link's `href`, for a link that also opens in a new tab. */
+  settingsHref(entry: string, item?: string): string
   /**
    * The accounts behind a project's commit emails at its git host, each with its login and picture:
    * an email the host knows nobody for, or a project with no git host, is left out. Kept a day.

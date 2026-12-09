@@ -69,7 +69,7 @@ export function ProjectRail({
   projectHref: (projectId: string) => string
   onProject: (projectId: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
-  onSettings: (entry?: string) => void
+  onSettings: (entry?: string, item?: string) => void
   /** Settings is the page shown: its press is lit, and no project's. */
   settingsShown?: boolean
   /** Its presses say what they are in a tooltip: not while a column is out over the page beside them. */
@@ -134,7 +134,7 @@ export function ProjectRail({
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
-        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onPoint={onPointSettings} onClick={() => onSettings(scope !== null ? PROJECT_SETTINGS : undefined)}>
+        <FootPress label="Settings" name="Settings" lit={settingsShown} tip={tips} onPoint={onPointSettings} onClick={() => (scope !== null ? onSettings(PROJECT_SETTINGS, scope) : onSettings())}>
           <Settings className="size-5" aria-hidden />
         </FootPress>
         <PersonMenu compact onSettings={onSettings} />

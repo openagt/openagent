@@ -8,7 +8,7 @@ import { effortLabel } from '../lib/effort.js'
 import type { ComponentType } from 'react'
 import type { AgentMeta, AgentStatus, RecentAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { waitingKey } from '../../src/client.js'
-import type { ModuleHostPerson } from '../module/index.js'
+import { PROJECT_SETTINGS, type ModuleHostPerson } from '../module/index.js'
 import { buttonVariants } from './ui/button.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
@@ -149,7 +149,7 @@ export function AgentHistory({
    *  to a no-op so a focused unit test can mount the rail without wiring the shell's chrome. */
   onDashboard?: () => void
   /** Open Settings, from the person's menu at the sidebar's foot. */
-  onSettings?: (entry?: string) => void
+  onSettings?: (entry?: string, item?: string) => void
   /** Settings is the page shown (his pick, 11-28): its list stands in the column in place of the sessions, "←" at its top leaving it. */
   settings?: { list: ReactNode; onClose?: (() => void) | undefined } | undefined
   /** Settings is the page shown: the rail lights its press. */
@@ -475,7 +475,7 @@ export function AgentHistory({
         >
         {settings ? (
           <>
-            {/* Settings' list in the column: its head as high as the page's top bar, its arrow back to the page it was opened over. */}
+            {/* Settings' list in the column: its head as high as the page's top bar, its arrow back to the page it was opened from. */}
             <SidebarHeader className="h-11 shrink-0 flex-row items-center gap-1 px-2 py-0 shadow-[inset_0_-1px_0_var(--color-border)]">
               {settings.onClose && (
                 <button type="button" aria-label="Close settings" onClick={settings.onClose} className={cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), 'text-muted-foreground hover:text-foreground')}>
@@ -550,7 +550,7 @@ export function AgentHistory({
                       ))}
                       {/* The picked project's own settings (#2640), last: never lit, as Settings' list then stands in place of this group. */}
                       {scope !== null && (
-                        <NavRow icon={Settings} label="Settings" active={false} href={hrefOf({ projectId: null, agentId: null, scope, settings: 'project' })} onClick={leave(() => onSettings('project'))} />
+                        <NavRow icon={Settings} label="Settings" active={false} href={hrefOf({ projectId: null, agentId: null, settings: PROJECT_SETTINGS, settingsItem: scope })} onClick={leave(() => onSettings(PROJECT_SETTINGS, scope))} />
                       )}
                     </>
                   )}

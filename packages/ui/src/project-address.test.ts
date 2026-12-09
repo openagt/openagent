@@ -19,7 +19,7 @@ test('the name goes to the first project added that has it, and its id to the ne
 
 test("a name that is a page's word goes to the page, and its id to the project", () => {
   assert.equal(projects.addressOf('logs-9zz'), 'logs-9zz')
-  assert.equal(projectAddresses(['overview-1a'], []).addressOf('overview-1a'), 'overview-1a')
+  assert.equal(projectAddresses(['new-1a'], []).addressOf('new-1a'), 'new-1a')
   assert.equal(projectAddresses(['settings-2b'], []).addressOf('settings-2b'), 'settings-2b')
 })
 

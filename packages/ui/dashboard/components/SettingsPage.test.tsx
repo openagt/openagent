@@ -303,6 +303,28 @@ describe('the Settings list', () => {
     expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
   })
 
+  test("a project's entry opened with no project names the one it shows in its address: the pick where Settings was opened, else the first project", () => {
+    const onEntry = vi.fn()
+    const at = (entry: string, scope: string | null, item?: string) =>
+      render(
+        <ModulesContext.Provider value={MODULES}>
+          <SettingsPage entry={entry} {...(item !== undefined ? { openItem: item } : {})} onEntry={onEntry} onClose={onClose} scope={scope} projects={PROJECTS as ProjectSummary[]} />
+        </ModulesContext.Provider>,
+      )
+    at('skills', 'p3')
+    expect(onEntry.mock.calls).toEqual([['skills', 'p3']])
+    cleanup()
+    onEntry.mockClear()
+    at('skills', null)
+    expect(onEntry.mock.calls).toEqual([['skills', 'p1']])
+    cleanup()
+    onEntry.mockClear()
+    // Named already, or an entry of the person's: the address stays.
+    at('skills', 'p3', 'p2')
+    at('profile', 'p3')
+    expect(onEntry).not.toHaveBeenCalled()
+  })
+
   test('a project\u2019s entry that throws breaks only itself', () => {
     show('scheduler', null, 'p2')
     expect(screen.getByText('The Scheduler settings failed: boom')).toBeTruthy()

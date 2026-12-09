@@ -5,6 +5,7 @@ import { openMenu, phoneScreen } from './test-utils.js'
 import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { holdEntry } from './lib/use-route.js'
+import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
 
 // The whole transport, stubbed at its one seam: every RPC stub is `rpc(name)`, so a map by name
@@ -45,6 +46,7 @@ vi.mock('./components/SettingsPage.js', async () => {
       null,
       createElement('p', null, `the settings page on '${entry}'`),
       createElement('p', null, `its project: ${scope ?? 'every project'}`),
+      createElement('p', null, `its item: ${openItem ?? 'none'}`),
       createElement('p', null, `its saves: ${useContext(DaemonDown) ? 'off' : 'on'}`),
       createElement('button', { onClick: () => onEntry('agent') }, 'to Agent'),
       createElement('button', { onClick: onClose }, 'shut the dialog'),
@@ -165,7 +167,7 @@ describe('the queue of what needs you', () => {
     )
     try {
       answerShell([])
-      window.history.replaceState(null, '', '/app/overview')
+      window.history.replaceState(null, '', '/app')
       render(<App />)
       const reads = () => calls.filter(call => call.name === 'onWaiting').length
       await waitFor(() => expect(reads()).toBeGreaterThan(0))
@@ -205,7 +207,7 @@ describe('module pages in the shell (#1774)', () => {
       return createElement('div', null, createElement('button', { onClick: () => host.openPage('logs') }, 'open Logs'), createElement('button', { onClick: () => host.openPage('profiles') }, 'open Profiles'))
     }
     answerShell([{ package: '@acme/overlay', url: moduleModule('__overlayOpensPages', { place: 'app.overlay', id: 'overlay', View: Opens }), projects: [], computer: true }])
-    window.history.replaceState(null, '', '/app/overview')
+    window.history.replaceState(null, '', '/app')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'open Logs' }))
     expect(window.location.pathname).toBe('/app/logs')
@@ -221,22 +223,35 @@ describe('module pages in the shell (#1774)', () => {
     expect(window.location.pathname).toBe('/profiles')
   })
 
-  test('a module opens a Settings entry over the page it is on, its own query kept, as a step Back undoes; from inside Settings, in place', async () => {
+  test('a module opens a Settings entry at its own address, as a step Back undoes, and links to it; from inside Settings, in place; closed, the page it was opened from is back with its own query', async () => {
     function Opens() {
       const host = useModuleHost()
-      return createElement('button', { onClick: () => host.openSettings('profile', 'name') }, 'open Profile')
+      return createElement('a', { href: host.settingsHref('profile', 'name'), onClick: inPlace<HTMLAnchorElement>(() => host.openSettings('profile', 'name')) }, 'open Profile')
     }
     answerShell([{ package: '@acme/profile', url: moduleModule('__opensSettings', { place: 'app.overlay', id: 'overlay', View: Opens }), projects: [], computer: true }])
     window.history.replaceState(null, '', '/?view=wide')
     render(<App />)
     const entries = window.history.length
-    fireEvent.click(await screen.findByRole('button', { name: 'open Profile' }))
-    expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/?view=wide&settings=profile&item=name', entries + 1])
+    const link = await screen.findByRole('link', { name: 'open Profile' })
+    expect(link.getAttribute('href')).toBe('/settings/profile/name')
+    fireEvent.click(link)
+    expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/settings/profile/name', entries + 1])
     fireEvent.click(await screen.findByRole('button', { name: 'to Agent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'open Profile' }))
-    expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/?view=wide&settings=profile&item=name', entries + 1])
+    expect(window.location.pathname).toBe('/settings/agent')
+    fireEvent.click(screen.getByRole('link', { name: 'open Profile' }))
+    expect([window.location.pathname + window.location.search, window.history.length]).toEqual(['/settings/profile/name', entries + 1])
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/?view=wide'))
+  })
+
+  test('Settings opened from a link, with nothing of the dashboard behind it, closes to the Overview', async () => {
+    answerShell([])
+    window.history.replaceState(null, '', '/settings/agent')
+    render(<App />)
+    expect(await screen.findByText("the settings page on 'agent'")).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/'))
+    expect(screen.queryByText(/the settings page/)).toBeNull()
   })
 
   test("a pick a module's page keeps in its address takes the place of the address it had: the page reads it, and Back steps over it", async () => {
@@ -308,14 +323,14 @@ describe('module pages in the shell (#1774)', () => {
       return createElement('button', { onClick: () => host.openAgent(PROJECT.id, '3-a') }, 'open a run')
     }
     answerShell([{ package: '@acme/overlay', url: moduleModule('__overlayOpensRun', { place: 'app.overlay', id: 'overlay', View: OpensRun }), projects: [], computer: true }])
-    window.history.replaceState(null, '', '/?settings=')
+    window.history.replaceState(null, '', '/settings')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'hold a change' }))
     fireEvent.click(await screen.findByRole('button', { name: 'open a run' }))
     const asked = await screen.findByRole('alertdialog', { name: 'Leave without saving?' })
-    expect(window.location.pathname + window.location.search).toBe('/?settings=')
+    expect(window.location.pathname + window.location.search).toBe('/settings')
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
-    expect(window.location.pathname + window.location.search).toBe('/?settings=')
+    expect(window.location.pathname + window.location.search).toBe('/settings')
     // Still held: the next move asks again.
     fireEvent.click(screen.getByRole('button', { name: 'open a run' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }))
@@ -422,7 +437,7 @@ describe('module pages in the shell (#1774)', () => {
     expect(screen.getByRole('link', { name: 'Home: every project' }).getAttribute('aria-current')).toBe('page')
     // A project's press leaves it, for that project's Overview.
     fireEvent.click(screen.getByRole('link', { name: 'app' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/app/overview'))
+    await waitFor(() => expect(window.location.pathname).toBe('/app'))
   })
 
   test("on a phone the bar names a module's page", async () => {
@@ -515,7 +530,7 @@ describe('a first visit, the projects not read yet', () => {
 
   test("a project's launcher waits as its box's shape, where the box will stand, and the launcher replaces it", async () => {
     const answer = holdProjects()
-    window.history.replaceState(null, '', `/${PROJECT.name}`)
+    window.history.replaceState(null, '', `/${PROJECT.name}/new`)
     render(<App />)
     const shape = await within(await screen.findByRole('main')).findByRole('status', {}, { timeout: 2000 })
     expect(shape.closest('.max-w-3xl')).not.toBeNull()
@@ -565,7 +580,7 @@ describe('a first visit, the projects not read yet', () => {
   test("a page's word no project has waits as a page's frame once the projects are read, not as a launcher", async () => {
     const answer = holdProjects()
     answers.set('onModules', () => new Promise(() => {}))
-    window.history.replaceState(null, '', '/logs')
+    window.history.replaceState(null, '', '/logs/new')
     render(<App />)
     const main = await screen.findByRole('main')
     expect((await within(main).findByRole('status', {}, { timeout: 2000 })).closest('.max-w-3xl')).not.toBeNull()
@@ -615,7 +630,7 @@ describe('module cards on the Overview (#1818)', () => {
   test('a page with no chat scrolls as a page, on any screen, the sidebar fixed beside it; a project\'s own page is pinned, its columns scrolling by themselves', async () => {
     answerOverview([])
     // A project's own page: its "New agent session" page, whose message box stays at the bottom.
-    window.history.replaceState(null, '', `/${PROJECT.name}`)
+    window.history.replaceState(null, '', `/${PROJECT.name}/new`)
     // What shows of the page: a phone's keyboard took the rest.
     const shown = Object.assign(new EventTarget(), { height: 500, offsetTop: 0 })
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: shown })
@@ -714,7 +729,7 @@ describe('module cards on the Overview (#1818)', () => {
         return createElement('p', null, `the popup's saves: ${useOpenAgentDown() ? 'off' : 'on'}`)
       }
       answerShell([{ package: '@acme/overlay', url: moduleModule('__downPopup', { place: 'app.overlay', id: 'overlay', View: Popup }), projects: [], computer: true }])
-      window.history.replaceState(null, '', '/?settings=scheduler')
+      window.history.replaceState(null, '', '/settings/scheduler')
       render(<App />)
       expect(await screen.findByText('its saves: on')).toBeTruthy()
       expect(await screen.findByText("the popup's saves: on")).toBeTruthy()
@@ -880,7 +895,7 @@ describe('the project select (#1513)', () => {
 
   test('hidden, the sidebar leaves its rail; the pointer on a project brings that one\'s column out over the page, a press in it opens there, and its own button keeps it open, that project picked; on the gear, Settings\' list', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/app/overview')
+    window.history.replaceState(null, '', '/app')
     try {
       render(<App />)
       fireEvent.click(await screen.findByRole('button', { name: 'Hide the sidebar' }))
@@ -927,14 +942,14 @@ describe('the project select (#1513)', () => {
       fireEvent.click(home.getByRole('button', { name: 'Keep the sidebar open' }))
       await waitFor(() => expect(url()).toBe('/logs'))
       expect([document.querySelector('[data-peek]'), screen.getByRole('button', { name: 'Hide the sidebar' })]).toEqual([null, expect.anything()])
-      // Hidden again, the gear brings Settings' list out: a press in it opens that entry over the page.
+      // Hidden again, the gear brings Settings' list out: a press in it opens that entry.
       fireEvent.click(screen.getByRole('button', { name: 'Hide the sidebar' }))
       // The gear, first: with no person read, their menu is named Settings too.
       fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getAllByRole('button', { name: 'Settings' })[0]!)
       const list = await peeked()
       expect([list.getByText('the settings list'), list.queryByRole('button', { name: 'Close settings' }), list.getByTestId('settings-closed').textContent]).toEqual([expect.anything(), null, 'true'])
       fireEvent.click(list.getByRole('button', { name: 'Agent, in the list' }))
-      await waitFor(() => expect(url()).toBe('/logs?settings=agent'))
+      await waitFor(() => expect(url()).toBe('/settings/agent'))
     } finally {
       localStorage.removeItem('oa.sidebar-hidden')
       const { setSidebarHidden } = await import('./lib/sidebar-width.js')
@@ -952,7 +967,7 @@ describe('the project select (#1513)', () => {
     expect(await screen.findByText('app ran')).toBeTruthy()
 
     await pick('All projects', /site/)
-    expect(url()).toBe('/site/overview')
+    expect(url()).toBe('/site')
     expect(await screen.findByText('card for site')).toBeTruthy()
     await waitFor(() => expect(screen.getAllByText('site asks')).toHaveLength(2))
     expect(screen.queryByText('app asks')).toBeNull()
@@ -963,9 +978,9 @@ describe('the project select (#1513)', () => {
     expect(document.title).toBe('(1) Overview · site — OpenAgent')
   })
 
-  test('the pick rides along to a module page and Settings over it, and its row opens that project\'s agent; the tab names each page first', async () => {
+  test('the pick rides along to a module page, not to Settings, which opens a project\'s entry on it; its row opens that project\'s agent; the tab names each page first', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/site/overview')
+    window.history.replaceState(null, '', '/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     expect(url()).toBe('/site/logs')
@@ -977,17 +992,19 @@ describe('the project select (#1513)', () => {
     expect(marked()).toEqual(['Logs'])
     fireEvent.click(screen.getAllByRole('button', { name: /settings$/i }).at(-1)!)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
-    expect(url()).toBe('/site/logs?settings=')
+    expect(url()).toBe('/settings')
     expect(await screen.findByText("the settings page on ''")).toBeTruthy()
-    // Settings is the page: its list in the column, the rail's Settings press lit; the page it was opened over waits under the address.
+    // Settings is the page: its list in the column, the rail's Settings press lit. Its address names
+    // neither the page it was opened from nor the project picked there, which a project's entry opens on.
     expect(screen.queryByText('runs of site')).toBeNull()
     expect(screen.getByText('the settings list')).toBeTruthy()
+    expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Settings' }).map(press => press.getAttribute('aria-current'))).toContain('page')
-    expect(document.title).toBe('(1) Settings · site — OpenAgent')
+    expect(document.title).toBe('(2) Settings — OpenAgent')
     // Another entry replaces the address, so Back leaves Settings rather than stepping through it.
     const steps = window.history.length
     fireEvent.click(screen.getByRole('button', { name: 'to Agent' }))
-    expect(url()).toBe('/site/logs?settings=agent')
+    expect(url()).toBe('/settings/agent')
     expect(window.history.length).toBe(steps)
     // Closed, the page under it is as it was.
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
@@ -1005,7 +1022,7 @@ describe('the project select (#1513)', () => {
     ['a link inside an entry', async () => fireEvent.click(await screen.findByRole('button', { name: 'a link to Agent' }))],
   ])('Settings opened over a page, moved to another entry by %s, and closed leaves that page as its history entry was: Back goes on to the page before, not into Settings again', async (_by, moveToAgent) => {
     answerTwo()
-    window.history.replaceState(null, '', '/site/overview')
+    window.history.replaceState(null, '', '/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     window.history.replaceState({ written: 'by the page' }, '')
@@ -1013,12 +1030,12 @@ describe('the project select (#1513)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     await screen.findByText("the settings page on ''")
     await moveToAgent()
-    expect(url()).toBe('/site/logs?settings=agent')
+    expect(url()).toBe('/settings/agent')
     fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
     await waitFor(() => expect(url()).toBe('/site/logs'))
     expect(window.history.state).toMatchObject({ written: 'by the page' })
     window.history.back()
-    await waitFor(() => expect(url()).toBe('/site/overview'))
+    await waitFor(() => expect(url()).toBe('/site'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
   })
 
@@ -1028,13 +1045,14 @@ describe('the project select (#1513)', () => {
     answerTwo()
     const held: ((projects: unknown) => void)[] = []
     answers.set('onProjects', () => new Promise(resolve => held.push(resolve)))
-    window.history.replaceState(null, '', '/site/overview?settings=notifications')
+    window.history.replaceState(null, '', `/settings/project/${OTHER.id}`)
     render(<App />)
     await waitFor(() => expect(calls.some(call => call.name === 'onProjects')).toBe(true))
     expect(screen.queryByText(/the settings page/)).toBeNull()
     held.forEach(answer => answer([PROJECT, OTHER]))
-    expect(await screen.findByText("the settings page on 'notifications'")).toBeTruthy()
-    expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
+    expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
+    expect(screen.getByText(`its item: ${OTHER.id}`)).toBeTruthy()
+    expect(url()).toBe(`/settings/project/${OTHER.id}`)
   })
 
   test("a project the browser kept from its last load is drawn at once; any other project's address waits for the projects' read, so no such project never replaces a launcher", async () => {
@@ -1051,10 +1069,10 @@ describe('the project select (#1513)', () => {
       await waitFor(() => expect(held.length).toBeGreaterThan(0))
       return projects => held.forEach(answer => answer(projects))
     }
-    await visit(`/${PROJECT.id}`)
+    await visit(`/${PROJECT.id}/new`)
     expect(screen.getByText('the launcher of app')).toBeTruthy()
 
-    const answerSite = await visit(`/${OTHER.id}`)
+    const answerSite = await visit(`/${OTHER.id}/new`)
     expect([screen.queryByText(/the launcher of/), screen.queryByText('No such project')]).toEqual([null, null])
     answerSite([PROJECT, OTHER])
     expect(await screen.findByText('the launcher of site')).toBeTruthy()
@@ -1082,7 +1100,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     expect(await screen.findByText('the box of session')).toBeTruthy()
     fireEvent.click(screen.getByText('pick app in the box'))
-    expect(url()).toBe('/app/overview')
+    expect(url()).toBe('/app')
     expect(await screen.findByText('the box of app')).toBeTruthy()
     expect(await findShown('app')).toBeTruthy()
     fireEvent.click(screen.getByText('pick no project in the box'))
@@ -1095,23 +1113,23 @@ describe('the project select (#1513)', () => {
 
   test('New agent session starts in the picked project; picking another on the launcher moves to its launcher, and Home opens Home', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/site/overview')
+    window.history.replaceState(null, '', '/site')
     render(<App />)
     // The name is a project's once the projects are read.
     await findShown('site')
     fireEvent.click(await screen.findByText('New agent session'))
-    expect(url()).toBe('/site')
+    expect(url()).toBe('/site/new')
     expect(await screen.findByText('the launcher of site')).toBeTruthy()
     expect(document.title).toBe('(1) New agent session · site — OpenAgent')
     await pick('site', /app/)
-    expect(url()).toBe('/app')
+    expect(url()).toBe('/app/new')
     await pick('app', /All projects/)
     expect(url()).toBe('/')
     expect(await findShown('All projects')).toBeTruthy()
     // Back returns to the launcher with its project picked.
     window.history.back()
     expect(await findShown('app')).toBeTruthy()
-    expect(url()).toBe('/app')
+    expect(url()).toBe('/app/new')
   })
 
   test('picking another project on an agent\'s page goes to the Overview; on a module page it drops the page\'s own path; Home opens Home from any page', async () => {
@@ -1121,7 +1139,7 @@ describe('the project select (#1513)', () => {
     // All projects show, on a project's own page too: the agent list is every project's.
     expect(await screen.findByText('app ran')).toBeTruthy()
     await pick('All projects', /app/)
-    expect(url()).toBe('/app/overview')
+    expect(url()).toBe('/app')
     cleanup()
     window.history.replaceState(null, '', '/site/logs/x')
     render(<App />)
@@ -1150,12 +1168,14 @@ describe('the project select (#1513)', () => {
     }
   })
 
-  test('a project that is not registered picks nothing', async () => {
+  test('a project that is not registered picks nothing, and its Overview says there is no such project', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/gone-123/overview')
+    window.history.replaceState(null, '', '/gone-123')
     render(<App />)
     expect(await findShown('All projects')).toBeTruthy()
-    expect(await screen.findByText('card for app, site')).toBeTruthy()
+    expect(await screen.findByText('No such project')).toBeTruthy()
+    expect(screen.getByText('No project is registered as "gone-123". It may have been removed, or the link may be from another machine.')).toBeTruthy()
+    expect(screen.queryByText(/card for/)).toBeNull()
   })
 
   /** The two projects, with a Tickets page that only `app` has, beside the Logs page both have. */
@@ -1191,7 +1211,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     expect(await screen.findByText('tickets of app')).toBeTruthy()
     await pick('All projects', /site/)
-    expect(url()).toBe('/site/overview')
+    expect(url()).toBe('/site')
     cleanup()
     window.history.replaceState(null, '', '/site/tickets')
     render(<App />)
@@ -1237,7 +1257,7 @@ describe('the project select (#1513)', () => {
 
   test('removing a project reads the modules again at once, and goes to the Overview', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/site')
+    window.history.replaceState(null, '', '/site/new')
     render(<App />)
     await screen.findByRole('link', { name: 'Logs' })
     const reads = () => calls.filter(call => call.name === 'onModules').length
@@ -1249,7 +1269,7 @@ describe('the project select (#1513)', () => {
 
   test('a project removed from its page in Settings closes Settings, for the Overview of every project', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/app/logs?settings=project&item=site-def')
+    window.history.replaceState(null, '', '/settings/project/site-def')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'remove the project shown' }))
     await waitFor(() => expect(url()).toBe('/'))
@@ -1286,7 +1306,7 @@ describe('the project select (#1513)', () => {
   })
 
   test('a link to a project says neither "All projects" nor "No sessions yet." while the projects are read, and reads no agents under its address', async () => {
-    for (const link of ['/app', '/app/overview']) {
+    for (const link of ['/app/new', '/app']) {
       // Each link is a page opened afresh: nothing read by the last one.
       forgetRemembered()
       localStorage.clear()
@@ -1503,7 +1523,7 @@ describe('the shell on a phone', () => {
       const backButton = await screen.findByRole('button', { name: 'Back' })
       expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull()
       fireEvent.click(backButton)
-      await waitFor(() => expect(window.location.pathname).toBe(`/${PROJECT.name}/overview`))
+      await waitFor(() => expect(window.location.pathname).toBe(`/${PROJECT.name}`))
       expect(await screen.findByRole('navigation', { name: 'Pages' })).toBeTruthy()
 
       // Opened from the Overview: Back is the browser's, to the Overview's own entry.
@@ -1511,7 +1531,7 @@ describe('the shell on a phone', () => {
       await waitFor(() => expect(window.location.pathname).toBe(`/${PROJECT.name}/${id}`))
       const entries = window.history.length
       fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
-      await waitFor(() => expect(window.location.pathname).toBe(`/${PROJECT.name}/overview`))
+      await waitFor(() => expect(window.location.pathname).toBe(`/${PROJECT.name}`))
       expect(window.history.length).toBe(entries)
     } finally {
       wide()
