@@ -352,6 +352,12 @@ export interface DriverPromptOptions {
    */
   attached?: string
   /**
+   * What the scheduler's check found that started the run, as {@link attached} begins with it: the
+   * `start` event names it apart too, so a reader shows the scheduler's words without what the run's
+   * modules hand every conversation after them. The agent reads it only in `attached`.
+   */
+  found?: string
+  /**
    * The skills the caller gave the agent where it works, said with this one prompt: their files are
    * in its folder, and its harness lists each by its name and description to the agent. Nothing of
    * them goes in the prompt's text; the `start` event names them, so a reader shows them with it.
@@ -631,8 +637,8 @@ export type DriverEvent =
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}). */
-  | { type: 'start'; prompt: string; attached?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  | { type: 'start'; prompt: string; attached?: string; found?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down

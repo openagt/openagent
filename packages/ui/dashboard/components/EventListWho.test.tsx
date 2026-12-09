@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { formatClock } from '../lib/format-date.js'
 
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
@@ -77,9 +77,47 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
       stick={false}
     />,
   )
-  expect(screen.getByText("Started by the scheduler, for @brillout's comment")).toBeTruthy()
-  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).parentElement?.textContent).toContain('The scheduler')
+  // Over its message an icon and its name, no line across the chat.
+  expect(screen.getByText('Scheduler started this session')).toBeTruthy()
+  expect(screen.getByText('Scheduler')).toBeTruthy()
+  expect(screen.queryByText(/Started by/)).toBeNull()
+  expect(screen.getAllByRole('group', { name: 'Message from the scheduler' })).toHaveLength(2)
   expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
+})
+
+test("the scheduler's message: each comment, red check or conflict in one bubble, a line of who and where over its words; the text the agent was sent behind its command", () => {
+  const PR = 'https://github.com/openagt/openagent/pull/2618'
+  const found = `The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.\nYou are called on pull request #2618 (${PR}), "Context":\n- @suleimansh commented (${PR}#issuecomment-1):\nCan it change mid-session?\n- @suleimansh on src/a.ts line 12 (${PR}#discussion_r2):\nA typo here.`
+  const { container } = render(
+    <EventList
+      events={[
+        driver({ type: 'start', prompt: '/reply', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by: { openagent: 'scheduler', row: 'reply', for: 'suleimansh' } }),
+        driver({ type: 'text', text: 'Answered.' }),
+        { kind: 'end', ok: true },
+        driver({ type: 'start', prompt: 'go on', by: suleiman }),
+        driver({ type: 'steered', text: `New on your pull request #2618 (${PR}):\n- The check "build" failed (https://ci.example/1).\n- It conflicts with main, which moved since.`, by: { openagent: 'scheduler' } }),
+      ]}
+      person="suleimansh"
+      stick={false}
+    />,
+  )
+  const [first, second] = screen.getAllByRole('group', { name: 'Message from the scheduler' })
+  // Two comments in one bubble, each with its line: the writer's picture, what they did, the place as a link.
+  expect(first!.textContent).toBe('@suleimansh commentedPR #2618Can it change mid-session?@suleimansh commented ona.ts:12A typo here.')
+  expect(within(first!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(`${PR}#issuecomment-1`)
+  expect(within(first!).getByRole('link', { name: 'a.ts:12' }).getAttribute('href')).toBe(`${PR}#discussion_r2`)
+  expect(container.querySelector('img[src="https://github.com/suleimansh.png?size=32"]')).toBeTruthy()
+  // A red check and a conflict have the same shape, GitHub's: one line over both, each with its mark (the text as written: no module draws Markdown here).
+  expect(second!.textContent).toBe('GitHubPR #2618The check [build](https://ci.example/1) failed.It conflicts with main, which moved since.')
+  expect(within(second!).getByLabelText('Failed')).toBeTruthy()
+  expect(within(second!).getByLabelText('Conflict')).toBeTruthy()
+  expect(within(second!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(PR)
+  // What was written for the agent is behind the command, beside the time.
+  expect(container.textContent).not.toContain('The scheduler starts this command')
+  expect(container.textContent).not.toContain('OpenAgent brings you')
+  fireEvent.click(screen.getByRole('button', { name: '/reply' }))
+  expect(container.textContent).toContain('The scheduler starts this command')
+  expect(container.textContent).toContain('OpenAgent brings you new comments.')
 })
 
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {

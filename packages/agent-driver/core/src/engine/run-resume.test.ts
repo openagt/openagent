@@ -539,10 +539,14 @@ test("on a machine shared by a team, each message's start says who sent it: the 
 test("a run a scheduler's row starts is the scheduler's, for whose comment called for it; a resume its row asks for is the scheduler's too", async () => {
   const repo = await testRepo()
   try {
-    const outcome = await runCommand(repo, { prompt: '/reply', row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules() })
+    const found = 'The scheduler starts this command when its check prints something.\nYou are called on issue #7:\n- @brillout commented:\nFix it.\n\nPlease.'
+    const told = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push('OpenAgent brings you new comments.') }] } })
+    const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules({ also: [told] }) })
     await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
+    // What its check found is named apart from what the modules hand the agent after it: the page shows it alone.
+    assert.deepEqual(starts.map(l => [l['attached'], l['found']]), [[`${found}\n\nOpenAgent brings you new comments.`, found], [undefined, undefined]])
   } finally {
     await removeRepo(repo)
   }
