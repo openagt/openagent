@@ -78,7 +78,7 @@ const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefi
 
 /** Each look's type and room between its blocks. */
 const LOOK_CLASS = {
-  chat: 'space-y-[0.65rem] text-chat chat-ink [&_strong]:font-bold',
+  chat: 'space-y-[0.65rem] text-chat text-foreground [&_strong]:font-bold',
   compact: 'space-y-1.5 text-xs leading-relaxed',
   document: 'space-y-3 font-serif text-base',
   page: 'space-y-2.5 text-sm leading-[22px]',

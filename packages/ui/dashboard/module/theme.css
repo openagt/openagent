@@ -193,12 +193,10 @@
   font-size: 13px;
   line-height: 1.375;
 }
-/* An answer's own steps, as T3 Code sets them: its words a shade under the page's, the language
-   over a code block a shade further; its headings 20px, 18px, 16px, then the text's size, on tight
-   lines; code among its words a notch under them. */
-@utility chat-ink {
-  color: color-mix(in oklab, var(--color-foreground) 90%, transparent);
-}
+/* An answer's own steps, as T3 Code sets them, but for its words, which are in the page's own
+   colour (his pick, 12-09: a shade under it read too close to the grey of a muted line): the
+   language over a code block a shade under them; its headings 20px, 18px, 16px, then the text's
+   size, on tight lines; code among its words a notch under them. */
 @utility chat-label {
   color: color-mix(in oklab, var(--color-foreground) 70%, transparent);
 }

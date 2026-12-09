@@ -94,7 +94,10 @@ describe('ChatPane', () => {
   test('the message box\'s bar lies over the chat and stops short of its scroll bar; a scroll bar that lies over the content takes no room, and the bar still leaves it a strip', () => {
     const { unmount } = render(<ChatPane top={<b>top bar</b>} bottom={<b>message box</b>}><p>chat</p></ChatPane>)
     const bar = screen.getByTestId('chat-bottom').className.split(' ')
-    expect(bar).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'left-0', 'right-(--chat-edge)', 'bg-background']))
+    expect(bar).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'left-0', 'right-(--chat-edge)']))
+    // Its fill starts 8 down, where the message box's room starts: over that the chat shows, so its words run up to the box (his pick).
+    expect(bar).toContain('bg-[linear-gradient(transparent_--spacing(2),var(--background)_--spacing(2))]')
+    expect(bar).not.toContain('bg-background')
     // As much more on its left as it leaves past the scroll bar, so the message box stays centered under the chat.
     expect(bar).toContain('pl-[calc(var(--chat-edge)_-_var(--chat-scroll-bar))]')
     // A phone's chat ends above the bar: no strip there.
@@ -153,9 +156,10 @@ describe('the chat\'s rows and the message box over their end', () => {
     const button = document.querySelector<HTMLElement>('[data-slot="message-scroller-button"]')!.className.split(' ')
     expect(button).toContain('data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)]')
     expect(button).not.toContain('data-[direction=end]:bottom-3')
-    // A round button with an arrow and no words, as Claude Code on the web's.
+    // A small round button with an arrow and no words, as Claude Code on the web's: filled as the message box is, a thin edge, a soft shadow.
     const jump = screen.getByRole('button', { name: 'Jump to latest', hidden: true })
-    expect(jump.className.split(' ')).toEqual(expect.arrayContaining(['size-9', 'rounded-full']))
+    expect(jump.className.split(' ')).toEqual(expect.arrayContaining(['size-8', 'rounded-full', 'bg-card', 'border-(--box-edge)']))
+    expect(jump.className).not.toMatch(/bg-muted\/|backdrop-blur/)
     expect(jump.textContent).toBe('')
     expect(document.querySelector('[data-slot="message-scroller"]')!.className.split(' ')).toContain('isolate')
   })

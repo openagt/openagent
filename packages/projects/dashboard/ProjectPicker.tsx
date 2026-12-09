@@ -459,7 +459,8 @@ export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
           className="group/press focus-ring flex w-full justify-center rounded-lg outline-none"
         >
           <span className="flex size-10 items-center justify-center rounded-lg bg-muted transition-colors group-hover/press:bg-success group-data-[popup-open]/press:bg-success">
-            <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-muted transition-colors group-hover/press:text-success group-data-[popup-open]/press:text-success">
+            {/* The "+" is cut out of its disc: the tile's colour shows through it. On the lit tile the disc is white in light too, as dark's always is (his pick): a dark disc on the green read as a second colour. */}
+            <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-muted transition-colors group-hover/press:bg-background group-hover/press:text-success group-data-[popup-open]/press:bg-background group-data-[popup-open]/press:text-success dark:group-hover/press:bg-foreground dark:group-data-[popup-open]/press:bg-foreground">
               <Plus className="size-3.5" strokeWidth={3} aria-hidden />
             </span>
           </span>
