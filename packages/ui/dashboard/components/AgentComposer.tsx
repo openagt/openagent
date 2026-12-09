@@ -6,6 +6,7 @@ import { IN_BOX } from '../lib/in-box.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
+import { useNextOptions } from '../lib/next-options.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftImages, keptDraft, keptDraftImages } from '../lib/draft-handoff.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -178,9 +179,8 @@ export function AgentComposer({
   const [picked, setPicked] = useState<PublishPick | null>(null)
   useEffect(() => setPicked(null), [agentId])
   // The session's controls: their options as its record keeps them, and what a control changed for the next message
-  // (a repo to copy in, say), which goes with it and is dropped once it went.
-  const [next, setNext] = useState<RunOptions | null>(null)
-  useEffect(() => setNext(null), [agentId])
+  // (a repo to copy in, its Context, also from its Context meter), which goes with it and is dropped once it went.
+  const [next, setNext] = useNextOptions(projectId, agentId)
   const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
@@ -213,11 +213,9 @@ export function AgentComposer({
       if (!wasLive) onSending?.(null)
       return false
     }
-    if (shown.current === agentId) {
-      if (!wasLive) setPicked(null)
-      // What the controls changed went with it: the record says it from here on.
-      setNext(null)
-    }
+    if (shown.current === agentId && !wasLive) setPicked(null)
+    // What the controls changed went with it: the record says it from here on.
+    setNext(null)
     if (wasLive) onQueued?.({ id, text, later, ...(images.length > 0 ? { images } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
     else onContinued?.(text)

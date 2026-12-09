@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { Laptop } from 'lucide-react'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import type { UiWorkProps } from '../module/index.js'
+import { openMenu } from '../module/testing.js'
+import { COMPACTS_NEXT } from './ContextCaps.js'
 
 const stopTask = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
 vi.mock('../rpc/control.js', () => ({ stopTask }))
@@ -60,6 +62,27 @@ describe("a session's Activity panel", () => {
     rerender(<ActivityPanel {...base} work={working} context={{ used: 310_000, size: 1_000_000 }} />)
     expect(part('Context').textContent).toBe('Context31% used310k / 1.0MUpdates as the agent works.')
     expect(within(part('Context')).getByRole('img', { name: '31% of the context used' })).toBeTruthy()
+  })
+
+  test("its size is the press that changes it where the session takes a message (#2598): the caps under the model's window and its full window, the one in force ticked, a pick shown as the next message's", async () => {
+    const onPick = vi.fn()
+    const choice = { pick: 500_000, window: 1_000_000, onPick }
+    const { rerender } = render(<ActivityPanel {...base} context={{ used: 310_000, size: 500_000 }} contextChoice={choice} />)
+    const size = within(part('Context')).getByRole('button', { name: 'Context size: 500k' })
+    expect(part('Context').textContent).toBe('Context62% used310k / 500kAs of the last turn.')
+    await openMenu(size)
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => [item.textContent, item.querySelector('svg') !== null])).toEqual([['200k', false], ['500kDefault', true], ['Full window1M', false]])
+    // Under what the session holds now: offered, its hover saying what it does.
+    expect(items[0]!.getAttribute('title')).toBe(COMPACTS_NEXT)
+    fireEvent.click(screen.getByRole('menuitem', { name: /Full window/ }))
+    expect(onPick).toHaveBeenCalledWith('full')
+    rerender(<ActivityPanel {...base} context={{ used: 310_000, size: 500_000 }} contextChoice={{ ...choice, pending: 'full' }} />)
+    expect(part('Context').textContent).toBe('Context62% used310k / 500kAs of the last turn.Full window from your next message')
+    cleanup()
+    // Where the session takes no message from here (another computer's), the size is only read.
+    render(<ActivityPanel {...base} context={{ used: 310_000, size: 500_000 }} />)
+    expect(within(part('Context')).queryByRole('button')).toBeNull()
   })
 
   test('never more than all of it, and nearly full it says what happens next: the agent summarizes and carries on', () => {

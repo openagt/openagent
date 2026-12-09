@@ -114,6 +114,11 @@ export function modelName(agent: AgentOffered | undefined, id: string): string {
   return listed(agent, id)?.name ?? id
 }
 
+/** How much the model holds, where its agent said: the Context row offers the caps under it. */
+export function modelWindow(agent: AgentOffered | undefined, id: string | undefined): number | undefined {
+  return id !== undefined ? listed(agent, id)?.contextWindow : undefined
+}
+
 /**
  * The effort levels the picked model offers, by the coding agent's own names and in its own order
  * (`DriverModel.efforts`). Empty for a model that takes none, for an agent that could not list its

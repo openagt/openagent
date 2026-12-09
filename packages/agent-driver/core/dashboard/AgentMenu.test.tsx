@@ -240,39 +240,62 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada', short: entries('Opus 5.5 High', 'Ada') }))
   })
 
-  test("in the launcher, how much conversation the session holds: a pick that opens its list (#2598), 500k where none is picked, other caps, or the model's full window; a pick is the next run's option and every next run's", async () => {
+  test("in the launcher, how much conversation the session holds (#2598): its cap, a press whose menu offers the caps, 500k where none is picked, or the model's full window; a pick is the next run's option and every next run's", async () => {
     const { host, callComputer } = hostFor({ picked: { driver: 'claude-code', model: 'opus', effort: 'high' } })
     const seen = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} />, host)
-    const context = await screen.findByRole('button', { name: 'Context' })
-    expect(context.textContent).toBe('500k')
-    await openMenu(context)
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '300k', '500kDefault', '750k', "Full windowThe model's whole window"])
-    fireEvent.click(screen.getByRole('menuitem', { name: /Full window/ }))
+    const cap = await screen.findByRole('button', { name: /^Context cap/ })
+    expect([cap.textContent, cap.hasAttribute('data-checked'), pickedIn('Context')]).toEqual(['500k', true, undefined])
+    // A model whose window nobody said is offered every cap.
+    await openMenu(cap)
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '500kDefault', '1M'])
+    fireEvent.click(screen.getByRole('menuitem', { name: '1M' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 1_000_000 } })
+    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high', context: 1_000_000 }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Context cap/ }).textContent).toBe('1M'))
+    fireEvent.click(within(segments('Context')).getByRole('radio', { name: 'Full window' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' } })
-    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Context' }).textContent).toBe('Full window'))
-    await openMenu(screen.getByRole('button', { name: 'Context' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: '300k' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 300_000 } })
+    await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
+    const unlit = screen.getByRole('button', { name: /^Context cap/ })
+    expect([unlit.textContent, unlit.hasAttribute('data-checked')]).toEqual(['500k', false])
   })
 
-  test('in a session its Context is offered (#2598): the one its record keeps, a cap the list does not offer among the others; a pick goes with the next message, and says so', async () => {
+  test("the caps follow the model's window (#2598): the ones under it; a cap at or above it is the full window, lit, the pick kept; a model under every cap greys the press out, its hover saying why", async () => {
+    const models = [
+      { id: 'opus', name: 'Opus 5.5', contextWindow: 1_000_000 },
+      { id: 'haiku', name: 'Haiku 4.5', contextWindow: 200_000 },
+    ]
+    const agents = [{ ...OFFERED[0], models: { models } }]
+    const { host } = hostFor({ agents, picked: { driver: 'claude-code', model: 'opus', context: 1_000_000 } })
+    renderWithHost(<Box box="launcher" />, host)
+    await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
+    expect(within(segments('Context')).getByRole('radio', { name: 'Full window' }).getAttribute('title')).toBe("The model's whole window, 1M tokens, before its agent compacts the conversation")
+    await openMenu(screen.getByRole('button', { name: /^Context cap/ }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '500kDefault'])
+    cleanup()
+    const { host: small } = hostFor({ agents, picked: { driver: 'claude-code', model: 'haiku', context: 500_000 } })
+    renderWithHost(<Box box="launcher" />, small)
+    await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
+    const cap = screen.getByRole('button', { name: /^Context cap/ })
+    expect([cap.hasAttribute('disabled') || cap.hasAttribute('data-disabled'), cap.getAttribute('title')]).toEqual([true, 'Haiku 4.5 holds 200k: no cap under it to compact at'])
+  })
+
+  test('in a session its Context is offered (#2598): the one its record keeps, a cap the menu does not list read on the press and ticked in none; a pick goes with the next message, and says so', async () => {
     const { host } = hostFor()
     const seen = vi.fn()
     renderWithHost(<Box box="session" seen={seen} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 250_000 } }} />, host)
-    const context = await screen.findByRole('button', { name: 'Context' })
-    expect(context.textContent).toBe('250k')
+    const cap = await screen.findByRole('button', { name: /^Context cap/ })
+    expect([cap.textContent, cap.hasAttribute('data-checked')]).toEqual(['250k', true])
     expect(screen.queryByText('From your next message on')).toBeNull()
-    await openMenu(context)
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '250k', '300k', '500kDefault', '750k', "Full windowThe model's whole window"])
+    await openMenu(cap)
+    expect(screen.getAllByRole('menuitem').map(item => [item.textContent, item.querySelector('svg') !== null])).toEqual([['200k', false], ['500kDefault', false], ['1M', false]])
     fireEvent.click(screen.getByRole('menuitem', { name: /500k/ }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } })
     expect(await screen.findByText('From your next message on')).toBeTruthy()
     cleanup()
     // A run from before sessions were capped holds the model's full window.
     renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'opus' } }} />, host)
-    expect((await screen.findByRole('button', { name: 'Context' })).textContent).toBe('Full window')
+    await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
   })
 
   test('switching back restores the model and effort into the next session options', async () => {

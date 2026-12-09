@@ -61,6 +61,7 @@ vi.mock('./Composer.js', async () => {
 const { AgentComposer } = await import('./AgentComposer.js')
 import type { GiveBack } from './AgentComposer.js'
 const { keepDraft, keptDraft } = await import('../lib/draft-handoff.js')
+const { setNextOptions } = await import('../lib/next-options.js')
 const { ConfirmDialog } = await import('./ui/confirm-dialog.js')
 
 function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {}) {
@@ -317,6 +318,19 @@ describe('AgentComposer, live (#714)', () => {
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
     // The run was live already: nothing was started, so the shell is told nothing.
     expect(onContinued).not.toHaveBeenCalled()
+  })
+
+  test("what the session's controls changed goes with the next message, a Context picked on its meter too (#2598), and is dropped once it went", async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    const options = { 'agent-driver': { driver: 'claude-code', context: 500_000 } }
+    renderComposer({ options })
+    // As the Activity panel's Context meter picks it, for the same session.
+    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } }))
+    fireEvent.click(screen.getByText('submit'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
+    fireEvent.click(screen.getByText('submit'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
+    expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String) })
   })
 
   test('⌘Enter sends it for after the turn', async () => {

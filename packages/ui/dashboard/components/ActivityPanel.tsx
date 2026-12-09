@@ -9,6 +9,7 @@ import type { UiWorkProps } from '../module/index.js'
 import { formatResetMoment } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
+import { ContextSize, pickWords, type ContextChoice } from './ContextCaps.js'
 import { ViewsAt } from './Places.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button } from './ui/button.js'
@@ -41,6 +42,7 @@ export function ActivityPanel({
   project,
   branch,
   context,
+  contextChoice,
   quota,
   background,
   finished = 0,
@@ -58,6 +60,8 @@ export function ActivityPanel({
   branch?: string | undefined
   /** How full the session's context is, as of its agent's newest model call, while it works too; none when nobody can measure it. */
   context?: { used: number; size: number } | undefined
+  /** How much conversation the session holds, as a pick for its next message (#2598): none where it takes no message from here. */
+  contextChoice?: ContextChoice | undefined
   /** The account's quota as the newest reading of the session says it: what the chat says once, when it changes. */
   quota?: { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined
   /** What the agent waits on in the background now. */
@@ -96,13 +100,26 @@ export function ActivityPanel({
         <Part name="Context">
           <div className="flex items-baseline justify-between">
             <span>{`${Math.round(part * 100)}% used`}</span>
-            <span className="text-xs text-muted-foreground">{`${tokenWords(full?.used ?? 0)} / ${tokenWords(context.size)}`}</span>
+            <span className="text-xs text-muted-foreground">
+              {contextChoice ? (
+                <>
+                  {`${tokenWords(full?.used ?? 0)} / `}
+                  <ContextSize size={context.size} used={context.used} choice={contextChoice} />
+                </>
+              ) : (
+                `${tokenWords(full?.used ?? 0)} / ${tokenWords(context.size)}`
+              )}
+            </span>
           </div>
           <div className="mt-1.5 mb-1 h-1 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${Math.round(part * 100)}% of the context used`}>
             <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
           {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. While it works, the reading follows it. */}
           <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : work.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
+          {/* A pick made for the next message: the session holds the one its record keeps until then. */}
+          {contextChoice?.pending !== undefined && contextChoice.pending !== contextChoice.pick && (
+            <p className="text-xs text-muted-foreground">{`${pickWords(contextChoice.pending, contextChoice.window)} from your next message`}</p>
+          )}
         </Part>
       )}
       {quota && (quota.status !== 'allowed' || quota.percentUsed !== undefined) && (
