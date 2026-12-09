@@ -59,7 +59,7 @@ export interface MountedModules {
 }
 
 const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.labels', 'composer.control', 'composer.prompts', 'settings.section', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project']
-const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'person.menu', 'attention.fix']
+const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.commands', 'chat.references', 'project.add', 'jump.places']
 
 /** Nothing mounted at any place. */

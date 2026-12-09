@@ -257,15 +257,29 @@ describe('the Settings list', () => {
         </ModulesContext.Provider>
       </UpdateNoticeContext.Provider>
     )
-    const { rerender, container } = render(list({ updating: false, see: () => {} }))
+    const { rerender, container } = render(list({ updating: false, see: () => {}, others: [] }))
     expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
-    rerender(list({ updating: true, see: () => {} }))
+    rerender(list({ updating: true, see: () => {}, others: [] }))
     const going = screen.getByRole('button', { name: 'Updates: Updating OpenAgent' })
     expect(going.querySelector('[data-update-mark="updating"]')).toBeTruthy()
     expect(going.querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
-    rerender(list({ updating: false, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' }, see: () => {} }))
+    rerender(list({ updating: false, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' }, see: () => {}, others: [] }))
     expect(screen.getByRole('button', { name: 'Updates: OpenAgent updated to bbbb222' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
     expect(container.querySelectorAll('[data-update-mark]')).toHaveLength(1)
+  })
+
+  test("a module's entry shows the mark of the updates pressed in it: Coding agent, an agent's newer version", () => {
+    const modules = mounted([PROFILE, { place: 'settings.section', id: 'agent', title: 'Coding agent', icon: Puzzle, order: 40, View: () => <p>The coding agents</p>, package: '@openagt/agent-driver', projects: [], computer: true }])
+    const update = { kind: 'note' as const, scope: 'computer' as const, id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' }
+    render(
+      <UpdateNoticeContext.Provider value={{ updating: false, see: () => {}, others: [update] }}>
+        <ModulesContext.Provider value={modules}>
+          <SettingsList entry="" onEntry={() => {}} onClose={onClose} scope="p1" projects={PROJECTS as ProjectSummary[]} />
+        </ModulesContext.Provider>
+      </UpdateNoticeContext.Provider>,
+    )
+    expect(screen.getByRole('button', { name: 'Coding agent: Codex 0.172.0 is out' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
   })
 
   test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {

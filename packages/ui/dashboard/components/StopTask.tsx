@@ -8,7 +8,7 @@ import { cn } from '../lib/utils.js'
 // task at once, nothing asked: the agent is told, and goes on. Pressed, it turns into a spinner
 // until the row goes, which is when the agent's driver says the task ended.
 
-/** The ■ of one task, by the id its driver said it by: grey, 24 square, its square 10. */
+/** The ■ of one task, by the id its driver said it by: grey, 24 square, its square the message box's Stop's, 11 with corners 3. */
 export function StopTask({ projectId, agentId, task, name, className }: { projectId: string; agentId: string; task: string; name: string; className?: string }) {
   const [stopping, setStopping] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
@@ -44,7 +44,7 @@ export function StopTask({ projectId, agentId, task, name, className }: { projec
         className,
       )}
     >
-      {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-2.5 rounded-xs bg-current" />}
+      {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-[11px] rounded-[3px] bg-current" />}
     </button>
   )
 }

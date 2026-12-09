@@ -172,7 +172,7 @@ test("opened, the page sees the update the rail's gear marked: it says it, with 
   update.onCheckoutUpdate.mockResolvedValue({ commit: NEXT, state: { step: 'idle' } })
   const see = vi.fn()
   render(
-    <UpdateNoticeContext.Provider value={{ updating: false, updated: { from: COMMIT, to: NEXT }, see }}>
+    <UpdateNoticeContext.Provider value={{ updating: false, updated: { from: COMMIT, to: NEXT }, see, others: [] }}>
       <TeamContext.Provider value={{ team: { on: false }, reload: async () => {} }}>
         <UpdateSettings />
       </TeamContext.Provider>

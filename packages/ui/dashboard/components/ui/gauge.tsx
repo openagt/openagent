@@ -13,7 +13,8 @@ export function GaugeFace({ label, share }: { label: string; share: number | und
           <circle cx="16" cy="16" r={r} fill="none" strokeWidth="3" className="stroke-muted-foreground/15" />
           {share !== undefined && <circle cx="16" cy="16" r={r} fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(around * Math.min(share, 100)) / 100} ${around}`} transform="rotate(-90 16 16)" className={cn('transition-[stroke-dasharray] duration-180', tone.ring)} />}
         </svg>
-        <span className={cn('absolute inset-0 flex items-center justify-center text-xs leading-none font-medium tracking-tight tabular-nums', tone.text)}>{share ?? '–'}</span>
+        {/* Three digits ("100") a step smaller, so they stay inside the ring. */}
+        <span className={cn('absolute inset-0 flex items-center justify-center leading-none font-medium tracking-tight tabular-nums', share !== undefined && share >= 100 ? 'text-[10px] tracking-tighter' : 'text-xs', tone.text)}>{share ?? '–'}</span>
       </span>
       <span className="text-xs text-muted-foreground">{label}</span>
     </>

@@ -114,10 +114,11 @@ test('nothing when every agent is up to date', async () => {
   expect(container.textContent).toBe('')
 })
 
-test('an update another tab or computer started says "Updating…" here too, and takes no second press', async () => {
+test('an update another tab or computer started says "Updating…" here too, with a spinner, and takes no second press', async () => {
   calls.updates.mockResolvedValue([{ ...CODEX, updating: true }])
   render(<AgentUpdates />)
   const press = await screen.findByRole('button', { name: 'Updating…' })
+  expect(press.querySelector('svg.animate-spin')).toBeTruthy()
   fireEvent.click(press)
   expect(calls.update).not.toHaveBeenCalled()
 })

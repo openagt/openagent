@@ -5,11 +5,11 @@ import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
 import { useAction } from '../lib/use-action.js'
 import { useTeam } from '../lib/team.js'
-import { noticeWords, useUpdateNotice } from '../lib/update-notice.js'
+import { openAgentMark, openAgentWords, useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { SettingsSection, ToggleRow } from './SettingsRows.js'
-import { UpdateMark, WhatChanged } from './UpdateMark.js'
+import { RowUpdateMark, WhatChanged } from './UpdateMark.js'
 
 // Settings › Updates (#2452): an OpenAgent run from a git checkout says the commit it runs, and its
 // owner's press updates it to origin's main, built beside the running one; the page then follows
@@ -94,6 +94,7 @@ export function UpdateSettings() {
       action={
         searching ? undefined : owner && (pressed || offered(update.state)) ? (
           <Button size="sm" variant="outline" aria-disabled={pressed || undefined} className={cn(pressed && 'opacity-50')} onClick={() => void (pressed || press())}>
+            {pressed && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
             {pressed ? 'Updating…' : 'Update now'}
           </Button>
         ) : !offered(update.state) && !pressed ? (
@@ -149,14 +150,9 @@ function PageSync({ outdated }: { outdated: boolean }) {
 /** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot after until this entry is opened. */
 export function UpdateRowMark() {
   const notice = useUpdateNotice()
-  const words = noticeWords(notice)
+  const words = openAgentWords(notice)
   if (words === undefined) return null
-  return (
-    <span className="ml-auto flex shrink-0 items-center" title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words}>
-      <UpdateMark notice={notice} className="ring-0" />
-      <span className="sr-only">{`: ${words}`}</span>
-    </span>
-  )
+  return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
 /** Where the update stands, in a line; the failure with the end of its build's log. */

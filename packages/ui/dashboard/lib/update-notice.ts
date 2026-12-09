@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import type { Attention } from '@openagt/hooks'
 import { onCheckoutUpdate, type CheckoutUpdate } from '../rpc/update.js'
 import { useOutdatedPage } from './build-watch.js'
 import { usePolled } from './use-async.js'
+import { useAttention } from './use-attention.js'
 
 // An update of OpenAgent as the rail's Settings gear and Settings' Updates row say it (Rom's pick D2):
 // while OpenAgent starts again into an update, its sessions paused, a blue badge with an up arrow;
@@ -10,6 +12,10 @@ import { usePolled } from './use-async.js'
 // runs since is an update not seen yet, whenever and however it came (an update pressed elsewhere,
 // the machine kept on main). An install from npm has no commit: its update is the page that runs
 // another build than OpenAgent serves (`build-watch.ts`), until it loads the new one.
+// The gear is the one place for every update (his pick, 2026-12-10): a module's update of something
+// on this computer (a coding agent's newer version, `app.attention`'s note that is an `update`) is its
+// dot while it is out and its badge while it installs, and the Settings entry its press is in has the
+// same mark on its row.
 
 /** How often the page asks while no update goes, and while one builds or starts again. */
 const EVERY_MS = 15_000
@@ -18,7 +24,7 @@ const UPDATING_EVERY_MS = 2_000
 /** Where this browser keeps the commit it last saw in Settings › Updates. */
 const SEEN_KEY = 'openagent:update-seen'
 
-/** An update of OpenAgent, as the page says it. */
+/** The updates on this computer, as the page says them: OpenAgent's own, and the modules'. */
 export interface UpdateNotice {
   /** OpenAgent is starting again into an update: the sessions are paused, and go on by themselves. */
   updating: boolean
@@ -26,9 +32,36 @@ export interface UpdateNotice {
   updated?: { from?: string; to?: string }
   /** Settings › Updates was opened: what runs now is seen. */
   see: () => void
+  /** The modules' updates of what is on this computer (a coding agent's newer version): each a note that is an `update`, its `fix` the Settings entry it is pressed in. */
+  others: readonly Attention[]
 }
 
-export const UpdateNoticeContext = createContext<UpdateNotice>({ updating: false, see: () => {} })
+export const UpdateNoticeContext = createContext<UpdateNotice>({ updating: false, see: () => {}, others: [] })
+
+/** The mark an update shows: the badge while one installs, else the dot while one is out or not seen. */
+export type UpdateMarkKind = 'updating' | 'updated'
+
+/** The gear's mark, for every update. */
+export function noticeMark(notice: UpdateNotice): UpdateMarkKind | undefined {
+  if (notice.updating || notice.others.some(other => other.update?.updating)) return 'updating'
+  if (notice.updated || notice.others.length > 0) return 'updated'
+  return undefined
+}
+
+/** The mark of OpenAgent's own update: on Settings' Updates row. */
+export function openAgentMark(notice: UpdateNotice): UpdateMarkKind | undefined {
+  return notice.updating ? 'updating' : notice.updated ? 'updated' : undefined
+}
+
+/** The modules' updates pressed in the Settings entry `entry`. */
+export function updatesIn(notice: UpdateNotice, entry: string): Attention[] {
+  return notice.others.filter(other => other.fix !== undefined && 'settings' in other.fix && other.fix.settings === entry)
+}
+
+/** The mark of the updates `others` say: the badge while one installs, else the dot. */
+export function othersMark(others: readonly Attention[]): UpdateMarkKind | undefined {
+  return others.length === 0 ? undefined : others.some(other => other.update?.updating) ? 'updating' : 'updated'
+}
 
 /** The update notice the page's shell provides. */
 export function useUpdateNotice(): UpdateNotice {
@@ -89,19 +122,28 @@ export function useUpdateNoticeOf(down: boolean): UpdateNotice {
     if (commit !== undefined) writeSeen(commit)
   }, [commit])
   const updating = step === 'restarting' || (step === 'building' && down)
+  // The modules' updates: the notes about this computer that are one.
+  const attention = useAttention(null)
+  const others = useMemo(() => (attention ?? []).filter(item => item.kind === 'note' && item.scope === 'computer' && item.update !== undefined), [attention])
   const unseen = !updating && commit !== undefined && seen !== null && seen !== commit
   const updatedUnder = !updating && !unseen && outdated
   return useMemo(
-    () => ({ updating, ...(unseen ? { updated: { from: seen, to: commit } } : updatedUnder ? { updated: {} } : {}), see }),
-    [updating, unseen, updatedUnder, seen, commit, see],
+    () => ({ updating, ...(unseen ? { updated: { from: seen, to: commit } } : updatedUnder ? { updated: {} } : {}), see, others }),
+    [updating, unseen, updatedUnder, seen, commit, see, others],
   )
 }
 
-/** What the gear's hover and the Updates row say of an update. */
-export function noticeWords(notice: UpdateNotice): string | undefined {
+/** What the gear's hover and the Updates row say of OpenAgent's own update. */
+export function openAgentWords(notice: UpdateNotice): string | undefined {
   if (notice.updating) return 'Updating OpenAgent'
   if (notice.updated) return `OpenAgent updated${notice.updated.to !== undefined ? ` to ${notice.updated.to.slice(0, 7)}` : ''}`
   return undefined
+}
+
+/** What the gear says of every update, for a screen reader: OpenAgent's, then the modules'. */
+export function noticeWords(notice: UpdateNotice): string | undefined {
+  const said = [openAgentWords(notice), ...notice.others.map(other => other.words)].filter(words => words !== undefined)
+  return said.length > 0 ? said.join(', ') : undefined
 }
 
 /** For tests: forget the commit this browser saw. */

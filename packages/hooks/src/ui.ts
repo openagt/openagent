@@ -538,8 +538,6 @@ export interface ActionPlaces {
   'chat.menu': { projectId: string; agentId: string }
   /** The menu of a project, on its pages' bars. */
   'project.menu': { projectId: string }
-  /** The menu under the person's picture. */
-  'person.menu': Record<string, never>
   /**
    * What fixes an item the module said needs the person (`AttentionFix.action` names the action by
    * its id), wherever the item is shown: the project it is about, and the item's id.

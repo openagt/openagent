@@ -7,7 +7,10 @@ import { heardBuild, resetBuildWatch } from './build-watch.js'
 
 const update = vi.hoisted(() => ({ onCheckoutUpdate: vi.fn() }))
 vi.mock('../rpc/update.js', () => update)
-const { forgetSeenUpdate, noticeWords, useUpdateNoticeOf } = await import('./update-notice.js')
+const onAttention = vi.hoisted(() => vi.fn(async () => ({ items: [] as unknown[], whole: true })))
+vi.mock('../rpc/attention.js', () => ({ onAttention }))
+const { forgetSeenUpdate, noticeMark, noticeWords, openAgentWords, useUpdateNoticeOf } = await import('./update-notice.js')
+const { forgetRemembered } = await import('./use-async.js')
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
@@ -17,7 +20,10 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   forgetSeenUpdate()
+  forgetRemembered()
   resetBuildWatch()
+  onAttention.mockReset()
+  onAttention.mockResolvedValue({ items: [], whole: true })
   update.onCheckoutUpdate.mockReset()
 })
 
@@ -71,6 +77,21 @@ describe('the update notice', () => {
     expect(result.current.updated).toBeUndefined()
     act(() => heardBuild('bbbb2222'))
     expect(result.current.updated).toEqual({})
-    expect(noticeWords(result.current)).toBe('OpenAgent updated')
+    expect(openAgentWords(result.current)).toBe('OpenAgent updated')
+  })
+
+  test("a module's update of what is on this computer is the gear's too: the notes about this computer that are an update, and no other", async () => {
+    update.onCheckoutUpdate.mockResolvedValue(null)
+    const codex = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' }
+    const quiet = { kind: 'note', scope: 'computer', id: 'kept', words: 'Records kept here', module: 'store-filesystem' }
+    const setup = { kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', module: 'agent-driver' }
+    onAttention.mockResolvedValue({ items: [codex, quiet, setup], whole: true })
+    const { result } = renderHook(() => useUpdateNoticeOf(false))
+    await waitFor(() => expect(result.current.others).toHaveLength(1))
+    expect(noticeMark(result.current)).toBe('updated')
+    expect(noticeWords(result.current)).toBe('Codex 0.172.0 is out')
+    onAttention.mockResolvedValue({ items: [{ ...codex, words: 'Updating Codex…', update: { updating: true } }], whole: true })
+    await nextRead(15_000)
+    expect(noticeMark(result.current)).toBe('updating')
   })
 })

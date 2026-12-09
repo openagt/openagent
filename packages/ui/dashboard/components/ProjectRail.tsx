@@ -12,7 +12,7 @@ import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { RailTip } from './RailTip.js'
 import { UpdateMark, UpdateTip } from './UpdateMark.js'
-import { noticeWords, useUpdateNotice } from '../lib/update-notice.js'
+import { noticeMark, noticeWords, useUpdateNotice } from '../lib/update-notice.js'
 import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
@@ -26,8 +26,9 @@ import { ScrollArea } from './ui/scroll-area.js'
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
 // have no tooltips, which would only cover the column, whose head already names what the press is.
-// An update of OpenAgent is the gear's (Rom's pick D2, `lib/update-notice.ts`): a blue badge with an up
-// arrow, bobbing, while it starts again into it; a still blue dot after, until Settings › Updates is opened.
+// Every update is the gear's (Rom asked for it out of the chat; D2, Suleiman's pick; `lib/update-notice.ts`):
+// a blue badge with an up arrow, bobbing, while one goes (OpenAgent starting again into its update, a
+// coding agent's installing); a still blue dot while one is out, or OpenAgent's is not seen yet.
 
 /** How many items wait on the person in each project: a session with no project that has a copy of one waits in it too. */
 export function waitingByProject(waiting: readonly Waiting[]): Map<string, number> {
@@ -86,6 +87,7 @@ export function ProjectRail({
   const label = useProjectLabel()
   const update = useUpdateNotice()
   const updateWords = noticeWords(update)
+  const mark = noticeMark(update)
   const counts = waitingByProject(waiting)
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
@@ -141,7 +143,7 @@ export function ProjectRail({
           <Search className="size-5" aria-hidden />
         </FootPress>
         <FootPress
-          label={updateWords !== undefined ? <UpdateTip notice={update} /> : 'Settings'}
+          label={updateWords !== undefined ? <UpdateTip notice={update} onSettings={entry => onSettings(entry)} /> : 'Settings'}
           name={updateWords !== undefined ? `Settings, ${updateWords}` : 'Settings'}
           lit={settingsShown}
           tip={tips}
@@ -150,9 +152,9 @@ export function ProjectRail({
         >
           <Settings className="size-5" aria-hidden />
           {/* On the gear's top right corner, as the picture of a person has its dot. */}
-          <UpdateMark notice={update} className={update.updating ? 'absolute top-0.5 right-0.5' : 'absolute top-1.5 right-1.5'} />
+          <UpdateMark mark={mark} className={mark === 'updating' ? 'absolute top-0.5 right-0.5' : 'absolute top-1.5 right-1.5'} />
         </FootPress>
-        <PersonMenu compact onSettings={onSettings} />
+        <PersonMenu />
       </div>
     </nav>
   )

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { TooltipProvider } from './ui/tooltip.js'
 import { ProjectRail, waitingByProject, workingInProjects } from './ProjectRail.js'
+import type { Attention } from '@openagt/hooks'
 import { UpdateNoticeContext, type UpdateNotice } from '../lib/update-notice.js'
 
 // The projects' rail: Home, a press per project with what waits there, and at its foot Settings and the person.
@@ -137,23 +138,23 @@ test('an agent is at work in its project, and a session with no project in each 
 })
 
 describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
-  const withNotice = (notice: UpdateNotice) =>
+  const withNotice = (notice: UpdateNotice, onSettings = vi.fn()) =>
     render(
       <UpdateNoticeContext.Provider value={notice}>
         <TooltipProvider>
-          <ProjectRail projects={[]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onSettings={vi.fn()} />
+          <ProjectRail projects={[]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onSettings={onSettings} />
         </TooltipProvider>
       </UpdateNoticeContext.Provider>,
     )
 
   test('no update: the gear alone', () => {
-    withNotice({ updating: false, see: () => {} })
+    withNotice({ updating: false, see: () => {}, others: [] })
     const gear = screen.getByRole('button', { name: 'Settings' })
     expect(gear.querySelector('[data-update-mark]')).toBeNull()
   })
 
   test('while OpenAgent updates, a blue badge with an up arrow that bobs; its hover says the sessions are paused and go on', async () => {
-    withNotice({ updating: true, see: () => {} })
+    withNotice({ updating: true, see: () => {}, others: [] })
     const gear = screen.getByRole('button', { name: 'Settings, Updating OpenAgent' })
     const badge = gear.querySelector('[data-update-mark="updating"]')!
     expect(badge.classList.contains('update-bob')).toBe(true)
@@ -167,7 +168,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
   test('after, a still blue dot; its hover says the commit, and What changed lists what the update brought', async () => {
     const { updateCommits } = await import('../rpc/update.js')
     vi.mocked(updateCommits).mockResolvedValueOnce([{ hash: 'f8c9db516590c68ca548d5fc22b003349a238f92', title: 'A picked project links its own settings (#2641)', pr: { number: 2641, url: 'https://github.com/openagt/openagent/pull/2641' } }])
-    withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {} })
+    withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [] })
     const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5' })
     const dot = gear.querySelector('[data-update-mark="updated"]')!
     expect(dot.classList.contains('update-bob')).toBe(false)
@@ -179,5 +180,27 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     const list = await within(tip).findByRole('list', { name: 'What changed' })
     expect(vi.mocked(updateCommits)).toHaveBeenCalledWith('b429fa098393e8369e5735ae3f767d8c0a063027', 'f8c9db516590c68ca548d5fc22b003349a238f92')
     expect(within(list).getByRole('link').getAttribute('href')).toBe('https://github.com/openagt/openagent/pull/2641')
+  })
+
+  const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' })
+
+  test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Coding agent; installing, the badge", async () => {
+    const onSettings = vi.fn()
+    const { unmount } = withNotice({ updating: false, see: () => {}, others: [codex(false)] }, onSettings)
+    const gear = screen.getByRole('button', { name: 'Settings, Codex 0.172.0 is out' })
+    expect(gear.querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    fireEvent.focus(gear)
+    const tip = await screen.findByRole('tooltip')
+    fireEvent.click(within(tip).getByRole('button', { name: 'Codex 0.172.0 is out' }))
+    expect(onSettings).toHaveBeenCalledWith('agent')
+    unmount()
+    withNotice({ updating: false, see: () => {}, others: [codex(true)] })
+    expect(screen.getByRole('button', { name: 'Settings, Updating Codex…' }).querySelector('[data-update-mark="updating"]')).toBeTruthy()
+  })
+
+  test("with OpenAgent's update not seen and an agent's out, the gear says both, OpenAgent's first", async () => {
+    withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [codex(false)] })
+    const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5, Codex 0.172.0 is out' })
+    expect(gear.querySelectorAll('[data-update-mark]')).toHaveLength(1)
   })
 })

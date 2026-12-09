@@ -165,9 +165,9 @@ export interface AttentionItem {
   /**
    * What it is about: this computer, the project asked about, or a run: one of its runs (`run`),
    * or, with no `run`, the run the options asked with would start, which it stops. The shell draws
-   * the `setup` items about this computer in its onboarding card and the person's menu, those
-   * about the project on the project's pages, and those about the run to start above the message
-   * box that would start it.
+   * the `setup` items about this computer in its onboarding card, those about the project on the
+   * project's pages, and those about the run to start above the message box that would start it;
+   * the `note`s about this computer that are an `update`, on the Settings gear.
    */
   scope: 'computer' | 'project' | 'run'
   /**
@@ -195,6 +195,12 @@ export interface AttentionItem {
   /** A plain dot when unsaid. */
   mark?: AttentionMark
   fix?: AttentionFix
+  /**
+   * A `note` about this computer that is an update of something on it (a coding agent's newer
+   * version): the shell says it on the Settings gear, as OpenAgent's own, a dot while it is out and
+   * a badge while it installs (`updating`). Its `fix` opens the Settings entry its press is in.
+   */
+  update?: { updating?: true }
 }
 
 /**
