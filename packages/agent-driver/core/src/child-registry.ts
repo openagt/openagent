@@ -21,8 +21,14 @@ let exitHookInstalled = false
  * Signal an entire process group. `pid` must be a group leader (spawned
  * `detached`); the negative pid targets the group, reaping the whole subtree in
  * one shot. Never throws — a group that already exited is not an error.
+ *
+ * A pid no child of ours can have signals nothing: `kill(-1)` reaches every
+ * process the user may signal, and `kill(-0)` this process's own group. A
+ * stand-in child that said `pid: 1`, in a script that ran the run engine on a
+ * machine people work on, ended its dashboard and every session at work there.
  */
 export function killTree(pid: number, signal: NodeJS.Signals): void {
+  if (!Number.isInteger(pid) || pid <= 1) return
   try {
     process.kill(-pid, signal)
   } catch {
@@ -32,6 +38,7 @@ export function killTree(pid: number, signal: NodeJS.Signals): void {
 
 /** Track a detached child so it is force-killed if this process exits first. */
 export function registerChild(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 1) return
   installExitHook()
   live.add(pid)
 }
