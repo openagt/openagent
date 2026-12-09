@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
-import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
+import { TopStrip } from './TopStrip.js'
 
 /**
  * The line a page shows when OpenAgent was updated under it and a reload would lose something (what
@@ -9,7 +9,7 @@ import { Button } from './ui/button.js'
  */
 export function OutdatedPage({ pinned, reload = () => location.reload() }: { pinned: boolean; reload?: () => void }) {
   return (
-    <div role="status" className={cn('h-(--top-banner) shrink-0 bg-background', pinned && 'sticky top-0 z-30')}>
+    <TopStrip role="status" pinned={pinned}>
       <div className="flex h-full items-center gap-2 bg-info/10 px-4 text-sm">
         <RefreshCw className="size-4 shrink-0 text-info" aria-hidden />
         <span className="min-w-0 truncate">
@@ -19,6 +19,6 @@ export function OutdatedPage({ pinned, reload = () => location.reload() }: { pin
           Reload
         </Button>
       </div>
-    </div>
+    </TopStrip>
   )
 }

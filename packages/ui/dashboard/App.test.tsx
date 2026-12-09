@@ -697,7 +697,9 @@ describe('module cards on the Overview (#1818)', () => {
       const said = banner.querySelector('.max-md\\:sr-only')!
       expect(said.textContent).toBe(' Start it again with openagent in a terminal; an installed one restarts with the computer or with its installer’s command.')
       expect(said.parentElement!.className).toContain('max-md:truncate')
-      // The banner keeps to the window's top as the page scrolls; the top bar keeps to the banner's foot.
+      // The banner keeps to the window's top as the page scrolls, fixed to it as the sidebar is, so the browser's bounce at
+      // either end of the page does not carry it; the top bar keeps to the banner's foot.
+      expect(banner.firstElementChild!.className.split(' ')).toEqual(expect.arrayContaining(['fixed', 'inset-x-0', 'top-0']))
       expect(document.querySelector('[data-phone-bar]')!.className.split(' ')).toContain('top-(--top-banner,0px)')
     } finally {
       wide()

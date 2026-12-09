@@ -20,6 +20,7 @@ import { SubagentsPanel } from './components/SubagentsPanel.js'
 import { BackgroundTasksPane } from './components/BackgroundTasksPane.js'
 import { backgroundWait } from './lib/session-log.js'
 import { Checkout, RunCalls } from './components/ToolCalls.js'
+import { TopStrip } from './components/TopStrip.js'
 import { PagesBar, PhoneBar, PhoneBarActions, PhoneBarCount } from './components/PhoneBar.js'
 import { cn } from './lib/utils.js'
 import { usePolled } from './lib/use-async.js'
@@ -756,8 +757,7 @@ export function App() {
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
-        // Kept at the top of a page that scrolls, over an opaque ground, as the pinned sidebar is under it.
-        <div role="alert" className={cn('h-(--top-banner) shrink-0 bg-background', pageScrolls && 'sticky top-0 z-30')}>
+        <TopStrip role="alert" pinned={pageScrolls}>
           {/* The banners' strip: a tinted fill with no edge, its mark in the warning's colour, its words in the text's. One
               line high on every screen (`--top-banner`): a phone draws its first sentence and says the rest to a screen reader. */}
           <div className="flex h-full items-center gap-2 bg-warning/10 px-4 text-sm">
@@ -777,7 +777,7 @@ export function App() {
               </span>
             )}
           </div>
-        </div>
+        </TopStrip>
       )}
       {healthy && outdated && <OutdatedPage pinned={pageScrolls} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
