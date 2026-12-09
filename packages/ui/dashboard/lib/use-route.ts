@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { parseRoute, formatRoute, keepPageQuery, type Route } from './route.js'
 import type { ProjectAddresses } from '../../src/project-address.js'
+import { isOutdated, reloadPage } from './build-watch.js'
 
 // The route as state (#784): read the current one, go to another. Back/Forward are free, and a
 // session is a link you can paste, reload, and open twice.
@@ -10,6 +11,10 @@ import type { ProjectAddresses } from '../../src/project-address.js'
 // deliberately never read, existing only so a navigation to any path resolved to the one page, and
 // an `+onBeforePrerenderStart.ts` naming `/` so a shell got emitted at all. What is left is the
 // History API, which is what those were wrapping.
+//
+// A page OpenAgent was updated under (`build-watch.ts`) moves as Vike's deployment synchronization
+// does (#2637): its next move to another page, Back and Forward too, is a full page load, so it
+// lands on the new build without being cut off where it is.
 
 /** Subscribers to the URL, woken by Back/Forward and by our own pushes. */
 const listeners = new Set<() => void>()
@@ -94,9 +99,16 @@ function onPopState(): void {
     window.history.go(-refused)
     return held.ask(() => window.history.go(refused))
   }
+  // The address is already the one Back or Forward reached: loaded anew, it is the new build's.
+  if (isOutdated()) return reloadPage()
   stamp()
   notify()
   restoreScroll()
+}
+
+/** Back or Forward onto a page the browser kept as it was left (its back/forward cache): one of an old build loads anew. */
+function onPageShow(event: PageTransitionEvent): void {
+  if (event.persisted && isOutdated()) reloadPage()
 }
 
 /** The entry shown is stamped with its place, the first one when the page starts. */
@@ -111,11 +123,15 @@ function subscribe(listener: () => void): () => void {
   if (listeners.size === 0) {
     stamp()
     window.addEventListener('popstate', onPopState)
+    window.addEventListener('pageshow', onPageShow)
   }
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0) window.removeEventListener('popstate', onPopState)
+    if (listeners.size === 0) {
+      window.removeEventListener('popstate', onPopState)
+      window.removeEventListener('pageshow', onPageShow)
+    }
   }
 }
 
@@ -179,8 +195,9 @@ export function useRoute(projects: ProjectAddresses): {
   go: (next: Route, options?: { keepQuery?: boolean; beside?: boolean }) => void
   /** Write `next` in place of the current history entry, keeping what the page wrote to it: a
    *  correction or a pick the page keeps, not a step to go Back to. With `query`, that is the page's
-   *  own query; without, the one it has stays. */
-  adjust: (next: Route, query?: string) => void
+   *  own query; without, the one it has stays. With `move`, `next` is another page all the same
+   *  (Settings' entries), which a page of an old build loads anew. */
+  adjust: (next: Route, query?: string, options?: { move?: boolean }) => void
 } {
   const current = useSyncExternalStore(subscribe, shownUrl, () => '/')
   const route = parseRoute(current, projects)
@@ -195,14 +212,17 @@ export function useRoute(projects: ProjectAddresses): {
       keepScroll()
       push(url, options?.beside ?? false)
       if (otherPage) scrollToTop()
+      // A page of an old build: the entry is written as any, and loaded anew, the new build's.
+      if (isOutdated()) return reloadPage()
       notify()
     })
   }
 
-  const adjust = (next: Route, query = window.location.search) => {
+  const adjust = (next: Route, query = window.location.search, options?: { move?: boolean }) => {
     const url = keepPageQuery(formatRoute(next, projects), query)
     if (url === current) return
     window.history.replaceState(window.history.state, '', url)
+    if (options?.move && isOutdated()) return reloadPage()
     notify()
   }
 

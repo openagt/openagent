@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, CircleArrowUp, LoaderCircle } from 'lucide-react'
+import { CheckCircle2, CircleArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
 import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, type CheckoutUpdate, type UpdateStep } from '../rpc/update.js'
 import { usePolled } from '../lib/use-async.js'
+import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
 import { useAction } from '../lib/use-action.js'
 import { useTeam } from '../lib/team.js'
 import { cn } from '../lib/utils.js'
@@ -13,6 +14,7 @@ import { SettingsSection, ToggleRow } from './SettingsRows.js'
 // the build to its end, and its switch keeps the machine on origin's main by itself. An install from
 // npm says its installer updates it. The page looks at origin's main as it opens, and offers the
 // update only once a newer main is out: up to date, it says so and offers to look again.
+// First, whether this page runs the build OpenAgent serves (#2637, `lib/build-watch.ts`).
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -37,6 +39,13 @@ export function UpdateSettings() {
   const { value: keep, reload: reloadKeep } = usePolled<boolean | null | undefined>(onKeepLatest, undefined, null, [])
   const { busy, error, run } = useAction()
   const looking = useAction()
+  // A page that showed OpenAgent starting again into its update shows nothing but that: once the new build answers, it loads it.
+  const outdated = useOutdatedPage()
+  const [restarted, setRestarted] = useState(false)
+  if (update?.state.step === 'restarting' && !restarted) setRestarted(true)
+  useEffect(() => {
+    if (restarted && outdated) reloadPage()
+  }, [restarted, outdated])
   const look = async (): Promise<void> => {
     await looking.run(() => checkCheckoutUpdate(), 'Looking at origin’s main ended without a word.')
     await reload()
@@ -45,7 +54,12 @@ export function UpdateSettings() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void look(), [])
   if (update === undefined) return null
-  if (update === null) return <SettingsSection description="OpenAgent is installed from npm on this machine: its installer updates it.">{null}</SettingsSection>
+  if (update === null)
+    return (
+      <SettingsSection description="OpenAgent is installed from npm on this machine: its installer updates it.">
+        <PageSync outdated={outdated} />
+      </SettingsSection>
+    )
   const owner = !team.on || (team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase())
   const pressed = busy || going(update.state)
   const searching = looking.busy && !pressed
@@ -77,6 +91,7 @@ export function UpdateSettings() {
         ) : undefined
       }
     >
+      <PageSync outdated={outdated} />
       {!owner && <p className="text-xs text-faint-foreground">{`Only @${team.on ? team.owner.login : ''} updates OpenAgent.`}</p>}
       {searching ? <Going words="Looking for a newer main on origin…" /> : <UpdateLine state={update.state} />}
       {typeof keep === 'boolean' && (
@@ -94,6 +109,31 @@ export function UpdateSettings() {
         </p>
       )}
     </SettingsSection>
+  )
+}
+
+/** Whether this page runs the build OpenAgent serves; one OpenAgent was updated under loads the new build at its next page, or now by Reload. */
+function PageSync({ outdated }: { outdated: boolean }) {
+  if (!outdated) return <Done words="This page runs the version OpenAgent serves." />
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm">
+      <RefreshCw className="size-4 shrink-0 text-info" aria-hidden />
+      <span>OpenAgent was updated under this page: the next page you open loads the new version.</span>
+      <Button variant="link" size="sm" onClick={reloadPage}>
+        Reload
+      </Button>
+    </p>
+  )
+}
+
+/** On Settings' Updates row: a dot while OpenAgent was updated under this page, which its Updates entry says more of. */
+export function PageSyncMark() {
+  if (!useOutdatedPage()) return null
+  return (
+    <span className="ml-auto flex shrink-0 items-center" title="OpenAgent was updated under this page">
+      <span className="size-2 rounded-full bg-info" aria-hidden />
+      <span className="sr-only">: OpenAgent was updated under this page</span>
+    </span>
   )
 }
 

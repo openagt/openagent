@@ -8,13 +8,14 @@ import { errorMessage, projectsOf, sessionFolder, liftSkillRules, skillLink } fr
 import { sessionsHome, defineModule, RunOrder, type AppContext, type ProjectCleanup, type ProjectRef, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
-import { localHost } from './host.js'
+import { localHost, type LocalHostDeps } from './host.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
 import { agentAttention } from '../attention.js'
 import { endInstalls } from '../setup.js'
 import { handedDownSettings } from './profile.js'
 import { pauseRuns, resumePaused } from './restart.js'
+import { detachResume } from './runner.js'
 import { legOf, type EarlierLeg, type Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, projectFolders, recordBranchGone, recordRun, writeMarker } from './records.js'
@@ -32,35 +33,41 @@ import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
  * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
  * paused as the app stops to start again, and go on once it is back (`restart.ts`). A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
- * what this tool left in it (`cleanup.ts`).
+ * what this tool left in it (`cleanup.ts`). Its host works with `deps`, the real ones when absent: a
+ * demo's, whose runs' processes are scripted, starts them there and has them go on there after a
+ * restart too.
  */
-const agentDriver = defineModule({
-  name: 'agent-driver',
-  hooks: {
-    'app.attention': async args => agentAttention(args, await handedDownSettings()),
-    'app.lifecycle': {
-      // Once the app is back, the runs it paused to start again go on; as it stops to start again, it pauses them (`restart.ts`).
-      started: app => {
-        sweepSessions(app)
-        void runFolders().then(dirs => resumePaused(dirs, { log: console.log }))
+export function agentDriverWith(deps: LocalHostDeps = {}) {
+  return defineModule({
+    name: 'agent-driver',
+    hooks: {
+      'app.attention': async args => agentAttention(args, await handedDownSettings()),
+      'app.lifecycle': {
+        // Once the app is back, the runs it paused to start again go on; as it stops to start again, it pauses them (`restart.ts`).
+        started: app => {
+          sweepSessions(app)
+          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, deps.spawnResume ? { spawn: deps.spawnResume } : {}) }))
+        },
+        stopping: async how => {
+          endInstalls()
+          if (how?.restart) await pauseRuns(await runFolders(), how.updated !== undefined ? { updated: how.updated } : {})
+        },
+        refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
+        projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
-      stopping: async how => {
-        endInstalls()
-        if (how?.restart) await pauseRuns(await runFolders(), how.updated !== undefined ? { updated: how.updated } : {})
-      },
-      refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
-      projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
+      'app.route': [imagesRoute],
+      'run.host': [localHost(deps)],
+      'run.step': [
+        { order: RunOrder.ACCOUNTS + 10, name: "work in the run's environment", run: workInEnvironment },
+        { order: RunOrder.RUN, name: 'run the agent', run: runAgent },
+        { order: RunOrder.RECORD, name: 'save the record', run: saveRecord },
+        { order: RunOrder.CLEANUP + 10, name: 'record the branch gone', run: recordGone },
+      ],
     },
-    'app.route': [imagesRoute],
-    'run.host': [localHost()],
-    'run.step': [
-      { order: RunOrder.ACCOUNTS + 10, name: "work in the run's environment", run: workInEnvironment },
-      { order: RunOrder.RUN, name: 'run the agent', run: runAgent },
-      { order: RunOrder.RECORD, name: 'save the record', run: saveRecord },
-      { order: RunOrder.CLEANUP + 10, name: 'record the branch gone', run: recordGone },
-    ],
-  },
-})
+  })
+}
+
+const agentDriver = agentDriverWith()
 
 export default agentDriver
 

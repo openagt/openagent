@@ -61,6 +61,8 @@ export {
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPublish, PUBLISH_LEVELS, type Publish, type RunnerMark } from './engine/records.js'
 export { runIdFrom, projectOf } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
+export { listenForPause, parkForRestart, pausable } from './engine/restart.js'
+export { pausedFor } from './engine/paused-for.js'
 export { readyToRun, spawnRun, spawnResume, driverFor, type SpawnedRun, type SpawnedResume } from './engine/runner.js'
 export { acquireRunLock, isPidAlive, lockHolder, releaseRunLock, runLockPath, runStderrPath, waitingPath } from './engine/run-lock.js'
 export { gitHostEnv } from './engine/git-host.js'

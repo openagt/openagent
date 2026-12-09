@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { sessionsHomeOf } from '@openagt/git-branches'
-import { appendInbox, localHost, promptLines, takeInbox, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
+import { appendInbox, localHost, promptLines, takeInbox, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import type { DriverModel, ModuleDefinition, RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 
@@ -69,9 +69,12 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
   return Object.fromEntries(keys.filter(key => from[key] !== undefined).map(key => [key, String(from[key])])) as Partial<Record<K, string>>
 }
 
-/** This computer's host with the runs scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
+/** What this computer's host works with when the runs are scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
+export const FAKE_HOST: LocalHostDeps = { spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined }
+
+/** This computer's host with the runs scripted. */
 export function fakeRunHost(): RunHost {
-  return localHost({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
+  return localHost(FAKE_HOST)
 }
 
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']

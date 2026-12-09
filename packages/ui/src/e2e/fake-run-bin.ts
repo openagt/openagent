@@ -30,8 +30,8 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { FakeDriver, Told, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
-import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, OPENAGENT_DIR } from '@openagt/hooks'
+import { FakeDriver, Told, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, FOR_RESTART, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
 import { agentBranchName, attachCheckout, createCheckout, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
@@ -226,9 +226,13 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   // Hidden from git in this checkout alone, as the runner does: a `.gitignore` of `*`, the project's own kept.
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {})
+  // The run's lock, as agent-runner's process holds it: OpenAgent finds the runs at work by it, to pause them for a restart.
+  await acquireRunLock(repo, id, { pid: process.pid, isAlive: isPidAlive })
   const stop = new AbortController()
   process.on('SIGINT', () => stop.abort())
   process.on('SIGTERM', () => stop.abort())
+  // OpenAgent stopping to start again pauses it, as agent-runner's run is paused, and goes on with it once it is back.
+  pausable(stop)
 
   const { id: _id, ...startCard } = card
   // The sentence its level adds, and the skills linked in its checkout, as agent-runner hands them: what the conversation does not have yet.
@@ -315,12 +319,12 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     status = 'failed'
   }
   await ended
-  if (stop.signal.aborted) status = 'stopped'
+  if (stop.signal.aborted) status = stop.signal.reason === FOR_RESTART ? 'paused' : 'stopped'
   else if (status === 'done' && parseQuestion(lastText)) status = 'waiting'
 
   const branch = (await worktreeBranch(checkout, git).catch(() => undefined)) ?? agentBranchName(id)
   await log.patch({ branch })
-  await log.end(status)
+  await log.end(status, undefined, status === 'paused' ? await pausedFor(repo, id) : undefined)
   // On the card before the record is copied, as agent-runner has it.
   await named
   await log.settled()
@@ -328,14 +332,18 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   const written = parseRunCard(await readFile(join(dir, `${id}.json`), 'utf8'))
   const diary = (await readFile(join(dir, logDiaryFile(id)), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as AnyDiaryLine)
   if (written) await writeRun(repo, written, diary)
-  if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
+  if (status === 'paused') await parkForRestart(repo, id, [])
+  else if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
+  await releaseRunLock(repo, id, process.pid)
 }
 
 async function main(): Promise<void> {
+  listenForPause()
   if (mode === 'run' && runId) {
     const prompt = process.env['PROMPT'] ?? ''
     const checkout = await createCheckout(repo, { agentId: runId }, git)
-    const caller = { pid: process.pid, host: hostname(), workspace: checkout.path, ...publishOf(process.env['PUBLISH'], undefined) }
+    // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this machine by it.
+    const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
     await session(runId, checkout.path, prompt, { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), branch: checkout.branch, caller }, false)
     return
@@ -354,7 +362,7 @@ async function main(): Promise<void> {
     const prompt = answer !== undefined ? continuationPrompt(String(question?.['title'] ?? ''), answer) : (process.env['TEXT'] ?? '')
     const { status: _status, endedAt: _endedAt, ...rest } = card
     const { publish: had, ...caller } = card.caller ?? {}
-    await session(runId, checkout, prompt, { ...rest, caller: { ...caller, pid: process.pid, host: hostname(), workspace: checkout, ...publishOf(process.env['PUBLISH'], had) } }, true)
+    await session(runId, checkout, prompt, { ...rest, caller: { ...caller, pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout, ...publishOf(process.env['PUBLISH'], had) } }, true)
     return
   }
   throw new Error(`fake-run-bin: unknown mode ${mode}`)

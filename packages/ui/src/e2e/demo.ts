@@ -41,6 +41,12 @@ export interface Demo {
   waitAgent(agentId: string, states: AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /** Settles when the dashboard's process ends, by `stop()` or on its own: its exit code, or the signal that ended it. */
   exited: Promise<number | NodeJS.Signals | null>
+  /**
+   * Stop the dashboard as a service stops it to start it again (a SIGTERM: the runs at work pause, and
+   * go on once it is back), then start it again on the same home and port, as its launcher does
+   * after an update. `meanwhile` runs once it is gone, before it starts again.
+   */
+  restart(meanwhile?: () => Promise<void>): Promise<void>
   /** Stop every run still working, then the dashboard, then remove the home. */
   stop(): Promise<void>
 }
@@ -104,7 +110,8 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') })
   // Started in the home, which is no repository, so the CLI adds no project of its own. A process
   // group of its own: a Ctrl+C at the terminal reaches only the demo, which stops the runs first.
-  const cli = spawn(process.execPath, [CLI, '--port', String(options.port ?? 0)], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+  const spawnCli = (port: number) => spawn(process.execPath, [CLI, '--port', String(port)], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
+  let cli = spawnCli(options.port ?? 0)
   /** Signal the dashboard and what it started that is still in its group (its long-polls outlive it a while). */
   const signalGroup = (signal: NodeJS.Signals): void => {
     try {
@@ -127,20 +134,24 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     })
   }
   process.once('exit', killCli)
-  const said: string[] = []
-  const exited = new Promise<number | NodeJS.Signals | null>(resolvePromise => cli.once('exit', (code, signal) => resolvePromise(code ?? signal)))
+  const exitOf = (child: typeof cli) => new Promise<number | NodeJS.Signals | null>(resolvePromise => child.once('exit', (code, signal) => resolvePromise(code ?? signal)))
+  let exited = exitOf(cli)
+  /** The address the dashboard says it serves, once it does. */
+  const served = (): Promise<string> =>
+    new Promise<string>((resolvePromise, rejectPromise) => {
+      const said: string[] = []
+      for (const stream of [cli.stdout, cli.stderr]) {
+        createInterface({ input: stream }).on('line', line => {
+          said.push(line)
+          options.log?.(line)
+          const bound = /dashboard running: (\S+)/.exec(line)
+          if (bound) resolvePromise(bound[1]!)
+        })
+      }
+      void exited.then(code => rejectPromise(new Error(`the dashboard exited (${code}) before it served:\n${said.join('\n')}`)))
+    })
 
-  const url = await new Promise<string>((resolvePromise, rejectPromise) => {
-    for (const stream of [cli.stdout, cli.stderr]) {
-      createInterface({ input: stream }).on('line', line => {
-        said.push(line)
-        options.log?.(line)
-        const bound = /dashboard running: (\S+)/.exec(line)
-        if (bound) resolvePromise(bound[1]!)
-      })
-    }
-    void exited.then(code => rejectPromise(new Error(`the dashboard exited (${code}) before it served:\n${said.join('\n')}`)))
-  }).catch(async (err: unknown) => {
+  const url = await served().catch(async (err: unknown) => {
     process.removeListener('exit', killCli)
     await removeHome()
     throw err
@@ -192,6 +203,16 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     await removeHome()
   }
 
+  async function restart(meanwhile?: () => Promise<void>): Promise<void> {
+    cli.kill('SIGTERM')
+    await exited
+    await meanwhile?.()
+    cli = spawnCli(Number(new URL(url).port))
+    exited = exitOf(cli)
+    const again = await served()
+    if (again !== url) throw new Error(`the dashboard came back at ${again}, not ${url}`)
+  }
+
   try {
     // As the Add-project dialog adds one: the projects module's own function.
     const adding = await call<{ ok: true; output: { ok: boolean; error?: string } } | { ok: false; error: string }>(`${encodeURIComponent('@openagt/projects')}/addProject`, null, { path: shop })
@@ -214,5 +235,17 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     throw err
   }
 
-  return { url, home, project, toAdd, call, waitAgent, exited, stop }
+  return {
+    url,
+    home,
+    project,
+    toAdd,
+    call,
+    waitAgent,
+    get exited() {
+      return exited
+    },
+    restart,
+    stop,
+  }
 }
