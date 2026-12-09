@@ -183,27 +183,10 @@ function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string
 export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const event = e.event
-  if (event.type === 'start' && event.found === undefined && event.attached !== undefined) return beforeFound(event.attached)
   const sent = event.type === 'steered' ? event.text : event.found !== undefined ? event.found : event.prompt
-  const items = newsItems(afterOpening(sent))
-  return items !== undefined ? { items } : undefined
-}
-
-/** The scheduler's words after its opening sentence, or all of them with none. */
-function afterOpening(sent: string): string {
   const opening = OPENING.exec(sent)
-  return opening ? sent.slice(opening.index + opening[0].length) : sent
-}
-
-/**
- * What a new session's check found, in a log from before its start named it apart (`found`): in what was attached,
- * up to the first empty line, where what every conversation is handed begins. Someone's words may hold an empty line
- * too, and would be cut there: only things of one line each are read so (a new issue, red checks).
- */
-function beforeFound(attached: string): SchedulerNews | undefined {
-  if (!OPENING.test(attached)) return undefined
-  const items = newsItems(afterOpening(attached).replace(/^\n/, '').split('\n\n')[0]!)
-  return items !== undefined && items.every(item => item.kind !== 'words') ? { items } : undefined
+  const items = newsItems(opening ? sent.slice(opening.index + opening[0].length) : sent)
+  return items !== undefined ? { items } : undefined
 }
 
 /**

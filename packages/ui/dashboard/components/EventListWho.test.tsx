@@ -141,17 +141,14 @@ test("under each of the scheduler's messages its automation's command, a working
   expect(screen.getByRole('button', { name: 'Scheduler ran /reply' })).toBeTruthy()
 })
 
-test("a session the scheduler started for a new issue: the issue in its bubble, who opened it, its number and title, not the command; in a log from before what the check found was named apart too", () => {
+test("a session the scheduler started for a new issue: the issue in its bubble, who opened it, its number and title, not the command", () => {
   const url = 'https://github.com/openagt/openagent/issues/2628'
   const found = `The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.\nA new issue: #2628, "Using Ctrl-K to select projects" (${url}), opened by @brillout, who can write to the project.`
   const by = { openagent: 'scheduler' as const, row: 'answer-issue' }
-  for (const start of [{ found }, {}]) {
-    render(<EventList events={[driver({ type: 'start', prompt: '/answer-issue', attached: `${found}\n\nOpenAgent brings you new comments.`, ...start, by })]} person="suleimansh" stick={false} />)
-    expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@brillout openedissue #2628Using Ctrl-K to select projects')
-    expect(screen.getByRole('link', { name: 'issue #2628' }).getAttribute('href')).toBe(url)
-    expect(screen.getByRole('button', { name: 'Scheduler started this session with /answer-issue' })).toBeTruthy()
-    cleanup()
-  }
+  render(<EventList events={[driver({ type: 'start', prompt: '/answer-issue', attached: `${found}\n\nOpenAgent brings you new comments.`, found, by })]} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@brillout openedissue #2628Using Ctrl-K to select projects')
+  expect(screen.getByRole('link', { name: 'issue #2628' }).getAttribute('href')).toBe(url)
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /answer-issue' })).toBeTruthy()
 })
 
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {

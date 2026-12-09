@@ -62,7 +62,7 @@ test('the comments an ended session was handed and did not clear, said again: ea
   ])
 })
 
-test("what reads as no such thing is shown as sent: another row's check, a new session's log from before its check's words were kept apart, a person's message", () => {
+test("what reads as no such thing is shown as sent: another row's check, a start whose check's words are not named apart, a person's message", () => {
   expect(schedulerNews(driver({ type: 'start', prompt: `/work-queue\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: '/reply', attached: `${FOUND}\nYou are called on issue #1 (u):\n- @a commented (u):\nhi`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: `New on your pull request #1 (${PR}):\n- @a commented (u):\nhi` }))).toBeUndefined()
