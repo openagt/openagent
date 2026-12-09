@@ -34,6 +34,16 @@ test("a message someone else sent names them over it, with their picture; the se
   expect(container.querySelector('img[src="https://avatars.example.com/s"]')).toBeNull()
 })
 
+test("while the page does not know the session's person yet, no message and no Stop says who: the person's own message is not named for a moment, then moved up", () => {
+  const { container, rerender } = render(<EventList events={events} person={null} stick={false} />)
+  expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(3)
+  expect(container.querySelector('img')).toBeNull()
+  expect(screen.queryByText(/Stopped by/)).toBeNull()
+  rerender(<EventList events={events} person="suleimansh" stick={false} />)
+  expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(2)
+  expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+})
+
 test("a Stop says who pressed it, a press on it says who pressed it, and the message that went on is a message, with no line over it", () => {
   const { container } = render(<EventList events={events} person="suleimansh" stick={false} />)
   expect(screen.getByText('Stopped by Rom')).toBeTruthy()

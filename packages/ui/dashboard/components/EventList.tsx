@@ -262,8 +262,10 @@ export function EventList({
   projectId?: string | undefined
   /** The log's own agent, which an open question's card answers. */
   agentId?: string | undefined
-  /** Whom the session is for, by GitHub username, on a machine shared by a team: a message someone else sent says who. */
-  person?: string | undefined
+  /** Whom the session is for, by GitHub username, on a machine shared by a team: a message someone else sent says who.
+   *  `null` while the page does not know it yet: no message and no Stop says who until it does, so the
+   *  person's own messages are not named for a moment, then moved up. */
+  person?: string | null | undefined
   /** Told what an answer said to the agent, so the chat can show it at once. */
   onSaid?: ((text: string) => void) | undefined
   /** Given the focus once a question is answered from its card: the message box. */
@@ -284,8 +286,9 @@ export function EventList({
   const quietEnded = useMemo(() => quietEnds(events), [events])
   // Who stopped the session where it was stopped and when, and the scheduler that started it.
   const acted = useMemo(() => whoActed(events, (before?.from ?? 0) === 0), [events, before?.from])
-  // A message or a Stop by someone else than the session's person says who; theirs, nothing.
-  const byOther = (by: By | undefined): By | undefined => (by !== undefined && !isPerson(by, person) ? by : undefined)
+  // A message or a Stop by someone else than the session's person says who; theirs, nothing, and
+  // none says who while the person is not known yet.
+  const byOther = (by: By | undefined): By | undefined => (by !== undefined && person !== null && !isPerson(by, person) ? by : undefined)
   // The lines start after the log's first: they open no run, and their first turn may have begun before them.
   const from = before?.from ?? 0
   const cut = from > 0
