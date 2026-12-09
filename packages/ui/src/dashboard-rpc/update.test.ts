@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { setDashboardContext } from './context.js'
 import { testDashboardContext } from './test-context.js'
-import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate } from './update.js'
+import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, updateCommits } from './update.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { asCaller } from '../team/caller.js'
 import type { CheckoutUpdater, UpdateStep } from '../update/updater.js'
@@ -27,12 +27,14 @@ function updater(): CheckoutUpdater & { asked: number; looked: number } {
       state = { step: 'checking' }
       return state
     },
+    commits: async (from: string, to: string) => [{ hash: to, title: `from ${from.slice(0, 7)}` }],
   }
   return one
 }
 
 test('an install from npm has no update of a checkout: both answer null', async () => {
   setDashboardContext(testDashboardContext())
+  assert.equal(await updateCommits('a'.repeat(40), 'b'.repeat(40)), null)
   assert.equal(await onCheckoutUpdate(), null)
   assert.equal(await checkCheckoutUpdate(), null)
   assert.equal(await startCheckoutUpdate(), null)

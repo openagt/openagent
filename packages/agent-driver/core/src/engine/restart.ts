@@ -1,11 +1,11 @@
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, restartedPrompt, type InboxLine, type PromptLine, type UpdatedCommits } from '@openagt/hooks'
 import { appendInbox, promptLines, takeInbox } from '../inbox.js'
 import type { AnyDiaryLine } from '../record.js'
 import { listRuns } from '../record-store.js'
 import { isPidAlive, lockHolder, runsAlive, waitingPath } from './run-lock.js'
-import { updatedPath } from './paused-for.js'
+import { pausedFor, updatedPath } from './paused-for.js'
 import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
@@ -66,10 +66,10 @@ export function pausable(stop: AbortController): () => void {
 export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = []): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  const updated = await readFile(updatedPath(repo, id)).then(() => true, () => false)
+  const by = await pausedFor(repo, id)
   await rm(updatedPath(repo, id), { force: true })
-  // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it.
-  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, updated), by: { openagent: updated ? 'update' : 'restart' } }
+  // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it, and an update's commits.
+  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, by.openagent === 'update'), by }
   for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 
@@ -90,8 +90,8 @@ export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
 }
 
 export interface PauseDeps {
-  /** An update is why the app restarts: the runs say so as they go on. */
-  updated?: boolean
+  /** An update is why the app restarts, from and to these commits: the runs say so as they go on. */
+  updated?: UpdatedCommits
   isAlive?: (pid: number) => boolean
   kill?: (pid: number, signal: NodeJS.Signals) => void
   waitMs?: number
@@ -114,7 +114,7 @@ export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): 
       if (pid === undefined || pid === process.pid) continue
       try {
         // Said or not, the run pauses: a reason that cannot be written leaves it a restart alone.
-        await (deps.updated ? writeFile(updatedPath(dir, id), '') : rm(updatedPath(dir, id), { force: true })).catch(() => undefined)
+        await (deps.updated ? writeFile(updatedPath(dir, id), JSON.stringify(deps.updated)) : rm(updatedPath(dir, id), { force: true })).catch(() => undefined)
         kill(pid, PAUSE_SIGNAL)
         told.push(pid)
       } catch {

@@ -358,6 +358,19 @@ html[data-pinned] body {
     background-position: 16.667% 0;
   }
 }
+/* The thin bar along the bottom of the card of a session OpenAgent paused to update or restart
+   (RestartCard.tsx), moving while it is away. */
+.restart-bar {
+  animation: restart-bar 1.6s ease-in-out infinite;
+}
+@keyframes restart-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
 /* The chat's last row while the agent works (ToolCalls.tsx `LiveRow`), as T3 Code's: light passing
    through the words of the step going on, and, while it thinks, a band of light passing over the
    row, which shows the same row in the page's own colour where it is. Both in 30 steps over 2.2s. */
@@ -478,6 +491,9 @@ html[data-pinned] body {
   }
   .live-focus {
     display: none;
+  }
+  .restart-bar {
+    animation: none;
   }
   .dot-wave > span,
   .bubble-in,

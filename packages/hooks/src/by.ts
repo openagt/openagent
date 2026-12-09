@@ -15,11 +15,31 @@ export interface Person {
 
 /**
  * Why OpenAgent did something to a session of itself: `update`, it stopped the session to update
- * itself, `restart`, to start again with no update, and went on with it once back; `scheduler`, a
- * row of its scheduler (`row`, by its name) started or went on with it, for what `for` wrote on
- * the git host (their username), when that was one person.
+ * itself, from the commit `from` that ran to the commit `to` it built, when it knew them; `restart`,
+ * to start again with no update, and went on with it once back; `scheduler`, a row of its scheduler
+ * (`row`, by its name) started or went on with it, for what `for` wrote on the git host (their
+ * username), when that was one person.
  */
-export type OpenAgentDid = { openagent: 'update' | 'restart' } | { openagent: 'scheduler'; row?: string; for?: string }
+export type OpenAgentDid = ({ openagent: 'update' } & UpdatedCommits) | { openagent: 'restart' } | { openagent: 'scheduler'; row?: string; for?: string }
+
+/** The commits an update of OpenAgent went from and to, when it knew them. */
+export interface UpdatedCommits {
+  from?: string
+  to?: string
+}
+
+/** A commit as a line of a file names it: a full or short hash. */
+const COMMIT = /^[0-9a-f]{7,64}$/
+
+/** The commits of an update as a line of a file keeps them, as far as they are commits. */
+export function updatedCommitsOf(value: unknown): UpdatedCommits {
+  if (typeof value !== 'object' || value === null) return {}
+  const v = value as Record<string, unknown>
+  return {
+    ...(typeof v['from'] === 'string' && COMMIT.test(v['from']) ? { from: v['from'] } : {}),
+    ...(typeof v['to'] === 'string' && COMMIT.test(v['to']) ? { to: v['to'] } : {}),
+  }
+}
 
 /** Who did something to a session: a person signed in, or OpenAgent itself. */
 export type By = Person | OpenAgentDid
@@ -41,7 +61,8 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
 export function byOf(value: unknown): By | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const v = value as Record<string, unknown>
-  if (v['openagent'] === 'update' || v['openagent'] === 'restart') return { openagent: v['openagent'] }
+  if (v['openagent'] === 'update') return { openagent: 'update', ...updatedCommitsOf(v) }
+  if (v['openagent'] === 'restart') return { openagent: 'restart' }
   if (v['openagent'] === 'scheduler') {
     return {
       openagent: 'scheduler',

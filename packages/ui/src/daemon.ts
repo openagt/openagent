@@ -8,7 +8,7 @@ import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { resolveWebsite } from './dashboard/website.js'
 import { readySessionsHome } from './sessions-home.js'
 import { distributionHooks, localHostOf } from './distribution-hooks.js'
-import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, sessionsHome } from '@openagt/hooks'
+import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, type UpdatedCommits, sessionsHome } from '@openagt/hooks'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
@@ -202,7 +202,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     }
     step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping({ restart: restarting, updated: ended === 'update' })
+    await hooks.stopping({ restart: restarting, ...(ended === 'update' ? { updated: await updatedCommits(checkoutUpdate) } : {}) })
     if (restarting) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.
@@ -223,6 +223,13 @@ function updaterOf(env: NodeJS.ProcessEnv, restart: () => void): CheckoutUpdater
   if (running === undefined) return null
   const home = env[LAUNCHER_ENV]
   return checkoutUpdater({ home: home ?? running, running, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
+}
+
+/** The commits an update starts again from and to, as far as its updater knows them: the runs it pauses say them. */
+async function updatedCommits(updater: CheckoutUpdater | null): Promise<UpdatedCommits> {
+  const update = await updater?.read().catch(() => undefined)
+  if (update === undefined) return {}
+  return { from: update.commit, ...(update.state.step === 'restarting' ? { to: update.state.commit } : {}) }
 }
 
 /**

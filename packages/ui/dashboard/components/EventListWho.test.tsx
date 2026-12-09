@@ -83,7 +83,7 @@ test('what OpenAgent did of itself is said as its own: a session its scheduler s
   expect(screen.getByRole('button', { name: 'Scheduler' })).toBeTruthy()
   expect(screen.queryByText(/Started by/)).toBeNull()
   expect(screen.getAllByRole('group', { name: 'Message from the scheduler' })).toHaveLength(1)
-  expect(screen.getByText('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBeTruthy()
+  expect(screen.getByText('Updating OpenAgent')).toBeTruthy()
 })
 
 test("the scheduler's message: each comment, red check or conflict in one bubble, a line of who and where over its words; the text the agent was sent behind its command", () => {
@@ -171,5 +171,8 @@ test("on hover, a stop says who stopped it and when, as its log has it: the sess
   render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true, at: ended }]} stick={false} />)
   expect(await hover('Stopped')).toBe(`Stopped, ${formatClock(ended)}`)
   render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, paused: true, by: { openagent: 'update' }, at: paused }]} stick={false} />)
-  expect(await hover('Stopped by OpenAgent, for an update: it goes on by itself once OpenAgent is back.')).toBe(`Stopped by OpenAgent, for an update, ${formatClock(paused)}`)
+  // OpenAgent's own stop is its card: who and when on the hover of its title.
+  expect(await hover('Updating OpenAgent')).toBe(`Stopped by OpenAgent, for an update, ${formatClock(paused)}`)
+  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: paused }]} stick={false} />)
+  expect(await hover('Restarting OpenAgent')).toBe(`Stopped by OpenAgent, to start again, ${formatClock(paused)}`)
 })
