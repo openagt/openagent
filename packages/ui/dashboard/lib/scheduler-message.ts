@@ -6,7 +6,8 @@ import { fromScheduler } from './who-acted.js'
 // The text is the github-auto-reply check's (its `replies.ts` writes each line), after the scheduler's opening
 // sentence (`scheduled-agents`' `check.ts`): a thread's head, `New on your pull request #2618 (<url>):`, then one item
 // a line, `- @suleimansh commented (<url>):` and the comment's words under it. A text read as no such thing is shown
-// as it was sent.
+// as it was sent. update-tickets' check says an issue that changed, or a pull request that merged and the tickets it
+// closes, a line each.
 
 /** Where an item is: a pull request, an issue or a discussion by its number, or a file and its line; and its address on GitHub. */
 export interface NewsPlace {
@@ -26,6 +27,10 @@ export type NewsItem =
   | { kind: 'pushed'; login: string; place: NewsPlace; sha: string; headline: string; url: string }
   /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, in one item. */
   | { kind: 'github'; place: NewsPlace; lines: GitHubLine[] }
+  /** An issue that changed, update-tickets' check's: the issue, and its title. */
+  | { kind: 'changed'; place: NewsPlace; title: string }
+  /** A pull request that merged, update-tickets' check's: who merged it, when GitHub says, its title, and the titles of the tickets it closes. */
+  | { kind: 'merged'; login?: string; place: NewsPlace; title: string; tickets: string[] }
 
 /** A line of what GitHub says: a check that failed, or a conflict. The text is Markdown, its links in it. */
 export interface GitHubLine {
@@ -53,6 +58,10 @@ const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the di
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
 const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
+/** What update-tickets' check says: `An issue changed: #2637, "Title" (<url>).`, `A pull request merged: #2650, "Title" (<url>), merged by @x.`, then `- It closes the ticket "Title" (tickets/<file>).` for each ticket it closes. */
+const CHANGED = /^An issue changed: #(\d+), "(.*)" \((\S+)\)\.$/
+const MERGED = new RegExp(String.raw`^A pull request merged: #(\d+), "(.*)" \((\S+)\)(?:, merged by @${LOGIN})?\.$`)
+const CLOSES = /^- It closes the ticket "(.*)" \(tickets\/\S+\)\.$/
 const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
 const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
 const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\S+)\)$`)
@@ -109,6 +118,21 @@ export function newsItems(text: string): NewsItem[] | undefined {
       close()
       thread = undefined
       items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      continue
+    }
+    const changed = CHANGED.exec(line)
+    const merged = MERGED.exec(line)
+    if (changed || merged) {
+      close()
+      thread = undefined
+      if (changed) items.push({ kind: 'changed', place: { label: `issue #${changed[1]}`, url: changed[3]! }, title: changed[2]! })
+      if (merged) items.push({ kind: 'merged', ...(merged[4] !== undefined ? { login: merged[4] } : {}), place: { label: `pull request #${merged[1]}`, url: merged[3]! }, title: merged[2]!, tickets: [] })
+      continue
+    }
+    const closes = CLOSES.exec(line)
+    const last = items.at(-1)
+    if (closes && last?.kind === 'merged') {
+      last.tickets.push(closes[1]!)
       continue
     }
     if (FOR_THE_AGENT.some(words => line.startsWith(words))) {
@@ -187,6 +211,22 @@ export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   const opening = OPENING.exec(sent)
   const items = newsItems(opening ? sent.slice(opening.index + opening[0].length) : sent)
   return items !== undefined ? { items } : undefined
+}
+
+/**
+ * What the row's check printed, that the scheduler's message `e` brought, as it was printed: after the scheduler's
+ * opening, a new session's from what its check found, a session it went on with from its prompt, after the command; a
+ * working one's, the message it was handed. None for a session started by its command alone. The page shows it as it
+ * is when it reads as none of the items.
+ */
+export function schedulerPrinted(e: RunEvent): string | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
+  const event = e.event
+  const sent = event.type === 'steered' ? event.text : (event.found ?? event.prompt)
+  const opening = OPENING.exec(sent)
+  if (event.type === 'start' && opening === null) return undefined
+  const printed = (opening ? sent.slice(opening.index + opening[0].length) : sent).trim()
+  return printed !== '' ? printed : undefined
 }
 
 /**

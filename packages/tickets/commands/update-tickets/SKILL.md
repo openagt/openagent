@@ -6,7 +6,13 @@ schedule:
   every: 5m
   waits-for: when an issue changed or a pull request that closes a ticket merged since the last import, or nothing was imported yet
   when: |-
-    meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt); { gh issue list --state all --limit 1 --json number --search "updated:>=$since"; gh pr list --state merged --limit 100 --json number,body --search "merged:>=$since" | jq '[.[] | select(.body | test("(?m)^Closes tickets/\\w")) | {number}]'; printf '%s\n' "$meta" | jq '[select(.lastImportedAt == null) | "first import"]'; } | jq -s add
+    meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt)
+    issues=$(gh issue list --state all --limit 100 --json number,title,url --search "updated:>=$since") || exit
+    merged=$(gh pr list --state merged --limit 100 --json number,title,url,body,mergedBy --search "merged:>=$since") || exit
+    open=$(tickets list) || exit
+    printf '%s\n' "$issues" | jq -r '.[] | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
+    printf '%s\n' "$merged" | jq -r --argjson open "$open" '.[] | [.body | scan("(?m)^Closes tickets/(\\S+)") | .[0]] as $files | select($files | length > 0) | "A pull request merged: #\(.number), \"\(.title)\" (\(.url))\(if .mergedBy.login then ", merged by @\(.mergedBy.login)" else "" end).", ($files[] as $f | "- It closes the ticket \"\(first($open[] | select(.file == $f) | .title) // $f)\" (tickets/\($f)).")'
+    printf '%s\n' "$meta" | jq -r 'select(.lastImportedAt == null) | "Nothing was imported yet: this is the first import."'
 ---
 
 Bring the tickets up to date with the project's issue tracker and its merged pull requests. Nobody will answer you: never ask, decide yourself.

@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { expect, test } from 'vitest'
-import { newsItems, schedulerCommand, schedulerNews } from './scheduler-message.js'
+import { newsItems, schedulerCommand, schedulerNews, schedulerPrinted } from './scheduler-message.js'
 
 // The scheduler's texts as runs' logs have them (github-auto-reply's lines, after the scheduler's opening).
 const PR = 'https://github.com/openagt/openagent/pull/2589'
@@ -116,4 +116,29 @@ test('a session started for a new issue: who opened it, its number and its title
   expect(schedulerNews(started('/answer-issue', found, { openagent: 'scheduler', row: 'answer-issue' }))?.items).toEqual([
     { kind: 'issue', login: 'brillout', place: { label: 'issue #2636', url: 'https://github.com/openagt/openagent/issues/2636' }, title: 'Root project page URL' },
   ])
+})
+
+test("update-tickets' check: an issue that changed, a pull request that merged, who merged it, and the tickets it closes by their titles", () => {
+  const found = [
+    FOUND,
+    'An issue changed: #2637, "Frontend deploy sync" (https://github.com/o/r/issues/2637).',
+    'A pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.',
+    '- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).',
+    'A pull request merged: #2652, "By a bot" (https://github.com/o/r/pull/2652).',
+    '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
+  ].join('\n')
+  expect(schedulerNews(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', row: 'update-tickets' } }))?.items).toEqual([
+    { kind: 'changed', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, title: 'Frontend deploy sync' },
+    { kind: 'merged', login: 'suleimansh', place: { label: 'pull request #2650', url: 'https://github.com/o/r/pull/2650' }, title: 'An open page stays put', tickets: ['Frontend deploy sync'] },
+    { kind: 'merged', place: { label: 'pull request #2652', url: 'https://github.com/o/r/pull/2652' }, title: 'By a bot', tickets: ['2026-12-01_gone.md'] },
+  ])
+})
+
+test('what a check printed, as it was printed, for the page to show when it reads as no item: after the opening, a resumed session\'s after its command; none for a session started by its command alone', () => {
+  const by = { openagent: 'scheduler' as const, row: 'update-tickets' }
+  expect(schedulerPrinted(driver({ type: 'start', prompt: '/update-tickets', found: `${FOUND}\nNothing was imported yet: this is the first import.`, by }))).toBe('Nothing was imported yet: this is the first import.')
+  expect(schedulerPrinted(driver({ type: 'start', prompt: `/work-queue\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBe('["one entry"]')
+  expect(schedulerPrinted(driver({ type: 'steered', text: 'Something new', by: { openagent: 'scheduler', row: 'mine' } }))).toBe('Something new')
+  expect(schedulerPrinted(driver({ type: 'start', prompt: '/update-tickets', by }))).toBeUndefined()
+  expect(schedulerPrinted(driver({ type: 'start', prompt: 'go on' }))).toBeUndefined()
 })

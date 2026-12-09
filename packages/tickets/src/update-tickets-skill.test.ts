@@ -23,40 +23,64 @@ async function whenCheck(): Promise<string> {
 }
 
 /**
- * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists `changed`
- * and tickets with the given meta and list, and returns what it printed. With no meta, `tickets`
- * fails as a command the shell cannot find does.
+ * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` and the
+ * pull requests `merged` since the last import, and tickets with the given meta and list, and returns what it printed.
+ * With no meta, `tickets` fails as a command the shell cannot find does.
  */
-async function due(meta: object | undefined, tickets: object[], changed: object[] = []): Promise<unknown> {
+async function due(meta: object | undefined, tickets: object[], changed: object[] = [], merged: object[] = []): Promise<string> {
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
     // The search the check asks for decides what `gh` finds: none since a time that is no time.
-    await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'updated:>=20'*) echo '${JSON.stringify(changed)}' ;;\n  *) echo '[]' ;;\nesac\n`)
+    await writeFile(join(bin, 'changed.json'), JSON.stringify(changed))
+    await writeFile(join(bin, 'merged.json'), JSON.stringify(merged))
+    await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'issue list'*'updated:>=20'*) cat '${join(bin, 'changed.json')}' ;;\n  *'pr list'*'merged:>=20'*) cat '${join(bin, 'merged.json')}' ;;\n  *) echo '[]' ;;\nesac\n`)
     await chmod(join(bin, 'gh'), 0o755)
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
     await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
     const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) } })
-    return JSON.parse(stdout)
+    return stdout
   } finally {
     await rm(bin, { recursive: true, force: true })
   }
 }
 
 const TICKET = { file: '2026-12-03_seat-map.md', title: 'Venues with a seat map', pr: { label: '#4', url: 'https://github.com/o/r/pull/4' } }
+const IMPORTED = { lastImportedAt: '2026-12-03T10:00:00Z' }
 
 test('a project whose tickets were never imported is due for an update, whether it has tickets or not', async () => {
   // Sessions wrote tickets, nothing was imported: the tracker search for "since null" finds nothing, yet the tickets
   // must still catch up once, or a merged pull request never closes its ticket.
-  assert.notDeepEqual(await due({}, [TICKET]), [])
-  assert.notDeepEqual(await due({}, []), [])
-  assert.deepEqual(await due({ lastImportedAt: '2026-12-03T10:00:00Z' }, [TICKET]), [], 'once imported, an update waits for a change on the tracker')
+  assert.equal(await due({}, [TICKET]), 'Nothing was imported yet: this is the first import.\n')
+  assert.equal(await due({}, []), 'Nothing was imported yet: this is the first import.\n')
+  assert.equal(await due(IMPORTED, [TICKET]), '', 'once imported, an update waits for a change on the tracker')
 })
 
 test('an issue changed since the last import is due; a check that cannot read the last import fails, never saying there is no work', async () => {
-  assert.deepEqual(await due({ lastImportedAt: '2026-12-03T10:00:00Z' }, [], [{ number: 27 }]), [{ number: 27 }])
+  assert.equal(await due(IMPORTED, [], [{ number: 27, title: 'Say "hi"', url: 'https://github.com/o/r/issues/27' }]), 'An issue changed: #27, "Say "hi"" (https://github.com/o/r/issues/27).\n')
   // With no `tickets` on its PATH, the check asked the tracker for what changed since no time, which is nothing: three days of new issues went unseen.
   await assert.rejects(due(undefined, []), (err: { code?: number; stderr?: string }) => err.code !== 0 && /tickets/.test(err.stderr ?? ''))
+})
+
+test('a pull request merged since the last import is due when it closes a ticket: its number, title, who merged it, and each ticket it closes by its title', async () => {
+  const merged = [
+    { number: 2650, title: 'An open page stays put', url: 'https://github.com/o/r/pull/2650', body: 'Closes tickets/2026-12-09_frontend-deploy-sync.md\r\nCloses tickets/2026-12-01_gone.md', mergedBy: { login: 'suleimansh' } },
+    { number: 2651, title: 'Typo', url: 'https://github.com/o/r/pull/2651', body: 'A typo.', mergedBy: { login: 'suleimansh' } },
+    { number: 2652, title: 'By a bot', url: 'https://github.com/o/r/pull/2652', body: 'Closes tickets/2026-12-03_seat-map.md', mergedBy: null },
+  ]
+  const tickets = [TICKET, { file: '2026-12-09_frontend-deploy-sync.md', title: 'Frontend deploy sync' }]
+  assert.equal(
+    await due(IMPORTED, tickets, [], merged),
+    [
+      'A pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.',
+      '- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).',
+      // A ticket no longer open is named by its file.
+      '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
+      'A pull request merged: #2652, "By a bot" (https://github.com/o/r/pull/2652).',
+      '- It closes the ticket "Venues with a seat map" (tickets/2026-12-03_seat-map.md).',
+      '',
+    ].join('\n'),
+  )
 })
 
 test("the first update over tickets written here matches the tracker to them instead of refusing", async () => {
