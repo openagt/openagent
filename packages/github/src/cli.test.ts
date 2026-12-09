@@ -373,10 +373,10 @@ test("people: GitHub's own address for an account says the account, with no comm
 
 test('comment: a new one on a pull request; GitHub answers its id and url; the usage errors and the refusal', async () => {
   const asked: string[][] = []
-  const gh: GhRunner = async args => {
+  const gh: GhRunner = onIssues(async args => {
     asked.push(args)
     return JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
-  }
+  })
   const posted = await run('/r', ['comment', '7', '--body', 'Working on it'], { gh, env: {} })
   assert.equal(posted.code, 0)
   assert.deepEqual(posted.out, { ok: true, id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
@@ -398,7 +398,7 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.equal((await run('/r', ['comment', 'abc', '--body', 'x'], { gh })).code, 2)
   assert.equal(asked.length, 1, 'a usage error asks GitHub nothing')
 
-  const failed = await run('/r', ['comment', '7', '--body', 'x'], { gh: async () => JSON.stringify({ message: 'Not Found' }) })
+  const failed = await run('/r', ['comment', '7', '--body', 'x'], { gh: onIssues(async () => JSON.stringify({ message: 'Not Found' })) })
   assert.equal(failed.code, 1)
   assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no comment' })
 })
@@ -410,7 +410,7 @@ test("comment in a project: the first line links the session that wrote it on th
     await nodeGitRunner()(['init', '-q', '-b', 'main'], dir)
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     const asked: string[][] = []
-    const gh: GhRunner = async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' }))
+    const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }
     const writer = { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'reply' } }
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
@@ -434,10 +434,10 @@ test("comment in a project: the first line links the session that wrote it on th
 
 test("comment --reply-to: a reply in a line comment's thread, the line comment named by its id or the address a woken agent is told; anything else is a usage error", async () => {
   const asked: string[][] = []
-  const gh: GhRunner = async args => {
+  const gh: GhRunner = onIssues(async args => {
     asked.push(args)
     return JSON.stringify({ id: 124, url: 'https://github.com/o/r/pull/7#discussion_r124' })
-  }
+  })
   const posted = await run('/r', ['comment', '7', '--reply-to', 'https://github.com/o/r/pull/7#discussion_r123', '--body', 'A better type does not help here: the map may miss it.'], { gh, env: {} })
   assert.equal(posted.code, 0)
   assert.deepEqual(posted.out, { ok: true, id: 124, url: 'https://github.com/o/r/pull/7#discussion_r124' })
@@ -446,10 +446,47 @@ test("comment --reply-to: a reply in a line comment's thread, the line comment n
   await run('/r', ['comment', '7', '--reply-to', 'https://github.com/o/r/pull/7/files#r123', '--body', 'Done.'], { gh, env: {} })
   assert.deepEqual(asked.slice(1).map(a => a[1]), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', 'repos/{owner}/{repo}/pulls/7/comments/123/replies'])
 
-  for (const wrong of ['abc', '0', 'https://github.com/o/r/pull/7#issuecomment-9', 'https://example.com/o/r/pull/7#discussion_r1']) {
+  for (const wrong of ['abc', '0', 'https://github.com/o/r/pull/7#issuecomment-9', 'https://example.com/o/r/pull/7#discussion_r1', 'https://github.com/o/r/discussions/7#discussioncomment-x']) {
     assert.equal((await run('/r', ['comment', '7', '--reply-to', wrong, '--body', 'x'], { gh })).code, 2, wrong)
   }
   assert.equal(asked.length, 3, 'a usage error asks GitHub nothing')
+})
+
+/** `gh` where no number is a discussion's: GitHub's discussions answer 404 for an issue's or a pull request's number, which they share. */
+const onIssues = (gh: GhRunner): GhRunner => async (args, ...rest) => {
+  if (/^repos\/\{owner\}\/\{repo\}\/discussions\/\d+$/.test(args[1] ?? '')) throw new Error('gh: Not Found (HTTP 404)')
+  return gh(args, ...rest)
+}
+
+test("comment on a discussion, by its number: a comment there, or with --reply-to a comment of it or a reply under one, a reply in that comment's thread, GitHub having one level of them; a discussion's comment is no line comment, a line comment no discussion's (#2631)", async () => {
+  const asked: string[][] = []
+  const url = 'https://github.com/o/r/discussions/3869'
+  const gh: GhRunner = async args => {
+    asked.push(args)
+    if (args[1] === 'repos/{owner}/{repo}/discussions/3869') return 'D_3869\n'
+    if (args[1] === 'repos/{owner}/{repo}/discussions/7') throw new Error('gh: Not Found (HTTP 404)')
+    if (args[2] === 'repos/{owner}/{repo}/discussions/3869/comments?per_page=100') return [{ id: 1, node_id: 'DC_1', parent_id: null }, { id: 3, node_id: 'DC_3', parent_id: 1 }].map(c => JSON.stringify(c)).join('\n')
+    if (args[1] === 'graphql') return JSON.stringify({ id: 9, url: `${url}#discussioncomment-9` })
+    throw new Error(`unexpected ${args.join(' ')}`)
+  }
+  const posted = await run('/r', ['comment', '3869', '--body', 'Here is how.'], { gh, env: {} })
+  assert.deepEqual(posted.out, { ok: true, id: 9, url: `${url}#discussioncomment-9` })
+  const mutation = asked.at(-1)!
+  assert.match(mutation[3]!, /^query=mutation\(\$discussion: ID!, \$body: String!, \$replyTo: ID\) \{ addDiscussionComment\(input: \{ discussionId: \$discussion, body: \$body, replyToId: \$replyTo \}\)/)
+  assert.deepEqual(mutation.slice(4, 8), ['-f', 'discussion=D_3869', '-f', 'body=🤖 *automated*\n\nHere is how.\n\n<!-- openagent -->'], 'opened and marked as any comment')
+  assert.ok(!mutation.some(a => a.startsWith('replyTo=')), 'no --reply-to: a comment of the discussion')
+
+  // The call was a reply under comment 1: the answer goes in comment 1's thread, the one level GitHub has.
+  for (const said of [`${url}#discussioncomment-3`, 'https://github.com/orgs/o/discussions/3869#discussioncomment-3', '3', `${url}#discussioncomment-1`]) {
+    asked.length = 0
+    assert.equal((await run('/r', ['comment', '3869', '--reply-to', said, '--body', 'Done.'], { gh, env: {} })).code, 0, said)
+    assert.ok(asked.at(-1)!.includes('replyTo=DC_1'), said)
+  }
+  assert.equal((await run('/r', ['comment', '3869', '--reply-to', `${url}#discussioncomment-42`, '--body', 'x'], { gh, env: {} })).code, 1, 'no such comment there')
+  assert.equal((await run('/r', ['comment', '7', '--reply-to', `${url}#discussioncomment-3`, '--body', 'x'], { gh, env: {} })).code, 1, 'a discussion comment, and #7 no discussion')
+  asked.length = 0
+  await run('/r', ['comment', '7', '--reply-to', 'https://github.com/o/r/pull/7#discussion_r123', '--body', 'x'], { gh: async args => (asked.push(args), JSON.stringify({ id: 1, url: 'u' })), env: {} })
+  assert.deepEqual(asked.map(a => a[1]), ['repos/{owner}/{repo}/pulls/7/comments/123/replies'], 'a line comment: no discussion is asked for')
 })
 
 test("a comment's first line: Codex's logo, light and dark, with its model as Codex names it; the model alone with no effort on the record; the 🤖 line for a coding agent with no logo, a record that cannot be read, or no log at all", async () => {

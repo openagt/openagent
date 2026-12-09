@@ -10,7 +10,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
- * the calls on the ones closed last: the check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
+ * the calls on the ones closed last, and on its discussions (#2631): the check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
@@ -92,6 +92,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
+ * - on a discussion, as on an issue: its text, a comment or a reply that calls the agent, and the
+ *   words of those who called it there while its run works. A reply is in the thread of the comment
+ *   it replies to (GitHub has one level of them), and the run started for a call is told to answer
+ *   in that thread, where its writer reads it (vikejs/vike#3869: `@brillout-agent answer`, a
+ *   maintainer's reply to a question). A discussion closed or marked answered is said so.
  * - on a new issue a run of the answer-issue row answered (#2588, `issues.ts`), the comments of
  *   whoever opened it too, maintainer or not: the run may have asked them a question, and their
  *   answer reaches it while it works and wakes it once it ended. Anyone else's still counts as above.
@@ -106,13 +111,16 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
  * last, and a look is every few seconds.
  *
- * One GitHub call a look, whatever the number of threads. A look can be every few seconds (a row's
+ * One GitHub call a look, whatever the number of threads, and one for each discussion that changed
+ * since the look before: it is read whole, every comment and reply however old (a call may be a reply
+ * under its first comment), and what counts of it kept in the cache. A look can be every few seconds (a row's
  * `check-every`), so it first asks GitHub whether any issue or comment of the repository changed,
  * by the answer it last had (its ETag): "not modified" is free, and then nothing is read. Reviews
- * with no line comments, red checks and conflicts have no such question, so the whole read is made
+ * with no line comments, red checks, conflicts and discussions have no such question (GitHub's list
+ * of a repository's discussions ignores the order asked of it), so the whole read is made
  * at least once a minute anyway, and at every look while something handed is not taken. What the
  * questions last answered, when the last whole read was, what was handed and what each run was
- * given are a cache in the clone's own `.git` folder.
+ * given, and what counts of each discussion, are a cache in the clone's own `.git` folder.
  */
 
 /** How long a whole read holds when nothing changed: reviews, checks and conflicts are seen at least this often. */
@@ -125,12 +133,20 @@ const CHANGED = {
   lineComments: 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1',
 } as const
 
-/** What the cheap questions last answered, by their ETags, when the last whole read was, what it handed, and what each run was given. */
+/** What the cheap questions last answered, by their ETags, when the last whole read was, what it handed, what each run was given, and what counts of the discussions listed last. */
 interface Looked {
   etags: Partial<Record<keyof typeof CHANGED, string>>
   wholeAt?: number
   handed?: Handed[]
   given?: Given[]
+  discussions?: KeptDiscussion[]
+}
+
+/** A discussion as its last whole read found it, by its number and its last change: what counts of it ({@link keptOf}), as GitHub answers it. */
+interface KeptDiscussion {
+  number: number
+  updatedAt: string
+  node: Record<string, unknown>
 }
 
 /**
@@ -156,6 +172,17 @@ export const REPLIES_LIMIT = 50
 
 /** The closed issues, and the closed or merged pull requests, the same call reads, newest change first: for their calls only. */
 export const CLOSED_LIMIT = 10
+
+/**
+ * The discussions, open, answered or closed, the same call lists, newest change first: a reply makes
+ * its discussion the one changed last. Listed by number and last change alone: one that changed
+ * since the look before is read whole, on its own ({@link discussionArgs}), and what counts of it is
+ * kept in the cache, so a look pays nothing for the discussions that did not change (#2631).
+ */
+export const DISCUSSIONS_LIMIT = 20
+
+/** The comments of a discussion one call of its whole read has, each with its last replies: a longer one takes a call more each. */
+const DISCUSSION_PAGE = 100
 
 /** A pull request's last commits the read has: those a maintainer pushed while its run was away are among them. */
 const COMMITS_LIMIT = 30
@@ -205,6 +232,10 @@ const PULL_REQUEST = `number title state ${WORDS} headRefName isCrossRepository 
 
 const QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
+    url
+    discussions(first: ${DISCUSSIONS_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
+      nodes { number updatedAt }
+    }
     issues(states: OPEN, first: ${REPLIES_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
       nodes { ${ISSUE} }
     }
@@ -238,6 +269,24 @@ export function repliesArgs(): string[] {
   return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${QUERY}`]
 }
 
+/** A page of a discussion's whole read: its words, and its comments from `$after` on, each with its replies, GitHub's one level of them. */
+const DISCUSSION_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    discussion(number: $number) {
+      number title closed isAnswered updatedAt ${WORDS}
+      comments(first: ${DISCUSSION_PAGE}, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ${WORDS} replies(last: ${DISCUSSION_PAGE}) { nodes { ${WORDS} } } }
+      }
+    }
+  }
+}`
+
+/** The gh command line of a page of discussion `number`'s whole read, its comments after the cursor `after`, of the repository the working directory is in. */
+export function discussionArgs(number: number, after?: string): string[] {
+  return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, ...(after !== undefined ? ['-f', `after=${after}`] : []), '-f', `query=${DISCUSSION_QUERY}`]
+}
+
 /**
  * One thing that came on a thread: as a run is told it, `line`; as its owed list says it, `short`,
  * one line, with where it is, `url`; and the words it is when a person's, by GitHub's id, for their 👀.
@@ -252,7 +301,7 @@ interface Came {
   by?: string
   /** A person's words as written: what a reply that quotes them quotes. */
   body?: string
-  /** A line comment's thread, by the address of its first comment: a reply there answers it. */
+  /** A line comment's or a discussion comment's thread, by the address of its first comment: a reply there answers it. */
   thread?: string
   /** The OpenAgent account a call named, by its login: the one a run started for it works as. */
   named?: string
@@ -269,14 +318,14 @@ export interface Reply {
   thread?: string
 }
 
-/** An issue or pull request as read: where it is, its pull request's branch, and what came on it, each with when. */
+/** An issue, a pull request or a discussion as read: where it is, its pull request's branch, and what came on it, each with when. */
 export interface Thread {
-  kind: 'issue' | 'pull request'
+  kind: 'issue' | 'pull request' | 'discussion'
   number: number
   url: string
   title: string
-  /** A thread no longer open, and how: its words are read, and what agents wrote there; no red check, conflict or commit. */
-  closed?: 'closed' | 'merged'
+  /** A thread no longer open, and how, or a discussion marked answered: its words are read, and what agents wrote there; no red check, conflict or commit. */
+  closed?: 'closed' | 'merged' | 'answered'
   /** A pull request's branch on the project's repository or on the fork this machine pushes to; none for an issue, and none for another fork's: its branch of a run's branch name is someone else's. */
   branch?: string
   /** Whether the pull request comes from another fork. */
@@ -375,6 +424,7 @@ export function parseThreads(output: unknown, { fork, agents = [] }: { fork?: st
   for (const node of nodes(repository?.['pullRequests'])) push(threads, pullRequestOf(node, agents, fork))
   for (const node of nodes(repository?.['closedIssues'])) push(threads, closedOf(issueOf(node, agents), node))
   for (const node of nodes(repository?.['closedPullRequests'])) push(threads, closedOf(pullRequestOf(node, agents, fork), node))
+  for (const node of nodes(repository?.['discussions'])) push(threads, discussionOf(node, agents, text(repository?.['url'])))
   return threads
 }
 
@@ -406,6 +456,27 @@ function reporterWords(issue: Node & { number: number }): Came[] {
     if (!body || !at || author(comment)?.toLowerCase() !== opener || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK)) return []
     return [{ at, line: `@${login(comment)}, who opened it, commented (${url}):\n${body}`, short: `@${login(comment)} on #${issue.number}: ${body}`, body, ...(url !== undefined ? { url } : {}), ...seen(comment), ...by(comment) }]
   })
+}
+
+/**
+ * A discussion as read: its text when it calls the agent, as an issue's, and its comments and their
+ * replies, each in the thread of the comment it replies to, where the agent answers it. Said by the
+ * repository's address, `repository`, as its comments are: GitHub gives an organization's
+ * discussion the organization's (`github.com/orgs/vikejs/discussions/3869`). Closed or marked
+ * answered, it is said so.
+ */
+function discussionOf(discussion: Node, agents: readonly string[], repository: string | undefined): Thread | undefined {
+  if (!known(discussion)) return undefined
+  const { number } = discussion
+  const url = repository !== undefined ? `${repository}/discussions/${number}` : discussion.url
+  const said: Said = { calls: [], talk: [], replies: [] }
+  if (maintainers(discussion, agents)?.call) hear(said, agents, discussion, writtenAt(discussion, 'createdAt'), `@${login(discussion)} opened it (${url})`, `@${login(discussion)} opened #${number}`)
+  for (const comment of nodes(discussion['comments'])) {
+    const thread = text(comment['url'])
+    for (const words of [comment, ...nodes(comment['replies'])]) hear(said, agents, words, writtenAt(words, 'createdAt'), `@${login(words)} commented (${words['url']})`, `@${login(words)} on #${number}`, thread)
+  }
+  const closed = discussion['closed'] === true ? 'closed' : discussion['isAnswered'] === true ? 'answered' : undefined
+  return { kind: 'discussion', number, url, title: text(discussion['title']) ?? '', ...(closed !== undefined ? { closed } : {}), ...said, broken: [], pushed: [], reporter: [] }
 }
 
 /** A pull request as read: its words, and its red checks, conflict and commits when the read has them, as it has an open one's. */
@@ -521,6 +592,10 @@ export const REVIEW_LINE = [
   '',
   'Once they answer, apply what they accepted (`ok`: the suggestions you named) and say so there.',
 ].join('\n')
+
+/** What a run started for a discussion is told after its calls: how it answers there, which `github comment` takes the discussion's number for. */
+export const discussionLine = (number: number): string =>
+  `Answer in the discussion, in the thread of the comment that called you, where its writer reads it: \`github comment ${number} --reply-to <that comment's address> --body "<text>"\`; a call in the discussion's own text, with no --reply-to.`
 
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
@@ -657,13 +732,16 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const going = its.filter(r => r.running)
     if (going.some(r => r.host !== host)) continue
     const last = going[0] ?? its.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
-    // A closed thread is said so: the agent is called there, and has nothing to land on it.
+    // A closed thread, or an answered discussion, is said so: the agent is called there, and has nothing to land on it.
     const name = `${thread.kind} #${thread.number} (${thread.url})${thread.closed !== undefined ? `, ${thread.closed}` : ''}`
     if (last === undefined) {
       const came = since !== undefined ? cameAfter(thread.calls, since) : []
       const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
       const { by: writer, named } = came.at(-1) ?? {}
-      if (came.length > 0) answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came), ...(writer !== undefined ? { by: writer } : {}), ...(named !== undefined ? { named } : {}) })
+      if (came.length === 0) continue
+      const words = toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came)
+      const said = thread.kind === 'discussion' ? { ...words, text: `${words.text}\n\n${discussionLine(thread.number)}` } : words
+      answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...said, ...(writer !== undefined ? { by: writer } : {}), ...(named !== undefined ? { named } : {}) })
       continue
     }
     if (last.host !== host) continue
@@ -732,12 +810,82 @@ async function readLooked(path: string | undefined): Promise<Looked> {
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Looked>, () => ({}) as Partial<Looked>)
   const handed = Array.isArray(read.handed) ? read.handed.filter(isHanded) : []
   const given = Array.isArray(read.given) ? read.given.filter(isGiven) : []
+  const discussions = Array.isArray(read.discussions) ? read.discussions.filter(isKept) : []
   return {
     etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {},
     ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}),
     ...(handed.length > 0 ? { handed } : {}),
     ...(given.length > 0 ? { given } : {}),
+    ...(discussions.length > 0 ? { discussions } : {}),
   }
+}
+
+function isKept(value: unknown): value is KeptDiscussion {
+  const d = value as Partial<KeptDiscussion> | null
+  return typeof d === 'object' && d !== null && typeof d.number === 'number' && typeof d.updatedAt === 'string' && typeof d.node === 'object' && d.node !== null
+}
+
+/** The discussions the read listed, by number and last change, newest change first. */
+function listedDiscussions(output: unknown): { number: number; updatedAt: string }[] {
+  const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
+  return nodes(repository?.['discussions']).flatMap(node => (typeof node['number'] === 'number' && typeof node['updatedAt'] === 'string' ? [{ number: node['number'], updatedAt: node['updatedAt'] }] : []))
+}
+
+/** Discussion `number` read whole, every page of its comments, as GitHub answers it; none for one GitHub has no more. */
+async function readDiscussion(gh: GhRunner, repo: string, number: number): Promise<Node | undefined> {
+  let whole: Node | undefined
+  const comments: Node[] = []
+  let after: string | undefined
+  do {
+    const answered = JSON.parse(await gh(discussionArgs(number, after), repo)) as Node | null
+    const page = ((answered?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined)?.['discussion'] as Node | null | undefined
+    if (!page) return undefined
+    whole ??= page
+    comments.push(...nodes(page['comments']))
+    const info = (page['comments'] as Node | null | undefined)?.['pageInfo'] as Node | null | undefined
+    after = info?.['hasNextPage'] === true ? text(info['endCursor']) : undefined
+  } while (after !== undefined)
+  return { ...whole, comments: { nodes: comments } }
+}
+
+/**
+ * What counts of a discussion read whole, which the look keeps: words a maintainer's or an agent's
+ * (another's are no call, no talk and no answer), and of a comment that is neither, but has such
+ * replies, its address, their thread's. A discussion's own text that is neither is kept without it.
+ */
+function keptOf(discussion: Node): Node {
+  const counts = (node: Node): boolean => {
+    const body = text(node['body'])
+    return body !== undefined && (body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || MAINTAINERS.has(String(node['authorAssociation'])))
+  }
+  const comments = nodes(discussion['comments']).flatMap(comment => {
+    const replies = nodes(comment['replies']).filter(counts)
+    if (counts(comment)) return [{ ...comment, replies: { nodes: replies } }]
+    return replies.length > 0 ? [{ url: comment['url'], replies: { nodes: replies } }] : []
+  })
+  return { ...discussion, ...(counts(discussion) ? {} : { body: null }), comments: { nodes: comments } }
+}
+
+/**
+ * The discussions the read listed, `output`, each with what counts of it: as `kept` has it when it
+ * did not change since, else read whole now.
+ */
+async function wholeDiscussions(output: unknown, kept: readonly KeptDiscussion[], gh: GhRunner, repo: string): Promise<KeptDiscussion[]> {
+  const whole: KeptDiscussion[] = []
+  for (const { number, updatedAt } of listedDiscussions(output)) {
+    const had = kept.find(one => one.number === number && one.updatedAt === updatedAt)
+    const node = had?.node ?? (await readDiscussion(gh, repo, number))
+    if (node !== undefined) whole.push({ number, updatedAt, node: had !== undefined ? node : keptOf(node) })
+  }
+  return whole
+}
+
+/** GitHub's answer to the read, its discussions said whole, as `discussions` has them. */
+function withDiscussions(output: unknown, discussions: readonly KeptDiscussion[]): unknown {
+  const data = (output as Node | null)?.['data'] as Node | null | undefined
+  const repository = data?.['repository'] as Node | null | undefined
+  if (!repository) return output
+  return { ...(output as Node), data: { ...data, repository: { ...repository, discussions: { nodes: discussions.map(one => one.node) } } } }
 }
 
 function isGiven(value: unknown): value is Given {
@@ -886,7 +1034,7 @@ export async function listReplies(
     if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
     await oweTo(handed.run, [], handed.at, handed.wake)
   }
-  const kept = { ...(given.length > 0 ? { given } : {}) }
+  const kept = { ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}) }
   // Nothing to resume or hand to, no thread to start for and nothing waiting asks GitHub nothing.
   const mine = cards.filter(card => card.caller?.['host'] === host && (card.endedAt !== undefined || card.status === 'running'))
   if (deps.since === undefined && waiting.length === 0 && mine.length === 0) {
@@ -904,9 +1052,11 @@ export async function listReplies(
     if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...kept })
     return []
   }
-  const answered = await gh(repliesArgs(), repo)
+  const read = JSON.parse(await gh(repliesArgs(), repo)) as unknown
+  // A discussion that changed since the last read is read whole: a call may be a reply under its oldest comment.
+  const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
-  const threads = parseThreads(JSON.parse(answered) as unknown, { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))() })
+  const threads = parseThreads(withDiscussions(read, discussions), { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))() })
   const found = answersFor(threads, cards, host, deps.since, given)
   // A working run is handed its words at once, each thing once: one that ended as they came is handed them at the next look, as an ended run is.
   for (const answer of found) {
@@ -968,7 +1118,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}) })
+  await writeLooked(cache, { etags, wholeAt: now, ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}) })
   return answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }) => answer)
 }
 

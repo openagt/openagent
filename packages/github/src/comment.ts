@@ -4,8 +4,9 @@ import { createInterface } from 'node:readline'
 import type { GhRunner } from './gh.js'
 
 /**
- * A comment on an issue's or a pull request's thread: how an agent a row woke answers there (#2042). Asked
- * of GitHub's REST API through `gh`, in the repository the working directory is in.
+ * A comment on an issue's, a pull request's or a discussion's thread: how an agent a row woke
+ * answers there (#2042, #2631). Asked of GitHub's REST API through `gh`, in the repository the
+ * working directory is in; a discussion's comment of its GraphQL API, which alone writes one.
  *
  * It opens with what wrote it: the coding agent's logo, the model and how hard it thought, as the
  * agent's run record says, found through the log path its runner hands the agent (`AGENT_DIARY`),
@@ -144,6 +145,9 @@ export interface Comment {
   url: string
 }
 
+/** What a comment says: the first line, the text, the mark. */
+const bodyOf = (body: string, first: string): string => `${first}\n\n${body}\n\n${COMMENT_MARK}`
+
 /**
  * The gh command line of a new comment on issue or pull request `number`: the first line, the text,
  * the mark. With `replyTo`, a line comment of pull request `number` by its id, a reply in that line
@@ -151,22 +155,77 @@ export interface Comment {
  */
 export function commentArgs(number: number, body: string, first: string, replyTo?: number): string[] {
   const where = replyTo !== undefined ? `pulls/${number}/comments/${replyTo}/replies` : `issues/${number}/comments`
-  return ['api', `repos/{owner}/{repo}/${where}`, '-f', `body=${first}\n\n${body}\n\n${COMMENT_MARK}`, '--jq', '{id: .id, url: .html_url}']
+  return ['api', `repos/{owner}/{repo}/${where}`, '-f', `body=${bodyOf(body, first)}`, '--jq', '{id: .id, url: .html_url}']
 }
 
 /**
- * A line comment, by its id or its address as GitHub shows it (`…/pull/7#discussion_r123`, which
- * a woken agent is told): its id; none for anything else.
+ * The gh command line of a new comment on the discussion of GitHub's id `discussion`, as
+ * {@link commentArgs} says one: with `replyTo`, its top-level comment by GitHub's id, a reply in
+ * that comment's thread.
  */
-export function lineCommentId(said: string): number | undefined {
-  const id = /^(?:\d+|https:\/\/github\.com\/[^#\s]+\/pull\/\d+(?:\/files)?#(?:discussion_)?r(\d+))$/.exec(said.trim())
-  const number = id === null ? NaN : Number(id[1] ?? said.trim())
-  return Number.isSafeInteger(number) && number > 0 ? number : undefined
+export function discussionCommentArgs(discussion: string, body: string, first: string, replyTo?: string): string[] {
+  const mutation = 'mutation($discussion: ID!, $body: String!, $replyTo: ID) { addDiscussionComment(input: { discussionId: $discussion, body: $body, replyToId: $replyTo }) { comment { databaseId url } } }'
+  return ['api', 'graphql', '-f', `query=${mutation}`, '-f', `discussion=${discussion}`, '-f', `body=${bodyOf(body, first)}`, ...(replyTo !== undefined ? ['-f', `replyTo=${replyTo}`] : []), '--jq', '.data.addDiscussionComment.comment | {id: .databaseId, url: .url}']
 }
 
-/** Post a comment on issue or pull request `number`, opened with `first`, or a reply to its line comment `replyTo`: the comment as GitHub answered. Throws when GitHub cannot answer, or answers no comment. */
-export async function writeComment(cwd: string, number: number, body: string, first: string, gh: GhRunner, replyTo?: number): Promise<Comment> {
-  const answer = JSON.parse(await gh(commentArgs(number, body, first, replyTo), cwd)) as Partial<Comment> | null
+/**
+ * What a comment replies to: a line comment of a pull request (`line`), a comment of a discussion
+ * (`discussion`), or an id alone, which the thread it is posted on says which.
+ */
+export interface ReplyTo {
+  id: number
+  on?: 'line' | 'discussion'
+}
+
+/**
+ * What `said` names to reply to: an id; a line comment's address as GitHub shows it
+ * (`…/pull/7#discussion_r123`), which a woken agent is told; a discussion comment's
+ * (`…/discussions/3869#discussioncomment-123`, the repository's or the organization's address).
+ * None for anything else.
+ */
+export function replyToOf(said: string): ReplyTo | undefined {
+  const trimmed = said.trim()
+  const line = /^https:\/\/github\.com\/[^#\s]+\/pull\/\d+(?:\/files)?#(?:discussion_)?r(\d+)$/.exec(trimmed)
+  const discussion = /^https:\/\/github\.com\/[^#\s]+\/discussions\/\d+#discussioncomment-(\d+)$/.exec(trimmed)
+  const id = Number(line?.[1] ?? discussion?.[1] ?? (/^\d+$/.test(trimmed) ? trimmed : NaN))
+  if (!Number.isSafeInteger(id) || id <= 0) return undefined
+  return { id, ...(line !== null ? { on: 'line' as const } : discussion !== null ? { on: 'discussion' as const } : {}) }
+}
+
+/** The discussion `number` of the repository the working directory is in, by GitHub's id; none when `number` is an issue's or a pull request's (they share the numbers), or the repository has no discussions. */
+async function discussionId(cwd: string, number: number, gh: GhRunner): Promise<string | undefined> {
+  try {
+    return (await gh(['api', `repos/{owner}/{repo}/discussions/${number}`, '--jq', '.node_id'], cwd)).trim() || undefined
+  } catch (err) {
+    if (/\bHTTP 404\b/.test(err instanceof Error ? err.message : String(err))) return undefined
+    throw err
+  }
+}
+
+/**
+ * The comment of discussion `number` whose thread a reply to its comment `id` goes in, by GitHub's
+ * id: that comment, or the one it replies to, GitHub having one level of replies.
+ */
+async function threadOf(cwd: string, number: number, id: number, gh: GhRunner): Promise<string> {
+  const listed = await gh(['api', '--paginate', `repos/{owner}/{repo}/discussions/${number}/comments?per_page=100`, '--jq', '.[] | {id, node_id, parent_id}'], cwd)
+  const comments = listed.split('\n').filter(line => line.trim() !== '').map(line => JSON.parse(line) as { id: number; node_id: string; parent_id: number | null })
+  const comment = comments.find(one => one.id === id)
+  const top = comment?.parent_id != null ? comments.find(one => one.id === comment.parent_id) : comment
+  if (top === undefined) throw new Error(`discussion #${number} has no comment ${id}`)
+  return top.node_id
+}
+
+/**
+ * Post a comment on issue, pull request or discussion `number`, opened with `first`: on a pull
+ * request, with `replyTo`, a reply to its line comment; on a discussion, a reply in the thread of
+ * its comment `replyTo`. The comment as GitHub answered. Throws when GitHub cannot answer, or
+ * answers no comment, or `replyTo` is a discussion's comment and `number` no discussion.
+ */
+export async function writeComment(cwd: string, number: number, body: string, first: string, gh: GhRunner, replyTo?: ReplyTo): Promise<Comment> {
+  const discussion = replyTo?.on === 'line' ? undefined : await discussionId(cwd, number, gh)
+  if (discussion === undefined && replyTo?.on === 'discussion') throw new Error(`#${number} is no discussion of this repository`)
+  const args = discussion !== undefined ? discussionCommentArgs(discussion, body, first, replyTo !== undefined ? await threadOf(cwd, number, replyTo.id, gh) : undefined) : commentArgs(number, body, first, replyTo?.id)
+  const answer = JSON.parse(await gh(args, cwd)) as Partial<Comment> | null
   if (typeof answer?.id !== 'number' || typeof answer.url !== 'string') throw new Error('GitHub answered no comment')
   return { id: answer.id, url: answer.url }
 }
