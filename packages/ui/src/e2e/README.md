@@ -17,6 +17,7 @@ A word in the prompt picks what the scripted agent does:
 | `edit` | reads the checkout's README.md and adds a line to it: an opened step says the file by its path in the project, and "Open diff" shows the change |
 | `images` | makes logo.svg and chart.png in its checkout, reads a screenshot it then deletes, and names the images in its reply, beside a badge on the web and OpenAgent's marks of Claude Code and Codex |
 | `leave` | its coding agent leaves a small web server running and ends: the session's Activity panel and the Overview list it under Left running, with Open and Stop |
+| `scratch` | its coding agent keeps a log and a screenshot in its session's scratch folder (its `TMPDIR`): the Files pane shows them under Scratch, with the disk they take |
 | `refuse` | the host refuses it, and the page says why |
 | `agents` | its coding agent starts subagents of its own, one of which fails, and it keeps working until it is stopped; with `many`, more of them |
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |

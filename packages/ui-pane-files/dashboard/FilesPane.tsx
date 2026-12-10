@@ -16,6 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   cn,
+  formatBytes,
   useModuleHost,
   useNarrow,
   usePolled,
@@ -39,7 +40,9 @@ import { closeFile, openFile, setFilesSetting, showFile, useFilesSettings, useOp
 // read) on the run's page: its checkout, then its branch, then its merge commit, so a finished run
 // keeps showing its files; a run that changed nothing shows the project's files, and a run whose
 // files none of those still holds says so in one line. No file is marked changed: what a run
-// changed is another pane's to list. It is a viewer, not an editor.
+// changed is another pane's to list. It is a viewer, not an editor. A run's scratch folder, the
+// `TMPDIR` its commands had, is a folder of its own under the repos', Scratch, with the disk it
+// takes, while it holds any file.
 
 const EMPTY_FILES: string[] = []
 
@@ -69,6 +72,15 @@ export function fileAt(files: readonly string[], path: string): string | undefin
   let found: string | undefined
   for (const file of files) if (asked.endsWith(`/${file}`) && (found === undefined || file.length > found.length)) found = file
   return found
+}
+
+/** The tree's file of the scratch folder `name` a whole path names, `…/<session>/tmp/<file>`; none for a path elsewhere. */
+export function scratchFileAt(name: string, files: readonly string[], agentId: string, path: string): string | undefined {
+  const marker = `/${agentId}/${SCRATCH_REPO}/`
+  const at = path.lastIndexOf(marker)
+  if (at < 0) return undefined
+  const file = `${name}/${path.slice(at + marker.length)}`
+  return files.includes(file) ? file : undefined
 }
 
 /** One opened file's tab: a click shows it, a double click keeps a preview, the cross closes it. */
@@ -169,28 +181,42 @@ function FilesHeader({ page, tabs, active, tree, onOpen, onSearch, onShowTree }:
 /** Narrower than this, the pane has room for the tree or the file, not both. */
 const NARROW = 520
 
-/** What the server says of the run's copies: their files, and the project's own folder's name. */
+/** What the server says of the run's copies: their files, the project's own folder's name, and the run's scratch folder while it holds a file. */
 interface CopiesRead {
   project: string
   copies: { name: string; files: string[] }[]
+  scratch?: { files: string[]; bytes?: number }
 }
 
-/** The repos of a tree with a folder per repo: the project's folder's name and the copies; none for a run with no copy. */
-type Repos = { project: string; copies: CopiesRead['copies'] }
+/** The name the server reads a run's scratch folder by, as it reads a copy by its name: no copy has it. */
+const SCRATCH_REPO = 'tmp'
 
-function reposOf(read: CopiesRead | null, copiesOnly: boolean): Repos | undefined {
-  if (!read || read.copies.length === 0) return undefined
+/** The scratch folder's name in the tree. */
+const SCRATCH = 'Scratch'
+
+/**
+ * The repos of a tree with a folder per repo: the project's folder's name, the copies, and the
+ * scratch folder by the name the tree gives it; none for a run with neither a copy nor a scratch file.
+ */
+type Repos = { project: string; copies: CopiesRead['copies']; scratch?: { name: string; files: string[]; bytes?: number } }
+
+export function reposOf(read: CopiesRead | null, copiesOnly: boolean): Repos | undefined {
+  if (!read || (read.copies.length === 0 && read.scratch === undefined)) return undefined
   // A copy named as the project's folder is would share its folder in the tree: the project's is told apart. With no project there is none.
   const project = copiesOnly ? '' : read.copies.some(copy => copy.name === read.project) ? `${read.project} (project)` : read.project
-  return { project, copies: read.copies }
+  // So is the scratch folder from a repo named so.
+  const taken = (name: string) => name === project || read.copies.some(copy => copy.name === name)
+  const scratch = read.scratch && { ...read.scratch, name: taken(SCRATCH) ? `${SCRATCH} (${SCRATCH_REPO})` : SCRATCH }
+  return { project, copies: read.copies, ...(scratch ? { scratch } : {}) }
 }
 
-/** Where a path of the tree with a folder per repo is: in a copy (`repo`), or the project's own, and its path there. */
+/** Where a path of the tree with a folder per repo is: in a copy or the scratch folder (`repo`), or the project's own, and its path there. */
 export function whereIs(repos: Repos, path: string): { repo?: string; path: string } {
   const cut = path.indexOf('/')
   const top = cut < 0 ? path : path.slice(0, cut)
   const rest = cut < 0 ? '' : path.slice(cut + 1)
   if (top === repos.project) return { path: rest }
+  if (top === repos.scratch?.name) return { repo: SCRATCH_REPO, path: rest }
   return repos.copies.some(copy => copy.name === top) ? { repo: top, path: rest } : { path }
 }
 
@@ -254,8 +280,18 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   // first, named as its folder is, then the copies by name, as Claude Code's tree has a top folder per repo.
   const { value: copiesRead } = usePolled<CopiesRead | null>(agentId ? () => readCopies(host, projectId, agentId) : null, null, 15_000, [projectId, agentId], agentId ? { remember: `files:copies:${projectId}:${agentId}` } : undefined)
   const repos = useMemo(() => reposOf(copiesRead, copiesOnly === true), [copiesRead, copiesOnly])
-  // A session with no project has its copies' folders alone.
-  const files = useMemo(() => (repos ? [...(copiesOnly ? [] : own.map(path => `${repos.project}/${path}`)), ...repos.copies.flatMap(copy => copy.files.map(path => `${copy.name}/${path}`))] : own), [own, repos, copiesOnly])
+  // A session with no project has its copies' folders alone. The scratch folder is under them.
+  const files = useMemo(
+    () =>
+      repos
+        ? [
+            ...(copiesOnly ? [] : own.map(path => `${repos.project}/${path}`)),
+            ...repos.copies.flatMap(copy => copy.files.map(path => `${copy.name}/${path}`)),
+            ...(repos.scratch?.files.map(path => `${repos.scratch!.name}/${path}`) ?? []),
+          ]
+        : own,
+    [own, repos, copiesOnly],
+  )
   // The Context holds the project's own files: in the tree with folders, under the project's.
   const shownContext = useMemo<UiPaneProps['context']>(
     () => (repos ? { files: new Set([...context.files].map(path => `${repos.project}/${path}`)), toggle: path => { const at = whereIs(repos, path); if (at.repo === undefined) context.toggle(at.path) } } : context),
@@ -263,11 +299,12 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   )
   // A file asked for from the chat, by the path its agent named it by: whole, on whichever computer
   // the run is on, so it is found in the tree by its end. Opened as a click in the tree opens one,
-  // once the tree has it; each ask once.
+  // once the tree has it; each ask once. A file of the scratch folder is named by its path in the
+  // session's folder, `…/<session>/tmp/shot.png`, and is the tree's `Scratch/shot.png`.
   useEffect(() => {
     if (show === undefined || show.at <= showTaken || files.length === 0) return
     showTaken = show.at
-    const path = fileAt(files, show.path)
+    const path = fileAt(files, show.path) ?? (agentId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, agentId, show.path) : undefined)
     if (path !== undefined) open(path, false)
   }, [show, files])
   const header = (
@@ -316,7 +353,11 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
       <div ref={setBody} className="flex min-h-0 min-w-0 flex-auto">
         {tree && (
           <div className={cn('flex min-h-0 flex-col', narrow ? 'w-full' : 'w-1/2 max-w-72 min-w-48 shrink-0 border-r border-hairline')}>
-            <FileTree files={files} first={repos?.project} caption={runTree ? sourceCaption(runTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
+            <FileTree
+              files={files}
+              first={repos?.project}
+              last={repos?.scratch && { name: repos.scratch.name, note: repos.scratch.bytes !== undefined ? formatBytes(repos.scratch.bytes) : undefined, title: 'Files the session’s commands made as scratch (their TMPDIR), beside its checkout' }}
+              caption={runTree ? sourceCaption(runTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
           </div>
         )}
         {narrow && tree ? null : active !== undefined ? (

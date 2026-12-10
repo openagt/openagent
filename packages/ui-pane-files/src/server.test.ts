@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import type { RunFound } from '@openagt/hooks'
+import { scratchFolder } from '@openagt/git-branches'
+import { sessionsHome, type RunFound } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import * as server from './server.js'
@@ -24,7 +25,7 @@ const host = (runs: Record<string, RunFound> = {}): RpcHost =>
   mergeCommit: async () => ({ pending: false }),
 })
 /** A call of function `name`, with an input as a page may send it: anything. */
-const read = (name: 'project' | 'tree' | 'content', input: Record<string, unknown>, runs?: Record<string, RunFound>) => server[name](host(runs), input as never)
+const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, runs?: Record<string, RunFound>) => server[name](host(runs), input as never)
 
 before(async () => {
   dir = await realpath(await mkdtemp(join(tmpdir(), 'files-server-')))
@@ -69,4 +70,25 @@ test('a file whose name begins with a space is listed by its own name, and opens
   await writeFile(join(root, ' spaced.txt'), 'spaced\n')
   assert.ok(((await read('project', {})) as string[]).includes(' spaced.txt'))
   assert.equal(((await read('content', { path: ' spaced.txt' })) as { text: string }).text, 'spaced')
+})
+
+test('a session’s scratch folder is read beside its copies while it holds a file, its files and its size, and its files open; nothing outside it does', async () => {
+  const id = '2026-12-10T00-00-00-000Z'
+  const scratch = scratchFolder(sessionsHome(), id)
+  try {
+    await mkdir(scratch, { recursive: true })
+    assert.deepEqual(await read('copies', { agentId: id }), { project: 'repo', copies: [] }, 'an empty one is not shown')
+    await mkdir(join(scratch, 'shots'), { recursive: true })
+    await writeFile(join(scratch, 'shots', 'home.png'), 'png')
+    await writeFile(join(scratch, 'notes.txt'), 'scratch notes\n')
+    await symlink(join(root, 'a.txt'), join(scratch, 'out.txt'))
+    const answer = (await read('copies', { agentId: id })) as { scratch?: { files: string[]; bytes?: number } }
+    assert.deepEqual(answer.scratch?.files, ['notes.txt', 'shots/home.png'], 'a link is not followed')
+    assert.ok((answer.scratch?.bytes ?? 0) > 0)
+    assert.equal(((await read('content', { agentId: id, repo: 'tmp', path: 'notes.txt' })) as { text: string }).text, 'scratch notes')
+    assert.equal(await read('content', { agentId: id, repo: 'tmp', path: 'out.txt' }), null, 'a link out of it reads nothing')
+    assert.equal(await read('content', { agentId: '..', repo: 'tmp', path: 'notes.txt' }), null)
+  } finally {
+    await rm(join(sessionsHome(), id), { recursive: true, force: true })
+  }
 })

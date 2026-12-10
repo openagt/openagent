@@ -45,13 +45,14 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
  * much lies under it, so the pane opens as fast on a large repository as on a small one, and a
  * re-render of the page does not walk every file of the repository.
  */
-function Folder({ name, children }: { name: string; children: () => ReactNode }) {
+function Folder({ name, note, title, children }: { name: string; note?: string | undefined; title?: string | undefined; children: () => ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <details className="group" onToggle={e => setOpen(e.currentTarget.open)}>
-      <summary className={cn(treeRow, 'cursor-pointer list-none')}>
+      <summary className={cn(treeRow, 'cursor-pointer list-none')} title={title}>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" />
         <span className="truncate">{name}</span>
+        {note !== undefined && <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">{note}</span>}
       </summary>
       {open && <div className="ml-3">{children()}</div>}
     </details>
@@ -116,10 +117,12 @@ function FileRow({ path, shown, attached, onOpen, onAttach }: {
   )
 }
 
-export function FileTree({ files, first, caption, shown, context, filter, onOpen }: {
+export function FileTree({ files, first, last, caption, shown, context, filter, onOpen }: {
   files: string[]
   /** The top folder drawn before the others, which follow by name: the project's, over its copies. */
   first?: string | undefined
+  /** The top folder drawn after the others, with a note beside its name and a title saying what it is: the run's scratch folder, with the disk it takes. */
+  last?: { name: string; note?: string | undefined; title?: string | undefined } | undefined
   /** Where a run's files were read from, said over the tree. */
   caption?: string | undefined
   /** The file the pane shows: its row is lit. */
@@ -137,11 +140,13 @@ export function FileTree({ files, first, caption, shown, context, filter, onOpen
     return q ? files.filter(f => f.toLowerCase().includes(q)) : files
   }, [files, query])
   const tree = useMemo(() => buildTree(visible), [visible])
+  /** Where a folder is drawn among its own: the top's first one before, its last one after, the rest by name. */
+  const place = (node: TreeNode, dir: TreeNode): number => (node !== tree ? 0 : dir.name === first ? -1 : dir.name === last?.name ? 1 : 0)
 
   const renderNode = (node: TreeNode) => (
     <>
-      {[...node.dirs.values()].sort((a, b) => Number(node === tree && b.name === first) - Number(node === tree && a.name === first) || byName(a, b)).map(dir => (
-        <Folder key={dir.path} name={dir.name}>
+      {[...node.dirs.values()].sort((a, b) => place(node, a) - place(node, b) || byName(a, b)).map(dir => (
+        <Folder key={dir.path} name={dir.name} {...(node === tree && dir.name === last?.name ? { note: last.note, title: last.title } : {})}>
           {() => renderNode(dir)}
         </Folder>
       ))}

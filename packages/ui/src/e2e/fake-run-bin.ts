@@ -28,17 +28,19 @@
 //   "images"  the run's coding agent makes two images in the checkout, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, beside a badge on the web and
-//             OpenAgent's marks of Claude Code and Codex.
+//             OpenAgent's marks of Claude Code and Codex;
+//   "scratch" the run's coding agent keeps a log and a screenshot in its session's scratch folder,
+//             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { FakeDriver, Told, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
-import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR } from '@openagt/hooks'
+import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
-import { agentBranchName, attachCheckout, createCheckout, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
+import { agentBranchName, attachCheckout, createCheckout, openScratch, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { givenSkills } from '@openagt/skills'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
@@ -187,6 +189,21 @@ async function showImages(prompt: string, log: SessionLog, checkout: string, ext
     '',
     'And a pull request\'s first line on Codex: <picture><source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets/codex-dark.svg"><img src="https://cdn.jsdelivr.net/gh/openagt/openagent@main/packages/github/assets/codex-light.svg" width="16" height="16" align="top" alt="Codex"></picture> gpt-5.5',
   ].join('\n')
+  await log.record({ type: 'text', text: said })
+  return said
+}
+
+/** What a `scratch` run's coding agent does: keeps a log and a screenshot in its scratch folder, its TMPDIR, and says where. */
+async function keepScratch(prompt: string, log: SessionLog, id: string, extras: PromptExtras): Promise<string> {
+  await log.record(startEvent(prompt, extras))
+  const scratch = await openScratch(sessionsHome(), id)
+  const shot = join(scratch, 'shots', 'home.png')
+  await log.record({ type: 'action', label: 'Bash', detail: 'browser screenshot "$TMPDIR/shots/home.png" > "$TMPDIR/check.log"', summary: 'Take a screenshot', id: 'toolu_shot' })
+  await mkdir(join(scratch, 'shots'), { recursive: true })
+  await writeFile(shot, screenshot())
+  await writeFile(join(scratch, 'check.log'), `${shot}\n`)
+  await log.record({ type: 'output', id: 'toolu_shot', text: shot })
+  const said = `The page looks right: the screenshot is at ${shot}.`
   await log.record({ type: 'text', text: said })
   return said
 }
@@ -344,7 +361,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (edits) lastText = await editReadme(prompt, log, checkout, extras)
     const pictures = prompt.includes('images') && !continued
     if (pictures) lastText = await showImages(prompt, log, checkout, extras)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    const scratches = prompt.includes('scratch') && !continued
+    if (scratches) lastText = await keepScratch(prompt, log, id, extras)
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }

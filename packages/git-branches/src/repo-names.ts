@@ -17,9 +17,15 @@ export function folderName(path: string): string {
   return path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path
 }
 
-/** Whether `name` can name a copy in a session's folder: one folder's own name, never a path, none of the folder's dot-entries (the run's live record is one). */
+/**
+ * The folder in a session's folder its commands keep their scratch files in (their `TMPDIR`,
+ * `scratch.ts`): no copy of a repo takes its name.
+ */
+export const SCRATCH_DIR = 'tmp'
+
+/** Whether `name` can name a copy in a session's folder: one folder's own name, never a path, none of the folder's dot-entries (the run's live record is one), nor its scratch folder. */
 export function isCopyName(name: unknown): name is string {
-  return typeof name === 'string' && /^[^./\\][^/\\]*$/.test(name)
+  return typeof name === 'string' && /^[^./\\][^/\\]*$/.test(name) && name !== SCRATCH_DIR
 }
 
 /**
@@ -29,7 +35,7 @@ export function isCopyName(name: unknown): name is string {
  *
  * A session that has repos already is given more beside them: `have` are its repos, and `taken`
  * the other names its folder holds. A repo it has is not given again, and a new one takes a name
- * none of them has. Answers the new ones alone.
+ * none of them has. Answers the new ones alone. None is named as the session's scratch folder is.
  */
 export function nameRepos(folders: readonly string[], have: readonly SessionRepo[] = [], taken: readonly string[] = []): SessionRepo[] {
   const repos: SessionRepo[] = []
@@ -37,7 +43,7 @@ export function nameRepos(folders: readonly string[], have: readonly SessionRepo
   for (const from of folders) {
     if (known().some(repo => repo.from === from)) continue
     const name = folderName(from)
-    const used = (shown: string): boolean => taken.includes(shown) || known().some(repo => repo.name === shown)
+    const used = (shown: string): boolean => shown === SCRATCH_DIR || taken.includes(shown) || known().some(repo => repo.name === shown)
     let shown = name
     for (let n = 2; used(shown); n++) shown = `${name}-${n}`
     repos.push({ name: shown, from })

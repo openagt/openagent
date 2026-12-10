@@ -128,7 +128,7 @@ function ProjectRow({ project, read, known, mayChange, checkouts }: { project: P
     checkoutsSaid(checkouts) !== undefined && (
       <Tooltip>
         <TooltipTrigger render={<span className="cursor-default" />}>{checkoutsSaid(checkouts)}</TooltipTrigger>
-        <TooltipContent>The disk its sessions' checkouts take: each stays while it holds work not merged</TooltipContent>
+        <TooltipContent>The disk its sessions' checkouts and their scratch folders take: each checkout stays while it holds work not merged</TooltipContent>
       </Tooltip>
     ),
     project.lastActivityAt && (

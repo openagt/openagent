@@ -41,6 +41,10 @@ From then on, work as on an `agent-` branch; nothing in a plain clone is a link.
 
 When the work needs a repository other than the project, such as a neighbouring one the project goes with, bring it into your session, never clone it into `/tmp` or anywhere else: OpenAgent shows your session's work and pull requests only from your checkout and your session's folder. One of the person's projects you were handed: `branches add <project>`. Any other: clone it into your session's folder (`sessionFolder` in `branches status`), under the repository's name, and work there on a branch of your own, `agent-<name>`.
 
+## Scratch files
+
+Files you need only while you work (test inputs, downloads, probe scripts, logs, screenshots, a draft) go in `$TMPDIR`, never in `/tmp` and never in your checkout: it is your session's own scratch folder, `tmp/` in your session's folder, beside your checkout, and what you start gets it too (`mktemp`, a tool's temporary files). The person sees it as Scratch in the session's Files pane, with the disk it takes, and it goes when your checkout does (when something you left running still uses it, a server serving files from it, once that stops) or when the session is deleted. Make a folder in it per task when you like; delete there what nobody will use once you are done, and name what you keep in your reply. `TMPDIR` unset means OpenAgent did not start you, and you have no scratch folder.
+
 ## Commit as you go
 
 Nothing is committed for you.
