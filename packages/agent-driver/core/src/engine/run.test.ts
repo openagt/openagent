@@ -293,6 +293,35 @@ test('a bare command run for a thread on the git host is named, as it starts, af
   }
 })
 
+test('a bare command run for a thread on the git host that its thread gives no name is named from its report', async () => {
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    const driver: Driver = {
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) return 'I made the jump keys reuse the project badges\' letters.'
+            asked.push(prompt)
+            // Asked from the thread, the model wrote a sentence, which is no name.
+            return asked.length === 1 ? 'The issue has only a short line and two images, so I cannot say what it asks for.' : 'Jump keys from badge letters'
+          },
+        }).start(opts),
+    }
+    const handed = '- @rom opened (https://github.com/o/r/issues/7):\nPossible to re-use these?'
+    const run = await runCommand(repo, { prompt: '/answer-issue', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.equal(asked.length, 2, 'named from the thread, then from its report')
+    assert.ok(asked[0]!.includes(`--------\n${handed}\n--------`))
+    assert.match(asked[1]!, /--------\nI made the jump keys reuse the project badges' letters\.\n--------/)
+    assert.equal((await findRun(repo, run.id))?.title, 'Jump keys from badge letters')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a run\'s card says its name is being asked while it is, not once the ask ends without one, nor for a slash command', async () => {
   const repo = await testRepo()
   try {
