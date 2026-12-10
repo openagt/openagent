@@ -23,17 +23,18 @@ import { timeUntil } from './AgentAccounts.js'
 import { longest, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 
-// The Overview's usage card: the person's own accounts, and nobody else's (the accounts card in
-// Settings lists everyone's). One account at a time is drawn as its week (#960), the one runs take
-// first until a row is picked: one track edge to edge, from when the account's quota week began to
-// when it resets, its fill what has been spent, the `|` the boundary (how much of it may be gone by
-// now), its colour the two compared. Under it, each of the person's accounts is a row, a thin bar
-// with the same line on it; a press on one draws it.
+// The Overview's usage card: every account the person's runs may take, as one pool, their own and
+// the ones teammates share with them (#2710). One account at a time is drawn as its week (#960), the
+// one runs take first until a row is picked: one track edge to edge, from when the account's quota
+// week began to when it resets, its fill what has been spent, the `|` the boundary (how much of it
+// may be gone by now), its colour the two compared. Under it, each account is a row, a thin bar with
+// the same line on it; a press on one draws it.
 //
 // The stop line is a module's: a package that starts unattended work may put on the bars the line
 // that work stops at, as an offset from each account's boundary. It is the person's own line, on
 // every account of theirs, so one handle moves it on all of them: the graph draws the room left
 // before it, dimmed, and the handle; the module reads the offset and saves the one a drag picked.
+// A teammate's account has neither: automations stop on it at its owner's line.
 // With no such module the card shows the accounts only.
 
 /**
@@ -53,8 +54,8 @@ const LISTS = [
   { list: 'codex', label: 'Codex', Logo: CodexLogo },
 ] as const
 
-/** One of the person's accounts, as the card shows it. */
-export interface MineRow {
+/** An account, as the card shows it. */
+interface PoolRow {
   /** Its list and its name: unique across the lists. */
   key: string
   /** Its agent, as its mark is titled. */
@@ -70,18 +71,14 @@ export interface Week {
 }
 
 /**
- * The person's accounts, in the order the lists give them: theirs alone, not a teammate's shared
- * with them; their own login left out where the agent has no such login, as no run takes it.
+ * The accounts the person's runs may take, in the order the lists give them, the one runs try first
+ * first: theirs and the ones shared with them; their own login left out where the agent has no such
+ * login, as no run takes it.
  */
-export function myAccounts(views: Record<string, AccountsView>): MineRow[] {
+function poolRows(views: Record<string, AccountsView>): PoolRow[] {
   return LISTS.flatMap(({ list, label, Logo }) =>
-    (views[list]?.accounts ?? []).filter(account => account.mine && !(account.own && account.loggedOut)).map(account => ({ key: `${list}:${account.id}`, label, Logo, account })),
+    (views[list]?.accounts ?? []).filter(account => !(account.own && account.loggedOut)).map(account => ({ key: `${list}:${account.id}`, label, Logo, account })),
   )
-}
-
-/** Whether a teammate shares an account with the person: what their runs use while they have none. */
-function sharedWithMe(views: Record<string, AccountsView>): boolean {
-  return LISTS.some(({ list }) => (views[list]?.accounts ?? []).some(account => !account.mine))
 }
 
 /** An account's week as its reading says it, placed against `now`; one past its reset has begun again, empty. None where no reading says when it resets. */
@@ -127,10 +124,11 @@ function rowWords(account: AccountRow, percent: number | undefined): string {
 }
 
 /**
- * The account drawn: its mark and name, "in use" where it is the one runs take first, how full it
- * is in large, and under its name when it resets and how its week is going.
+ * The account drawn: its mark and name, whose it is where it is a teammate's, "in use" where it is
+ * the one runs take first, how full it is in large, and under its name when it resets and how its
+ * week is going.
  */
-function AccountHead({ row, week, now }: { row: MineRow; week: Week | undefined; now: number }) {
+function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined; now: number }) {
   const { account, label, Logo } = row
   const percent = percentOf(account, week)
   const { words, title } = standing(account, week, now)
@@ -140,6 +138,7 @@ function AccountHead({ row, week, now }: { row: MineRow; week: Week | undefined;
         <div className="flex items-center gap-2">
           <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
           <span className="truncate text-sm font-medium">{account.name}</span>
+          {account.sharedBy !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{`@${account.sharedBy}'s`}</span>}
           {account.state === 'in-use' && <span className="shrink-0 text-xs text-success">in use</span>}
         </div>
         <p className="pl-6 text-xs text-muted-foreground" {...(title !== undefined ? { title } : {})}>
@@ -256,11 +255,11 @@ function LineBar({ percent, tone, line }: { percent: number | undefined; tone: Q
   )
 }
 
-/** Each of the person's accounts as a row: a press draws it in the graph. */
-function AccountRows({ rows, shown, now, offset, onPick }: { rows: MineRow[]; shown: string; now: number; offset: number | undefined; onPick: (key: string) => void }) {
+/** Each account as a row, a teammate's without the person's line and saying whose it is on hover: a press draws it in the graph. */
+function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; shown: string; now: number; offset: number | undefined; onPick: (key: string) => void }) {
   return (
     <div className="border-t border-border pt-3">
-      <div className="-mx-2 space-y-1" aria-label="Your accounts">
+      <div className="-mx-2 space-y-1" aria-label="Accounts">
         {rows.map(({ key, label, Logo, account }) => {
           const week = weekOf(account, now)
           const percent = percentOf(account, week)
@@ -272,6 +271,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: MineRow[]; sh
               type="button"
               aria-label={`${account.name} (${label})${words ? `: ${words}` : ''}`}
               aria-pressed={key === shown}
+              {...(account.sharedBy !== undefined ? { title: `@${account.sharedBy}'s, shared with the team` } : {})}
               onClick={() => onPick(key)}
               className={cn('flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50', key === shown && 'bg-muted hover:bg-muted')}
             >
@@ -279,7 +279,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: MineRow[]; sh
                 <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
                 <span className="truncate">{account.name}</span>
               </span>
-              <LineBar percent={percent} tone={tone} line={week && offset !== undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
+              <LineBar percent={percent} tone={tone} line={week && offset !== undefined && account.sharedBy === undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
               <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
             </button>
           )
@@ -337,18 +337,18 @@ export function useSpendOffset(serverOffset: number | undefined, save: (offset: 
   ]
 }
 
-/** The person's accounts as the card draws them: what it shows comes through the context, so the component a module's usage line is handed stays the same from render to render, and a drag on its handle is never cut short. */
-const Mine = createContext<{ rows: MineRow[]; now: number } | null>(null)
+/** The accounts as the card draws them: what it shows comes through the context, so the component a module's usage line is handed stays the same from render to render, and a drag on its handle is never cut short. */
+const Pool = createContext<{ rows: PoolRow[]; now: number } | null>(null)
 
 /**
- * The person's accounts: the one picked drawn as its week, with the line a module's usage line
+ * The accounts: the one picked drawn as its week, with the line a module's usage line
  * (`usage.line`) puts on it, how far the line goes in a sentence (one with a month's limit alone
- * says it has no week instead), and each account a row with the
- * line on its bar. The handle moves the line on all of them; the module saves where it rests, and
- * a save that failed is said under the graph.
+ * says it has no week instead), and each account a row with the line on its bar. The handle moves
+ * the line on all of the person's; the module saves where it rests, and a save that failed is said
+ * under the graph. A teammate's, drawn, has no line to move: the sentence says it is its owner's.
  */
-function MyAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
-  const data = useContext(Mine)
+function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
+  const data = useContext(Pool)
   const [picked, setPicked] = useState<string | undefined>()
   const [offset, setOffset, error] = useSpendOffset(saved, points => onChangeOffset?.(points) ?? Promise.resolve({ ok: true }))
   if (!data) return null
@@ -356,13 +356,15 @@ function MyAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChan
   // The one runs take first, until a row is pressed.
   const shown = rows.find(row => row.key === picked) ?? rows.find(row => row.account.state === 'in-use') ?? rows[0]!
   const week = weekOf(shown.account, now)
+  const { sharedBy } = shown.account
   return (
     <div className="space-y-4">
       <AccountHead row={shown} week={week} now={now} />
-      {week && <WeekGraph week={week} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
+      {week && <WeekGraph week={week} {...(offset !== undefined && sharedBy === undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
       {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
       {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is full.</p>}
-      {week && offset !== undefined && (
+      {week && offset !== undefined && sharedBy !== undefined && <p className="text-xs text-muted-foreground">{`Automations stop on this account at @${sharedBy}'s line.`}</p>}
+      {week && offset !== undefined && sharedBy === undefined && (
         <p className="text-xs text-muted-foreground">
           Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of each of your accounts.
           {onChangeOffset && ' Drag to change.'}
@@ -378,12 +380,11 @@ function MyAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChan
   )
 }
 
-/** Where the person has no account: their runs use what the team shares with them, where it does; and adding one. */
-function NoAccounts({ shared, onAdd }: { shared: boolean; onAdd: () => void }) {
+/** Where the person's runs have no account to take: adding one. */
+function NoAccounts({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="flex flex-col items-center py-4 text-center">
       <p className="text-sm font-medium">No accounts of yours here</p>
-      {shared && <p className="mt-1 text-xs text-muted-foreground">Your runs use the team&apos;s shared accounts.</p>}
       <Button variant="secondary" className="mt-3" onClick={onAdd}>
         Add an account
       </Button>
@@ -391,7 +392,7 @@ function NoAccounts({ shared, onAdd }: { shared: boolean; onAdd: () => void }) {
   )
 }
 
-/** The Overview's usage card (`overview.card`): the person's own accounts, how full each is, and the stop line a module puts on them. */
+/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the stop line a module puts on their own. */
 export function Usage({ projects }: UiCardProps) {
   const host = useModuleHost()
   const { views } = useAllAccounts(host)
@@ -420,20 +421,20 @@ export function Usage({ projects }: UiCardProps) {
         >
           {views => {
             if (!views) return null
-            const rows = myAccounts(views)
-            if (rows.length === 0) return <NoAccounts shared={sharedWithMe(views)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
+            const rows = poolRows(views)
+            if (rows.length === 0) return <NoAccounts onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
             // Each list's rows are counted from its own read; the lists are read together.
             const now = Math.max(...Object.values(views).map(view => view.now))
             return (
-              <Mine.Provider value={{ rows, now }}>
+              <Pool.Provider value={{ rows, now }}>
                 {line ? (
                   <ModuleSlot package={line.package} label="usage limit">
-                    <line.View projects={lineProjects} Bar={MyAccounts} />
+                    <line.View projects={lineProjects} Bar={PoolAccounts} />
                   </ModuleSlot>
                 ) : (
-                  <MyAccounts />
+                  <PoolAccounts />
                 )}
-              </Mine.Provider>
+              </Pool.Provider>
             )
           }}
         </Slot>

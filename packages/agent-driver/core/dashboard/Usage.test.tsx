@@ -40,11 +40,11 @@ function week(percentUsed: number, days: number) {
  */
 const LISTED = {
   claude: [
-    { name: 'This computer', who: 'Suleiman', own: true, mine: true },
-    { name: 'Suleiman work', own: false, mine: true },
-    { name: 'Rom', own: false, mine: false },
+    { name: 'This computer', who: 'Suleiman', own: true, of: 'suleimansh', mine: true },
+    { name: 'Suleiman work', own: false, of: 'suleimansh', mine: true },
+    { name: 'Rom', own: false, of: 'brillout', mine: false },
   ],
-  codex: [{ name: 'This computer', who: 'Sulieman', own: true, mine: true }],
+  codex: [{ name: 'This computer', who: 'Sulieman', own: true, of: 'suleimansh', mine: true }],
   notInstalled: [],
 }
 const USED = {
@@ -84,7 +84,7 @@ function handle(): HTMLInputElement {
 
 /** Each row's words, in order. */
 async function rows(): Promise<string[]> {
-  const list = await screen.findByLabelText('Your accounts')
+  const list = await screen.findByLabelText('Accounts')
   return within(list)
     .getAllByRole('button')
     .map(row => row.textContent ?? '')
@@ -92,7 +92,7 @@ async function rows(): Promise<string[]> {
 
 /** Where each row's line is, as a share of its bar; none for a row without one. */
 function lines(): (number | undefined)[] {
-  return within(screen.getByLabelText('Your accounts'))
+  return within(screen.getByLabelText('Accounts'))
     .getAllByRole('button')
     .map(row => {
       const line = row.querySelector<HTMLElement>('[data-line]')
@@ -114,13 +114,13 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("the usage card shows the person's own accounts", () => {
-  test("each of theirs is a row, by its agent's mark; a teammate's shared with them is not", async () => {
+describe("the usage card shows every account the person's runs may take", () => {
+  test("each is a row, by its agent's mark, a teammate's shared with them too, saying whose it is (#2710)", async () => {
     render()
-    expect(await rows()).toEqual(['ClaudeSuleiman20%', 'ClaudeSuleiman work32%', 'CodexSuliemanfull'])
-    expect(screen.queryByText('Rom')).toBeNull()
-    const list = screen.getByLabelText('Your accounts')
-    expect(within(list).getAllByRole('img', { name: 'Claude' })).toHaveLength(2)
+    expect(await rows()).toEqual(['ClaudeSuleiman20%', 'ClaudeSuleiman work32%', 'ClaudeRom90%', 'CodexSuliemanfull'])
+    expect(within(screen.getByLabelText('Accounts')).getAllByRole('button').map(row => row.title)).toEqual(['', '', "@brillout's, shared with the team", ''])
+    const list = screen.getByLabelText('Accounts')
+    expect(within(list).getAllByRole('img', { name: 'Claude' })).toHaveLength(3)
     expect(within(list).getAllByRole('img', { name: 'Codex' })).toHaveLength(1)
   })
 
@@ -128,12 +128,12 @@ describe("the usage card shows the person's own accounts", () => {
     listed = { ...LISTED, claude: [{ ...LISTED.claude[0]!, limitedUntil: Date.now() + 2 * HOUR }, ...LISTED.claude.slice(1)] }
     await show()
     expect(screen.getByText('in use')).toBeTruthy()
-    const pressed = () => within(screen.getByLabelText('Your accounts')).getByRole('button', { pressed: true }).textContent
+    const pressed = () => within(screen.getByLabelText('Accounts')).getByRole('button', { pressed: true }).textContent
     expect(pressed()).toBe('ClaudeSuleiman work32%')
     expect(screen.getByText('32%', { selector: 'span.text-2xl' })).toBeTruthy()
     expect(screen.getByText(/^Resets \w+ .* · on pace$/)).toBeTruthy()
 
-    fireEvent.click(within(screen.getByLabelText('Your accounts')).getByRole('button', { name: 'Suleiman (Claude): limited' }))
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: 'Suleiman (Claude): limited' }))
     expect(pressed()).toBe('ClaudeSuleimanlimited')
     expect(screen.queryByText('in use')).toBeNull()
     expect(screen.getByText(/^Limited, free again in 2 h$/)).toBeTruthy()
@@ -146,20 +146,29 @@ describe("the usage card shows the person's own accounts", () => {
     expect(screen.queryByLabelText('Your accounts')).toBeNull()
   })
 
-  test("with no account of theirs it says so, that their runs use the team's shared ones where there are some, and adding one opens Settings' accounts", async () => {
-    listed = { claude: [{ name: 'Rom', own: false, mine: false }], codex: [], notInstalled: [] }
+  test("with each of theirs at a limit, the graph shows the teammate's their runs take, and whose it is", async () => {
+    const out = { limitedUntil: Date.now() + 2 * HOUR }
+    listed = { ...LISTED, claude: [{ ...LISTED.claude[0]!, ...out }, { ...LISTED.claude[1]!, ...out }, LISTED.claude[2]!], codex: [] }
     render()
-    expect(await screen.findByText('No accounts of yours here')).toBeTruthy()
-    expect(screen.getByText("Your runs use the team's shared accounts.")).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add an account' }))
-    expect(openSettings).toHaveBeenCalledWith(ACCOUNTS_SETTINGS)
+    await rows()
+    expect(within(screen.getByLabelText('Accounts')).getByRole('button', { pressed: true }).textContent).toBe('ClaudeRom90%')
+    expect(screen.getByText('in use')).toBeTruthy()
+    expect(screen.getByText("@brillout's")).toBeTruthy()
+  })
+
+  test("with no account of theirs the team's shared ones are the card's; with none at all it says so, and adding one opens Settings' accounts", async () => {
+    listed = { claude: [LISTED.claude[2]], codex: [], notInstalled: [] }
+    render()
+    expect(await screen.findByText('Rom')).toBeTruthy()
+    expect(screen.queryByText('No accounts of yours here')).toBeNull()
     cleanup()
     forgetRemembered()
     localStorage.clear()
     listed = { claude: [], codex: [], notInstalled: [] }
     render()
     expect(await screen.findByText('No accounts of yours here')).toBeTruthy()
-    expect(screen.queryByText("Your runs use the team's shared accounts.")).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add an account' }))
+    expect(openSettings).toHaveBeenCalledWith(ACCOUNTS_SETTINGS)
   })
 })
 
@@ -169,7 +178,7 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     await rows()
     expect(screen.queryByLabelText('Automations stop at')).toBeNull()
     expect(screen.queryByText(/Automations stop at/)).toBeNull()
-    expect(lines()).toEqual([undefined, undefined, undefined])
+    expect(lines()).toEqual([undefined, undefined, undefined, undefined])
     expect(readOffset).not.toHaveBeenCalled()
   })
 
@@ -183,13 +192,22 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     expect(screen.getByText('61%', { selector: 'span.rounded-sm' })).toBeTruthy()
   })
 
-  test("each row's line is the same line on that account's own week", async () => {
+  test("each row's line is the same line on that account's own week; a teammate's has none, automations stopping on it at its owner's", async () => {
     savedOffset = 10
     await show()
-    const [own, work, codex] = lines()
+    const [own, work, shared, codex] = lines()
+    expect(shared).toBeUndefined()
     expect(own).toBeCloseTo((4 / 7) * 100 + 10, 1)
     expect(work).toBeCloseTo((2 / 7) * 100 + 10, 1)
     expect(codex).toBeCloseTo((5 / 7) * 100 + 10, 1)
+  })
+
+  test("a teammate's account, picked, has no handle, and says automations stop on it at its owner's line", async () => {
+    await show()
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: /^Rom/ }))
+    expect(screen.getByRole('img', { name: /^90% of the week used/ })).toBeTruthy()
+    expect(screen.queryByLabelText('Automations stop at')).toBeNull()
+    expect(screen.getByText(/^Automations stop/).textContent).toBe("Automations stop on this account at @brillout's line.")
   })
 
   test('an account with a month\'s limit and no week, picked, says so in place of the graph, and no sentence of where automations stop', async () => {
@@ -197,11 +215,11 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     used = { ...USED, codex: [{ name: 'This computer', windows: [{ window: 'thirty_day', percentUsed: 10, resetsAt: Date.now() + 9 * DAY }] }] }
     await show()
     expect(screen.queryByText(/^No weekly limit/)).toBeNull()
-    fireEvent.click(within(screen.getByLabelText('Your accounts')).getByRole('button', { name: /\(Codex\)/ }))
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: /\(Codex\)/ }))
     expect(screen.getByText('No weekly limit: automations use this account until the month is full.')).toBeTruthy()
     expect(screen.queryByLabelText('Automations stop at')).toBeNull()
     expect(screen.queryByText(/Automations stop at/)).toBeNull()
-    expect(lines()).toEqual([expect.any(Number), expect.any(Number), undefined])
+    expect(lines()).toEqual([expect.any(Number), expect.any(Number), undefined, undefined])
   })
 
   test('a module that reads no offset leaves the card without a handle', async () => {
@@ -269,7 +287,7 @@ describe("the usage card's stop line is a module's, the person's own on each of 
 })
 
 describe("an account's week", () => {
-  const account = (windows: AccountRow['windows']): AccountRow => ({ id: 'a', name: 'a', own: false, mine: true, windows })
+  const account = (windows: AccountRow['windows']): AccountRow => ({ id: 'a', name: 'a', own: false, windows })
 
   test('is placed by when it resets; one past its reset has begun again, empty', () => {
     const now = Date.parse('2026-12-10T12:00:00Z')
