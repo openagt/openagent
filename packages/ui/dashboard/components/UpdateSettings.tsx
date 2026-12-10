@@ -5,16 +5,19 @@ import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
 import { useAction } from '../lib/use-action.js'
 import { useTeam } from '../lib/team.js'
+import { openAgentMark, openAgentWords, useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { SettingsSection, ToggleRow } from './SettingsRows.js'
+import { RowUpdateMark, WhatChanged } from './UpdateMark.js'
 
 // Settings › Updates (#2452): an OpenAgent run from a git checkout says the commit it runs, and its
 // owner's press updates it to origin's main, built beside the running one; the page then follows
 // the build to its end, and its switch keeps the machine on origin's main by itself. An install from
 // npm says its installer updates it. The page looks at origin's main as it opens, and offers the
 // update only once a newer main is out: up to date, it says so and offers to look again.
-// First, whether this page runs the build OpenAgent serves (#2637, `lib/build-watch.ts`).
+// First, whether this page runs the build OpenAgent serves (#2637, `lib/build-watch.ts`). Opened, it
+// sees the update the rail's gear marked (`lib/update-notice.ts`), which it says with what changed.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -39,6 +42,15 @@ export function UpdateSettings() {
   const { value: keep, reload: reloadKeep } = usePolled<boolean | null | undefined>(onKeepLatest, undefined, null, [])
   const { busy, error, run } = useAction()
   const looking = useAction()
+  // The update the gear marked, said here while the page is open; and seen, so the mark goes.
+  const notice = useUpdateNotice()
+  const [seenUpdate, setSeenUpdate] = useState<{ from: string; to: string } | undefined>(undefined)
+  const { from: updatedFrom, to: updatedTo } = notice.updated ?? {}
+  useEffect(() => {
+    if (updatedFrom === undefined || updatedTo === undefined) return
+    setSeenUpdate({ from: updatedFrom, to: updatedTo })
+    notice.see()
+  }, [updatedFrom, updatedTo, notice])
   // A page that showed OpenAgent starting again into its update shows nothing but that: once the new build answers, it loads it.
   const outdated = useOutdatedPage()
   const [restarted, setRestarted] = useState(false)
@@ -82,6 +94,7 @@ export function UpdateSettings() {
       action={
         searching ? undefined : owner && (pressed || offered(update.state)) ? (
           <Button size="sm" variant="outline" aria-disabled={pressed || undefined} className={cn(pressed && 'opacity-50')} onClick={() => void (pressed || press())}>
+            {pressed && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
             {pressed ? 'Updating…' : 'Update now'}
           </Button>
         ) : !offered(update.state) && !pressed ? (
@@ -92,6 +105,14 @@ export function UpdateSettings() {
       }
     >
       <PageSync outdated={outdated} />
+      {seenUpdate && (
+        <div className="flex flex-col gap-1">
+          <Done words={`OpenAgent was updated from ${seenUpdate.from.slice(0, 9)} to ${seenUpdate.to.slice(0, 9)}.`} />
+          <div className="pl-6">
+            <WhatChanged from={seenUpdate.from} to={seenUpdate.to} />
+          </div>
+        </div>
+      )}
       {!owner && <p className="text-xs text-faint-foreground">{`Only @${team.on ? team.owner.login : ''} updates OpenAgent.`}</p>}
       {searching ? <Going words="Looking for a newer main on origin…" /> : <UpdateLine state={update.state} />}
       {typeof keep === 'boolean' && (
@@ -126,15 +147,12 @@ function PageSync({ outdated }: { outdated: boolean }) {
   )
 }
 
-/** On Settings' Updates row: a dot while OpenAgent was updated under this page, which its Updates entry says more of. */
-export function PageSyncMark() {
-  if (!useOutdatedPage()) return null
-  return (
-    <span className="ml-auto flex shrink-0 items-center" title="OpenAgent was updated under this page">
-      <span className="size-2 rounded-full bg-info" aria-hidden />
-      <span className="sr-only">: OpenAgent was updated under this page</span>
-    </span>
-  )
+/** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot after until this entry is opened. */
+export function UpdateRowMark() {
+  const notice = useUpdateNotice()
+  const words = openAgentWords(notice)
+  if (words === undefined) return null
+  return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
 /** Where the update stands, in a line; the failure with the end of its build's log. */

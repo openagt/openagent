@@ -316,8 +316,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
 }
 
 /**
- * What runs need on GitHub, as the onboarding card, the person's menu and the dot on their picture
- * say it: gh, an account of OpenAgent's own, or a login GitHub still takes. Its fix is the dialog
+ * What runs need on GitHub, as the onboarding card says it: gh, an account of OpenAgent's own, or a login GitHub still takes. Its fix is the dialog
  * that adds an account, which installs gh first where it is missing.
  */
 export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'installed' | 'accounts'>): AttentionItem[] {

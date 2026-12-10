@@ -26,12 +26,10 @@ export function loggedOut(state: AgentState): boolean {
   return / logged in/.test(state.problem ?? '')
 }
 
-/** The note about this computer that the agent `id` has a newer version out: its id names the agent the update acts on. */
+/** The note about this computer that the agent `id` has a newer version out. */
 export function updateItem(id: string): string {
   return `update:${id}`
 }
 
-/** The agent a note about a newer version is for, by {@link updateItem}'s id. */
-export function agentOfUpdate(item: string | undefined): string | undefined {
-  return item?.startsWith('update:') ? item.slice('update:'.length) : undefined
-}
+/** agent-driver's entry in Settings, Coding agent: where an agent's update is pressed. */
+export const AGENT_SETTINGS = 'agent'

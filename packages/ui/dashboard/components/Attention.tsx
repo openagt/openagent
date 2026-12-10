@@ -14,9 +14,10 @@ import { useRunOffer, type Offered } from './Places.js'
 // What needs the person (`app.attention`), as the shell's own chrome draws it: each item's words,
 // what it is about, and the press that fixes it — one of the module's own actions
 // (`attention.fix`), a page to open, or an entry of Settings. The shell says nothing of its own here. Where each kind is
-// drawn: the onboarding card and the person's menu the `setup` items about this computer, the line
-// above the message box those about the run it would start (`scope: 'run'`, asked with the picks),
-// the lines under the launcher's box those about the project.
+// drawn: the onboarding card the `setup` items about this computer, the line above the message box
+// those about the run it would start (`scope: 'run'`, asked with the picks), the lines under the
+// launcher's box those about the project, and the Settings gear the notes that are an update
+// (`update-notice.ts`).
 
 /** A key an item is told apart by among a list's, as its module says it. */
 export function attentionKey(item: Attention): string {

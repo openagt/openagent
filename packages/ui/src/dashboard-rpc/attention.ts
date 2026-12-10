@@ -7,8 +7,7 @@ import { keptRead } from '../dashboard/kept-reads.js'
 import { callerNow } from '@openagt/hooks'
 
 // What needs the person (#2394, `app.attention`), as the shell draws it in its own chrome: the
-// onboarding card, the line above the message box, the person's menu and the dot on their
-// picture. The shell says none of it itself: each module on says its own.
+// onboarding card, the line above the message box, and the Settings gear for an update. The shell says none of it itself: each module on says its own.
 
 /**
  * What every module on says needs the person: about this computer, and with a project, about it,

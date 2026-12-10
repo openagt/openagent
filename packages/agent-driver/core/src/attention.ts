@@ -1,6 +1,6 @@
 import { PICKED_AGENT, type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
 import { agentStates, type AgentState } from './setup.js'
-import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
+import { AGENT_SETTINGS, CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`app.attention`, #2394): on this computer, a coding
@@ -8,9 +8,9 @@ import { updatesHere, type AgentUpdate } from './updates.js'
 // what stops the agent its picks would run on, with the press that fixes it. Each is fixed by one
 // of agent-driver's own actions (`attention.fix`): `connect` opens the window an account is added
 // in, `install` installs the agent's program with the command its package declared. And a coding
-// agent here with a newer version out, a note about this computer (not a step to set up), which
-// the person's menu offers with `update`, the agent's own update (his pick, 2026-11-26, over a
-// notice on the Overview that came late and moved the page).
+// agent here with a newer version out, a note about this computer that is an update (not a step to
+// set up): the Settings gear says it, as every update (his pick, 2026-12-10), and Settings › Coding
+// agent has its press.
 
 /** How long the items wait for the first read of the versions (npm, and each agent's own): later, the next read has them. */
 const UPDATES_WAIT_MS = 2_000
@@ -27,12 +27,11 @@ function updatesSoon(): Promise<AgentUpdate[]> {
   })
 }
 
-/** A coding agent's newer version, as a note about this computer: the update its fix runs, or that it runs now. */
+/** A coding agent's newer version, as a note about this computer that is an update: Settings › Coding agent has its press. */
 export function updateNote(update: AgentUpdate): AttentionItem {
-  const id = updateItem(update.agent)
   const detail = `${update.label} ${update.latest} is out. This computer has ${update.installed}.`
-  if (update.updating) return { kind: 'note', scope: 'computer', id, words: `Updating ${update.label}…`, detail }
-  return { kind: 'note', scope: 'computer', id, words: `${update.label} ${update.latest} is out`, detail, fix: { label: `Update ${update.label} to ${update.latest}`, action: 'update' } }
+  const said = update.updating ? { words: `Updating ${update.label}…`, update: { updating: true as const } } : { words: `${update.label} ${update.latest} is out`, update: {} }
+  return { kind: 'note', scope: 'computer', id: updateItem(update.agent), ...said, detail, fix: { label: 'Settings › Coding agent', settings: AGENT_SETTINGS } }
 }
 
 /** What is in the way of the agent, in words. */

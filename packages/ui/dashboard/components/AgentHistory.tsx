@@ -148,7 +148,7 @@ export function AgentHistory({
   /** Go to the Overview (no project): the brand mark and the Overview item both call it. Defaults
    *  to a no-op so a focused unit test can mount the rail without wiring the shell's chrome. */
   onDashboard?: () => void
-  /** Open Settings, from the person's menu at the sidebar's foot. */
+  /** Open Settings, from the gear at the rail's foot, or an entry of it. */
   onSettings?: (entry?: string, item?: string) => void
   /** Settings is the page shown (his pick, 11-28): its list stands in the column in place of the sessions, "←" at its top leaving it. */
   settings?: { list: ReactNode; onClose?: (() => void) | undefined } | undefined

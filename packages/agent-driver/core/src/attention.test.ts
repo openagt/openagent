@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { PICKED_AGENT } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { agentAttention } from './attention.js'
-import { agentOfItem, agentOfUpdate } from './attention-items.js'
+import { agentOfItem } from './attention-items.js'
 import type { AgentState } from './setup.js'
 
 /** No coding agent with a newer version out: the tests never ask npm. */
@@ -49,16 +49,15 @@ test("an agent whose program is missing is installed by its package's command, s
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
 })
 
-test('asked about this computer alone, each agent with a newer version out is a note, offering its update; while it updates there is nothing to press; never asked with a project or picks', async () => {
+test('asked about this computer alone, each agent with a newer version out is a note that is an update, opening Settings › Coding agent; updating while it installs; never asked with a project or picks', async () => {
   const codex = { agent: 'codex', label: 'Codex', installed: '0.171.0', latest: '0.172.0', command: 'codex update' }
   const asked: string[] = []
   const updates = async () => (asked.push('read'), [codex])
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE], updates), [
-    { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', detail: 'Codex 0.172.0 is out. This computer has 0.171.0.', fix: { label: 'Update Codex to 0.172.0', action: 'update' } },
+    { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, detail: 'Codex 0.172.0 is out. This computer has 0.171.0.', fix: { label: 'Settings › Coding agent', settings: 'agent' } },
   ])
-  assert.equal(agentOfUpdate('update:codex'), 'codex')
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE], async () => [{ ...codex, updating: true as const }]), [
-    { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Updating Codex…', detail: 'Codex 0.172.0 is out. This computer has 0.171.0.' },
+    { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Updating Codex…', update: { updating: true }, detail: 'Codex 0.172.0 is out. This computer has 0.171.0.', fix: { label: 'Settings › Coding agent', settings: 'agent' } },
   ])
   assert.deepEqual(await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE], updates), [])
   assert.deepEqual(await agentAttention({ project: { id: 'p', name: 'p', dir: '/p' } }, memorySettings(), async () => [CLAUDE], updates), [])

@@ -892,17 +892,17 @@ describe('the rows by project (#1513)', () => {
 
 describe('the rail marks the page that is open', () => {
   const PAGES = [{ segment: 'logs', label: 'Logs' }]
-  /** The person's picture at the rail's foot, under its Settings press, which opens their menu with Settings in it. */
-  const person = () => screen.getAllByRole('button', { name: /settings$/i }).at(-1)!
-  /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the person's row at its foot. */
-  const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', person()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
+  /** The Settings gear at the rail's foot. */
+  const gear = () => screen.getByRole('button', { name: 'Settings' })
+  /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the gear at its foot. */
+  const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', gear()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 
   test('with no project, no page and no Settings open, the Overview row is the one marked', () => {
     renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} />)
     expect(current()).toEqual(['Overview'])
-    // Not marked is no attribute at all, on a row as on the person's.
+    // Not marked is no attribute at all, on a row as on the gear.
     expect(screen.getByRole('link', { name: 'Logs' }).hasAttribute('aria-current')).toBe(false)
-    expect(person().hasAttribute('aria-current')).toBe(false)
+    expect(gear().hasAttribute('aria-current')).toBe(false)
   })
 
   test('on a module\'s page its row is the one marked, and inside a project none is', () => {
@@ -913,12 +913,10 @@ describe('the rail marks the page that is open', () => {
     expect(current()).toEqual([])
   })
 
-  test("the person's menu opens Settings", async () => {
+  test('the gear opens Settings', async () => {
     const onSettings = vi.fn()
     renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} onSettings={onSettings} />)
-    await screen.findByRole('button', { name: 'Ada Lovelace: settings' })
-    fireEvent.click(person())
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+    fireEvent.click(gear())
     expect(onSettings).toHaveBeenCalledTimes(1)
   })
 

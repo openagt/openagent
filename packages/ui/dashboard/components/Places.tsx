@@ -265,7 +265,7 @@ export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, d
  * when `open` turns true; `overlay`, the dialogs and the confirmations they open, which the caller
  * draws beside the menu, so they outlive it once it closes.
  */
-export function useMenuActions<P extends 'chat.menu' | 'project.menu' | 'person.menu'>(
+export function useMenuActions<P extends 'chat.menu' | 'project.menu'>(
   place: P,
   on: ActionPlaces[P] | null,
   projectId: string | undefined,

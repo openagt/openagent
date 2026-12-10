@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ArrowUpCircle, CheckCircle2 } from 'lucide-react'
+import { ArrowUpCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { Button, CommandLine, FocusHome, cn, forgetRemembered, useAction, useModuleHost, usePolled } from '@openagt/ui/module'
 import type { AgentUpdate } from '../src/server.js'
 import { server } from './reads.js'
@@ -7,8 +7,8 @@ import { server } from './reads.js'
 // In Settings › Coding agent, a line for each coding agent on this computer with a newer version
 // out: the version it has, the newest, and the press that runs the agent's own update. Nothing when
 // every agent is up to date. A new version can offer other models, so the menu asks for them again
-// after. The person's menu offers the same update, from the agent's note (`updateFix`, his pick
-// 2026-11-26: on the Overview the notice came late and moved the page).
+// after. The Settings gear says each such update, as every update (`app.attention`'s note), and
+// opens here.
 
 /** How often the page asks again: the server itself asks npm twice a day. */
 const EVERY_MS = 60 * 60_000
@@ -74,6 +74,7 @@ function AgentUpdateLine({ update, onUpdated }: { update: AgentUpdate; onUpdated
         </span>
         {/* Busy, it keeps the focus it was pressed with: a disabled press would drop it to the page. */}
         <Button size="sm" variant="outline" aria-disabled={busy || undefined} className={cn(busy && 'opacity-50')} onClick={() => void (busy || press())}>
+          {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
           {busy ? 'Updating…' : `Update ${update.label}`}
         </Button>
       </div>

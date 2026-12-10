@@ -1,17 +1,14 @@
-import { restartOf, type By, type RunEvent, type UpdatedCommits } from '@openagt/hooks'
+import { restartOf, type RunEvent } from '@openagt/hooks'
 import { isPrompt } from '../../src/client.js'
 import { formatElapsed } from './format-date.js'
 
-// OpenAgent stopping a session to start again (#2452), for an update or a restart alone, as the chat
-// shows it: a slim card saying OpenAgent is updating and the session goes on by itself, then that it
-// went on, and after how long. The prompt OpenAgent went on with is that card, and no row of its own.
+// OpenAgent stopping a session to start again (#2452), as the chat shows it: a restart alone, a slim
+// card saying OpenAgent is restarting and the session goes on by itself, then that it went on, and
+// after how long. The prompt OpenAgent went on with is that card, and no row of its own. An update's
+// stop is no row at all: the rail's Settings gear says the update (Rom's pick D2, `update-notice.ts`).
 
-/** A stop OpenAgent made to start again, as its card says it. */
+/** A stop OpenAgent made to restart, as its card says it. */
 export interface RestartStop {
-  /** An update was why. */
-  updated: boolean
-  /** The commits the update went from and to, as far as the log says them: "What changed" lists what is between. */
-  commits: UpdatedCommits
   /** OpenAgent is back, and the session went on. */
   wentOn: boolean
   /** How long the session stood paused, when the log says when it paused and when it went on. */
@@ -20,16 +17,11 @@ export interface RestartStop {
   cutOff: readonly string[]
 }
 
-/** The commits an update says, by whom the log says paused or went on: none for anyone else. */
-function commitsOf(by: By | undefined): UpdatedCommits {
-  if (by === undefined || !('openagent' in by) || by.openagent !== 'update') return {}
-  return { ...(by.from !== undefined ? { from: by.from } : {}), ...(by.to !== undefined ? { to: by.to } : {}) }
-}
-
 /**
- * Each stop OpenAgent made to start again, by the row that shows it: the paused end, or the prompt it
+ * Each stop OpenAgent made to restart, by the row that shows it: the paused end, or the prompt it
  * went on with when the log has no paused end before it (the lines read start there). `said`: the
- * prompts shown by their stop's row, which have no row of their own.
+ * rows of no row of their own: the prompts shown by their stop's row, and an update's paused end
+ * and the prompt it went on with.
  */
 export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent, RestartStop>; said: Set<RunEvent> } {
   const stops = new Map<RunEvent, RestartStop>()
@@ -38,18 +30,24 @@ export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent
   for (const e of events) {
     if (e.kind === 'end' && e.paused) {
       paused = e
-      stops.set(e, { updated: e.by !== undefined && 'openagent' in e.by && e.by.openagent === 'update', commits: commitsOf(e.by), wentOn: false, cutOff: [] })
+      if (e.by !== undefined && 'openagent' in e.by && e.by.openagent === 'update') said.add(e)
+      else stops.set(e, { wentOn: false, cutOff: [] })
       continue
     }
     if (!isPrompt(e)) continue
     const restart = restartOf(e.event.prompt)
-    if (restart !== undefined) {
-      const commits = { ...(paused !== undefined ? stops.get(paused)?.commits : {}), ...commitsOf(e.event.by) }
+    if (restart?.updated) {
+      said.add(e)
+      if (paused !== undefined) {
+        stops.delete(paused)
+        said.add(paused)
+      }
+    } else if (restart !== undefined) {
       const pausedAt = paused?.at !== undefined ? Date.parse(paused.at) : Number.NaN
       const wentOnAt = e.at !== undefined ? Date.parse(e.at) : Number.NaN
       const pausedMs = wentOnAt - pausedAt
-      const stop: RestartStop = { updated: restart.updated, commits, wentOn: true, ...(Number.isFinite(pausedMs) && pausedMs >= 0 ? { pausedMs } : {}), cutOff: restart.cutOff }
-      if (paused !== undefined) {
+      const stop: RestartStop = { wentOn: true, ...(Number.isFinite(pausedMs) && pausedMs >= 0 ? { pausedMs } : {}), cutOff: restart.cutOff }
+      if (paused !== undefined && stops.has(paused)) {
         stops.set(paused, stop)
         said.add(e)
       } else stops.set(e, stop)
@@ -64,10 +62,9 @@ export function wentOnFrom(e: RunEvent | undefined): boolean {
   return isPrompt(e) && restartOf(e.event.prompt) !== undefined
 }
 
-/** The card's title: "Updating OpenAgent" while it is away, "OpenAgent updated" once the session went on; the same of a restart. */
+/** The card's title: "Restarting OpenAgent" while it is away, "OpenAgent restarted" once the session went on. */
 export function restartTitle(stop: RestartStop): string {
-  if (stop.wentOn) return `OpenAgent ${stop.updated ? 'updated' : 'restarted'}`
-  return `${stop.updated ? 'Updating' : 'Restarting'} OpenAgent`
+  return stop.wentOn ? 'OpenAgent restarted' : 'Restarting OpenAgent'
 }
 
 /** The card's grey line: the session is paused and goes on by itself, then how long it stood paused and that it went on. */

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 /**
@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
  * its point 2 from the square. For a press as wide as the rail, its 40 square in its middle (a module's
  * press on the rail too: "Add a project"), so the point is as near every square.
  */
-export function RailTip({ label, children }: { label: string; children: ReactElement }) {
+export function RailTip({ label, children }: { label: ReactNode; children: ReactElement }) {
   return (
     <Tooltip>
       <TooltipTrigger render={children} />

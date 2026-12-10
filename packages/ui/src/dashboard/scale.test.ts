@@ -28,8 +28,7 @@ const OFF_SCALE: { off: RegExp; use: string }[] = [
 const ALLOWED: Record<string, string> = {
   'rounded-box': "the message box's corner (Composer.tsx), a step rounder than a card's: DECISIONS.md picks \"a filled box with rounder corners\"",
   'rounded-t-box': "the work bar's top (AgentWorkBar.tsx), joined to the message box: the box's corner",
-  'text-[11px]': "a sidebar row's age (AgentHistory.tsx), under the smallest type step: at 12 it stood as large as the row's marks (his pick, 2026-11-26)",
-  'text-[9px]': "the letters in the sidebar foot's 20 wide picture (PersonMenu.tsx), as Claude Code draws its own there (his ask, 2026-11-26)",
+  'text-[11px]': "a sidebar row's age (AgentHistory.tsx), under the smallest type step: at 12 it stood as large as the row's marks (his pick, 2026-11-26); and \"100\" in a usage ring (gauge.tsx), which at 12 spilled out of it (his ask, 2026-12-10)",
   'text-[17px]': "BrandLink's wordmark: the website draws the same mark at the same size in the same place, and the switch between the two (the `oa-brand` view transition) keeps it still",
 }
 
