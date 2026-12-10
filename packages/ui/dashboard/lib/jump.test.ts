@@ -4,9 +4,15 @@ import { jumpGroups, projectHotkeys, type JumpRow } from './jump.js'
 const project = (id: string, name: string, addedAt: string) => ({ id, name, addedAt })
 
 describe('projectHotkeys', () => {
-  test('each project the shortest start of its name that no project added before it has', () => {
-    const keys = projectHotkeys([project('fork', 'openagent-fork', '2026-03'), project('vike', 'Vike', '2026-01'), project('oa', 'openagent', '2026-02')])
-    expect(Object.fromEntries(keys)).toEqual({ vike: 'v', oa: 'o', fork: 'op' })
+  test('each project its first letter, else the letters on its mark, else a longer start of its name, that no project added before it has', () => {
+    const keys = projectHotkeys([
+      project('fork', 'openagent-fork', '2026-03'),
+      project('vike', 'Vike', '2026-01'),
+      project('oa', 'openagent', '2026-02'),
+      project('react', 'vike-react', '2026-04'),
+      project('vr', 'VR', '2026-05'),
+    ])
+    expect(Object.fromEntries(keys)).toEqual({ vike: 'v', oa: 'o', fork: 'of', react: 'vr' })
   })
 
   test('a project added never changes the key of one added before it', () => {
@@ -17,8 +23,8 @@ describe('projectHotkeys', () => {
   })
 
   test('a key is never all digits, those are the recent sessions’, nor ends in a space; a name with every start taken has none', () => {
-    const keys = projectHotkeys([project('a', '2fa', '2026-01'), project('b', 'my app', '2026-02'), project('c', 'my', '2026-03'), project('d', 'my apple', '2026-04'), project('e', 'm', '2026-05')])
-    expect(Object.fromEntries(keys)).toEqual({ a: '2f', b: 'm', c: 'my', d: 'my a' })
+    const keys = projectHotkeys([project('a', '2fa', '2026-01'), project('b', 'my app', '2026-02'), project('c', 'my', '2026-03'), project('d', 'my apple', '2026-04'), project('e', 'm', '2026-05'), project('f', 'my april', '2026-06')])
+    expect(Object.fromEntries(keys)).toEqual({ a: '2f', b: 'm', c: 'my', d: 'ma', f: 'my a' })
   })
 })
 

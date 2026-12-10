@@ -264,8 +264,9 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       name: page.label,
       to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
     }))
-    // Every project, the picked one too, so its key is the same wherever the jump opens.
-    const hotkeys = projectHotkeys(projects.map(project => ({ id: project.id, name: project.label ?? project.name, addedAt: project.addedAt })))
+    // Every project, the picked one too, so its key is the same wherever the jump opens; by the name its mark
+    // is drawn from, so a key can be the letters on it.
+    const hotkeys = projectHotkeys(projects.map(project => ({ id: project.id, name: label(project.id, project.name), addedAt: project.addedAt })))
     const projectRows = projects.map((project): Place => {
       const name = label(project.id, project.name)
       const hotkey = hotkeys.get(project.id)

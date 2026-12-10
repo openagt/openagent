@@ -92,7 +92,7 @@ describe('the jump', () => {
     expect(screen.getByRole('option', { name: /Pick a colour/ }).textContent).toContain('Needs answer')
   })
 
-  test('the recent sessions and the projects have short keys: the index of each session, the shortest start of each project’s name no older project has', async () => {
+  test('the recent sessions and the projects have short keys: the index of each session, each project’s first letter, else the letters on its mark, no older project has', async () => {
     const vike = { id: 'vike', path: '/vike', addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }
     const fork = { id: 'oa-fork', path: '/fork', addedAt: '2026-03-01T00:00:00.000Z', name: 'openagent-fork' }
     const oa = { id: 'oa', path: '/oa', addedAt: '2026-02-01T00:00:00.000Z', name: 'openagent' }
@@ -101,8 +101,8 @@ describe('the jump', () => {
     await screen.findByRole('listbox')
     const key = (name: RegExp) => screen.getByRole('option', { name }).querySelector('kbd kbd')?.textContent
     expect([key(/Cart page/), key(/Pick a colour/), key(/First post/)]).toEqual(['0', '1', '2'])
-    // The fork was added after openagent: `o` is openagent's.
-    expect([key(/^vike/), key(/^openagent-fork/), key(/^openagent(?!-)/)]).toEqual(['v', 'op', 'o'])
+    // The fork was added after openagent: `o` is openagent's, and the fork's the letters on its mark.
+    expect([key(/^vike/), key(/^openagent-fork/), key(/^openagent(?!-)/)]).toEqual(['v', 'of', 'o'])
   })
 
   test('a short key typed is the first row, ahead of what its words find, and Enter goes there', async () => {
