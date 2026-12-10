@@ -137,3 +137,23 @@ test("a copy whose branch holds no work still has a row for each of its requests
   expect(await screen.findByRole('group', { name: 'vike #3858: its work' })).toBeTruthy()
   expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(1)
 })
+
+test("a request of the run's in a repo the session has no copy of (cloned outside it, #2664) has its own row: its repo, its number and its state, with no count and no step", async () => {
+  held = { 'release-me': worked }
+  const copyPrs = [
+    { repo: 'release-me', number: 55, url: 'https://github.com/me/release-me/pull/55', state: 'open' as const },
+    { repo: 'vike-react', number: 217, url: 'https://github.com/vikejs/vike-react/pull/217', branch: 'agent-fix', state: 'merged' as const },
+    { repo: 'docs', number: 27, url: 'https://github.com/me/docs/pull/27', state: 'open' as const },
+  ]
+  renderWithHost(<CopyRows projectId="p1" agentId="run-6" working={false} ended saving={false} copyPrs={copyPrs} />, host, modules)
+  expect(await screen.findByRole('group', { name: 'release-me #55: its work' })).toBeTruthy()
+  const merged = await screen.findByRole('group', { name: 'vike-react #217: its work' })
+  expect(within(merged).getByRole('link', { name: 'vike-react #217' }).getAttribute('href')).toBe('https://github.com/vikejs/vike-react/pull/217')
+  expect(within(merged).getByText('Merged')).toBeTruthy()
+  const open = screen.getByRole('group', { name: 'docs #27: its work' })
+  expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(3)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(offeredFor).not.toContain('docs')
+  expect(within(open).queryByRole('button')).toBeNull()
+  expect(call).not.toHaveBeenCalledWith('p1', 'handoff', expect.objectContaining({ repo: 'docs' }))
+})
