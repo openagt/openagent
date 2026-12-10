@@ -29,7 +29,10 @@ export interface LeftProcess {
   /** With the pid, what a stop names it by: a process given the same pid later is not stopped. */
   startTicks: number
   startedAt: string
+  /** The command a person recognizes it by: what runs under the shells it was started through ({@link namedIn}). */
   command: string
+  /** The command it was started with, where it is not {@link command}: the shell's, as it was asked (`mkdir … && nohup python3 -m http.server 8731 &`). */
+  startedWith?: string
   cwd?: string
   /** What it and the processes under it listen on. */
   ports: Listening[]
@@ -71,7 +74,54 @@ export function underOf(top: SeenProcess, left: readonly SeenProcess[]): SeenPro
   return found
 }
 
-/** What a session left, one row per tree: each process whose parent is none of the others, with the ports of every one in its tree. */
+/** The shells a command can be handed to on their command line. */
+const SHELLS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'fish'])
+
+/** A shell handed its commands on its command line (`bash -c …`, `sh -lc …`): what a coding agent runs a command in, and a background `… &` list forks again. */
+export function isShellRunning(command: string): boolean {
+  const [program, flag] = command.trim().split(/\s+/)
+  return program !== undefined && SHELLS.has(program.slice(program.lastIndexOf('/') + 1)) && flag !== undefined && /^-[a-z]*c[a-z]*$/.test(flag)
+}
+
+/** Claude Code's command, as its shell is handed it: `… && eval '<the command>' \< /dev/null && pwd -P >| …`, quotes inside it closed and reopened (`'"'"'`, `'\''`). */
+const EVALED = /&& eval '((?:'"'"'|'\\''|[^'])*)'/
+
+/**
+ * What a shell handed its commands on its command line was asked to run, as the agent wrote it:
+ * the command inside Claude Code's wrapper (its snapshot sourced, its options set, then `eval`),
+ * else everything after the shell's flag.
+ */
+export function askedOf(command: string): string {
+  const evaled = EVALED.exec(command)
+  if (evaled) return evaled[1]!.replaceAll(`'"'"'`, "'").replaceAll(`'\\''`, "'").trim()
+  return command.trim().split(/\s+/).slice(2).join(' ')
+}
+
+/**
+ * The process of a tree a person recognizes it by: from its top, down through each shell handed
+ * its commands on its command line, to what that shell runs, the one whose tree listens on a port
+ * first, else the earliest. `bash -c 'mkdir … && nohup python3 -m http.server 8731 &'` is named by
+ * its `python3 -m http.server 8731`.
+ */
+export function namedIn(top: SeenProcess, tree: readonly SeenProcess[]): SeenProcess {
+  let at = top
+  const passed = new Set<number>()
+  while (isShellRunning(at.command) && !passed.has(at.pid)) {
+    passed.add(at.pid)
+    const children = tree.filter(one => one.ppid === at.pid).sort((a, b) => a.startTicks - b.startTicks)
+    const next = children.find(child => [child, ...underOf(child, tree)].some(one => one.ports.length > 0)) ?? children[0]
+    if (next === undefined) break
+    at = next
+  }
+  return at
+}
+
+/** What a process is called on its row: a shell handed its commands, by what it was asked; any other, by its command line. */
+function commandOf(one: SeenProcess): string {
+  return isShellRunning(one.command) ? askedOf(one.command) : one.command
+}
+
+/** What a session left, one row per tree: each process whose parent is none of the others, named by the command in it a person recognizes ({@link namedIn}), with the ports of every one in its tree. */
 export function leftTrees(left: readonly SeenProcess[]): LeftProcess[] {
   const pids = new Set(left.map(one => one.pid))
   return left
@@ -80,11 +130,14 @@ export function leftTrees(left: readonly SeenProcess[]): LeftProcess[] {
       const tree = [top, ...underOf(top, left)]
       const listening = tree.filter(one => one.ports.length > 0)
       const ports = listening.flatMap(one => one.ports).filter((port, at, all) => all.findIndex(other => other.address === port.address && other.port === port.port) === at)
+      const command = commandOf(namedIn(top, tree))
+      const startedWith = commandOf(top)
       return {
         pid: top.pid,
         startTicks: top.startTicks,
         startedAt: top.startedAt,
-        command: top.command,
+        command,
+        ...(startedWith !== command ? { startedWith } : {}),
         ...(top.cwd !== undefined ? { cwd: top.cwd } : {}),
         ports: ports.sort((a, b) => a.port - b.port),
         ownNetwork: listening.length > 0 ? listening.every(one => one.ownNetwork) : top.ownNetwork,

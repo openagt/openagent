@@ -40,10 +40,13 @@ export function portsSaid(left: Pick<LeftProcess, 'ports'>): string | undefined 
   return `${ports.length === 1 ? 'port' : 'ports'} ${ports.join(', ')}`
 }
 
+/** The shells that run a script handed to them: `bash /usr/local/bin/netns-run …` is the script's command. */
+const SHELLS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh', 'fish'])
+
 /**
- * A command as a row says it, short: the programs it opens with named without their folders
- * (`/bin/bash /usr/local/bin/netns-run python3 …` → `bash netns-run python3 …`), and its lines and
- * runs of spaces as one space. The whole of it is the row's hover.
+ * A command as a row says it, short: the programs it opens with named without their folders, a
+ * shell running a script left out (`/bin/bash /usr/local/bin/netns-run python3 …` → `netns-run
+ * python3 …`), and its lines and runs of spaces as one space. The whole of it is the row's hover.
  */
 export function shortCommand(command: string): string {
   const words = command.trim().split(/\s+/)
@@ -52,5 +55,6 @@ export function shortCommand(command: string): string {
     words[at] = words[at]!.slice(words[at]!.lastIndexOf('/') + 1)
     at++
   }
+  if (words.length > 1 && SHELLS.has(words[0]!) && !words[1]!.startsWith('-')) words.shift()
   return words.join(' ')
 }
