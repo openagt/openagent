@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/hooks'
-import { accountsFor, accountsOfRun, chooseFirst, accountsPath, addAccount, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, accountsOfRun, chooseFirst, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
@@ -17,6 +17,8 @@ import { forReaders, lasting, markOptions } from '../engine/records.js'
 
 const DANI: TeamCaller = { login: 'nitedani', owner: true, teamOwner: 'nitedani' }
 const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+const NOW = Date.parse('2026-12-10T15:00:00.000Z')
+const HOUR = 60 * 60_000
 
 async function inDir(body: (env: NodeJS.ProcessEnv) => Promise<void>): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'accounts-team-'))
@@ -50,9 +52,10 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
       ['Suleiman', undefined, undefined],
     ])
     shareAccount('This computer', true, DANI, path)
+    // In the order their runs try them: their own, then the shared ones.
     assert.deepEqual(names(SULEIMAN), [
-      ['This computer', 'nitedani', false],
       ['Suleiman', 'suleimansh', true],
+      ['This computer', 'nitedani', false],
     ])
     assert.throws(() => shareAccount('This computer', false, SULEIMAN, path), /no account of yours named This computer/)
     shareAccount('This computer', false, DANI, path)
@@ -153,15 +156,35 @@ test('a run keeps whom it was started for on its record, and hands it to every s
   assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
 })
 
-test('a run started for a teammate takes their accounts and the shared ones, the one they put first at the front; another teammate\'s own is not among them', () =>
+test('a run started for a teammate takes their accounts, then the shared ones, the one they put first at the front; another teammate\'s own is not among them', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
     addAccount('Dani 3', 'd3', path, new Date(), undefined, 'nitedani')
     shareAccount('Dani 2', true, DANI, path)
     const names = (caller: TeamCaller) => accountsOfRun(path, caller).map(a => a.name)
-    assert.deepEqual(names(SULEIMAN), ['Dani 2', 'Suleiman'])
-    chooseFirst('Suleiman', path, SULEIMAN)
+    // Dani 2 is before Suleiman's on the list, but a teammate's shared account comes after the person's own.
     assert.deepEqual(names(SULEIMAN), ['Suleiman', 'Dani 2'])
+    chooseFirst('Dani 2', path, SULEIMAN)
+    assert.deepEqual(names(SULEIMAN), ['Dani 2', 'Suleiman'], 'the one they put first goes first, shared or not')
     assert.deepEqual(names(DANI), ['This computer', 'Dani 2', 'Dani 3'], 'the owner\'s own login and theirs, Suleiman\'s unshared one left out')
+  }))
+
+test("a teammate's run takes a shared account only once each of its person's own is at its limit, whatever the list's order", () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    addAccount('Suleiman 2', 's2', path, new Date(), undefined, 'suleimansh')
+    shareAccount('This computer', true, DANI, path)
+    shareAccount('Dani 2', true, DANI, path)
+    const claude = testLogins('claude')
+    const first = () => accountRotation(claude, { path, caller: SULEIMAN, now: () => NOW }).first(env)?.name
+    assert.equal(first(), 'Suleiman')
+    markLimited('Suleiman', NOW + HOUR, NOW, path)
+    assert.equal(first(), 'Suleiman 2')
+    markLimited('Suleiman 2', NOW + HOUR, NOW, path)
+    assert.equal(first(), 'This computer')
+    // The owner's run is the same: their own first, then what Suleiman shares.
+    shareAccount('Suleiman', true, SULEIMAN, path)
+    assert.deepEqual(accountsOfRun(path, DANI).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
   }))

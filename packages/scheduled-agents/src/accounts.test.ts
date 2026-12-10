@@ -1,7 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { accountWindows, accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts.js'
-import type { AgentAccount, DriverQuota } from '@openagt/hooks'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { accountsOfRun } from '@openagt/agent-driver'
+import type { AgentAccount, DriverQuota, TeamCaller } from '@openagt/hooks'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
 const HOUR = 60 * 60_000
@@ -83,4 +87,26 @@ test('unattended Codex work goes on the first account with room, each read live:
   const none = await accountWithRoom([{ name: 'Dani', login: 'codex-dani' }, { name: 'Gone', login: 'codex-gone' }, { name: 'Lea', login: 'codex-lea' }], read, { now: NOW }, ON_BOUNDARY, 'Codex')
   assert.ok('reason' in none)
   assert.match(none.reason, /^every Codex account is past its line \(Dani: Current month is used up; Gone's usage could not be read; Lea: Current week \(all models\) is 90% used, .*\)$/)
+})
+
+test("a teammate's unattended run goes on a shared account only when each of their own is at its limit or past its line", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'accounts-own-first-'))
+  try {
+    const path = join(dir, 'accounts.json')
+    const week = (percentUsed: number) => [{ window: 'seven_day', percentUsed, resetsAt: NOW + 4 * DAY }]
+    // The team owner's shared account first on the list, then Rom's: one past his line, one at its limit, one with room.
+    const accounts: AgentAccount[] = [
+      { name: 'Suleiman', login: 's', shared: true, windows: week(10) },
+      { name: 'Rom', login: 'r', owner: 'brillout', windows: week(60) },
+      { name: 'Dani', login: 'd', owner: 'brillout', limitedUntil: NOW + DAY },
+      { name: 'Dani 4', login: 'd4', owner: 'brillout', windows: week(20) },
+    ]
+    await writeFile(path, JSON.stringify({ accounts }))
+    const rom: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+    assert.deepEqual(await accountWithRoom(accountsOfRun(path, rom), own(10), { now: NOW }, ON_BOUNDARY), { account: 'Dani 4' })
+    await writeFile(path, JSON.stringify({ accounts: accounts.map(a => (a.name === 'Dani 4' ? { ...a, windows: week(90) } : a)) }))
+    assert.deepEqual(await accountWithRoom(accountsOfRun(path, rom), own(10), { now: NOW }, ON_BOUNDARY), { account: 'Suleiman' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

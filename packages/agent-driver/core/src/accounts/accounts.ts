@@ -221,15 +221,13 @@ export function freesIn(until: number, now: number): string {
 
 /**
  * The accounts as a page shows them: everything but the logins. On a machine shared by a team,
- * only the caller's and the shared ones, each saying whose it is (`of`) and whether the caller
- * may change it (`mine`).
+ * only the caller's and the shared ones, in the order their runs try them ({@link accountsFor}),
+ * each saying whose it is (`of`) and whether the caller may change it (`mine`).
  */
 export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
 
 export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller): ShownAccount[] {
-  return accounts
-    .filter(a => ownedFor(caller, a))
-    .map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: ownerOf(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
+  return accountsFor(accounts, caller).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: ownerOf(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
 }
 
 /** The account named `name` shared with the team, or not. Only its owner shares it. */
@@ -245,12 +243,18 @@ export function shareAccount(name: string, shared: boolean, caller: TeamCaller, 
   }, path)
 }
 
-/** The accounts a run started for `caller` may use: theirs and the shared ones. All of them, with no caller. */
+/**
+ * The accounts a run started for `caller` may use, in the order it tries them: theirs, then the
+ * ones teammates share, each in the file's order. A teammate's account is taken only when all of
+ * the caller's own are at a limit (or past their line, for unattended work). All of them in the
+ * file's order, with no caller.
+ */
 export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined): AgentAccount[] {
-  return accounts.filter(a => ownedFor(caller, a))
+  const theirs = accounts.filter(a => ownsIt(caller, a))
+  return [...theirs, ...accounts.filter(a => !theirs.includes(a) && ownedFor(caller, a))]
 }
 
-/** The accounts of the list at `path` a run started for `caller` takes, in the order it tries them: theirs and the shared ones, the one they put first at the front. */
+/** The accounts of the list at `path` a run started for `caller` takes, in the order it tries them: the one they put first, then theirs, then the shared ones. */
 export function accountsOfRun(path: string, caller: TeamCaller): AgentAccount[] {
   return preferredFirst(accountsFor(readAccounts(path), caller), preferredAccount(path, caller))
 }
