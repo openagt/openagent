@@ -13,7 +13,7 @@ import { useLoaded } from '../lib/use-async.js'
 
 import { promptWithContext } from '../lib/use-context-set.js'
 import { keepDraft, keepDraftImages, stashPendingDraft } from '../lib/draft-handoff.js'
-import { AutoMenu, autoCovers, autoEntry, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { shortcut } from '../lib/shortcut.js'
@@ -184,7 +184,6 @@ export function StartAgentForm({
         // The form's row of the menu's "This session", after the modules': what becomes of the work.
         setup={{
           said: setupSaid,
-          short: autoEntry(publishPick, levels),
           lines: (
             <>
               <AutoMenu publish={publishPick} levels={levels} onPublish={pick => updatePreferences({ publish: pick })} covers={autoCovers(noProject)} />

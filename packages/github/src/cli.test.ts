@@ -474,6 +474,18 @@ test("comment from a run's copy of a repo its project adds: the first line links
   }
 })
 
+test('comment on an issue of a repository with Discussions disabled: GitHub answers 410 for the discussion, and the comment goes on the issue', async () => {
+  const asked: string[][] = []
+  const gh: GhRunner = async args => {
+    asked.push(args)
+    if (args[1] === 'repos/{owner}/{repo}/discussions/24') throw new Error('gh: Discussions are disabled for this repo (HTTP 410)')
+    return JSON.stringify({ id: 5, url: 'https://github.com/o/r/issues/24#issuecomment-5' })
+  }
+  const posted = await run('/r', ['comment', '24', '--body', 'On it'], { gh, env: {} })
+  assert.deepEqual(posted.out, { ok: true, id: 5, url: 'https://github.com/o/r/issues/24#issuecomment-5' })
+  assert.equal(asked.at(-1)![1], 'repos/{owner}/{repo}/issues/24/comments')
+})
+
 test("comment --reply-to: a reply in a line comment's thread, the line comment named by its id or the address a woken agent is told; anything else is a usage error", async () => {
   const asked: string[][] = []
   const gh: GhRunner = onIssues(async args => {

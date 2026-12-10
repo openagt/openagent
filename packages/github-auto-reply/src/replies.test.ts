@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -210,6 +210,54 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
       { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a maintainer's @ of a person's own account calls nobody, even when this OpenAgent is signed in to GitHub as them: only an agent account calls the agent (#2665)", () => {
+  const body = (login: string) => `E.g. it would be nice to know how.\n\n@${login} Optional, as you wish.`
+  const read = (login: string) => parseThreads(answer([], [issue(2665, { body: body(login), createdAt: AFTER })]), { agents: ['suleimansh', 'suleimansh-agent'], people: ['SuleimanSh'] })[0]!
+  assert.deepEqual(read('suleimansh').calls, [])
+  assert.deepEqual(read('suleimansh-agent').calls.map(c => c.named), ['suleimansh-agent'])
+})
+
+test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, or a 👀 from before an edit, takes nothing; known taken, it is not asked again (#2665)", async () => {
+  const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
+  const words = (id: string, over: Record<string, unknown>) => ({ id, author: { login: 'brillout' }, createdAt: AFTER, lastEditedAt: null, ...over })
+  assert.deepEqual(
+    takenElsewhere({
+      data: {
+        nodes: [
+          words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:06Z'])),
+          words('I_2', eyes(['brillout', '2026-10-19T11:00:06Z'])),
+          words('I_3', { lastEditedAt: '2026-10-19T11:10:00Z', ...eyes(['suleimansh-agent', '2026-10-19T11:00:06Z']) }),
+          words('I_4', eyes()),
+          null,
+        ],
+      },
+    }),
+    ['I_1'],
+  )
+  assert.match(eyesArgs(['I_1', 'C_2']).at(-1)!, /nodes\(ids: \["I_1","C_2"\]\)/)
+
+  const dir = await mkdtemp(join(tmpdir(), 'replies-elsewhere-'))
+  try {
+    const asked: string[][] = []
+    const call = (number: number) => issue(number, { id: `I_${number}`, author: { login: 'brillout' }, body: '/agent fix it', createdAt: AFTER })
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes())] } }))
+      return JSON.stringify(answer([], [call(1), call(2)]))
+    }
+    let now = 1_000_000
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined })
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
+    assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_1', 'I_2']).at(-1)])
+    now += WHOLE_READ_EVERY_MS
+    asked.length = 0
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
+    assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_2']).at(-1)], 'the one taken elsewhere is known')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -534,7 +534,7 @@ export function publishes(command: SchedulerCommand): string {
  * agent cannot run says so whatever its switch: switching it on would start nothing. Then nothing
  * for a command switched off here, whose row says "Off", for one switched on that no tick has
  * decided yet, and for one the tick started, whose row says when it last ran. A decision is said in
- * plain words where the tool's own are a rule's shorthand ("No work", "One is already running",
+ * plain words where the tool's own are a rule's shorthand ("Nothing waiting now", "One is already running",
  * "Waits for quota: …"), and in the tool's words with a capital where they carry a reason only the
  * tool knows (`Check failed: …`). A command whose wait is not over says when it starts next:
  * "Next start in 3h, if there is work", "Next start Saturday 10:00".
@@ -595,7 +595,8 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   if (notGone) return outcomeWords(notGone[1]!)
   const elsewhere = /^not a command of (.+?): its skill is only under .+, not (\S+)$/.exec(outcome)
   if (elsewhere) return notThere(elsewhere[1]!, elsewhere[2]!)
-  if (outcome === 'not due') return 'No work'
+  // The latest look's, not the last run's: that run may well have had work.
+  if (outcome === 'not due') return 'Nothing waiting now'
   const unpublished = /^not on (\S+?)( as this clone last saw it)?: /.exec(outcome)
   if (unpublished) return notYet(unpublished[1]!, unpublished[2] !== undefined)
   const capped = /^cap reached \((\d+) in flight/.exec(outcome)
