@@ -14,7 +14,7 @@ import { attentionDetail, attentionKey, useAttentionFixes } from './Attention.js
 
 // "Set up OpenAgent", the Overview's first steps (#958): what a new install can set up, as the
 // modules say it needs setting up on this computer (`app.attention`: a git host account to connect, a
-// first project to add, the tickets and the queue to populate, say). Each is there until it is done,
+// first project to add, the tickets to populate, say). Each is there until it is done,
 // as its module tells: it cannot be ticked by clicking it, and a step done outside the dashboard
 // leaves the card all the same. Numbered, not boxes: a box invites a click that can tick nothing.
 //
@@ -39,16 +39,14 @@ interface Step {
   action?: ReactNode
 }
 
-/** `scope`: the project whose page it is on; null on Home, where every project shows. */
-export function OnboardingChecklist({ scope }: { scope: string | null }) {
+export function OnboardingChecklist() {
   // Slower than the Overview's own 5s poll: these change at human speed.
   // Kept for the next visit: the steps open where they stood, not as titles that then grow.
   const { reload, state } = usePolled<DashboardData | null>(onDashboard, null, 10_000, [], { remember: 'onboarding:dashboard', stored: true })
   // The step the person opened; by default, the first.
   const [picked, setPicked] = useState<string | undefined>()
   const attention = useAttention(null)
-  // A step about all the projects at once stands on Home alone: a project's page may be one it is no step of (the queue, where the project has no Queue).
-  const setupItems = (attention ?? []).filter(item => item.kind === 'setup' && item.scope === 'computer' && (scope === null || item.homeOnly !== true))
+  const setupItems = (attention ?? []).filter(item => item.kind === 'setup' && item.scope === 'computer')
   const fixes = useAttentionFixes(undefined, () => void reload())
 
 

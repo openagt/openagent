@@ -11,3 +11,7 @@ test('the queue gives its runs its skill with its command, and work-queue, each 
     assert.match(text, new RegExp(`^---\\nname: ${skill.name}\\n`), `${skill.name}'s own text`)
   }
 })
+
+test('an empty queue is no setup to ask for: agents empty it as they work (#2715)', () => {
+  assert.equal(plugin.hooks['app.attention'], undefined)
+})

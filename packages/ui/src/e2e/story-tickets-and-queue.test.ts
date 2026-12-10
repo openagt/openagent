@@ -8,9 +8,9 @@ import { callModule } from '../dashboard-rpc/module-calls.js'
 // The roadmap stories (README.md): tickets are proposals, the agent queue holds confirmed work —
 // the propose -> decide half of the loop the Tickets page and the AI Queue card drive. Both are a
 // project package's (#1774, #2394): OpenAgent reads neither, and writes neither; the packages' own
-// modules read them through their server parts, change them in the browser through their commands,
-// and say what the onboarding asks of them (`app.attention`). Working the queue is the scheduler's: it starts an agent when the queue moves, and
-// that agent reads the skills itself.
+// modules read them through their server parts and change them in the browser through their commands;
+// the tickets' says the onboarding's step of it (`app.attention`). Working the queue is the scheduler's:
+// it starts an agent when the queue moves, and that agent reads the skills itself.
 
 const TICKET_FILE = '2026-08-01_login-page.md'
 /** The fixture's module packages: the modules' commands are these packages' own. */
