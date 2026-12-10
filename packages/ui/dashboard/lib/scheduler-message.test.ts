@@ -28,6 +28,13 @@ test('a new session for a call in a discussion: the reply that called, without h
   ])
 })
 
+test("a caller's words that do not call the agent: without what the agent is told of such words", () => {
+  const url = 'https://github.com/openagt/openagent/issues/2690'
+  expect(newsItems(`On issue #2690 (${url}), since your last turn began:\n- @suleimansh commented (${url}#issuecomment-1):\nLooks right to me.\n\nThe words above that do not call you may be people talking to each other, or to themselves, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn.`)).toEqual([
+    { kind: 'words', login: 'suleimansh', did: 'commented', place: { label: 'issue #2690', url: `${url}#issuecomment-1` }, body: 'Looks right to me.' },
+  ])
+})
+
 test("an ended session woken: red checks and a conflict, GitHub's, one item of a line each, a check linked when GitHub gave a link", () => {
   const e = driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\nOn your pull request #2589 (${PR}), since your last turn began:\n- The check "build" failed (https://ci.example/1).\n- The check "lint" failed (no link).\n- The checks "a" (https://ci.example/a) and "b" (no link) failed.\n- It conflicts with main, which moved since.`, by: scheduler })
   expect(schedulerNews(e)?.items).toEqual([

@@ -52,8 +52,11 @@ const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|d
 /** The head of the comments the agent was handed and has not cleared, said again once it ended. */
 const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 
-/** What the agent is told after commits someone pushed, how it reviews them, and after a call in a discussion, how it answers there. Its words are the agent's, not news. */
-const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ']
+/**
+ * What the agent is told after commits someone pushed, how it reviews them; after a call in a discussion, how it answers
+ * there; and after words that do not call it, that they may not be for it. Its words are the agent's, not news.
+ */
+const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
