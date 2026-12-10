@@ -12,6 +12,10 @@ import { limitStopOf, type LimitStop } from './engine/limit-stop.js'
 import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from './models.js'
 import { isRunId } from './record.js'
+import { scanProcesses, type SeenProcess } from './leftovers.js'
+import { lowDisks, type LowDisk } from './disk.js'
+import { checkoutsOf } from '@openagt/projects'
+import { leftRunning as leftRunningHere, stopLeft, type LeftRun, type RunPlace } from './engine/left-running.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
@@ -19,9 +23,10 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the picks made for every next run, the
 // accounts each agent's runs take (what the command's reads answer: the accounts card changes them
 // through the command, as an agent does), how full the account is against its boundary, what each
-// agent needs to run here, and its newer versions; and the images a message box keeps for its message.
+// agent needs to run here, and its newer versions; the images a message box keeps for its message;
+// what sessions left running here, and a disk almost full (#2608).
 
-export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop }
+export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRun, LowDisk }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -151,3 +156,50 @@ export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promi
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 })
+
+/** Where this computer's runs are kept, as the caller sees them: each project's folder, and the sessions home for those with no project. */
+async function runPlaces(host: RpcComputerHost): Promise<RunPlace[]> {
+  return [...(await host.projects()).map(project => ({ dir: project.dir, projectId: project.id })), { dir: sessionsHome() }]
+}
+
+/** How long one look at this computer's processes answers every read: the Overview and a session's page ask together. */
+const SCAN_KEPT_MS = 3_000
+let lastScan: { at: number; seen: Promise<SeenProcess[]> } | undefined
+
+function recentScan(): Promise<SeenProcess[]> {
+  if (lastScan === undefined || Date.now() - lastScan.at > SCAN_KEPT_MS) lastScan = { at: Date.now(), seen: scanProcesses() }
+  return lastScan.seen
+}
+
+/**
+ * What the sessions of this computer left running (#2608): each session's processes that live on
+ * outside its run's own, and what its agent waits on in the background while it works; with
+ * `agentId`, that session's alone: `leftRunning`.
+ */
+export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRun[]> => {
+  const only = typeof input?.agentId === 'string' ? input.agentId : undefined
+  if (only !== undefined && !isRunId(only)) return []
+  return leftRunningHere(await runPlaces(host), only, { scan: recentScan })
+})
+
+/**
+ * Stop what the session `agentId` left running: the process named by its pid and start time, or
+ * every one with neither. Only a process the session's mark still names is ever signalled: `stopLeftRunning`.
+ */
+export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentId: string; pid?: number; startTicks?: number }): Promise<{ ok: true; stopped: number } | { ok: false; error: string }> => {
+  if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
+  const named = Number.isInteger(input.pid) && Number.isInteger(input.startTicks)
+  if ((input.pid !== undefined || input.startTicks !== undefined) && !named) return { ok: false, error: 'A process is named by its pid and its start time.' }
+  try {
+    const stopped = await stopLeft(await runPlaces(host), input.agentId, named ? { pid: input.pid!, startTicks: input.startTicks! } : undefined)
+    lastScan = undefined
+    return stopped > 0 ? { ok: true, stopped } : { ok: false, error: 'It is no longer running.' }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+})
+
+/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' checkouts take: `lowDisk`. */
+export const lowDisk = read(async (host: RpcComputerHost, _input: object): Promise<LowDisk[]> =>
+  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { checkouts: checkoutsOf }),
+)

@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { sessionsHomeOf } from '@openagt/git-branches'
 import { appendInbox, localHost, promptLines, takeInbox, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
-import type { DriverModel, ModuleDefinition, RunHost } from '@openagt/hooks'
+import { AGENT_ID_ENV, type DriverModel, type ModuleDefinition, type RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 
 /**
@@ -39,7 +39,9 @@ function record(call: HostCall): void {
 /** The run's own process, detached, as agent-runner's is: what it does is in its environment. */
 function detach(repo: string, args: string[], env: Record<string, string | undefined>): void {
   const defined = Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined))
-  spawn(process.execPath, [FAKE_RUN, ...args], { cwd: repo, env: { ...process.env, ...defined }, detached: true, stdio: 'ignore' }).unref()
+  // Marked with its run's id, as agent-runner's is: what it starts is found as the run's (#2608).
+  const id = args[1]
+  spawn(process.execPath, [FAKE_RUN, ...args], { cwd: repo, env: { ...process.env, ...defined, ...(id !== undefined ? { [AGENT_ID_ENV]: id } : {}) }, detached: true, stdio: 'ignore' }).unref()
 }
 
 async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {

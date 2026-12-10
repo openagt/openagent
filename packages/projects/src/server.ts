@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { describedIn, type ReadDescription } from './about.js'
+import { checkoutsOf, type Checkouts } from './checkouts.js'
 import { addFolder, type AddResult } from './add.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
@@ -153,6 +154,13 @@ export const about = read(async (host: RpcComputerHost, { projectIds }: { projec
   const records = (await host.settings.get(PROJECTS)).filter(project => wanted.has(project.id))
   const described = await Promise.all(records.map(async project => [project.id, await describedIn(project.path)] as const))
   return { about: Object.fromEntries(described.filter((one): one is readonly [string, ReadDescription] => one[1] !== undefined)) }
+})
+
+/** How many checkouts each project named has, and the disk they take, by its id (#2608): a project not on the list has none. */
+export const checkouts = read(async (host: RpcComputerHost, { projectIds }: { projectIds: string[] }): Promise<{ checkouts: Record<string, Checkouts> }> => {
+  const wanted = new Set(Array.isArray(projectIds) ? projectIds.filter(id => typeof id === 'string') : [])
+  const records = (await host.settings.get(PROJECTS)).filter(project => wanted.has(project.id))
+  return { checkouts: Object.fromEntries(await Promise.all(records.map(async project => [project.id, await checkoutsOf(project.path)] as const))) }
 })
 
 /** The repos on this computer that are not projects yet, and whether a folder can be added to look in. */

@@ -1,0 +1,120 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { worktreePath } from '@openagt/git-branches'
+import { logCardFile, logDiaryFile } from '../session-log.js'
+import type { SeenProcess } from '../leftovers.js'
+import { liveDir } from './live-card.js'
+import { leftRunning, leftTrees, stopLeft, waitingIn } from './left-running.js'
+
+// What each session left running, by session: its processes outside its run's own, one row per
+// tree, and what its agent waits on in the background while it works; and the stop of what it left.
+
+const WORKING = '2026-12-10T17-54-42-193Z'
+const ENDED = '2026-12-08T10-00-00-000Z'
+const HERE = 'this-box'
+
+function seen(pid: number, ppid: number, runId: string | undefined, more: Partial<SeenProcess> = {}): SeenProcess {
+  return { pid, ppid, pgid: pid, startTicks: pid * 10, startedAt: '2026-12-10T18:00:00.000Z', command: `cmd ${pid}`, ...(runId !== undefined ? { runId } : {}), ports: [], ownNetwork: false, ...more }
+}
+
+/** A project folder with a run's live card, and its diary, in the run's checkout. */
+async function projectWith(runs: { id: string; status: string; pid?: number; title?: string; endedAt?: string; diary?: object[] }[]): Promise<string> {
+  const repo = await mkdtemp(join(tmpdir(), 'left-'))
+  for (const run of runs) {
+    const dir = liveDir(worktreePath(repo, run.id))
+    await mkdir(dir, { recursive: true })
+    const card = { id: run.id, startedAt: '2026-12-10T17:54:42.492Z', status: run.status, title: run.title, ...(run.endedAt ? { endedAt: run.endedAt } : {}), caller: { runner: { host: HERE, pid: run.pid }, host: HERE, pid: run.pid } }
+    await writeFile(join(dir, logCardFile(run.id)), JSON.stringify(card))
+    await writeFile(join(dir, logDiaryFile(run.id)), (run.diary ?? []).map(line => JSON.stringify(line) + '\n').join(''))
+  }
+  return repo
+}
+
+test('what the agent waits on is the last set its driver said, its subagents aside; none once it woke', () => {
+  const sleep = { id: 'b1', command: 'sleep 2400; github open', since: '2026-12-10T17:56:00.000Z' }
+  assert.deepEqual(
+    waitingIn([
+      { kind: 'subagent', task: 'a1' },
+      { kind: 'background', tasks: [sleep, { id: 'a1', description: 'Explore', since: '2026-12-10T17:55:00.000Z' }] },
+      { kind: 'tokens' },
+    ]),
+    [sleep],
+  )
+  assert.deepEqual(waitingIn([{ kind: 'background', tasks: [sleep] }, { kind: 'background', tasks: [] }]), [])
+  assert.deepEqual(waitingIn([]), [])
+})
+
+test('what one command started is one row, under its topmost process, with the ports of its tree and whether they are in a network of its own', () => {
+  const rows = leftTrees([
+    seen(10, 1, ENDED, { command: 'netns-run python3 -m http.server 8765' }),
+    seen(11, 10, ENDED, { command: 'unshare', ownNetwork: true }),
+    seen(12, 11, ENDED, { command: 'python3 -m http.server 8765', ports: [{ address: '0.0.0.0', port: 8765 }], ownNetwork: true }),
+    seen(20, 1, ENDED, { command: 'sleep 999' }),
+  ])
+  assert.deepEqual(
+    rows.map(row => [row.pid, row.command, row.ports, row.ownNetwork, row.under]),
+    [
+      [10, 'netns-run python3 -m http.server 8765', [{ address: '0.0.0.0', port: 8765 }], true, 2],
+      [20, 'sleep 999', [], false, 0],
+    ],
+  )
+})
+
+test("each session's leftovers come with its project, name and end; a working one's agent at work is not listed, what it waits on in the background is", async () => {
+  const sleep = { id: 'b1', command: 'sleep 2400; github open', since: '2026-12-10T17:56:00.000Z' }
+  const repo = await projectWith([
+    { id: WORKING, status: 'running', pid: 100, title: 'Test PR', diary: [{ kind: 'background', tasks: [sleep] }] },
+    { id: ENDED, status: 'done', title: 'Show the mock', endedAt: '2026-12-08T11:00:00.000Z' },
+  ])
+  try {
+    const processes = [
+      // The working run: its process, its agent, the agent's background sleep.
+      seen(100, 1, WORKING),
+      seen(101, 100, WORKING),
+      seen(102, 101, WORKING, { command: 'sleep 2400' }),
+      // The ended run's server, long after its turn.
+      seen(300, 1, ENDED, { command: 'python3 -m http.server 8765', ports: [{ address: '0.0.0.0', port: 8765 }] }),
+      // A run no place here knows: another dashboard's, perhaps at work. Never listed.
+      seen(400, 1, '2026-12-01T00-00-00-000Z', { command: 'node server.js' }),
+    ]
+    const runs = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
+    assert.deepEqual(
+      runs.map(run => [run.runId, run.projectId, run.title, run.status, run.endedAt, run.processes.map(one => one.command), run.waiting.map(task => task.command)]),
+      [
+        [WORKING, 'shop', 'Test PR', 'running', undefined, [], ['sleep 2400; github open']],
+        [ENDED, 'shop', 'Show the mock', 'done', '2026-12-08T11:00:00.000Z', ['python3 -m http.server 8765'], []],
+      ],
+    )
+    const one = await leftRunning([{ dir: repo, projectId: 'shop' }], ENDED, { scan: async () => processes, host: HERE })
+    assert.deepEqual(one.map(run => run.runId), [ENDED])
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test("a stop reaches only what the session left: never its run's own process at work, nor a pid named with another start time, nor a run no place knows", async () => {
+  const repo = await projectWith([{ id: WORKING, status: 'running', pid: 100 }])
+  try {
+    const processes = [seen(100, 1, WORKING), seen(101, 100, WORKING), seen(200, 1, WORKING), seen(201, 200, WORKING, { pgid: 200 })]
+    const signals: [number, string][] = []
+    const deps = { scan: async () => processes, host: HERE, kill: (pid: number, signal: NodeJS.Signals) => void signals.push([pid, signal]), wait: async () => {} }
+    const places = [{ dir: repo, projectId: 'shop' }]
+    assert.equal(await stopLeft(places, WORKING, { pid: 101, startTicks: 1010 }, deps), 0)
+    assert.equal(await stopLeft(places, WORKING, { pid: 200, startTicks: 1 }, deps), 0)
+    assert.equal(await stopLeft([], WORKING, undefined, deps), 0)
+    assert.deepEqual(signals, [])
+    // The server and what it started, as its group; the scan after still sees them: SIGKILL.
+    assert.equal(await stopLeft(places, WORKING, { pid: 200, startTicks: 2000 }, deps), 2)
+    assert.deepEqual(signals, [
+      [-200, 'SIGTERM'],
+      [201, 'SIGTERM'],
+      [-200, 'SIGKILL'],
+      [201, 'SIGKILL'],
+    ])
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})

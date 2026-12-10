@@ -57,3 +57,6 @@ export const findPictures = (host: Pick<ModuleHost, 'callComputer'>, projectId: 
 
 /** The folders the person added to look for repos in. */
 export const readRepoFolders = (host: Pick<ModuleHost, 'callComputer'>) => server(host).repoFolders({})
+
+/** How many checkouts each project has, and the disk they take, by its id. */
+export const readCheckouts = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).checkouts({ projectIds })

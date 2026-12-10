@@ -237,6 +237,7 @@ export { runWord, runSaid, runTone, runLineTone, runState } from '../lib/run-wor
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
 export { waitingTone } from '../components/WaitingList.js'
 export { RunMark } from '../components/RunMark.js'
+export { StopTask } from '../components/StopTask.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
 /** For a read of runs: read again the moment the runs of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
 export { runsAgain } from '../lib/runs-changed.js'

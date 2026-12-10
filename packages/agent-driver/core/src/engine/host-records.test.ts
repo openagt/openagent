@@ -121,3 +121,22 @@ test('a Start, a message and a resume naming an image this computer does not kee
     await removeRepo(repo)
   }
 })
+
+test('deleting a run stops what it left running first, and nothing of another run (#2608)', async () => {
+  const repo = await testRepo()
+  try {
+    await recordRun(repo, 'run-y')
+    const at = (pid: number, runId: string) => ({ pid, ppid: 1, pgid: pid, startTicks: pid, startedAt: '2026-01-01T00:00:00.000Z', command: 'python3 -m http.server', runId, ports: [], ownNetwork: false })
+    const processes = [at(500, 'run-y'), at(600, 'run-z')]
+    const signals: [number, string][] = []
+    const deleting = localHost({ host: 'this-box', leftovers: { scan: async () => processes, kill: (pid, signal) => void signals.push([pid, signal]), wait: async () => {} } })
+    await deleting.delete!({ id: 'run-y', project: projectAt(repo) })
+    assert.deepEqual(signals, [
+      [-500, 'SIGTERM'],
+      [-500, 'SIGKILL'],
+    ])
+    assert.equal(await findRun(repo, 'run-y'), undefined)
+  } finally {
+    await removeRepo(repo)
+  }
+})

@@ -30,14 +30,17 @@ vi.mock('../rpc/reads.js', () => ({
   onBridgeAnswer,
   onRunCheckout,
 }))
-const sendMessage = vi.fn(async () => ({ ok: true }) as unknown)
-const withdrawMessage = vi.fn(async () => ({ ok: true }) as unknown)
-const sendNow = vi.fn(async () => ({ ok: true }) as unknown)
+const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
+  sendMessage: vi.fn(async () => ({ ok: true }) as unknown),
+  withdrawMessage: vi.fn(async () => ({ ok: true }) as unknown),
+  sendNow: vi.fn(async () => ({ ok: true }) as unknown),
+}))
 vi.mock('../rpc/control.js', () => ({
   sendMessage,
   withdrawMessage,
   sendNow,
   sendStart: vi.fn(async () => null),
+  stopTask: vi.fn(async () => ({ ok: true })),
 }))
 // The page's parts read the preferences module, whose RPC reads must not fetch a daemon that is
 // not there.

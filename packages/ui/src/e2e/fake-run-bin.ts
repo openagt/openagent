@@ -21,6 +21,9 @@
 //             keeps working until it is stopped; "many" starts more of them;
 //   "background" the run's coding agent leaves the test run going in the background and waits on
 //             it, until `<checkout>/.openagent/go` (the run passes) or it is stopped;
+//   "leave"   the run's coding agent leaves a small web server running in the background, as a
+//             session that shows a mock does, and ends: the server lives on, marked with the run's
+//             id, until it is stopped or the project's folder is gone (#2608);
 //   "fails"   the run fails;
 //   "images"  the run's coding agent makes two images in the checkout, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
@@ -28,10 +31,11 @@
 //             OpenAgent's marks of Claude Code and Codex.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
+import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { FakeDriver, Told, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
-import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, FOR_RESTART, OPENAGENT_DIR } from '@openagt/hooks'
+import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
 import { agentBranchName, attachCheckout, createCheckout, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
@@ -66,6 +70,30 @@ async function startInBackground(prompt: string, log: SessionLog, extras: Prompt
   await log.record({ type: 'output', id: 'toolu_tests', text: 'Command running in background with ID: b1. You will be notified when it completes.' })
   await log.record({ type: 'text', text: 'The whole suite takes about 15 minutes. I will check its result when it finishes.' })
   await log.record({ type: 'background', tasks: [{ id: 'b1', description: 'Run the whole suite', command, since: new Date().toISOString() }] })
+}
+
+/**
+ * The server a `leave` run's agent leaves running: a page on a port the system picks, which ends
+ * once the project's folder is gone (the demo's home removed), or after an hour.
+ */
+const LEFT_SERVER = `
+const { createServer } = require('node:http')
+const { existsSync } = require('node:fs')
+const [, folder] = process.argv
+createServer((_req, res) => res.end('A mock the demo agent left running.')).listen(0, '0.0.0.0')
+setInterval(() => { if (!existsSync(folder)) process.exit(0) }, 1000)
+setTimeout(() => process.exit(0), 3_600_000)
+`
+
+/** What a `leave` run's coding agent does: starts the server in the background, carrying the run's mark as agent-runner's processes do, and says so. */
+async function leaveServer(prompt: string, log: SessionLog, repo: string, id: string, extras: PromptExtras): Promise<string> {
+  await log.record(startEvent(prompt, extras))
+  await log.record({ type: 'action', label: 'Bash', detail: 'node mock-server.js &', summary: 'Serve the mock', id: 'toolu_serve' })
+  spawn(process.execPath, ['-e', LEFT_SERVER, repo], { cwd: repo, detached: true, stdio: 'ignore', env: { ...process.env, [AGENT_ID_ENV]: id } }).unref()
+  await log.record({ type: 'output', id: 'toolu_serve', text: '' })
+  const said = 'The mock is served in the background: open it from Left running.'
+  await log.record({ type: 'text', text: said })
+  return said
 }
 
 /** What an `edit` run's coding agent does: reads the checkout's README.md, adds a line to it, and says so. */
@@ -310,11 +338,13 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
       await log.record({ type: 'text', text: 'All 665 tests pass.' })
       lastText = 'All 665 tests pass.'
     }
+    const leaves = prompt.includes('leave') && !continued
+    if (leaves) lastText = await leaveServer(prompt, log, repo, id, extras)
     const edits = prompt.includes('edit') && !continued
     if (edits) lastText = await editReadme(prompt, log, checkout, extras)
     const pictures = prompt.includes('images') && !continued
     if (pictures) lastText = await showImages(prompt, log, checkout, extras)
-    if (!fansOut && !waitsOnCommand && !edits && !pictures) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }
