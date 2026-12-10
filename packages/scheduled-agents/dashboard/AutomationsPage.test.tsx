@@ -252,7 +252,7 @@ describe('the Automations page: its rows', () => {
     // A wait that is not over says when the row starts next.
     expect(within(row('/post-merge-cleanup')).getByText('Next start in 22h')).toBeTruthy()
     expect(within(row('/update-tickets')).getByText('Never ran')).toBeTruthy()
-    expect(within(row('/update-tickets')).getByText('No work')).toBeTruthy()
+    expect(within(row('/update-tickets')).getByText('Nothing waiting now')).toBeTruthy()
     expect(within(row('/triage')).getByText('One is already running')).toBeTruthy()
     expect(within(row('/plan-tickets')).getByText('Next start 3 Jan 10:00')).toBeTruthy()
     // A reason only the tool knows is said in the tool's words.
@@ -265,7 +265,7 @@ describe('the Automations page: its rows', () => {
     expect(host.openAgent).toHaveBeenLastCalledWith('p1', '2026-10-03T09-00-00-000Z')
     expect(within(off).getByRole('switch').getAttribute('aria-checked')).toBe('false')
     expect(within(off).queryByText(/switched off/i)).toBeNull()
-    expect(within(off).queryByText('No work')).toBeNull()
+    expect(within(off).queryByText('Nothing waiting now')).toBeNull()
     expect(within(row('/update-tickets')).queryByRole('button', { name: /^Last r/ })).toBeNull()
   })
 
