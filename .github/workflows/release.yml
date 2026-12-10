@@ -1,0 +1,82 @@
+name: Release
+# Publishes OpenAgent to npm (#2672): every public package of the workspace, at one version, the patch
+# after npm's latest (scripts/release.mjs). After each push to main whose CI passed, and on a manual
+# run, which always releases (`pnpm release:init` runs it to use npm's new connections).
+#
+# No token: npm trusts this workflow, by its file name, to publish each package (npm's trusted
+# publishing); `pnpm release:init` sets that up. Renaming this file breaks it for every package.
+on:
+  workflow_run:
+    workflows: [ CI ]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  # The release's tag
+  contents: write
+  # The OIDC token npm trades for the right to publish
+  id-token: write
+  # Whether CI passed on the commit a manual run releases
+  actions: read
+
+# One release at a time: two would compute the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # The tags and their history: what changed since the last release
+          fetch-depth: 0
+      # A release publishes main as it is: a commit main has moved past is released by its successor's
+      # own run, and a manual run releases main only where CI passed.
+      - name: Check the commit is main's head, with CI passed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" != "$(git rev-parse HEAD)" ]; then
+            echo "main moved on to $head: its own run releases it."
+            echo "release=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            ci=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$head" --event push --json conclusion --jq '.[0].conclusion')
+            if [ "$ci" != success ]; then
+              echo "::error::CI on main's head ($head) is ${ci:-not run}: only a commit CI passed is released."
+              exit 1
+            fi
+          fi
+          echo "release=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.release == 'yes'
+        uses: pnpm/action-setup@v4
+      - if: steps.check.outputs.release == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # npm >= 11.5.1 publishes with the OIDC token
+      - if: steps.check.outputs.release == 'yes'
+        run: npm install -g npm@11
+      - if: steps.check.outputs.release == 'yes'
+        run: pnpm install
+      - if: steps.check.outputs.release == 'yes'
+        run: pnpm build
+      - if: steps.check.outputs.release == 'yes'
+        id: release
+        run: node scripts/release.mjs
+        env:
+          RELEASE_ALWAYS: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      - if: steps.release.outputs.version != ''
+        name: Tag the release
+        run: |
+          git tag "v${{ steps.release.outputs.version }}"
+          git push origin "v${{ steps.release.outputs.version }}"
