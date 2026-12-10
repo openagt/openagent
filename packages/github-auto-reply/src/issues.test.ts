@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
+import type { CalledAs } from '@openagt/github'
 import { answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -17,9 +18,10 @@ const forIssue = (number: number): RunCard => ({ id: `r${number}`, startedAt: LA
 const numbers = (found: { for: string }[]): number[] => found.map(item => Number(item.for.split('/').at(-1)))
 
 test('a new issue is told as what its run is for, with who opened it and whether they can write to the project', () => {
-  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' })]), [], SINCE), [
-    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani.' },
-    { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.' },
+  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null })]), [], SINCE), [
+    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani.', by: 'dani' },
+    { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom' },
+    { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone.' },
   ])
 })
 
@@ -64,11 +66,40 @@ test('listNewIssues reads the issues opened last, newest first, in one gh call f
     runs: async () => [forIssue(1)],
     agents: () => [],
     people: async () => [],
+    calledAs: async () => undefined,
   })
   assert.deepEqual(numbers(found), [2])
   assert.deepEqual(asked.map(one => one.cwd), ['/repo'])
   assert.deepEqual(asked[0]!.args, issuesArgs())
   assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+})
+
+test("whoever opened an issue is its run's caller: a teammate with an agent account here gets their own agent, anyone else's issue the project's own, as off a team", async () => {
+  const asked: string[] = []
+  // As on a machine shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
+  const calledAs = async (opener: string): Promise<CalledAs | undefined> => {
+    asked.push(opener)
+    if (opener === 'brillout') return { ok: true, login: 'brillout-agent' }
+    return { ok: false, why: `@${opener} has no account here` }
+  }
+  const issues = [
+    issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
+    issue(2),
+    issue(3, { author: { login: 'eve' }, authorAssociation: 'MEMBER' }),
+    issue(4, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
+    issue(5, { author: null }),
+  ]
+  const look = (as: (opener: string) => Promise<CalledAs | undefined>) =>
+    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => [], calledAs: as })
+  const found = await look(calledAs)
+  assert.deepEqual(
+    found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
+    [{ for: 1, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 2 }, { for: 3 }, { for: 4, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 5 }],
+  )
+  // Asked once per opener, whoever opened none is not asked.
+  assert.deepEqual(asked, ['brillout', 'dani', 'eve'])
+  // Off a team, every issue is the project's own agent's, as before.
+  assert.deepEqual((await look(async () => undefined)).map(item => Object.keys(item).sort()), issues.map(() => ['for', 'text']))
 })
 
 test('answering: the issues the running answer-issue runs are for, oldest run first; an ended run, another command\'s run, or one for nothing is not answering', async () => {
