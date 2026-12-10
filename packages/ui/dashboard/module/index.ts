@@ -119,9 +119,11 @@ export interface ModuleHost {
   /**
    * Start a run in one project with this prompt, with the person's own picks (which tool, which
    * model, where it runs), and land on it, unless `land` is false: then the dashboard stays where
-   * it is, for a module that starts several runs in a row. Answers the run's id, or why there is none.
+   * it is, for a module that starts several runs in a row. With a `title`, the run goes by that name
+   * rather than one a small model makes of the prompt: a module that knows what the run is about
+   * (a ticket's title) names it. Answers the run's id, or why there is none.
    */
-  startRun(projectId: string, prompt: string, opts?: { land?: boolean }): Promise<StartRunResult>
+  startRun(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartRunResult>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
   configureRun(projectId: string, prompt: string): void
   /**

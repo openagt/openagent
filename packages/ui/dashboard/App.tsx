@@ -456,7 +456,7 @@ export function App() {
     openSettings: (entry, item) => showSettings(entry, item),
     settingsHref: settingsPath,
     startRun: async (inProject, prompt, opts) => {
-      const result = await sendStart(inProject, prompt, startPicks(preferences))
+      const result = await sendStart(inProject, prompt, { ...startPicks(preferences), ...(opts?.title !== undefined ? { title: opts.title } : {}) })
       if (!result.ok) return result
       // A module starting several runs in a row asks not to land (#1818): the rail still learns of the run.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)

@@ -50,6 +50,26 @@ test("onStart starts the run on this computer's host, in the project addressed, 
   }
 })
 
+test("a Start that names its run (a ticket's Start work, by the ticket's title) hands the host that name; one that names none leaves the naming to the host", async () => {
+  const home = await project()
+  const env = { ...process.env, XDG_CONFIG_HOME: join(home, 'cfg') }
+  await mkdir(env.XDG_CONFIG_HOME, { recursive: true })
+  const host = fakeHost()
+  const runtime = createProjectRuntime({ cwd: home, env, host })
+  try {
+    assert.deepEqual(await runtime.onStart('Work on tickets/2026-12-09_session-leftovers-shown.md. Do not start any other ticket.', { title: ' Sessions leave processes and files behind ' }), { ok: true, agentId: 'run-1' })
+    assert.equal(await host.requests[0]?.title, 'Sessions leave processes and files behind')
+    assert.deepEqual(await runtime.onStart('fix the login'), { ok: true, agentId: 'run-2' })
+    assert.equal(host.requests[1]?.title, undefined)
+    // A name is words: anything else is refused before the host is asked.
+    assert.deepEqual(await runtime.onStart('x', { title: '  ' }), { ok: false, error: 'A run is named in words.' })
+    assert.deepEqual(await runtime.onStart('x', { title: 7 as unknown as string }), { ok: false, error: 'A run is named in words.' })
+    assert.equal(host.requests.length, 2)
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('onStart refuses in words: an unknown project, a start the host refuses', async () => {
   const home = await project()
   const env = { ...process.env, XDG_CONFIG_HOME: join(home, 'cfg') }

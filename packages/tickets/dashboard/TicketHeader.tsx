@@ -93,9 +93,9 @@ export function TicketHeader({
   }, [ticket.file])
   // Which start is in flight, by its prompt: only that one spins.
   const [starting, setStarting] = useState<string | null>(null)
-  const start = async (prompt: string, failure: string) => {
+  const start = async (prompt: string, failure: string, title?: string) => {
     setStarting(prompt)
-    await run(() => host.startRun(projectId, prompt), failure)
+    await run(() => (title !== undefined ? host.startRun(projectId, prompt, { title }) : host.startRun(projectId, prompt)), failure)
     setStarting(null)
   }
   // The other tab is a page of the same ticket: a return from it goes where this one came from.
@@ -141,7 +141,7 @@ export function TicketHeader({
               ticket={ticket}
               busy={busy}
               starting={starting}
-              onStart={(prompt, failure) => void start(prompt, failure)}
+              onStart={(prompt, failure, title) => void start(prompt, failure, title)}
               onConfigure={prompt => host.configureRun(projectId, prompt)}
             />
           )}

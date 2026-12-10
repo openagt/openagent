@@ -84,6 +84,9 @@ test('a name that ends in the word "session" is the name before it', () => {
   assert.equal(titleOf('Session naming test', asked), undefined)
   // A session the person asked about keeps it.
   assert.equal(titleOf('Login session', 'keep the login session for a week'), 'Login session')
+  // So does one asked about in a file's name, its words joined by `_` and `-`: Haiku's answer, four
+  // times of four, for a ticket's Start work, which a `\b` before "session" after the `_` lost.
+  assert.equal(titleOf('Session leftovers ticket work', 'Work on tickets/2026-12-09_session-leftovers-shown.md. Do not start any other ticket.'), 'Session leftovers ticket work')
 })
 
 test('a sentence is no name, and neither is an empty answer: the run keeps the person\'s words', () => {

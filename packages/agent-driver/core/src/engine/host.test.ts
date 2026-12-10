@@ -122,6 +122,22 @@ test("a start hands the run the name its starter is asking for, in a file the ru
   }
 })
 
+test("a run whose Start brings its name goes by it from the start, and no naming session is asked", async () => {
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    const naming = { names: () => true, name: async (_dir: string, prompt: string) => (asked.push(prompt), 'Ticket work'), prepare: async () => {} }
+    const { host: here } = host({ naming })
+    const project = projectAt(repo)
+    const { id } = await here.start({ project, prompt: 'Work on tickets/2026-12-09_session-leftovers-shown.md. Do not start any other ticket.', options: {}, title: Promise.resolve('Sessions leave processes and files behind') })
+    await liveCard(repo, id, 'running', { pid: process.pid, host: HERE })
+    assert.equal((await here.list(project)).find(run => run.id === id)?.title, 'Sessions leave processes and files behind')
+    assert.deepEqual(asked, [])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a run whose options name no coding agent is on its profile\'s, else on the one picked for every next run, with that pick\'s model and effort', async () => {
   const repo = await testRepo()
   try {

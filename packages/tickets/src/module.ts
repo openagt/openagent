@@ -38,6 +38,29 @@ export function workOnTicketPrompt(file: string): string {
   return `Work on ${TICKETS_DIR}/${file}. Do not start any other ticket.`
 }
 
+/** The longest a run's name is: as long as a name a small model gives a run may be, about what a list row shows. */
+export const RUN_NAME_MAX = 60
+
+/** A clause's end in a title: a comma, a semicolon, a colon, a dash between words, or a bracket. */
+const CLAUSE_END = /\s*(?:[,;:(—–]|\s-\s)/g
+
+/**
+ * What a session started on a ticket is called: the ticket's own title. Its prompt names the
+ * ticket by its file ({@link workOnTicketPrompt}), and a name made of that read as a file name
+ * ("Work on ticket callers next words"), so the Start gives the run this one. A title too long for
+ * a row is cut after its longest first clauses that fit ("Sessions leave processes and files
+ * behind, and nothing shows them" is "Sessions leave processes and files behind"), or, with no such
+ * clause of three words or more, after its last word that fits, with an ellipsis.
+ */
+export function ticketRunName(title: string): string {
+  const whole = title.replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+  if (whole.length <= RUN_NAME_MAX) return whole
+  const clause = [...whole.matchAll(CLAUSE_END)].map(end => end.index).filter(at => at <= RUN_NAME_MAX).at(-1)
+  if (clause !== undefined && whole.slice(0, clause).split(' ').length >= 3) return whole.slice(0, clause)
+  const space = whole.lastIndexOf(' ', RUN_NAME_MAX - 1)
+  return `${whole.slice(0, space > 0 ? space : RUN_NAME_MAX - 1)}…`
+}
+
 /** A ticket's text below its `# ` title, which its page shows apart, as it shows the keys above the title; all of it when it has no title. */
 export function ticketBody(content: string): string {
   const lines = content.split('\n')
