@@ -45,6 +45,7 @@ export function remoteHostOf(remote: string): string | undefined {
 /**
  * What a person typed as a repository's address, read: `github.com/you/shop`, the same with
  * `https://` before it, `ssh://git@github.com/you/shop.git`, or `git@github.com:you/shop.git`.
+ * The address of a page of it reads as the repository: `github.com/you/shop/issues/3`.
  * Undefined for anything else: a folder on this disk, another kind of address, a name that could
  * be read as an option or lead out of the folder projects are cloned into. Pure, so the page can
  * tell an address from a search word as it is typed, before the daemon is asked anything.
@@ -61,13 +62,29 @@ export interface TypedRepository {
 const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i
 const SEGMENT = /^[a-z0-9_][a-z0-9._~-]*$/i
 const MAX_TYPED = 512
+/** The hosts where a repository is always `owner/name`: what follows is a page in it. */
+const TWO_PART_HOSTS = new Set(['github.com', 'bitbucket.org', 'codeberg.org'])
+
+/**
+ * The repository's path in a web address pasted from a page of it (#2681): an issue, a pull
+ * request, a file. Its query and fragment go; a `-` segment starts a GitLab page on any host, and
+ * no repository's path can hold one; where a repository is always `owner/name`, the rest is a page.
+ * Elsewhere the path is kept whole: a host with groups (`gitlab.example.com/team/sub/app`) could
+ * be read wrong.
+ */
+function pageless(host: string, path: string): string {
+  const segments = path.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/')
+  const page = segments.indexOf('-')
+  const kept = page === -1 ? segments : segments.slice(0, page)
+  return (TWO_PART_HOSTS.has(host.toLowerCase()) ? kept.slice(0, 2) : kept).join('/')
+}
 
 export function typedRepository(typed: string): TypedRepository | undefined {
   const said = typed.trim().replace(/\/+$/, '')
   if (!said || said.length > MAX_TYPED || /[\s\x00-\x1f\x7f]/.test(said)) return undefined
   const scp = /^([a-z0-9_][a-z0-9._-]*)@([^:/@]+):([^:].*)$/i.exec(said)
   const web = scp ? null : /^(?:(https|ssh):\/\/(?:([a-z0-9_][a-z0-9._-]*)@)?)?([^:/@]+)(?::(\d{1,5}))?\/(.+)$/i.exec(said)
-  const [host, rest] = scp ? [scp[2]!, scp[3]!] : web ? [web[3]!, web[5]!] : []
+  const [host, rest] = scp ? [scp[2]!, scp[3]!] : web ? [web[3]!, web[1]?.toLowerCase() === 'ssh' ? web[5]! : pageless(web[3]!, web[5]!)] : []
   if (host === undefined || rest === undefined || !HOST.test(host) || !host.includes('.')) return undefined
   const segments = rest.split('/')
   if (!segments.every(segment => SEGMENT.test(segment))) return undefined
