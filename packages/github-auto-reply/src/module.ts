@@ -14,13 +14,18 @@ export const BRINGS_COMMENTS =
  * it never answers a comment twice (vikejs/vike#3841). Said on every leg, the session hands it only
  * to a conversation that does not have it (#2527): a resume's has it, a fresh one does not. A run
  * started for a thread owes, from its start, the comments it was started for: they waited under
- * the thread's address, and the agent may answer one before any look sees the run.
+ * the thread's address and the account it works as, and the agent may answer one before any look sees the run.
  */
 async function bringsComments(ctx: RunContext): Promise<void> {
   const dir = ctx.project?.dir ?? sessionsHome()
   ctx.env[OWED_ENV] = owedPath(dir, ctx.id)
   ctx.context.push(BRINGS_COMMENTS)
-  if (ctx.resume === undefined && ctx.for !== undefined) await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
+  if (ctx.resume === undefined && ctx.for !== undefined) {
+    // Kept by the account the check started it as; with none, the account runs use, which the run's profile may have named since.
+    const account = ctx.options.github?.account
+    if (account !== undefined) await takeOwed(owedForPath(dir, ctx.for, account), owedPath(dir, ctx.id))
+    await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
+  }
 }
 
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
