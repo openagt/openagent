@@ -64,6 +64,15 @@ test("a full week said as Claude Code 2.1 words it for an added account resets a
   )
 })
 
+test('a week line with a "day N of 7" part, as Claude Code 2.1.341 prints it, resets at the part that says "resets"', () => {
+  const quota = parseQuotaReadout('Current week (all models): 69% used · day 5 of 7 · resets Dec 12 at 6am (Asia/Jerusalem)', Date.UTC(2026, 11, 10, 12))
+  assert.ok(quota.available)
+  // Asia/Jerusalem is UTC+2 in December.
+  assert.deepEqual(quota.windows, [
+    { label: 'Current week (all models)', kind: 'week', percentUsed: 69, resetsAtText: 'Dec 12 at 6am (Asia/Jerusalem)', resetsAt: Date.UTC(2026, 11, 12, 4) },
+  ])
+})
+
 test('a reset said as a time from then counts from the moment it was said; words of no known shape give no epoch', () => {
   const quota = parseQuotaReadout(['Current session: 100% used · resets in 2h 53m', 'Current week (all models): 40% used · resets in 45m', 'Current week (Fable): 5% used · resets soon'].join('\n'), READ_AT)
   assert.ok(quota.available)

@@ -25,7 +25,9 @@ const SAME_MOMENT_MS = 30_000
 const COST_READOUT = /^Total cost:/m
 
 /**
- * One `"<label>: <n>% used · resets <when>"` line.
+ * One `"<label>: <n>% used · resets <when>"` line. Of the `·` parts after the percentage, the
+ * reset is the one that starts with `resets`; the others, such as the `day 5 of 7` Claude Code
+ * 2.1.341 adds to the week, are ignored.
  *
  * Anchored and strict on `% used` immediately after the colon, because the same
  * readout carries lines that are shaped just closely enough to match a lazier
@@ -34,8 +36,8 @@ const COST_READOUT = /^Total cost:/m
  */
 const WINDOW_LINE = /^(.+?):\s+(\d+(?:\.\d+)?)% used(?:\s*·\s*(.+))?$/
 
-/** Strips the `resets` verb, which is prose framing rather than part of the value. */
-const RESETS_PREFIX = /^resets\s+/
+/** The `·` part that says when the window resets; its `resets` verb is prose framing rather than part of the value. */
+const RESETS_PART = /^resets\s+(.+)$/
 
 /** A reset said as a time from now: `in 2h 53m`, `in 1h`, `in 45m`, `in 1d 3h`. */
 const RESETS_IN = /^in\s+(?:(\d+)\s*d\s*)?(?:(\d+)\s*h\s*)?(?:(\d+)\s*m(?:in)?)?$/i
@@ -74,9 +76,12 @@ export function parseQuotaReadout(text: string, at: number = Date.now()): Driver
   for (const line of text.split('\n')) {
     const match = WINDOW_LINE.exec(line.trim())
     if (!match) continue
-    const [, label, percent, resets] = match
+    const [, label, percent, rest] = match
     if (label === undefined || percent === undefined) continue
-    const resetsAtText = resets?.replace(RESETS_PREFIX, '').trim()
+    const resetsAtText = rest
+      ?.split('·')
+      .map(part => RESETS_PART.exec(part.trim())?.[1]?.trim())
+      .find(text => text)
     const resetsAt = resetsAtText ? resetsAtOf(resetsAtText, at) : undefined
     windows.push({
       label,
