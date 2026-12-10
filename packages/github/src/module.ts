@@ -19,6 +19,7 @@ import type { GithubAccounts } from './cli.js'
 import { listRequests } from './requests.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
+import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
@@ -444,10 +445,17 @@ async function requestsOpenedOn(dir: string, { branches, since, author }: { bran
  * moved back to a branch takes its request back. The requests it opened on branches it left on the
  * way (`leftOn`: a session sent one task after another, each on a branch of its own, all in one
  * run) are earlier ones too, oldest first. The earlier ones are said whenever the run has had any,
- * so a list emptied by the work moving back is said too.
+ * so a list emptied by the work moving back is said too. Then the ones it opened from anywhere
+ * else, which it noted as it opened them ({@link readNotedRequests}).
  */
 async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<void> {
   await readCopyRequests(ctx, requestOfBranch, openedInCopy)
+  await readProjectRequest(ctx, requestOfBranch, leftOn)
+  await readNotedRequests(ctx)
+}
+
+/** The project's request of the run's branch, and the ones it opened before: see {@link readRequest}. */
+async function readProjectRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<void> {
   const branch = ctx.facts['git-branches']?.branch
   if (branch === undefined || !ctx.project) return
   const before = ctx.facts.github ?? {}
@@ -463,6 +471,31 @@ async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubD
     ...(named ? { pr: named } : {}),
     ...(before.earlierPrs !== undefined || earlier.length > 0 ? { earlierPrs: earlier } : {}),
     ...(before.copyPrs !== undefined ? { copyPrs: before.copyPrs } : {}),
+  }
+}
+
+/**
+ * The requests the run's agent opened with `github open` that no folder of the run's has, noted
+ * beside its log (`opened.ts`): from a clone it made outside its session (`/tmp/vike-react`), gone
+ * by now as often as not (#2664). One of another repository's is kept with the copies' (`copyPrs`),
+ * by its repository's name; one of the project's own, opened from a clone of it, with the ones the
+ * run opened before (`earlierPrs`). One the run's record names already stays where it is.
+ */
+async function readNotedRequests(ctx: RunContext): Promise<void> {
+  if (ctx.workspace === undefined) return
+  const noted = await readOpened(openedNoteIn(ctx.workspace, ctx.id))
+  if (noted.length === 0) return
+  const before = ctx.facts.github ?? {}
+  const named = new Set([before.pr?.url, ...(before.earlierPrs ?? []).map(pr => pr.url), ...(before.copyPrs ?? []).map(pr => pr.url)])
+  const fresh = noted.filter(pr => !named.has(pr.url))
+  if (fresh.length === 0) return
+  const home = ctx.project ? await homeUrlFor(ctx.project.dir).catch(() => undefined) : undefined
+  const own = fresh.filter(pr => isRequestOf(pr.url, home)).map(({ number, url }) => ({ number, url }))
+  const others = fresh.filter(pr => !isRequestOf(pr.url, home))
+  ctx.facts.github = {
+    ...before,
+    ...(own.length > 0 ? { earlierPrs: [...(before.earlierPrs ?? []), ...own] } : {}),
+    ...(others.length > 0 ? { copyPrs: keptByCopy(before.copyPrs ?? [], others) } : {}),
   }
 }
 

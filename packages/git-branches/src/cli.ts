@@ -9,6 +9,7 @@ import { branchPushed, currentBranch, isWorktreeRoot, projectRoot, worktreeBranc
 import { nameBranch, type NameBranchRefusal } from './name.js'
 import { createCheckout, attachCheckout } from './checkout.js'
 import { markRunBranch } from './run-branch.js'
+import { sessionFolder } from './sessions.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { pushBranchByName, pushCheckout, type PushOutcome } from './push.js'
 import { mergeBranch, type MergeOutcome } from './merge.js'
@@ -39,7 +40,7 @@ ${helpRows([
   ['create <id> [--base <ref>]', 'a checkout for agent <id>, on a fresh branch agent-<id>; a <ref> of refs/remotes/origin/<branch> is fetched first'],
   ['attach <id> <branch> [--base <ref>]', 'a checkout for agent <id>, on an existing branch; one that is gone starts again from <ref>'],
   ['name <name>', `rename this checkout's branch to agent-<name>; prints the name it got`],
-  ['status [path]', `the checkout's branch, whether it is clean, whether it is on the remote`],
+  ['status [path]', `the checkout's branch, whether it is clean, whether it is on the remote, and in a session OpenAgent started, its folder (sessionFolder), where a repository other than the project is cloned to be worked on`],
   ['show [--from <commit>] <branch>...', 'what each branch holds and where it stands: its commits and files beyond the base, whether it is pushed, merged, and what its checkout left uncommitted; measured from <commit>, the one the branches started from, in place of the default branch; a full commit id in place of a branch is read as a branch that ends there'],
   ['ahead [--from <commit>] <branch>...', 'how many commits of its own each branch has beyond the base, whether it is pushed or was and is gone from origin, whether it is merged, how many paths its checkout left uncommitted: no file lists, every branch in one read'],
   ['push [--branch <b>]', `push this checkout's branch, or branch <b>, to origin; a dirty checkout is refused`],
@@ -78,6 +79,16 @@ async function markedForRun<T extends { branch: string }>(repo: string, made: T,
   return made
 }
 
+/**
+ * The folder of the session OpenAgent started this agent in (`AGENT_ID`), where its copies of other
+ * repositories are: one cloned there is the session's, its work and its pull requests read and shown
+ * with the session's, where a clone in `/tmp` is no one's (#2664). None outside a session.
+ */
+function sessionFolderOf(env: NodeJS.ProcessEnv): { sessionFolder?: string } {
+  const id = env[AGENT_ID_ENV]?.trim()
+  return id && isSafeAgentId(id) ? { sessionFolder: sessionFolder(sessionsHome(), id) } : {}
+}
+
 const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async create(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 1)
@@ -111,7 +122,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     const branch = await currentBranch(path, git)
     const clean = await worktreeClean(path, git)
     const onRemote = branch ? await branchPushed(await projectRoot(path, git), branch, git) : false
-    return { ok: true, path, ...(branch ? { branch } : {}), clean, onRemote }
+    return { ok: true, path, ...(branch ? { branch } : {}), clean, onRemote, ...sessionFolderOf(process.env) }
   },
 
   async show(args, cwd, git) {

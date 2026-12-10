@@ -496,3 +496,51 @@ test("a run whose fork GitHub would not bring up to the project for want of the 
   await stepOf("push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", { onGithub: async () => true, pushTarget: async () => ({ ok: true, fork: 'brillout-agent/vike', behind: 'gh: There are merge conflicts (HTTP 409)' }) }).run(other)
   assert.match(other.context.join('\n'), /The fork could not be brought up to the project: gh: There are merge conflicts \(HTTP 409\)\./)
 })
+
+test("the requests the agent noted as it opened them from a clone outside its session go on its record when its turn ends, though the clone is gone: another repository's with its copies', by its name, the project's own with its earlier ones (#2664)", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, mkdir, rm, writeFile } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = await mkdtemp(join(tmpdir(), 'noted-prs-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = join(dir, 'config')
+  try {
+    const project = join(dir, 'vike')
+    await mkdir(project)
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: project })
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/vikejs/vike.git'], { cwd: project })
+    const workspace = join(dir, 'checkout')
+    await mkdir(join(workspace, '.openagent'), { recursive: true })
+    const PR_3872 = { number: 3872, url: 'https://github.com/vikejs/vike/pull/3872' }
+    const noted = [
+      { repo: 'vike-react', number: 263, url: 'https://github.com/vikejs/vike-react/pull/263', branch: 'assets' },
+      { repo: 'vike-vue', number: 250, url: 'https://github.com/vikejs/vike-vue/pull/250', branch: 'assets' },
+      { repo: 'vike', number: 3873, url: 'https://github.com/vikejs/vike/pull/3873', branch: 'bump' },
+      { repo: 'vike', ...PR_3872, branch: 'agent-assets' },
+      { repo: 'vike-react', number: 264, url: 'https://github.com/vikejs/vike-react/pull/264', branch: 'bump' },
+    ]
+    await writeFile(join(workspace, '.openagent', 'r9.github-opened.jsonl'), noted.map(pr => JSON.stringify(pr) + '\n').join('') + 'not json\n')
+    const ctx = fakeRun({ id: 'r9', project: { id: 'vike', name: 'vike', dir: project }, workspace, facts: { 'git-branches': { branch: 'agent-assets' } } })
+    await stepOf('read the pull request back', { requestOfBranch: async (at, branch) => (at === project && branch === 'agent-assets' ? PR_3872 : undefined) }).run(ctx)
+    assert.deepEqual(ctx.facts.github, {
+      pr: PR_3872,
+      earlierPrs: [{ number: 3873, url: 'https://github.com/vikejs/vike/pull/3873' }],
+      copyPrs: [noted[0], noted[4], noted[1]],
+    })
+
+    // The next turn's read keeps them, each once.
+    await stepOf('read the pull request back', { requestOfBranch: async (at, branch) => (at === project && branch === 'agent-assets' ? PR_3872 : undefined) }).run(ctx)
+    assert.deepEqual(ctx.facts.github?.earlierPrs?.map(pr => pr.number), [3873])
+    assert.deepEqual(ctx.facts.github?.copyPrs?.map(pr => pr.number), [263, 264, 250])
+
+    // A session with no project: every one is another repository's.
+    const alone = fakeRun({ id: 'r9', workspace, facts: {} })
+    await stepOf('read the pull request back').run(alone)
+    assert.deepEqual(alone.facts.github?.copyPrs?.map(pr => `${pr.repo}#${pr.number}`), ['vike-react#263', 'vike-react#264', 'vike-vue#250', 'vike#3872', 'vike#3873'])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    await rm(dir, { recursive: true, force: true })
+  }
+})

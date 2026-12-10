@@ -3,14 +3,27 @@ import { test } from 'node:test'
 import type { PullRequestRead, RunFound } from '@openagt/hooks'
 import { rpcHost } from '@openagt/hooks/testing'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cachedPrStates, cachedPrsForBranch } from './pulls.js'
+import { cliWiring } from './host-accounts.js'
 import type { Request } from './requests.js'
 import { runPrs } from './server.js'
 
 // The run's pull requests, as the row above its message box shows them.
+
+/** A repository with no folder here is read at GitHub by its name (`requests --repo`): gh is scripted, as the account runs use, and says what each was asked. */
+const ghAsked: string[] = []
+const GH_LISTS: Record<string, unknown[]> = {}
+cliWiring.deps = {
+  gh: async args => {
+    const repo = args[args.indexOf('--repo') + 1]!
+    ghAsked.push(repo)
+    return JSON.stringify(GH_LISTS[repo] ?? [])
+  },
+  env: { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' },
+}
 
 const RUN = '2026-11-26T00-43-44-681Z'
 const found = (record: Record<string, unknown>): RunFound => ({ record: { status: 'done', ...record } }) as unknown as RunFound
@@ -107,5 +120,37 @@ test("a working session's requests from any branch of its copies are its own as 
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before
     rmSync(config, { recursive: true, force: true })
+  }
+})
+
+test("a working session's requests opened from a clone outside it are its own as soon as each is opened, as it noted them: another repository's read at GitHub by its name, the project's own with its earlier ones (#2664)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'run-prs-noted-'))
+  try {
+    execFileSync('git', ['init', '-q', '-b', 'agent-assets'], { cwd: dir })
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/vikejs/vike.git'], { cwd: dir })
+    mkdirSync(join(dir, '.openagent'))
+    const react = { repo: 'vike-react', number: 263, url: 'https://github.com/vikejs/vike-react/pull/263', branch: 'assets' }
+    const own = { repo: 'vike', number: 3873, url: 'https://github.com/vikejs/vike/pull/3873', branch: 'bump' }
+    writeFileSync(join(dir, '.openagent', `${RUN}.github-opened.jsonl`), [react, own].map(pr => JSON.stringify(pr) + '\n').join(''))
+    const row = (pr: typeof react) => ({ number: pr.number, url: pr.url, state: 'OPEN', title: 'Bump', isDraft: false, headRefName: pr.branch, headRefOid: '', createdAt: '2026-12-09T16:00:00Z' })
+    GH_LISTS['vikejs/vike-react'] = [row(react)]
+    await cachedPrStates(dir, async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...row(own), state: 'open' as const, title: 'Bump', draft: false, branch: own.branch, head: '' }] }) }))
+    const told: PullRequestRead[][] = []
+    const record = { status: 'running', startedAt: '2026-12-09T15:09:32.276Z', branch: 'agent-assets' }
+    const working = rpcHost({ root: dir, run: async () => ({ checkout: dir, ...found(record) }), pullRequestsRead: prs => void told.push([...prs]) })
+    assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => pr.number), [3873, 263])
+    assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
+    // Read again, each stands as GitHub said, and the dashboard is told both are the run's.
+    assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
+      [3873, 'open'],
+      [263, 'open'],
+    ])
+    const theirs = (told.at(-1) ?? []).filter(pr => pr.run !== undefined).map(pr => [pr.number, pr.repo, pr.run])
+    assert.deepEqual(theirs.sort(), [
+      [263, 'vike-react', RUN],
+      [3873, undefined, RUN],
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

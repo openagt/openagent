@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,6 +11,7 @@ import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { ASSETS_URL, bylineOf, startedIn, writerOf } from './comment.js'
+import { readOpened } from './opened.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
 // person on stderr, an exit code that says refusal or usage error. gh is scripted throughout.
@@ -61,6 +62,11 @@ test('requests: the flags become one gh listing, the rows come back as requests,
   const some = await run('/r', ['requests', '--branch', 'agent-x', '--state', 'merged', '--since', '2026-09-22T00:00:00Z'], { gh })
   assert.deepEqual(asked[1]!.slice(0, 6), ['pr', 'list', '--state', 'merged', '--head', 'agent-x'])
   assert.deepEqual((some.out as { number: number }[]).map(r => r.number), [8])
+
+  // Another repository's, by its name on GitHub, wherever it is asked from: one with no folder here.
+  await run('/r', ['requests', '--repo', 'vikejs/vike-react'], { gh })
+  assert.deepEqual(asked[2]!.slice(0, 6), ['pr', 'list', '--repo', 'vikejs/vike-react', '--state', 'all'])
+  assert.equal((await run('/r', ['requests', '--repo', 'vike-react'], { gh })).code, 2)
 
   const failed = await run('/r', ['requests'], { gh: async () => Promise.reject(new Error('gh: not logged in')) })
   assert.equal(failed.code, 1)
@@ -155,6 +161,51 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
     await rm(config, { recursive: true, force: true })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("open, in an agent's run, from a clone outside its session: the request is noted beside the run's log, once, so the session lists it after the clone is gone (#2664)", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  const git = nodeGitRunner()
+  try {
+    const clone = join(dir, 'vike-react')
+    mkdirSync(clone)
+    await git(['init', '-q', '-b', 'bump'], clone)
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'bump'], clone)
+    const live = join(dir, 'checkout', '.openagent')
+    mkdirSync(live, { recursive: true })
+    const env = { AGENT_DIARY: join(live, 'r9.jsonl') }
+    const note = join(live, 'r9.github-opened.jsonl')
+    const listed: string[] = []
+    const gh: GhRunner = async args => {
+      if (args[1] === 'list') return JSON.stringify(listed.map(url => row({ url, number: Number(url.split('/').at(-1)), headRefName: 'bump' })))
+      if (args[1] === 'create') {
+        const url = args.includes('--draft') ? 'https://github.com/vikejs/vike-vue/pull/250' : 'https://github.com/vikejs/vike-react/pull/263'
+        listed.push(url)
+        return `${url}\n`
+      }
+      throw new Error(`unexpected ${args.join(' ')}`)
+    }
+    assert.equal((await run(clone, ['open', '--title=Bump'], { gh, env })).code, 0)
+    // Opened again, it is answered as it is, and noted once.
+    assert.equal((await run(clone, ['open', '--title=Bump'], { gh, env })).code, 0)
+    listed.length = 0
+    assert.equal((await run(clone, ['open', '--title=Bump', '--draft'], { gh, env })).code, 0)
+    const lines = (await readFile(note, 'utf8')).trim().split('\n').map(line => JSON.parse(line) as unknown)
+    assert.deepEqual(lines, [
+      { repo: 'vike-react', number: 263, url: 'https://github.com/vikejs/vike-react/pull/263', branch: 'bump' },
+      { repo: 'vike-vue', number: 250, url: 'https://github.com/vikejs/vike-vue/pull/250', branch: 'bump' },
+    ])
+    assert.deepEqual(await readOpened(note), lines)
+
+    // A press of the dashboard's records its request itself, and a person's open is no run's: neither is noted.
+    listed.length = 0
+    await run(clone, ['open', '--title=Bump'], { gh, env, writer: { run: 'r9' } })
+    listed.length = 0
+    await run(clone, ['open', '--title=Bump'], { gh })
+    assert.equal((await readOpened(note)).length, 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

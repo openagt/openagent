@@ -19,7 +19,7 @@ branches status
 
 It prints JSON; `branch` is the branch you are on.
 
-**A branch starting with `agent-`.** Its checkout is your whole workspace: read and write only there. Dependency files and skill folders are links to the user's copies: never edit them. If something you need is outside your checkout, say so and stop.
+**A branch starting with `agent-`.** Its checkout is your whole workspace: read and write only there, and in the other repositories you bring into your session (below). Dependency files and skill folders are links to the user's copies: never edit them. If something you need is outside your checkout, say so and stop.
 
 Before your first change, name the session with `[a-z0-9-]+`, starting with a letter or digit, saying what the work is, unless your branch already differs from `path`'s last segment: then it is named, keep it.
 
@@ -36,6 +36,10 @@ git switch -c agent-<name>
 ```
 
 From then on, work as on an `agent-` branch; nothing in a plain clone is a link.
+
+## Another repository
+
+When the work needs a repository other than the project, such as a neighbouring one the project goes with, bring it into your session, never clone it into `/tmp` or anywhere else: OpenAgent shows your session's work and pull requests only from your checkout and your session's folder. One of the person's projects you were handed: `branches add <project>`. Any other: clone it into your session's folder (`sessionFolder` in `branches status`), under the repository's name, and work there on a branch of your own, `agent-<name>`.
 
 ## Commit as you go
 
