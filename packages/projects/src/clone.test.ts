@@ -47,8 +47,6 @@ test('what is no repository\'s address is none: a folder, another kind of addres
     'github.com/ada/.git',
     'github.com/../../etc',
     'github.com/ada/-rf',
-    'github.com/ada/shop?x=1',
-    'github.com/ada/shop#main',
     'github.com/ada/sh op',
     'github.com/ada/shop\nmore',
     'git@github.com:-oProxyCommand=x/shop',
@@ -58,6 +56,10 @@ test('what is no repository\'s address is none: a folder, another kind of addres
   }
   assert.deepEqual(cloneTargetOf('ada/shop', HOME), { ok: false, error: '"ada/shop" is not a repository\'s address. One looks like github.com/you/project.' })
   assert.deepEqual(cloneTargetOf('github.com/ada/shop', HOME), { ok: true, address: 'github.com/ada/shop', path: '/home/ada/projects/shop' })
+  // A page's address is its repository's (#2681): what follows the path never reaches git.
+  for (const typed of ['github.com/ada/shop?x=1', 'github.com/ada/shop#main', 'https://github.com/ada/shop/issues/50']) {
+    assert.deepEqual(cloneTarget(typed, HOME), { url: 'https://github.com/ada/shop', address: 'github.com/ada/shop', path: '/home/ada/projects/shop' }, typed)
+  }
 })
 
 /** A git that clones nothing from anywhere: it makes the folder a repository whose origin is the address it was given. */
