@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
 import type { LeftRun } from '../src/engine/left-running.js'
 import { LeftPart, LeftRunningCard } from './LeftRunning.js'
-import { isOld, openAddress, OLD_MS, shortCommand } from './left-running.js'
+import { isOld, keptRuns, openAddress, OLD_MS, shortCommand } from './left-running.js'
 
 // What sessions left running on this computer (#2608): a session's Activity part, the Overview's
 // card with what an agent waits on in the background too, and their Open and Stop.
@@ -28,7 +28,7 @@ function hostWith(runs: LeftRun[]) {
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'leftRunning') {
       const only = (input as { agentId?: string }).agentId
-      return { ok: true, output: runs.filter(run => only === undefined || run.runId === only) }
+      return { ok: true, output: { runs: runs.filter(run => only === undefined || run.runId === only), unread: [] } }
     }
     if (name === 'stopLeftRunning') {
       stops.push(input)
@@ -120,4 +120,47 @@ test("with a project picked, the card shows that project's sessions alone; with 
   const { container } = renderWithHost(<LeftRunningCard projects={[]} />, empty.host)
   await waitFor(() => expect(empty.callComputer).toHaveBeenCalled())
   expect(container.textContent).toBe('')
+})
+
+test('what was shown stays while a read cannot read its session; it goes once a read says so', () => {
+  const [working, ended] = [RUNS[0]!, RUNS[1]!]
+  const shown = [working, ended]
+  // The ended session's record being written: unread this time, kept as it was shown.
+  expect(keptRuns(shown, { runs: [working], unread: [ENDED] })).toEqual([working, ended])
+  // Read, and nothing left of it; or nothing of it runs any more: gone.
+  expect(keptRuns(shown, { runs: [working], unread: [] })).toEqual([working])
+  // A session never shown is not made up from an unread one.
+  expect(keptRuns([], { runs: [], unread: [ENDED] })).toEqual([])
+  // A read that has the session again says how it stands now.
+  const stopped = { ...ended, processes: [SERVER] }
+  expect(keptRuns(shown, { runs: [working, stopped], unread: [] })).toEqual([working, stopped])
+})
+
+test('the card does not flicker: a read that fails, or cannot read a session for a moment, keeps its rows; a read that has it gone takes them away', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const answers: (ModuleCallResult | 'fail')[] = [
+      { ok: true, output: { runs: [RUNS[1]!], unread: [] } },
+      'fail',
+      { ok: true, output: { runs: [], unread: [ENDED] } },
+      { ok: true, output: { runs: [], unread: [] } },
+    ]
+    let at = 0
+    const callComputer = vi.fn(async (): Promise<ModuleCallResult> => {
+      const answer = answers[Math.min(at++, answers.length - 1)]!
+      if (answer === 'fail') throw new Error('OpenAgent is restarting')
+      return answer
+    })
+    renderWithHost(<LeftRunningCard projects={[]} />, fakeHost('@openagt/agent-driver', { callComputer }))
+    await screen.findByText('python3 -m http.server 8765')
+    for (const read of [2, 3]) {
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
+      await waitFor(() => expect(callComputer).toHaveBeenCalledTimes(read))
+      expect(screen.getByText('python3 -m http.server 8765')).toBeTruthy()
+    }
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
+    await waitFor(() => expect(screen.queryByText('python3 -m http.server 8765')).toBeNull())
+  } finally {
+    vi.useRealTimers()
+  }
 })

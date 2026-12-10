@@ -15,7 +15,7 @@ import { isRunId } from './record.js'
 import { scanProcesses, type SeenProcess } from './leftovers.js'
 import { lowDisks, type LowDisk } from './disk.js'
 import { checkoutsOf } from '@openagt/projects'
-import { leftRunning as leftRunningHere, stopLeft, type LeftRun, type RunPlace } from './engine/left-running.js'
+import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftRun, type RunPlace } from './engine/left-running.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
@@ -26,7 +26,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // agent needs to run here, and its newer versions; the images a message box keeps for its message;
 // what sessions left running here, and a disk almost full (#2608).
 
-export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRun, LowDisk }
+export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -173,12 +173,12 @@ function recentScan(): Promise<SeenProcess[]> {
 
 /**
  * What the sessions of this computer left running (#2608): each session's processes that live on
- * outside its run's own, and what its agent waits on in the background while it works; with
- * `agentId`, that session's alone: `leftRunning`.
+ * outside its run's own, and what its agent waits on in the background while it works, and the
+ * sessions it could not read this time; with `agentId`, that session's alone: `leftRunning`.
  */
-export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRun[]> => {
+export const leftRunning = read(async (host: RpcComputerHost, input: { agentId?: string }): Promise<LeftRead> => {
   const only = typeof input?.agentId === 'string' ? input.agentId : undefined
-  if (only !== undefined && !isRunId(only)) return []
+  if (only !== undefined && !isRunId(only)) return { runs: [], unread: [] }
   return leftRunningHere(await runPlaces(host), only, { scan: recentScan })
 })
 

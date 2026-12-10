@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Globe, Loader2, SquareTerminal } from 'lucide-react'
 import {
   ActivityPart,
@@ -20,7 +20,7 @@ import {
   type UiRunProps,
 } from '@openagt/ui/module'
 import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
-import { isOld, openAddress, portsSaid, shortCommand } from './left-running.js'
+import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'
 import { server } from './reads.js'
 
 // What sessions leave running on this computer (#2608), shown rather than killed: a server started
@@ -36,9 +36,22 @@ const EVERY_MS = 10_000
 
 const NONE: LeftRun[] = []
 
-/** What the sessions left running, or with `agentId` that session's alone, looked at again every {@link EVERY_MS}. */
+/**
+ * What the sessions left running, or with `agentId` that session's alone, looked at again every
+ * {@link EVERY_MS}. What was shown stays until a read says it is gone ({@link keptRuns}): a read
+ * still under way or failed changes nothing, and one that could not read a session keeps its rows.
+ */
 function useLeftRunning(host: ModuleHost, agentId?: string) {
-  return usePolled<LeftRun[]>(() => server(host).leftRunning(agentId !== undefined ? { agentId } : {}), NONE, EVERY_MS, [agentId], { remember: `agent-driver:left:${agentId ?? ''}` })
+  const shown = useRef<LeftRun[]>(NONE)
+  const polled = usePolled<LeftRun[]>(
+    async () => keptRuns(shown.current, await server(host).leftRunning(agentId !== undefined ? { agentId } : {})),
+    NONE,
+    EVERY_MS,
+    [agentId],
+    { remember: `agent-driver:left:${agentId ?? ''}` },
+  )
+  shown.current = polled.value
+  return polled
 }
 
 /** Its Open: the server's page in a new tab, where this browser can reach it. */

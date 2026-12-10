@@ -162,3 +162,14 @@ test('a real process carrying a run mark is found, and a stop ends it', async ()
     sleep.kill('SIGKILL')
   }
 })
+
+test('no /proc is nothing running; a /proc that cannot be read is a failed look, never taken for nothing', async () => {
+  assert.deepEqual(await scanProcesses({ root: join(tmpdir(), 'no-such-proc-2608'), ticksPerSecond: 100 }), [])
+  const root = await mkdtemp(join(tmpdir(), 'proc-'))
+  try {
+    await writeFile(join(root, 'stat'), 'cpu 1 2 3\n')
+    await assert.rejects(() => scanProcesses({ root, ticksPerSecond: 100 }), /no boot time/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
