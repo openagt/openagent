@@ -126,7 +126,6 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
     [
       [BEFORE, '@dani opened it (https://github.com/o/r/pull/1):\n/agent Have a look.'],
       [AFTER, '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why this name?'],
-      [AFTER, '@rom commented (https://github.com/o/r/pull/1#c-rom):\nAsk `/agent`, it knows.'],
       ['2026-10-19T12:00:00Z', '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Edited in.'],
       [AFTER, '@rom requested changes (u-r1):\n/agent the loop is wrong'],
       [AFTER, '@rom on src/a.ts line 12 (https://github.com/o/r/pull/1#c-rom):\n/agent Off by one.'],
@@ -138,6 +137,7 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
     [
       '@rom commented (https://github.com/o/r/pull/1#c-rom):\nNice name, though.',
       '@rom commented (https://github.com/o/r/pull/1#c-rom):\nSee src/agent and the /agents folder, or foo/agent.',
+      '@rom commented (https://github.com/o/r/pull/1#c-rom):\nAsk `/agent`, it knows.',
       '@rom on src/a.ts line 14 (https://github.com/o/r/pull/1#c-rom):\nNit.',
       '@dani reviewed (u-r3):\nLooks fine, one question.',
     ],
@@ -220,6 +220,34 @@ test("a maintainer's @ of a person's own account calls nobody, even when this Op
   const read = (login: string) => parseThreads(answer([], [issue(2665, { body: body(login), createdAt: AFTER })]), { agents: ['suleimansh', 'suleimansh-agent'], people: ['SuleimanSh'] })[0]!
   assert.deepEqual(read('suleimansh').calls, [])
   assert.deepEqual(read('suleimansh-agent').calls.map(c => c.named), ['suleimansh-agent'])
+})
+
+test("a call inside code or a quote is no call, as GitHub makes no mention there: a code span, a fenced block, an HTML comment, a quoted line; one beside them is (#2671)", () => {
+  const agents = ['brillout-agent', 'suleimansh-agent']
+  const words = [
+    'Why did `@brillout-agent` react?',
+    'Run ``/agent `x` `` to call it.',
+    '```\n@brillout-agent fix it\n```',
+    '~~~~md\n/agent\n~~~\n@brillout-agent still code\n~~~~',
+    '- a list\n  ```sh\n  /agent\n  ```',
+    '<!-- @brillout-agent later -->Nothing yet.',
+    '> @brillout-agent fix it\n\nAs they said.',
+    '```\nnever closed @brillout-agent',
+    '@suleimansh-agent Why did `@brillout-agent` react to this?',
+    'Some `code`, then /agent go.',
+    'A stray ` then @brillout-agent fix it',
+    '```js ``` @brillout-agent fix it',
+  ]
+  const [read] = parseThreads(answer([], [issue(2671, { comments: { nodes: words.map((body, i) => comment('brillout', body, AFTER, 'MEMBER', `C-${i}`)) } })]), { agents })
+  assert.deepEqual(read!.calls.map(c => [c.body, c.named]), [
+    ['@suleimansh-agent Why did `@brillout-agent` react to this?', 'suleimansh-agent'],
+    ['Some `code`, then /agent go.', undefined],
+    ['A stray ` then @brillout-agent fix it', 'brillout-agent'],
+    ['```js ``` @brillout-agent fix it', 'brillout-agent'],
+  ])
+  assert.deepEqual(read!.talk.map(c => c.body), words.slice(0, 8), 'each said as written')
+  const body = 'It counts `@brillout-agent` anywhere in the text.'
+  assert.deepEqual(parseThreads(answer([], [issue(2671, { body, createdAt: AFTER })]), { agents })[0]!.calls, [], "an issue's text that names the account in code calls nobody")
 })
 
 test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, or a 👀 from before an edit, takes nothing; known taken, it is not asked again (#2665)", async () => {

@@ -1,6 +1,6 @@
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, MENTION, callable, named } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -97,7 +97,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && (MENTION.test(body) || named(body, callable(agents, people)) !== undefined))) return []
+    if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && callIn(body, callable(agents, people)) !== undefined)) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
     return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.` }]

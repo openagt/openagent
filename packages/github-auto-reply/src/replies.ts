@@ -79,7 +79,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * - on an issue, and on a pull request that is not the agent's own (a person's, an outside
  *   contributor's, one an agent was called on): its text, a comment, a review or a line comment
  *   that calls the agent: `/agent`, a word of its own anywhere in it, or `@` and the login of one of
- *   OpenAgent's GitHub accounts, as people call a person (vikejs/vike#3832); a run started for such
+ *   OpenAgent's GitHub accounts, as people call a person (vikejs/vike#3832), in its prose: not in
+ *   code nor a quoted line, where GitHub makes no mention (#2671); a run started for such
  *   a call works as the account it named. Never a person's own account, one of this OpenAgent's
  *   people's logins (`peopleLogins`) signed in here: an `@` of it names the person, and would call
  *   every OpenAgent signed in as them (#2665). Other words are people talking, but for the words of
@@ -208,6 +209,38 @@ export const AGENT_MARK = '🤖'
 /** The word that calls the agent: `/agent` with nothing of a word or a path on either side. */
 export const MENTION = /(?<![\w/])\/agent(?![\w/-])/
 
+/** A fence's opening or closing line: three backticks or tildes or more, maybe indented (in a list), and its info string. */
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/
+
+/**
+ * What of `body` GitHub reads as prose, the rest blanked: fenced code blocks, code spans, HTML
+ * comments and quoted lines (`> `). GitHub makes no mention of an `@login` inside code (#2671: the
+ * issue quoted `` `@brillout-agent` `` and started a run as it), nor do people call the agent by
+ * quoting someone's call.
+ */
+export function prose(body: string): string {
+  const lines: string[] = []
+  let fence: { char: string; length: number } | undefined
+  for (const line of body.split('\n')) {
+    const fenced = FENCE.exec(line)
+    if (fence !== undefined) {
+      // A fence closes with a line of its own character, at least as long, and nothing after it.
+      if (fenced !== null && fenced[1]![0] === fence.char && fenced[1]!.length >= fence.length && fenced[2]!.trim() === '') fence = undefined
+      lines.push('')
+    } else if (fenced !== null && !(fenced[1]![0] === '`' && fenced[2]!.includes('`'))) {
+      fence = { char: fenced[1]![0]!, length: fenced[1]!.length }
+      lines.push('')
+    } else lines.push(/^\s*>/.test(line) ? '' : line)
+  }
+  return (
+    lines
+      .join('\n')
+      // A code span: a run of backticks, to the next run of exactly as many.
+      .replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' ')
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, ' ')
+  )
+}
+
 /** The first of OpenAgent's GitHub logins, `agents`, that `body` names as GitHub mentions someone: `@login`, not inside an address nor a team's `@org/team`. */
 export function named(body: string, agents: readonly string[]): string | undefined {
   for (const [, login] of body.matchAll(/(?<![\w@/.-])@([A-Za-z0-9][A-Za-z0-9-]*)(?![\w/-])/g)) {
@@ -215,6 +248,13 @@ export function named(body: string, agents: readonly string[]): string | undefin
     if (agent !== undefined) return agent
   }
   return undefined
+}
+
+/** Whether `body` calls the agent in its prose ({@link prose}), with `/agent` or by naming one of `agents`, and which it names. */
+export function callIn(body: string, agents: readonly string[]): { named?: string } | undefined {
+  const said = prose(body)
+  const account = named(said, agents)
+  return account !== undefined ? { named: account } : MENTION.test(said) ? {} : undefined
 }
 
 /** A check's ending that is red. */
@@ -384,8 +424,8 @@ const seen = (node: Node): { seen?: string } => (text(node['id']) !== undefined 
 function maintainers(node: Node, agents: readonly string[]): { body: string; call: boolean; named?: string } | undefined {
   const body = text(node['body'])?.trim()
   if (!body || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
-  const account = named(body, agents)
-  return { body, call: account !== undefined || MENTION.test(body), ...(account !== undefined ? { named: account } : {}) }
+  const call = callIn(body, agents)
+  return { body, call: call !== undefined, ...(call?.named !== undefined ? { named: call.named } : {}) }
 }
 
 /** A thread's maintainers' words, by whether they call the agent, and what agents wrote there. */
