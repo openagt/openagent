@@ -698,9 +698,9 @@ describe('the Automations page: its rows', () => {
 
   test('a project with nothing to list says so, the same whether or not its scheduler ever looked: the rows are read from its files; one whose scheduler cannot be read says why, and offers no "New automation"', async () => {
     const answers: Record<string, ModuleCommandResult> = {
-      p1: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, spendOffset: 7, schedule: [], unreadable: [] } },
+      p1: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, schedule: [], unreadable: [] } },
       p2: { ok: false, error: 'not inside a git repository' },
-      p3: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, spendOffset: 7, schedule: [], unreadable: [], lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], schedule: [], note: 'no skill of this project schedules a command' } } },
+      p3: { ok: true, output: { ok: true, on: true, keepAlive: false, running: true, schedule: [], unreadable: [], lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], schedule: [], note: 'no skill of this project schedules a command' } } },
     }
     const { host } = hostAnswering(projectId => answers[projectId]!)
     show(host, [GEMSTACK, OTHER, { id: 'p3', name: 'third', remote: 'github.com/me/project' }])
@@ -2457,7 +2457,7 @@ describe("the rows are the project's files as they stand", () => {
     const made = { command: 'answer-replies', every: '1d', description: 'Answer each new reply.', editable: true }
     const { host } = hostAnswering((_, args) => {
       // No scheduler runs here, and none ever looked: there is no last tick to list anything.
-      if (args[0] === 'status') return { ok: true, output: { ok: true, on: false, keepAlive: false, running: false, spendOffset: 7, schedule: added ? [...STATUS.schedule, made] : STATUS.schedule, unreadable: [] } }
+      if (args[0] === 'status') return { ok: true, output: { ok: true, on: false, keepAlive: false, running: false, schedule: added ? [...STATUS.schedule, made] : STATUS.schedule, unreadable: [] } }
       if (args[0] === 'add') added = true
       return { ok: true, output: args[0] === 'add' ? { ok: true, command: 'answer-replies', file: '.claude/skills/answer-replies/SKILL.md', startsFrom: 'origin/main' } : { ok: true } }
     })

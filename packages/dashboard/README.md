@@ -99,10 +99,12 @@ to keep running, and within a minute of the plugin being switched off.
 
 A package's own settings are no hook. The scheduler's are the scheduler package's own part of
 the dashboard: its Automations page holds a switch, a pace, a number of agents at once and a
-publish pick per scheduled command, its Settings entry holds how far past the quota boundary
-it may start unattended work, and the handle on the usage bar is its stop line. That part reads
-them through the package's server part, as `scheduler status` says them, and saves them with
-`scheduler offset`, `switch`, `pace`, `agents`, `agent`, `model` and `publish`.
+publish pick per scheduled command, and its Settings entry and the handle on the Overview's
+usage card hold each person's stop line: how far past the quota boundary unattended work may
+start on each of their accounts, whoever's run takes the account. That part reads them through
+the package's server part, as `scheduler status` says them, and saves them with `scheduler
+switch`, `pace`, `agents`, `agent`, `model` and `publish`; the line, a person's own setting, is
+read and saved by the server part itself.
 
 The dashboard is a **projection of the agent's own files**. The agent's tool keeps the
 agent's card (`<id>.json`) and diary (`<id>.jsonl`) under `.openagent/` in the agent's

@@ -189,8 +189,6 @@ export interface SchedulerRow {
   keepAlive: boolean
   /** Whether the scheduler's own process is alive on this machine. */
   running: boolean
-  /** How far past the quota boundary the project's scheduled runs may still start, in percentage points. */
-  spendOffset?: number
   lastTick?: { at: string; decisions: TickDecision[]; note?: string }
   /** The scheduled commands; empty where no skill of the project schedules one. */
   commands: SchedulerCommand[]
@@ -309,13 +307,11 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(decision ? { decision } : {}),
     })
   }
-  const offset = state['spendOffset']
   return {
     project,
     on: state['on'] === true,
     keepAlive: state['keepAlive'] === true,
     running: state['running'] === true,
-    ...(typeof offset === 'number' && Number.isFinite(offset) ? { spendOffset: offset } : {}),
     ...(typeof tick['at'] === 'string' ? { lastTick: { at: tick['at'], decisions, ...(typeof tick['note'] === 'string' ? { note: tick['note'] } : {}) } } : {}),
     commands,
     unreadable: (Array.isArray(state['unreadable']) ? (state['unreadable'] as unknown[]) : []).flatMap((item): UnreadableSchedule[] => {
@@ -351,22 +347,6 @@ export function readSchedulers(host: UiHost, projects: readonly UiProject[]): Pr
   )
 }
 
-/**
- * The spend offset in force across the projects: the loosest one, since it is the one that lets
- * scheduled work spend the furthest; `undefined` when no project answered one. A save writes every
- * project, so the schedulers agree unless one was set by hand.
- */
-export function loosestSpendOffset(rows: readonly SchedulerRow[]): number | undefined {
-  const offsets = rows.flatMap(row => (row.spendOffset !== undefined ? [row.spendOffset] : []))
-  return offsets.length ? Math.max(...offsets) : undefined
-}
-
-/** The projects whose spend offset is not the one in force (the loosest), each with its own, to one decimal: what a save would bring into line. */
-export function offsetsThatDiffer(rows: readonly SchedulerRow[]): { name: string; offset: number }[] {
-  const loosest = loosestSpendOffset(rows)
-  return rows.flatMap(row => (row.spendOffset !== undefined && row.spendOffset !== loosest ? [{ name: row.project.name, offset: Math.round(row.spendOffset * 10) / 10 }] : []))
-}
-
 /** The spend offset a typed text means: a whole number of points held to the reach of the usage bar's handle; `undefined` while the text is no number yet (empty, a minus sign alone). */
 export function typedOffset(raw: string): number | undefined {
   if (raw.trim() === '' || !Number.isFinite(Number(raw))) return undefined
@@ -380,11 +360,15 @@ export function notAsked(err: unknown): { ok: false; error: string } {
   return { ok: false, error: err instanceof Error ? err.message : String(err) }
 }
 
-/** Save the spend offset in every project: `scheduler offset -- <points>`, the `--` so a negative value is no flag. Each failing project is named. */
-export async function saveSpendOffset(host: UiHost, projects: readonly UiProject[], points: number): Promise<Saved> {
-  const answers = await Promise.all(projects.map(async project => ({ project, answer: await host.runCommand(project.id, ['offset', '--', String(points)]) })))
-  const failed = answers.flatMap(({ project, answer }) => (answer.ok ? [] : [`${project.name}: ${answer.error}`]))
-  return failed.length ? { ok: false, error: failed.join('; ') } : { ok: true }
+/** Where the person's automations stop on each of their accounts: their line, the same in every project, so read in the first of `projects`; none with no project. */
+export async function readSpendOffset(host: Pick<UiHost, 'call'>, projects: readonly UiProject[]): Promise<number | undefined> {
+  return projects[0] !== undefined ? server(host).spendOffset(projects[0].id, {}) : undefined
+}
+
+/** Move the person's line, saved in the first of `projects`: it is theirs, in every project. */
+export function saveSpendOffset(host: Pick<UiHost, 'call'>, projects: readonly UiProject[], points: number): Promise<Saved> {
+  if (projects[0] === undefined) return Promise.resolve({ ok: false, error: 'no project has the scheduler' })
+  return server(host).saveSpendOffset(projects[0].id, { points }).then((): Saved => ({ ok: true }), notAsked)
 }
 
 /** The picks a scheduled command's publish menu lists: every one where the project has a git host package, else no level, Commit and Publish branch, since no pull request can be opened; and the pick in force when the project is not offered it. */

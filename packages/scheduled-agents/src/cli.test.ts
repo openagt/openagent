@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordRun } from '@openagt/agent-driver'
-import { AGENT_ID_ENV, CALLER_ENV, callerEnv } from '@openagt/hooks'
+import { AGENT_ID_ENV, CALLER_ENV, SPEND_OFFSET, callerEnv, settingsAs } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { runCli } from './cli.js'
 import { picksSettings } from './picks.js'
@@ -39,17 +39,13 @@ async function run(cwd: string, ...argv: string[]): Promise<Ran> {
   return { code, out: outLines.length ? JSON.parse(outLines.join('\n')) : undefined, err: errLines.join('\n') }
 }
 
-test('status reads the state; offset writes it; stop turns it off; every answer is one JSON object', async () => {
+test('status reads the state; stop turns it off; every answer is one JSON object', async () => {
   const repo = await testRepo()
   try {
     const fresh = await run(repo, 'status')
     assert.equal(fresh.code, 0)
     // Each coding agent's accounts by name: the person's own login, until they add others.
-    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'] } })
-
-    const offset = await run(repo, 'offset', '50')
-    assert.equal((offset.out as { spendOffset: number }).spendOffset, 50)
-    assert.match(await readFile(statePath(repo), 'utf8'), /"spendOffset": 50/)
+    assert.deepEqual(fresh.out, { ok: true, on: false, keepAlive: false, running: false, schedule: [], unreadable: [], codingAccounts: { 'claude-code': ['This computer'], codex: ['This computer'] } })
 
     const stopped = await run(repo, 'stop')
     assert.equal(stopped.code, 0)
@@ -57,8 +53,37 @@ test('status reads the state; offset writes it; stop turns it off; every answer 
 
     // From inside a checkout the same command still acts on the project.
     const nested = await run(join(repo, '.claude'), 'status')
-    assert.equal((nested.out as { spendOffset: number }).spendOffset, 50)
+    assert.equal((nested.out as { on: boolean }).on, false)
   } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("offset moves the line of whoever the command runs for, in OpenAgent's settings, held to the handle's reach; nothing of it is in the state file", async () => {
+  const repo = await testRepo()
+  const before = process.env[CALLER_ENV]
+  try {
+    const offset = await run(repo, 'offset', '--', '-12.5')
+    assert.deepEqual(offset.out, { ok: true, spendOffset: -12.5 })
+    assert.equal(await settings.get(SPEND_OFFSET), -12.5)
+    assert.equal(await readFile(statePath(repo), 'utf8').catch(() => 'none'), 'none')
+
+    // A teammate's is their own: the machine's stays.
+    Object.assign(process.env, callerEnv({ login: 'rom', owner: false, teamOwner: 'suleiman' }))
+    assert.deepEqual((await run(repo, 'offset', '80')).out, { ok: true, spendOffset: 50 })
+    delete process.env[CALLER_ENV]
+    assert.equal(await settings.get(SPEND_OFFSET), -12.5)
+    assert.equal(await settingsAs(settings, { login: 'rom', owner: false, teamOwner: 'suleiman' }).get(SPEND_OFFSET), 50)
+
+    // Outside OpenAgent there are no settings to keep it in.
+    picksSettings.of = async () => undefined
+    const refused = await run(repo, 'offset', '5')
+    assert.equal(refused.code, 1)
+    assert.match(refused.err, /OpenAgent's settings/)
+  } finally {
+    picksSettings.of = async () => settings
+    if (before === undefined) delete process.env[CALLER_ENV]
+    else process.env[CALLER_ENV] = before
     await removeRepo(repo)
   }
 })
@@ -104,7 +129,7 @@ test('stop --unless-keep-alive leaves a keep-alive scheduler running, and stops 
     const stopped = await run(repo, 'stop', '--unless-keep-alive')
     assert.equal(stopped.code, 0)
     assert.equal(stopped.err, '')
-    assert.deepEqual(stopped.out, { ok: true, on: false, keepAlive: false, spendOffset: 100 / 14, kept: false })
+    assert.deepEqual(stopped.out, { ok: true, on: false, keepAlive: false, kept: false })
 
     // A plain stop stops a keep-alive scheduler too: it is how a person turns the thing off.
     await writeState(repo, { ...DEFAULT_STATE, on: true, keepAlive: true, pid: 2 ** 31 - 1 })

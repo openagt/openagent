@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ModuleHostContext, forgetRemembered, type ModuleHost, type UiActionResult, type UiProject } from '@openagt/ui/module'
 import { StopLine } from './StopLine.js'
-import { STATUS, hostAnswering } from './fixtures.js'
+import { hostAnswering } from './fixtures.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -34,27 +34,28 @@ afterEach(() => {
   localStorage.clear()
 })
 
-describe("the scheduler's stop line on the usage bar", () => {
-  test('the handle rests at the loosest offset the projects keep, and a move saves it in every project', async () => {
-    const { host, runCommand } = hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: { ...STATUS, spendOffset: projectId === 'p1' ? 7 : -3 } } : { ok: true, output: { ok: true } }))
+describe("the scheduler's stop line on the usage card", () => {
+  test("the handle rests at the person's own line, read in the first project, and a move saves it there", async () => {
+    const { host, call } = hostAnswering((_projectId, args) => (args[0] === 'spendOffset' ? { ok: true, output: 7 } : { ok: true, output: 12 }))
     show(host)
     expect(await screen.findByText('handle at 7')).toBeTruthy()
+    expect(call).toHaveBeenCalledWith('p1', 'spendOffset', {})
     fireEvent.click(screen.getByRole('button', { name: 'move' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p2', ['offset', '--', '12']))
-    expect(runCommand).toHaveBeenCalledWith('p1', ['offset', '--', '12'])
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'saveSpendOffset', { points: 12 }))
+    expect(call.mock.calls.filter(([projectId]) => projectId === 'p2')).toEqual([])
   })
 
-  test('with no project that keeps an offset, the bar has no handle', async () => {
-    const { host, call } = hostAnswering(() => ({ ok: true, output: { ...STATUS, spendOffset: undefined } }))
+  test('a line that cannot be read leaves the card without a handle', async () => {
+    const { host, call } = hostAnswering(() => ({ ok: false, error: 'not inside a git repository' }))
     show(host)
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(call).toHaveBeenCalled())
     expect(screen.getByText('no handle')).toBeTruthy()
   })
 
-  test('a save that fails answers why, naming the project, for the bar to say', async () => {
-    const { host } = hostAnswering((projectId, args) => (args[0] === 'status' ? { ok: true, output: STATUS } : projectId === 'p2' ? { ok: false, error: 'exit 2' } : { ok: true, output: { ok: true } }))
+  test('a save that fails answers why, for the card to say', async () => {
+    const { host } = hostAnswering((_projectId, args) => (args[0] === 'spendOffset' ? { ok: true, output: 7 } : { ok: false, error: 'a line is a number of percentage points' }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'move' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('other: exit 2')
+    expect((await screen.findByRole('alert')).textContent).toBe('a line is a number of percentage points')
   })
 })

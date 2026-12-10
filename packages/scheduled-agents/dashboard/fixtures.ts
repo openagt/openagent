@@ -32,7 +32,6 @@ export const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] 
 export const STATUS = {
   on: true,
   keepAlive: false,
-  spendOffset: 7,
   running: true,
   pid: 4242,
   switches: { 'post-merge-cleanup': '2026-10-03T08:00:00.000Z' },

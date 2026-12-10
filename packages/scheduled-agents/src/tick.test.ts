@@ -63,7 +63,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
   const cards = over.inFlightCards ?? []
   const commands = over.commands ?? [command('work-queue')]
   const d: TickDeps = {
-    state: { ...DEFAULT_STATE, on: true, spendOffset: 0, switches: Object.fromEntries(commands.map(c => [c.name, ON])), ...over.stateOver },
+    state: { ...DEFAULT_STATE, on: true, switches: Object.fromEntries(commands.map(c => [c.name, ON])), ...over.stateOver },
     schedule: { commands, unreadable: [] },
     host: 'this-box',
     now: () => NOW,
@@ -82,6 +82,8 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     inFlight: async command => [...cards, ...seen.markers].filter(c => c.status === 'running' && (c.intent === `/${command}` || c.intent === command)),
     ready: async () => ({ problems: [], warnings: [] }),
     quota: async () => quota(10),
+    // Every owner's line on the boundary, unless a test says otherwise.
+    spendOffset: async () => 0,
     mint: () => `2026-09-16T14-01-00-00${ids++}Z`,
     writeMarker: async card => {
       seen.markers.push(card)
@@ -1117,6 +1119,26 @@ test('with several Claude accounts unattended work goes on the first with room, 
   const [decision] = (await tick(spent.deps)).decisions
   assert.match(decision!.outcome, /^quota: every Claude account is past its line \(Rom: Current week \(all models\) is 90% used, .*; Dani is at its limit, free again in 1 h\)$/)
   assert.deepEqual(spent.seen.spawned, [])
+})
+
+test("each account stops at its owner's line, asked once a tick per owner: the person's own login at theirs, a teammate's account at the teammate's", async () => {
+  // Both accounts 40% used, the week's boundary past it (47%): only a line 10 short of it stops one.
+  const rom = { name: 'Rom', login: 'sk-ant-oat01-rom', owner: 'Rom', windows: [{ window: 'seven_day', percentUsed: 40, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
+  const asked: (string | undefined)[] = []
+  const lines = (own: number, roms: number) => async (owner: string | undefined) => (asked.push(owner), owner === undefined ? own : roms)
+  const commands = [command('work-queue'), command('triage', { every: every('1h') })]
+  const mine = deps({ commands, quota: async () => quota(40), accounts: async () => [{ name: 'This computer' }, rom], spendOffset: lines(-10, 0) })
+  await tick(mine.deps)
+  assert.deepEqual(mine.seen.spawned.map(s => s.account), ['Rom', 'Rom'], "the person's own stops 10 points short; Rom's line is on the boundary")
+  assert.deepEqual(asked, [undefined, 'Rom'], 'each owner once, though two rows asked')
+
+  const theirs = deps({ quota: async () => quota(40), accounts: async () => [{ name: 'This computer' }, rom], spendOffset: lines(0, -10) })
+  await tick(theirs.deps)
+  assert.equal(theirs.seen.spawned[0]!.account, 'This computer')
+
+  // One account alone is gated by its owner's line too.
+  const alone = deps({ quota: async () => quota(40), spendOffset: async () => -10 })
+  assert.match((await tick(alone.deps)).decisions[0]!.outcome, /^quota: Current week \(all models\) is 40% used, at or past day 4 of the 37% line \(-10 on the week's 47%\)$/)
 })
 
 test('with one Claude account the gate is as it always was, and no run is told an account', async () => {

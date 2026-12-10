@@ -148,7 +148,7 @@ describe('formatResetDay / formatResetTooltip (#960 Edit)', () => {
   const time = () => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s+/g, '')
 
   test('names the weekday and a bare time, not the date — the bar above already places it in the week', () => {
-    const weekday = new Date(at).toLocaleDateString(undefined, { weekday: 'long' })
+    const weekday = new Date(at).toLocaleDateString(undefined, { weekday: 'short' })
     expect(formatResetDay(at)).toBe(`${weekday} ${time()}`)
   })
 

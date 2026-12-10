@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import { AGENT_ID_ENV, callerFromEnv, type GitRunner, type Settings, type SwitchedOnBy } from '@openagt/hooks'
 import { PUBLISH_LEVELS, type Publish } from '@openagt/agent-driver'
-import { DEFAULT_AGENT, DEFAULT_PUBLISH, DEFAULT_SPEND_OFFSET, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
+import { DEFAULT_AGENT, DEFAULT_PUBLISH, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
 import { sinceNow, type PacePick } from './pace.js'
 import { readPicks, samePicks, savePicks } from './picks.js'
@@ -15,8 +15,7 @@ import { readPicks, samePicks, savePicks } from './picks.js'
  * is, so no tracked file changes and nothing rides a sweeping `git add -A`.
  *
  * What is here is what would otherwise live in a process's memory: whether the scheduler is on,
- * whether it should outlive whatever started it, the model this user's scheduled runs start on
- * and the spend cushion they take, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this machine's runs of a scheduled command publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
+ * whether it should outlive whatever started it, the number of agents at once, the coding agent, model, effort and account a person set for a command here, how far this machine's runs of a scheduled command publish where a person picked it, the pid of the scheduler's own process when one runs, and the last tick with what it
  * decided per command. A restart loses nothing. Which commands this machine switched on, and the
  * pace a person set for one here, are OpenAgent's settings (`picks.ts`): the state as read and
  * written holds them, and the file does not.
@@ -87,8 +86,6 @@ export interface State {
   on: boolean
   /** Whether the scheduler's process outlives whatever started it. Read by `stop --unless-keep-alive` only, the line a dashboard runs when it closes. */
   keepAlive: boolean
-  /** How far past the spend boundary a run may still start, in percentage points. */
-  spendOffset: number
   /** The scheduled commands this machine switched on, each with when it was, ISO, kept in OpenAgent's settings. Every command starts switched off: a skill that arrives in a project starts no agent by itself. */
   switches?: Record<string, string>
   /** Who switched each of those on, kept with it; none for a switch from before it was kept. */
@@ -144,7 +141,7 @@ const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn
 /** One of the maps the state keeps a person's picks for a command in. */
 export type PickKey = (typeof PICKS)[number]
 
-export const DEFAULT_STATE: State = { on: false, keepAlive: false, spendOffset: DEFAULT_SPEND_OFFSET }
+export const DEFAULT_STATE: State = { on: false, keepAlive: false }
 
 export function stateDir(repo: string): string {
   return join(repo, STATE_DIR)
@@ -170,7 +167,8 @@ async function readStateFile(repo: string): Promise<State> {
   try {
     const parsed = JSON.parse(raw) as Partial<State>
     // The scheduler's own model, which its runs once started on, is gone: they start on the person's pick.
-    const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown }
+    // Nor the one spend offset every account once had: where automations stop is each account's owner's, in OpenAgent's settings.
+    const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, spendOffset: _spendOffset, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown; spendOffset?: unknown }
     return { ...DEFAULT_STATE, ...kept }
   } catch {
     return { ...DEFAULT_STATE }

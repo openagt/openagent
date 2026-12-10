@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsIn } from './index.js'
-import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
+import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsAs, settingsIn } from './index.js'
+import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, SPEND_OFFSET, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
@@ -59,6 +59,23 @@ test("the scheduled commands a computer runs: kept on the computer, by project t
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { shop: { triage: { on: '2026-10-03T08:00:00.000Z', by: { plugin: 'github-auto-reply' } } } })
   await saved([])
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
+})
+
+test("where a person's automations stop on their accounts: each person's own, on the computer, half a day past the boundary until moved, held to the handle's reach", async () => {
+  const store = chainStore([memoryStore()])
+  const settings = settingsIn(store)
+  assert.equal(SPEND_OFFSET.perPerson, true)
+  assert.ok(Math.abs((await settings.get(SPEND_OFFSET)) - 100 / 14) < 1e-9)
+  await settings.set(SPEND_OFFSET, 12)
+  const rom = settingsAs(settings, { login: 'Rom', owner: false, teamOwner: 'suleiman' })
+  await rom.set(SPEND_OFFSET, -20)
+  assert.equal(await settings.get(SPEND_OFFSET), 12)
+  assert.equal(await rom.get(SPEND_OFFSET), -20)
+  assert.match((await store.read(COMPUTER, SETTINGS_FILE)) ?? '', /"scheduled-agents\.spendOffset@rom": -20/)
+  // Past the handle's reach is held to it; no number is none, and the default holds.
+  await store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'scheduled-agents.spendOffset': 80, 'scheduled-agents.spendOffset@rom': 'far' }) })
+  assert.equal(await settings.get(SPEND_OFFSET), 50)
+  assert.ok(Math.abs((await rom.get(SPEND_OFFSET)) - 100 / 14) < 1e-9)
 })
 
 test('where every next run of a project starts, by its id: the local branch or a branch of origin’s, the main branch being no entry; a pick that is not one is dropped', () => {

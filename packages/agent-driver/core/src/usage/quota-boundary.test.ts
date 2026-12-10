@@ -1,16 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boundaryFromResetsAt, parseResetsAt, weekBoundary, QUOTA_WEEK_MS } from './quota-boundary.js'
-import type { DriverQuotaWindow } from '@openagt/hooks'
+import { boundaryFromResetsAt, parseResetsAt, QUOTA_WEEK_MS } from './quota-boundary.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
 /** 2026-07-20T12:00:00Z, a Monday. */
 const NOW = Date.UTC(2026, 6, 20, 12, 0, 0)
-
-function weekWindow(percentUsed: number, resetsAtText = 'Jul 25 at 7am (UTC)'): DriverQuotaWindow {
-  return { label: 'Current week (all models)', kind: 'week', percentUsed, resetsAtText }
-}
 
 test('parses the agent\'s reset prose to an epoch', () => {
   assert.equal(parseResetsAt('Jul 25 at 7am (UTC)', NOW), Date.UTC(2026, 6, 25, 7, 0))
@@ -83,28 +78,4 @@ test('the boundary reaches the full allowance exactly as the week resets, not a 
 test('a week already over reads as its last day, not as day eight', () => {
   const resetsAt = NOW - DAY
   assert.equal(boundaryFromResetsAt(resetsAt, NOW).day, 7)
-})
-
-test('the account week places the boundary', () => {
-  // Reset in 5 days => 2 days 5 hours elapsed => day 3, ~31.5% allowed continuously (#960 Edit).
-  const boundary = weekBoundary([weekWindow(16)], NOW)
-  assert.ok(boundary)
-  assert.equal(boundary.day, 3)
-  assert.ok(Math.abs(boundary.percent - 31.5) < 0.5, String(boundary.percent))
-  // A model's own week is not the account's: it places nothing.
-  assert.equal(weekBoundary([{ label: 'Current week (Fable)', kind: 'week-model', percentUsed: 90, resetsAtText: 'Jul 25 at 7am (UTC)' }], NOW), undefined)
-})
-
-test('reports nothing when the week cannot be placed', () => {
-  assert.equal(weekBoundary([], NOW), undefined)
-  // A week window with no reset prose: the percentage alone says nothing about
-  // where in the week we are.
-  assert.equal(weekBoundary([{ label: 'Current week (all models)', kind: 'week', percentUsed: 16 }], NOW), undefined)
-  assert.equal(weekBoundary([weekWindow(16, 'later')], NOW), undefined)
-})
-
-test('a week that knows its reset exactly is placed by it, not by its words', () => {
-  const resetsAt = NOW + 2 * 24 * 60 * 60_000
-  assert.deepEqual(weekBoundary([{ label: 'Current week (all models)', kind: 'week', percentUsed: 16, resetsAt }], NOW), boundaryFromResetsAt(resetsAt, NOW))
-  assert.deepEqual(weekBoundary([{ label: 'Current week (all models)', kind: 'week', percentUsed: 16, resetsAt, resetsAtText: 'later' }], NOW), boundaryFromResetsAt(resetsAt, NOW))
 })

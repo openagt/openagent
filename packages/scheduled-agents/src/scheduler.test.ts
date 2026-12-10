@@ -5,10 +5,11 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeRun } from '@openagt/agent-driver'
-import { checkPath, keepQuota, runHome, startScheduler } from './scheduler.js'
+import { checkPath, keepQuota, ownerOfAccount, runHome, startScheduler } from './scheduler.js'
 import { readState } from './state.js'
 import { removeRepo, testRepo } from './test-repo.js'
-import type { DriverQuota } from '@openagt/hooks'
+import { SPEND_OFFSET, chainStore, settingsAs, settingsIn, type DriverQuota, type Team } from '@openagt/hooks'
+import { memoryStore } from '@openagt/hooks/testing'
 
 // Claude's quota, read once and used again for a while: a read spawns the CLI and takes seconds.
 
@@ -74,4 +75,16 @@ test("a run a row's check names goes on where it was started: the project's own 
     await removeRepo(repo)
     await rm(config, { recursive: true, force: true })
   }
+})
+
+test("an account's line is its owner's: the team owner's and one from before Team mode are the computer's, a teammate's their own, and with Team mode off every one is the computer's person's", async () => {
+  const settings = settingsIn(chainStore([memoryStore()]))
+  await settings.set(SPEND_OFFSET, 5)
+  await settingsAs(settings, { login: 'rom', owner: false, teamOwner: 'suleiman' }).set(SPEND_OFFSET, -20)
+  const team: Team = { on: true, owner: { login: 'Suleiman', id: 1 }, members: [{ login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }
+  const line = (team: Team, owner: string | undefined) => settingsAs(settings, ownerOfAccount(team, owner)).get(SPEND_OFFSET)
+  assert.equal(await line(team, undefined), 5)
+  assert.equal(await line(team, 'suleiman'), 5)
+  assert.equal(await line(team, 'Rom'), -20)
+  assert.equal(await line({ ...team, on: false }, 'Rom'), 5)
 })

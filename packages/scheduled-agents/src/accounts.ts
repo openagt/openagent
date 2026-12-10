@@ -74,11 +74,12 @@ export function readCodexAccount(usage: (account: AgentAccount) => Promise<Drive
   }
 }
 
-/** The account unattended work goes on, or why none: every account at its limit or past its line. */
+/** The account unattended work goes on, or why none: every account at its limit or past its line, each at its owner's (`offsetOf`). */
 export async function accountWithRoom(
   accounts: readonly AgentAccount[],
   read: ReadAccount,
-  input: { now: number; model?: string; limitOffset?: number },
+  input: { now: number; model?: string },
+  offsetOf: (account: AgentAccount) => Promise<number>,
   agent = 'Claude',
 ): Promise<{ account: string } | { reason: string }> {
   const why: string[] = []
@@ -93,7 +94,7 @@ export async function accountWithRoom(
       why.push(reading.reason)
       continue
     }
-    const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: reading.windows, ...input }))
+    const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: reading.windows, ...input, limitOffset: await offsetOf(account) }))
     if (headroom.start) return { account: account.name }
     why.push(`${account.name}: ${headroom.reason}`)
   }

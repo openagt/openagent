@@ -1,33 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Input, MAX_SPEND_OFFSET, inPlace, SettingsRow, SettingsRowShapes, SettingsSection, Slot, useModuleHost, useOpenAgentDown, usePolled, type UiSettingsProps } from '@openagt/ui/module'
-import { loosestSpendOffset, notAsked, offsetsThatDiffer, readSchedulers, schedulersKey, saveSpendOffset, typedOffset, type SchedulerRow } from './schedulers.js'
+import { notAsked, readSpendOffset, saveSpendOffset, typedOffset } from './schedulers.js'
 
-// Settings › Scheduler: how far past the quota boundary scheduled work may still start. Each
-// project keeps its own, read with `scheduler status` and saved with `scheduler offset`
-// in each project Settings shows: one, or every project that has this package. What each
-// project's scheduler starts is not here: it is on the Automations page.
+// Settings › Scheduler: where the person's automations stop on each of their accounts, the line
+// the handle on the Overview's usage card moves. Theirs, the same in every project: read and saved
+// through the server part in the first project Settings shows. What each project's scheduler
+// starts is not here: it is on the Automations page.
 
-const EMPTY: SchedulerRow[] = []
-
-/** How long the offset rests before it is saved: typing a number is several changes, each a command per project. */
+/** How long the offset rests before it is saved: typing a number is several changes. */
 const OFFSET_SAVE_DELAY_MS = 500
 
 export function SchedulerSettings({ projects }: UiSettingsProps) {
   const host = useModuleHost()
   const key = projects.map(p => p.id).join(',')
-  const schedulers = usePolled(() => readSchedulers(host, projects), EMPTY, 10_000, [key], { remember: schedulersKey(key) })
-  const { value: rows, reload } = schedulers
+  const line = usePolled<number | undefined>(() => readSpendOffset(host, projects), undefined, 10_000, [key], { remember: `scheduled-agents:line:${key}` })
+  const { value: read, reload } = line
   const [error, setError] = useState<string | undefined>()
   const down = useOpenAgentDown()
   // The offset just saved, said until it is changed again.
   const [offsetSaved, setOffsetSaved] = useState(false)
 
   // The offset as typed, kept until a read made after the save brings it back.
-  const read = loosestSpendOffset(rows)
   const [typed, setTyped] = useState<number | undefined>()
   const [text, setText] = useState<string | undefined>()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // Saves go one at a time: each is a command per project that reads the state file, changes it and writes it back.
+  // Saves go one at a time, so the last one typed is the one kept.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => {
     if (typed !== undefined && read === typed) setTyped(undefined)
@@ -52,14 +49,12 @@ export function SchedulerSettings({ projects }: UiSettingsProps) {
     }, OFFSET_SAVE_DELAY_MS)
   }
 
-  const differing = offsetsThatDiffer(rows)
-  const unread = rows.filter(row => row.error !== undefined)
   if (projects.length === 0) return null
   return (
     <SettingsSection
       description={
         <>
-          How far past the quota scheduled work may go, on this machine. What a project starts by itself is on the{' '}
+          Where your automations stop on each of your accounts. What a project starts by itself is on the{' '}
           <a
             href={host.pageHref('automations')}
             onClick={inPlace(() => host.openPage('automations'))}
@@ -71,12 +66,12 @@ export function SchedulerSettings({ projects }: UiSettingsProps) {
         </>
       }
     >
-      <Slot of={schedulers} shape={<SettingsRowShapes rows={1} />}>
+      <Slot of={line} shape={<SettingsRowShapes rows={1} />}>
         {() =>
           offset !== undefined && (
             <SettingsRow
               label="Spend offset"
-              description={`Below 0 the scheduler stops short of the quota boundary, above 0 it borrows from the days ahead, up to ${MAX_SPEND_OFFSET} either way. The handle on the usage bar moves the same number.${differing.length > 0 ? ` Shown: the loosest. ${differing.map(d => `${d.name} is at ${d.offset}`).join(', ')}; saving sets each of them to the same number.` : ''}`}
+              description={`Below 0 automations stop short of the quota boundary, above 0 they borrow from the days ahead, up to ${MAX_SPEND_OFFSET} either way. The handle on the usage card moves the same number.`}
               control={
                 <div className="flex items-center gap-2">
                   <Input
@@ -111,9 +106,11 @@ export function SchedulerSettings({ projects }: UiSettingsProps) {
           Saved.
         </p>
       )}
-      {unread.map(row => (
-        <p key={row.project.id} role="alert" className="text-xs text-danger">{`The scheduler of ${row.project.name} could not be read: ${row.error}`}</p>
-      ))}
+      {line.failing && read === undefined && (
+        <p role="alert" className="text-xs text-danger">
+          Your line could not be read.
+        </p>
+      )}
       {error !== undefined && (
         <p role="alert" className="text-xs text-danger">
           {error}

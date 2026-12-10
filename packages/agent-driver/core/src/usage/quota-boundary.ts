@@ -1,4 +1,3 @@
-import type { DriverQuotaWindow } from '@openagt/hooks'
 /**
  * The quota boundary (#879): how much of the account's week OpenAgent may
  * have spent by now.
@@ -136,22 +135,4 @@ export function boundaryFromResetsAt(resetsAt: number, now: number): QuotaBounda
   const elapsedMs = Math.min(Math.max(now - startsAt, 0), QUOTA_WEEK_MS)
   const day = Math.min(WEEK_DAYS, Math.floor(elapsedMs / ONE_DAY_MS) + 1)
   return { startsAt, resetsAt, day, percent: (elapsedMs / QUOTA_WEEK_MS) * 100 }
-}
-
-/** When the week resets: the exact time where the reading has it (a turn's rate-limit line), else read off the agent's words. */
-function weekResetsAt(week: DriverQuotaWindow, now: number): number | undefined {
-  if (week.resetsAt !== undefined) return week.resetsAt
-  return week.resetsAtText ? parseResetsAt(week.resetsAtText, now) : undefined
-}
-
-/**
- * Where the boundary sits for the account's own week, as the agent reported it (#879).
- *
- * `undefined` when there is no reading of the week, or when its reset cannot be placed. That is
- * "we do not know", never a boundary of zero.
- */
-export function weekBoundary(windows: readonly DriverQuotaWindow[], now: number): QuotaBoundary | undefined {
-  const week = windows.find(w => w.kind === 'week')
-  const resetsAt = week && weekResetsAt(week, now)
-  return resetsAt === undefined ? undefined : boundaryFromResetsAt(resetsAt, now)
 }
