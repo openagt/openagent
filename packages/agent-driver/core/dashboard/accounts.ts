@@ -163,10 +163,21 @@ export function longest(account: AccountRow): AccountWindow | undefined {
   return account.windows[account.windows.length - 1]
 }
 
+/** How full an account is, by its longest window: in words ("16%", or "limited" while a limit keeps it out), and as a share, 0-100, for a ring; neither before anything said it. */
+export interface AccountUse {
+  percent: string | undefined
+  share: number | undefined
+}
+
+/** How full `account` is, as the menu and the box's menu button say it. */
+export function accountUse(account: AccountRow): AccountUse {
+  const window = longest(account)
+  if (account.state === 'limited') return { percent: 'limited', share: 100 }
+  return window !== undefined ? { percent: `${Math.round(window.percent)}%`, share: window.percent } : { percent: undefined, share: undefined }
+}
+
 /** The account an agent's runs take first, as its row in the agent menu says it: its name, and how full it is. */
-export function firstAccount(view: AccountsView | undefined): { name: string; percent: string | undefined } | undefined {
+export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
   const first = view && runAccounts(view)[0]
-  if (!first) return undefined
-  const window = longest(first)
-  return { name: first.name, percent: first.state === 'limited' ? 'limited' : window !== undefined ? `${Math.round(window.percent)}%` : undefined }
+  return first && { name: first.name, ...accountUse(first) }
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, cn } from '@openagt/ui/module'
-import { longest, runAccounts, type AccountsView, type AccountWindow } from './accounts.js'
+import { accountUse, runAccounts, type AccountsView, type AccountWindow } from './accounts.js'
 
 // The accounts runs use, per coding agent, in the agent's part of the agent menu under the message
 // box: which one is first, and how full each is. The usage card shows the person's own (`Usage`);
@@ -59,7 +59,7 @@ export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: Ac
         {runAccounts(view).map((account, i) => (
           <DropdownMenuItem key={account.id} closeOnClick={false} onClick={() => onPick(account.id)}>
             <span className="flex-1 truncate">{account.name}</span>
-            <span className="text-xs text-muted-foreground">{account.state === 'limited' ? 'limited' : longest(account) !== undefined ? `${Math.round(longest(account)!.percent)}%` : ''}</span>
+            <span className="text-xs text-muted-foreground">{accountUse(account).percent ?? ''}</span>
             <MenuTick on={i === 0} />
           </DropdownMenuItem>
         ))}

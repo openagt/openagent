@@ -83,6 +83,19 @@ describe('the one button under the box', () => {
     expect([...button().querySelectorAll('[data-said-entry]')].at(-1)!.querySelector('.lucide-git-merge')).toBeTruthy()
   })
 
+  test('an entry with a share has a ring filled that far in its icon\'s place, amber near full, and its share said in the button\'s name (#2674)', async () => {
+    renderMenu({ short: { words: 'Dani', icon: UserRound, share: 86.4 } })
+    await waitFor(() => expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low · Ada · Dani, 86% used'))
+    const entry = [...button().querySelectorAll('[data-said-entry]')].at(-1)!
+    expect(entry.querySelector('.lucide-user-round')).toBeNull()
+    const ring = entry.querySelector('[data-share-ring]')!
+    expect(ring.getAttribute('data-share-ring')).toBe('86')
+    const fill = ring.querySelectorAll('circle')[1]!
+    expect(fill.getAttribute('class')).toContain('stroke-warning')
+    expect(Number(fill.getAttribute('stroke-dasharray')!.split(' ')[0])).toBeCloseTo(2 * Math.PI * 5 * 0.864)
+    expect(button().textContent).toBe('SHshopOpus 5.5 LowAdaDani')
+  })
+
   test('a project with a logo is marked by it, and named by the name it was given', async () => {
     renderMenu({ box: { projectId: 'blog-2' } })
     await waitFor(() => expect(button().textContent).toBe('My blogOpus 5.5 LowAda'))
