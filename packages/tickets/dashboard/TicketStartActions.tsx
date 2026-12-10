@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
 import { Button, StartAgentButton, Tooltip, TooltipContent, TooltipTrigger, cn, useLinkActions, type StartMenuItem } from '@openagt/ui/module'
-import { planLink, planTicketPrompt, ticketLink, workOnTicketPrompt } from '../src/module.js'
+import { planLink, planTicketPrompt, ticketLink, ticketRunName, workOnTicketPrompt } from '../src/module.js'
 
 /**
  * A ticket's next step, now or later, wherever the ticket is shown: with no plan yet, its plan is
@@ -28,8 +28,8 @@ export function TicketStartActions({
   busy: boolean
   /** The prompt whose start is in flight, if any: only that ask's button spins. */
   starting?: string | null | undefined
-  /** Start an agent with the ask; `failure` is what to say when it cannot start. */
-  onStart: (prompt: string, failure: string) => void
+  /** Start an agent with the ask; `failure` is what to say when it cannot start, `title` the run's name when the ask's own words make a poor one. */
+  onStart: (prompt: string, failure: string, title?: string) => void
   /** The launcher, prefilled with the ask. */
   onConfigure: (prompt: string) => void
   /** The list's rows: a smaller button, shorter words. */
@@ -37,7 +37,7 @@ export function TicketStartActions({
 }) {
   const step = ticket.planned
     ? {
-        ...workStart(ticket.file),
+        ...workStart(ticket),
         now: compact ? 'Start' : 'Start work',
         Icon: Play,
         tooltip: 'Starts an agent working on this ticket, from its plan',
@@ -56,6 +56,7 @@ export function TicketStartActions({
         queues: 'plan',
         configure: 'Opens the launcher with the plan prompt, so you can set the model and where it runs.',
         failure: 'The planning agent could not be started.',
+        title: undefined,
       }
   const targets = [{ projectId, links: [nextAsk(ticket)] }]
   const { actions, run } = useLinkActions([projectId], targets)
@@ -100,7 +101,7 @@ export function TicketStartActions({
         starting={starting === step.prompt}
         prompt={step.prompt}
         configureDescription={step.configure}
-        onStart={() => onStart(step.prompt, step.failure)}
+        onStart={() => onStart(step.prompt, step.failure, step.title)}
         onConfigure={() => onConfigure(step.prompt)}
         moreItems={moreItems}
       />
@@ -128,9 +129,12 @@ export function TicketStartActions({
   )
 }
 
-/** Starting the work on a planned ticket: its ask, and what is said when no agent could be started. Its Start press's, and a board's drop into Claimed. */
-export function workStart(file: string): { prompt: string; failure: string } {
-  return { prompt: workOnTicketPrompt(file), failure: 'The work agent could not be started.' }
+/**
+ * Starting the work on a planned ticket: its ask, what is said when no agent could be started, and
+ * the run's name, the ticket's title ({@link ticketRunName}). Its Start press's, and a board's drop into Claimed.
+ */
+export function workStart(ticket: { file: string; title: string }): { prompt: string; failure: string; title: string } {
+  return { prompt: workOnTicketPrompt(ticket.file), failure: 'The work agent could not be started.', title: ticketRunName(ticket.title) }
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */

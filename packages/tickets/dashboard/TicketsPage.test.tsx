@@ -314,6 +314,7 @@ describe('TicketsPage filters (#1144)', () => {
     // Its Start starts the work, as a row's does.
     fireEvent.click(within(planned).getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(started()).toEqual([['p1', workOnTicketPrompt('lock.md')]]))
+    expect(host.startRun.mock.calls[0]?.[2]).toEqual({ title: 'Improve the lock' })
   })
 
   test('searching narrows the rows and writes q= to the URL', async () => {

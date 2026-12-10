@@ -30,8 +30,8 @@ export function TicketBoard({ rows, ...props }: RowsProps & { rows: readonly Lis
     setAimed(false)
   }
   const start = (listed: ListedTicket) => {
-    const { prompt, failure } = workStart(listed.ticket.file)
-    props.onStart(listed, prompt, failure)
+    const { prompt, failure, title } = workStart(listed.ticket)
+    props.onStart(listed, prompt, failure, title)
   }
   // Claimed takes a planned card; no other column takes any.
   const dropInto = (stage: TicketStageId) =>
@@ -222,7 +222,7 @@ function Card({
               ticket={ticket}
               busy={busy}
               starting={starting?.projectId === projectId ? starting.prompt : null}
-              onStart={(prompt, failure) => onStart(listed, prompt, failure)}
+              onStart={(prompt, failure, title) => onStart(listed, prompt, failure, title)}
               onConfigure={prompt => onConfigure(listed, prompt)}
             />
           </span>

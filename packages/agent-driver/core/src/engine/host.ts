@@ -129,7 +129,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
    */
   const nameAsStarted = async (dir: string, prompt: string, driver: string | undefined, title: RunRequest['title']): Promise<{ title: RunRequest['title']; started: (id: string) => void; failed: () => void }> => {
     const none = { started: () => {}, failed: () => {} }
-    if (title !== undefined) return { title, ...none }
+    // A name the Start brings (a ticket's title) is listed from the first moment, as one asked here is.
+    if (title !== undefined) return { title, ...none, ...(title !== false ? { started: (id: string) => nameStarted(id, title) } : {}) }
     if (!(await namesRuns())) return { title: false, ...none }
     const agent = driver ?? (await firstAgent())
     if (agent === undefined || !naming().names(prompt)) return { title: undefined, ...none }

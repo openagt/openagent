@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { claimState, heldBack, holderAgent, hotLane, isHighPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, ticketLink, workAgentFor, workOnTicketPrompt } from './module.js'
+import { claimState, heldBack, holderAgent, hotLane, isHighPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
 
 const FILE = '2026-08-30_login-page.md'
 
@@ -8,6 +8,18 @@ test('the prompts and paths are one wording each, made from the ticket\'s filena
   assert.equal(planTicketPrompt(FILE), 'Create tickets/2026-08-30_login-page.plan.md')
   assert.equal(workOnTicketPrompt(FILE), 'Work on tickets/2026-08-30_login-page.md. Do not start any other ticket.')
   assert.equal(planPath(FILE), 'tickets/2026-08-30_login-page.plan.md')
+})
+
+test("a session on a ticket goes by the ticket's title, cut after its first clauses when too long for a row", () => {
+  assert.equal(ticketRunName('Login page'), 'Login page')
+  assert.equal(ticketRunName('  Fix the  login page.\n'), 'Fix the login page')
+  assert.equal(ticketRunName('Sessions leave processes and files behind, and nothing shows them'), 'Sessions leave processes and files behind')
+  // The longest first clauses that fit, a dash between words ending one as a comma does.
+  assert.equal(ticketRunName('Queue rows: the start press moves - and the menu under it shifts left on hover'), 'Queue rows: the start press moves')
+  // No clause of three words fits: cut after a word, and said to go on.
+  const cut = ticketRunName('Fix: an answered question keeps its card in Waiting on you until the page is reloaded')
+  assert.equal(cut, 'Fix: an answered question keeps its card in Waiting on you…')
+  assert.ok(cut.length <= RUN_NAME_MAX)
 })
 
 test('planAgentFor picks the newest run whose ask names the plan; holderAgent the run the lock names', () => {

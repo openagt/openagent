@@ -31,6 +31,7 @@ function refusedPicks(options: StartAgentOptions, noProject: boolean): string | 
   // Another host runs a project's run, on a machine of its own.
   if (options.host !== undefined && (typeof options.host !== 'string' || !MODULE_NAME.test(options.host))) return 'A host is named by its id.'
   if (noProject && options.host !== undefined) return 'A session with no project runs on this computer.'
+  if (options.title !== undefined && (typeof options.title !== 'string' || options.title.trim() === '')) return 'A run is named in words.'
   return undefined
 }
 
@@ -105,6 +106,7 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
         ...(project ? { project } : {}),
         prompt,
         ...(images.length > 0 ? { images } : {}),
+        ...(options.title !== undefined ? { title: Promise.resolve(options.title.trim()) } : {}),
         // A run of another host's says which: its options and its record name it.
         options: { ...(runsOn !== host ? { host: runsOn.id } : {}), ...runOptionsOf(options, publish) },
       })

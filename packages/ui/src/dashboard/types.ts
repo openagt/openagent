@@ -45,6 +45,12 @@ export interface StartAgentOptions {
    * for a session with no project.
    */
   host?: string
+  /**
+   * The run's name, as whoever starts it knows it already (a ticket's Start work: the ticket's
+   * title): the run goes by it, and no small model is asked for one. Absent, the run is named the
+   * usual way.
+   */
+  title?: string
 }
 
 /** The outcome of a Start attempt (#345): the id of the run the run's host began, or why there is none. */

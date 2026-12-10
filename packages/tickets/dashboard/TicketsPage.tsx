@@ -120,9 +120,9 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
         return next
       }),
     onOpen: row => host.openPage('tickets', [row.ticket.file], row.projectId),
-    onStart: async (row, prompt, failure) => {
+    onStart: async (row, prompt, failure, title) => {
       setStarting({ projectId: row.projectId, prompt })
-      await run(() => host.startRun(row.projectId, prompt), failure)
+      await run(() => (title !== undefined ? host.startRun(row.projectId, prompt, { title }) : host.startRun(row.projectId, prompt)), failure)
       setStarting(null)
     },
     onConfigure: (row, prompt) => host.configureRun(row.projectId, prompt),

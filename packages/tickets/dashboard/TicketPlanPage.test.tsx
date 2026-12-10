@@ -123,7 +123,8 @@ describe('TicketPlanPage (#685)', () => {
     expect(await screen.findByText('The plan')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Plan now' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Start work' }))
-    await waitFor(() => expect(host.startRun).toHaveBeenCalledWith('p1', workOnTicketPrompt(SLUG)))
+    // The run goes by the ticket's title, not by a name made of its file's.
+    await waitFor(() => expect(host.startRun).toHaveBeenCalledWith('p1', workOnTicketPrompt(SLUG), { title: 'Do the thing' }))
     cleanup()
     const held = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: { ...TICKET, locked: true }, plan: PLAN } } }, { p1: [] })
     renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, held)

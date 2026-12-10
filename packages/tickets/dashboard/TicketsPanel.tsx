@@ -50,7 +50,7 @@ export interface RowsProps {
   isSelected?: ((row: ListedTicket) => boolean) | undefined
   onToggleSelect?: ((row: ListedTicket) => void) | undefined
   onOpen: (row: ListedTicket) => void
-  onStart: (row: ListedTicket, prompt: string, failure: string) => void
+  onStart: (row: ListedTicket, prompt: string, failure: string, title?: string) => void
   onConfigure: (row: ListedTicket, prompt: string) => void
   /** Adds a row's topic to the filters (#1144). */
   onTopic?: ((topic: string) => void) | undefined
@@ -101,7 +101,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
     ticket,
     busy,
     starting: starting?.projectId === projectId ? starting.prompt : null,
-    onStart: (prompt: string, failure: string) => onStart(listed, prompt, failure),
+    onStart: (prompt: string, failure: string, title?: string) => onStart(listed, prompt, failure, title),
     onConfigure: (prompt: string) => onConfigure(listed, prompt),
   }
   return (

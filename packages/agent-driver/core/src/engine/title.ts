@@ -136,12 +136,16 @@ export function titleOf(said: string, named: string): string | undefined {
     .replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, '')
     .replace(/[.。]$/, '')
     .trim()
-  const name = NAMING_WORDS[0]!.test(named) ? quoted : quoted.replace(SESSION_AT_END, '')
+  // A file name joins its words with `_` and `-` (`2026-12-09_session-leftovers.md`): `_` is a
+  // word's letter to `\b`, so the words it joins are read apart here, or "session" there is not
+  // seen and "Session leftovers ticket work" is thrown away for naming a session.
+  const words = named.replace(/_/g, ' ')
+  const name = NAMING_WORDS[0]!.test(words) ? quoted : quoted.replace(SESSION_AT_END, '')
   if (name.length === 0) return undefined
   // A sentence is not a name. Cutting one leaves a row that reads as a broken thought, so the run
   // keeps the person's own words instead.
   if (name.split(/\s+/).length > MAX_TITLE_WORDS || name.length > MAX_TITLE) return undefined
-  if (NAMING_WORDS.some(word => word.test(name) && !word.test(named))) return undefined
+  if (NAMING_WORDS.some(word => word.test(name) && !word.test(words))) return undefined
   // What followed a label was written as the rest of a sentence: "Session naming: machine check".
   return label ? name.charAt(0).toUpperCase() + name.slice(1) : name
 }
