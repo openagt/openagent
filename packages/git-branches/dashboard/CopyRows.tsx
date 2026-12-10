@@ -10,19 +10,27 @@ import { HandoffSummary } from './HandoffSummary.js'
 // changed so far, as the project's row does, and offers no step yet. A copy may have several pull
 // requests (a second checkout made in it, `branches create`, #2577): its row has the one of the
 // branch it is on, and each other one has a row of its own after it, as the project's earlier ones do.
+// A request of the run's in a repo the session has no copy of (opened with `github open` from a clone
+// made outside the session, #2664) has a row too, after the copies': its repo, its number and its
+// state, read off the run's record, with no count and no step, as there is no copy to read or act in.
 
 /** How often, while the agent works, a session's copies are looked for (its agent may add one: `add`), and each one's work read. */
 export const COPIES_WORKING_MS = 5_000
 
-/** A row per copy that holds work. */
+/** A row per copy that holds work, then one per request of the run's in a repo it has no copy of. */
 export function CopyRows({ projectId, agentId, working, ended, copyPrs }: UiWorkProps) {
   const host = useModuleHost()
   // A copy is made as the run starts, and its agent may add one while it works: read while it works, and again when it stops or goes on.
-  const names = usePolled<string[] | null>(() => server(host).copies(projectId, { agentId }).catch(() => []), [], working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:copies:${projectId}:${agentId}` }).value
+  const names = usePolled<string[] | null>(() => server(host).copies(projectId, { agentId }).catch(() => []), null, working ? COPIES_WORKING_MS : null, [projectId, agentId, working], { remember: `git-branches:copies:${projectId}:${agentId}` }).value
+  // Only once the copies are read: a copy's request drawn alone first would jump into its copy's row.
+  const uncopied = names === null ? [] : (copyPrs ?? []).filter(pr => !names.includes(pr.repo))
   return (
     <>
       {(names ?? []).map(repo => (
         <CopyRow key={repo} projectId={projectId} agentId={agentId} repo={repo} ended={ended} working={working} prs={(copyPrs ?? []).filter(pr => pr.repo === repo)} />
+      ))}
+      {uncopied.map(pr => (
+        <WorkRow key={pr.url} name={pr.repo} branch={pr.branch} summary={pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />} pr={pr} />
       ))}
     </>
   )
