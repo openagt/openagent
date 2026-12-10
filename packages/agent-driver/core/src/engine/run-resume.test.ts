@@ -133,7 +133,7 @@ test('a run stopped before its agent took its prompt, continued with a message, 
     }
     const second = await resumeRun(repo, { id: first.id, text: 'Use the new colours', driver: going, now: () => NOW, modules: testModules() })
     assert.equal(second.status, 'done')
-    assert.deepEqual(sent, [promptSent('Redesign the checkout page\n\nUse the new colours', { attached: earlierWorkLine(first.id, undefined) })])
+    assert.deepEqual(sent, [promptSent('Redesign the checkout page\n\nUse the new colours', {})], 'no earlier conversation said gone: it had none')
   } finally {
     await removeRepo(repo)
   }

@@ -43,11 +43,18 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
     expect([...alone.said]).toEqual([back])
   })
 
-  test("a person's message after a pause does not take its place: the stop waits on OpenAgent's own prompt", () => {
-    const paused: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' } }
-    const { stops, said } = restartStops([paused, prompt('and the docs too')])
-    expect(stops.get(paused)).toEqual({ wentOn: false, cutOff: [] })
-    expect(said.size).toBe(0)
+  test("a run paused before its agent took its own prompt goes on with that prompt: its own row, the stop gone on there, and an update's still no row", () => {
+    // Session 2026-12-10T16-01-02-132Z: `/update-tickets` paused by an update before its first turn.
+    const command: RunEvent = { kind: 'driver', event: { type: 'start', prompt: '/update-tickets', by: { openagent: 'scheduler', row: 'update-tickets' } }, at: '2026-12-10T16:01:09.000Z' }
+    const restart: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: '2026-12-10T16:01:07.000Z' }
+    const restarted = restartStops([restart, command])
+    expect(restarted.stops.get(restart)).toEqual({ wentOn: true, pausedMs: 2_000, cutOff: [] })
+    expect(restarted.said.size).toBe(0)
+
+    const update: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'update', from: FROM, to: TO }, at: '2026-12-10T16:01:07.000Z' }
+    const updated = restartStops([update, command])
+    expect(updated.stops.size).toBe(0)
+    expect([...updated.said]).toEqual([update])
   })
 
   test('the title and the grey line: restarting while away, then restarted, and how long the session stood paused', () => {

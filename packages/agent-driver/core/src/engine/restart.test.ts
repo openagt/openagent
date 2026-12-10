@@ -1,5 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { test } from 'node:test'
 import { worktreePath } from '@openagt/git-branches'
 import { FOR_RESTART, restartedPrompt, type Driver, type DriverSession, type DriverStartOptions, type InboxLine } from '@openagt/hooks'
@@ -9,6 +11,7 @@ import { findRun, readDiary } from '../record-store.js'
 import { inboxPath } from './live-card.js'
 import { recordRun, runnerMark } from './records.js'
 import { listenForPause, pausable, PAUSE_SIGNAL, resumePaused } from './restart.js'
+import { updatedPath } from './paused-for.js'
 import { waitingPath } from './run-lock.js'
 import { resumeRun, runCommand } from './run.js'
 import { PAUSED_DETAIL } from './session.js'
@@ -88,6 +91,48 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
     assert.deepEqual(await takeInbox(waitingPath(repo, outcome.id)), [])
     assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed, row, "still the row's")
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a run an update paused before its agent's first turn goes on with its own prompt, from whoever gave it: no line says OpenAgent restarted, and its log says the update paused it", async () => {
+  // Session 2026-12-10T16-01-02-132Z: `/update-tickets`, paused before its first turn, went on with the restart line
+  // joined to its command, sent as OpenAgent's, and its paused end named no one, so the chat showed the stop.
+  const repo = await testRepo()
+  try {
+    const id = '2026-12-10T16-01-02-132Z'
+    await mkdir(dirname(updatedPath(repo, id)), { recursive: true })
+    await writeFile(updatedPath(repo, id), '')
+    // The pause comes as the run begins: its leg is paused before any of its steps.
+    process.kill(process.pid, PAUSE_SIGNAL)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, modules: testModules() })
+    assert.equal(first.status, 'paused')
+    assert.deepEqual(await readUntimedDiary(repo, id), [{ kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'update' } }], 'its agent never had a turn, and the update paused it')
+    const scheduler = { openagent: 'scheduler', row: 'update-tickets' }
+    const parked = await takeInbox(waitingPath(repo, id))
+    assert.deepEqual(parked, [{ kind: 'message', text: '/update-tickets', by: scheduler }], 'its own prompt waits, alone')
+    for (const line of parked) await appendInbox(waitingPath(repo, id), line)
+
+    let sent: string[] = []
+    const going: Driver = {
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ turns: [{ text: 'Tickets updated.' }], sessionId: 's-1' }).start(opts)
+        sent = fake.prompts
+        return fake
+      },
+    }
+    const second = await resumeRun(repo, { id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    assert.equal(second.status, 'done')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0]!.split('\n')[0], '/update-tickets')
+    assert.ok(!sent[0]!.includes('OpenAgent restarted') && !sent[0]!.includes('earlier conversation'), 'begun as the run would have, not as a turn going on')
+    const diary = await readUntimedDiary(repo, id)
+    const starts = diary.filter(line => line.kind === 'start')
+    assert.deepEqual(starts.map(line => [line['prompt'], line['by']]), [['/update-tickets', scheduler]], "the command, the run's own prompt, the scheduler's")
+    assert.deepEqual(diary.filter(line => line.kind === 'notice'), [], 'no earlier conversation said gone: there was none')
   } finally {
     await removeRepo(repo)
   }

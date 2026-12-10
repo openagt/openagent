@@ -61,16 +61,18 @@ export function pausable(stop: AbortController): () => void {
  * A paused run's waiting file: the line that OpenAgent restarted first, saying whether an update
  * was why and naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
  * then `lines`, the messages and answers that reached the run and its agent never read, then
- * whatever waited already.
+ * whatever waited already. `untaken`: the run's own prompt, when its agent never took it. It waits
+ * first, from whoever gave it, in place of the restart's line: no turn of the agent's was cut
+ * short, so there is nothing to go on from, and the run starts as it would have.
  */
-export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = []): Promise<void> {
+export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = [], untaken?: PromptLine): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
   const by = await pausedFor(repo, id)
   await rm(updatedPath(repo, id), { force: true })
   // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it, and an update's commits.
-  const restarted: PromptLine = { kind: 'message', text: restartedPrompt(cutOff, by.openagent === 'update'), by }
-  for (const line of [restarted, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
+  const first: PromptLine = untaken ?? { kind: 'message', text: restartedPrompt(cutOff, by.openagent === 'update'), by }
+  for (const line of [first, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 
 /**
