@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -46,6 +46,9 @@ const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts
 
 /** The run each answer continues, or what a new run is for. */
 const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
+
+/** The words a run is given by an answer, by GitHub's ids: what reached it, 👀 or not. */
+const reached = (a: Answer): string[] => (a.keys ?? []).map(key => key.split('@')[0]!)
 
 /** The answers as they are told, without what the look keeps of them (what each gives its run, and from when, and the comments it will owe). */
 const told = (answers: Answer[]) => answers.map(({ keys: _keys, since: _since, owed: _owed, ...a }) => a)
@@ -268,12 +271,12 @@ test("a call goes to the thread's run of the account it names, else starts one a
   assert.deepEqual(who(answersFor(read(ping), [brillouts], 'this-box', SINCE, [], { resolve: () => undefined })), ['rb'])
   // /agent names none: the thread's last run, whoever's.
   assert.deepEqual(who(answersFor(read(comment('suleimansh', '/agent go on', AFTER, 'OWNER', 'C-go')), [brillouts], 'this-box', SINCE)), ['rb'])
-  // Each account's run on the thread gets the calls naming it, and what their callers say next.
+  // Each account's run on the thread gets the calls naming it, and what their callers say next, which gets no 👀.
   const suleimans = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running' })
   const words = [ping, comment('rom', '@brillout-agent and you?', AFTER, 'OWNER', 'C-rom'), comment('brillout', 'Without tests.', '2026-10-19T11:01:00Z', 'MEMBER', 'C-talk'), comment('rom', 'Thanks.', '2026-10-19T11:02:00Z', 'OWNER', 'C-thanks')]
-  assert.deepEqual(answersFor(read(...words), [suleimans, brillouts], 'this-box', SINCE).map(a => [who([a])[0], a.seen]), [
-    ['rs', ['C-ping', 'C-talk']],
-    ['rb', ['C-rom']],
+  assert.deepEqual(answersFor(read(...words), [suleimans, brillouts], 'this-box', SINCE).map(a => [who([a])[0], reached(a), a.seen]), [
+    ['rs', ['C-ping', 'C-talk'], ['C-ping']],
+    ['rb', ['C-rom', 'C-thanks'], ['C-rom']],
   ])
   // The account runs use is the one a run that names none worked as.
   const plain = forThread('rp', url)
@@ -309,9 +312,9 @@ test("on the agent's own pull request, a call naming another account starts a ru
     [`new: ${url}`, ['C-call']],
   ])
   const called = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running', branch: 'b1' })
-  assert.deepEqual(answersFor(threads, [own, called], 'this-box', SINCE).map(a => [who([a])[0], a.seen, a.text.split('\n')[0]]), [
-    ['r1', ['C-dani'], `On your pull request #1 (${url}), since your last turn began:`],
-    ['rs', ['C-call', 'C-rom'], `New on pull request #1 (${url}):`],
+  assert.deepEqual(answersFor(threads, [own, called], 'this-box', SINCE).map(a => [who([a])[0], reached(a), a.seen, a.text.split('\n')[0]]), [
+    ['r1', ['C-dani'], ['C-dani'], `On your pull request #1 (${url}), since your last turn began:`],
+    ['rs', ['C-call', 'C-rom'], ['C-call'], `New on pull request #1 (${url}):`],
   ])
 })
 
@@ -542,38 +545,52 @@ test("on a closed issue or someone else's closed pull request only a call counts
   assert.match(repliesArgs().at(-1)!, /closedIssues: issues\(states: CLOSED,[^]*closedPullRequests: pullRequests\(states: \[CLOSED, MERGED\],/)
 })
 
-test("on the thread a run was started for, its caller's next words reach it while it works, a call or not, on a closed issue too; not another maintainer's, nor what the caller wrote once it ended (vikejs/vike#3852)", () => {
+test("once the agent was called on a thread, every later word of its caller and of their teammates there reaches its run, while it works and once it ended, on a closed issue too, told it may stay silent, no 👀 and not owed; not another maintainer's, never a stranger's, a call or not, nor what came before the call (vikejs/vike#3852, #2692)", () => {
   const agents = ['brillout-agent']
+  const people = ['brillout', 'Rom']
   const url = 'https://github.com/o/r/issues/3852'
   const at = (minute: number) => `2026-12-07T16:${minute}:00Z`
   const said = (login: string, body: string, minute: number, id: string) => ({ ...comment(login, body, at(minute), 'MEMBER', id), url: `${url}#${id}` })
   const call = said('brillout', '@brillout-agent Open PR', 38, 'IC_call')
   const read = (state: string, more: Record<string, unknown>[]) => {
-    const thread = issue(3852, { state, comments: { nodes: [call, ...more] } })
-    return parseThreads(state === 'CLOSED' ? answer([], [], { issues: [thread] }) : answer([], [thread]), { agents })
+    const thread = issue(3852, { state, comments: { nodes: [said('rom', 'Before anyone called it.', 37, 'IC_0'), call, ...more] } })
+    return parseThreads(state === 'CLOSED' ? answer([], [], { issues: [thread] }) : answer([], [thread]), { agents, people })
   }
-  const working: RunCard = { id: 'r', startedAt: '2026-12-07T16:39:07.736Z', turnStartedAt: '2026-12-07T16:39:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
+  const working: RunCard = { id: 'r', startedAt: '2026-12-07T16:36:07.736Z', turnStartedAt: '2026-12-07T16:36:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
   const given: Given[] = [{ run: 'r', since: working.turnStartedAt!, keys: [`IC_call@${at(38)}`] }]
-  const followUps = [said('brillout', 'Without test', 40, 'IC_1'), said('nitedani', 'I would keep it.', 41, 'IC_2'), said('brillout', 'Why do you keep creating frivolous tests?', 42, 'IC_3')]
+  // nitedani is no teammate here: their words are no one's to the agent, as before.
+  const followUps = [said('brillout', 'Without test', 40, 'IC_1'), said('nitedani', 'I would keep it.', 41, 'IC_2'), said('rom', 'Agreed, no test.', 42, 'IC_3')]
   for (const state of ['CLOSED', 'OPEN']) {
+    const [handed, ...more] = answersFor(read(state, followUps), [working], 'this-box', undefined, given, { people })
+    assert.deepEqual(more, [], state)
     assert.deepEqual(
-      told(answersFor(read(state, followUps), [working], 'this-box', undefined, given)),
-      [
-        {
-          run: 'r',
-          text: `New on issue #3852 (${url})${state === 'CLOSED' ? ', closed' : ''}:\n- @brillout commented (${url}#IC_1):\nWithout test\n- @brillout commented (${url}#IC_3):\nWhy do you keep creating frivolous tests?`,
-          seen: ['IC_1', 'IC_3'],
-          by: 'brillout',
-          hand: true,
-        },
-      ],
+      { ...told([handed!])[0], reached: reached(handed!) },
+      {
+        run: 'r',
+        text: `New on issue #3852 (${url})${state === 'CLOSED' ? ', closed' : ''}:\n- @brillout commented (${url}#IC_1):\nWithout test\n- @rom commented (${url}#IC_3):\nAgreed, no test.\n\n${MAYBE_NOT_FOR_YOU}`,
+        seen: [],
+        hand: true,
+        reached: ['IC_1', 'IC_3'],
+      },
       state,
     )
+    assert.equal(handed!.owed, undefined, 'not owed: it may stay silent')
   }
-  // It ended at 16:52: what its caller wrote while it worked and it was not handed wakes it; what came after is talk.
+  // It ended at 16:52 after answering: what its caller and their teammates write next wakes it (#2692: the answer to its "Done in #55"), anyone else's does not.
   const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
-  assert.deepEqual(who(answersFor(read('CLOSED', [followUps[0]!]), [ended], 'this-box', undefined, given)), ['r'])
-  assert.deepEqual(answersFor(read('CLOSED', [said('brillout', 'Thanks!', 55, 'IC_4')]), [ended], 'this-box', undefined, given), [])
+  const after = [said('brillout', 'The output should be `1.2.3`, not `v1.2.3`.', 55, 'IC_4'), said('nitedani', 'Same here.', 56, 'IC_5'), said('rom', 'Thanks!', 57, 'IC_6')]
+  const woken = answersFor(read('CLOSED', after), [ended], 'this-box', undefined, given, { people })
+  assert.deepEqual(woken.map(a => [who([a])[0], reached(a), a.seen, a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [['r', ['IC_4', 'IC_6'], [], true]])
+  assert.deepEqual(answersFor(read('OPEN', after.slice(1, 2)), [ended], 'this-box', undefined, given, { people }), [], "someone else's words are talk")
+  // A word that calls it, among them, is 👀'd and owed as a call is.
+  const again = answersFor(read('OPEN', [after[0]!, said('rom', '@brillout-agent please do', 58, 'IC_7')]), [ended], 'this-box', undefined, given, { people })
+  assert.deepEqual(again.map(a => [reached(a), a.seen, a.owed?.map(o => o.url)]), [[['IC_4', 'IC_7'], ['IC_7'], [`${url}#IC_7`]]])
+  // A stranger, someone who cannot write to the project, never wakes it, not even with a call, nor a teammate who cannot write to it.
+  const stranger = { ...said('passer-by', '@brillout-agent why not v1.2.3?', 58, 'IC_8'), authorAssociation: 'NONE' }
+  const outsideTeammate = { ...said('rom', 'Agreed.', 59, 'IC_9'), authorAssociation: 'NONE' }
+  assert.deepEqual(answersFor(read('OPEN', [stranger, outsideTeammate]), [ended], 'this-box', undefined, given, { people }), [])
+  // No teammates known: only the caller's own words reach it.
+  assert.deepEqual(answersFor(read('OPEN', after), [ended], 'this-box', undefined, given).map(reached), [['IC_4']])
 })
 
 test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each; nobody else, and not a run another row started (#2588)", () => {
@@ -1326,7 +1343,7 @@ test("a maintainer's call in a discussion, a reply under a comment, starts a run
   // Once started, the run is the discussion's: the caller's next words reach it while it works; the asker's do not.
   const working = (({ endedAt: _endedAt, ...going }) => ({ ...going, status: 'running' as const, turnStartedAt: SINCE }))(forThread('rd', 'https://github.com/o/r/discussions/3869'))
   const later = parseThreads(answer([], [], {}, [discussion([{ ...VIKE_3869[0]!, replies: { nodes: [...(VIKE_3869[0]!['replies'] as { nodes: unknown[] }).nodes, discussionComment('brillout', 'Keep it short.', '2026-10-19T11:05:00Z', 'MEMBER', 4), discussionComment('fdumay', 'Thanks!', '2026-10-19T11:06:00Z', 'NONE', 5)] } }])]), { agents: ['brillout-agent'] })
-  assert.deepEqual(answersFor(later, [working], 'this-box', SINCE, [{ run: 'rd', since: SINCE, keys: ['DC_3@' + AFTER] }]).map(a => a.text), ['New on discussion #3869 (https://github.com/o/r/discussions/3869):\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-4):\nKeep it short.'])
+  assert.deepEqual(answersFor(later, [working], 'this-box', SINCE, [{ run: 'rd', since: SINCE, keys: ['DC_3@' + AFTER] }]).map(a => a.text), ['New on discussion #3869 (https://github.com/o/r/discussions/3869):\n- @brillout commented (https://github.com/o/r/discussions/3869#discussioncomment-4):\nKeep it short.\n\n' + MAYBE_NOT_FOR_YOU])
 
   // The agent's reply in the thread of the comment it was called in answers the call; one in another thread does not.
   const call = read!.calls[0]!

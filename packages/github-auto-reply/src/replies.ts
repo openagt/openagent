@@ -15,12 +15,13 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
  * gets 👀 once that run really goes on with it, so who wrote sees the agent saw it; the agent's
- * answer comes later, a comment of its own.
+ * answer comes later, a comment of its own. Not the words that do not call it on a thread it was
+ * called on: they may be people talking to each other (#2692).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
  * message in its turn under way, as a person's Enter is, and gets its 👀 then. The run is told, as
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
- * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
+ * twice. Each comment it is handed, but those same words, goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
  * it, once. A run started for a thread owes the calls it was started for from its start: they wait
  * under the thread's address until it takes them (`owedForPath`).
@@ -87,10 +88,14 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   code nor a quoted line, where GitHub makes no mention (#2671); a run started for such
  *   a call works as the account it named. Never a person's own account, one of this OpenAgent's
  *   people's logins (`peopleLogins`) signed in here: an `@` of it names the person, and would call
- *   every OpenAgent signed in as them (#2665). Other words are people talking, but for the words of
- *   those who called the agent there, on the thread a run was started for, written while it works:
- *   they talk to it (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR"),
- *   and reach it as a comment on its own pull request does, on an open thread or a closed one;
+ *   every OpenAgent signed in as them (#2665). Other words are people talking, but for those, once the
+ *   agent was called there, of whoever called it and of their teammates (this OpenAgent's people,
+ *   `peopleLogins`), maintainers as every word that counts: every later one reaches the run the call went to, a teammate's who called
+ *   nobody the run of the thread's last call, while it works and once it ended, on an open thread
+ *   or a closed one (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR";
+ *   #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is
+ *   told it may leave such words, no reply and no 👀, and end its turn; they get no 👀 of
+ *   OpenAgent's, and are not owed;
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
@@ -102,7 +107,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
  *   no time of a push: a commit counts from when it was made.
  * - on a discussion, as on an issue: its text, a comment or a reply that calls the agent, and the
- *   words of those who called it there while its run works. A reply is in the thread of the comment
+ *   words of those who called it there and of their teammates. A reply is in the thread of the comment
  *   it replies to (GitHub has one level of them), and the run started for a call is told to answer
  *   in that thread, where its writer reads it (vikejs/vike#3869: `@brillout-agent answer`, a
  *   maintainer's reply to a question). A discussion closed or marked answered is said so.
@@ -112,7 +117,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * All that is new for an ended run is handed to it in one wake.
  * On a closed or merged issue, or someone else's closed or merged pull request, only a call counts
  * (vikejs/vike#3848: a maintainer named the agent's account as they closed the issue), and its
- * callers' words to the run working for it. On the agent's own closed or merged pull request, every
+ * callers' and their teammates' words to its run. On the agent's own closed or merged pull request, every
  * maintainer's word still counts, as the discussion goes on after a merge for whoever opened a pull
  * request (vikejs/vike#3860: a design follow-up, then "Ok let's fix it then"); its red checks,
  * conflicts and pushes do not, there is no work there. A word that needs no answer (thanks) gets
@@ -781,11 +786,21 @@ const toldOwing = (head: string, came: Came[]): { text: string; seen: string[]; 
   return { ...told(head, came), ...(owed.length > 0 ? { owed } : {}) }
 }
 
-/** How the check tells whose a call is: the account a call naming `named` by `writer` works as ({@link calledAs}), none when it starts no run; and the account runs use, which a run that names none worked as. */
+/**
+ * How the check tells whose a call is: the account a call naming `named` by `writer` works as
+ * ({@link calledAs}), none when it starts no run; the account runs use, which a run that names none
+ * worked as; and the logins of this OpenAgent's people, the team, whose words on a thread the agent
+ * was called on reach its run as its caller's do.
+ */
 export interface Accounts {
   resolve?: (writer: string, named: string) => string | undefined
   runsAs?: string
+  people?: readonly string[]
 }
+
+/** What a run is told after words that do not call it, its callers' and their teammates': they may be talking to each other. */
+export const MAYBE_NOT_FOR_YOU =
+  'The words above that do not call you may be people talking to each other, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn.'
 
 /**
  * For each thread with something new: each of its runs that something is for, when that run is
@@ -819,16 +834,19 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const account = accountOf(call)
       return account === undefined ? last : latest(its.filter(r => worksAs(r, account)))
     }
-    // Who called talks to the run their last call there went to (vikejs/vike#3852).
+    // Who called talks to the run their last call there went to (vikejs/vike#3852); a teammate of theirs who called nobody
+    // there, to the run the thread's last call went to (#2692).
     const lastCalls = new Map<string, Came>()
     for (const call of thread.calls) {
       const writer = call.by?.toLowerCase()
       const had = writer !== undefined ? lastCalls.get(writer) : undefined
       if (writer !== undefined && (had === undefined || Date.parse(call.at) >= Date.parse(had.at))) lastCalls.set(writer, call)
     }
-    /** The run a word goes to, as its writer's last call there did: none for one who called nobody there, `new` for one whose run is not started yet. */
+    const byTime = [...thread.calls].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    const teammate = (word: Came): boolean => (accounts.people ?? []).some(person => same(person, word.by))
+    /** The run a word goes to, as its writer's last call there did, or a teammate's the thread's last call: none for anyone else, `new` for one whose run is not started yet. */
     const talkingTo = (word: Came): Ran | 'new' | undefined => {
-      const call = word.by !== undefined ? lastCalls.get(word.by.toLowerCase()) : undefined
+      const call = word.by !== undefined ? (lastCalls.get(word.by.toLowerCase()) ?? (teammate(word) ? byTime.at(-1) : undefined)) : undefined
       return call !== undefined ? (routeOf(call) ?? 'new') : undefined
     }
     // The agent's own pull request: its run made the branch, and no run of its account was started for the request.
@@ -844,9 +862,11 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // Since its window began, not since it ended: what came while it worked, it may not have seen.
       const from = had?.since ?? run.turnStartedAt ?? (run.running ? run.startedAt : run.endedAt!)
       const calls = thread.calls.filter(call => routeOf(call) === run)
-      // On the thread a run was started for, those who called it there are talking to it while it works: their next
-      // words reach it, a call or not, as on its own pull request (vikejs/vike#3852: "Without test", as it began).
-      const followUps = run.for === thread.url ? thread.talk.filter(c => talkingTo(c) === run && (run.running || Date.parse(c.at) <= Date.parse(run.endedAt!))) : []
+      // Once it was called on the thread, its callers and their teammates talk to it there: every word of theirs since the
+      // thread's first call reaches it, a call or not, while it works and once it ended (vikejs/vike#3852: "Without test", as
+      // it began; #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is told it may
+      // stay silent, and they get no 👀 and are not owed.
+      const followUps = mine ? [] : thread.talk.filter(c => talkingTo(c) === run && Date.parse(c.at) > Date.parse(byTime[0]!.at))
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
       // The run that answered a new issue may have asked whoever opened it a question: their words reach it, maintainer
@@ -856,8 +876,12 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const came = once(cameAfter([...calls, ...more], from)).filter(c => !had?.keys.includes(keyOf(c)))
       if (came.length === 0) continue
       const of = { keys: came.map(keyOf), since: from, ...(run.as !== undefined ? { as: run.as } : {}) }
-      const words = toldOwing(run.running ? `New on ${mine ? `your ${name}` : name}:` : `On ${mine ? `your ${name}` : name}, since your last turn began:`, came)
-      const said = { ...words, text: came.some(c => c.commit) ? `${words.text}\n\n${REVIEW_LINE}` : words.text }
+      // A word whoever opened the issue answered the run's question with is for it (#2588), whoever wrote it.
+      const maybe = (c: Came) => followUps.some(f => keyOf(f) === keyOf(c)) && !reporter.some(r => keyOf(r) === keyOf(c))
+      const head = run.running ? `New on ${mine ? `your ${name}` : name}:` : `On ${mine ? `your ${name}` : name}, since your last turn began:`
+      const words = { ...toldOwing(head, came.filter(c => !maybe(c))), text: told(head, came).text }
+      const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : [])]
+      const said = { ...words, text: [words.text, ...after].join('\n\n') }
       answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(run.running ? { hand: true as const } : {}) })
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names
@@ -1235,7 +1259,7 @@ export async function listReplies(
     resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, called === undefined ? call.named : called.ok ? called.login : undefined)
   }
   const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
-  const found = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}) })
+  const found = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people })
   // A working run is handed its words at once, each thing once: one that ended as they came is handed them at the next look, as an ended run is.
   for (const answer of found) {
     if (!answer.hand || !('run' in answer)) continue
