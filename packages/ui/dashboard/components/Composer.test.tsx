@@ -646,6 +646,15 @@ describe('the box', () => {
     expect(cls.filter(c => c.includes('outline') || c.includes('ring') || c.includes('border-primary'))).toEqual([])
   })
 
+  test('the button under it is lit with it, the same edge and shadow, with the keyboard in the box or in the menu its + opened (#2714)', () => {
+    renderWithRowControl()
+    const lit = (when: string) => [`group-has-[[data-slot=message-box]${when}]/composer:border-(--box-edge-lit)`, `group-has-[[data-slot=message-box]${when}]/composer:shadow-(--box-shadow-lit)`]
+    expect(gear().className.split(' ')).toEqual(expect.arrayContaining([...lit(':focus-within'), ...lit('_[aria-expanded=true]')]))
+    // What those classes look for: the box, in the group the button is in too.
+    const card = gear().closest('.group\\/composer')!
+    expect(card.querySelector('[data-slot=message-box]')).toBe(box())
+  })
+
   test('it holds the commands menu, the text and the submit: the button of its menu is outside it, on the row under it', async () => {
     renderWithRowControl()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'x' } })

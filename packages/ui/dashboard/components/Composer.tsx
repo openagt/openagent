@@ -36,7 +36,8 @@ import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from 
  * row under it. It is focused almost all the time it is on screen, so focus is quiet, as Claude Code
  * web's box (his pick, over a 2 wide edge in the focus colour and over shadcn's ring): no ring and no
  * colour. With the keyboard in it, or in the menu its + opened, its shadow is a step deeper, and on
- * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone.
+ * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone. The
+ * button under it is lit with it (`LIT_WITH_BOX`, BoxMenu.tsx).
  */
 const BOX =
   '[view-transition-name:composer] relative flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-180 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
@@ -461,7 +462,7 @@ export const Composer = forwardRef<ComposerHandle, {
 
   return (
     <>
-      <div className="relative">
+      <div className="group/composer relative">
         {overBox}
 
         {/* The box, as Claude Code's: the raised surface, the commands menu (+) at its left, the text,
@@ -473,6 +474,7 @@ export const Composer = forwardRef<ComposerHandle, {
             box, or a paste into it, adds one. Files dragged over it light its edge in the primary colour: a place to drop, which focus is not. */}
         <div
           ref={surface}
+          data-slot="message-box"
           className={cn(BOX, dragging && 'border-primary!')}
           onPasteCapture={onPaste}
           onDragOverCapture={onDragOver}
