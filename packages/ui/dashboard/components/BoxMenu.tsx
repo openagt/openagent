@@ -20,8 +20,8 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
 // says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
 // the project with its mark, then the model and its effort after the coding agent's mark, the
-// account after a person's, what the agent does when it finishes (the caller's `short`: "Open PR"),
-// then a gear for the rest, and one press opens one menu with everything a session starts with. On a
+// account after a person's, then a gear for the rest (what the agent does when it finishes is a
+// set-once pick, said in the menu and on the button's hover, not on its face: #2675), and one press opens one menu with everything a session starts with. On a
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
@@ -89,7 +89,7 @@ export function BoxMenu({
   const button = useRef<HTMLButtonElement>(null)
   const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
   const lines = Object.values(said)
-  const entries = [...lines.flatMap(line => line.short ?? []), ...(setup.short ? [setup.short] : [])]
+  const entries = lines.flatMap(line => line.short ?? [])
   const tip = [...lines.map(line => line.words), setup.said].filter(Boolean).join(' · ')
   const warn = setup.warn === true || lines.some(line => line.warn)
 
