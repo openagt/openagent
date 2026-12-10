@@ -381,6 +381,10 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.equal(posted.code, 0)
   assert.deepEqual(posted.out, { ok: true, id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
   assert.deepEqual(asked[0]!.slice(0, 4), ['api', 'repos/{owner}/{repo}/issues/7/comments', '-f', 'body=🤖 *automated*\n\nWorking on it\n\n<!-- openagent -->'], 'no run record: the 🤖 line first; the hidden mark after the text')
+  // Out of a project no ticket is linked: its line stays, the only place that names it.
+  await run('/r', ['comment', '7', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_x.md'], { gh, env: {} })
+  assert.equal(asked[1]![3], 'body=🤖 *automated*\n\nTicket made.\n\nTicket: tickets/2026-12-08_x.md\n\n<!-- openagent -->')
+  asked.length = 1
 
   // An agent a runner started: the run record beside its log says the coding agent, the model and the effort.
   const dir = await mkdtemp(join(tmpdir(), 'comment-byline-'))
@@ -426,8 +430,9 @@ test("comment in a project: the first line links the session that wrote it on th
     const tickets = join(await projectDataDir(dir), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.md'), '# Auto reply\n')
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.plan.md'), 'Effort: 3\nUncertainty: 1\n\n# [Plan] Auto reply\n')
-    await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
-    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (effort=3, uncertainty=1) · [Agent session]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
+    // Its line is left out of the text, which the link says once: whoever opened the issue cannot open its path.
+    await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\nThe work: one paragraph.'], { gh, env, writer })
+    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (effort=3, uncertainty=1) · [Agent session]`)}\n\nTicket made.\n\nThe work: one paragraph.\n\n<!-- openagent -->`)
     assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })

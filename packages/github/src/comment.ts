@@ -22,6 +22,9 @@ import type { GhRunner } from './gh.js'
  */
 export const COMMENT_MARK = '<!-- openagent -->'
 
+/** A line `Ticket: tickets/<file>` of a comment's text, `<file>` its group. */
+const TICKET_LINE = /^\s*Ticket:\s+tickets\/(\S+?\.md)\s*$/gim
+
 /**
  * The tickets a comment names with its lines `Ticket: tickets/<file>`, which its first line links
  * to their pages, as a pull request's links the tickets it closes: an agent that answered a new
@@ -29,8 +32,18 @@ export const COMMENT_MARK = '<!-- openagent -->'
  */
 export function ticketsOfComment(body: string): Set<string> {
   const named = new Set<string>()
-  for (const [, file] of body.matchAll(/^\s*Ticket:\s+tickets\/(\S+?\.md)\s*$/gim)) named.add(file!)
+  for (const [, file] of body.matchAll(TICKET_LINE)) named.add(file!)
   return named
+}
+
+/**
+ * `body` without its lines `Ticket: tickets/<file>` for the tickets of `linked`, which its first line
+ * links: whoever opened the issue cannot open a ticket's path, and the link says it once. The whole
+ * `body` when nothing else is left.
+ */
+export function withoutTicketLines(body: string, linked: ReadonlySet<string>): string {
+  const left = body.replace(TICKET_LINE, (line, file: string) => (linked.has(file) ? '' : line)).replace(/\n{3,}/g, '\n\n').trim()
+  return left === '' ? body : left
 }
 
 /** Where the agent's runner put its log: its run record is beside it. */
