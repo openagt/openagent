@@ -80,7 +80,7 @@ test("each session's leftovers come with its project, name and end; a working on
       // A run no place here knows: another dashboard's, perhaps at work. Never listed.
       seen(400, 1, '2026-12-01T00-00-00-000Z', { command: 'node server.js' }),
     ]
-    const runs = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
+    const { runs, unread } = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
     assert.deepEqual(
       runs.map(run => [run.runId, run.projectId, run.title, run.status, run.endedAt, run.processes.map(one => one.command), run.waiting.map(task => task.command)]),
       [
@@ -88,8 +88,23 @@ test("each session's leftovers come with its project, name and end; a working on
         [ENDED, 'shop', 'Show the mock', 'done', '2026-12-08T11:00:00.000Z', ['python3 -m http.server 8765'], []],
       ],
     )
+    // It is said unread, never listed: what was shown of a session stands while it is.
+    assert.deepEqual(unread, ['2026-12-01T00-00-00-000Z'])
     const one = await leftRunning([{ dir: repo, projectId: 'shop' }], ENDED, { scan: async () => processes, host: HERE })
-    assert.deepEqual(one.map(run => run.runId), [ENDED])
+    assert.deepEqual([one.runs.map(run => run.runId), one.unread], [[ENDED], []])
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test('a session whose card or diary cannot be read right now, as its record is written, is said unread, not empty', async () => {
+  const repo = await projectWith([{ id: WORKING, status: 'running', pid: 100, diary: [] }])
+  try {
+    const processes = [seen(100, 1, WORKING), seen(200, 1, WORKING), seen(300, 1, ENDED)]
+    // The working run's diary gone for a moment; the ended run's card not there to read.
+    await rm(join(liveDir(worktreePath(repo, WORKING)), logDiaryFile(WORKING)))
+    const read = await leftRunning([{ dir: repo, projectId: 'shop' }], undefined, { scan: async () => processes, host: HERE })
+    assert.deepEqual(read, { runs: [], unread: [ENDED, WORKING].sort() })
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

@@ -1,8 +1,11 @@
 import { hostname } from 'node:os'
 import type { BackgroundTask } from '@openagt/hooks'
 import { leftOf, scanProcesses, stopProcesses, type Listening, type SeenProcess, type StopDeps } from '../leftovers.js'
-import type { AnyDiaryLine, RunStatus } from '../record.js'
-import { readLiveDiary } from './live-card.js'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseDiary, type AnyDiaryLine, type RunStatus } from '../record.js'
+import { logDiaryFile } from '../session-log.js'
+import { liveDir } from './live-card.js'
 import { cardOf, checkoutOf, processOf } from './host.js'
 
 /**
@@ -197,21 +200,49 @@ export interface LeftRunningDeps {
 }
 
 /**
+ * What one read says is left running: each session with something left, and the sessions it could
+ * not read this time though processes they started still run. Such a session's card or diary was
+ * not there to read, as when its run ends and its record is written; or it is another
+ * dashboard's. What was shown of it stands until a read says it is gone.
+ */
+export interface LeftRead {
+  runs: LeftRun[]
+  /** The sessions, by id, with processes running that this read could not place or read. */
+  unread: string[]
+}
+
+/** A working run's diary, or `undefined` when it cannot be read now. */
+async function diaryOf(checkout: string, id: string): Promise<AnyDiaryLine[] | undefined> {
+  const raw = await readFile(join(liveDir(checkout), logDiaryFile(id)), 'utf8').catch(() => undefined)
+  return raw === undefined ? undefined : parseDiary(raw)
+}
+
+/**
  * Every session of `places` with something left running, newest first; with `only`, that session
  * alone. A process marked with a run none of the places knows is never listed: it may be a run of
  * another dashboard's on this computer (a demo's, a second install's) at work, whose own process
- * is not known here, and stopping it would stop that run.
+ * is not known here, and stopping it would stop that run. It is said `unread`, as one whose card
+ * cannot be read right now is.
  */
-export async function leftRunning(places: readonly RunPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRun[]> {
+export async function leftRunning(places: readonly RunPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRead> {
   const seen = await (deps.scan ?? scanProcesses)()
   const ids = [...new Set(seen.flatMap(one => (one.runId !== undefined && (only === undefined || one.runId === only) ? [one.runId] : [])))]
   const here = deps.host ?? hostname()
+  const unread: string[] = []
   const runs = await Promise.all(
     ids.map(async (runId): Promise<LeftRun | undefined> => {
       const found = await findRunIn(places, runId, here)
-      if (found.place === undefined) return undefined
+      if (found.place === undefined) {
+        unread.push(runId)
+        return undefined
+      }
       const processes = leftTrees(leftOf(seen, { id: runId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
-      const waiting = found.status === 'running' ? waitingIn(await readLiveDiary(await checkoutOf(found.place.dir, runId), runId)) : []
+      const diary = found.status === 'running' ? await diaryOf(await checkoutOf(found.place.dir, runId), runId) : []
+      if (diary === undefined) {
+        unread.push(runId)
+        return undefined
+      }
+      const waiting = waitingIn(diary)
       if (processes.length === 0 && waiting.length === 0) return undefined
       return {
         runId,
@@ -224,7 +255,7 @@ export async function leftRunning(places: readonly RunPlace[], only?: string, de
       }
     }),
   )
-  return runs.filter(run => run !== undefined).sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0))
+  return { runs: runs.filter(run => run !== undefined).sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0)), unread: unread.sort() }
 }
 
 export interface StopLeftDeps extends LeftRunningDeps, StopDeps {}

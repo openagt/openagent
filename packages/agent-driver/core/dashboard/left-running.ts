@@ -1,7 +1,7 @@
-import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
+import type { LeftProcess, LeftRead, LeftRun } from '../src/engine/left-running.js'
 
-// What the dashboard makes of what sessions left running (#2608): where a port opens from the
-// browser, and when something left is old.
+// What the dashboard makes of what sessions left running (#2608): what stays on screen from one
+// read to the next, where a port opens from the browser, and when something left is old.
 
 /** How long after it started, or after its session ended, something left running is marked old: marked, never stopped. */
 export const OLD_MS = 24 * 60 * 60_000
@@ -57,4 +57,17 @@ export function shortCommand(command: string): string {
   }
   if (words.length > 1 && SHELLS.has(words[0]!) && !words[1]!.startsWith('-')) words.shift()
   return words.join(' ')
+}
+
+/**
+ * What stays on screen after a read: the sessions it read, and each one shown before that it could
+ * not read this time (`unread`: its card or diary not there for a moment, as its run ends and its
+ * record is written), as it was shown. A session goes only once a read says so: it read the
+ * session and found nothing left, or no process the session started runs any more.
+ */
+export function keptRuns(shown: readonly LeftRun[], read: LeftRead): LeftRun[] {
+  const listed = new Set(read.runs.map(run => run.runId))
+  const unread = new Set(read.unread)
+  const kept = shown.filter(run => !listed.has(run.runId) && unread.has(run.runId))
+  return [...read.runs, ...kept].sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0))
 }

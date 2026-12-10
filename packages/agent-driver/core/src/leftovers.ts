@@ -1,4 +1,4 @@
-import { readdir, readFile, readlink } from 'node:fs/promises'
+import { readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AGENT_ID_ENV } from '@openagt/hooks'
 import { isRunId } from './record.js'
@@ -66,6 +66,17 @@ async function bootMs(proc: ProcRoot): Promise<number | undefined> {
   const raw = await readFile(join(proc.root, 'stat'), 'utf8').catch(() => '')
   const line = /^btime (\d+)$/m.exec(raw)
   return line ? Number(line[1]) * 1000 : undefined
+}
+
+/** Whether there is a `/proc` to read at all: a computer with none (macOS) has nothing to find, one whose look failed has not looked. */
+async function hasProc(proc: ProcRoot): Promise<boolean> {
+  return stat(proc.root).then(
+    found => found.isDirectory(),
+    (err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') return false
+      throw err
+    },
+  )
 }
 
 /** The run id a process's environment carries, when it can be read and carries one. */
@@ -177,12 +188,14 @@ async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: st
 
 /**
  * Every process of this computer, each a run started with what it is and listens on: one look at
- * `/proc`. A process that ends while it is read is left out. `[]` where there is no `/proc`.
+ * `/proc`. A process that ends while it is read is left out. `[]` where there is no `/proc`; a
+ * look that fails throws, so a reader never takes it for nothing running.
  */
 export async function scanProcesses(proc: ProcRoot = PROC): Promise<SeenProcess[]> {
+  if (!(await hasProc(proc))) return []
   const boot = await bootMs(proc)
-  if (boot === undefined) return []
-  const entries = await readdir(proc.root).catch((): string[] => [])
+  if (boot === undefined) throw new Error(`${proc.root}/stat says no boot time`)
+  const entries = await readdir(proc.root)
   // The network this process is in: a process in another is in one of its own.
   const network = await readlink(join(proc.root, 'self', 'ns', 'net')).catch(() => undefined)
   const pids = entries.filter(name => /^\d+$/.test(name)).map(Number)
