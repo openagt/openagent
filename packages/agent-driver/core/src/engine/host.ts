@@ -24,6 +24,7 @@ import { codingAgents } from '../agents.js'
 import { agentDefaults, inForce } from '../in-force.js'
 import { readPersonal } from './config.js'
 import { refusedImages } from '../images.js'
+import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
  * This computer's host (`run.host`, #2394): a run started here is a process of its own, detached,
@@ -52,6 +53,8 @@ export interface LocalHostDeps {
   naming?: Pick<ReadyNaming, 'names' | 'name' | 'prepare'>
   /** The coding agents, which say how one of their sessions is picked back up: the distribution's. */
   agents?: () => Promise<readonly RunAgent[]>
+  /** How what a deleted run left running is found and stopped: this computer's processes. */
+  leftovers?: StopLeftDeps
   /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`account.access`). */
   takesRequests?: (remote: string) => Promise<boolean>
   /** Whether the project's folder has an `origin` remote, the one every push goes to: its git's. */
@@ -255,6 +258,9 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
       const dir = placeOf(run.project)
       if ((await cardOf(dir, run.id))?.status === 'running') throw new Error('that session is still going; stop it before deleting it')
+      // What it left running goes with it: the only stop nobody asks for (#2608). A process working
+      // in its folder would also hold the folder.
+      await stopLeft([{ dir, ...(run.project ? { projectId: run.project.id } : {}) }], run.id, undefined, deps.leftovers)
       await dropFolder(dir, run.id)
       // Then the record that put the row in the list. A run with none (its checkout was all there
       // was, or a delete stopped half-way) is done once its folder is.
@@ -414,7 +420,7 @@ function placeOf(project: ProjectRef | undefined): string {
 }
 
 /** The folder a run works in: its checkout of the project, or a session's folder of its own. */
-async function checkoutOf(dir: string, id: string): Promise<string> {
+export async function checkoutOf(dir: string, id: string): Promise<string> {
   const home = await sessionsHomeOf(dir)
   return home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
 }
@@ -454,12 +460,12 @@ function patchOf(facts: RunFacts): RunPatch | undefined {
 }
 
 /** A run's card as it stands: its live one while it has a checkout, its record's once it has none. */
-async function cardOf(dir: string, id: string): Promise<RunCard | undefined> {
+export async function cardOf(dir: string, id: string): Promise<RunCard | undefined> {
   return (await liveCard(await checkoutOf(dir, id), id)) ?? (await findRun(dir, id))
 }
 
 /** The process a card names, and the computer it is on: any tool's, as a reader of the card finds them. */
-function processOf(card: RunCard | undefined): { pid?: number; host?: string } {
+export function processOf(card: RunCard | undefined): { pid?: number; host?: string } {
   const pid = card?.caller?.['pid']
   const host = card?.caller?.['host']
   return { ...(typeof pid === 'number' ? { pid } : {}), ...(typeof host === 'string' ? { host } : {}) }

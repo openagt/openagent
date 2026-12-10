@@ -218,7 +218,7 @@ export function AgentActionsMenu({
           body={
             <>
               Deleting <span className="font-medium text-foreground">{name}</span> removes it from the dashboard for good — its
-              history can&rsquo;t be recovered. Its branch and any pull request stay in git.
+              history can&rsquo;t be recovered. What it left running on this computer is stopped. Its branch and any pull request stay in git.
             </>
           }
           confirmLabel="Delete"

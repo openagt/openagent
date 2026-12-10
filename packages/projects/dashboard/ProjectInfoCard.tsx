@@ -10,6 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   formatAge,
+  formatBytes,
   formatDateTime,
   useLoaded,
   useModuleHost,
@@ -19,19 +20,30 @@ import {
   type UiCardProps,
 } from '@openagt/ui/module'
 import type { ReadDescription } from '../src/about.js'
-import { readAbout, readIdentityRights } from './calls.js'
+import type { Checkouts } from '../src/checkouts.js'
+import { readAbout, readCheckouts, readIdentityRights } from './calls.js'
 
 // The Overview's Projects card (#2536, Rom: "I don't know what `ticket-platform` is"): what each
 // project shown is, and where it lives. Every project on Home, the picked one on a project's page.
 // What it is: the description the person wrote in Settings › Project, else the first paragraph of
 // its README (or its manifest's description), said to be read from there; else "No description",
 // with a way to write one for whoever may. Under it, its repository, the repos added beside it,
-// its folder, its last session and when it was added.
+// how many checkouts its sessions keep and the disk they take, its folder, its last session and
+// when it was added.
 
 /** What each project's folder says it is, by id. */
 type About = Record<string, ReadDescription>
 
 const NOTHING_READ: About = {}
+
+const NO_CHECKOUTS: Record<string, Checkouts> = {}
+
+/** Its sessions' checkouts as a fact: "67 checkouts take 1.7 GB"; nothing for a project with none. */
+export function checkoutsSaid(checkouts: Checkouts | undefined): string | undefined {
+  if (checkouts === undefined || checkouts.count === 0) return undefined
+  const count = checkouts.count === 1 ? '1 checkout' : `${checkouts.count} checkouts`
+  return checkouts.bytes !== undefined ? `${count} ${checkouts.count === 1 ? 'takes' : 'take'} ${formatBytes(checkouts.bytes)}` : count
+}
 
 /** The git hosts whose repository's address is a page to open (`github.com/me/shop` at `https://github.com/me/shop`). */
 const BROWSABLE = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'])
@@ -107,12 +119,18 @@ function Description({ project, read, known, mayChange, onWrite }: { project: Pr
 }
 
 /** One project's row: its mark and name (a link to its page), what it is, and its facts. */
-function ProjectRow({ project, read, known, mayChange }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean }) {
+function ProjectRow({ project, read, known, mayChange, checkouts }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; checkouts: Checkouts | undefined }) {
   const host = useModuleHost()
   const name = project.label ?? project.name
   const facts: ReactNode[] = [
     project.remote ? <Repository address={project.remote} /> : 'Local only',
     project.repos && project.repos.length > 0 && <AddedRepos repos={project.repos} />,
+    checkoutsSaid(checkouts) !== undefined && (
+      <Tooltip>
+        <TooltipTrigger render={<span className="cursor-default" />}>{checkoutsSaid(checkouts)}</TooltipTrigger>
+        <TooltipContent>The disk its sessions' checkouts take: each stays while it holds work not merged</TooltipContent>
+      </Tooltip>
+    ),
     project.lastActivityAt && (
       <Tooltip>
         <TooltipTrigger render={<span className="cursor-default" />}>Last session {formatAge(project.lastActivityAt)}</TooltipTrigger>
@@ -172,6 +190,14 @@ export function ProjectInfoCard({ projects }: UiCardProps) {
     [key],
     { remember: `projects:about:${key}`, stored: true },
   )
+  // A `du` over each project's checkouts, measured again every 10 minutes on the server: asked as seldom.
+  const { value: checkouts } = usePolled<Record<string, Checkouts>>(
+    async () => (shown.length === 0 ? NO_CHECKOUTS : (await readCheckouts(host, shown.map(project => project.id))).checkouts),
+    NO_CHECKOUTS,
+    10 * 60_000,
+    [key],
+    { remember: `projects:checkouts:${key}`, stored: true },
+  )
   // Until it is read, or where it cannot be, "Write one" is offered: Settings says if the person may not.
   const rights = useLoaded<{ mayChange: boolean } | undefined>(() => readIdentityRights(host).catch(() => undefined), undefined, [])
   const mayChange = rights?.mayChange !== false
@@ -182,7 +208,7 @@ export function ProjectInfoCard({ projects }: UiCardProps) {
       {/* Past about five projects the list scrolls, so the cards beside and under it stay where they are. */}
       <Panel aria-label="Projects" className="max-h-[36rem] overflow-y-auto">
         {shown.map(project => (
-          <ProjectRow key={project.id} project={project} read={about[project.id]} known={state !== 'unknown'} mayChange={mayChange} />
+          <ProjectRow key={project.id} project={project} read={about[project.id]} known={state !== 'unknown'} mayChange={mayChange} checkouts={checkouts[project.id]} />
         ))}
       </Panel>
     </PanelGroup>

@@ -6,7 +6,7 @@ import type { UiWorkProps } from '../module/index.js'
 import { openMenu } from '../module/testing.js'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 
-const stopTask = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
+const stopTask = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true })))
 vi.mock('../rpc/control.js', () => ({ stopTask }))
 
 const { ActivityPanel } = await import('./ActivityPanel.js')
