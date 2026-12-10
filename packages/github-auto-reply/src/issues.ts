@@ -1,5 +1,5 @@
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
-import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type CalledAs, type GhRunner } from '@openagt/github'
 import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './replies.js'
 
 /**
@@ -21,6 +21,11 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './repli
  * - one a maintainer commented on before any look saw it: a person took it.
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last.
+ *
+ * Whoever opened an issue is its run's caller, as a call's writer is for `reply`: on a machine shared
+ * by a team, a teammate with an agent account here has their own agent answer it, on their accounts
+ * ({@link calledAs}). Anyone else's issue, and a teammate's who has no agent account here, is
+ * answered by the project's own agent, as the account runs use.
  *
  * While a run answers its issue, the issue is that run's: update-tickets, which brings new issues
  * across as tickets too, makes none for it ({@link answering}), or the two write one each (#2610).
@@ -46,10 +51,15 @@ export function issuesArgs(): string[] {
   return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${QUERY}`]
 }
 
-/** A new issue as the scheduler is told it: what its run is for, and its first words. */
+/** A new issue as the scheduler is told it: what its run is for, and its first words; for a teammate's, theirs (`by`), and the account their agent works as. */
 export interface NewIssue {
   for: string
   text: string
+  /** Whoever opened it, when the run is theirs. */
+  by?: string
+  gitAccount?: string
+  /** Whose run it is, when not `by`'s. */
+  person?: string
 }
 
 type Node = Record<string, unknown>
@@ -84,7 +94,7 @@ const seenByOthers = (issue: Node): boolean => {
 }
 
 /**
- * The issues of GitHub's answer `output` that a new run answers: opened after `since`, none a run of
+ * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since`, none a run of
  * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered or took, or that a
  * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
  */
@@ -100,7 +110,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && callIn(body, callable(agents, people)) !== undefined)) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
-    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.` }]
+    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.`, ...(by !== undefined ? { by } : {}) }]
   })
 }
 
@@ -136,10 +146,24 @@ export async function listNewIssues(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
+    /** The account an issue's opener's run works as ({@link calledAs}): none off a team. */
+    calledAs?: (opener: string) => Promise<CalledAs | undefined>
   },
 ): Promise<NewIssue[]> {
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
   const answered = await (deps.gh ?? nodeGhRunner())(issuesArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  return newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
+  const found = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
+  // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
+  const asked = new Map<string, Promise<CalledAs | undefined>>()
+  const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
+  return Promise.all(
+    found.map(async ({ by, ...issue }) => {
+      if (by === undefined) return issue
+      const key = by.toLowerCase()
+      if (!asked.has(key)) asked.set(key, askCalledAs(by))
+      const called = await asked.get(key)!
+      return called?.ok ? { ...issue, by, gitAccount: called.login, ...(called.for !== undefined ? { person: called.for } : {}) } : issue
+    }),
+  )
 }
