@@ -76,10 +76,12 @@ export function WorkRow({
   const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
     <div data-work-row {...(pr ? { 'data-pr-url': pr.url } : {})} {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
-      <div className={cn('flex min-h-8 items-center gap-3 rounded-md text-sm', onLine ? 'gap-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
+      {/* When the repo, its request and its count do not fit beside the press, the press goes on a line of its own
+          under them (#2686): cut to the room it left, the name was a sliver of its first letter. */}
+      <div className={cn('flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 rounded-md text-sm', onLine ? 'gap-x-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
         {!pr && <Mark className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
         {/* The repo, its request and what its branch holds take their own width; the words beside the press have
-            what is left. Short of room, the name is cut, and nothing is drawn over anything else. */}
+            what is left. A name wider than the whole row is cut, and nothing is drawn over anything else. */}
         <div className="flex min-w-0 shrink items-center gap-2">
           {pr ? (
             <Tooltip>
@@ -129,7 +131,7 @@ export function WorkRow({
               <span className="flex min-w-0 shrink-0 items-center text-xs">{summary}</span>
             ))}
         </div>
-        {/* It gives way before the name does: what it says beside its press has no width of its own (`NOTE_CLASS`), and its press keeps its own.
+        {/* What it says beside its press has no width of its own (`NOTE_CLASS`) and gives way first; its press keeps its own, on a line of its own when it must.
             A request merged or closed says so where its step would be, while nothing else stands there: the word is drawn only as the span's one child. */}
         {(actions || ended) && (
           <span className="flex flex-1 items-center justify-end gap-2 empty:hidden">
