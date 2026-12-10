@@ -14,8 +14,9 @@ browser click <n>            click element n
 browser type <n> <text>      replace what element n holds with the text; on a select, pick that option;
                                                     on a date or time field, give the value as 2024-01-31, 13:45, 2024-01
 browser press <key>          Enter, Tab, Escape, Backspace, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight
-browser screenshot [file]    save what the page shows as a PNG and print its path (a temporary file
-                                                    when none is named; never name one inside the repository)
+browser screenshot [file]    save what the page shows as a PNG and print its path (a file in your
+                                                    scratch folder, `$TMPDIR`, when none is named; never name one
+                                                    inside the repository)
 browser eval <script>        run a JavaScript expression in the page and print its value, as JSON
                                                     (`document.title`, not `return document.title`; `await` works; an
                                                     element prints as `{}`, so ask for its properties)

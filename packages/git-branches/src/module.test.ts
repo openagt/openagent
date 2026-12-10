@@ -124,6 +124,7 @@ test('a run with no project works in a folder of its own, which stays; a run who
     const ctx = fakeRun({ id: 'run4' })
     await checkout.run(ctx)
     assert.equal(ctx.workspace, join(home, 'openagent-sessions', 'run4'))
+    assert.equal(ctx.env['TMPDIR'], join(home, 'openagent-sessions', 'run4', 'tmp'), 'its scratch folder is in its folder')
     await branch.run(ctx)
     assert.equal(ctx.facts['git-branches'], undefined, 'a folder with no branch')
     ctx.outcome = { status: 'done' }
@@ -136,6 +137,48 @@ test('a run with no project works in a folder of its own, which stays; a run who
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test("a run's commands get its session's scratch folder as their TMPDIR: an empty one goes at its end, one with a file stays with its checkout, and goes with it", async () => {
+  const p = await project()
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-scratch-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = home
+  try {
+    const { checkout, reclaim } = steps()
+    const folder = join(home, 'openagent-sessions', 'run6')
+    const scratch = join(folder, 'tmp')
+    const ctx: RunContext = fakeRun({ id: 'run6', project: p })
+    await checkout.run(ctx)
+    assert.equal(ctx.env['TMPDIR'], scratch, 'beside its checkout, in its session folder')
+    assert.equal(await exists(scratch), true)
+    ctx.outcome = { status: 'done' }
+    await reclaim.run(ctx)
+    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: 'next-message' })
+    assert.equal(await exists(folder), false, 'an empty scratch folder goes, and the session folder it alone was in')
+
+    // Its next leg has it again; a file in it stays while the checkout does.
+    const again: RunContext = fakeRun({ id: 'run6', project: p, resume: { text: 'more' }, facts: ctx.facts })
+    await checkout.run(again)
+    await writeFile(join(scratch, 'shot.png'), 'png')
+    again.outcome = { status: 'done' }
+    await reclaim.run(again)
+    assert.equal(await exists(join(scratch, 'shot.png')), true)
+
+    // Its work merged: the checkout goes, and its scratch folder with it.
+    await writeFile(join(again.workspace!, 'work.txt'), 'x\n')
+    await git(['add', '-A'], again.workspace!)
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], again.workspace!)
+    await git(['merge', '-q', '--ff-only', 'agent-run6'], p.dir)
+    await reclaim.run(again)
+    assert.equal(factsOf(again)?.reclaimed?.reclaimed, true)
+    assert.equal(await exists(folder), false)
+  } finally {
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    await rm(p.dir, { recursive: true, force: true })
     await rm(home, { recursive: true, force: true })
   }
 })

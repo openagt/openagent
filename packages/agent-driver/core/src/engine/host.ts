@@ -8,7 +8,7 @@ import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
 import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT } from '@openagt/hooks'
-import { sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
+import { dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
@@ -428,7 +428,7 @@ export async function checkoutOf(dir: string, id: string): Promise<string> {
 
 /**
  * A deleted run's folder gone, whatever it holds: a session's folder in the sessions home, or the
- * run's checkout of the project, its uncommitted work with it (the session is being thrown away;
+ * run's checkout of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
  * git-branches' Remove worktree would keep a checkout holding any). Its branch and its commits
  * stay: a branch may carry merged work or an open pull request, and that is git's. A folder that is
  * no git worktree is left alone, and the delete refused.
@@ -439,8 +439,9 @@ async function dropFolder(dir: string, id: string): Promise<void> {
     await rm(sessionFolder(home, id), { recursive: true, force: true })
     return
   }
+  // Its scratch folder, in its session's folder, goes with its checkout, or alone when the checkout went before.
   const checkout = worktreePath(dir, id)
-  if (!(await stat(checkout).then(found => found.isDirectory(), () => false))) return
+  if (!(await stat(checkout).then(found => found.isDirectory(), () => false))) return dropScratch(sessionsHome(), id, true)
   const dropped = await discardWorktree(dir, checkout)
   if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
 }

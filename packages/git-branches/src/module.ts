@@ -16,6 +16,7 @@ import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpu
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreeDirEntries, worktreePath, type AddedWorktree } from './worktree.js'
 import { sessionFolder } from './sessions.js'
+import { dropScratch, openScratch } from './scratch.js'
 import { keptRead, type Kept } from './kept-read.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV, type SessionProject } from './add.js'
 
@@ -68,8 +69,16 @@ export default gitBranchesModule()
  * it is merged. A branch the run was given holds another run's work, begun elsewhere, and a branch
  * a continued run still has holds its own, so neither writes one; a branch that was gone
  * everywhere, made again from where its base is now, writes the new one.
+ *
+ * Every run has a scratch folder in its session's folder (`scratch.ts`), its agent's `TMPDIR`.
  */
 async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
+  await makeWorkspace(ctx, git)
+  // Its commands' scratch files go in its session's scratch folder, where the person sees them, rather than loose in /tmp.
+  ctx.env['TMPDIR'] = await openScratch(sessionsHome(), ctx.id)
+}
+
+async function makeWorkspace(ctx: RunContext, git: GitRunner): Promise<void> {
   const options = ctx.options['git-branches'] ?? {}
   // The repos are named by whoever wrote the options: a name that is no folder's, or a folder that is no repository's, refuses the run.
   const repos = await checkedRepos(options.repos ?? [], git)
@@ -190,9 +199,15 @@ async function readBranch(ctx: RunContext, git: GitRunner): Promise<void> {
  * run keeps it on purpose: the answer resumes the run there; so does one paused while OpenAgent
  * restarted, which goes on there. A session's folder is its work, kept
  * for the person and for the run going on later. A run in a project keeps, of its copies of repos,
- * the ones that hold work.
+ * the ones that hold work. Its scratch folder goes with its checkout (`reclaim.ts`), and while it
+ * holds nothing: its next leg makes it again.
  */
 async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
+  await reclaimCheckout(ctx, git)
+  await dropScratch(sessionsHome(), ctx.id, false)
+}
+
+async function reclaimCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
   const facts = (ctx.facts['git-branches'] ??= {})
   if (ctx.workspace === undefined) facts.reclaimed = { reclaimed: false, reason: 'no checkout' }
   else if (ctx.outcome?.status === 'waiting' || ctx.outcome?.status === 'paused') facts.reclaimed = { reclaimed: false, reason: ctx.outcome.status }

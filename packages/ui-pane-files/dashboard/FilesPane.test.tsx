@@ -502,3 +502,46 @@ describe("a run's copies of other repositories", () => {
     expect(readTree).not.toHaveBeenCalled()
   })
 })
+
+describe("a run's scratch folder", () => {
+  test('Scratch is a folder of its own under the repos’, with the disk it takes; its file is read in it', async () => {
+    readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
+    readCopies.mockResolvedValue({ project: 'shop', copies: [{ name: 'site', files: ['index.html'] }], scratch: { files: ['shots/home.png', 'notes.txt'], bytes: 3 * 1024 * 1024 } })
+    render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
+    await waitFor(() => expect(screen.getByText('Scratch')).toBeTruthy())
+    expect([...document.querySelectorAll('summary')].map(row => row.firstElementChild?.nextElementSibling?.textContent)).toEqual(['shop', 'site', 'Scratch'])
+    expect(folder('Scratch').textContent).toContain('3 MB')
+    fireEvent.click(folder('Scratch'))
+    fireEvent.click(await screen.findByText('notes.txt'))
+    await waitFor(() => expect(readContent).toHaveBeenCalledWith(expect.anything(), 'p1', 'notes.txt', 'run-1', 'tmp'))
+  })
+
+  test('a run with no copy has its own files in its project’s folder, then Scratch; one with neither is a plain tree', async () => {
+    readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
+    readCopies.mockResolvedValue({ project: 'shop', copies: [], scratch: { files: ['a.log'] } })
+    render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
+    await waitFor(() => expect(screen.getByText('Scratch')).toBeTruthy())
+    expect(screen.getByText('shop')).toBeTruthy()
+    cleanup()
+    forgetRemembered()
+    readCopies.mockResolvedValue({ project: 'shop', copies: [] })
+    render(<FilesPane projectId="p1" agentId="run-2" context={context()} />)
+    await waitFor(() => expect(screen.getByText('README.md')).toBeTruthy())
+    expect(screen.queryByText('Scratch')).toBeNull()
+    expect(screen.queryByText('shop')).toBeNull()
+  })
+
+  test('a session with no project and no copy shows its scratch folder', async () => {
+    readCopies.mockResolvedValue({ project: 'openagent-sessions', copies: [], scratch: { files: ['a.log'], bytes: 4096 } })
+    render(<FilesPane projectId="session" agentId="run-1" copiesOnly context={context()} />)
+    await waitFor(() => expect(screen.getByText('Scratch')).toBeTruthy())
+    expect(screen.queryByText('This session has no copy of a repository.')).toBeNull()
+  })
+
+  test('a file of the scratch folder asked for from the chat by its whole path opens', async () => {
+    readTree.mockResolvedValue({ source: 'checkout', files: ['README.md'] })
+    readCopies.mockResolvedValue({ project: 'shop', copies: [], scratch: { files: ['shots/home.png'] } })
+    render(<FilesPane projectId="p1" agentId="run-1" context={context()} show={{ path: '/home/me/.openagent-sessions/run-1/tmp/shots/home.png', at: Date.now() + 1_000_000 }} />)
+    await waitFor(() => expect(tabs()).toEqual([['home.png', 'true', 'preview']]))
+  })
+})

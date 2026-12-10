@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
-import { afterEach, test } from 'node:test'
+import { after, afterEach, test } from 'node:test'
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
@@ -23,8 +24,13 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 // A session with no project: a run in the sessions home works in a folder of its own there, with
 // no git, and its record is kept with the other sessions' in the personal folder.
 
-// A clock of these tests' own: the files run side by side in one sessions home, and a run of
-// another file under the same id would find the copies one here left in its session's folder.
+// A sessions home of these tests' own: the files run side by side, each in a process of its own,
+// and every run of another file's makes its scratch folder in the home this file empties.
+const CONFIG = mkdtempSync(join(tmpdir(), 'run-session-config-'))
+process.env['XDG_CONFIG_HOME'] = CONFIG
+after(() => rm(CONFIG, { recursive: true, force: true }))
+
+// A clock of these tests' own, all the same.
 const NOW = new Date('2026-09-17T09:30:00.000Z')
 const ID = '2026-09-17T09-30-00-000Z'
 

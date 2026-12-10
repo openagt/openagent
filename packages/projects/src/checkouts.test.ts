@@ -3,11 +3,11 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BRANCHES_DIR } from '@openagt/git-branches'
+import { BRANCHES_DIR, scratchFolder } from '@openagt/git-branches'
 import { KEPT_MS, checkoutsOf, forgetCheckouts } from './checkouts.js'
 
-// The disk a project's checkouts take: one `du` over its `.branches`, kept ten minutes, an old
-// measure answering while a new one is taken.
+// The disk a project's checkouts take: one `du` over its `.branches` and their sessions' scratch
+// folders, kept ten minutes, an old measure answering while a new one is taken.
 
 test('a project with no checkouts takes nothing, and is not measured', async () => {
   forgetCheckouts()
@@ -19,26 +19,31 @@ test('a project with no checkouts takes nothing, and is not measured', async () 
   }
 })
 
-test('its checkouts are counted and measured once over their folder; the measure is kept, then taken again behind the old one', async () => {
+test('its checkouts are counted and measured once with the scratch folders they have; the measure is kept, then taken again behind the old one', async () => {
   forgetCheckouts()
   const repo = await mkdtemp(join(tmpdir(), 'checkouts-'))
+  const home = await mkdtemp(join(tmpdir(), 'checkouts-sessions-'))
   try {
-    for (const id of ['2026-12-01T00-00-00-000Z', '2026-12-02T00-00-00-000Z']) await mkdir(join(repo, BRANCHES_DIR, `agent-${id}`), { recursive: true })
-    const measured: string[] = []
+    const [one, two] = ['2026-12-01T00-00-00-000Z', '2026-12-02T00-00-00-000Z'] as const
+    for (const id of [one, two]) await mkdir(join(repo, BRANCHES_DIR, `agent-${id}`), { recursive: true })
+    // The first session has a scratch folder; the second has none, and none is measured for it.
+    await mkdir(scratchFolder(home, one), { recursive: true })
+    const measured: (readonly string[])[] = []
     let kib = 1024
-    const du = async (path: string) => {
-      measured.push(path)
+    const du = async (paths: readonly string[]) => {
+      measured.push(paths)
       return kib
     }
-    assert.deepEqual(await checkoutsOf(repo, du, 0), { count: 2, bytes: 1024 * 1024 })
+    assert.deepEqual(await checkoutsOf(repo, du, 0, home), { count: 2, bytes: 1024 * 1024 })
     kib = 2048
-    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS), { count: 2, bytes: 1024 * 1024 }, 'kept')
-    assert.deepEqual(measured, [join(repo, BRANCHES_DIR)])
+    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS, home), { count: 2, bytes: 1024 * 1024 }, 'kept')
+    assert.deepEqual(measured, [[join(repo, BRANCHES_DIR), scratchFolder(home, one)]])
     // Older: the last measure answers, a new one is taken behind it, and answers next.
-    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS + 1), { count: 2, bytes: 1024 * 1024 })
-    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS + 2), { count: 2, bytes: 2048 * 1024 })
+    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS + 1, home), { count: 2, bytes: 1024 * 1024 })
+    assert.deepEqual(await checkoutsOf(repo, du, KEPT_MS + 2, home), { count: 2, bytes: 2048 * 1024 })
     assert.equal(measured.length, 2)
   } finally {
     await rm(repo, { recursive: true, force: true })
+    await rm(home, { recursive: true, force: true })
   }
 })

@@ -5,6 +5,7 @@ import { type GitRunner, type RunFound, sessionsHome, spellingOfRemote } from '@
 import { sessionFolder } from './sessions.js'
 import { parsePorcelain, readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
+import { isCopyName } from './repo-names.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
 // the branch stands, the files its checkout left uncommitted. What the bar above the message box
@@ -93,11 +94,6 @@ export interface WorkAt {
   copy?: true
   /** The last commits of the work the person discarded, as the run's record keeps them (`GitBranchesFacts.setAside`). */
   setAside?: readonly string[]
-}
-
-/** A copy's name: one folder's own name, never a path, and none of the folder's dot-entries (the run's live record is one). */
-export function isCopyName(name: unknown): name is string {
-  return typeof name === 'string' && /^[^./\\][^/\\]*$/.test(name)
 }
 
 /** The names of a session's copies of repos, by name: every folder in its folder that is a repository's top. None for a session with no folder. */

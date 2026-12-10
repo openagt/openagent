@@ -4,16 +4,17 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isCopyName, readHandoff, sessionCopies, copyRepos, workAt } from './handoff.js'
+import { readHandoff, sessionCopies, copyRepos, workAt } from './handoff.js'
+import { isCopyName } from './repo-names.js'
 
 // A session's copies of repos, read off its folder in a sessions home of the test's own, with real git.
 
 const ID = '2026-11-24T10-00-00-000Z'
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
 
-test("a copy is named by one folder's own name: never a path, and none of the dot-entries", () => {
+test("a copy is named by one folder's own name: never a path, none of the dot-entries, nor the scratch folder's", () => {
   assert.deepEqual(['site', 'my.repo', 'a b'].map(isCopyName), [true, true, true])
-  assert.deepEqual(['../site', 'a/b', 'a\\b', '.openagent', '..', '', 3, undefined].map(isCopyName), [false, false, false, false, false, false, false, false])
+  assert.deepEqual(['../site', 'a/b', 'a\\b', '.openagent', '..', '', 'tmp', 3, undefined].map(isCopyName), [false, false, false, false, false, false, false, false, false])
 })
 
 test("the session's copies are the repositories in its folder, by name; a session with no folder has none", async () => {
