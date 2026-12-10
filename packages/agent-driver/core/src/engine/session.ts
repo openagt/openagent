@@ -53,12 +53,18 @@ export function detailOf(outcome: RunOutcome): string | undefined {
 const COMMIT_OPENING = 'When you finish, if you changed any file, commit your work'
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
-/** How far each level takes the work, every level starting with the commit; how is the business of the skills in the checkout. */
-const LEVEL_LINES: Readonly<Record<Publish, string>> = {
-  commit: `${COMMIT_OPENING}.`,
-  branch: `${PUBLISH_OPENING} and open no pull request.`,
-  pr: `${PUBLISH_OPENING} and open its pull request.`,
-  merge: `${PUBLISH_OPENING} and open its pull request, set to merge on its own once its checks pass.`,
+/**
+ * How far each level takes the work, every level starting with the commit, a pull request into
+ * `prBase` where one is named. The levels that open one name the command that does (`github open`,
+ * the github skill's): an agent that opened its request with `gh pr create` left out the first line
+ * that command writes, what it runs on and its session's link. The rest is the skills' business.
+ */
+function levelLine(publish: Publish, prBase?: string): string {
+  if (publish === 'commit') return `${COMMIT_OPENING}.`
+  if (publish === 'branch') return `${PUBLISH_OPENING} and open no pull request.`
+  const [into, base] = prBase !== undefined ? [` into the branch ${prBase}`, ` --base ${prBase}`] : ['', '']
+  const opens = `${PUBLISH_OPENING} and open its pull request${into}`
+  return publish === 'pr' ? `${opens} with \`github open${base}\`.` : `${opens} with \`github open${base} --merge\`, set to merge on its own once its checks pass.`
 }
 
 /**
@@ -73,13 +79,11 @@ const opensRequest = (publish: Publish): boolean => publish === 'pr' || publish 
 
 /** The sentence after a prompt that says how far to take the work, in a run with no pull request branch and no copies of repos. */
 export const PUBLISH_LINES: Readonly<Record<Publish, string>> = {
-  commit: LEVEL_LINES.commit,
-  branch: LEVEL_LINES.branch,
-  pr: `${LEVEL_LINES.pr} ${NO_REQUEST_ASKED}`,
-  merge: `${LEVEL_LINES.merge} ${NO_REQUEST_ASKED}`,
+  commit: levelLine('commit'),
+  branch: levelLine('branch'),
+  pr: `${levelLine('pr')} ${NO_REQUEST_ASKED}`,
+  merge: `${levelLine('merge')} ${NO_REQUEST_ASKED}`,
 }
-
-const OPENS_REQUEST = 'open its pull request'
 
 /**
  * The sentence a conversation told how far to take its work is told once its level is taken away
@@ -114,7 +118,7 @@ export function addedLine(publish: Publish | undefined, prBase?: string, copies?
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
   if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
-  const line = prBase !== undefined ? LEVEL_LINES[publish].replace(OPENS_REQUEST, `${OPENS_REQUEST} into the branch ${prBase}`) : LEVEL_LINES[publish]
+  const line = levelLine(publish, prBase)
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
   const covered =
     copies?.alone === true && folders.length === 0 ? `${line} That is for each project you bring in and change, on its own branch there.` : folders.length === 0 ? line : copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`

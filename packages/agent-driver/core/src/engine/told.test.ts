@@ -5,7 +5,7 @@ import { Told } from './told.js'
 const FORK = 'Your GitHub account cannot write to this project: your pushes go to its fork me/shop.'
 const COMMENTS = 'OpenAgent brings you new comments on your pull requests as messages.'
 const COMMIT = 'When you finish, if you changed any file, commit your work.'
-const PR = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request.'
+const PR = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request with `github open`.'
 const branches = { name: 'branches', description: 'Where your work goes.' }
 
 /** A record of two conversations: the first gone, the run going on in a fresh one, with a message read mid-turn there. */
