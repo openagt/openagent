@@ -12,6 +12,6 @@ test('the share inside the ring: two digits at the text’s size, three ("100") 
     </>,
   )
   expect(screen.getByText('42').className).toContain('text-xs')
-  expect(screen.getByText('100').className).toContain('text-[10px]')
+  expect(screen.getByText('100').className).toContain('text-[11px]')
   expect(screen.getByText('100').className).not.toContain('text-xs')
 })
