@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, render, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
-import { StaleReads, forgetRemembered, readAhead, useLoaded, usePolled } from './use-async.js'
+import { STORED_STANDS_MS, StaleReads, forgetRemembered, readAhead, useLoaded, usePolled } from './use-async.js'
 import { Unreachable } from './rpc.js'
 
 /** Let queued reads settle and React apply the state they resolved with. */
@@ -474,6 +474,12 @@ describe('an answer stored for the next visit', () => {
     expect(result.current).toMatchObject({ value: 4, state: 'fresh' })
   })
 
+  test('an answer read longer ago than it stands is not shown: the page waits for the fresh one, as on a first visit', async () => {
+    localStorage.setItem('openagent:read:queue:p1', JSON.stringify({ at: Date.now() - STORED_STANDS_MS - 1000, value: 3 }))
+    const { result } = renderHook(() => usePolled(() => new Promise<number>(() => {}), 0, 10_000, [], { remember: 'queue:p1', stored: true }))
+    expect(result.current).toMatchObject({ value: 0, state: 'unknown' })
+  })
+
   test('only a read that asks for it is stored', async () => {
     const plain = renderHook(() => usePolled(() => Promise.resolve(3), 0, 10_000, [], { remember: 'plain' }))
     await settle()
@@ -484,7 +490,7 @@ describe('an answer stored for the next visit', () => {
   })
 
   test('the part of the page around a stale read is told, and told again when it is fresh', async () => {
-    localStorage.setItem('openagent:read:queue:p1', '3')
+    localStorage.setItem('openagent:read:queue:p1', JSON.stringify({ at: Date.now(), value: 3 }))
     const told: boolean[] = []
     let answer!: (value: number) => void
     function Card() {

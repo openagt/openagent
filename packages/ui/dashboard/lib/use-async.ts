@@ -25,7 +25,8 @@ import { changesSoFar, isUnreachable } from './rpc.js'
  *   same question wait for the same answer, and each answer reaches both.
  * - `{ remember: key, stored: true }`: also kept in this browser, for the next time the page is
  *   opened: it shows the last answer from its first frame, faded ({@link StaleReads}) when the
- *   fresh one is slow, until it lands. For what a person opens the page to glance at (the Overview's cards).
+ *   fresh one is slow, until it lands, if it was read lately ({@link STORED_STANDS_MS}). For what
+ *   a person opens the page to glance at (the Overview's cards).
  */
 export type Keep = 'previous' | { remember: string; stored?: true }
 
@@ -43,8 +44,16 @@ function remember(key: string, value: unknown): void {
 const STORED_PREFIX = 'openagent:read:'
 /** An answer larger than this is not stored: the browser's room is small, and such a list is not a glance. */
 const STORED_MAX = 100_000
-/** What was last written under each stored key, so an answer that did not change is not written again. */
-const written = new Map<string, string>()
+/**
+ * How long a stored answer stands for the next visit, from when it was last read: a page opened
+ * later shows none, as one opened first. Home opened in the morning showed the runs and waits of
+ * three hours before, at full strength, as if they were how things stood, until the reads came in.
+ */
+export const STORED_STANDS_MS = 10 * 60_000
+/** How often an answer that did not change is written again, so its time says it was read lately. */
+const STORED_AGAIN_MS = 60_000
+/** What was last written under each stored key, and when, so an answer that did not change is not written at each read. */
+const written = new Map<string, { text: string; at: number }>()
 
 function storage(): Storage | undefined {
   try {
@@ -54,11 +63,13 @@ function storage(): Storage | undefined {
   }
 }
 
-/** The answer stored under `key` by an earlier visit, if any. */
+/** The answer stored under `key` by an earlier visit, if it was read within {@link STORED_STANDS_MS}. */
 function storedAnswer(key: string): { value: unknown } | undefined {
   try {
     const text = storage()?.getItem(STORED_PREFIX + key)
-    return text ? { value: JSON.parse(text) as unknown } : undefined
+    if (!text) return undefined
+    const stored = JSON.parse(text) as { at?: unknown; value?: unknown }
+    return typeof stored.at === 'number' && Date.now() - stored.at < STORED_STANDS_MS ? { value: stored.value } : undefined
   } catch {
     return undefined
   }
@@ -67,10 +78,12 @@ function storedAnswer(key: string): { value: unknown } | undefined {
 function store(key: string, value: unknown): void {
   try {
     const text = JSON.stringify(value)
-    if (text === undefined || written.get(key) === text) return
-    written.set(key, text)
+    const now = Date.now()
+    const last = written.get(key)
+    if (text === undefined || (last?.text === text && now - last.at < STORED_AGAIN_MS)) return
+    written.set(key, { text, at: now })
     if (text.length > STORED_MAX) storage()?.removeItem(STORED_PREFIX + key)
-    else storage()?.setItem(STORED_PREFIX + key, text)
+    else storage()?.setItem(STORED_PREFIX + key, `{"at":${now},"value":${text}}`)
   } catch {
     // A full or refused storage only costs the next visit its first frame.
   }

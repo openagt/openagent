@@ -1058,7 +1058,7 @@ describe('the project select (#1513)', () => {
       cleanup()
       forgetRemembered()
       localStorage.clear()
-      localStorage.setItem('openagent:read:projects', JSON.stringify([PROJECT]))
+      localStorage.setItem('openagent:read:projects', JSON.stringify({ at: Date.now(), value: [PROJECT] }))
       answerTwo()
       const held: ((projects: unknown) => void)[] = []
       answers.set('onProjects', () => new Promise(resolve => held.push(resolve)))
