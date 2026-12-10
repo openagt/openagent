@@ -370,10 +370,10 @@ describe('in words', () => {
     expect(publishes({ ...base, publish: 'merge' })).toBe('May open a pull request that merges on green')
   })
 
-  test("what the scheduler last decided for a command, for a person: No work, when it starts next while its wait is not over, how many are running, else the tool's own words; nothing where the row says it in another place, switched off or just started", () => {
+  test("what the scheduler last decided for a command, for a person: Nothing waiting now, when it starts next while its wait is not over, how many are running, else the tool's own words; nothing where the row says it in another place, switched off or just started", () => {
     const on = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
     const said = (outcome: string, over: object = {}) => decided({ ...on, ...over, decision: { command: 'a', outcome } })
-    expect(said('not due')).toBe('No work')
+    expect(said('not due')).toBe('Nothing waiting now')
     // A wait that is not over is said as the time left, counted from the row's last start as of now.
     const twoHoursAgo = { id: 'r', at: new Date(Date.now() - 2 * 3_600_000).toISOString() }
     expect(said('not due (last start 2h ago, every 6h)', { every: '6h', lastRun: twoHoursAgo })).toBe('Next start in 4h')
@@ -413,7 +413,7 @@ describe('in words', () => {
     expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main, as this machine last saw it')
     expect(said("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
     // The same words for what "Run now" answered, which is a decision with no row's switch to read.
-    expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['No work', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
+    expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
   })
 
   test('what the last look held a row back by: a skill not where a run starts and an agent not ready hold every start, the quota only the scheduler\'s own; one run of a row with each holds that run alone', () => {
