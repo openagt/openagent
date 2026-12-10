@@ -38,7 +38,7 @@ import { RowSaid } from './ui/row-item.js'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
-import { runPrs } from '../lib/pr-marks.js'
+import { currentPr, runPrs } from '../lib/pr-marks.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, isPrompt, type LogWindow } from '../../src/client.js'
@@ -249,12 +249,13 @@ export function AgentView({
   // whether its pull request merged, as its row in the sidebar shows, so the bar says that from
   // the first frame and never waits for this page's own reads: waiting for them, a switch to a
   // merged run showed nothing, then "Done", then "Merged". Once the reads are in, the chat's own
-  // events say a question waits or how the last turn ended.
-  const merged = pr?.state === 'merged' || card?.prState === 'merged'
+  // events say a question waits or how the last turn ended. Its current request's, the newest it
+  // opened: one merged before it is not.
+  const merged = card !== undefined && currentPr(card)?.state === 'merged'
   const status = ready
     ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
     : live === false && card
-      ? shownStatus(false, false, cardOutcome(card.status), card.prState === 'merged')
+      ? shownStatus(false, false, cardOutcome(card.status), merged)
       : undefined
   // What the rows of the session's work are told: whether the run works, as its feed shows it (a
   // message just sent included: a turn that ends is ended at once, before the list of runs says

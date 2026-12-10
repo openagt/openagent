@@ -45,3 +45,14 @@ export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'earlierPrs' | 
   const others = (prs: readonly { number: number; url: string; state?: PrState | undefined }[] | undefined): RunPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
   return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState })] : []), ...others(agent.copyPrs)]
 }
+
+/**
+ * The session's current pull request in its project: the newest it opened, of the one its record
+ * names and the ones it opened before, with how it stands. Its record names the request of the
+ * branch it is on, and one opened later from another branch is among the others: the header said
+ * "Merged" by the first, merged, while the one it opened after was still open.
+ */
+export function currentPr(agent: Pick<AgentMeta, 'pr' | 'prState' | 'earlierPrs'>): RunPr | undefined {
+  const own = agent.pr && { number: agent.pr.number, url: agent.pr.url, ...(agent.prState ? { state: agent.prState } : {}) }
+  return [...(agent.earlierPrs ?? []), ...(own ? [own] : [])].reduce<RunPr | undefined>((newest, pr) => (newest === undefined || pr.number > newest.number ? { number: pr.number, url: pr.url, ...(pr.state ? { state: pr.state } : {}) } : newest), undefined)
+}

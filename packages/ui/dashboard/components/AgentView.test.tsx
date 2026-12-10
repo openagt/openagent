@@ -302,12 +302,21 @@ describe('the bar shows its facts together (run switch)', () => {
   test("an ended run's state is said from the first frame, as its row says it, and stays while the page's reads are out", async () => {
     let log: (v: unknown) => void = () => {}
     onAgent.mockReturnValue(new Promise(resolve => (log = resolve)))
-    render(view({ card: { status: 'done', prState: 'merged' } }))
+    render(view({ card: { status: 'done', pr: { number: 14, url: 'https://github.com/o/r/pull/14' }, prState: 'merged' } }))
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
     expect(screen.getByTestId('bar-status').textContent).toBe('merged')
     // The log answers: still merged, never "done" in between.
     log(ARCHIVED)
     await waitFor(() => expect(screen.getByTestId('bar-ready').textContent).toBe('true'))
+    expect(screen.getByTestId('bar-status').textContent).toBe('merged')
+  })
+
+  test("its state is its current request's, the newest it opened: one merged before an open one is not", () => {
+    onAgent.mockReturnValue(new Promise(() => {}))
+    const card = { status: 'done' as const, pr: { number: 2666, url: 'https://github.com/o/r/pull/2666' }, prState: 'merged' as const }
+    const { rerender } = render(view({ card: { ...card, earlierPrs: [{ number: 2668, url: 'https://github.com/o/r/pull/2668', state: 'open' }] } }))
+    expect(screen.getByTestId('bar-status').textContent).toBe('done')
+    rerender(view({ card: { ...card, earlierPrs: [{ number: 2668, url: 'https://github.com/o/r/pull/2668', state: 'merged' }] } }))
     expect(screen.getByTestId('bar-status').textContent).toBe('merged')
   })
 
