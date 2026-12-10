@@ -1,11 +1,12 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, sessionsHome, type CopyPullRequest, type RunFound, type PullRequestState } from '@openagt/hooks'
+import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, START_FROM, profileOf, sessionsHome, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestState } from '@openagt/hooks'
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
-import { cachedPrStates, cachedPrsForBranch, holdRequest, pickAgentPr, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
+import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
 import { HOST, picksPath } from './accounts.js'
@@ -383,6 +384,28 @@ async function openedInCopies(agentId: string, since: string, account: string | 
   return read.flat()
 }
 
+/**
+ * The requests a working run's agent noted as it opened them with `github open` (`opened.ts`), from
+ * wherever it opened them: the project's own (`own`), and other repositories' (`elsewhere`), each by
+ * its repository's name, a clone it made outside its session among them (#2664). Its record names
+ * them once its turn ends.
+ */
+async function notedRequests(root: string, checkout: string, agentId: string): Promise<{ own: PullRequest[]; elsewhere: CopyPullRequest[] }> {
+  const noted = await readOpened(openedNoteIn(checkout, agentId))
+  if (noted.length === 0) return { own: [], elsewhere: [] }
+  const home = await homeUrlFor(root).catch(() => undefined)
+  return {
+    own: noted.filter(pr => isRequestOf(pr.url, home)).map(({ number, url }) => ({ number, url })),
+    elsewhere: noted.filter(pr => !isRequestOf(pr.url, home)),
+  }
+}
+
+/** Read how the requests of the repository a request at `url` is in stand, by its name on GitHub: one with no folder here. */
+async function statesOfRepository(url: string, cwd: string): Promise<void> {
+  const repository = repositoryOf(url)
+  if (repository !== undefined) await cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined)
+}
+
 /** One of a run's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
 export interface RunPr {
   number: number
@@ -395,7 +418,8 @@ export interface RunPr {
  * its copies' (`copyPrs`), each with how it stands. A working run's record names none it opened
  * since it started: they are read off its checkout, the one on the branch it is on now and the ones
  * on the branches it left (a session sent one task after another, each on a branch of its own, all
- * in one run), and the ones its agent opened from any branch of its copies (`openedInCopies`), and
+ * in one run), the ones its agent opened from any branch of its copies (`openedInCopies`), and the
+ * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
  * said to the lists of runs as its own (`PullRequestRead.run`, with `repo` for a copy's), which mark
  * them on its row: its page, its Changes and its row in the sidebar show a request as soon as it is opened.
  * Read every few seconds while the run's page shows (`RunPrs`).
@@ -410,29 +434,34 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   const checkout = working ? run?.checkout : undefined
   const branch = record?.branch
   const account = record?.options?.github?.account
-  const [left, current, copiesOpened] = await Promise.all([
+  const [left, current, copiesOpened, noted] = await Promise.all([
     checkout !== undefined && since !== undefined ? branchesWorked(checkout, since, agentId).then(names => names.filter(name => name !== branch)) : [],
     checkout !== undefined && since !== undefined && branch !== undefined && !record?.pr ? branchRequest(host.root, branch, since) : undefined,
     working ? openedInCopies(agentId, since!, account) : [],
+    checkout !== undefined ? notedRequests(host.root, checkout, agentId) : { own: [], elsewhere: [] },
   ])
-  if (!record?.pr && !record?.earlierPrs?.length && copies.length === 0 && left.length === 0 && !current && copiesOpened.length === 0) return []
-  // Each copy is its own repository on GitHub: its requests are read where it is, for their states.
+  const othersOpened = [...copiesOpened, ...noted.elsewhere]
+  if (!record?.pr && !record?.earlierPrs?.length && copies.length === 0 && left.length === 0 && !current && othersOpened.length === 0 && noted.own.length === 0) return []
+  // Each copy is its own repository on GitHub: its requests are read where it is, for their states;
+  // one with no folder here, opened from a clone gone since, by its repository's name on GitHub (#2664).
   const [states] = await Promise.all([
     cachedPrStates(host.root).catch(() => undefined),
     ...copies.map(async pr => {
       const at = await workAt(host.root, agentId, run, pr.repo).catch(() => undefined)
       if (at) await cachedPrStates(at.cwd).catch(() => undefined)
+      else await statesOfRepository(pr.url, host.root)
     }),
+    ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root)),
   ])
   // Only its account's: a request on a branch it moved through to review it is the contributor's (`openedByAccount`), as its record keeps at its end.
   const leftOn = since !== undefined ? await requestsReadOn(host.root, left, since, account) : []
   const own = record?.pr ?? current
   // The project's, then each copy's: a session with no project has only its copies'.
-  const listed = [...(record?.earlierPrs ?? []), ...leftOn].filter(pr => pr.url !== own?.url)
-  const prs = [...listed.filter((pr, at) => listed.findIndex(other => other.url === pr.url) === at), ...(own ? [own] : []), ...keptByCopy(copies, copiesOpened)]
+  const listed = [...(record?.earlierPrs ?? []), ...leftOn, ...noted.own].filter(pr => pr.url !== own?.url)
+  const prs = [...listed.filter((pr, at) => listed.findIndex(other => other.url === pr.url) === at), ...(own ? [own] : []), ...keptByCopy(copies, othersOpened)]
   if (prs.length === 0) return []
-  const ours = new Set([...leftOn, ...(current ? [current] : [])].map(pr => pr.url))
-  const copyOf = new Map(copiesOpened.map(pr => [pr.url, pr.repo]))
+  const ours = new Set([...leftOn, ...noted.own, ...(current ? [current] : [])].map(pr => pr.url))
+  const copyOf = new Map(othersOpened.map(pr => [pr.url, pr.repo]))
   host.pullRequestsRead(requestsRead().map(pr => (ours.has(pr.url) ? { ...pr, run: agentId } : copyOf.has(pr.url) ? { ...pr, run: agentId, repo: copyOf.get(pr.url)! } : pr)))
   return prs.map(pr => {
     const state = states?.get(pr.url)?.state

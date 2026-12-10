@@ -31,6 +31,8 @@ export interface Request {
 }
 
 export interface RequestsQuery {
+  /** Another repository's, as `owner/name`, wherever it is asked from: the working directory's when absent. */
+  repo?: string
   /** Only the requests whose head is this branch. */
   branch?: string
   /** Default `all`. */
@@ -46,7 +48,7 @@ const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,
 
 /** The gh command line for a query: what the test checks, and what runs. */
 export function requestsArgs(query: RequestsQuery): string[] {
-  return ['pr', 'list', '--state', query.state ?? 'all', ...(query.branch ? ['--head', query.branch] : []), '--limit', String(REQUESTS_LIMIT), '--json', FIELDS]
+  return ['pr', 'list', ...(query.repo ? ['--repo', query.repo] : []), '--state', query.state ?? 'all', ...(query.branch ? ['--head', query.branch] : []), '--limit', String(REQUESTS_LIMIT), '--json', FIELDS]
 }
 
 interface GhRequest {

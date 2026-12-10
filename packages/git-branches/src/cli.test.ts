@@ -204,6 +204,19 @@ test('status: the branch, whether the tree is clean, whether the tip is on the r
     const refused = await run(repo, 'status', leftover)
     assert.equal(refused.code, 1)
     assert.deepEqual(refused.out, { ok: false, reason: 'not-a-worktree', path: leftover })
+
+    // In a session OpenAgent started, its folder too: where another repository is cloned to be the session's (#2664).
+    const before = { id: process.env['AGENT_ID'], config: process.env['XDG_CONFIG_HOME'] }
+    process.env['AGENT_ID'] = '2026-12-09T15-09-32-276Z'
+    process.env['XDG_CONFIG_HOME'] = '/cfg'
+    try {
+      assert.deepEqual((await run(path, 'status')).out, { ok: true, path, branch: 'agent-a1', clean: true, onRemote: true, sessionFolder: '/cfg/openagent-sessions/2026-12-09T15-09-32-276Z' })
+    } finally {
+      for (const [key, value] of [['AGENT_ID', before.id], ['XDG_CONFIG_HOME', before.config]] as const) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

@@ -46,6 +46,20 @@ export const projectGitHost: GitHostFor = async cwd => {
   }
 }
 
+/**
+ * The requests of the GitHub repository `owner/name` (`slug`), wherever it is asked from, as the
+ * account runs use: a repository with no folder here, the one a run's agent cloned outside its
+ * session and opened a request from (#2664).
+ */
+export function repositoryGitHost(slug: string, cwd?: string): GitHostSource {
+  return {
+    requests: async query => {
+      const said = await cliAnswer(['requests', `--repo=${slug}`, ...(query.branch !== undefined ? [`--branch=${query.branch}`] : []), ...(query.state !== undefined ? ['--state', query.state] : []), ...(query.since !== undefined ? ['--since', query.since] : [])], cwd)
+      return said.ok ? { ok: true, requests: Array.isArray(said.output) ? (said.output as Request[]) : [] } : said
+    },
+  }
+}
+
 /** Every request read here, by its address, as the read asked last said it, and that read's turn. */
 const newest = new Map<string, { request: GitHostRequest; turn: number }>()
 
@@ -327,6 +341,21 @@ export async function cachedPrStates(cwd: string, gitHost: GitHostFor = projectG
       return known && { state: listedStateOf(known), title: known.title }
     },
   }
+}
+
+/**
+ * How the requests of the GitHub repository `owner/name` (`slug`) stand, read as {@link cachedPrStates}
+ * reads a project's, once a minute at most: a repository with no folder here, whose requests a run
+ * opened from a clone it made outside its session (#2664). Each read is kept as the newest word on
+ * its requests ({@link requestsRead}).
+ */
+export async function cachedRepositoryStates(slug: string, source: GitHostSource = repositoryGitHost(slug)): Promise<void> {
+  await cachedRead(`pr-states:repository:${slug.toLowerCase()}`, () =>
+    readRequests(source, { state: 'all' }).then(
+      listed => listed.ok,
+      () => false,
+    ),
+  )
 }
 
 /**
