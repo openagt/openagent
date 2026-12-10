@@ -55,20 +55,29 @@ test("each leg says that OpenAgent brings the run its pull requests' comments an
   assert.equal(resumed.env[OWED_ENV], owedPath('/projects/p', 'r1'))
 })
 
-test('a run started for a thread takes, as it starts, the comments that waited under its address; a resume takes none', async () => {
+test('a run started for a thread takes, as it starts, the comments that waited under its address and its account; a resume takes none, nor a run as another account (#2671)', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-module-'))
   try {
     const url = 'https://github.com/o/r/issues/5'
     const line = { url: `${url}#issuecomment-1`, said: '@rom on #5: /agent go', handed: '2026-12-06T21:00:00.000Z' }
     await updateOwed(owedForPath(dir, url), () => [line])
     const [step] = replies.hooks['run.step']!
-    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
+    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
     await step!.run(resumed)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [], 'a resume takes nothing: its list has what it was handed')
-    const started = { id: 'r5', project: { id: 'p', dir }, for: url, env: {}, context: [] } as unknown as RunContext
+    const started = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
     await step!.run(started)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [line])
     assert.deepEqual(await readOwed(owedForPath(dir, url)), [])
+    // Two accounts called on one thread: each run takes what waited for its own, and one that names none.
+    const theirs = { ...line, url: `${url}#issuecomment-2` }
+    const plain = { ...line, url: `${url}#issuecomment-3` }
+    await updateOwed(owedForPath(dir, url, 'Brillout-Agent'), () => [theirs])
+    await updateOwed(owedForPath(dir, url, 'suleimansh-agent'), () => [line])
+    await updateOwed(owedForPath(dir, url), () => [plain])
+    await step!.run({ ...started, id: 'r6', options: { github: { account: 'brillout-agent' } } } as unknown as RunContext)
+    assert.deepEqual(await readOwed(owedPath(dir, 'r6')), [theirs, plain])
+    assert.deepEqual(await readOwed(owedForPath(dir, url, 'suleimansh-agent')), [line], "another account's waits for its run")
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

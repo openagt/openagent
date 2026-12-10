@@ -211,7 +211,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
   // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
   // A run a teammate's words started is theirs: on their own picks and accounts, its record and its commits theirs.
-  const caller = item?.start.by !== undefined ? await deps.teammate?.(item.start.by).catch(() => undefined) : undefined
+  // A run is whoever called for it's, or the teammate's whose account they called by name.
+  const whose = item?.start.person ?? item?.start.by
+  const caller = whose !== undefined ? await deps.teammate?.(whose).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })
   const named = modelInForce(deps.state, command, agent)
@@ -246,7 +248,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
   // Whom it is for goes on its marker too: a run is recorded where its marker sits, the teammate's folder.
-  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(caller !== undefined ? { startedFor: caller } : {}) }
+  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(caller !== undefined ? { startedFor: caller } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
   if (!marked.ok) {
     // Whatever of it was written is taken back, so no record says running for a run that never was.
@@ -266,8 +268,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     await deps.withdrawMarker(id)
     return { outcome: capReached([...after.filter(c => c.id !== id).map(describe), ...(item?.resumed ?? [])]) }
   }
-  // One run for what an item names: the first marker in time order keeps it.
-  const first = item && after.filter(card => runnerMark(card)?.for === item.start.for).map(card => card.id).sort()[0]
+  // One run for what an item names, as each account: the first marker in time order keeps it.
+  const sameAccount = (a: string | undefined, b: string | undefined) => a?.toLowerCase() === b?.toLowerCase()
+  const first = item && after.filter(card => runnerMark(card)?.for === item.start.for && sameAccount(runnerMark(card)?.gitAccount, item.start.gitAccount)).map(card => card.id).sort()[0]
   if (first !== undefined && first !== id) {
     await deps.withdrawMarker(id)
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }

@@ -38,12 +38,14 @@ export function owedPath(dir: string, id: string): string {
 }
 
 /**
- * Where the comments wait that a run started for the thread at `thread`, its address, will owe: the
- * check writes them as it tells the scheduler to start one, before the run has an id; the run takes
- * them onto its own list as it starts ({@link takeOwed}), before its agent can answer one.
+ * Where the comments wait that a run started for the thread at `thread`, its address, as `account`
+ * (none: the account runs use) will owe: the check writes them as it tells the scheduler to start
+ * one, before the run has an id; the run takes them onto its own list as it starts ({@link
+ * takeOwed}), before its agent can answer one. A thread may get a run of each account called there.
  */
-export function owedForPath(dir: string, thread: string): string {
-  return join(dirname(waitingPath(dir, 'for')), `for-${createHash('sha256').update(thread).digest('hex').slice(0, 16)}.github-owed.json`)
+export function owedForPath(dir: string, thread: string, account?: string): string {
+  const what = account !== undefined ? `${thread} as ${account.toLowerCase()}` : thread
+  return join(dirname(waitingPath(dir, 'for')), `for-${createHash('sha256').update(what).digest('hex').slice(0, 16)}.github-owed.json`)
 }
 
 /** Move what waits at `from` onto the list at `to`, each comment once, and leave nothing at `from`. */

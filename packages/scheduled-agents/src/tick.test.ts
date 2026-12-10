@@ -935,7 +935,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   const odd = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: the check printed no list'])
   const half = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" only beside "for", and "by" a username beside either'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch", "gitAccount" and "person" (a username) only beside "for", and "by" a username beside either'])
   const quiet = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -1040,6 +1040,15 @@ test("a run a teammate's words start is theirs: told whom it is for, on their ow
   assert.deepEqual(pickedHere.seen.spawned.map(run => [run.caller?.login, run.account]), [['brillout', 'Dani']])
 })
 
+test("a run a teammate called another teammate's account for by its name is that teammate's, the check says (#2671): on their picks and accounts, its log naming who called", async () => {
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/2671', text: '@suleimansh: @brillout-agent why?', by: 'suleimansh', gitAccount: 'brillout-agent', person: 'brillout' }]), stderr: '' })
+  const asked: (string | undefined)[] = []
+  const { deps: d, seen } = deps({ commands: [replyRow()], check, ...team(asked) })
+  assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
+  assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.account, run.effort, run.gitAccount]), [[ROM, 'suleimansh', 'Dani', 'xhigh', 'brillout-agent']])
+  assert.deepEqual(asked, ['brillout'])
+})
+
 test("a run an outsider's words start is the machine's, as before: told no one it is for, on the machine's picks and accounts", async () => {
   const asked: (string | undefined)[] = []
   const { deps: d, seen } = deps({ commands: [replyRow()], ...calledOn('someone'), ...team(asked) })
@@ -1074,6 +1083,16 @@ test('a row with each starts one run for a thing: a marker for it that landed fi
   assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: another start got there first: run 2026-09-16T14-00-59-000Z is for https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
   assert.deepEqual(lost.seen.withdrawn, ['2026-09-16T14-01-00-000Z'])
   assert.deepEqual(lost.seen.spawned.map(r => r.for), ['https://x/issues/6'])
+})
+
+test('a row with each starts one run for a thing as each account: a marker of another account for it keeps nothing from it (#2671)', async () => {
+  const theirs: RunCard = { id: '2026-09-16T14-00-59-000Z', startedAt: NOW.toISOString(), status: 'running', intent: '/reply', caller: { runner: { host: 'other-box', for: 'https://x/issues/5', gitAccount: 'dani-agent' } } }
+  const check = (gitAccount: string) => async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: 'a', gitAccount }]), stderr: '' })
+  const other = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], check: check('brillout-agent') })
+  assert.match((await tick(other.deps)).decisions[0]!.outcome, /^started /)
+  assert.deepEqual(runnerMark(other.seen.markers[0]!)?.gitAccount, 'brillout-agent', 'its marker names its account, for the next start to compare')
+  const same = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], check: check('Dani-Agent') })
+  assert.match((await tick(same.deps)).decisions[0]!.outcome, /another start got there first/)
 })
 
 test('a check is told when its command was switched on on this machine, as $SWITCHED_ON, and a day ago for one asked by hand that is off', async () => {
