@@ -21,7 +21,8 @@ export interface RestartStop {
  * Each stop OpenAgent made to restart, by the row that shows it: the paused end, or the prompt it
  * went on with when the log has no paused end before it (the lines read start there). `said`: the
  * rows of no row of their own: the prompts shown by their stop's row, and an update's paused end
- * and the prompt it went on with.
+ * and the prompt it went on with. A run paused before its agent took its own prompt goes on with
+ * that prompt, which is its own row: the stop went on there all the same.
  */
 export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent, RestartStop>; said: Set<RunEvent> } {
   const stops = new Map<RunEvent, RestartStop>()
@@ -42,15 +43,15 @@ export function restartStops(events: readonly RunEvent[]): { stops: Map<RunEvent
         stops.delete(paused)
         said.add(paused)
       }
-    } else if (restart !== undefined) {
+    } else {
       const pausedAt = paused?.at !== undefined ? Date.parse(paused.at) : Number.NaN
       const wentOnAt = e.at !== undefined ? Date.parse(e.at) : Number.NaN
       const pausedMs = wentOnAt - pausedAt
-      const stop: RestartStop = { wentOn: true, ...(Number.isFinite(pausedMs) && pausedMs >= 0 ? { pausedMs } : {}), cutOff: restart.cutOff }
+      const stop: RestartStop = { wentOn: true, ...(Number.isFinite(pausedMs) && pausedMs >= 0 ? { pausedMs } : {}), cutOff: restart?.cutOff ?? [] }
       if (paused !== undefined && stops.has(paused)) {
         stops.set(paused, stop)
-        said.add(e)
-      } else stops.set(e, stop)
+        if (restart !== undefined) said.add(e)
+      } else if (restart !== undefined) stops.set(e, stop)
     }
     paused = undefined
   }

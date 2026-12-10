@@ -20,6 +20,7 @@ import { legOf, type EarlierLeg, type Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, projectFolders, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
+import { pausedFor } from './paused-for.js'
 
 /**
  * agent-driver, the module (#2394), as far as the run engine of this package is it: this computer
@@ -248,7 +249,9 @@ async function saveRecord(ctx: RunContext): Promise<void> {
   }
   const card = kept ?? { ...leg.card, status: end.status, endedAt: here.clock(), ...where, ...(keeps ? { caller: { ...leg.card.caller, ...callerFacts } } : {}) }
   const detail = detailOf(end)
-  diary ??= [...(leg.earlier?.diary ?? []), { kind: 'ended', status: end.status, ...(detail !== undefined ? { detail } : {}), at: card.endedAt ?? here.clock() }]
+  // A pause is OpenAgent's: the ended line says why it paused the run, as the session's own does.
+  const by = end.status === 'paused' ? await pausedFor(leg.repo, leg.id) : undefined
+  diary ??= [...(leg.earlier?.diary ?? []), { kind: 'ended', status: end.status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at: card.endedAt ?? here.clock() }]
   await leg.marking
   const recorded = await recordRun(leg.repo, card, diary, here.logs)
   if (!recorded.ok) here.log(`[agent-runner] the run's record could not be written: ${recorded.error}`)

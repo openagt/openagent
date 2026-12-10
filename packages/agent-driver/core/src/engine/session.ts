@@ -215,9 +215,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
     let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
-    let resume = continued
-    // A continued run whose record names no conversation has none to go on with: it starts afresh.
-    let fresh = continued && resumeSessionId === undefined
+    // A continued run whose agent never took a prompt had no conversation: it begins one, as a fresh run does.
+    let resume = continued && (resumeSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
+    // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
+    let fresh = resume && resumeSessionId === undefined
     // Handed over with the first prompt this process sends, each part the conversation does not have yet.
     const parts = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])]
     const skills = given.skills ?? []

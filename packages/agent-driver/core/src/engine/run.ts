@@ -304,8 +304,10 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       prompt = continuationPrompt(title, opts.answer)
       resume = { answer: opts.answer, ...byField(opts.by) }
     } else if (opts.text) {
-      // A run stopped before its agent took its own prompt never had it: it goes first, the words after it.
-      prompt = card.intent !== undefined && !diary.some(line => line.kind === 'start') ? `${card.intent}\n\n${opts.text}` : opts.text
+      // A run stopped before its agent took its own prompt never had it: it goes first, the words after it. One paused
+      // then has it waiting first, as it was given (`parkForRestart`): it goes alone.
+      const untaken = card.intent !== undefined && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
+      prompt = untaken ? `${card.intent}\n\n${opts.text}` : opts.text
       resume = { text: opts.text, ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}), ...byField(opts.by) }
     } else {
       throw new Error('a text or an answer is needed to resume a run')
@@ -341,6 +343,16 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       { modules: opts.modules, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
+}
+
+/**
+ * The run's own prompt, from whoever gave it, when its record says its agent never took it: a run
+ * paused before its first turn goes on with it as the run would have begun, not as a turn going
+ * on. None when the agent took it, or the leg recorded nothing.
+ */
+function untakenPrompt(leg: Leg): PromptLine | undefined {
+  if (leg.recorded === undefined || leg.recorded.diary.some(line => line.kind === 'start')) return undefined
+  return { kind: 'message', text: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }
 }
 
 /** The scheduler's row `row` as who did something to a run, for `calledBy`'s words when someone's called for it. */
@@ -452,8 +464,9 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
     )
     const { outcome, errors } = await hooks.run(ctx)
     for (const { module, step, error } of errors) leg.here.log(`[agent-runner] ${module} could not ${step}: ${errorMessage(error)}`)
-    // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off.
-    if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? [], leg.cutOff ?? [])
+    // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
+    // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.
+    if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? leg.queued ?? [], leg.cutOff ?? [], untakenPrompt(leg))
     const { branch, reclaimed } = ctx.facts['git-branches'] ?? {}
     const pr = ctx.facts.github?.pr
     const cost = leg.recorded?.card.cost

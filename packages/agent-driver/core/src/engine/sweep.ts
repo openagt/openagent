@@ -68,9 +68,12 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const seen = new Set<string>()
   const booted = deps.bootedAt?.getTime() ?? -Infinity
   /** A run that went down with the machine goes on, as a paused one does once OpenAgent is back; one that cannot stays paused, for the next start of OpenAgent's. */
-  const goOn = async (id: string, diary: readonly AnyDiaryLine[]): Promise<void> => {
+  const goOn = async (card: RunCard, diary: readonly AnyDiaryLine[]): Promise<void> => {
+    const { id } = card
     try {
-      await parkForRestart(repo, id, [], cutOffIn(diary))
+      // Down before its agent took the run's own prompt: the prompt waits, with no turn to go on from (its giver is not on the record).
+      const untaken = card.intent !== undefined && !diary.some(line => line.kind === 'start') ? { kind: 'message' as const, text: card.intent } : undefined
+      await parkForRestart(repo, id, [], cutOffIn(diary), untaken)
       await (deps.resume ?? detachResume)(repo, { id, inbox: true })
     } catch (err) {
       deps.log?.(`[openagent] the run ${id}, at work when the machine went down, could not go on: ${err instanceof Error ? err.message : String(err)}`)
@@ -98,7 +101,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     if (!recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)) {
       const written = await recordRun(repo, card, diary, logs)
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
-      if (written.ok && wentDown) await goOn(card.id, diary)
+      if (written.ok && wentDown) await goOn(card, diary)
     }
     if (sessions !== undefined) {
       result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })
