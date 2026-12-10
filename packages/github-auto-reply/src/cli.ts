@@ -1,9 +1,9 @@
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage } from '@openagt/git-branches'
 import { ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
-import { listReplies } from './replies.js'
+import { listReplies, seenArgs } from './replies.js'
 import { listAnswering, listNewIssues } from './issues.js'
-import { clear, open, OWED_ENV, readOwed, updateOwed } from './owed.js'
+import { clear, leftPath, open, OWED_ENV, readLeft, readOwed, updateOwed } from './owed.js'
 
 /**
  * The command the plugin's scheduler row checks GitHub with (#2394): what came for this machine's
@@ -21,6 +21,7 @@ ${helpRows([
   ['answering', `the issues an answer-issue run of this machine is answering now, read from the project's run records: [{ for, run }], the issue's address and the run's id. Such an issue is that run's to ticket: update-tickets makes none for it`],
   ['owed', `in a run: the comments OpenAgent handed the run that are not cleared yet, [{ url, said, handed }]`],
   ['owed done <address> [--how <text>]', `in a run: clear the comment at <address> (its address on GitHub, as the run was handed it): it is answered, or what it asks is done; --how says how, when no reply of yours links to it. A reply of yours in its thread, or one that links to it or quotes it, clears it by itself`],
+  ['seen <address>', `in a run: put your 👀 on words you were handed that do not call you (OpenAgent puts none on those: they may be people talking to each other, or to themselves), once you decide they are for you and go on with them, as the GitHub account the run works as, so their writer sees you took them; <address> is theirs on GitHub, as you were handed them`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
@@ -91,6 +92,20 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     }
     const lines = await updateOwed(path, lines => clear(lines, url, new Date().toISOString(), values.how ?? 'done'))
     return { ok: true, open: open(lines).length }
+  },
+  seen: async (args, { cwd, gh, env }) => {
+    const { positionals } = parseCommandArgs(args, {}, 1, 1)
+    const url = positionals[0]!
+    const left = await readLeft(leftPath(owedFile(env)))
+    const words = left.find(line => line.url === url)
+    if (words === undefined) {
+      const urls = left.map(line => line.url)
+      throw new Refused({ ok: false, reason: 'not-left', left: urls }, urls.length > 0 ? `you were handed no words that do not call you at ${url}; these are: ${urls.join(', ')}` : `you were handed no words that do not call you at ${url}: OpenAgent puts the 👀 on the ones that call you`)
+    }
+    // As the account the run works as (its GH_CONFIG_DIR), never a person's.
+    const working = await workingGh({ gh, cwd, env })
+    await working(seenArgs([words.id]), cwd)
+    return { ok: true }
   },
 }
 

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
-import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
+import { addLeft, leftPath, open, owe, owedForPath, owedPath, readOwed, updateOwed, type LeftLine, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, copyBranches, nodeGhRunner, peopleLogins, pushFork, runsAccountDir, type CalledAs, type GhRunner } from '@openagt/github'
@@ -17,7 +17,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * gets 👀 once that run really goes on with it, so who wrote sees the agent saw it; the agent's
  * answer comes later, a comment of its own. Not the words that do not call it on a thread it was
  * called on, or on a new issue it answered: they may be people talking to each other (#2692), or
- * whoever opened the issue to themselves (#2588).
+ * whoever opened the issue to themselves (#2588). The run puts its own 👀 on one of those once it
+ * decides it is for it and goes on with it (#2700: `github-auto-reply seen`), by its id, which the
+ * look keeps beside its owed list (`leftPath`).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
  * message in its turn under way, as a person's Enter is, and gets its 👀 then. The run is told, as
@@ -96,7 +98,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   or a closed one (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR";
  *   #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is
  *   told it may leave such words, no reply and no 👀, and end its turn; they get no 👀 of
- *   OpenAgent's, and are not owed;
+ *   the look's, and are not owed. One it goes on with, it puts its own 👀 on (#2700);
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
@@ -115,8 +117,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * - on a new issue a run of the answer-issue row answered (#2588, `issues.ts`), the comments of
  *   whoever opened it too, maintainer or not, as its caller's: the run may have asked them a
  *   question, and their answer reaches it while it works and wakes it once it ended. They may be a
- *   note to self too: as a caller's next words, they get no 👀 and are not owed, and the run is told
- *   it may leave them. Anyone else's still counts as above.
+ *   note to self too: as a caller's next words, they get no 👀 of the look's and are not owed, and
+ *   the run is told it may leave them, or put its 👀 on one it answers. Anyone else's still counts as above.
  * All that is new for an ended run is handed to it in one wake.
  * On a closed or merged issue, or someone else's closed or merged pull request, only a call counts
  * (vikejs/vike#3848: a maintainer named the agent's account as they closed the issue), and its
@@ -733,11 +735,12 @@ export type Told = { run: string; text: string; by?: string } | { for: string; b
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
  * none), with the account that puts it: a continued run's own. A new run's, who called last, and the account that call named. For a
  * run, what it is given, by {@link keyOf}, and from when its window of what is new counts, and the
- * comments it owes from when they are handed (`owed`). `hand`: the run works, and its words are handed to
+ * comments it owes from when they are handed (`owed`), and the words that do not call it, which it
+ * may leave, or put its own 👀 on (`left`). `hand`: the run works, and its words are handed to
  * it at once, in its turn under way, never told the scheduler. `wake`: the comments it owes still, by
  * their addresses, that the words remind it of: it ended with them open.
  */
-export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[] }
+export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; left?: LeftLine[]; wake?: string[] }
 
 /** A comment a run owes once it is handed it: its address, and it on one line. */
 export type Owing = Pick<OwedLine, 'url' | 'said'>
@@ -852,9 +855,13 @@ export interface Accounts {
   people?: readonly string[]
 }
 
-/** What a run is told after words that do not call it, its callers', their teammates' and those of whoever opened the issue it answered: they may be talking to each other, or to themselves. */
+/**
+ * What a run is told after words that do not call it, its callers', their teammates' and those of
+ * whoever opened the issue it answered: they may be talking to each other, or to themselves. One it
+ * goes on with, it puts its 👀 on, as a look does on a call it hands (#2700: whoever wrote saw none).
+ */
 export const MAYBE_NOT_FOR_YOU =
-  'The words above that do not call you may be people talking to each other, or to themselves, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn.'
+  'The words above that do not call you may be people talking to each other, or to themselves, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn. One that is for you, put your 👀 on as you go on with it, so its writer sees you took it: `github-auto-reply seen <its address>`.'
 
 /**
  * For each thread with something new: each of its runs that something is for, when that run is
@@ -938,7 +945,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const words = { ...toldOwing(head, came.filter(c => !maybe(c))), text: told(head, came).text }
       const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : [])]
       const said = { ...words, text: [words.text, ...after].join('\n\n') }
-      answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(run.running ? { hand: true as const } : {}) })
+      const left = came.filter(maybe).flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, id: c.seen }] : []))
+      answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(left.length > 0 ? { left } : {}), ...(run.running ? { hand: true as const } : {}) })
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names
     // none goes with the last that names one, as one run.
@@ -1332,6 +1340,7 @@ export async function listReplies(
     given = give(given, answer.run, answer.since!, answer.keys ?? [])
     await markSeen(repo, answer.seen, answer.as, actAs)
     await oweTo(answer.run, answer.owed ?? [], now)
+    await addLeft(leftPath(owedOf(answer.run)), answer.left ?? [])
   }
   // A thread no run of this machine is on, whose call an agent elsewhere took already, its 👀 on it, is that agent's (#2665).
   const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo)
@@ -1366,13 +1375,16 @@ export async function listReplies(
   }
   // How a comment is cleared, a run is told by the module, once in its conversation (BRINGS_COMMENTS), not with each comment.
   const answers = await asCallers(toScheduler, askCalledAs)
-  // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it.
+  // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it;
+  // and may put its 👀 on the words it may leave as soon as it has them.
   // A run to start for a thread has no id yet: what it will owe waits under the thread's address, and the run takes it as it starts.
   for (const answer of answers) {
-    if ('run' in answer) await oweTo(answer.run, answer.owed ?? [], now)
-    else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for, answer.gitAccount), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
+    if ('run' in answer) {
+      await oweTo(answer.run, answer.owed ?? [], now)
+      await addLeft(leftPath(owedOf(answer.run)), answer.left ?? [])
+    } else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for, answer.gitAccount), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
   }
-  const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }): Told => answer)
+  const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, left: _left, wake: _wake, ...answer }): Told => answer)
   const handed = answers.map(
     (a, i): Handed => ({
       ...('run' in a ? { run: a.run } : { for: a.for }),
