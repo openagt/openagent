@@ -56,15 +56,37 @@ function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** One entry of a control's on the button: its icon, quiet, then its words. */
+/** One entry of a control's on the button: its icon, quiet, or the ring of its share, then its words. */
 function Entry({ entry }: { entry: UiSaidEntry }) {
   const Icon = entry.icon
   return (
     <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
-      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <ShareRing share={entry.share} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{entry.words}</span>
     </span>
   )
+}
+
+/**
+ * How much of an account is used, as a ring the size of an entry's icon (#2674): filled clockwise
+ * from the top as far as its share, quiet as the icons are, amber near full and red at it, as the
+ * usage card's gauges.
+ */
+function ShareRing({ share }: { share: number }) {
+  const r = 5
+  const around = 2 * Math.PI * r
+  const part = Math.min(Math.max(share, 0), 100) / 100
+  return (
+    <svg data-share-ring={Math.round(share)} viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden>
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" className="stroke-muted-foreground/30" />
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" strokeDasharray={`${around * part} ${around}`} transform="rotate(-90 7 7)" className={cn('transition-[stroke-dasharray] duration-180', share >= 95 ? 'stroke-danger' : share >= 80 ? 'stroke-warning' : 'stroke-current')} />
+    </svg>
+  )
+}
+
+/** An entry's words as the button's name says them: with its share, which only its ring shows. */
+function entryWords(entry: UiSaidEntry): string {
+  return entry.share !== undefined ? `${entry.words}, ${Math.round(entry.share)}% used` : entry.words
 }
 
 export function BoxMenu({
@@ -106,7 +128,7 @@ export function BoxMenu({
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
   const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
-  const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entry => entry.words)].filter(Boolean).join(' · ')
+  const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entryWords)].filter(Boolean).join(' · ')
 
   const face = (
     <>

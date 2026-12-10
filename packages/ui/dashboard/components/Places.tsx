@@ -121,7 +121,7 @@ function ControlView({ View, props, onGone }: { View: React.ComponentType<UiComp
 /** Whether two controls' entries for the menu button say the same: a control says them again at each of its renders. */
 function sameEntries(a: UiControlSaid['short'], b: UiControlSaid['short']): boolean {
   if (a === undefined || b === undefined) return a === b
-  return a.length === b.length && a.every((entry, i) => entry.words === b[i]!.words && entry.logo === b[i]!.logo && entry.icon === b[i]!.icon)
+  return a.length === b.length && a.every((entry, i) => entry.words === b[i]!.words && entry.logo === b[i]!.logo && entry.icon === b[i]!.icon && entry.share === b[i]!.share)
 }
 
 /** What the controls of a box said, kept by the control, and how a control says it: for the menu button, its hover and its gear's colour. */
