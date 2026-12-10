@@ -112,7 +112,7 @@ test('a run in the sessions home takes no flag about a branch', async () => {
   assert.match(err[0] ?? '', /--base is for a run in a project: a session with no project has no git/)
 })
 
-const PR_OPENING = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request.'
+const PR_OPENING = 'When you finish, if you changed any file, commit your work, push your branch and open its pull request with `github open`.'
 
 test('a session with repos and a level: its agent is told to take each copy it changed that far; one with no repo is told nothing', async () => {
   const home = await freshHome()
