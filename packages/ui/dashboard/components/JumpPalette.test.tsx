@@ -289,6 +289,39 @@ describe('the jump', () => {
     expect(go).toHaveBeenLastCalledWith({ projectId: 'notes', agentId: null })
   })
 
+  test('a repository’s address pasted, or a page’s of it, finds its repo; one no row has is offered to be added by what was pasted (#2684)', async () => {
+    const repos = vi.fn(async () => ({ repos: [{ address: 'github.com/me/far', label: 'me/far' }] }))
+    const asked: unknown[] = []
+    const Panel = (props: { folder?: string; address?: string }) => {
+      asked.push({ folder: props.folder, address: props.address })
+      return null
+    }
+    const modules = mountedOf({
+      options: {
+        'composer.where': [{ place: 'composer.where', id: 'repos', label: 'Repos', repos, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
+        'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
+      },
+    })
+    render(
+      <ModulesContext.Provider value={modules}>
+        <JumpPalette waiting={[]} runs={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? ''}`} go={go} />
+      </ModulesContext.Provider>,
+    )
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await waitFor(() => expect(shown().Repos).toEqual(['me/shop', 'me/far']))
+    fireEvent.change(input, { target: { value: 'https://github.com/Me/Shop/pull/3' } })
+    expect(shown()).toEqual({ Repos: ['me/shop'] })
+    fireEvent.change(input, { target: { value: 'git@github.com:me/far.git' } })
+    expect(shown()).toEqual({ Repos: ['me/far'] })
+    fireEvent.change(input, { target: { value: 'https://github.com/vikejs/vike-react' } })
+    expect(shown()).toEqual({ Repos: ['vikejs/vike-react'] })
+    expect(screen.getByRole('option', { name: /vike-react/ }).textContent).toContain('Add as a project')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(asked.at(-1)).toEqual({ folder: undefined, address: 'https://github.com/vikejs/vike-react' }))
+    expect(go).not.toHaveBeenCalled()
+  })
+
   test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
     let answer: (runs: FoundAgent[]) => void = () => {}
     allAgents.answer = () => new Promise(resolve => (answer = resolve))

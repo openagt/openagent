@@ -20,8 +20,8 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
 // says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
 // the project with its mark, then the model and its effort after the coding agent's mark, the
-// account after a person's, what the agent does when it finishes (the caller's `short`: "Open PR"),
-// then a gear for the rest, and one press opens one menu with everything a session starts with. On a
+// account after a person's, then a gear for the rest (what the agent does when it finishes is a
+// set-once pick, said in the menu and on the button's hover, not on its face: #2675), and one press opens one menu with everything a session starts with. On a
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
@@ -56,15 +56,37 @@ function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** One entry of a control's on the button: its icon, quiet, then its words. */
+/** One entry of a control's on the button: its icon, quiet, or the ring of its share, then its words. */
 function Entry({ entry }: { entry: UiSaidEntry }) {
   const Icon = entry.icon
   return (
     <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
-      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <ShareRing share={entry.share} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{entry.words}</span>
     </span>
   )
+}
+
+/**
+ * How much of an account is used, as a ring the size of an entry's icon (#2674): filled clockwise
+ * from the top as far as its share, quiet as the icons are, amber near full and red at it, as the
+ * usage card's gauges.
+ */
+function ShareRing({ share }: { share: number }) {
+  const r = 5
+  const around = 2 * Math.PI * r
+  const part = Math.min(Math.max(share, 0), 100) / 100
+  return (
+    <svg data-share-ring={Math.round(share)} viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden>
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" className="stroke-muted-foreground/30" />
+      <circle cx="7" cy="7" r={r} fill="none" strokeWidth="2" strokeDasharray={`${around * part} ${around}`} transform="rotate(-90 7 7)" className={cn('transition-[stroke-dasharray] duration-180', share >= 95 ? 'stroke-danger' : share >= 80 ? 'stroke-warning' : 'stroke-current')} />
+    </svg>
+  )
+}
+
+/** An entry's words as the button's name says them: with its share, which only its ring shows. */
+function entryWords(entry: UiSaidEntry): string {
+  return entry.share !== undefined ? `${entry.words}, ${Math.round(entry.share)}% used` : entry.words
 }
 
 export function BoxMenu({
@@ -89,7 +111,7 @@ export function BoxMenu({
   const button = useRef<HTMLButtonElement>(null)
   const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
   const lines = Object.values(said)
-  const entries = [...lines.flatMap(line => line.short ?? []), ...(setup.short ? [setup.short] : [])]
+  const entries = lines.flatMap(line => line.short ?? [])
   const tip = [...lines.map(line => line.words), setup.said].filter(Boolean).join(' · ')
   const warn = setup.warn === true || lines.some(line => line.warn)
 
@@ -106,7 +128,7 @@ export function BoxMenu({
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
   const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
-  const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entry => entry.words)].filter(Boolean).join(' · ')
+  const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entryWords)].filter(Boolean).join(' · ')
 
   const face = (
     <>

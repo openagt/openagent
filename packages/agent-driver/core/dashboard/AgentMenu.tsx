@@ -38,7 +38,7 @@ import {
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
-import { firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
+import { accountUse, firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow, type AccountUse } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
@@ -93,7 +93,7 @@ export function ModelWords({ logo, name, effort }: { logo?: string | undefined; 
 /** An agent of the menu, with what its row says of its accounts and its accounts' items. */
 export interface MenuAgent extends AgentOption {
   /** The account its runs take first on this computer, said on its row: a name and how full it is ("16%"). */
-  account?: { name: string; percent: string | undefined } | undefined
+  account?: ({ name: string } & AccountUse) | undefined
   /** Whether its runs have more than one account to take, so which one is worth saying on the box's line. */
   severalAccounts?: boolean
   /** Its accounts, under its models in its part: which one is first, and adding one. */
@@ -269,13 +269,19 @@ export function AgentControl(props: UiComposerControlProps) {
 
 /**
  * The model and its level in the fewest words, as the box's menu button says them ("Opus 5.5 Low"),
- * after its coding agent's mark, and the account the run takes after a person's: one icon an entry (#2501).
+ * after its coding agent's mark, and the account the run takes after a ring of how full it is, or
+ * a person's icon before that is read: one icon an entry (#2501, #2674).
  */
-function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined): UiSaidEntry[] {
+function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined, share: number | undefined): UiSaidEntry[] {
   return [
     ...(name !== undefined ? [{ words: level !== undefined ? `${name} ${level}` : name, ...(logo !== undefined ? { logo } : {}) }] : []),
-    ...(account !== undefined ? [{ words: account, icon: UserRound }] : []),
+    ...(account !== undefined ? [{ words: account, icon: UserRound, ...(share !== undefined ? { share } : {}) }] : []),
   ]
+}
+
+/** The account in the words of the box's menu button's hover: its name, and how full it is once read. */
+function accountWords(name: string, percent: string | undefined): string {
+  return percent === undefined ? name : percent === 'limited' ? `${name}, limited` : `${name}, ${percent} used`
 }
 
 /**
@@ -284,7 +290,8 @@ function shortOf(name: string | undefined, level: string | undefined, logo: stri
  * A record with none is of a run from before sessions were capped, which holds the full window.
  */
 function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
-  const agents = useAgentsOffered(useModuleHost())
+  const host = useModuleHost()
+  const agents = useAgentsOffered(host)
   const slice = sliceOf(options)
   const { driver, model, effort } = slice
   const context = slice.context ?? 'full'
@@ -292,8 +299,12 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${on}` : ''}` : undefined
-  const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, on) : undefined), [agent, name, level, on])
+  // How full the session's account is, its row found by the name the record keeps: said once the accounts are read.
+  const { view } = useAccounts(host, agent?.list, on !== undefined)
+  const row = on !== undefined ? view?.accounts.find(account => account.id === on) : undefined
+  const { percent, share } = row ? accountUse(row) : { percent: undefined, share: undefined }
+  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${accountWords(on, percent)}` : ''}` : undefined
+  const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, on, share) : undefined), [agent, name, level, on, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) return null
@@ -481,10 +492,10 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.
   const menuAgent = withAccounts.find(one => one.value === agent?.id)
-  const account = box === 'launcher' && menuAgent?.severalAccounts ? menuAgent.account?.name : undefined
-  const words = said !== undefined && account !== undefined ? `${said} · Account: ${account}` : said
+  const account = box === 'launcher' && menuAgent?.severalAccounts ? menuAgent.account : undefined
+  const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.percent)}` : said
   const logo = current?.logo
-  const short = useMemo(() => shortOf(name, level, logo, account), [name, level, logo, account])
+  const short = useMemo(() => shortOf(name, level, logo, account?.name, account?.share), [name, level, logo, account?.name, account?.share])
   useEffect(() => say(words !== undefined ? { words, ...(box === 'launcher' && short.length > 0 ? { short } : {}) } : undefined), [words, short, say, box])
   const change = (next: Pick<SliceChange, 'driver' | 'model' | 'effort' | 'context'>): void => {
     const was = { driver: shown.driver, model: shown.model, effort: shown.effort, context: shown.context }

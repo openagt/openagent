@@ -93,6 +93,11 @@ export function weekOf(account: AccountRow, now: number): Week | undefined {
   return { percent: resetsAt === week.resetsAt ? week.percent : 0, boundary: boundaryFromResetsAt(resetsAt, now) }
 }
 
+/** Whether an account's limit is a month's and no week's, as a Codex plan's may be: no week to draw, no line on one. */
+function monthOnly(account: AccountRow): boolean {
+  return account.windows.some(window => window.label === 'month') && !account.windows.some(window => window.label === 'week')
+}
+
 /** How full an account is, as its row and the graph say it: its week, else its longest window. */
 function percentOf(account: AccountRow, week: Week | undefined): number | undefined {
   return week?.percent ?? longest(account)?.percent
@@ -337,7 +342,8 @@ const Mine = createContext<{ rows: MineRow[]; now: number } | null>(null)
 
 /**
  * The person's accounts: the one picked drawn as its week, with the line a module's usage line
- * (`usage.line`) puts on it, how far the line goes in a sentence, and each account a row with the
+ * (`usage.line`) puts on it, how far the line goes in a sentence (one with a month's limit alone
+ * says it has no week instead), and each account a row with the
  * line on its bar. The handle moves the line on all of them; the module saves where it rests, and
  * a save that failed is said under the graph.
  */
@@ -354,6 +360,8 @@ function MyAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChan
     <div className="space-y-4">
       <AccountHead row={shown} week={week} now={now} />
       {week && <WeekGraph week={week} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
+      {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
+      {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is full.</p>}
       {week && offset !== undefined && (
         <p className="text-xs text-muted-foreground">
           Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of each of your accounts.

@@ -123,7 +123,7 @@ test("a run started for a thread owes, from its start, the call it was started f
     assert.deepEqual(told.map(one => ('for' in one ? one.for : one.run)), [url])
     // The run starts for it, and takes what waited under the thread's address onto its own list.
     const [step] = replies.hooks['run.step']!
-    const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, env: {}, context: [] } as unknown as RunContext
+    const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
     await step!.run(ctx)
     assert.equal(ctx.env[OWED_ENV], owedPath(dir, 'r23'))
     assert.deepEqual((await readOwed(owedPath(dir, 'r23'))).map(line => [line.url, line.done]), [[call, undefined]])

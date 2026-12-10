@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ComponentType, t
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, X } from 'lucide-react'
+import { spellingOfRemote, typedRepository } from '@openagt/hooks/repository-address'
 import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useMountedModules } from '../lib/use-modules.js'
@@ -31,6 +32,7 @@ import { Facts } from './ui/panel.js'
 // is searched in the frame of the key; every run of every project and every repo are read as it
 // opens, and what those reads add comes in under what is shown, so no row moves under a press. A
 // row goes somewhere, a link with its address, but for a repo that is no project: it offers to add it.
+// A repository's address pasted (or a page's of it, #2684) finds its repo; one no row has is offered to be added.
 
 /** A repo that is no project, as the panel that makes it one takes it: its folder here, or its address. */
 type RepoToAdd = { folder: string } | { address: string }
@@ -290,6 +292,15 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       if (repo.address === undefined || listed.has(`repo:${repo.address.toLowerCase()}`)) return []
       return [{ key: `repo:${repo.address.toLowerCase()}`, mark: iconMark(Cloud), name: repo.label, also: [repo.address, ...(repo.detail !== undefined ? [repo.detail] : [])], meta: ['Not on this computer', 'Add as a project'], add: { address: repo.address } }]
     })
+    // A repository's address pasted is searched for as the rows carry it (`github.com/vikejs/vike`), whatever its form
+    // (`https://`, `git@`, a page of it); one no row has is one more to add, by what was pasted, as the project picker adds it.
+    const pasted = typedRepository(query)
+    const searched = pasted?.address ?? query
+    const hasPasted = pasted !== undefined && [...inProjects, ...toAdd].some(place => place.also?.some(text => text.toLowerCase() === pasted.address))
+    const pastedRow: Place[] =
+      pasted === undefined || hasPasted || adder === undefined
+        ? []
+        : [{ key: `repo:pasted:${pasted.address}`, mark: iconMark(Cloud), name: repoName(spellingOfRemote(pasted.url) ?? pasted.address), also: [pasted.address], meta: ['Add as a project'], add: { address: query.trim() } }]
     const readRows = (read?.runs ?? []).filter(run => scope === null || run.projectId === scope).map(run => runPlace(run.projectId, run.projectName, run.agent))
     // What the read added while this was typed comes under what was shown; typed after it came, it is among the rest.
     const cameNow = read !== null && read.for === query
@@ -302,9 +313,9 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         { label: 'Pages', rows: pageRows, limit: 10 },
         { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
         ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
-        { label: 'Repos', rows: [...inProjects, ...toAdd], limit: 20 },
+        { label: 'Repos', rows: [...inProjects, ...toAdd, ...pastedRow], limit: 20 },
       ],
-      query,
+      searched,
     )
     // The places are drawn from what the props say; `label` and `runPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -192,6 +192,18 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     expect(codex).toBeCloseTo((5 / 7) * 100 + 10, 1)
   })
 
+  test('an account with a month\'s limit and no week, picked, says so in place of the graph, and no sentence of where automations stop', async () => {
+    savedOffset = 4
+    used = { ...USED, codex: [{ name: 'This computer', windows: [{ window: 'thirty_day', percentUsed: 10, resetsAt: Date.now() + 9 * DAY }] }] }
+    await show()
+    expect(screen.queryByText(/^No weekly limit/)).toBeNull()
+    fireEvent.click(within(screen.getByLabelText('Your accounts')).getByRole('button', { name: /\(Codex\)/ }))
+    expect(screen.getByText('No weekly limit: automations use this account until the month is full.')).toBeTruthy()
+    expect(screen.queryByLabelText('Automations stop at')).toBeNull()
+    expect(screen.queryByText(/Automations stop at/)).toBeNull()
+    expect(lines()).toEqual([expect.any(Number), expect.any(Number), undefined])
+  })
+
   test('a module that reads no offset leaves the card without a handle', async () => {
     savedOffset = undefined
     render()

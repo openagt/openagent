@@ -210,12 +210,12 @@ export function replyToOf(said: string): ReplyTo | undefined {
   return { id, ...(line !== null ? { on: 'line' as const } : discussion !== null ? { on: 'discussion' as const } : {}) }
 }
 
-/** The discussion `number` of the repository the working directory is in, by GitHub's id; none when `number` is an issue's or a pull request's (they share the numbers), or the repository has no discussions. */
+/** The discussion `number` of the repository the working directory is in, by GitHub's id; none when `number` is an issue's or a pull request's (they share the numbers: GitHub answers 404), or the repository has Discussions disabled (GitHub answers 410). */
 async function discussionId(cwd: string, number: number, gh: GhRunner): Promise<string | undefined> {
   try {
     return (await gh(['api', `repos/{owner}/{repo}/discussions/${number}`, '--jq', '.node_id'], cwd)).trim() || undefined
   } catch (err) {
-    if (/\bHTTP 404\b/.test(err instanceof Error ? err.message : String(err))) return undefined
+    if (/\bHTTP (?:404|410)\b/.test(err instanceof Error ? err.message : String(err))) return undefined
     throw err
   }
 }

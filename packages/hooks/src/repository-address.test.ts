@@ -62,6 +62,25 @@ test("a repository's address as a person types it gives what git is given, the o
   for (const typed of ['', 'shop', 'ada/shop', '/Users/ada/shop', 'https://me:token@github.com/ada/shop', 'github.com/ada/../etc']) assert.equal(typedRepository(typed), undefined, typed)
 })
 
+test('a page\'s address reads as the repository the page is in (#2681)', () => {
+  for (const typed of [
+    'https://github.com/brillout/release-me/issues/50',
+    'github.com/brillout/release-me/pull/7/files#diff-1',
+    'https://github.com/brillout/release-me/blob/main/src/index.ts?plain=1#L3',
+    'https://github.com/brillout/release-me/issues/50#issuecomment-1',
+    'https://github.com/brillout/release-me?tab=readme-ov-file',
+    'https://github.com/brillout/release-me/',
+  ]) {
+    assert.deepEqual(typedRepository(typed), { url: 'https://github.com/brillout/release-me', address: 'github.com/brillout/release-me', name: 'release-me' }, typed)
+  }
+  assert.equal(typedRepository('https://bitbucket.org/ada/shop/pull-requests/2')?.address, 'bitbucket.org/ada/shop')
+  assert.equal(typedRepository('https://codeberg.org/ada/shop/src/branch/main')?.address, 'codeberg.org/ada/shop')
+  // GitLab's pages start at `-`, on any host; its groups stay.
+  assert.equal(typedRepository('https://gitlab.example.com/team/sub/app/-/issues/3')?.address, 'gitlab.example.com/team/sub/app')
+  // An SSH address is no page: kept as typed.
+  assert.equal(typedRepository('ssh://git@github.com/ada/shop/extra.git')?.address, 'github.com/ada/shop/extra')
+})
+
 // Browser-side code imports this entry (`@openagt/hooks/repository-address`): one node module here
 // drags node-only code into a page's bundle, and the bundler says so only as a warning, in another
 // package's build.

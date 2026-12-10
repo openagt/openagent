@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs } from './replies.js'
+import { REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -126,7 +126,6 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
     [
       [BEFORE, '@dani opened it (https://github.com/o/r/pull/1):\n/agent Have a look.'],
       [AFTER, '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Why this name?'],
-      [AFTER, '@rom commented (https://github.com/o/r/pull/1#c-rom):\nAsk `/agent`, it knows.'],
       ['2026-10-19T12:00:00Z', '@rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent Edited in.'],
       [AFTER, '@rom requested changes (u-r1):\n/agent the loop is wrong'],
       [AFTER, '@rom on src/a.ts line 12 (https://github.com/o/r/pull/1#c-rom):\n/agent Off by one.'],
@@ -138,6 +137,7 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
     [
       '@rom commented (https://github.com/o/r/pull/1#c-rom):\nNice name, though.',
       '@rom commented (https://github.com/o/r/pull/1#c-rom):\nSee src/agent and the /agents folder, or foo/agent.',
+      '@rom commented (https://github.com/o/r/pull/1#c-rom):\nAsk `/agent`, it knows.',
       '@rom on src/a.ts line 14 (https://github.com/o/r/pull/1#c-rom):\nNit.',
       '@dani reviewed (u-r3):\nLooks fine, one question.',
     ],
@@ -210,6 +210,165 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
       { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a maintainer's @ of a person's own account calls nobody, even when this OpenAgent is signed in to GitHub as them: only an agent account calls the agent (#2665)", () => {
+  const body = (login: string) => `E.g. it would be nice to know how.\n\n@${login} Optional, as you wish.`
+  const read = (login: string) => parseThreads(answer([], [issue(2665, { body: body(login), createdAt: AFTER })]), { agents: ['suleimansh', 'suleimansh-agent'], people: ['SuleimanSh'] })[0]!
+  assert.deepEqual(read('suleimansh').calls, [])
+  assert.deepEqual(read('suleimansh-agent').calls.map(c => c.named), ['suleimansh-agent'])
+})
+
+test("a call inside code or a quote is no call, as GitHub makes no mention there: a code span, a fenced block, an HTML comment, a quoted line; one beside them is (#2671)", () => {
+  const agents = ['brillout-agent', 'suleimansh-agent']
+  const words = [
+    'Why did `@brillout-agent` react?',
+    'Run ``/agent `x` `` to call it.',
+    '```\n@brillout-agent fix it\n```',
+    '~~~~md\n/agent\n~~~\n@brillout-agent still code\n~~~~',
+    '- a list\n  ```sh\n  /agent\n  ```',
+    '<!-- @brillout-agent later -->Nothing yet.',
+    '> @brillout-agent fix it\n\nAs they said.',
+    '```\nnever closed @brillout-agent',
+    '@suleimansh-agent Why did `@brillout-agent` react to this?',
+    'Some `code`, then /agent go.',
+    'A stray ` then @brillout-agent fix it',
+    '```js ``` @brillout-agent fix it',
+  ]
+  const [read] = parseThreads(answer([], [issue(2671, { comments: { nodes: words.map((body, i) => comment('brillout', body, AFTER, 'MEMBER', `C-${i}`)) } })]), { agents })
+  assert.deepEqual(read!.calls.map(c => [c.body, c.named]), [
+    ['@suleimansh-agent Why did `@brillout-agent` react to this?', 'suleimansh-agent'],
+    ['Some `code`, then /agent go.', undefined],
+    ['A stray ` then @brillout-agent fix it', 'brillout-agent'],
+    ['```js ``` @brillout-agent fix it', 'brillout-agent'],
+  ])
+  assert.deepEqual(read!.talk.map(c => c.body), words.slice(0, 8), 'each said as written')
+  const body = 'It counts `@brillout-agent` anywhere in the text.'
+  assert.deepEqual(parseThreads(answer([], [issue(2671, { body, createdAt: AFTER })]), { agents })[0]!.calls, [], "an issue's text that names the account in code calls nobody")
+})
+
+/** A run's record started for the thread at `url` as the GitHub account `login`. */
+const forThreadAs = (id: string, url: string, login: string, over: Partial<RunCard> = {}): RunCard => forThread(id, url, { caller: { host: 'this-box', for: url, gitAccount: login, runner: { host: 'this-box', for: url } }, ...over })
+
+test("a call goes to the thread's run of the account it names, else starts one as it, never to another account's run there; /agent goes to the thread's last run, whoever's; a call that works as another account than it names, to that one's (#2671)", () => {
+  const url = 'https://github.com/o/r/issues/2671'
+  const agents = ['brillout-agent', 'suleimansh-agent']
+  const read = (...words: ReturnType<typeof comment>[]) => parseThreads(answer([], [issue(2671, { comments: { nodes: words } })]), { agents })
+  const brillouts = forThreadAs('rb', url, 'brillout-agent')
+  const ping = comment('brillout', '@suleimansh-agent Why aren’t you reacting?', AFTER, 'MEMBER', 'C-ping')
+  // A teammate's account named: a run as it, the thread's run of another account handed nothing.
+  assert.deepEqual(who(answersFor(read(ping), [brillouts], 'this-box', SINCE)), [`new: ${url}`])
+  assert.deepEqual(answersFor(read(ping), [brillouts], 'this-box', SINCE).map(a => [a.by, a.named]), [['brillout', 'suleimansh-agent']])
+  // The account named cannot work for its writer, who gets their own (a team's rule): their own's run there takes it.
+  assert.deepEqual(who(answersFor(read(ping), [brillouts], 'this-box', SINCE, [], { resolve: () => 'brillout-agent' })), ['rb'])
+  // Nor any: the thread's last run.
+  assert.deepEqual(who(answersFor(read(ping), [brillouts], 'this-box', SINCE, [], { resolve: () => undefined })), ['rb'])
+  // /agent names none: the thread's last run, whoever's.
+  assert.deepEqual(who(answersFor(read(comment('suleimansh', '/agent go on', AFTER, 'OWNER', 'C-go')), [brillouts], 'this-box', SINCE)), ['rb'])
+  // Each account's run on the thread gets the calls naming it, and what their callers say next.
+  const suleimans = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running' })
+  const words = [ping, comment('rom', '@brillout-agent and you?', AFTER, 'OWNER', 'C-rom'), comment('brillout', 'Without tests.', '2026-10-19T11:01:00Z', 'MEMBER', 'C-talk'), comment('rom', 'Thanks.', '2026-10-19T11:02:00Z', 'OWNER', 'C-thanks')]
+  assert.deepEqual(answersFor(read(...words), [suleimans, brillouts], 'this-box', SINCE).map(a => [who([a])[0], a.seen]), [
+    ['rs', ['C-ping', 'C-talk']],
+    ['rb', ['C-rom']],
+  ])
+  // The account runs use is the one a run that names none worked as.
+  const plain = forThread('rp', url)
+  assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE, [], { runsAs: 'suleimansh-agent' })), ['rp'])
+  assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE, [], { runsAs: 'brillout-agent' })), [`new: ${url}`])
+  assert.deepEqual(who(answersFor(read(ping), [plain], 'this-box', SINCE)), ['rp'], 'not known: any')
+  // Another machine's run of the account named keeps it; another account's elsewhere keeps nothing from this one.
+  const elsewhere = (login: string) => forThreadAs('re', url, login, { status: 'running', caller: { host: 'other-box', for: url, gitAccount: login, runner: { host: 'other-box', for: url } } })
+  assert.deepEqual(answersFor(read(ping), [elsewhere('suleimansh-agent')], 'this-box', SINCE), [])
+  assert.deepEqual(who(answersFor(read(ping), [elsewhere('brillout-agent')], 'this-box', SINCE)), [`new: ${url}`])
+})
+
+test("a thread no run is on, called with /agent and by an account's name: one run, as the account the last naming call names; two accounts named, a run as each (#2671)", () => {
+  const url = 'https://github.com/o/r/issues/7'
+  const read = (...words: ReturnType<typeof comment>[]) => parseThreads(answer([], [issue(7, { comments: { nodes: words } })]), { agents: ['brillout-agent', 'suleimansh-agent'] })
+  const go = comment('rom', '/agent go', AFTER, 'OWNER', 'C-go')
+  const named = comment('dani', '@brillout-agent this one', '2026-10-19T11:01:00Z', 'OWNER', 'C-named')
+  assert.deepEqual(answersFor(read(go, named), [], 'this-box', SINCE).map(a => [who([a])[0], a.by, a.named, a.seen]), [[`new: ${url}`, 'dani', 'brillout-agent', ['C-go', 'C-named']]])
+  const other = comment('rom', '@suleimansh-agent you too', '2026-10-19T11:02:00Z', 'OWNER', 'C-other')
+  assert.deepEqual(answersFor(read(named, other), [], 'this-box', SINCE).map(a => [a.named, a.seen]), [
+    ['brillout-agent', ['C-named']],
+    ['suleimansh-agent', ['C-other']],
+  ])
+})
+
+test("on the agent's own pull request, a call naming another account starts a run as it; the request's run still hears every other word there, not that caller's (#2671)", () => {
+  const url = 'https://github.com/o/r/pull/1'
+  const words = [comment('rom', '@suleimansh-agent review this', AFTER, 'OWNER', 'C-call'), comment('rom', 'Mostly the tests.', '2026-10-19T11:01:00Z', 'OWNER', 'C-rom'), comment('dani', 'Rename it.', '2026-10-19T11:02:00Z', 'COLLABORATOR', 'C-dani')]
+  const threads = parseThreads(answer([pr(1, { comments: { nodes: words } })]), { agents: ['brillout-agent', 'suleimansh-agent'] })
+  const own = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
+  assert.deepEqual(answersFor(threads, [own], 'this-box', SINCE).map(a => [who([a])[0], a.seen]), [
+    ['r1', ['C-dani']],
+    [`new: ${url}`, ['C-call']],
+  ])
+  const called = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running', branch: 'b1' })
+  assert.deepEqual(answersFor(threads, [own, called], 'this-box', SINCE).map(a => [who([a])[0], a.seen, a.text.split('\n')[0]]), [
+    ['r1', ['C-dani'], `On your pull request #1 (${url}), since your last turn began:`],
+    ['rs', ['C-call', 'C-rom'], `New on pull request #1 (${url}):`],
+  ])
+})
+
+test("a run as another teammate's account, which a call named, is that teammate's: the check says whose, and what it will owe waits under the thread and that account (#2671)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-teammate-'))
+  try {
+    const url = 'https://github.com/o/r/issues/2671'
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(2671, { comments: { nodes: [comment('brillout', '@suleimansh-agent Why aren’t you reacting?', AFTER, 'MEMBER', 'C-ping')] } })])) : 'HTTP/2.0 200 OK\n\n[]')
+    const asked: [string, string | undefined][] = []
+    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), { ok: true, login: named!, for: 'suleimansh' })
+    const owedFor: [string, string | undefined][] = []
+    const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
+    const told = await listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], calledAs, owedFor: (thread, account) => (owedFor.push([thread, account]), join(dir, 'owed-for.json')) })
+    assert.deepEqual(told.map(one => ('for' in one ? [one.for, one.gitAccount, one.person, one.by] : [])), [[url, 'suleimansh-agent', 'suleimansh', 'brillout']])
+    assert.deepEqual(asked, [['brillout', 'suleimansh-agent']], 'asked once, for the routing and the run')
+    assert.deepEqual(owedFor, [[url, 'suleimansh-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, or a 👀 from before an edit, takes nothing; known taken, it is not asked again (#2665)", async () => {
+  const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
+  const words = (id: string, over: Record<string, unknown>) => ({ id, author: { login: 'brillout' }, createdAt: AFTER, lastEditedAt: null, ...over })
+  assert.deepEqual(
+    takenElsewhere({
+      data: {
+        nodes: [
+          words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:06Z'])),
+          words('I_2', eyes(['brillout', '2026-10-19T11:00:06Z'])),
+          words('I_3', { lastEditedAt: '2026-10-19T11:10:00Z', ...eyes(['suleimansh-agent', '2026-10-19T11:00:06Z']) }),
+          words('I_4', eyes()),
+          null,
+        ],
+      },
+    }),
+    ['I_1'],
+  )
+  assert.match(eyesArgs(['I_1', 'C_2']).at(-1)!, /nodes\(ids: \["I_1","C_2"\]\)/)
+
+  const dir = await mkdtemp(join(tmpdir(), 'replies-elsewhere-'))
+  try {
+    const asked: string[][] = []
+    const call = (number: number) => issue(number, { id: `I_${number}`, author: { login: 'brillout' }, body: '/agent fix it', createdAt: AFTER })
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes())] } }))
+      return JSON.stringify(answer([], [call(1), call(2)]))
+    }
+    let now = 1_000_000
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined })
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
+    assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_1', 'I_2']).at(-1)])
+    now += WHOLE_READ_EVERY_MS
+    asked.length = 0
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
+    assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_2']).at(-1)], 'the one taken elsewhere is known')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -576,7 +735,8 @@ test("on a machine shared by a team, a new run works as the agent account of who
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
     assert.deepEqual([written, reacted], [[], []], "nothing on jo's thread, and no 👀 before the run started")
     // The scheduler started the run for #5: its 👀 comes, as the account it works as.
-    runs = [forThread('r5', 'https://github.com/o/r/issues/5', { status: 'running' })]
+    const url = 'https://github.com/o/r/issues/5'
+    runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Brillout-Agent', runner: { host: 'this-box', for: url } } })]
     await look()
     assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }])
     assert.deepEqual(written, [])

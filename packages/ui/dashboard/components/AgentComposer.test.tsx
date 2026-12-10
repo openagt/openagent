@@ -8,7 +8,6 @@ vi.mock('../rpc/control.js', () => ({ sendMessage, sendStop }))
 // The "Auto" menu is tested on its own; here a stand-in says the pick it shows and offers a pick.
 vi.mock('./AutoMenu.js', () => ({
   autoSaid: (publish: string, _levels: unknown, target?: { into: string }) => `auto ${publish}${target ? ` → ${target.into}` : ''}`,
-  autoEntry: (publish: string) => (publish === 'nothing' ? undefined : { words: `entry ${publish}` }),
   useAutoLevels: () => [],
   autoCovers: (noProject: boolean) => (noProject ? 'for copies' : undefined),
   AutoMenu: ({ publish, onPublish, covers }: { publish: string; onPublish: (pick: string) => void; covers?: string }) => (
@@ -46,7 +45,7 @@ vi.mock('./Composer.js', async () => {
       </span>
       {/* The empty-box slot control (#1455), rendered so the Stop/Resume tests can press it. */}
       {props.idleControl}
-      <span data-testid="composer-setup" data-said={props.setup?.said} data-short={props.setup?.short?.words} data-warn={props.setup?.warn === true}>{props.setup?.lines}</span>
+      <span data-testid="composer-setup" data-said={props.setup?.said} data-warn={props.setup?.warn === true}>{props.setup?.lines}</span>
       <span data-testid="composer-controls">{props.controls}</span>
       <span data-testid="composer-files">{props.attached?.join(', ')}</span>
       <span data-testid="composer-ran-on">{props.ranOn}</span>
@@ -118,14 +117,12 @@ describe('AgentComposer row under the box', () => {
     expect(screen.getByTestId('composer-controls').textContent).toBe('')
   })
 
-  test("the gear's hover says the setup with its menu shut: the level, which the button says too, but Off", () => {
+  test("the gear's hover says the setup with its menu shut: the level", () => {
     renderComposer({ publish: 'pr' })
     expect(screen.getByTestId('composer-setup').dataset.said).toBe('auto pr')
-    expect(screen.getByTestId('composer-setup').dataset.short).toBe('entry pr')
     cleanup()
     renderComposer()
     expect(screen.getByTestId('composer-setup').dataset.said).toBe('auto nothing')
-    expect(screen.getByTestId('composer-setup').dataset.short).toBeUndefined()
     // No project: the level is said all the same, for the repos a module's control gives it.
     cleanup()
     renderComposer({ projectId: 'session' })

@@ -226,12 +226,15 @@ export type UiComposerIn =
  * One entry of what a control says on the box's menu button: its few words, and the one icon drawn
  * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
  * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
- * render: a module's own icon, or a logo's text.
+ * render: a module's own icon, or a logo's text. With a `share`, a ring filled that far stands in
+ * the icon's place: how full the account a run takes is (#2674).
  */
 export interface UiSaidEntry {
   words: string
   logo?: string
   icon?: UiIcon
+  /** How much of what the entry names is used, 0-100: drawn as a ring instead of the icon. */
+  share?: number
 }
 
 /** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
