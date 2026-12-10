@@ -427,7 +427,7 @@ test("comment in a project: the first line links the session that wrote it on th
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.md'), '# Auto reply\n')
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.plan.md'), 'Effort: 3\nUncertainty: 1\n\n# [Plan] Auto reply\n')
     await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
-    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (e=3, u=1) · [Agent session]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
+    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (effort=3, uncertainty=1) · [Agent session]`)}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
     assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -458,7 +458,7 @@ test("comment from a run's copy of a repo its project adds: the first line links
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(checkout, '.openagent', 'r9.jsonl') }
     assert.equal((await run(copy, ['comment', '7', '--body', 'Ticket: tickets/2026-12-09_meta.md'], { gh, env })).code, 0)
     const project = 'https://experiment.tail928322.ts.net/vike'
-    assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-09_meta.md) (e=1, u=1) · [Agent session](${project}/r9)\n\nTicket: tickets/2026-12-09_meta.md\n\n<!-- openagent -->`)
+    assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-09_meta.md) (effort=1, uncertainty=1) · [Agent session](${project}/r9)\n\nTicket: tickets/2026-12-09_meta.md\n\n<!-- openagent -->`)
     // The dashboard's Open PR names the project itself.
     await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
     assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)

@@ -85,14 +85,14 @@ export interface Links {
  * parentheses the model (a Claude model without its `claude-` prefix) and the effort, each when it
  * is said; the 🤖 line for no coding agent with a logo. With `links`, then each ticket it closes,
  * "Ticket" linking its page on the dashboard, followed by its plan's effort and uncertainty
- * (`(e=1, u=1)`) when it rates them (#2642), and who started the run that wrote it, a link to its session there when it is known:
+ * (`(effort=1, uncertainty=1)`) when it rates them (#2642), and who started the run that wrote it, a link to its session there when it is known:
  * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
   const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
   const linked = (links.tickets ?? []).map(ticket => {
-    const rated = [ticket.effort !== undefined ? `e=${ticket.effort}` : undefined, ticket.uncertainty !== undefined ? `u=${ticket.uncertainty}` : undefined].filter(part => part !== undefined)
+    const rated = [ticket.effort !== undefined ? `effort=${ticket.effort}` : undefined, ticket.uncertainty !== undefined ? `uncertainty=${ticket.uncertainty}` : undefined].filter(part => part !== undefined)
     return rated.length > 0 ? `[Ticket](${ticket.url}) (${rated.join(', ')})` : `[Ticket](${ticket.url})`
   })
   const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
