@@ -14,7 +14,7 @@ import { MAX_PEOPLE, peopleByEmail } from './people.js'
 import { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
 import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
-import { DIARY_ENV, ticketsOfComment, bylineOf, replyToOf, projectUrl, writeComment, writerOf, type Writer } from './comment.js'
+import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
@@ -40,7 +40,7 @@ export const USAGE = `usage: github <command>
 
 ${helpRows([
   ['requests [--branch <b>] [--state open|merged|all] [--since <iso>]', `the project's pull requests, newest first: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
-  ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`) as a link to its page, with its plan's effort and uncertainty (e=…, u=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
+  ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`, then left out of the text) as a link to its page, with its plan's effort and uncertainty (e=…, u=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else openagent.build), and whether an automation or a person's session started the run, a link to that run; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
   ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is`],
@@ -147,18 +147,22 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
 /**
  * The first line of a comment or a pull request: what writes it, each ticket of `tickets` a link to
  * the ticket's page with its plan's ratings, and who started the run, a link to the run's page: on the dashboard at the
- * address people reach it at (`dashboardUrl`). Out of a project, what writes it alone.
+ * address people reach it at (`dashboardUrl`). Out of a project, what writes it alone. With the tickets it links.
  */
-async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner, tickets: Iterable<string> = []): Promise<string> {
+async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner, tickets: Iterable<string> = []): Promise<{ line: string; linked: Set<string> }> {
   const writes = await writing(writer, env)
   const root = await runsProject(writes, env, cwd, git)
-  if (root === undefined) return bylineOf(writes)
+  if (root === undefined) return { line: bylineOf(writes), linked: new Set() }
   // The project by its address on the dashboard: its folder's name, as its id writes it.
   const project = projectUrl(await dashboardUrl(env), projectId(root).replace(/-[^-]+$/, ''))
-  return bylineOf(writes, {
-    tickets: (await ticketRatings(root, tickets, git)).map(ticket => ({ ...ticket, url: `${project}/tickets/${encodeURIComponent(ticket.file)}` })),
-    ...(writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}),
-  })
+  const rated = await ticketRatings(root, tickets, git)
+  return {
+    line: bylineOf(writes, {
+      tickets: rated.map(ticket => ({ ...ticket, url: `${project}/tickets/${encodeURIComponent(ticket.file)}` })),
+      ...(writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}),
+    }),
+    linked: new Set(rated.map(ticket => ticket.file)),
+  }
 }
 
 /**
@@ -312,7 +316,10 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const number = numberArg(positionals[0]!)
     const replyTo = values['reply-to'] !== undefined ? replyToOf(values['reply-to']) : undefined
     if (values['reply-to'] !== undefined && replyTo === undefined) throw new UsageError(`--reply-to names a line comment or a discussion's comment by its id or its url (…#discussion_r<id>, …#discussioncomment-<id>), not "${values['reply-to']}"`)
-    const comment = await gitHostAnswer('the comment could not be written', async () => writeComment(cwd, number, body, await firstLine(writer, env, cwd, git, ticketsOfComment(body)), gh, replyTo))
+    const comment = await gitHostAnswer('the comment could not be written', async () => {
+      const first = await firstLine(writer, env, cwd, git, ticketsOfComment(body))
+      return writeComment(cwd, number, withoutTicketLines(body, first.linked), first.line, gh, replyTo)
+    })
     return { ok: true, ...comment }
   }),
 
@@ -327,7 +334,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       ...(values.fork ? { fork: values.fork } : {}),
       title: values.title.trim(),
       // Opened with what wrote it, as a comment is: the request is posted with a person's account.
-      body: [await firstLine(writer, env, cwd, git, namedInBody(values.body)), values.body?.trim()].filter(Boolean).join('\n\n'),
+      body: [(await firstLine(writer, env, cwd, git, namedInBody(values.body))).line, values.body?.trim()].filter(Boolean).join('\n\n'),
       ...(values.base ? { base: values.base.trim() } : {}),
       ...(values.merge ? { merge: true } : {}),
       ...(values.draft ? { draft: true } : {}),
