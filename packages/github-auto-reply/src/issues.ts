@@ -1,6 +1,6 @@
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
-import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, MENTION, named } from './replies.js'
+import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, MENTION, callable, named } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -11,9 +11,11 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, MENTION, named } from './replies
  * New is opened since the row was switched on on this machine (`since`), and still open. Left out:
  * - an issue a run of this machine is for, from any row: answered already, or a maintainer called
  *   the agent there and `reply` started a run for it;
- * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account:
- *   `reply` starts its run, maybe in the same tick, before either run has a record;
- * - one an agent answered, from this machine or another (a comment with an agent's mark);
+ * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account
+ *   (not a person's own, `callable`): `reply` starts its run, maybe in the same tick, before either
+ *   run has a record;
+ * - one an agent answered, from this machine or another (a comment with an agent's mark), or took:
+ *   someone other than whoever opened it put 👀 on it, as a run puts its own as it starts (#2665);
  * - one an agent opened: one of OpenAgent's accounts, whatever its body says. A person may write
  *   🤖 or paste an agent's words in their own issue, and it is still theirs to be answered;
  * - one a maintainer commented on before any look saw it: a person took it.
@@ -30,7 +32,11 @@ export const ISSUES_LIMIT = 20
 const QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: ${ISSUES_LIMIT}, orderBy: { field: CREATED_AT, direction: DESC }) {
-      nodes { number title url createdAt body author { login } authorAssociation comments(last: 30) { nodes { body author { login } authorAssociation } } }
+      nodes {
+        number title url createdAt body author { login } authorAssociation
+        reactions(content: EYES, last: 20) { nodes { user { login } } }
+        comments(last: 30) { nodes { body author { login } authorAssociation } }
+      }
     }
   }
 }`
@@ -68,12 +74,21 @@ const agentWrote = (node: Node, agents: readonly string[]): boolean => {
   return body.includes(COMMENT_MARK) || body.includes(AGENT_MARK) || byAgent(node, agents)
 }
 
+/** Whether someone other than whoever opened the issue put 👀 on it: an agent took it. */
+const seenByOthers = (issue: Node): boolean => {
+  const opener = author(issue)?.toLowerCase()
+  return nodes(issue['reactions']).some(eye => {
+    const by = (eye['user'] as Node | null | undefined)?.['login']
+    return typeof by === 'string' && by.toLowerCase() !== opener
+  })
+}
+
 /**
  * The issues of GitHub's answer `output` that a new run answers: opened after `since`, none a run of
- * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered, or that a
- * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login.
+ * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered or took, or that a
+ * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
  */
-export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = []): NewIssue[] {
+export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = []): NewIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
   return nodes(repository?.['issues']).flatMap(issue => {
@@ -82,7 +97,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (byAgent(issue, agents) || (maintainer(issue) && (MENTION.test(body) || named(body, agents) !== undefined))) return []
+    if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && (MENTION.test(body) || named(body, callable(agents, people)) !== undefined))) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
     return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.` }]
@@ -119,9 +134,12 @@ export async function listNewIssues(
     runs?: () => Promise<RunCard[]>
     /** OpenAgent's GitHub accounts, by login. */
     agents?: () => readonly string[]
+    /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
+    people?: () => Promise<readonly string[]>
   },
 ): Promise<NewIssue[]> {
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
   const answered = await (deps.gh ?? nodeGhRunner())(issuesArgs(), repo)
-  return newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))())
+  const people = await (deps.people ?? (() => peopleLogins()))()
+  return newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
 }

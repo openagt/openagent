@@ -44,6 +44,18 @@ test("left out: opened before the row was switched on, one a run is for, one tha
   assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 12, 13])
 })
 
+test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with someone else's 👀 was taken by an agent elsewhere (#2665)", () => {
+  const eyes = (...logins: string[]) => ({ reactions: { nodes: logins.map(login => ({ user: { login } })) } })
+  const issues = [
+    issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER', body: '@suleimansh Optional, as you wish.' }),
+    issue(2, { author: { login: 'brillout' }, authorAssociation: 'MEMBER', body: '@suleimansh-agent Optional, as you wish.' }),
+    issue(3, eyes('suleimansh-agent')),
+    // Whoever opened it watching their own issue takes nothing.
+    issue(4, eyes('dani')),
+  ]
+  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4])
+})
+
 test('listNewIssues reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
   const found = await listNewIssues('/repo', {
@@ -51,6 +63,7 @@ test('listNewIssues reads the issues opened last, newest first, in one gh call f
     gh: async (args, cwd) => (asked.push({ args, cwd }), JSON.stringify(answer([issue(2), issue(1)]))),
     runs: async () => [forIssue(1)],
     agents: () => [],
+    people: async () => [],
   })
   assert.deepEqual(numbers(found), [2])
   assert.deepEqual(asked.map(one => one.cwd), ['/repo'])

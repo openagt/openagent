@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/hooks'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount, useForRuns } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
+import { accountsFor, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, peopleLogins, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's runs on their own pick.
@@ -142,6 +142,23 @@ test('a run someone called for on GitHub works as the account their call named, 
     assert.match(rom && !rom.ok ? rom.why : '', /@rom has no GitHub account for their agents on this OpenAgent: no run was started\. Add one in Settings › Accounts/)
     const stranger = await calledAs('passer-by', where)
     assert.match(stranger && !stranger.ok ? stranger.why : '', /@passer-by is not on the team of this OpenAgent/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("this OpenAgent's people: on a team its owner and members, else the login of the person's own gh, read from its config; none when it is signed in as nobody", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-people-'))
+  try {
+    const team = join(dir, 'openagent-team.json')
+    const asked: { args: string[]; env?: NodeJS.ProcessEnv }[] = []
+    const gh = (login: string) => async (args: string[], _cwd: string, env?: NodeJS.ProcessEnv) => (asked.push({ args, ...(env ? { env } : {}) }), login)
+    assert.deepEqual(await peopleLogins({ team, gh: gh('suleimansh\n') }), ['suleimansh'])
+    assert.deepEqual(asked[0], { args: ['config', 'get', '-h', 'github.com', 'user'], env: { GH_CONFIG_DIR: '' } }, "the person's own gh, never one of OpenAgent's accounts, and no call to GitHub")
+    assert.deepEqual(await peopleLogins({ team, gh: gh('') }), [])
+    assert.deepEqual(await peopleLogins({ team, gh: async () => { throw new Error('gh: not found') } }), [])
+    writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z', person: { login: 'Brillout', id: 2 } }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
+    assert.deepEqual(await peopleLogins({ team, gh: gh('suleimansh') }), ['nitedani', 'Brillout', 'rom'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

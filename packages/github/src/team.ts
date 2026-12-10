@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { ownedFor, ownerOf, ownsIt, readTeam, sameLogin, teammateOf, teamPath, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
-import { accountLogins, accountsRoot, changeTeamPicks, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
+import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
+import { nodeGhRunner, type GhRunner } from './gh.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
@@ -76,6 +77,20 @@ export async function calledAs(writer: string, where: { named?: string; team?: s
   const login = choose(where.named) ?? choose(picked) ?? own[0]
   if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Settings › Accounts, then write /agent again.` }
   return { ok: true, login }
+}
+
+/**
+ * The GitHub logins of this OpenAgent's people: on a machine shared by a team, its owner's and its
+ * members'; else this computer's person's, as their own `gh` is signed in, read from its config
+ * (no call to GitHub). One of OpenAgent's accounts that is among them is a person's own account,
+ * signed in here as them: an `@` of it names that person, never calls the agent (#2665).
+ */
+export async function peopleLogins(where: { team?: string; gh?: GhRunner } = {}): Promise<string[]> {
+  const team = await readTeam(where.team ?? teamPath(process.env))
+  if (team.on) return [...(team.owner ? [team.owner.login] : []), ...team.members.map(member => member.person?.login ?? member.login)]
+  const said = await (where.gh ?? nodeGhRunner())(['config', 'get', '-h', HOST, 'user'], homedir(), { GH_CONFIG_DIR: '' }).catch(() => '')
+  const login = said.trim()
+  return isGithubLogin(login) ? [login] : []
 }
 
 /** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on their own runs' one. */
