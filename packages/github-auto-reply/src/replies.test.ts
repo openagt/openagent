@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { owedPath, readOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -593,7 +593,7 @@ test("once the agent was called on a thread, every later word of its caller and 
   assert.deepEqual(answersFor(read('OPEN', after), [ended], 'this-box', undefined, given).map(reached), [['IC_4']])
 })
 
-test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each; nobody else, and not a run another row started (#2588)", () => {
+test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each, with no 👀 and owed nothing, as a caller's next words; nobody else, and not a run another row started (#2588)", () => {
   const url = 'https://github.com/o/r/issues/77'
   const at = (minute: number) => `2026-12-08T16:${minute}:00Z`
   const said = (login: string, body: string, minute: number, id: string, association = 'NONE') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
@@ -601,17 +601,20 @@ test("on a new issue the answer-issue row's run answered, whoever opened it reac
   const answered = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/answer-issue', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
   const question = { ...said('octo-agent', 'Which version?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' } }
   const reply = said('dani', '2.3, on Linux.', 20, 'IC_a')
-  assert.deepEqual(told(answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e')]), [answered()], 'this-box')), [
-    { run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani, who opened it, commented (${url}#IC_a):\n2.3, on Linux.`, seen: ['IC_a'], by: 'dani' },
+  // Their answer to its question, or a note to self: the run tells which, and nothing is put on it or owed (#2699).
+  const woken = answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e')]), [answered()], 'this-box')
+  assert.deepEqual(told(woken), [
+    { run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani, who opened it, commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: [], by: 'dani' },
   ])
+  assert.deepEqual([reached(woken[0]!), woken[0]!.owed], [['IC_a'], undefined])
   const working = answered({ status: 'running' })
   delete working.endedAt
   assert.deepEqual(who(answersFor(read([reply]), [working], 'this-box')), ['r'], 'handed while it works')
   assert.deepEqual(answersFor(read([reply]), [answered({ intent: '/reply' })], 'this-box'), [], 'a run a call started hears its callers alone')
   assert.deepEqual(answersFor(read([said('eve', 'Any news?', 20, 'IC_e')]), [answered()], 'this-box'), [], "someone else's words are no answer")
-  // A maintainer who opened it and calls the agent again: one thing, not two.
+  // A maintainer who opened it and calls the agent again: one thing, not two, a call, which gets its 👀 and is owed.
   const maintainer = read([said('dani', '/agent go ahead', 20, 'IC_m', 'MEMBER')], { authorAssociation: 'MEMBER' })
-  assert.deepEqual(answersFor(maintainer, [answered()], 'this-box').map(a => a.seen), [['IC_m']])
+  assert.deepEqual(answersFor(maintainer, [answered()], 'this-box').map(a => [a.seen, a.owed?.map(o => o.url), a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [[['IC_m'], [`${url}#IC_m`], false]])
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {
@@ -647,6 +650,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
       ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/issues/comments?sort=updated&direction=desc&per_page=1'],
       ['api', '--include', 'repos/{owner}/{repo}/pulls/comments?sort=updated&direction=desc&per_page=1'],
+      ['api', '--include', 'repos/{owner}/{repo}/actions/runs?status=failure&per_page=1'],
       repliesArgs().slice(0, 3),
     ])
     assert.deepEqual(repliesArgs().slice(0, 6), ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}'])
@@ -662,7 +666,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
   }
 })
 
-test("a 👀 is put only once its run really goes on, as that run's account, never the account that reads; a continue the scheduler could not start (its row's cap held by another run) is handed again at the next look, though nothing changed on GitHub (vikejs/vike#3820)", async () => {
+test("a 👀 is put only once its run really goes on, as that run's account, never the account that reads; a continue the scheduler could not start (its row's cap held by another run) is handed again at the next look, though nothing changed on GitHub, as it was told, read from no GitHub (vikejs/vike#3820)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-handed-'))
   try {
     const cache = join(dir, 'replies.json')
@@ -681,13 +685,14 @@ test("a 👀 is put only once its run really goes on, as that run's account, nev
     let now = Date.parse('2026-10-19T12:00:00Z')
     const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, now: () => now })
 
-    assert.deepEqual(who(await look()), ['r1'])
+    const first = await look()
+    assert.deepEqual(who(first), ['r1'])
     assert.deepEqual(reacted, [], 'handed, not taken yet: no 👀')
     // The scheduler could not go on with it: another run holds the row's cap. The next look, 15 seconds on, hands it again.
     now += 15_000
     read.length = 0
-    assert.deepEqual(who(await look()), ['r1'])
-    assert.equal(read.at(-1)?.[1], 'graphql', 'read whole again, though GitHub said nothing changed')
+    assert.deepEqual(await look(), first)
+    assert.ok(read.every(args => args[1] !== 'graphql'), 'nothing changed on GitHub: told again as it was, not read again')
     assert.deepEqual(reacted, [])
     // Now it goes on: the next look puts the 👀, as the run's account, and hands nothing.
     now += 15_000
@@ -777,49 +782,86 @@ test('outside Team mode a new run works as the account runs use: the check names
   }
 })
 
-test('when nothing changed, a look reads nothing more, but for the whole read once a minute; a change is read at once', async () => {
+test('when nothing changed, a look reads nothing more, but for the whole read every five minutes; a change, or a failed workflow run, is read at once', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-cache-'))
   try {
     const cache = join(dir, 'replies.json')
-    let changed = true
+    /** What GitHub says changed, of the cheap questions' addresses. */
+    let changed = (_path: string) => true
     const calls: string[][] = []
     const gh: GhRunner = async args => {
       calls.push(args)
       // Nothing new for the run: nothing handed, which a look would read again.
       if (args[1] === 'graphql') return JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', BEFORE)] } })]))
-      if (!changed && args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+      if (!changed(args.at(-1)!) && args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
     const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache, now: () => now })
     await look()
     assert.equal(calls.at(-1)?.[1], 'graphql', 'the first look reads it all')
-    changed = false
+    changed = () => false
     calls.length = 0
     now += 15_000
     assert.deepEqual(await look(), [], 'nothing changed: nothing read')
-    assert.deepEqual(calls.map(c => c[1]), ['--include', '--include', '--include'], 'three free questions, each with the answer it last had')
+    assert.deepEqual(calls.map(c => c[1]), ['--include', '--include', '--include', '--include'], 'four free questions, each with the answer it last had')
     assert.ok(calls.every(c => c.includes('If-None-Match: W/"e1"')))
-    now += WHOLE_READ_EVERY_MS
+    now += WHOLE_READ_EVERY_MS - 15_000 - 1
     calls.length = 0
     await look()
-    assert.equal(calls.at(-1)?.[1], 'graphql', 'a minute on: the whole read, for reviews, checks and conflicts')
-    changed = true
+    assert.ok(calls.every(c => c[1] !== 'graphql'), 'nearly five minutes on: nothing read yet')
+    now += 1
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'five minutes on: the whole read, for conflicts, discussions and checks of no workflow')
+    assert.equal(WHOLE_READ_EVERY_MS, 5 * 60_000)
+    changed = path => path.includes('/comments?')
     now += 5_000
     calls.length = 0
     await look()
     assert.equal(calls.at(-1)?.[1], 'graphql', 'a change is read at once')
+    changed = path => path.includes('/actions/runs?status=failure')
+    now += 5_000
+    calls.length = 0
+    await look()
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'a workflow run that failed is read at once: its pull request may be the run\'s')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test("a removed project's looks are forgotten: the cache in its clone's .git, and the folder once nothing else is in it", async () => {
+test('a read asks for ten more open issues, and open pull requests, than the read before found, up to 50: GitHub charges it by what it asks for', async () => {
+  const sizes = (args: string[]) => args.filter(arg => /^(issues|prs)=/.test(arg))
+  assert.deepEqual(sizes(repliesArgs()), ['issues=50', 'prs=50'], 'none known: all it may')
+  assert.deepEqual(sizes(repliesArgs({ issues: 3, prs: 0 })), ['issues=13', 'prs=10'])
+  assert.deepEqual(sizes(repliesArgs({ issues: 45, prs: 40 })), ['issues=50', 'prs=50'])
+  assert.equal(OPEN_SLACK, 10)
+  const dir = await mkdtemp(join(tmpdir(), 'replies-sizes-'))
+  try {
+    const asked: string[][] = []
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+      asked.push(sizes(args))
+      const read = answer([pr(1)]) as { data: { repository: Record<string, { nodes: unknown[]; totalCount?: number }> } }
+      read.data.repository['issues']!.totalCount = 2
+      read.data.repository['pullRequests']!.totalCount = 1
+      return JSON.stringify(read)
+    }
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [card('r1', 1)], cache: join(dir, 'replies.json') })
+    await look()
+    await look()
+    assert.deepEqual(asked, [['issues=50', 'prs=50'], ['issues=12', 'prs=11']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a removed project's looks are forgotten: the caches in its clone's .git, the replies' and the new issues', and the folder once nothing else is in it", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-forget-'))
   try {
     const kept = join(dir, '.git', 'openagent')
     await mkdir(kept, { recursive: true })
     await writeFile(join(kept, 'replies.json'), '{}')
+    await writeFile(join(kept, 'issues.json'), '{}')
     await forgetLooks(dir)
     assert.equal(await stat(kept).then(() => true, () => false), false, 'the folder went with the cache')
     await mkdir(kept, { recursive: true })

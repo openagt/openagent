@@ -1,8 +1,11 @@
 import { strict as assert } from 'node:assert'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs } from '@openagt/github'
-import { answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
+import { ISSUES_READ_EVERY_MS, answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
 // run, an agent or a maintainer has already taken.
@@ -58,20 +61,61 @@ test("a maintainer's @ of a person's own account calls nobody, even when OpenAge
   assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4])
 })
 
-test('listNewIssues reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
+test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
   const found = await listNewIssues('/repo', {
     since: SINCE,
-    gh: async (args, cwd) => (asked.push({ args, cwd }), JSON.stringify(answer([issue(2), issue(1)]))),
+    gh: async (args, cwd) => (asked.push({ args, cwd }), args[1] === 'graphql' ? JSON.stringify(answer([issue(2), issue(1)])) : 'HTTP/2.0 200 OK\n\n[]'),
     runs: async () => [forIssue(1)],
     agents: () => [],
     people: async () => [],
     calledAs: async () => undefined,
   })
   assert.deepEqual(numbers(found), [2])
-  assert.deepEqual(asked.map(one => one.cwd), ['/repo'])
-  assert.deepEqual(asked[0]!.args, issuesArgs())
+  assert.deepEqual(asked.map(one => one.cwd), ['/repo', '/repo'])
+  assert.deepEqual(asked[0]!.args, ['api', '--include', 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'])
+  assert.deepEqual(asked[1]!.args, issuesArgs())
   assert.match(issuesArgs().at(-1)!, /issues\(states: OPEN, first: 20, orderBy: \{ field: CREATED_AT, direction: DESC \}\)/)
+})
+
+test('when no issue changed since a read that found no new issue, a look reads nothing, but every five minutes, for a 👀 an agent elsewhere put; one that found one reads again at the next look, until none is left', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'issues-cache-'))
+  try {
+    let changed = true
+    let open = [issue(1)]
+    const reads: string[] = []
+    const gh = async (args: string[]) => {
+      if (args[1] === 'graphql') return (reads.push('read'), JSON.stringify(answer(open)))
+      if (!changed && args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+      return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+    }
+    let now = 1_000_000
+    const look = () => listNewIssues(dir, { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
+    assert.deepEqual(numbers(await look()), [1])
+    // Its run not started yet (the row's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
+    changed = false
+    now += 30_000
+    assert.deepEqual(numbers(await look()), [1])
+    assert.equal(reads.length, 2)
+    // Answered elsewhere, someone's 👀 on it, which changes no issue: the read finds none, and the next looks read nothing.
+    open = [issue(1, { reactions: { nodes: [{ user: { login: 'octo-agent' } }] } })]
+    now += 30_000
+    assert.deepEqual(await look(), [])
+    now += 30_000
+    assert.deepEqual(await look(), [])
+    assert.equal(reads.length, 3, 'nothing changed: nothing read')
+    now += ISSUES_READ_EVERY_MS
+    await look()
+    assert.equal(reads.length, 4, 'five minutes on: read')
+    assert.equal(ISSUES_READ_EVERY_MS, 5 * 60_000)
+    // A new issue changes the answer to the question: read at once.
+    changed = true
+    open = [issue(2)]
+    now += 30_000
+    assert.deepEqual(numbers(await look()), [2])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("whoever opened an issue is its run's caller: a teammate with an agent account here gets their own agent, anyone else's issue the project's own, as off a team", async () => {
