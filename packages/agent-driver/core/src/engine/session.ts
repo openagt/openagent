@@ -346,7 +346,9 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * nothing to name. `OPENAGENT_NAME_RUN=0` is the person's setting, put in this process's environment by whoever
  * started it: naming costs money for something only a person looks at, so it can be declined.
  * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
- * the git host (`/reply`), handed what was written there, is named after that as it starts.
+ * the git host (`/reply`), handed what was written there, is named after that as it starts, and
+ * from its report only when that gave no name: an issue of one short line and two images (#2689)
+ * gave none, and the run kept its command ("/answer-issue").
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
  * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
@@ -359,7 +361,7 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = isBareCommand(leg.card.intent ?? leg.prompt)
   const handed = mayName && bare && leg.mark.for !== undefined ? leg.attached : undefined
-  let fromReport = unnamed && bare && handed === undefined
+  let fromReport = unnamed && bare
   // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
   // not take it, and stopped with the run.
   const asked = leg.named
@@ -369,12 +371,14 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
     if (title !== undefined) await session?.log?.title(title)
   }
   // The card says while the name is being asked, and only then: a list holds the run's place for it.
-  const asking = mayName && !fromReport
+  const asking = mayName && (!bare || handed !== undefined)
   if (asking) void session?.log?.patch({ caller: { naming: true } })
+  // The name asked as the run starts; none when it was not asked, or the ask gave none.
+  const atStart: Promise<string | undefined> = asking
+    ? (asked?.title ?? nameRun(leg.driver, handed !== undefined ? { prompt: handed, from: 'handed', signal: stopped } : { prompt: leg.prompt, signal: stopped })).catch(() => undefined)
+    : Promise.resolve(undefined)
   return {
-    done: asking
-      ? (asked?.title ?? nameRun(leg.driver, handed !== undefined ? { prompt: handed, from: 'handed', signal: stopped } : { prompt: leg.prompt, signal: stopped })).then(titled, () => {}).then(() => session?.log?.patch({ caller: { naming: undefined } }))
-      : Promise.resolve(),
+    done: asking ? atStart.then(titled).then(() => session?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),
     // Named from its first report once its status is settled, before it is said ended, so the
     // name's line in the diary comes before the ended one; a stop meanwhile only cuts the naming
     // short. A question is no report of the work, and a few seconds is all a name may hold the
@@ -386,6 +390,8 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
     async fromReport(status, report) {
       if (!fromReport || status !== 'done' || report.trim() === '') return
       fromReport = false
+      // One named from what it was handed is named from its report only when that gave no name.
+      if ((await atStart) !== undefined) return
       const cut = new AbortController()
       const onStop = () => {
         if (stopped.reason !== FOR_RESTART) cut.abort()

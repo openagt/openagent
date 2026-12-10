@@ -45,7 +45,8 @@ import type { RunRequest, Driver, DriverSession, ReadyPrompt } from '@openagt/ho
 //
 // Not a bare command run for a thread on the git host (`/reply`): it is handed what was written
 // there, a question or an ask, and its report tells mostly of its own bookkeeping, so it was named
-// "Reply queue cleared on issue". It is named as it starts, after what it was handed.
+// "Reply queue cleared on issue". It is named as it starts, after what it was handed, and from its
+// report only when that gave no name: an issue of one short line and two images gave none.
 
 /** What the naming session is for, so a coding agent does not treat the ask as work. */
 export const TITLE_SYSTEM = [
