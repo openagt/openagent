@@ -53,8 +53,9 @@ test('a port opens on the name the dashboard is reached at, unless it is in a ne
   expect(openAddress({ ports: [], ownNetwork: false }, tailnet)).toBeUndefined()
 })
 
-test('a command is said short: its leading programs without their folders, on one line', () => {
-  expect(shortCommand('/bin/bash /usr/local/bin/netns-run python3 -m http.server 8765 --directory /work/mock')).toBe('bash netns-run python3 -m http.server 8765 --directory /work/mock')
+test('a command is said short: its leading programs without their folders, a shell running a script left out, on one line', () => {
+  expect(shortCommand('/bin/bash /usr/local/bin/netns-run python3 -m http.server 8765 --directory /work/mock')).toBe('netns-run python3 -m http.server 8765 --directory /work/mock')
+  expect(shortCommand('/bin/bash -c sleep 9')).toBe('bash -c sleep 9')
   expect(shortCommand("/opt/node/bin/node -e \nconst a = 1\n  run(a)")).toBe('node -e const a = 1 run(a)')
   expect(shortCommand('sleep 2400; github open')).toBe('sleep 2400; github open')
 })

@@ -87,9 +87,9 @@ function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftPro
   )
 }
 
-/** What the pointer on a process says of it: its whole command, when it started, where it works, where it listens. */
+/** What the pointer on a process says of it: its whole command, what it was started with, when, where it works, where it listens. */
 function processSaid(left: LeftProcess): string {
-  return [left.command, `Started ${formatDateTime(left.startedAt)}`, left.cwd !== undefined && `In ${left.cwd}`, portsSaid(left), left.ownNetwork && 'In a network of its own: its ports cannot be opened from here'].filter(Boolean).join('\n')
+  return [left.command, left.startedWith !== undefined && `Started with ${left.startedWith}`, `Started ${formatDateTime(left.startedAt)}`, left.cwd !== undefined && `In ${left.cwd}`, portsSaid(left), left.ownNetwork && 'In a network of its own: its ports cannot be opened from here'].filter(Boolean).join('\n')
 }
 
 /** A session's Activity part: the processes it left running, each with Open and Stop. Nothing when it left none. */

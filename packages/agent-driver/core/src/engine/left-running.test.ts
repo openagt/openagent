@@ -118,3 +118,39 @@ test("a stop reaches only what the session left: never its run's own process at 
     await rm(repo, { recursive: true, force: true })
   }
 })
+
+/** Claude Code's shell for one command, as its command line reads joined: its snapshot sourced, its options set, then the command in `eval '…'`. */
+function claudeShell(asked: string): string {
+  const quoted = asked.replaceAll("'", `'"'"'`)
+  return `/bin/bash -c source /home/me/.claude/shell-snapshots/snapshot-bash-1765-ab12.sh 2>/dev/null || true && \\builtin shopt -u extglob failglob 2>/dev/null || true && eval '${quoted}' \\< /dev/null && pwd -P >| /tmp/claude-ab12-cwd`
+}
+
+test("a row is named by the command a person recognizes, not the shell it ran in: what runs under it, else what the shell was asked (#2608)", () => {
+  const asked = "mkdir -p /tmp/mock && cd /tmp/mock && printf '<h1>Mock</h1>\\n' > index.html && nohup python3 -m http.server 8731 --bind 0.0.0.0 > server.log 2>&1 &"
+  const [server, waiting, loop] = leftTrees([
+    // The `… &` list, forked by Claude Code's shell, which has ended: its command line is the shell's.
+    seen(10, 1, ENDED, { command: claudeShell(asked) }),
+    seen(11, 10, ENDED, { command: 'python3 -m http.server 8731 --bind 0.0.0.0', ports: [{ address: '0.0.0.0', port: 8731 }] }),
+    // A retry in a shell that waits on its sleep, then opens the pull request.
+    seen(20, 1, ENDED, { command: 'bash -lc sleep 2400; github open' }),
+    seen(21, 20, ENDED, { command: 'sleep 2400' }),
+    // A shell at work on its own: what it was asked.
+    seen(30, 1, ENDED, { command: claudeShell("while true; do date >> /tmp/ticks; sleep 60; done") }),
+  ])
+  assert.equal(server!.command, 'python3 -m http.server 8731 --bind 0.0.0.0')
+  assert.equal(server!.startedWith, asked)
+  assert.equal(server!.pid, 10, 'a stop still takes the whole tree, from its top')
+  assert.deepEqual([waiting!.command, waiting!.startedWith], ['sleep 2400', 'sleep 2400; github open'])
+  assert.deepEqual([loop!.command, loop!.startedWith], ['while true; do date >> /tmp/ticks; sleep 60; done', undefined])
+})
+
+test('under a shell, the child whose tree listens names the row, else the earliest', () => {
+  const [row] = leftTrees([
+    seen(10, 1, ENDED, { command: 'sh -c npm run dev & tail -f log' }),
+    seen(11, 10, ENDED, { command: 'tail -f log', startTicks: 1 }),
+    seen(12, 10, ENDED, { command: 'npm run dev', startTicks: 2 }),
+    seen(13, 12, ENDED, { command: 'node vite.js', ports: [{ address: '0.0.0.0', port: 5173 }] }),
+  ])
+  assert.equal(row!.command, 'npm run dev')
+  assert.deepEqual(row!.ports, [{ address: '0.0.0.0', port: 5173 }])
+})
