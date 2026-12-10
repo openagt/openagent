@@ -1,6 +1,8 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type CalledAs, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, lookedPath } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -20,7 +22,15 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './repli
  *   🤖 or paste an agent's words in their own issue, and it is still theirs to be answered;
  * - one a maintainer commented on before any look saw it: a person took it.
  *
- * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last.
+ * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last, a GraphQL read, which costs
+ * the account it reads as a point of the 5000 it has an hour for everything. A look is every
+ * half-minute, so it first asks GitHub whether any issue or pull request changed ({@link CHANGED}),
+ * by the answer it last had (its ETag), free when nothing did: a new issue, a comment and a closing
+ * each change one. When nothing changed since a read that found no new issue, nothing is read, but
+ * every {@link ISSUES_READ_EVERY_MS}, for a 👀 an agent elsewhere put, which changes no issue. A
+ * read that found one reads again at the next look, until none is left: its run is not started yet
+ * (the row's cap is held), and an agent elsewhere may take it meanwhile. What the question last
+ * answered, and when the last read found none, are a cache in the clone's own `.git` folder.
  *
  * Whoever opened an issue is its run's caller, as a call's writer is for `reply`: on a machine shared
  * by a team, a teammate with an agent account here has their own agent answer it, on their accounts
@@ -33,6 +43,30 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable } from './repli
 
 /** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
 export const ISSUES_LIMIT = 20
+
+/** The cheap question, REST's: did an issue or a pull request change, which is its last change. */
+const CHANGED = 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=desc&per_page=1'
+
+/** How long a read that found no new issue holds, when nothing changed. */
+export const ISSUES_READ_EVERY_MS = 5 * 60_000
+
+/** What the cheap question last answered, by its ETag, and when the last read found no new issue. */
+interface Looked {
+  etag?: string
+  noneAt?: number
+}
+
+async function readLooked(path: string | undefined): Promise<Looked> {
+  if (path === undefined) return {}
+  const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Looked, () => ({}) as Looked)
+  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}) }
+}
+
+async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
+  if (path === undefined) return
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, JSON.stringify(looked))
+}
 
 const QUERY = `query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -148,12 +182,23 @@ export async function listNewIssues(
     people?: () => Promise<readonly string[]>
     /** The account an issue's opener's run works as ({@link calledAs}): none off a team. */
     calledAs?: (opener: string) => Promise<CalledAs | undefined>
+    now?: () => number
+    /** Where the looks' cache is: the clone's `.git` folder's, else none. */
+    cache?: string
   },
 ): Promise<NewIssue[]> {
+  const gh = deps.gh ?? nodeGhRunner()
+  const now = (deps.now ?? Date.now)()
+  const cache = deps.cache ?? (await lookedPath(repo, 'issues'))
+  const looked = await readLooked(cache)
+  const question = await changedSince(gh, repo, CHANGED, looked.etag)
+  const etag = question.etag !== undefined ? { etag: question.etag } : {}
+  if (!question.changed && looked.noneAt !== undefined && now - looked.noneAt < ISSUES_READ_EVERY_MS) return []
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
-  const answered = await (deps.gh ?? nodeGhRunner())(issuesArgs(), repo)
+  const answered = await gh(issuesArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
   const found = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
+  await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}) })
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
   const asked = new Map<string, Promise<CalledAs | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
