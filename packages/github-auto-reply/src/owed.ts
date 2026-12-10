@@ -95,3 +95,45 @@ export function clear(lines: readonly OwedLine[], url: string, at: string, how: 
 
 /** The open lines. */
 export const open = (lines: readonly OwedLine[]): OwedLine[] => lines.filter(line => line.done === undefined)
+
+/**
+ * Words a run was handed that do not call it, where it was called or on the issue it answered: its
+ * callers', their teammates', or whoever opened the issue's (#2700). They may be people talking to
+ * each other, or to themselves, so they are not owed and no look puts 👀 on them; the run may leave
+ * them. Once it decides one is for it and goes on with it, it puts its own 👀 on it, as its account
+ * (`github-auto-reply seen <url>`): by GitHub's id, which the run is not told, so the look keeps it here.
+ */
+export interface LeftLine {
+  /** The words' address on GitHub, as the run was handed them. */
+  url: string
+  /** Their GitHub id, for the 👀. */
+  id: string
+}
+
+/** Where the run whose owed list is at `owed` keeps the words it may leave: beside it. */
+export function leftPath(owed: string): string {
+  return owed.replace(/\.github-owed\.json$/, '.github-left.json')
+}
+
+/** What the file at `path` holds; none for no file, or one in a shape not known. */
+export async function readLeft(path: string): Promise<LeftLine[]> {
+  const raw = await readFile(path, 'utf8').catch(() => undefined)
+  if (raw === undefined) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter((v: Partial<LeftLine> | null): v is LeftLine => typeof v === 'object' && v !== null && typeof v.url === 'string' && typeof v.id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Add `added` to the file at `path`, each address once, written whole in one step. */
+export async function addLeft(path: string, added: readonly LeftLine[]): Promise<void> {
+  if (added.length === 0) return
+  const lines = await readLeft(path)
+  const all = [...lines, ...added.filter((line, i) => !lines.some(one => one.url === line.url) && added.findIndex(one => one.url === line.url) === i)]
+  await mkdir(dirname(path), { recursive: true })
+  const writing = `${path}.${process.pid}-${Date.now()}`
+  await writeFile(writing, JSON.stringify(all))
+  await rename(writing, path)
+}
