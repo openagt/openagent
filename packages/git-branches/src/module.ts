@@ -204,7 +204,7 @@ async function readBranch(ctx: RunContext, git: GitRunner): Promise<void> {
  */
 async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
   await reclaimCheckout(ctx, git)
-  await dropScratch(sessionsHome(), ctx.id, false)
+  await dropScratch(sessionsHome(), ctx.id, 'empty')
 }
 
 async function reclaimCheckout(ctx: RunContext, git: GitRunner): Promise<void> {

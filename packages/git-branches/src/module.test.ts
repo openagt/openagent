@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,6 +8,7 @@ import { nodeGitRunner } from './git.js'
 import { RunOrder, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
+import { dropLeftScratches } from './scratch.js'
 import { addSessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
@@ -141,9 +143,10 @@ test('a run with no project works in a folder of its own, which stays; a run who
   }
 })
 
-test("a run's commands get its session's scratch folder as their TMPDIR: an empty one goes at its end, one with a file stays with its checkout, and goes with it", async () => {
+test("a run's commands get its session's scratch folder as their TMPDIR: an empty one goes at its end, one with a file stays with its checkout, and goes with it once nothing it left running uses it", async () => {
   const p = await project()
   const home = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-scratch-')))
+  let server: ChildProcess | undefined
   const before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = home
   try {
@@ -167,15 +170,23 @@ test("a run's commands get its session's scratch folder as their TMPDIR: an empt
     await reclaim.run(again)
     assert.equal(await exists(join(scratch, 'shot.png')), true)
 
-    // Its work merged: the checkout goes, and its scratch folder with it.
+    // Its work merged: the checkout goes. A server it left running serves its scratch folder, which stays till the server stops.
     await writeFile(join(again.workspace!, 'work.txt'), 'x\n')
     await git(['add', '-A'], again.workspace!)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], again.workspace!)
     await git(['merge', '-q', '--ff-only', 'agent-run6'], p.dir)
+    server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: scratch, env: { ...process.env, AGENT_ID: 'run6' }, stdio: 'ignore' })
+    await new Promise<void>((done, failed) => server!.once('spawn', done).once('error', failed))
     await reclaim.run(again)
     assert.equal(factsOf(again)?.reclaimed?.reclaimed, true)
-    assert.equal(await exists(folder), false)
+    assert.equal(await exists(join(scratch, 'shot.png')), true, 'served still: kept')
+    const stopped = new Promise(done => server!.once('exit', done))
+    server.kill()
+    await stopped
+    await dropLeftScratches(join(home, 'openagent-sessions'))
+    assert.equal(await exists(folder), false, 'the server stopped: the sweep takes it')
   } finally {
+    server?.kill()
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
     await rm(p.dir, { recursive: true, force: true })

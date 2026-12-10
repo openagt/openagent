@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BRANCHES_DIR, diskKiB, scratchFolder, worktreeDirEntries, type DiskUse } from '@openagt/git-branches'
+import { BRANCHES_DIR, diskKiB, leftScratches, scratchFolder, worktreeDirEntries, type DiskUse } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/hooks'
 
 /**
  * The disk a project's checkouts take (#2608): the sessions' checkouts under its `.branches`,
  * which stay, each with its `node_modules`, while they hold work not merged, and each one's
- * session's scratch folder, which goes with it (git-branches' `scratch.ts`). Measured with one
+ * session's scratch folder, which goes with it (git-branches' `scratch.ts`), or after it while
+ * something the session left running still uses it. Measured with one
  * `du` over them, so the files pnpm hard-links into each from its store are counted once: on a
  * machine with 67 checkouts it took a second. Kept {@link KEPT_MS}, and measured again behind
  * the answer once older.
@@ -25,11 +26,11 @@ export const KEPT_MS = 10 * 60_000
 const kept = new Map<string, { at: number; measure: Promise<Checkouts> }>()
 
 async function measure(repo: string, use: DiskUse, home: string): Promise<Checkouts> {
-  const entries = await worktreeDirEntries(repo)
-  if (entries.length === 0) return { count: 0, bytes: 0 }
+  const [entries, left] = await Promise.all([worktreeDirEntries(repo), leftScratches(home, repo)])
+  if (entries.length === 0 && left.length === 0) return { count: 0, bytes: 0 }
   const scratches = entries.map(entry => scratchFolder(home, entry.agentId))
   const there = await Promise.all(scratches.map(path => stat(path).then(found => found.isDirectory(), () => false)))
-  const kib = await use([join(repo, BRANCHES_DIR), ...scratches.filter((_, i) => there[i])])
+  const kib = await use([...(entries.length > 0 ? [join(repo, BRANCHES_DIR)] : []), ...scratches.filter((_, i) => there[i]), ...left])
   return { count: entries.length, ...(kib !== undefined ? { bytes: kib * 1024 } : {}) }
 }
 

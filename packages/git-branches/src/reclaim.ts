@@ -33,7 +33,8 @@ import {
  * on, the commit its branch was made at, and whether its pull request was merged.
  *
  * The session's scratch folder (`scratch.ts`) goes with its checkout, whatever it holds: scratch
- * files are no work, and one left behind would be disk nobody sees.
+ * files are no work, and one left behind would be disk nobody sees. One that something the session
+ * left running still uses (a server serving files from it) stays until that stops.
  */
 export interface ReclaimOptions {
   /**
@@ -130,7 +131,7 @@ export async function reclaimWorktree(repo: string, path: string, opts: ReclaimO
   await opts.beforeRemove?.()
   await removeWorktree(repo, path, git)
   await pruneWorktrees(repo, git)
-  await dropCheckoutScratch(path)
+  await dropCheckoutScratch(repo, path)
   // After the checkout: git refuses to delete a branch a worktree still has checked out.
   // Only a branch that actually went is named: git refuses to delete a branch another worktree
   // has checked out, and the caller must not report that one as gone.
@@ -153,14 +154,14 @@ export async function discardWorktree(repo: string, path: string, opts: Pick<Rec
   await opts.beforeRemove?.()
   await git(['worktree', 'remove', '--force', path], repo)
   await pruneWorktrees(repo, git)
-  await dropCheckoutScratch(path)
+  await dropCheckoutScratch(repo, path)
   return { ok: true }
 }
 
 /** The scratch folder of the session whose checkout `path` was, by the checkout's folder's name, gone; none for a folder no session's checkout is named as. */
-async function dropCheckoutScratch(path: string): Promise<void> {
+async function dropCheckoutScratch(repo: string, path: string): Promise<void> {
   const name = basename(path)
-  if (name.startsWith(AGENT_BRANCH_PREFIX)) await dropScratch(sessionsHome(), agentIdFromWorktreeDir(name), true)
+  if (name.startsWith(AGENT_BRANCH_PREFIX)) await dropScratch(sessionsHome(), agentIdFromWorktreeDir(name), 'unused', { repo })
 }
 
 /**

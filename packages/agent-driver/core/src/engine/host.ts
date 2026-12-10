@@ -439,11 +439,13 @@ async function dropFolder(dir: string, id: string): Promise<void> {
     await rm(sessionFolder(home, id), { recursive: true, force: true })
     return
   }
-  // Its scratch folder, in its session's folder, goes with its checkout, or alone when the checkout went before.
   const checkout = worktreePath(dir, id)
-  if (!(await stat(checkout).then(found => found.isDirectory(), () => false))) return dropScratch(sessionsHome(), id, true)
-  const dropped = await discardWorktree(dir, checkout)
-  if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
+  if (await stat(checkout).then(found => found.isDirectory(), () => false)) {
+    const dropped = await discardWorktree(dir, checkout)
+    if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
+  }
+  // Its scratch folder, in its session's folder, whatever still uses it, and whether its checkout went now or before.
+  await dropScratch(sessionsHome(), id, 'all')
 }
 
 /**

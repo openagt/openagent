@@ -1,38 +1,132 @@
 import { execFile } from 'node:child_process'
-import { mkdir, readdir, rm, rmdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile, readlink, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { AGENT_ID_ENV } from '@openagt/hooks'
 import { isSafeAgentId } from './branch-names.js'
 import { SCRATCH_DIR } from './repo-names.js'
-import { sessionFolder } from './sessions.js'
+import { listSessionFolders, sessionFolder } from './sessions.js'
 
 // A session's scratch folder: `tmp/` in its session's folder, beside its checkout and its copies
 // of repos, never in either. Its agent's commands get it as their `TMPDIR`, so what they would
 // have left loose in /tmp, where nobody sees it, is the session's: the Files pane shows it as
-// Scratch, a project's card counts its disk, and it goes with the session's checkout.
+// Scratch, a project's card counts its disk, and it goes with the session's checkout: once nothing
+// the session left running uses it (a server serving files from it), else when that stops, or when
+// the session is deleted.
 
 /** The scratch folder of the session `id` in the sessions home `home`. */
 export function scratchFolder(home: string, id: string): string {
   return join(sessionFolder(home, id), SCRATCH_DIR)
 }
 
-/** The session's scratch folder, made when it is not there: what its agent's `TMPDIR` names. */
+/**
+ * The mark a session's folder holds while its scratch folder waits to go: its checkout went while
+ * something the session left running still used it. The sessions' sweep takes it once nothing
+ * does ({@link dropLeftScratches}); a dot-entry, which no copy of a repo is named as. It holds the
+ * folder of the project the checkout was of, whose card counts the folder's disk till then.
+ */
+export const SCRATCH_GOES = '.tmp-goes'
+
+/** The session's scratch folder, made when it is not there: what its agent's `TMPDIR` names. A folder waiting to go is the session's again. */
 export async function openScratch(home: string, id: string): Promise<string> {
   const path = scratchFolder(home, id)
   await mkdir(path, { recursive: true })
+  await rm(join(sessionFolder(home, id), SCRATCH_GOES), { force: true })
   return path
 }
 
+/** Whether a process the session `id` left running uses the folder `path` ({@link scratchInUse}). */
+export type ScratchUse = (path: string, id: string) => Promise<boolean>
+
 /**
- * The session's scratch folder gone: all of it (`all`, its checkout went, or the session was
- * deleted), or only while it holds nothing, so an empty one does not keep the session's folder.
- * Then the session's folder too, when that left it empty. Never throws; an id that is no run's
- * (`..`) names no folder.
+ * How a session's scratch folder goes:
+ * - `empty`: at a run's end, while it holds nothing and nothing uses it, so an empty one does not keep the session's folder;
+ * - `unused`: its checkout went: all of it, unless something the session left running uses it, which keeps it, marked to go once nothing does ({@link SCRATCH_GOES});
+ * - `all`: the session is deleted: all of it, whatever uses it.
  */
-export async function dropScratch(home: string, id: string, all: boolean): Promise<void> {
+export type ScratchDrop = 'empty' | 'unused' | 'all'
+
+/**
+ * The session's scratch folder gone as `how` says ({@link ScratchDrop}), then the session's folder
+ * too, when that left it empty. `repo`: the project whose checkout went, for its mark. Never
+ * throws; an id that is no run's (`..`) names no folder.
+ */
+export async function dropScratch(home: string, id: string, how: ScratchDrop, opts: { repo?: string; inUse?: ScratchUse } = {}): Promise<void> {
+  const inUse = opts.inUse ?? scratchInUse
   if (!isSafeAgentId(id)) return
+  const folder = sessionFolder(home, id)
   const path = scratchFolder(home, id)
-  await (all ? rm(path, { recursive: true, force: true }) : rmdir(path)).catch(() => {})
-  await rmdir(sessionFolder(home, id)).catch(() => {})
+  const mark = join(folder, SCRATCH_GOES)
+  try {
+    if (how === 'empty') {
+      const held = await readdir(path).catch(() => undefined)
+      if (held !== undefined && held.length === 0 && !(await inUse(path, id))) await rmdir(path)
+    } else if (how === 'unused' && (await stat(path).then(() => true, () => false)) && (await inUse(path, id))) {
+      // A mark there already, the sweep's, keeps the project it names.
+      if (!(await stat(mark).then(() => true, () => false))) await writeFile(mark, opts.repo ?? '')
+    } else {
+      await rm(path, { recursive: true, force: true })
+      await rm(mark, { force: true })
+    }
+  } catch {
+    // What could not go stays: a later run's end, the sweep, or the session's delete takes it.
+  }
+  await rmdir(folder).catch(() => {})
+}
+
+/**
+ * The scratch folders whose checkout went while something used them ({@link SCRATCH_GOES}), gone
+ * once nothing does: what the sessions' sweep does every minute. A scratch folder its resumed
+ * session took back is no longer marked.
+ */
+export async function dropLeftScratches(home: string, inUse: ScratchUse = scratchInUse): Promise<void> {
+  for (const { id, path } of await listSessionFolders(home)) {
+    if (await stat(join(path, SCRATCH_GOES)).then(() => true, () => false)) await dropScratch(home, id, 'unused', { inUse })
+  }
+}
+
+/** The scratch folders waiting to go ({@link SCRATCH_GOES}) whose checkout was the project at `repo`'s. */
+export async function leftScratches(home: string, repo: string): Promise<string[]> {
+  const folders = await listSessionFolders(home)
+  const marks = await Promise.all(folders.map(({ path }) => readFile(join(path, SCRATCH_GOES), 'utf8').catch(() => undefined)))
+  return folders.flatMap(({ id }, at) => (marks[at] === repo ? [scratchFolder(home, id)] : []))
+}
+
+/**
+ * Whether a process the session `id` left running uses the folder `path`: one carrying the
+ * session's mark (`AGENT_ID`, as Left running finds them), whose working folder, an open file, or
+ * an argument of its command line is in it, as a server serving files from it has. Every process
+ * of the session has it as its `TMPDIR`, which alone is no use of it. Read from `/proc`, Linux only:
+ * elsewhere nothing is found to use it. This process is never one.
+ */
+export async function scratchInUse(path: string, id: string, proc = '/proc'): Promise<boolean> {
+  const names = [...new Set([path, await realpath(path).catch(() => path)])]
+  const inside = (target: string): boolean => names.some(name => target === name || target.startsWith(`${name}/`))
+  // `--directory=/…/tmp/site`: the folder anywhere in an argument, ending there or going on into it.
+  const named = (arg: string): boolean =>
+    names.some(name => {
+      for (let at = arg.indexOf(name); at >= 0; at = arg.indexOf(name, at + 1)) {
+        const next = arg[at + name.length]
+        if (next === undefined || next === '/') return true
+      }
+      return false
+    })
+  const marked = `${AGENT_ID_ENV}=${id}`
+  const uses = async (pid: string): Promise<boolean> => {
+    if (Number(pid) === process.pid) return false
+    const dir = join(proc, pid)
+    // Another user's environment cannot be read: such a process is none of the session's.
+    if (!(await readFile(join(dir, 'environ'), 'utf8').catch(() => '')).split('\0').includes(marked)) return false
+    const [cwd, cmdline, fds] = await Promise.all([
+      readlink(join(dir, 'cwd')).catch(() => ''),
+      readFile(join(dir, 'cmdline'), 'utf8').catch(() => ''),
+      readdir(join(dir, 'fd')).catch((): string[] => []),
+    ])
+    if (inside(cwd) || cmdline.split('\0').some(named)) return true
+    const open = await Promise.all(fds.map(fd => readlink(join(dir, 'fd', fd)).catch(() => '')))
+    return open.some(inside)
+  }
+  const pids = (await readdir(proc).catch((): string[] => [])).filter(name => /^\d+$/.test(name))
+  return (await Promise.all(pids.map(uses))).some(Boolean)
 }
 
 /** At most this many of a scratch folder's files are listed: a folder of a whole install would be a tree nobody reads. */
