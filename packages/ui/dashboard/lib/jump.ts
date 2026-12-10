@@ -2,7 +2,10 @@
 // in the first group that has it, what matches best first. Typed into, every candidate is scored
 // on each key, so it has to stay a plain pass over plain strings: a thousand runs are ranked in
 // the frame of the key. A place can have a short key of its own (`0` the newest session, `v` the
-// project vike, #2628): typed whole, it is the first row, its group first, the search's under it.
+// project vike, #2628; `vr` vike-react, the letters on its mark, #2689): typed whole, it is the first
+// row, its group first, the search's under it.
+
+import { projectInitials } from '@openagt/hooks'
 
 /** A place the jump goes to: a run, a page, a project or a repo. */
 export interface JumpRow {
@@ -87,10 +90,11 @@ export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidate
 }
 
 /**
- * Each project's short key, by id: the shortest start of its name, in lower case, that no project
- * added before it has. Given out oldest first, so a project added never changes another's key. A
- * key is never all digits, which are the recent sessions' (`0`, `1`…), nor ends in a space; a
- * name all of whose starts are taken has none.
+ * Each project's short key, by id, in lower case: the first of its name's first letter, the letters
+ * on its mark (`vr` for vike-react), then each longer start of its name, that no project added before
+ * it has. Given out oldest first, so a project added never changes another's key. A key is never all
+ * digits, which are the recent sessions' (`0`, `1`…), nor ends in a space; a project with every one
+ * taken has none.
  */
 export function projectHotkeys(projects: readonly { id: string; name: string; addedAt: string }[]): Map<string, string> {
   const keys = new Map<string, string>()
@@ -98,13 +102,11 @@ export function projectHotkeys(projects: readonly { id: string; name: string; ad
   const oldestFirst = [...projects].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id))
   for (const project of oldestFirst) {
     const name = project.name.trim().toLowerCase()
-    for (let end = 1; end <= name.length; end++) {
-      const key = name.slice(0, end)
-      if (/^\d+$/.test(key) || /\s$/.test(key) || taken.has(key)) continue
-      keys.set(project.id, key)
-      taken.add(key)
-      break
-    }
+    const starts = Array.from({ length: name.length }, (_, end) => name.slice(0, end + 1))
+    const key = [...starts.slice(0, 1), projectInitials(project.name).toLowerCase(), ...starts.slice(1)].find(key => key !== '' && !/^\d+$/.test(key) && !/\s$/.test(key) && !taken.has(key))
+    if (key === undefined) continue
+    keys.set(project.id, key)
+    taken.add(key)
   }
   return keys
 }
