@@ -7,7 +7,9 @@ import { fromScheduler } from './who-acted.js'
 // sentence (`scheduled-agents`' `check.ts`): a thread's head, `New on your pull request #2618 (<url>):`, then one item
 // a line, `- @suleimansh commented (<url>):` and the comment's words under it. A text read as no such thing is shown
 // as it was sent. update-tickets' check says an issue that changed, or a pull request that merged and the tickets it
-// closes, a line each.
+// closes, a line each. Under `On GitHub, you were handed these and have not cleared them:`, the words an ended session
+// is woken for, which it was handed before (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat
+// says how many, no more, as the session's Owed on GitHub list names them.
 
 /** Where an item is: a pull request, an issue or a discussion by its number, or a file and its line; and its address on GitHub. */
 export interface NewsPlace {
@@ -31,6 +33,8 @@ export type NewsItem =
   | { kind: 'changed'; place: NewsPlace; title: string }
   /** A pull request that merged, update-tickets' check's: who merged it, when GitHub says, its title, and the titles of the tickets it closes. */
   | { kind: 'merged'; login?: string; place: NewsPlace; title: string; tickets: string[] }
+  /** Words the agent was handed before and has not cleared, said again as its ended session is woken for them: no news. */
+  | { kind: 'owed' }
 
 /** A line of what GitHub says: a check that failed, or a conflict. The text is Markdown, its links in it. */
 export interface GitHubLine {
@@ -154,14 +158,14 @@ export function newsItems(text: string): NewsItem[] | undefined {
     if (item !== undefined) {
       close()
       items.push(item)
-      if (item.kind === 'words') words = reminder ? [item.body] : []
+      // Owed words, on their line and any after it, are not kept.
+      if (item.kind === 'words' || item.kind === 'owed') words = []
       continue
     }
     if (words !== undefined) words.push(line)
     else if (line.trim() !== '') return undefined
   }
   close()
-  if (reminder) for (const item of items) if (item.kind === 'words') item.body = withoutAddress(item, item.body)
   return items.length > 0 ? items : undefined
 }
 
@@ -182,26 +186,8 @@ function threadItem(line: string, thread: { label: string; url: string }): NewsI
   return undefined
 }
 
-/** A comment of the reminder: its words follow on the line, and its address ends its last line. */
-function owedItem(line: string): NewsItem | undefined {
-  const owed = OWED.exec(line)
-  if (!owed) return undefined
-  const did = owed[2] === 'on' ? (owed[3] !== undefined ? 'commented on' : 'commented') : owed[2] === 'requested changes on' ? 'requested changes' : owed[2]!
-  const place: NewsPlace = owed[3] !== undefined ? lineCommentPlace(owed[3], '') : { label: `#${/#(\d+)/.exec(line)![1]}` }
-  return { kind: 'words', login: owed[1]!, did, place, body: line.slice(owed[0].length) }
-}
-
-/** A reminder comment's words without the address that ends them, which becomes its place's link. */
-function withoutAddress(item: Extract<NewsItem, { kind: 'words' }>, body: string): string {
-  const address = / \((https:\/\/\S+)\)$/.exec(body)
-  if (!address) return body
-  const url = address[1]!
-  // The place says the thread by the address: a pull request's, an issue's or a discussion's.
-  const thread = /\/(pull|issues|discussions)\/(\d+)/.exec(url)
-  if (item.place.path === undefined && thread) item.place = { label: threadLabel({ pull: 'pull request', issues: 'issue', discussions: 'discussion' }[thread[1]!]!, thread[2]!), url }
-  else item.place = { ...item.place, url }
-  return body.slice(0, address.index)
-}
+/** A comment of the reminder, its words after it on the line. */
+const owedItem = (line: string): NewsItem | undefined => (OWED.test(line) ? { kind: 'owed' } : undefined)
 
 /**
  * What the scheduler's message `e` brought, as items, when it is the scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its

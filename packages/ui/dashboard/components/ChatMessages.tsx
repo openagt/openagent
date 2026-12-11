@@ -320,17 +320,24 @@ const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.add
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
 // beside it on hover. A text not read as such things is shown as it was sent (`text`); none when it is the command.
+// Words the agent was handed before and has not cleared, said again as its ended session is woken for them, are not in
+// the bubble: the session's Owed on GitHub list names them. A wake for them alone has no bubble, and its line says so:
+// "Scheduler reminded about a comment still owed".
 
 export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
+  const items = news?.items.filter(item => item.kind !== 'owed') ?? []
+  const owed = (news?.items.length ?? 0) - items.length
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {news !== undefined ? (
-        <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
-          {news.items.map((item, at) => (
-            <NewsItemView key={at} item={item} />
-          ))}
-        </div>
+        items.length > 0 && (
+          <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
+            {items.map((item, at) => (
+              <NewsItemView key={at} item={item} />
+            ))}
+          </div>
+        )
       ) : (
         text.trim() !== `/${command}` && <MessageBox text={text} label="Message from the scheduler" />
       )}
@@ -341,15 +348,19 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
         </div>
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
           <CalendarClock aria-hidden className="size-3.5 shrink-0" />
-          <span>
-            {started ? 'Scheduler started this session' : 'Scheduler'}
-            {command !== undefined && (
-              <>
-                {started ? ' with ' : ' ran '}
-                <span className="font-mono">/{command}</span>
-              </>
-            )}
-          </span>
+          {news !== undefined && items.length === 0 ? (
+            <span>Scheduler reminded about {owed === 1 ? 'a comment' : `${owed} comments`} still owed</span>
+          ) : (
+            <span>
+              {started ? 'Scheduler started this session' : 'Scheduler'}
+              {command !== undefined && (
+                <>
+                  {started ? ' with ' : ' ran '}
+                  <span className="font-mono">/{command}</span>
+                </>
+              )}
+            </span>
+          )}
           <OpenChevron open={open} className="size-3.5 shrink-0" />
         </button>
       </div>
@@ -363,7 +374,7 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
 }
 
 /** One thing the scheduler brought: its small grey line, then its words. */
-function NewsItemView({ item }: { item: NewsItem }) {
+function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' }> }) {
   const place = item.place.url ? (
     <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
       {item.place.label}

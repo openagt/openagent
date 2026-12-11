@@ -24,7 +24,7 @@ test('a new session for a call in a discussion: the reply that called, without h
     items: [{ kind: 'words', login: 'brillout', did: 'commented', place: { label: 'discussion #3869', url: `${url}#discussioncomment-20259474` }, body: '@brillout-agent answer' }],
   })
   expect(newsItems(`On GitHub, you were handed these and have not cleared them:\n- @brillout on #3869: @brillout-agent answer (${url}#discussioncomment-20259474)`)).toEqual([
-    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'discussion #3869', url: `${url}#discussioncomment-20259474` }, body: '@brillout-agent answer' },
+    { kind: 'owed' },
   ])
 })
 
@@ -72,11 +72,22 @@ test('a working session handed two comments, one on a line, in one message; a re
   })
 })
 
-test('the comments an ended session was handed and did not clear, said again: each by its one line, its address the link', () => {
-  const items = newsItems(`On GitHub, you were handed these and have not cleared them:\n- @rom on #7: Fix it,\nplease. (https://github.com/o/r/pull/7#issuecomment-3)\n- @rom on #7, a.ts line 3: typo (https://github.com/o/r/pull/7#discussion_r4)`)
-  expect(items).toEqual([
-    { kind: 'words', login: 'rom', did: 'commented', place: { label: 'PR #7', url: 'https://github.com/o/r/pull/7#issuecomment-3' }, body: 'Fix it,\nplease.' },
-    { kind: 'words', login: 'rom', did: 'commented on', place: { label: 'a.ts:3', url: 'https://github.com/o/r/pull/7#discussion_r4', path: 'a.ts' }, body: 'typo' },
+test('the words an ended session was handed and did not clear, said again: owed, not news, one item each, their words, one line or more, not kept (#2719)', () => {
+  const text = [
+    'On GitHub, you were handed these and have not cleared them:',
+    '- @rom on #7: Fix it,\nplease. (https://github.com/o/r/pull/7#issuecomment-3)',
+    '- @rom on #7, src/a.ts line 3: typo (https://github.com/o/r/pull/7#discussion_r4)',
+    '- @rom requested changes on #7: No. (https://github.com/o/r/pull/7#pullrequestreview-5)',
+    '- @rom opened #8: @rom-agent do it (https://github.com/o/r/issues/8)',
+  ].join('\n')
+  expect(newsItems(text)).toEqual([{ kind: 'owed' }, { kind: 'owed' }, { kind: 'owed' }, { kind: 'owed' }])
+})
+
+test('a reminder after news in one message: the news, then the owed words', () => {
+  const url = 'https://github.com/o/r/issues/7'
+  expect(newsItems(`On issue #7 (${url}), since your last turn began:\n- @rom commented (${url}#issuecomment-1):\nAnd this?\n\nOn GitHub, you were handed these and have not cleared them:\n- @rom on #7: First. (${url}#issuecomment-0)`)).toEqual([
+    { kind: 'words', login: 'rom', did: 'commented', place: { label: 'issue #7', url: `${url}#issuecomment-1` }, body: 'And this?' },
+    { kind: 'owed' },
   ])
 })
 

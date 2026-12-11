@@ -174,6 +174,29 @@ test("a ticket sync: a changed issue and a merged pull request, each with its ti
   expect(unread!.textContent).toBe('Nothing was imported yet: this is the first import.')
 })
 
+test("a wake for words still owed is no bubble, its line says so and still opens what the agent was sent; after news, only the news is in the bubble (#2719)", () => {
+  // Session 2026-12-11T04-08-18-536Z's wake, as its log has it.
+  const comment = 'https://github.com/openagt/openagent/issues/2725#issuecomment-7609659755'
+  const reminder = `On GitHub, you were handed these and have not cleared them:\n- @suleimansh on #2725: @suleimansh-agent please ask @brillout-agent, in your own comment, what 4 + 4 is. (${comment})`
+  const by = { openagent: 'scheduler' as const, row: 'reply' }
+  const resumed = 'The scheduler continues this run with this command when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the command says.'
+  const { container } = render(<EventList events={[driver({ type: 'start', prompt: `/reply\n\n${resumed}\n${reminder}`, by })]} person="suleimansh" stick={false} />)
+  expect(screen.queryByRole('group', { name: 'Message from the scheduler' })).toBeNull()
+  expect(container.textContent).not.toContain('4 + 4')
+  fireEvent.click(screen.getByRole('button', { name: 'Scheduler reminded about a comment still owed' }))
+  expect(container.textContent).toContain('4 + 4')
+  cleanup()
+
+  render(<EventList events={[driver({ type: 'steered', text: `${reminder}\n- @rom on #2725: And? (${comment}0)`, by })]} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('button', { name: 'Scheduler reminded about 2 comments still owed' })).toBeTruthy()
+  cleanup()
+
+  const url = 'https://github.com/o/r/issues/7'
+  render(<EventList events={[driver({ type: 'steered', text: `On issue #7 (${url}), since your last turn began:\n- @rom commented (${url}#issuecomment-1):\nAnd this?\n\n${reminder}`, by })]} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@rom commentedissue #7And this?')
+  expect(screen.getByRole('button', { name: 'Scheduler ran /reply' })).toBeTruthy()
+})
+
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
   const pressed = '2026-12-07T01:12:34.692Z'
   const ended = '2026-12-07T01:12:34.694Z'
