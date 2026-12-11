@@ -1,0 +1,234 @@
+// OpenAgent's release to npm (#2672): every public package of the workspace, at one version, from CI
+// through npm's trusted publishing, with no token. `.github/workflows/release.yml` runs
+// `node scripts/release.mjs` after each green push to main, and on a manual run;
+// `scripts/release-init.mjs` (`pnpm release:init`) connects the packages to it once.
+//
+// The version: the dashboard's latest on npm with its patch bumped, or the dashboard's own version in
+// the repository when that is higher, which is how a person moves to a new minor. Every package gets
+// it, written into this checkout only: the repository keeps the version it had.
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** The workflow that publishes, as npm's trusted publisher names it: its file name. */
+export const RELEASE_WORKFLOW = 'release.yml'
+/** The package whose version is the release's: the one OpenAgent is installed as. */
+export const MAIN_PACKAGE = '@openagt/dashboard'
+/** What a release reaches: a push that changes none of these publishes nothing new. */
+export const RELEASED_PATHS = ['packages', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json']
+
+const REGISTRY = 'https://registry.npmjs.org'
+
+/**
+ * The workspace's public packages, the ones a release publishes: name, folder, version, and the
+ * other public packages each depends on.
+ */
+export function publicPackages(root) {
+  const listed = JSON.parse(execFileSync('pnpm', ['ls', '-r', '--depth', '-1', '--json'], { cwd: root, encoding: 'utf8' }))
+  const packages = listed
+    .filter(pkg => !pkg.private && pkg.name)
+    .map(pkg => {
+      const manifest = JSON.parse(readFileSync(join(pkg.path, 'package.json'), 'utf8'))
+      const deps = { ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies }
+      return { name: manifest.name, dir: realpathSync(pkg.path), version: manifest.version, deps: Object.keys(deps) }
+    })
+  const names = new Set(packages.map(pkg => pkg.name))
+  return packages.map(pkg => ({ ...pkg, deps: pkg.deps.filter(dep => names.has(dep)) }))
+}
+
+/**
+ * `packages` with each one after those it depends on, the dashboard last: a release that stops
+ * halfway has published no package whose dependencies are not on npm yet.
+ */
+export function publishOrder(packages) {
+  const byName = new Map(packages.map(pkg => [pkg.name, pkg]))
+  const ordered = []
+  const state = new Map()
+  const visit = pkg => {
+    if (state.get(pkg.name) === 'done') return
+    if (state.get(pkg.name) === 'visiting') throw new Error(`The packages depend on each other in a cycle, through ${pkg.name}`)
+    state.set(pkg.name, 'visiting')
+    for (const dep of [...pkg.deps].sort()) visit(byName.get(dep))
+    state.set(pkg.name, 'done')
+    ordered.push(pkg)
+  }
+  for (const pkg of [...packages].sort((a, b) => a.name.localeCompare(b.name))) visit(pkg)
+  return ordered
+}
+
+const parse = version => {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)
+  if (!match) throw new Error(`Not a release version: ${version}`)
+  return match.slice(1).map(Number)
+}
+const compare = (a, b) => {
+  const [x, y] = [parse(a), parse(b)]
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]
+  return 0
+}
+
+/** The next release's version: npm's latest with its patch bumped, or the repository's when it is higher. */
+export function nextVersion(latest, committed) {
+  if (latest === undefined) return committed
+  const [major, minor, patch] = parse(latest)
+  const bumped = `${major}.${minor}.${patch + 1}`
+  return compare(committed, bumped) > 0 ? committed : bumped
+}
+
+/** Writes `version` into every one of `packages`' package.json. */
+export function setVersions(packages, version) {
+  for (const pkg of packages) {
+    const file = join(pkg.dir, 'package.json')
+    const manifest = JSON.parse(readFileSync(file, 'utf8'))
+    manifest.version = version
+    writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n')
+  }
+}
+
+/** The package `name` as npm's registry has it, `null` when it is not on npm. */
+export async function packument(name) {
+  const answer = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`)
+  if (answer.status === 404) return null
+  if (!answer.ok) throw new Error(`npm's registry answered ${answer.status} for ${name}`)
+  return await answer.json()
+}
+
+/** The workflow a version's provenance names (`{ repository, path }`), `null` when it has none. */
+export async function provenanceWorkflow(meta) {
+  const url = meta?.dist?.attestations?.url
+  if (!url) return null
+  const answer = await fetch(url)
+  if (!answer.ok) return null
+  const { attestations = [] } = await answer.json()
+  const slsa = attestations.find(attestation => attestation.predicateType === 'https://slsa.dev/provenance/v1')
+  const payload = slsa?.bundle?.dsseEnvelope?.payload
+  if (!payload) return null
+  return JSON.parse(Buffer.from(payload, 'base64').toString('utf8')).predicate?.buildDefinition?.externalParameters?.workflow ?? null
+}
+
+/**
+ * Whether the package's latest version was published by the release workflow of the repository
+ * `repo` (`owner/name`) through npm's trusted publishing: its connection to npm is in use.
+ */
+export async function publishedByRelease(info, repo) {
+  const meta = info?.versions?.[info['dist-tags']?.latest]
+  if (!meta?._npmUser?.trustedPublisher) return false
+  const workflow = await provenanceWorkflow(meta)
+  return isReleaseWorkflow(workflow, repo)
+}
+
+/** Whether a provenance's workflow is the release workflow of the repository `repo`. */
+export function isReleaseWorkflow(workflow, repo) {
+  return (
+    !!workflow &&
+    workflow.repository?.toLowerCase() === `https://github.com/${repo}`.toLowerCase() &&
+    workflow.path === `.github/workflows/${RELEASE_WORKFLOW}`
+  )
+}
+
+/** The repository the packages say they come from, as `owner/name`. */
+export function repositoryOf(packages) {
+  const main = packages.find(pkg => pkg.name === MAIN_PACKAGE) ?? packages[0]
+  const manifest = JSON.parse(readFileSync(join(main.dir, 'package.json'), 'utf8'))
+  const url = typeof manifest.repository === 'string' ? manifest.repository : manifest.repository?.url
+  const match = /github\.com[/:]([^/]+\/[^/.]+?)(\.git)?$/.exec(url ?? '')
+  if (!match) throw new Error(`${MAIN_PACKAGE}'s package.json names no GitHub repository`)
+  return match[1]
+}
+
+/** Whether the checkout at `root` changed anything a release reaches since the commit `since`. */
+export function changedSince(root, since) {
+  try {
+    execFileSync('git', ['diff', '--quiet', since, 'HEAD', '--', ...RELEASED_PATHS], { cwd: root, stdio: 'ignore' })
+    return false
+  } catch (error) {
+    if (error.status === 1) return true
+    throw error
+  }
+}
+
+const tagExists = (root, tag) => {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`], { cwd: root, stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Packs the package in `dir` with pnpm, which turns `workspace:*` into versions: the tarball's path. */
+function pack(dir, into) {
+  const before = new Set(readdirSync(into))
+  execFileSync('pnpm', ['pack', '--pack-destination', into], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] })
+  const made = readdirSync(into).filter(file => file.endsWith('.tgz') && !before.has(file))
+  if (made.length !== 1) throw new Error(`pnpm pack in ${dir} made ${made.length} tarballs`)
+  return join(into, made[0])
+}
+
+/** The packages whose version `version` npm's registry does not list yet, retried while it catches up. */
+async function notListed(packages, version) {
+  let missing = packages
+  for (let attempt = 0; attempt < 12 && missing.length > 0; attempt++) {
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 5_000))
+    const listed = await Promise.all(missing.map(async pkg => !!(await packument(pkg.name))?.versions?.[version]))
+    missing = missing.filter((_, i) => !listed[i])
+  }
+  return missing
+}
+
+/**
+ * The release: publishes every public package at the next version, unless `always` is false and
+ * nothing a release reaches changed since the last one. Its version, `null` when it published nothing.
+ */
+export async function release(root, { always, log = console.log }) {
+  const packages = publicPackages(root)
+  const infos = new Map(await Promise.all(packages.map(async pkg => [pkg.name, await packument(pkg.name)])))
+
+  const missing = packages.filter(pkg => infos.get(pkg.name) === null)
+  if (missing.length > 0) {
+    throw new Error(
+      `Not on npm yet, so npm cannot trust this workflow to publish them: ${missing.map(pkg => pkg.name).join(', ')}.\n` +
+        `A maintainer runs \`pnpm release:init\` once to connect them (see packages/dashboard/README.md, Releasing).`,
+    )
+  }
+
+  const latest = infos.get(MAIN_PACKAGE)['dist-tags']?.latest
+  if (!always && latest !== undefined && tagExists(root, `v${latest}`) && !changedSince(root, `v${latest}`)) {
+    log(`Nothing a release reaches changed since v${latest}: nothing to publish.`)
+    return null
+  }
+
+  const version = nextVersion(latest, packages.find(pkg => pkg.name === MAIN_PACKAGE).version)
+  log(`Releasing ${version} (npm's latest: ${latest ?? 'none'}).`)
+  setVersions(packages, version)
+
+  const tarballs = mkdtempSync(join(tmpdir(), 'openagent-release-'))
+  try {
+    for (const pkg of publishOrder(packages)) {
+      // A run again of a release that stopped halfway: what it published already stays.
+      if (infos.get(pkg.name).versions?.[version]) {
+        log(`${pkg.name}@${version} is on npm already.`)
+        continue
+      }
+      const tarball = pack(pkg.dir, tarballs)
+      log(`Publishing ${pkg.name}@${version} (${relative(root, pkg.dir)})`)
+      // npm, not pnpm: npm's CLI trades the workflow's OIDC token for the right to publish, and
+      // attaches the provenance. A tarball's publish runs none of the package's scripts.
+      execFileSync('npm', ['publish', tarball, '--access', 'public'], { stdio: 'inherit' })
+    }
+  } finally {
+    rmSync(tarballs, { recursive: true, force: true })
+  }
+
+  const unlisted = await notListed(packages, version)
+  if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')}`)
+  return version
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = realpathSync(join(fileURLToPath(import.meta.url), '..', '..'))
+  const version = await release(root, { always: process.env.RELEASE_ALWAYS === '1' })
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version ?? ''}\n`)
+}

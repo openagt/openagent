@@ -21,6 +21,8 @@
     "test:changed": "node scripts/test-changed.mjs",
     "// The repository's own scripts' tests": "",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "// Once, by a maintainer logged in to npm: connects every package to the release workflow, which publishes them (packages/dashboard/README.md, Releasing)": "",
+    "release:init": "node scripts/release-init.mjs",
     "========= Website": "",
     "// Develop website https://openagent.build locally": "",
     "website": "pnpm -C packages/openagent.build dev",

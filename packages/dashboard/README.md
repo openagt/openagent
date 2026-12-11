@@ -146,5 +146,29 @@ The dashboard itself, its server and its command are [`@openagt/ui`](../ui/READM
 
 ## Status
 
-Pre-release, published from the `0.x` line. There are no users to keep compatible,
+Pre-release, published from the `0.x` line (see Releasing). There are no users to keep compatible,
 so the code prefers being clean over being backward-compatible.
+
+## Releasing
+
+Every push to `main` whose CI passed publishes OpenAgent to npm
+([`release.yml`](../../.github/workflows/release.yml), [`scripts/release.mjs`](../../scripts/release.mjs)):
+every public package of the workspace, all at one version, the patch after this package's latest on npm
+(0.69.0, then 0.69.1, …), tagged `v<version>`. A push that changes nothing a package ships publishes
+nothing. A higher version committed in this package's `package.json` is taken as is: that is how the
+minor moves. Running the workflow by hand (Actions → Release → Run workflow) always releases `main`, once
+its CI passed.
+
+No token: npm trusts `release.yml`, by its file name, to publish each package (npm's trusted
+publishing). npm trusts a workflow only for a package that is on npm already, so a package new to npm is
+connected once by a maintainer with publish rights on `@openagt`, logged in to npm (`npm login`):
+
+```sh
+pnpm release:init
+```
+
+It publishes a placeholder of each package not on npm yet, connects every package not connected yet
+(`npm trust github`), then runs the release, which must use each new connection within 2 days or npm
+drops it, and checks that the release published every package. npm asks for 2FA once and offers to skip
+it for the next 5 minutes: accept, and the run asks for nothing more. Run again, it does only what is
+left. Until then, a release fails before publishing anything, naming the packages it lacks.
