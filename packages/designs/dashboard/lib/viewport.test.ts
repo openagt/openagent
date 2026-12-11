@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { dotGap } from './dots.js'
+import { dotPattern } from '../Dots.js'
 import { clampScale, fitView, MAX_SCALE, MIN_SCALE, panBy, percent, wheelAsk, zoomAt } from './viewport.js'
 
 const wheel = (deltaY: number, more: Partial<{ deltaX: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean }> = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, ...more })
@@ -42,10 +42,20 @@ describe('the canvas’s pan and zoom', () => {
   })
 })
 
-test('the dots stand 20 apart at 100%, and zoomed out never closer than 18: every other one goes', () => {
-  expect(dotGap(1)).toBe(20)
-  expect(dotGap(2)).toBe(40)
-  expect(dotGap(0.5)).toBe(20)
-  expect(dotGap(0.25)).toBe(20)
-  expect(dotGap(0.34)).toBeCloseTo(27.2)
+test('the dots are a 1px dot every 16 pixels of the canvas, both times the zoom, moved by the pan: none skipped', () => {
+  expect(dotPattern({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 16, radius: 0.5, x: 0, y: 0 })
+  expect(dotPattern({ x: 45, y: -30, scale: 2 })).toEqual({ gap: 32, radius: 1, x: 13, y: -30 })
+  const out = dotPattern({ x: 0, y: 0, scale: 0.1 })
+  expect(out.gap).toBeCloseTo(1.6)
+  expect(out.radius).toBeCloseTo(0.05)
+})
+
+test('a fit with a room of its own on each side centres the boards in what the room leaves', () => {
+  // 1000 by 600, 68 above for the titles, 100 under for the toolbar: 432 high, from 68.
+  const view = fitView({ x: 0, y: 0, w: 1000, h: 400 }, 1000, 600, 1, { top: 68, right: 48, bottom: 100, left: 48 })
+  expect(view.scale).toBeCloseTo(0.904)
+  const top = view.y
+  const bottom = 600 - (400 * view.scale + view.y)
+  expect(top - 68).toBeCloseTo(bottom - 100)
+  expect(view.x - 48).toBeCloseTo(1000 - 48 - (1000 * view.scale + view.x))
 })
