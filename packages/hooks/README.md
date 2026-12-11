@@ -33,7 +33,7 @@ A package with up to three entries, each there only if it is needed:
 
 | Hook | What it adds | Places, among others |
 |---|---|---|
-| `ui.view` | a component | `app.page` (a page), `overview.card`, `settings.section`, `chat.pane`, `composer.control` |
+| `ui.view` | a component | `app.page` (a page), `overview.card`, `settings.section`, `chat.pane`, `chat.call`, `composer.control` |
 | `ui.action` | something to do | `project.menu`, `chat.menu`, `link.menu`, `chat.handoff` |
 | `ui.option` | something to pick in a shared menu | `composer.commands`, `composer.auto` |
 | `ui.render` | how a kind of content looks | a question, a text in markdown, a code block's language |

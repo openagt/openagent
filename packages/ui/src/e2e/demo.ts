@@ -15,6 +15,7 @@ import { projectId } from '../project-id.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
+import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
 
 /** The demo's `openagent`: the dashboard's command with the demo's distribution, its runs scripted. */
 const CLI = fileURLToPath(new URL('./openagent-bin.js', import.meta.url))
@@ -71,6 +72,8 @@ const SHOP_FILES: Record<string, string> = {
   '.claude/skills/release-notes/SKILL.md': '---\nname: release-notes\ndescription: Write the release notes of the next version from the pull requests merged since the last one.\n---\n\n# Release notes\n\nOne line per merged pull request, newest first.\n',
   'tickets/2026-08-01_login-page.md': 'priority: 8\n\n# Login page\n\n## TLDR\n\nAdd a login page with session cookies.\n',
   'tickets/2026-08-02_dark-mode.md': '# Dark mode\n\n## TLDR\n\nHonor prefers-color-scheme.\n',
+  // Its designs, merged: the Designs page's cards, one picked, one built, one open.
+  ...Object.assign({}, ...SHOP_DESIGNS.map(designFiles)),
 }
 
 /** The seeded runs, by what each prompt scripts the fake agent to do (fake-run-bin.ts). */
@@ -78,12 +81,17 @@ const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
   { prompt: 'commit a login page with session cookies', until: ['done'] },
   { prompt: 'ask which colour the login page should be', until: ['waiting'] },
   { prompt: 'hold: move the cart to a page of its own', until: ['running'] },
+  // The designs plugin's session: its agent writing a design's boards, its last one still to come.
+  { prompt: 'Make a design of the cart page: a few options, unfinished', until: ['running'] },
 ]
 
 const DEMO_USER = { name: 'Demo', email: 'demo@example.invalid' }
 
 /** The plugins the demo's project has on: the ones with a page of their own, and the fixture's. */
 const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'scheduled-agents']
+
+/** The plugins of the computer's the demo has on: the ones with a page of their own. */
+const COMPUTER_PLUGINS = ['designs']
 
 /** The variables an OpenAgent run hands its agent: an agent running the demo must not hand them on to it. */
 const handedToAgents = (name: string): boolean => name.startsWith('OPENAGENT_') || name === 'AGENT_ID'
@@ -225,6 +233,10 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     for (const plugin of SHOP_PLUGINS) {
       const switched = await call<{ ok: boolean; error?: string }>('sendSwitchPlugin', plugin, true, id)
       if (!switched.ok) throw new Error(`could not switch ${plugin} on in the demo project: ${switched.error}`)
+    }
+    for (const plugin of COMPUTER_PLUGINS) {
+      const switched = await call<{ ok: boolean; error?: string }>('sendSwitchPlugin', plugin, true)
+      if (!switched.ok) throw new Error(`could not switch ${plugin} on on the demo's computer: ${switched.error}`)
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {

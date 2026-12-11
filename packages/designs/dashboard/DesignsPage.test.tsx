@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, test } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { forgetRemembered } from '@openagt/ui/module'
+import { renderWithHost } from '@openagt/ui/module/testing'
+import { DesignsPage, NEW_DESIGN_PROMPT } from './DesignsPage.js'
+import { designsHost, listed } from './test-host.js'
+
+afterEach(() => {
+  cleanup()
+  forgetRemembered()
+})
+
+const DESIGNS = [
+  listed('2026-12-11_cart', { title: 'Cart page options', asked: 'suleimansh', session: 'run-1', made: new Date(Date.now() - 2 * 3_600_000).toISOString() }, { from: 'checkout', session: 'run-1' }),
+  listed('2026-12-10_checkout', { title: 'Checkout page options', status: 'picked', picked: 'a.html', asked: 'Sam Person' }),
+  listed('2026-12-09_orders', { title: 'Order history', status: 'built', pr: 'https://github.com/o/r/pull/2727' }),
+]
+
+function show() {
+  const host = designsHost(name => (name === 'list' ? DESIGNS : null), [{ id: 'run-1', status: 'running', startedAt: new Date().toISOString(), title: 'Cart page design' }])
+  renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, host)
+  return host
+}
+
+describe('the Designs page', () => {
+  test('a card per design: its title, where it stands, who asked and when, and the session that made it', async () => {
+    const host = show()
+    const card = (await screen.findByText('Cart page options')).closest('a')!
+    expect(within(card).getByText('Open')).toBeTruthy()
+    expect(within(card).getByText('Asked by @suleimansh · 2h ago')).toBeTruthy()
+    expect(within(card).getByText('Cart page design')).toBeTruthy()
+    expect(screen.getByText('Picked A')).toBeTruthy()
+    expect(screen.getByText('Built · #2727')).toBeTruthy()
+    expect(screen.getByText(/Asked by Sam Person/)).toBeTruthy()
+    // The project's sessions are read with it, so their designs not merged yet are listed too.
+    expect(host.call).toHaveBeenCalledWith('p', 'list', { sessions: ['run-1'] })
+    fireEvent.click(card)
+    expect(host.openPage).toHaveBeenCalledWith('designs', ['session', 'run-1', '2026-12-11_cart'], 'p')
+  })
+
+  test('the filters say how many stand at each status and keep those; the search finds by title', async () => {
+    show()
+    await screen.findByText('Cart page options')
+    fireEvent.click(screen.getByRole('button', { name: /^Picked/ }))
+    expect(screen.queryByText('Cart page options')).toBeNull()
+    expect(screen.getByText('Checkout page options')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
+    fireEvent.change(screen.getByLabelText('Search designs'), { target: { value: 'order' } })
+    await waitFor(() => expect(screen.queryByText('Checkout page options')).toBeNull())
+    expect(screen.getByText('Order history')).toBeTruthy()
+  })
+
+  test('New design drafts the ask in the launcher, for the person to say what of', async () => {
+    const host = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'New design' }))
+    expect(host.configureRun).toHaveBeenCalledWith('p', NEW_DESIGN_PROMPT)
+  })
+})

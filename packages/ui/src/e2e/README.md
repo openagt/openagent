@@ -18,6 +18,7 @@ A word in the prompt picks what the scripted agent does:
 | `images` | makes logo.svg and chart.png in its checkout, reads a screenshot it then deletes, and names the images in its reply, beside a badge on the web and OpenAgent's marks of Claude Code and Codex |
 | `leave` | its coding agent leaves a small web server running and ends: the session's Activity panel and the Overview list it under Left running, with Open and Stop |
 | `scratch` | its coding agent keeps a log and a screenshot in its session's scratch folder (its `TMPDIR`): the Files pane shows them under Scratch, with the disk they take |
+| `design` | its coding agent puts a design with the designs command, its design.json first, then its four boards one by one: the session's Designs tab fills in, and the chat has the design's card; with `unfinished`, it waits for `<checkout>/.openagent/go` before its last board |
 | `refuse` | the host refuses it, and the page says why |
 | `agents` | its coding agent starts subagents of its own, one of which fails, and it keeps working until it is stopped; with `many`, more of them |
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |
@@ -36,13 +37,14 @@ calls them: what each flow leaves on disk, and what the reads then say. No brows
 
 The real dashboard, started by its built CLI on a throwaway home (`demo.ts`) and handed the
 distribution whose host scripts the runs (`distribution.ts`): a project "shop", its tickets,
-queue, logs and scheduled-agents plugins switched on, with two skills of its own, two tickets, a
-working, a waiting and a done run, and the Logs and Automations pages; and a project "blog" to
-add from the picker, whose runs are scripted too, its plugins as a new project's. OpenAgent's own
-updates are scripted as well (`fake-updates.ts`): a git checkout with three commits of main out, or
-with `pnpm demo --npm` an install from npm with a release out, as Settings › Updates and the gear's
-dot show them; the smoke stories' demo runs main. Walk any flow by hand. Ctrl+C stops the runs and
-the dashboard, and removes the home.
+queue, logs and scheduled-agents plugins switched on, and the designs plugin of the computer's,
+with two skills of its own, two tickets, three designs (`demo-designs.ts`), a working, a waiting
+and a done run, a run writing a design, and the Logs, Automations and Designs pages; and a project
+"blog" to add from the picker, whose runs are scripted too, its plugins as a new project's.
+OpenAgent's own updates are scripted as well (`fake-updates.ts`): a git checkout with three commits
+of main out, or with `pnpm demo --npm` an install from npm with a release out, as Settings ›
+Updates and the gear's dot show them; the smoke stories' demo runs main. Walk any flow by hand.
+Ctrl+C stops the runs and the dashboard, and removes the home.
 
 ## The browser smoke stories: `smoke-*.test.ts`
 

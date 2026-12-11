@@ -107,6 +107,14 @@ off until switched on in Settings › Plugins: one line for every account of the
 from each account's pace through its week, which its Settings entry and the handle on the
 Overview's usage card move. Without it a run takes the first account not at its limit.
 
+Designs (`@openagt/designs`), experimental too and off until switched on in Settings › Plugins,
+keeps the mocks agents make in the project's repository, `designs/<date>_<slug>/`: one HTML file
+per board and `design.json`, written with its `designs` command, so the whole team sees the same
+ones once merged. It adds the Designs page, a design open on a canvas with pan and zoom (each
+board in a sandboxed frame), a Designs tab beside a session's chat, live as its agent writes, and
+a card in the chat under the step that put a design (`chat.call`). A plugin kept per computer is
+every project's: its pages, panes and server part work in each.
+
 The dashboard is a **projection of the agent's own files**. The agent's tool keeps the
 agent's card (`<id>.json`) and diary (`<id>.jsonl`) under `.openagent/` in the agent's
 checkout, and copies both into the project's data in `~/.openagent` when the agent ends.
