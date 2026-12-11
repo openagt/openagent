@@ -76,3 +76,25 @@ test("a working session's requests read as its copy's (`repo`) are that copy's, 
     { repo: 'vike', number: 3858, url: url(3858), branch: 'agent-previous-page-context-hydration', state: 'open' },
   ])
 })
+
+test("each of a run's open requests is marked with its checks, as its git host last listed them: its own, an earlier one's, a copy's", () => {
+  const checks = [{ name: 'test', state: 'running' as const }]
+  const read = new Map([
+    ['https://example.com/pull/7', { state: 'open' as const, checks }],
+    ['https://example.com/pull/6', { state: 'open' as const, checks: [{ name: 'lint', state: 'failed' as const }] }],
+    ['https://example.com/pull/9', { state: 'merged' as const }],
+  ])
+  const run: AgentMeta = {
+    id: 'a',
+    status: 'done',
+    startedAt: '2026-12-11T10:00:00.000Z',
+    updatedAt: '2026-12-11T10:00:00.000Z',
+    pr: { number: 7, url: 'https://example.com/pull/7' },
+    earlierPrs: [{ number: 6, url: 'https://example.com/pull/6' }],
+    copyPrs: [{ repo: 'site', number: 9, url: 'https://example.com/pull/9' }],
+  }
+  const [marked] = withPrStates([run], { get: url => read.get(url) })
+  assert.deepEqual(marked!.prChecks, checks)
+  assert.deepEqual(marked!.earlierPrs?.[0]?.checks, [{ name: 'lint', state: 'failed' }])
+  assert.equal(marked!.copyPrs?.[0]?.checks, undefined)
+})

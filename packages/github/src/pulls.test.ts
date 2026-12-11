@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
+import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksOf, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
 import type { GitHostFor, GitHostRequest, RequestsOutcome } from './pulls.js'
 
 // The dashboard's pull request reads (#1820), all through `github requests`: what is asked of it,
@@ -153,4 +153,38 @@ test('the open requests for the Human Queue: the first ask waits for them, the n
   forgetPr(cwd, 'agent-x')
   assert.deepEqual((await cachedOpenPrs(cwd, read)).map(pr => pr.number), [1, 2], 'read again once a request was opened or merged here')
   await assert.rejects(cachedOpenPrs('/repo-open-never', () => Promise.reject(new Error('gh: not authenticated'))))
+})
+
+test("every open request's checks, in one read of their repository, go with how each request stands to the lists; read again within seconds while one is going, minutes once all ended", async () => {
+  const open = { ...REQUEST, number: 31, url: 'https://github.com/o/checks/pull/31' }
+  const merged = { ...REQUEST, number: 30, url: 'https://github.com/o/checks/pull/30', state: 'merged' as const }
+  await prStates('/checks', fakeGitHost({ ok: true, requests: [open, merged] }).gitHost)
+  let reads = 0
+  const checks = [{ name: 'test', state: 'running' as const }]
+  const read = async () => {
+    reads++
+    return [
+      { url: open.url, checks },
+      { url: merged.url, checks: [{ name: 'test', state: 'passed' as const }] },
+    ]
+  }
+  let moved = 0
+  const stop = onPrMoved(() => moved++)
+  const t0 = Date.now()
+  try {
+    await cachedChecks('/checks', 'o/checks', read)
+    assert.equal(reads, 1)
+    assert.equal(moved, 1, 'checks read for the first time move the lists')
+    assert.equal(checksOf(open.url)?.[0]?.state, 'running')
+    const said = requestsRead()
+    assert.deepEqual(said.find(pr => pr.url === open.url)?.checks, [{ name: 'test', state: 'running' }])
+    assert.equal(said.find(pr => pr.url === merged.url)?.checks, undefined, 'a merged request has nothing to wait on')
+    // Within the time a going check is read again in, it is not.
+    await cachedChecks('/checks', 'o/checks', read)
+    assert.equal(reads, 1)
+    assert.ok(Date.now() - t0 < CHECKS_GOING_MS)
+    assert.ok(CHECKS_GOING_MS < 15_000 && CHECKS_ENDED_MS >= 60_000, "each of the dashboard's asks reads them again while one goes; seldom once all ended")
+  } finally {
+    stop()
+  }
 })

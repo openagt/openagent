@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestDiff, PullRequestState, RunOptions } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -126,16 +126,25 @@ export interface UiWorkProps extends UiRunProps {
   saving: boolean
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
-  /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out. */
-  pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff }
+  /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
+  pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] }
   /**
    * The pull requests of the project it opened before that one, the oldest first, each as its git
-   * host module last read it: how it stands, its branch, and its own lines added and taken out. Each
-   * has a row of its own, before the project's, with its own next step while it is open.
+   * host module last read it: how it stands, its branch, its own lines added and taken out, and its
+   * checks. Each has a row of its own, before the project's, with its own next step while it is open.
    */
-  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff })[]
-  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch) and how each stands. */
-  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff })[]
+  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] })[]
+  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch), how each stands and its checks. */
+  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff; checks?: PullRequestCheck[] })[]
+}
+
+/**
+ * What the mark of a pull request's checks is given, beside the request's number (`pr.checks`): the
+ * run whose request it is, whether its agent works, and the request, with its checks as its git host
+ * module last read them.
+ */
+export interface UiPrChecksProps extends UiRunProps {
+  pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined }
 }
 
 /** What a strip above a run's chat is given: the run, and the host it runs on. */
@@ -285,7 +294,7 @@ export interface UiChatLabelsProps extends UiRunProps {
    * copies'), each with how it stands as the list of runs marks it: the state its row in the
    * sidebar, its title bar and its Changes rows show, so a label turns with them.
    */
-  prs: readonly (PullRequest & { state?: PullRequestState | undefined })[]
+  prs: readonly (PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined })[]
 }
 
 /**
@@ -396,6 +405,12 @@ export interface ViewPlaces {
   'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
   /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
+  /**
+   * The mark of a pull request's checks, right after its number, in the session's Changes rows (the
+   * shell's `WorkRow`) and the labels under its message box: github's, a ring that fills as they end,
+   * then passed or failed, with each check in its hover. None while the request has no checks.
+   */
+  'pr.checks': { entry: { id: string }; props: UiPrChecksProps }
   /**
    * A control of the message box, writing its module's run options, in the one menu the button
    * under the box opens: its left column (`project`: where the session works, the launcher's

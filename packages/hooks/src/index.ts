@@ -96,6 +96,8 @@ export {
   type PullRequestRead,
   type PullRequestState,
   type PullRequestDiff,
+  type PullRequestCheck,
+  type PullRequestCheckState,
   type RunOutcome,
   type RunStatus,
   type RunInput,

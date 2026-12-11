@@ -1,4 +1,4 @@
-import type { PullRequestDiff, PullRequestRead, PullRequestState } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestDiff, PullRequestRead, PullRequestState } from '@openagt/hooks'
 import { somethingChanged } from './kept-reads.js'
 
 // How pull requests stand, as the modules last read them at their git host (`pullRequestsRead`):
@@ -16,7 +16,8 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     if (typeof pr?.url !== 'string') continue
     const before = known.get(pr.url)
     const counted = pr.additions !== undefined && pr.deletions !== undefined
-    if (before?.state !== pr.state || (counted && (before.additions !== pr.additions || before.deletions !== pr.deletions)) || (pr.run !== undefined && pr.run !== before?.run)) moved = true
+    const checked = pr.checks !== undefined && JSON.stringify(pr.checks) !== JSON.stringify(before?.checks)
+    if (before?.state !== pr.state || (counted && (before.additions !== pr.additions || before.deletions !== pr.deletions)) || (pr.run !== undefined && pr.run !== before?.run) || checked) moved = true
     // What a later read does not say stays as the read before said it: a project's listing of what waits on the person
     // names its open requests without their numbers, their lines or whose run each is. Replaced whole, a session's
     // request read as its own left its row at each such listing, and came back at its next read (vike #3858, #2577).
@@ -29,6 +30,8 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     }
     // A read that names a run names its copy, or none: the run's own project's.
     if (pr.run !== undefined && pr.repo === undefined) delete kept.repo
+    // Its checks are its open state's: a request merged or closed has none to wait on.
+    if (pr.state !== 'open' && pr.state !== 'draft') delete kept.checks
     known.set(pr.url, kept)
   }
   if (!moved) return
@@ -37,8 +40,8 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
   for (const listener of [...listeners]) listener()
 }
 
-/** How the request at `url` stands, as a module last read it, with its branch and its own lines added and taken out where it said them; none for one not read. */
-export function pullRequestState(url: string): { state: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff } | undefined {
+/** How the request at `url` stands, as a module last read it, with its branch, its own lines added and taken out and its checks where it said them; none for one not read. */
+export function pullRequestState(url: string): { state: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] } | undefined {
   const pr = known.get(url)
   return (
     pr && {
@@ -46,6 +49,7 @@ export function pullRequestState(url: string): { state: PullRequestState; title?
       ...(pr.title !== undefined ? { title: pr.title } : {}),
       ...(pr.branch !== undefined ? { branch: pr.branch } : {}),
       ...(pr.additions !== undefined && pr.deletions !== undefined ? { diff: { additions: pr.additions, deletions: pr.deletions } } : {}),
+      ...(pr.checks !== undefined ? { checks: pr.checks } : {}),
     }
   )
 }

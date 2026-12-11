@@ -217,6 +217,23 @@ export interface PullRequestDiff {
   deletions: number
 }
 
+/**
+ * How one check of a pull request's last commit stands: still to start, going, or ended, passed,
+ * failed (a cancelled or timed-out one too: it is no word that the work is good) or skipped (a
+ * skipped or neutral one, which GitHub's merge box counts as passing).
+ */
+export type PullRequestCheckState = 'waiting' | 'running' | 'passed' | 'failed' | 'skipped'
+
+/** One check of a pull request's last commit, as its git host lists it: its name, how it stands, when it started and ended, and its page. */
+export interface PullRequestCheck {
+  name: string
+  state: PullRequestCheckState
+  startedAt?: string
+  endedAt?: string
+  /** Its page at the git host: a job's log, for a GitHub Actions check. */
+  url?: string
+}
+
 /** What a module read of a pull request at its git host: the lists mark a run's request by it. */
 export interface PullRequestRead {
   url: string
@@ -230,6 +247,8 @@ export interface PullRequestRead {
   /** The lines it adds and takes out, as its git host counts its diff. */
   additions?: number
   deletions?: number
+  /** The checks of its last commit, as its git host last listed them: none listed, none run. Read for open requests only. */
+  checks?: PullRequestCheck[]
   /**
    * The run whose work it is, by its id, where the module that read it knows: a request a working
    * run opened, which its record names only once the run ends. The lists of runs mark it on the
@@ -485,6 +504,8 @@ export interface RunFound {
     prompt?: string
     /** The session's own name, as the lists of runs show it, once one was given. */
     title?: string
+    /** What it was started for (`RunContext.for`): a thread on the git host, by its address. */
+    for?: string
     /** The options it was started with, as its record keeps them: the account it works as at its git host among them. */
     options?: RunOptions
     /** The machine the run ran on. */

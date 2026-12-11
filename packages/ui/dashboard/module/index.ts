@@ -256,6 +256,7 @@ export { RadioGroup, RadioGroupItem, RadioGroupOption } from '../components/ui/r
 export { Radio } from '@base-ui/react/radio'
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.js'
 export { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover.js'
+export { HoverCard, HoverCardContent, HoverCardTrigger } from '../components/ui/hover-card.js'
 export { RangeSlider } from '../components/ui/slider.js'
 export { Separator } from '../components/ui/separator.js'
 export { DiffStat } from '../components/DiffStat.js'

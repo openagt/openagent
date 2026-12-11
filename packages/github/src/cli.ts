@@ -5,6 +5,7 @@ import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
+import { failedLogTail, listChecks } from './checks.js'
 import { mayWrite, pushTarget } from './fork.js'
 import { openRequest, type OpenOutcome } from './open.js'
 import { closeRequest, mergeRequest, outsidersIssues, type OutsidersIssue, type WatchStarter } from './merge.js'
@@ -41,6 +42,8 @@ export const USAGE = `usage: github <command>
 
 ${helpRows([
   ['requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>]', `the project's pull requests, or repository <owner/name>'s with --repo, newest first: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
+  ['checks [--repo <owner/name>]', `the checks of the project's open pull requests, or repository <owner/name>'s with --repo, every one's in one read: [{ url, checks: [{ name, state, startedAt, endedAt, url }] }], state waiting, running, passed, failed or skipped`],
+  ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`, then left out of the text) as a link to its page, with its plan's effort and uncertainty (effort=…, uncertainty=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else openagent.build), and whether an automation or a person's session started the run, a link to that run; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
@@ -320,6 +323,18 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (state !== 'open' && state !== 'merged' && state !== 'all') throw new UsageError(`--state is open, merged or all, not ${state}`)
     if (values.repo !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.repo)) throw new UsageError('--repo names a repository as owner/name')
     return gitHostAnswer('the pull requests could not be read', () => listRequests(cwd, { ...(values.repo ? { repo: values.repo } : {}), ...(values.branch ? { branch: values.branch } : {}), state, ...(values.since ? { since: values.since } : {}) }, gh))
+  }),
+
+  checks: asOpenAgent(async (args, { cwd, gh }) => {
+    const { values } = parseCommandArgs(args, { repo: { type: 'string' } }, 0)
+    if (values.repo !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.repo)) throw new UsageError('--repo names a repository as owner/name')
+    return gitHostAnswer('the checks could not be read', () => listChecks(cwd, values.repo, gh))
+  }),
+
+  'check-log': asOpenAgent(async (args, { cwd, gh }) => {
+    const { positionals } = parseCommandArgs(args, {}, 1)
+    const log = await failedLogTail(positionals[0], cwd, gh)
+    return log !== undefined ? { log } : {}
   }),
 
   comment: asOpenAgent(async (args, { cwd, gh, git, env, writer }) => {

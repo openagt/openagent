@@ -1,4 +1,4 @@
-import type { ProjectRef, RunEvent, RunHost, RunOptions, RunRef, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { ProjectRef, PullRequestCheck, RunEvent, RunHost, RunOptions, RunRef, RunSummary, RunsWanted } from '@openagt/hooks'
 
 /**
  * The runs, as the shell reads them (#2394, decision 14): every `run.host` says its own, this
@@ -70,10 +70,12 @@ export interface AgentMeta {
   prTitle?: string
   /** The lines the run's pull request adds and takes out, as the git host last counted its diff: marked like {@link prState}. */
   prDiff?: { additions: number; deletions: number }
-  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch and its own lines added and taken out. */
-  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number } }[]
-  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, and its own lines added and taken out. */
-  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number } }[]
+  /** The checks of the run's pull request's last commit, while it is open, as the git host last listed them: marked like {@link prState}. */
+  prChecks?: PullRequestCheck[]
+  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch, its own lines added and taken out, and its checks. */
+  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[] }[]
+  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, and its checks. */
+  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[] }[]
   /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's, a cloud session's `web`), absent for one on this computer. */
   target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */

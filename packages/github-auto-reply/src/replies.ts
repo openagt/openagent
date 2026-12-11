@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { addLeft, leftPath, open, owe, owedForPath, owedPath, readOwed, updateOwed, type LeftLine, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, runsAccountDir, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -687,14 +687,11 @@ function redChecks(contexts: readonly Node[], number: number): Came[] {
     const at = red.map(r => r.at).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
     const url = red[0]!.url
     const names = and(red.map(r => `"${r.name}"`))
-    const line = red.length === 1 ? `The check ${names} failed (${url ?? 'no link'}).` : `The checks ${and(red.map(r => `"${r.name}" (${r.url ?? 'no link'})`))} failed.`
+    const line = redChecksLine(red)
     const short = `The check${red.length === 1 ? '' : 's'} ${names} failed on #${number}.`
     return { at, line, short, ...(url !== undefined ? { url } : {}) }
   })
 }
-
-/** `a`, `a and b`, `a, b and c`. */
-const and = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
 /**
  * A commit of pull request `number` as someone else pushed it, by whom: none for an agent's, one of
