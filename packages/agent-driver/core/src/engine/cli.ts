@@ -37,6 +37,7 @@ ${helpRows([
   ['--for <thread>', `with --for, the run's record names what it was started for, a thread's address on the git host, so the next call there finds it`],
   ['--row <name>', `with --row, the run is a scheduler's row's, by its name: its log says the scheduler started it (on a resume, went on with it)`],
   ['--called-by <login>', `with --row, whose words on the git host called for the run, by their username: its log says the scheduler started it (went on with it) for their comment`],
+  ['--scheduled', `with --row, nobody asked for the run, neither a person nor someone's words: it is the row's own, and its record keeps the row, so a list shows the scheduler's clock for it, not a person`],
   ['--repos <folders>', `with --repos, each git repository among <folders>, one per line, is copied into the session's folder (below); a branch after a tab on its line is the branch of its origin the copy starts from`],
   ['--projects <json>', `with --projects, a JSON list of { "name", "dir" }, the agent may bring each of those projects into the session itself: \`branches add <name>\` copies one into the session's folder`],
 ])}
@@ -89,6 +90,7 @@ const RUN_FLAGS = {
   for: { type: 'string' },
   row: { type: 'string' },
   'called-by': { type: 'string' },
+  scheduled: { type: 'boolean' },
   repos: { type: 'string' },
   projects: { type: 'string' },
 } as const
@@ -142,6 +144,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
     const calledBy = values['called-by']?.trim()
     if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
+    if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')
     const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
     if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
     if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
@@ -230,6 +233,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(values.for !== undefined ? { for: values.for.trim() } : {}),
       ...(values.row !== undefined ? { row: values.row } : {}),
       ...(calledBy !== undefined ? { calledBy } : {}),
+      ...(values.scheduled && values.row !== undefined ? { scheduled: values.row } : {}),
       ...(repos !== undefined ? { repos } : {}),
       ...(projects !== undefined ? { projects } : {}),
     }

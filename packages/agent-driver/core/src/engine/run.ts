@@ -87,6 +87,8 @@ export interface RunRequest {
   row?: string
   /** Whose words on the git host called for it (`run --called-by`), by their username: its log says the scheduler started it for them. */
   calledBy?: string
+  /** The scheduler's row that started it on its own, nobody asking (`run --row <name> --scheduled`), kept on its mark: the run is the scheduler's (`Lasting.scheduled`). */
+  scheduled?: string
   /** The repos a session has as context (`run --repos`), each copied into its folder; kept on its mark. */
   repos?: SessionRepo[]
   /** The person's projects the session may bring in itself (`run --projects`), by name and folder; kept on its mark. */

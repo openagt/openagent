@@ -4,8 +4,8 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GhRunner } from '@openagt/github'
-import { runCli, USAGE, type CliDeps } from './cli.js'
-import { OWED_ENV, addLeft, leftPath, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { ALREADY_SEEN, runCli, USAGE, type CliDeps } from './cli.js'
+import { OWED_ENV, addLeft, leftPath, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { listReplies, seenArgs } from './replies.js'
 import replies from './module.js'
 import type { RunContext } from '@openagt/hooks'
@@ -111,7 +111,7 @@ test("owed lists what the run owes, and owed done clears one by its address, say
   }
 })
 
-test("seen puts the run's 👀 on words it was handed that do not call it, as the account the run works as, by the id the look kept, and the run owes them from then on, once; an address it was not handed so, or outside a run, it refuses (#2700)", async () => {
+test("seen puts the run's 👀 on words it was handed that do not call it, as the account the run works as, by the id the look kept, and the run owes them from then on, once; a call it was handed is already acknowledged, quietly; an address it was not handed, or outside a run, it refuses (#2700)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-seen-'))
   try {
     const path = join(dir, 'r1.github-owed.json')
@@ -132,9 +132,17 @@ test("seen puts the run's 👀 on words it was handed that do not call it, as th
     assert.deepEqual((await run(dir, ['owed', 'done', note], { env })).out, { ok: true, open: 0 })
     asked.length = 1
 
-    const call = await run(dir, ['seen', 'https://github.com/o/r/issues/2672#issuecomment-1'], { gh, env })
-    assert.deepEqual([call.code, call.out], [1, { ok: false, reason: 'not-left', left: [note, other] }])
-    assert.match(call.err, /you were handed no words that do not call you at https:\/\/github.com\/o\/r\/issues\/2672#issuecomment-1; these are: /)
+    // A call it was handed ("2 + 1? only @suleimansh-agent"): OpenAgent's 👀 is on it already, and it is owed already. Quietly so.
+    const call = 'https://github.com/o/r/issues/2672#issuecomment-2'
+    await updateOwed(path, lines => owe(lines, [{ url: call, said: '@rom on #2672: 2 + 1? only @suleimansh-agent', handed: '2026-12-11T04:08:20.000Z' }]))
+    const already = await run(dir, ['seen', call], { gh, env })
+    assert.deepEqual([already.code, already.out, already.err], [0, { ok: true, note: ALREADY_SEEN }, ''])
+    assert.equal(asked.length, 1, 'nothing put')
+    assert.equal((await readOwed(path)).filter(line => line.url === call).length, 1, 'owed once, as it was')
+
+    const unknown = await run(dir, ['seen', 'https://github.com/o/r/issues/2672#issuecomment-1'], { gh, env })
+    assert.deepEqual([unknown.code, unknown.out], [1, { ok: false, reason: 'not-left', left: [note, other] }])
+    assert.match(unknown.err, /you were handed no words that do not call you at https:\/\/github.com\/o\/r\/issues\/2672#issuecomment-1; these are: /)
     assert.equal(asked.length, 1, 'nothing put')
     assert.equal((await run(dir, ['seen'], { gh, env })).code, 2)
     const outside = await run(dir, ['seen', note], { gh })
