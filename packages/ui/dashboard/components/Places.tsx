@@ -8,8 +8,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { NOTE_CLASS, PrChecksAt, StepAsIcon, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { NOTE_CLASS, PrChecksAt, StepsInMenu, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
 import { Button, buttonVariants } from './ui/button.js'
 import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -401,33 +400,58 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
   // Busy on a choice under the arrow, the button says that choice's work: "Closing PR…".
   const busy = pending !== null ? offered.find(each => each.key === pending) : undefined
   const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
-  // On a row whose step is its icon (`StepAsIcon`), its words, its hover and what the press said are the icon's tooltip.
-  const FirstIcon = first?.action.icon
-  const asIcon = useContext(StepAsIcon) && inPanel && FirstIcon !== undefined
-  const firstPress = first && (
+  // On a row whose steps are its menu (`StepsInMenu`): no press, its chevron alone, whose menu lists them, the next one first.
+  const inMenu = useContext(StepsInMenu) && inPanel
+  const firstPress = first && !inMenu && (
     <Button
       size="sm"
       variant="ghost"
-      className={cn(
-        NEXT_STEP_CLASS,
-        asIcon ? 'w-6 justify-center px-0' : 'min-w-18 justify-center px-3',
-        first.offer.danger && 'text-danger',
-        first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10',
-      )}
+      className={cn(NEXT_STEP_CLASS, 'min-w-18 justify-center px-3', first.offer.danger && 'text-danger', first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10')}
       data-next-step
       {...step}
       {...(first.offer.disabled ? { 'aria-disabled': true } : {})}
-      {...(asIcon ? { 'aria-label': busy?.action.busyLabel ?? labelOf(first) } : hover !== undefined ? { title: hover } : {})}
+      {...(hover !== undefined ? { title: hover } : {})}
       onClick={() => !first.offer.disabled && press(first)}
     >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : asIcon && FirstIcon && <FirstIcon className="h-3.5 w-3.5" aria-hidden />}
-      {!asIcon && (busy?.action.busyLabel ?? labelOf(first))}
+      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+      {busy?.action.busyLabel ?? labelOf(first)}
     </Button>
+  )
+  const choices = first ? [first, ...more] : []
+  const menu = (trigger: ReactNode) => (
+    <DropdownMenu>
+      {trigger}
+      <DropdownMenuContent align="end" className="min-w-[10rem]">
+        {/* In the menu alone, what is said with no press of its own comes first: "PR #7 merges when its checks pass." */}
+        {inMenu &&
+          offered
+            .filter(each => each.offer.noteOnly && each.offer.note !== undefined)
+            .map(each => (
+              <p key={`${each.key}:note`} className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
+                {each.offer.note}
+              </p>
+            ))}
+        {choices.map((each, at) => {
+          const Icon = each.action.icon
+          return (
+            <Fragment key={each.key}>
+              {each.offer.danger && at > 0 && !choices[at - 1]!.offer.danger && <DropdownMenuSeparator />}
+              <DropdownMenuItem onClick={() => press(each)} disabled={each.offer.disabled === true} className={each.offer.danger ? 'text-danger' : undefined} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
+                {pending === each.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+                <span className="flex-1">{labelOf(each)}</span>
+                {/* In the menu alone, what it says beside it, at the item's right: "merges as @octo". */}
+                {inMenu && !each.offer.noteOnly && each.offer.note !== undefined && <span className="ml-auto pl-3 text-xs text-muted-foreground">{each.offer.note}</span>}
+              </DropdownMenuItem>
+            </Fragment>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
   return (
     <>
       {/* Why a press was refused, whole: on the message box's card it is said above the box instead (`NextStep`). */}
-      {said && !(said.error && place === 'line') && !(asIcon && !said.error) && (
+      {said && !(said.error && place === 'line') && !(inMenu && !said.error) && (
         <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
           {said.text}
         </span>
@@ -439,44 +463,37 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
             {each.offer.note}
           </span>
         ))}
-      {first && (
-        <ButtonGroup>
-          {/* One that cannot be pressed now is greyed and takes no press, its hover still saying why: Merge PR while the request conflicts. */}
-          {asIcon ? (
-            <Tooltip>
-              <TooltipTrigger render={firstPress} />
-              <TooltipContent className="whitespace-pre-line">{[busy?.action.busyLabel ?? labelOf(first), hover, said && !said.error ? said.text : undefined].filter(Boolean).join('\n')}</TooltipContent>
-            </Tooltip>
-          ) : (
-            firstPress
-          )}
-          {more.length > 0 && (
-            <>
-              {/* A filled pair's halves apart by a line of the page under them, as shadcn's group of filled buttons: the border's colour on the fill was all but unseen (his report, 2026-11-26). */}
-              <ButtonGroupSeparator className="bg-background opacity-100" />
-              <DropdownMenu>
-                <DropdownMenuTrigger type="button" aria-label="Other choices" {...step} className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), NEXT_STEP_CLASS, 'px-1 data-[popup-open]:bg-foreground/15')}>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[10rem]">
-                  {[first, ...more].map((each, at, all) => {
-                    const Icon = each.action.icon
-                    return (
-                      <Fragment key={each.key}>
-                        {each.offer.danger && at > 0 && !all[at - 1]!.offer.danger && <DropdownMenuSeparator />}
-                        <DropdownMenuItem onClick={() => press(each)} disabled={each.offer.disabled === true} className={each.offer.danger ? 'text-danger' : undefined} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
-                          {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
-                          {labelOf(each)}
-                        </DropdownMenuItem>
-                      </Fragment>
-                    )
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-        </ButtonGroup>
-      )}
+      {first &&
+        (inMenu ? (
+          menu(
+            <DropdownMenuTrigger
+              type="button"
+              aria-label="Next steps"
+              title={`${labelOf(first)}${choices.length > 1 ? ', and more' : ''}`}
+              data-next-step
+              {...step}
+              className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), NEXT_STEP_CLASS, 'px-1 data-[popup-open]:bg-foreground/15')}
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden />}
+            </DropdownMenuTrigger>,
+          )
+        ) : (
+          <ButtonGroup>
+            {/* One that cannot be pressed now is greyed and takes no press, its hover still saying why: Merge PR while the request conflicts. */}
+            {firstPress}
+            {more.length > 0 && (
+              <>
+                {/* A filled pair's halves apart by a line of the page under them, as shadcn's group of filled buttons: the border's colour on the fill was all but unseen (his report, 2026-11-26). */}
+                <ButtonGroupSeparator className="bg-background opacity-100" />
+                {menu(
+                  <DropdownMenuTrigger type="button" aria-label="Other choices" {...step} className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), NEXT_STEP_CLASS, 'px-1 data-[popup-open]:bg-foreground/15')}>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </DropdownMenuTrigger>,
+                )}
+              </>
+            )}
+          </ButtonGroup>
+        ))}
       {overlay}
     </>
   )

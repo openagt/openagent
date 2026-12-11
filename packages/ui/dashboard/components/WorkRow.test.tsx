@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-const { StepAsIcon, WorkRow, WorkRowPlace } = await import('./WorkRow.js')
+const { StepsInMenu, WorkRow, WorkRowPlace } = await import('./WorkRow.js')
 const { useContext } = await import('react')
 
 afterEach(cleanup)
@@ -25,9 +25,9 @@ describe("a repo's row in the session's changes", () => {
     expect(within(copy).getByRole('alert').textContent).toBe('Could not open the pull request.')
   })
 
-  test("in the Activity panel a row with a pull request draws its step as its icon, and stays one line; a row with none, or on the line above the box, words", () => {
+  test("in the Activity panel a row with a pull request has its steps in its chevron's menu, and stays one line; a row with none, or on the line above the box, its press", () => {
     function Step() {
-      return <button type="button">{useContext(StepAsIcon) ? 'icon' : 'words'}</button>
+      return <button type="button">{useContext(StepsInMenu) ? 'menu' : 'press'}</button>
     }
     const pr = { number: 45, url: 'https://github.com/o/r/pull/45', state: 'OPEN' }
     render(
@@ -40,7 +40,7 @@ describe("a repo's row in the session's changes", () => {
       </>,
     )
     const step = (name: string) => within(screen.getByRole('group', { name: new RegExp(`^${name}`) })).getByRole('button').textContent
-    expect([step('with-pr'), step('without'), step('on-line')]).toEqual(['icon', 'words', 'words'])
+    expect([step('with-pr'), step('without'), step('on-line')]).toEqual(['menu', 'press', 'press'])
   })
 
   test("a row names one pull request, and is named by it: a session's requests of one repository are rows apart", () => {

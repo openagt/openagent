@@ -4,7 +4,7 @@ import type { UiOffer } from '../module/index.js'
 import { ModulesContext, mountedOf, type MountedAction } from '../lib/use-modules.js'
 
 const { HandoffOffers } = await import('./Places.js')
-const { StepAsIcon, WorkRowPlace } = await import('./WorkRow.js')
+const { StepsInMenu, WorkRowPlace } = await import('./WorkRow.js')
 const { GitMerge } = await import('lucide-react')
 
 // A session's next step, as its row draws it: back on a session, the step it last offered.
@@ -94,34 +94,41 @@ describe('the next step of a session', () => {
     expect(press.getAttribute('title')).toBe('Commits README.md\nNothing committed — README.md left uncommitted.')
   })
 
-  test("on a row whose step is its icon (a pull request's, in the panel): the icon, named by its words, which its tooltip says with its hover; on the line above the box, words", async () => {
-    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', icon: GitMerge, offer: () => ({ title: 'Merges PR #7 now, or once its checks pass', rank: 20 }), package: '@openagt/github', module: 'github', projects: ['p1'] }
-    const draw = (place: 'line' | 'activity', actions = [merge]) =>
+  test("on a row whose steps are its menu (a pull request's, in the panel): no press, its chevron alone, whose menu lists the next step first, what is said with no press at its top; on the line above the box, the press", async () => {
+    let ran = ''
+    const action = (id: string, label: string, offer: UiOffer): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, icon: GitMerge, offer: () => offer, run: async () => ((ran = id), { ok: true }), package: '@openagt/github', module: 'github', projects: ['p1'] })
+    const steps = [
+      action('close-pr', 'Close PR', { danger: true, rank: 70 }),
+      action('merge-pr', 'Merge PR', { disabled: true, title: "Can't merge: conflicts with main", note: 'merges as @octo', rank: 20 }),
+      action('fix-pr', 'Fix conflict', { rank: 10 }),
+      action('armed', 'Armed', { noteOnly: true, note: 'PR #7 merges when its checks pass.' }),
+    ]
+    const draw = (place: 'line' | 'activity') =>
       render(
-        <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': actions } })}>
+        <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': steps } })}>
           <WorkRowPlace.Provider value={place}>
-            <StepAsIcon.Provider value>
-              <HandoffOffers projectId="p1" agentId={`r-icon-${place}-${actions.length}`} />
-            </StepAsIcon.Provider>
+            <StepsInMenu.Provider value>
+              <HandoffOffers projectId="p1" agentId={`r-menu-${place}`} />
+            </StepsInMenu.Provider>
           </WorkRowPlace.Provider>
         </ModulesContext.Provider>,
       )
     draw('activity')
-    const press = await screen.findByRole('button', { name: 'Merge PR' })
-    expect(press.textContent).toBe('')
-    expect(press.querySelector('svg')).toBeTruthy()
-    expect(press.getAttribute('title')).toBeNull()
-    fireEvent.mouseEnter(press)
-    fireEvent.pointerMove(press)
-    fireEvent.focus(press)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Merge PR\nMerges PR #7 now, or once its checks pass')
+    const chevron = await screen.findByRole('button', { name: 'Next steps' })
+    expect(chevron.getAttribute('title')).toBe('Fix conflict, and more')
+    expect(screen.queryByRole('button', { name: 'Fix conflict' })).toBeNull()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(chevron)
+    const menu = await screen.findByRole('menu')
+    expect(menu.querySelector('p')?.textContent).toBe('PR #7 merges when its checks pass.')
+    expect([...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map(one => (one.getAttribute('role') === 'separator' ? '—' : one.textContent))).toEqual(['Fix conflict', 'Merge PRmerges as @octo', '—', 'Close PR'])
+    expect(screen.getByRole('menuitem', { name: /Merge PR/ }).hasAttribute('data-disabled')).toBe(true)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Fix conflict' }))
+    await waitFor(() => expect(ran).toBe('fix-pr'))
     cleanup()
     draw('line')
-    expect((await screen.findByRole('button', { name: 'Merge PR' })).textContent).toBe('Merge PR')
-    cleanup()
-    // A press with no icon keeps its words.
-    draw('activity', [openPr])
-    expect((await screen.findByRole('button', { name: 'Open PR' })).textContent).toBe('Open PR')
+    expect((await screen.findByRole('button', { name: 'Fix conflict' })).textContent).toBe('Fix conflict')
+    expect(screen.getByText('PR #7 merges when its checks pass.')).toBeTruthy()
   })
 
   test('a press in one place asks again every place showing the same step: the line above the box after the panel row', async () => {
