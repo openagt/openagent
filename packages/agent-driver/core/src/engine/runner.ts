@@ -67,6 +67,7 @@ export function runArgs(run: SpawnedRun): string[] {
   if (run.for !== undefined) args.push('--for', run.for)
   if (run.row !== undefined) args.push('--row', run.row)
   if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
+  if (run.scheduled !== undefined && run.row !== undefined) args.push('--scheduled')
   // One argument, the folders one per line, each with the branch its copy starts from after a tab: the process reads them as the start did.
   if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.map(repo => (repo.base !== undefined ? `${repo.from}\t${repo.base}` : repo.from)).join('\n')}`)
   // One argument, the projects as JSON: names may hold anything.

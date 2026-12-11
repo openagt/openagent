@@ -55,6 +55,12 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     assert.equal(relabelled.code, 2)
     assert.match(relabelled.err, /--resume takes no --id/)
     // An image is named by its name in the image store, one this computer keeps: never a path.
+    // Nobody asked for a run a row started: said with the row, and of a new run nobody's words called for.
+    for (const argv of [['--scheduled'], ['--row', 'reply', '--called-by', 'rom', '--scheduled'], ['--resume', '2026-09-17T20-00-00-000Z', '--row', 'reply', '--scheduled']]) {
+      const unasked = await run(repo, 'run', 'go on', ...argv)
+      assert.equal(unasked.code, 2, argv.join(' '))
+      assert.match(unasked.err, /--scheduled says, with --row and no --called-by, that nobody asked for a new run/)
+    }
     const pathed = await run(repo, 'run', 'What does it say?', '--image', '/etc/passwd')
     assert.equal(pathed.code, 2)
     assert.match(pathed.err, /--image names a PNG, JPEG, GIF or WebP image of the image store/)
