@@ -10,6 +10,10 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, 
  * (`for`). The run reads the issue once and comments with one of three answers: it fixes it now, a
  * ticket is made, or a question back.
  *
+ * Only an issue someone who can write to the project opened starts a run: only they start a session,
+ * which is theirs. An outsider's issue starts nothing; once a maintainer calls the agent there,
+ * `reply` starts a session, the caller's.
+ *
  * New is opened since the row was switched on on this machine (`since`), and still open. Left out:
  * - an issue a run of this machine is for, from any row: answered already, or a maintainer called
  *   the agent there and `reply` started a run for it;
@@ -128,9 +132,9 @@ const seenByOthers = (issue: Node): boolean => {
 }
 
 /**
- * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since`, none a run of
- * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered or took, or that a
- * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
+ * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
+ * someone who can write to the project, none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
+ * accounts opened or an agent answered or took, or that a maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = []): NewIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
@@ -141,10 +145,10 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && callIn(body, callable(agents, people)) !== undefined)) return []
+    if (!maintainer(issue) || byAgent(issue, agents) || seenByOthers(issue) || callIn(body, callable(agents, people)) !== undefined) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
-    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.`, ...(by !== undefined ? { by } : {}) }]
+    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}) }]
   })
 }
 

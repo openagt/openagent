@@ -56,13 +56,13 @@ test('issues lists the open issues opened since --since, as the account the run 
   try {
     assert.equal((await run(dir, ['issues'])).code, 2)
     const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
-    const issue = (number: number, createdAt: string) => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'NONE', comments: { nodes: [] } })
+    const issue = (number: number, createdAt: string) => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'COLLABORATOR', comments: { nodes: [] } })
     const gh: GhRunner = async (args, _cwd, env) => {
       asked.push({ args, env })
       return JSON.stringify({ data: { repository: { issues: { nodes: [issue(9, '2026-10-09T10:05:00Z'), issue(8, '2026-10-09T09:00:00Z')] } } } })
     }
     const listed = await run(dir, ['issues', '--since', '2026-10-09T10:00:00Z'], { gh })
-    assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani.', by: 'dani', guest: true }]])
+    assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', guest: true }]])
     assert.equal(asked[0]?.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
     const failed = await run(dir, ['issues', '--since', '2026-10-09T10:00:00Z'], { gh: async () => { throw new Error('gh: not logged in') } })
     assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: not logged in' }])
