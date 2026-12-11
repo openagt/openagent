@@ -35,6 +35,20 @@ describe('what the bar offers for the run’s request', () => {
     expect(prPresses({})).toEqual({})
   })
 
+  test("a conflict or a failed check nothing hands the agent yet: its fix first, its merge under the arrow, who merges in the merge's hover alone", () => {
+    const failed = prPresses({ pr: PR, merge: true, mergeAs: 'octo', fix: { failed: 2 } })
+    expect(failed['fix-pr']).toEqual({ label: 'Fix checks', title: 'Asks the agent to fix the failed checks', rank: 10 })
+    expect(failed['merge-pr']).toEqual({ title: 'Merges PR #7 as @octo now, or once its checks pass', rank: 20 })
+    expect(prPresses({ pr: PR, merge: true, fix: { failed: 1 } })['fix-pr']?.title).toBe('Asks the agent to fix the failed check')
+    const conflict = prPresses({ pr: PR, merge: true, conflictsWith: 'main', fix: { conflictsWith: 'main', failed: 0 } })
+    expect(conflict['fix-pr']).toEqual({ label: 'Fix conflict', title: 'Asks the agent to fix the conflict with main', rank: 10 })
+    expect(conflict['merge-pr']).toEqual({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 })
+    expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main', fix: { conflictsWith: 'main', failed: 1 } })['fix-pr']).toMatchObject({ label: 'Fix PR', title: 'Asks the agent to fix the conflict with main and the failed check' })
+    expect(prPresses({ pr: PR, merge: true, mergeOnGithub: { note: 'no account may merge', why: 'Why.' }, fix: { failed: 1 } })['merge-pr']).toEqual({ label: 'Merge on GitHub', href: PR.url, title: 'Why.', rank: 20 })
+    // `/reply` hands it, or a press asked it already: no fix (the read says none).
+    expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main' })['fix-pr']).toBeUndefined()
+  })
+
   test('under the arrow of an open request, whatever it needs: its page on GitHub, and its Close, in the danger colour and asked first', () => {
     for (const read of [{ pr: PR, merge: true as const }, { pr: PR, update: true as const }, { pr: PR, armed: true as const }]) {
       const offered = prPresses(read)
@@ -59,6 +73,7 @@ describe('the presses', () => {
     if (name === 'openPr') return { ok: true, output: { ok: true, said: 'Opened PR #7.', number: 7 } }
     if (name === 'closePr') return { ok: true, output: { ok: true, said: 'Closed PR #7.' } }
     if (name === 'mergePr') return { ok: true, output: { ok: true, said: 'Merged PR #7.' } }
+    if (name === 'fixPr') return { ok: true, output: { ok: true } }
     if (name === 'home') return { ok: true, output: { url: 'https://github.com/o/r' } }
     if (name === 'repositoryOffer') return { ok: true, output: { repository: 'octo/shop' } }
     return { ok: false, error: `no ${name} here` }
@@ -71,7 +86,7 @@ describe('the presses', () => {
     read = { open: { pushed: true, branch: 'agent/fix' } }
     const on = { projectId: 'p1', agentId: 'r1' }
     const offers = await Promise.all(handoffActions.map(one => one.offer!(host, on)))
-    expect(offers.map(offer => offer?.rank)).toEqual([30, 40, undefined, undefined, undefined, undefined])
+    expect(offers.map(offer => offer?.rank)).toEqual([30, 40, undefined, undefined, undefined, undefined, undefined])
     expect(call.mock.calls.filter(([, name]) => name === 'pullRequest')).toEqual([['p1', 'pullRequest', { agentId: 'r1' }]])
     await action('draft-pr').offer!(host, { ...on, repo: 'docs' })
     expect(call).toHaveBeenLastCalledWith('p1', 'pullRequest', { agentId: 'r1', repo: 'docs' })
@@ -92,6 +107,16 @@ describe('the presses', () => {
     expect(call).toHaveBeenLastCalledWith('p1', 'mergePr', { agentId: 'r1', pr: 2515 })
     await action('close-pr').run!(host, on)
     expect(call).toHaveBeenLastCalledWith('p1', 'closePr', { agentId: 'r1', pr: 2515 })
+  })
+
+  test("Fix asks the agent to fix the request the row is of, by its address", async () => {
+    read = { pr: { ...PR, number: 2515, url: 'https://github.com/o/r/pull/2515' }, merge: true, fix: { failed: 1 } }
+    const on = { projectId: 'p1', agentId: 'r1', pr: 2515 }
+    expect(await action('fix-pr').offer!(host, on)).toMatchObject({ label: 'Fix checks', rank: 10 })
+    expect(await action('fix-pr').run!(host, on)).toEqual({ ok: true })
+    expect(call).toHaveBeenLastCalledWith('p1', 'fixPr', { agentId: 'r1', url: 'https://github.com/o/r/pull/2515' })
+    read = {}
+    expect(await action('fix-pr').run!(host, on)).toEqual({ ok: false, error: 'This session has no pull request to fix.' })
   })
 
   test("an open request's Close closes the run's request, or a copy's", async () => {

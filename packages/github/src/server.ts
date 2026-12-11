@@ -182,14 +182,31 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
   host.pullRequestsRead(requestsRead())
   if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
   if (!offered.merge || !offered.pr) return offered
+  // What it needs fixed first, when nothing hands it to the agent yet: the bar's first press asks it.
+  const fix = await fixOf(host, agentId, run, offered.pr.url)
+  const withFix = fix !== undefined ? { ...offered, fix } : offered
   // A request that conflicts with the branch it goes into cannot merge: its press says why, greyed.
   const conflictsWith = checksRead(offered.pr.url)?.conflictsWith
-  if (conflictsWith !== undefined) return { ...offered, conflictsWith }
+  if (conflictsWith !== undefined) return { ...withFix, conflictsWith }
   // Who merges: named beside the press, or none here, and the press sends the person to GitHub.
   const merger = await mergerOf(read?.at.cwd ?? earlier?.cwd ?? host.root, host.caller).catch(() => undefined)
-  if (merger === undefined) return offered
-  return 'login' in merger ? { ...offered, mergeAs: merger.login } : { ...offered, mergeOnGithub: noMergerWords(merger, offered.pr.number) }
+  if (merger === undefined) return withFix
+  return 'login' in merger ? { ...withFix, mergeAs: merger.login } : { ...withFix, mergeOnGithub: noMergerWords(merger, offered.pr.number) }
 })
+
+/**
+ * What the run's open request at `url` needs fixed, as its checks were last read: its conflict and
+ * how many checks failed. None when it needs nothing, or when the agent has it already: `/reply`
+ * hands it to it by itself, or a press here asked it (the checks' hover says so, as this does).
+ */
+async function fixOf(host: RpcHost, agentId: string, run: RunFound | undefined, url: string): Promise<PrHandoff['fix']> {
+  const read = checksRead(url)
+  const failed = (read?.checks ?? []).filter(check => check.state === 'failed').length
+  const conflictsWith = read?.conflictsWith
+  if (failed === 0 && conflictsWith === undefined) return undefined
+  if (fixAskedOf(agentId, run) === url || (await replyHands(host, run, url).catch(() => false))) return undefined
+  return { failed, ...(conflictsWith !== undefined ? { conflictsWith } : {}) }
+}
 
 /** One of the run's requests other than the one its work is on now, by its number: the project's (its earlier ones), or its copy `repo`'s. */
 async function earlierPr(host: RpcHost, agentId: string, run: RunFound | undefined, repo: string | undefined, pr: number): Promise<EarlierPrRead | undefined> {
@@ -519,10 +536,15 @@ async function replyHands(host: RpcHost, run: RunFound | undefined, url: string)
 export const checksHelp = read(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<ChecksHelp> => {
   if (!isRunId(agentId) || typeof url !== 'string') return { reply: false, asked: false }
   const run = await host.run(agentId)
+  return { reply: await replyHands(host, run, url).catch(() => false), asked: fixAskedOf(agentId, run) === url }
+})
+
+/** The request a press here asked the run to fix, while it is taken to be on it: starting, or working since. */
+function fixAskedOf(agentId: string, run: RunFound | undefined): string | undefined {
   const asked = fixAsked.get(agentId)
   if (asked !== undefined && !isWorking(run?.record?.status) && Date.now() - asked.at > FIX_STARTING_MS) fixAsked.delete(agentId)
-  return { reply: await replyHands(host, run, url).catch(() => false), asked: fixAsked.get(agentId)?.url === url }
-})
+  return fixAsked.get(agentId)?.url
+}
 
 /**
  * Ask the run to fix its request: it goes on with its conflict with the branch it goes into and each

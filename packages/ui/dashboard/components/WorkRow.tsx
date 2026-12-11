@@ -34,6 +34,13 @@ export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefin
 export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 
 /**
+ * Whether a row's next step is drawn as its icon, its words its hover and its arrow's list (his pick
+ * D of the mock, 12-11): on a row with a pull request in the Activity panel, where the repo, its
+ * number, its checks' mark and its count leave no room for words beside them on one line.
+ */
+export const StepAsIcon = createContext(false)
+
+/**
  * The class of words a row's next step says beside its press (`HandoffOffers`): no width of their
  * own, they fill what the row has left and are cut there, so they never push the repo's name out or
  * draw over what it holds.
@@ -44,6 +51,7 @@ export const NOTE_CLASS = 'w-0 min-w-0 flex-1 truncate'
  * One repo's row, as Claude Code's Changes rows: a mark (a pull request's, in its state's colour,
  * else a change's), the repo's name in grey, its pull request's number, what its branch holds
  * (+N −N), and at its end the next step. Its request's checks have a mark of their own after its number (`pr.checks`). Every row has this one shape, so their presses line up.
+ * In the Activity panel a row with a pull request is one line: its step is its icon (`StepAsIcon`), its gaps 8 and 4.
  * The branch and the folder are its name's hover. With a pull request, the mark, the name and the number are one
  * link to it, whose hover says the request's title and state first, and a request merged or closed
  * says "Merged" or "Closed" at the row's end when it has no step, nor words, of its own.
@@ -84,23 +92,26 @@ export function WorkRow({
   const openChanges = useContext(OpenChanges)
   const checksOf = useContext(PrChecksAt)
   const nameClass = cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')
+  // A row with a request in the Activity panel: one line, its step its icon.
+  const asIcon = pr !== undefined && !onLine
   const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
     <div data-work-row {...(pr ? { 'data-pr-url': pr.url } : {})} {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
       {/* When the repo, its request and its count do not fit beside the press, the press goes on a line of its own
-          under them (#2686): cut to the room it left, the name was a sliver of its first letter. */}
-      <div className={cn('flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 rounded-md text-sm', onLine ? 'gap-x-2' : '-mx-1.5 px-1.5 hover:bg-accent')}>
+          under them (#2686): cut to the room it left, the name was a sliver of its first letter. A row whose step is its
+          icon stays one line: the icon leaves the name its room, and only what a press said, a refusal, goes under. */}
+      <div className={cn('flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-sm', !onLine && '-mx-1.5 px-1.5 hover:bg-accent')}>
         {!pr && <Mark className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
         {/* The repo, its request and what its branch holds take their own width; the words beside the press have
             what is left. A name wider than the whole row is cut, and nothing is drawn over anything else. */}
-        <div className="flex min-w-0 shrink items-center gap-2">
+        <div className={cn('flex min-w-0 items-center', asIcon ? 'flex-1 basis-0 gap-1' : 'shrink gap-2')}>
           {pr ? (
             <>
               <Tooltip>
                 {/* The mark, the repo's name and the request's number are one link to the request: all that names
                     it, so a name cut to one letter still leads there. */}
                 <TooltipTrigger
-                  render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className={cn('focus-ring group/pr flex min-w-0 items-center rounded-sm', onLine ? 'gap-2' : 'gap-3')} />}
+                  render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className="focus-ring group/pr flex min-w-0 items-center gap-2 rounded-sm" />}
                 >
                   <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
                   <span className="flex min-w-0 items-center gap-2">
@@ -149,9 +160,9 @@ export function WorkRow({
         {/* What it says beside its press has no width of its own (`NOTE_CLASS`) and gives way first; its press keeps its own, on a line of its own when it must.
             A request merged or closed says so where its step would be, while nothing else stands there: the word is drawn only as the span's one child. */}
         {(actions || ended) && (
-          <span className="flex flex-1 items-center justify-end gap-2 empty:hidden">
+          <span className={cn('flex items-center justify-end gap-2 empty:hidden', asIcon ? 'flex-initial' : 'flex-1')}>
             {ended && <span className="hidden text-xs text-muted-foreground only:inline">{ended}</span>}
-            {actions}
+            <StepAsIcon.Provider value={asIcon}>{actions}</StepAsIcon.Provider>
           </span>
         )}
       </div>
