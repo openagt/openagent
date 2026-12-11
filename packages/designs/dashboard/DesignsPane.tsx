@@ -19,7 +19,7 @@ import {
   useModuleHost,
   type UiPaneProps,
 } from '@openagt/ui/module'
-import { statusWords, type DesignFrom, type ListedDesign } from '../src/design.js'
+import { statusWords, type DesignRead } from '../src/design.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
@@ -48,31 +48,31 @@ export function DesignsPane({ projectId, agentId, activity }: UiPaneProps) {
 function SessionDesigns({ projectId, agentId, activity }: { projectId: string; agentId: string; activity: number | undefined }) {
   const host = useModuleHost()
   const working = useWorking(host, projectId, agentId)
-  const { value, state } = usePolled<{ from: DesignFrom | 'gone'; designs: ListedDesign[] }>(
+  const { value: designs, state } = usePolled<DesignRead[]>(
     () => designsClient(host).session(projectId, { agentId }),
-    { from: 'gone', designs: [] },
+    [],
     working ? READ_EVERY_MS : 15_000,
     [projectId, agentId, activity],
     { remember: `designs:pane:${projectId}:${agentId}` },
   )
   const [picked, setPicked] = useState<string | undefined>(undefined)
-  const shown = value.designs.find(design => design.folder === picked) ?? value.designs[0]
+  const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
-  if (!shown) return <PaneNote>{value.from === 'gone' ? 'This session’s files are not on this computer.' : 'This session has made no design yet. Ask its agent for a mock.'}</PaneNote>
+  if (!shown) return <PaneNote>This session has made no design yet. Ask its agent for a mock.</PaneNote>
   const made = shown.design
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneTitle>
-        <DesignPicker designs={value.designs} shown={shown} onPick={setPicked} />
+        <DesignPicker designs={designs} shown={shown} onPick={setPicked} />
       </PaneTitle>
       <PaneActions>
         <a
-          href={host.pageHref('designs', designPath(shown.folder, agentId), projectId)}
+          href={host.pageHref('designs', designPath(shown.folder), projectId)}
           onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
-            host.openPage('designs', designPath(shown.folder, agentId), projectId)
+            host.openPage('designs', designPath(shown.folder), projectId)
           }}
           className="focus-ring flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-xs whitespace-nowrap text-primary hover:underline"
         >
@@ -84,7 +84,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
         <DesignCanvas
           design={made}
           written={shown.written}
-          at={{ projectId, session: agentId, folder: shown.folder }}
+          at={{ projectId, folder: shown.folder }}
           writing={working ? writingBoard(shown)?.file : undefined}
           fitKey={shown.folder}
           className="flex-1"
@@ -97,7 +97,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
 }
 
 /** The design shown, by its title and where it stands; with several, a menu of the others. */
-function DesignPicker({ designs, shown, onPick }: { designs: ListedDesign[]; shown: ListedDesign; onPick: (folder: string) => void }) {
+function DesignPicker({ designs, shown, onPick }: { designs: DesignRead[]; shown: DesignRead; onPick: (folder: string) => void }) {
   const title = shown.design?.title ?? shown.folder
   const badge = shown.design && <Badge tone={statusTone(shown.design)}>{statusWords(shown.design)}</Badge>
   if (designs.length < 2)

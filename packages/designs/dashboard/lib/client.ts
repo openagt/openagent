@@ -7,11 +7,9 @@ import type * as Server from '../../src/server.js'
 
 export const designsClient = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof Server>(host)
 
-/** A board's file, as the reads name it: where its design was read from, and the mark its file had. */
+/** A board's file, as the reads name it: its project and design, and the mark its file had. */
 export interface BoardAt {
   projectId: string
-  /** The session it was read from; none for the project's folder. */
-  session?: string | undefined
   folder: string
   file: string
   /** The mark the file had when its design was read: a new one reads it again. None: not written yet. */
@@ -24,11 +22,11 @@ const HTMLS_MAX = 200
 
 /** A board's HTML, read once per mark; `null` when it is not there. */
 export function boardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt): Promise<string | null> {
-  const key = JSON.stringify([at.projectId, at.session ?? '', at.folder, at.file, at.stamp ?? ''])
+  const key = JSON.stringify([at.projectId, at.folder, at.file, at.stamp ?? ''])
   let html = htmls.get(key)
   if (!html) {
     html = designsClient(host)
-      .board(at.projectId, { folder: at.folder, file: at.file, ...(at.session !== undefined ? { session: at.session } : {}) })
+      .board(at.projectId, { folder: at.folder, file: at.file })
       .then(read => read?.html ?? null)
     // A read that failed is asked again by the next one.
     html.catch(() => htmls.delete(key))
@@ -41,7 +39,7 @@ export function boardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt): Promise<
 /** A board's HTML as it is read: the last one read stays while a newer one is read, so a board being rewritten does not blink. */
 export function useBoardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt | undefined): string | null | undefined {
   const [html, setHtml] = useState<string | null | undefined>(undefined)
-  const key = at === undefined || at.stamp === undefined ? undefined : JSON.stringify([at.projectId, at.session ?? '', at.folder, at.file, at.stamp])
+  const key = at === undefined || at.stamp === undefined ? undefined : JSON.stringify([at.projectId, at.folder, at.file, at.stamp])
   useEffect(() => {
     if (at === undefined || at.stamp === undefined) return setHtml(undefined)
     let live = true

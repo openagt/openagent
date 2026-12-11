@@ -64,13 +64,13 @@ const DISTRIBUTION: DashboardDistribution = [
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit', for: 'computer' },
-  // designs, an experimental plugin that starts off: the mocks and designs agents make, in the
-  // project's repository (`designs/`), with the Designs page and a Designs tab beside a session.
-  { package: '@openagt/designs', for: 'computer' },
   // The plugins kept per project: ask starts on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
   { package: '@openagt/logs' },
   { package: '@openagt/tickets' },
+  // designs, experimental: the mocks and designs agents make, kept in the project's data on this
+  // computer, with the Designs page and a Designs tab beside a session.
+  { package: '@openagt/designs' },
   { package: '@openagt/queue' },
   { package: '@openagt/browser' },
   { package: '@openagt/scheduled-agents' },

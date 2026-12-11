@@ -25,10 +25,10 @@ test("the distribution's modules load from its own install, the store's and the 
     'ui-renderer-mermaid',
     'host-claude-web',
     'usage-limit',
-    'designs',
     'ask',
     'logs',
     'tickets',
+    'designs',
     'queue',
     'browser',
     'scheduled-agents',
@@ -44,7 +44,7 @@ test("the distribution's modules load from its own install, the store's and the 
   assert.equal(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
   assert.equal(modules!.find(entry => entry.module.name === 'host-claude-web')?.module.plugin?.scope, 'computer', 'host-claude-web is kept per computer: its browser and its token are this computer\'s')
   assert.equal(modules!.find(entry => entry.module.name === 'usage-limit')?.module.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
-  assert.equal(modules!.find(entry => entry.module.name === 'designs')?.module.plugin?.scope, 'computer', 'designs is kept per computer: switched on for every project of this computer')
+  assert.equal(modules!.find(entry => entry.module.name === 'designs')?.module.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
   assert.equal(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin?.scope, 'project', 'host-github-actions is kept per project')
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
 })

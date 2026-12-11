@@ -14,7 +14,7 @@ const context = { files: new Set<string>(), toggle: () => {} }
 
 describe('the Designs tab beside a session', () => {
   test('says so while the session has made no design', async () => {
-    renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, designsHost(name => (name === 'session' ? { from: 'checkout', designs: [] } : null)))
+    renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, designsHost(name => (name === 'session' ? [] : null)))
     expect(await screen.findByText(/This session has made no design yet/)).toBeTruthy()
   })
 
@@ -25,8 +25,8 @@ describe('the Designs tab beside a session', () => {
     expect(host.openPage).toHaveBeenCalledWith('designs', [], 'p')
   })
 
-  test('reads the session’s designs, in its checkout', async () => {
-    const host = designsHost(name => (name === 'session' ? { from: 'checkout', designs: [listed('2026-12-11_cart', { title: 'Cart' }, { from: 'checkout', session: 'run-1' })] } : null))
+  test('reads the designs the session made', async () => {
+    const host = designsHost(name => (name === 'session' ? [listed('2026-12-11_cart', { title: 'Cart', session: 'run-1' })] : null))
     renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, host)
     expect(await screen.findByRole('application', { name: /Cart: its boards on a canvas/ })).toBeTruthy()
     expect(host.call).toHaveBeenCalledWith('p', 'session', { agentId: 'run-1' })

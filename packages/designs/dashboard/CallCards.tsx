@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { usePolled, useModuleHost, type UiCallProps } from '@openagt/ui/module'
-import { DESIGN_FILE, putsIn, type ListedDesign } from '../src/design.js'
+import { DESIGN_FILE, putsIn, type DesignRead } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
@@ -20,28 +20,28 @@ export function designsPut(calls: UiCallProps['calls']): string[] {
   return folders
 }
 
-export function DesignCallCards({ projectId, agentId, working, calls }: UiCallProps) {
+export function DesignCallCards({ projectId, working, calls }: UiCallProps) {
   const folders = designsPut(calls)
   if (folders.length === 0) return null
   return (
     <div className="mt-2 flex flex-col gap-2">
       {folders.map(folder => (
-        <DesignCallCard key={folder} projectId={projectId} agentId={agentId} working={working} folder={folder} />
+        <DesignCallCard key={folder} projectId={projectId} working={working} folder={folder} />
       ))}
     </div>
   )
 }
 
-function DesignCallCard({ projectId, agentId, working, folder }: { projectId: string; agentId: string; working: boolean; folder: string }) {
+function DesignCallCard({ projectId, working, folder }: { projectId: string; working: boolean; folder: string }) {
   const host = useModuleHost()
-  const { value: read } = usePolled<ListedDesign | null | undefined>(
-    () => designsClient(host).design(projectId, { folder, session: agentId }),
+  const { value: read } = usePolled<DesignRead | null | undefined>(
+    () => designsClient(host).design(projectId, { folder }),
     undefined,
     working ? 3_000 : null,
-    [projectId, agentId, folder, working],
-    { remember: `designs:card:${projectId}:${agentId}:${folder}` },
+    [projectId, folder, working],
+    { remember: `designs:card:${projectId}:${folder}` },
   )
-  const path = designPath(folder, agentId)
+  const path = designPath(folder)
   const made = read?.design
   return (
     <a
@@ -54,7 +54,7 @@ function DesignCallCard({ projectId, agentId, working, folder }: { projectId: st
       className="focus-ring group flex max-w-md items-center gap-3 rounded-lg bg-card p-2 font-sans shadow-sm ring-1 ring-hairline hover:ring-hairline-strong"
     >
       {made && read ? (
-        <MiniDesign design={made} written={read.written} at={{ projectId, session: agentId, folder }} padding={6} className="h-16 w-24 shrink-0 rounded-md ring-1 ring-hairline" />
+        <MiniDesign design={made} written={read.written} at={{ projectId, folder }} padding={6} className="h-16 w-24 shrink-0 rounded-md ring-1 ring-hairline" />
       ) : (
         <div className="h-16 w-24 shrink-0 rounded-md bg-muted" />
       )}

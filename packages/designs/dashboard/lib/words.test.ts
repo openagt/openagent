@@ -26,10 +26,11 @@ describe('a design in words', () => {
     expect(askedWords(undefined)).toBeUndefined()
   })
 
-  test('the addresses of the page: the list, a design of the project, one a session holds', () => {
+  test('the addresses of the page: the list, and a design of the project', () => {
     expect(routeOf(null, [])).toEqual({ view: 'list' })
     expect(routeOf('p', ['2026-12-11_cart'])).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart' })
-    expect(routeOf('p', designPath('2026-12-11_cart', 'run-1'))).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart', session: 'run-1' })
+    expect(routeOf('p', designPath('2026-12-11_cart'))).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart' })
+    expect(routeOf('p', ['session', 'run-1', '2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf(null, ['2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf('p', ['nope'])).toEqual({ view: 'unknown' })
   })
@@ -39,7 +40,6 @@ describe('a design in words', () => {
       folder,
       design: { title, status, boards: [], ...more },
       written: {},
-      from: 'project',
       projectId: 'p',
       projectName: 'shop',
     })
@@ -54,10 +54,10 @@ describe('a design in words', () => {
   test('the chat’s card is of each design whose design.json a row put, once, and none for a put that failed', () => {
     expect(
       designsPut([
-        { command: "designs put designs/2026-12-11_cart/design.json <<'EOF'" },
-        { command: 'designs put designs/2026-12-11_cart/a.html < a.html' },
-        { command: 'designs put designs/2026-12-11_cart/design.json < d.json' },
-        { command: 'designs put designs/2026-12-11_other/design.json < d.json', failed: true },
+        { command: "designs put 2026-12-11_cart/design.json <<'EOF'" },
+        { command: 'designs put 2026-12-11_cart/a.html < a.html' },
+        { command: 'designs put 2026-12-11_cart/design.json < d.json' },
+        { command: 'designs put 2026-12-11_other/design.json < d.json', failed: true },
       ]),
     ).toEqual(['2026-12-11_cart'])
   })

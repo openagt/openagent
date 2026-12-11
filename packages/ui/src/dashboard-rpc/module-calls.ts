@@ -17,16 +17,15 @@ export type { ModuleCallResult } from '../dashboard/module-host.js'
 
 /**
  * Call function `name` of a module's server part in one project (`@openagt/hooks/rpc`): how a
- * module's browser part reads, or changes, what a command cannot answer fast enough: a module of
- * the project's, or of the computer's, which every project has. Refused for an unknown project, a
- * package that is neither, and a module with no server part. With `null` for
+ * module's browser part reads, or changes, what a command cannot answer fast enough. Refused for
+ * an unknown project, a package that is not a module of that project, and a module with no server
+ * part. With `null` for
  * the project, it is a call of a package that is this computer's ({@link callComputerModule}).
  */
 export async function callModule(projectId: string | null, pkg: string, name: string, input: unknown): Promise<ModuleCallResult> {
   if (projectId === null) return callComputerModule(pkg, name, input)
   const root = await resolveProjectPath(projectId)
-  // A module of the computer's is every project's too: called in one, it reads that project (designs').
-  const module = root ? ((await findProjectModule(root, pkg).catch(() => undefined)) ?? (await findComputerModule(pkg).catch(() => undefined))) : undefined
+  const module = root ? await findProjectModule(root, pkg).catch(() => undefined) : undefined
   if (!root) return { ok: false, error: 'unknown project' }
   if (!module) return { ok: false, error: `${pkg} is no module of this project` }
   if (!module.server) return { ok: false, error: `${pkg} has no server part` }
