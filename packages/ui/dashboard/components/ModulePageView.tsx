@@ -45,12 +45,15 @@ export function projectsHaving(ids: readonly string[], projects: readonly Projec
   })
 }
 
-/** One module page in the main pane (#1774): the page, given the projects that have its package and the picked one, in its slot. */
+/**
+ * One module page in the main pane (#1774): the page, given the projects that have its package (a
+ * module of the computer's: every one handed in, as every project has it) and the picked one, in its slot.
+ */
 export function ModulePageView({ page, projects, projectId, path }: { page: MountedView<'app.page'>; projects: ProjectSummary[]; projectId: string | null; path: string[] }) {
   const Page = page.View
   return (
     <ModuleSlot key={page.id} package={page.package} label={`${page.label} page`}>
-      <Page projects={projectsHaving(page.projects, projects)} projectId={projectId} path={path} />
+      <Page projects={projectsHaving(page.computer ? projects.map(project => project.id) : page.projects, projects)} projectId={projectId} path={path} />
     </ModuleSlot>
   )
 }

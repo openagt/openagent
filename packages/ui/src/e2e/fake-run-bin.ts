@@ -30,7 +30,10 @@
 //             reply, by their whole paths and by their names, beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex;
 //   "scratch" the run's coding agent keeps a log and a screenshot in its session's scratch folder,
-//             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path.
+//             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
+//   "design"  the run's coding agent puts a design with the designs command, its design.json first,
+//             then its boards one by one, as the designs skill asks; with "unfinished", it waits for
+//             `<checkout>/.openagent/go` before its last board, so it is certainly still writing it.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { spawn } from 'node:child_process'
@@ -42,6 +45,7 @@ import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
 import { agentBranchName, attachCheckout, createCheckout, openScratch, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { givenSkills } from '@openagt/skills'
+import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
 const FAKE_SESSION = 'fake-session'
@@ -363,7 +367,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (pictures) lastText = await showImages(prompt, log, checkout, extras)
     const scratches = prompt.includes('scratch') && !continued
     if (scratches) lastText = await keepScratch(prompt, log, id, extras)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    const designs = prompt.includes('design') && !continued
+    if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }
@@ -384,6 +390,40 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   if (status === 'paused') await parkForRestart(repo, id, [])
   else if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
   await releaseRunLock(repo, id, process.pid)
+}
+
+/**
+ * What a `design` run's coding agent does: says what it draws, puts the design's design.json with
+ * the designs command, then each board, a moment apart, as a person watches them fill in; with
+ * `unfinished`, its last board waits for `go` in the run's own folder.
+ */
+async function drawDesign(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
+  const folder = `${new Date().toISOString().slice(0, 10)}_${CART_DESIGN.slug}`
+  const dir = join(checkout, 'designs', folder)
+  await mkdir(dir, { recursive: true })
+  await log.record(startEvent(prompt, extras))
+  await log.record({ type: 'text', text: 'I’m drawing four layouts of the cart page in a design, one board each. You can watch them fill in on the right.' })
+  const json = designJsonOf({ ...CART_DESIGN, facts: { ...CART_DESIGN.facts, made: new Date().toISOString(), session: id } })
+  const put = `designs put designs/${folder}/design.json <<'EOF'`
+  await log.record({ type: 'action', label: 'Bash', detail: put, whole: `${put}\n${json}EOF`, summary: 'Put the design', id: 'toolu_design' })
+  await writeFile(join(dir, 'design.json'), json)
+  await log.record({ type: 'output', id: 'toolu_design', text: JSON.stringify({ ok: true, file: `designs/${folder}/design.json` }) })
+  for (const [at, board] of CART_DESIGN.boards.entries()) {
+    if (at === CART_DESIGN.boards.length - 1 && prompt.includes('unfinished')) {
+      while (!signal.aborted && !(await exists(join(checkout, OPENAGENT_DIR, 'go')))) {
+        if (!(await exists(checkout))) return ''
+        await sleep(50)
+      }
+      if (signal.aborted) return ''
+    } else await sleep(400)
+    const command = `designs put designs/${folder}/${board.file} < ${board.file}`
+    await log.record({ type: 'action', label: 'Bash', detail: command, summary: `Put board ${board.title}`, id: `toolu_board_${at}` })
+    await writeFile(join(dir, board.file), board.html)
+    await log.record({ type: 'output', id: `toolu_board_${at}`, text: JSON.stringify({ ok: true, file: `designs/${folder}/${board.file}` }) })
+  }
+  const said = `The design is in designs/${folder}: today’s cart, then A with the summary on the side, B with a free shipping bar, and C with big pictures.`
+  await log.record({ type: 'text', text: said })
+  return said
 }
 
 async function main(): Promise<void> {

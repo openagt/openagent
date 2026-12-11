@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { Checkout, LiveRow, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallRun, Checkout, LiveRow, OpenChange, OpenFile, RunCalls, runsCommand, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { ModulesContext, mountedOf } from '../lib/use-modules.js'
+import type { UiCallProps } from '@openagt/hooks/ui'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
@@ -528,4 +530,53 @@ test('a command that writes a file inline keeps the words the agent gave it: its
   const row = screen.getByRole('button', { name: 'Wrote the script' }).parentElement!
   expect(row.querySelector('[title]')).toBeNull()
   expect(row.textContent).toBe('Wrote the script')
+})
+
+describe("a module's card under a row of steps that ran its command (`chat.call`)", () => {
+  const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.command}${call.failed ? ' (failed)' : ''}`).join(' | ')}`}</p>
+  const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: [], computer: true }] } })
+  const steps: ToolStep[] = [
+    bash('designs put designs/2026-12-11_a/design.json < d.json'),
+    { type: 'action', label: 'Read', detail: '/repo/designs/2026-12-11_a/a.html' },
+    { type: 'action', label: 'Bash', detail: 'cd x && designs put designs/2026-12-11_a/a.html', output: { text: 'no', failed: true } },
+    bash('ls designs'),
+  ]
+
+  test("is drawn under the row, given the run and the row's commands that run it, each with whether it failed", () => {
+    render(
+      <ModulesContext.Provider value={modules}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
+          <ToolCalls steps={steps} />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getByText('run-1 working: designs put designs/2026-12-11_a/design.json < d.json | cd x && designs put designs/2026-12-11_a/a.html (failed)')).toBeTruthy()
+  })
+
+  test("is not drawn outside a run's chat, nor under a row that never ran the command", () => {
+    render(
+      <ModulesContext.Provider value={modules}>
+        <ToolCalls steps={steps} />
+      </ModulesContext.Provider>,
+    )
+    expect(screen.queryByText(/run-1/)).toBeNull()
+    cleanup()
+    render(
+      <ModulesContext.Provider value={modules}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+          <ToolCalls steps={[bash('ls designs'), bash('mydesigns put x')]} />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.queryByText(/run-1/)).toBeNull()
+  })
+
+  test('a command line runs a command when it names it as a word of its own, at the start of the line or of a command in it', () => {
+    expect(runsCommand('designs put x', 'designs')).toBe(true)
+    expect(runsCommand('cd a; designs list', 'designs')).toBe(true)
+    expect(runsCommand('(designs list)', 'designs')).toBe(true)
+    expect(runsCommand('ls designs/', 'designs')).toBe(false)
+    expect(runsCommand('mydesigns put', 'designs')).toBe(false)
+    expect(runsCommand('designs.sh', 'designs')).toBe(false)
+  })
 })

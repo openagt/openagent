@@ -18,7 +18,7 @@ import { AgentFeed } from './AgentFeed.js'
 import { ImageFiles, IssueLinks } from '../lib/markdown-links.js'
 import { inFilesPane } from '../lib/file-edits.js'
 import { useProjects } from '../lib/shell-projects.js'
-import { Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
+import { CallRun, Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
 import { ModuleSlot } from './ModulePageView.js'
@@ -437,7 +437,7 @@ export function AgentView({
         // Keyed by the run, as the rest of the page is not: what was opened in one agent's chat (its
         // turns, a run of its steps) is not open in the next one's, and each chat
         // opens at its own place, not where the one before was left.
-        <RunChat projectId={projectId} agentId={agentId} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
+        <RunChat projectId={projectId} agentId={agentId} working={working} issueLinks={issueLinks} onOpenFile={onOpenFile} imageFiles={imageFiles} onOpenChange={onOpenChange} checkout={workspace} calls={ranOn?.calls}>
         <AgentFeed
           key={agentId}
           events={chat}
@@ -475,9 +475,10 @@ export function AgentView({
  * What the rows of a run's chat are given of the run: where `#12` leads (`issueLinks`), what opens a file a step or an
  * image names, or a change, its checkout, how its coding agent says its calls, and the reads of what its calls hold back.
  */
-function RunChat({ projectId, agentId, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
+function RunChat({ projectId, agentId, working, issueLinks, onOpenFile, imageFiles, onOpenChange, checkout, calls, children }: {
   projectId: string
   agentId: string
+  working: boolean
   issueLinks: ((number: number) => string | undefined) | undefined
   onOpenFile: ((path: string) => void) | undefined
   imageFiles: ((path: string) => (() => void) | undefined) | undefined
@@ -493,9 +494,11 @@ function RunChat({ projectId, agentId, issueLinks, onOpenFile, imageFiles, onOpe
           <OpenChange.Provider value={onOpenChange}>
             <Checkout.Provider value={checkout}>
               <RunCalls.Provider value={calls}>
-                <CallDetailsOf projectId={projectId} agentId={agentId}>
-                  {children}
-                </CallDetailsOf>
+                <CallRun.Provider value={useMemo(() => ({ projectId, agentId, working }), [projectId, agentId, working])}>
+                  <CallDetailsOf projectId={projectId} agentId={agentId}>
+                    {children}
+                  </CallDetailsOf>
+                </CallRun.Provider>
               </RunCalls.Provider>
             </Checkout.Provider>
           </OpenChange.Provider>

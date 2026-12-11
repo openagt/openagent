@@ -15,6 +15,9 @@ import { ColouredLines, languageOf, Pieces, useHighlightedIn, type Piece } from 
 import { useImageStore } from '../lib/box-images.js'
 import { useNow } from '../lib/use-now.js'
 import { ImageViewer } from './ImageTiles.js'
+import { useViewsAt } from './Places.js'
+import { ModuleSlot } from './ModulePageView.js'
+import type { UiRunProps } from '@openagt/hooks/ui'
 
 /**
  * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
@@ -33,6 +36,12 @@ export const Checkout = createContext<string | undefined>(undefined)
  * Given by the agent's page when a module of its project has such a pane; without it there is no press.
  */
 export const OpenChange = createContext<((path: string) => void) | undefined>(undefined)
+
+/**
+ * The run whose chat the steps are in, given by the page of its run: what a module's card under a
+ * row of steps that ran its command is about (`chat.call`). Without it, no card is drawn.
+ */
+export const CallRun = createContext<UiRunProps | undefined>(undefined)
 
 /**
  * How the run's coding agent says its calls (`RunAgent.calls`), given by the page of its run: what
@@ -601,7 +610,39 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
           </div>
         ))}
       {pictures.length > 0 && <StepPictures pictures={pictures} />}
+      <CallCards calls={calls} />
     </div>
+  )
+}
+
+/** Whether a command line runs `command`: the word, at the start of the line or of a command in it. */
+export function runsCommand(line: string, command: string): boolean {
+  const word = command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?:^|[\\n;&|(\`])\\s*${word}(?:\\s|$)`).test(line)
+}
+
+/**
+ * The modules' cards under a row of steps (`chat.call`): each module's whose command one of the
+ * row's commands runs, given those commands, in the order run.
+ */
+function CallCards({ calls }: { calls: readonly ({ type: 'action' } & Call)[] }) {
+  const run = useContext(CallRun)
+  const views = useViewsAt('chat.call', run?.projectId)
+  if (!run || views.length === 0) return null
+  const lines = calls.flatMap(call => (call.detail !== undefined ? [{ command: call.whole ?? call.detail, failed: call.output?.failed === true }] : []))
+  return (
+    <>
+      {views.map(view => {
+        const ran = lines.filter(line => runsCommand(line.command, view.command)).map(line => ({ command: line.command, ...(line.failed ? { failed: true as const } : {}) }))
+        if (ran.length === 0) return null
+        const View = view.View
+        return (
+          <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label="card in the chat">
+            <View {...run} calls={ran} />
+          </ModuleSlot>
+        )
+      })}
+    </>
   )
 }
 

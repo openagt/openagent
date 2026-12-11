@@ -160,7 +160,7 @@ test("with no project added, the computer's modules are there and run their own 
   }
 })
 
-test("a module calls its own server part's functions, in its own project, which the function is given, or in a session with no project, which gives none; nothing else is called", async () => {
+test("a module calls its own server part's functions, in its own project (a module of the computer's in any), which the function is given, or in a session with no project, which gives none; nothing else is called", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-modules-read-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -172,12 +172,18 @@ test("a module calls its own server part's functions, in its own project, which 
         files: { 'w.js': 'export default {}', 's.mjs': `import { read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const where = read(async (host, input) => ({ root: host.root, project: await host.project(), input }))\n` },
       },
       logs: module('logs'),
+      // A module of the computer's: every project has it, so it is called in one too.
+      clock: {
+        manifest: { exports: { './dashboard': './w.js', './server': './s.mjs' } },
+        files: { 'w.js': 'export default {}', 's.mjs': `import { read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const where = read(async host => host.root)\n` },
+      },
     })
     const a = join(dir, 'a')
     await project(a)
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
 
-    await withDistribution(dir, ['@openagt/store-filesystem', 'reader', 'logs', '@openagt/ui-pane-files'], async () => {
+    await withDistribution(dir, ['@openagt/store-filesystem', 'reader', 'logs', '@openagt/ui-pane-files', { package: 'clock', for: 'computer' }], async () => {
+      assert.deepEqual(await callModule(projectId(a), 'clock', 'where', {}), { ok: true, output: a }, "a module of the computer's, called in a project, is given the project")
       assert.deepEqual(await callModule(projectId(a), 'reader', 'where', { path: 'x' }), { ok: true, output: { root: a, project: { id: projectId(a), name: 'a', dir: a }, input: { path: 'x' } } })
       assert.deepEqual(await callModule(SESSIONS_ID, 'reader', 'where', {}), { ok: true, output: { root: sessionsHome(), project: undefined, input: {} } })
       assert.deepEqual(await callModule(projectId(a), 'logs', 'where', {}), { ok: false, error: 'logs has no server part' })

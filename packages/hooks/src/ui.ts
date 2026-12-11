@@ -147,6 +147,12 @@ export interface UiPrChecksProps extends UiRunProps {
   pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined }
 }
 
+/** What a card under a row of a run's steps is given (`chat.call`): the run, and the command lines of the row that ran the card's command. */
+export interface UiCallProps extends UiRunProps {
+  /** Each command line of the row that names the card's command, in the order run, with whether it failed. */
+  calls: readonly { command: string; failed?: true }[]
+}
+
 /** What a strip above a run's chat is given: the run, and the host it runs on. */
 export interface UiRunNoticeProps extends UiRunProps {
   /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
@@ -403,6 +409,19 @@ export interface ViewPlaces {
   'chat.activity': { entry: { id: string; order?: number }; props: UiRunProps }
   /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
   'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
+  /**
+   * A card in a run's chat, under a row of the agent's steps that ran the module's command: what
+   * the command made, say (designs': a card of each design the agent put). Drawn only under a row
+   * one of whose commands names `command` as a word.
+   */
+  'chat.call': {
+    entry: {
+      id: string
+      /** The command whose runs the card is about, as it is typed: `designs`. */
+      command: string
+    }
+    props: UiCallProps
+  }
   /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**

@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'vitest'
+import { dotGap } from './dots.js'
+import { clampScale, fitView, MAX_SCALE, MIN_SCALE, panBy, percent, wheelAsk, zoomAt } from './viewport.js'
+
+const wheel = (deltaY: number, more: Partial<{ deltaX: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean }> = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, ...more })
+
+describe('the canvas’s pan and zoom', () => {
+  test('a zoom at the cursor keeps the canvas’s point under the cursor where it was', () => {
+    const view = { x: 40, y: -20, scale: 0.5 }
+    const zoomed = zoomAt(view, 300, 200, 2)
+    expect(zoomed.scale).toBe(1)
+    // The canvas's point under (300, 200) before: ((300 - 40) / 0.5, (200 + 20) / 0.5) = (520, 440).
+    expect(520 * zoomed.scale + zoomed.x).toBeCloseTo(300)
+    expect(440 * zoomed.scale + zoomed.y).toBeCloseTo(200)
+  })
+
+  test('the zoom stops at its bounds, and a pan moves the canvas by the screen’s pixels', () => {
+    expect(zoomAt({ x: 0, y: 0, scale: 3 }, 0, 0, 10).scale).toBe(MAX_SCALE)
+    expect(clampScale(0)).toBe(MIN_SCALE)
+    expect(panBy({ x: 1, y: 2, scale: 1 }, 10, -5)).toEqual({ x: 11, y: -3, scale: 1 })
+  })
+
+  test('a fit shows every board in the middle, with room around, never bigger than its size', () => {
+    const view = fitView({ x: 0, y: 0, w: 2680, h: 800 }, 1000, 600)
+    expect(view.scale).toBeCloseTo((1000 - 96) / 2680)
+    expect(view.x).toBeCloseTo(48)
+    expect(view.y).toBeCloseTo((600 - 800 * view.scale) / 2)
+    expect(fitView({ x: 100, y: 100, w: 200, h: 100 }, 1000, 600).scale).toBe(1)
+    expect(fitView({ x: 100, y: 100, w: 200, h: 100 }, 1000, 600, 1, 0).x).toBe(300)
+  })
+
+  test('a pinch and a mouse’s wheel zoom; a trackpad’s two fingers pan', () => {
+    expect('zoom' in wheelAsk(wheel(-10, { ctrlKey: true })) && (wheelAsk(wheel(-10, { ctrlKey: true })) as { zoom: number }).zoom).toBeGreaterThan(1)
+    expect((wheelAsk(wheel(100)) as { zoom: number }).zoom).toBeLessThan(1)
+    expect((wheelAsk(wheel(3, { deltaMode: 1 })) as { zoom: number }).zoom).toBeLessThan(1)
+    expect(wheelAsk(wheel(12.5, { deltaX: 4 }))).toEqual({ pan: { dx: -4, dy: -12.5 } })
+    expect(wheelAsk(wheel(30))).toEqual({ pan: { dx: -0, dy: -30 } })
+  })
+
+  test('the toolbar says the zoom in whole percents', () => {
+    expect(percent(0.624)).toBe('62%')
+  })
+})
+
+test('the dots stand 20 apart at 100%, and zoomed out never closer than 18: every other one goes', () => {
+  expect(dotGap(1)).toBe(20)
+  expect(dotGap(2)).toBe(40)
+  expect(dotGap(0.5)).toBe(20)
+  expect(dotGap(0.25)).toBe(20)
+  expect(dotGap(0.34)).toBeCloseTo(27.2)
+})

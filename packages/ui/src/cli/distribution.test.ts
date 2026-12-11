@@ -30,6 +30,7 @@ test("the dashboard runs the modules of the distribution handed down, and this c
     'ui-renderer-mermaid',
     'host-claude-web',
     'usage-limit',
+    'designs',
     'ask',
     'logs',
     'tickets',
