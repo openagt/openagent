@@ -99,7 +99,7 @@ export function AgentView({
   /** Whether the agent is still running; `null` while the daemon's list of agents has not been read, so it is not known yet. */
   live: boolean | null
   /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
-  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under'>>) | undefined
+  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under'>>) | undefined
   /** What the launcher said about this run as it started it: shown until the run's record says it. */
   picks?: StartPicks | undefined
   /** The session's own name — the same label the rail shows (#1030). It leads the action bar as
@@ -242,8 +242,8 @@ export function AgentView({
 
   // The run's pull request, the one its record names, as the list of runs marks it.
   const pr = useMemo(
-    () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}), ...(card.prDiff ? { diff: card.prDiff } : {}), ...(card.prChecks ? { checks: card.prChecks } : {}) } : undefined),
-    [card?.pr, card?.prState, card?.prTitle, card?.prDiff, card?.prChecks],
+    () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}), ...(card.prDiff ? { diff: card.prDiff } : {}), ...(card.prChecks ? { checks: card.prChecks } : {}), ...(card.prConflictsWith ? { conflictsWith: card.prConflictsWith } : {}) } : undefined),
+    [card?.pr, card?.prState, card?.prTitle, card?.prDiff, card?.prChecks, card?.prConflictsWith],
   )
   // The run's state after its name. The list of runs already says how an ended run ended and
   // whether its pull request merged, as its row in the sidebar shows, so the bar says that from
@@ -323,7 +323,7 @@ export function AgentView({
   const { column } = useActivityPlace()
   // Its pull requests, as its row in the sidebar marks them: the labels under the box turn with it.
   // Read again as those fields change, not at each poll's new card.
-  const prs = useMemo(() => runPrs(card ?? {}), [card?.pr, card?.prState, card?.prChecks, card?.earlierPrs, card?.copyPrs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const prs = useMemo(() => runPrs(card ?? {}), [card?.pr, card?.prState, card?.prChecks, card?.prConflictsWith, card?.earlierPrs, card?.copyPrs]) // eslint-disable-line react-hooks/exhaustive-deps
   const labels = useMemo(() => ({ projectId, agentId, working, prs }), [projectId, agentId, working, prs])
   // The step that waits, at the box: its label under the box, its card on it (NextStep).
   const step = useNextStep({ work, labels })

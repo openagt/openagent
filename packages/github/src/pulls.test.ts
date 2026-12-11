@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksOf, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { PullRequestRead } from '@openagt/hooks'
+import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksRead, pushedHead, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
 import type { GitHostFor, GitHostRequest, RequestsOutcome } from './pulls.js'
 
 // The dashboard's pull request reads (#1820), all through `github requests`: what is asked of it,
@@ -155,7 +160,7 @@ test('the open requests for the Human Queue: the first ask waits for them, the n
   await assert.rejects(cachedOpenPrs('/repo-open-never', () => Promise.reject(new Error('gh: not authenticated'))))
 })
 
-test("every open request's checks, in one read of their repository, go with how each request stands to the lists; read again within seconds while one is going, minutes once all ended", async () => {
+test("every open request's checks, in one read of their repository, go with how each request stands to the lists; read again within seconds while one is going, within half a minute once all ended", async () => {
   const open = { ...REQUEST, number: 31, url: 'https://github.com/o/checks/pull/31' }
   const merged = { ...REQUEST, number: 30, url: 'https://github.com/o/checks/pull/30', state: 'merged' as const }
   await prStates('/checks', fakeGitHost({ ok: true, requests: [open, merged] }).gitHost)
@@ -172,19 +177,113 @@ test("every open request's checks, in one read of their repository, go with how 
   const stop = onPrMoved(() => moved++)
   const t0 = Date.now()
   try {
-    await cachedChecks('/checks', 'o/checks', read)
+    await cachedChecks('/checks', 'o/checks', { read })
     assert.equal(reads, 1)
     assert.equal(moved, 1, 'checks read for the first time move the lists')
-    assert.equal(checksOf(open.url)?.[0]?.state, 'running')
+    assert.equal(checksRead(open.url)?.checks[0]?.state, 'running')
     const said = requestsRead()
     assert.deepEqual(said.find(pr => pr.url === open.url)?.checks, [{ name: 'test', state: 'running' }])
     assert.equal(said.find(pr => pr.url === merged.url)?.checks, undefined, 'a merged request has nothing to wait on')
     // Within the time a going check is read again in, it is not.
-    await cachedChecks('/checks', 'o/checks', read)
+    await cachedChecks('/checks', 'o/checks', { read })
     assert.equal(reads, 1)
     assert.ok(Date.now() - t0 < CHECKS_GOING_MS)
-    assert.ok(CHECKS_GOING_MS < 15_000 && CHECKS_ENDED_MS >= 60_000, "each of the dashboard's asks reads them again while one goes; seldom once all ended")
+    // A push made elsewhere starts new ones, which a page shows within about 30 s: one gh call per repository.
+    assert.ok(CHECKS_GOING_MS < 15_000 && CHECKS_ENDED_MS <= 30_000 - 10_000, "each of the dashboard's asks reads them again while one goes; every other once all ended")
   } finally {
     stop()
   }
+})
+
+/** What a background read of checks did settles: the asks answer at once and read again behind. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+
+test('a new head commit never keeps the old green mark: a newer read of the request, a push from a checkout here, or a press that pushed, each says no checks until GitHub says the new head, read again at once', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'checks-heads-'))
+  try {
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/o/heads.git'], { cwd: dir })
+    const pr = { ...REQUEST, number: 7, url: 'https://github.com/o/heads/pull/7', branch: 'agent-heads', head: 'aaa' }
+    await prStates(dir, fakeGitHost({ ok: true, requests: [pr] }).gitHost)
+    const passed = [{ name: 'test', state: 'passed' as const }]
+    const running = [{ name: 'test', state: 'running' as const }]
+    // GitHub's answer, as each read finds it: the head it says and its checks.
+    let github: { head: string; checks: { name: string; state: 'passed' | 'running' }[] } = { head: 'aaa', checks: passed }
+    let reads = 0
+    const read = async () => {
+      reads++
+      return [{ url: pr.url, head: github.head, branch: 'agent-heads', checks: github.checks }]
+    }
+    // origin's remote-tracking refs here, as a push from one of the project's checkouts moves them.
+    let origin = new Map([['agent-heads', 'aaa']])
+    const told: PullRequestRead[][] = []
+    let clock = Date.now()
+    const options = { read, refs: async () => origin, told: (prs: PullRequestRead[]) => void told.push(prs), now: () => clock }
+    const ask = async () => {
+      await cachedChecks(dir, undefined, options)
+      await settle()
+    }
+    const mark = () => checksRead(pr.url)?.checks.map(check => check.state)
+
+    await ask()
+    assert.deepEqual(mark(), ['passed'])
+    assert.equal(reads, 1)
+
+    // A push made elsewhere: the request read again says another head. Its old checks are none, and the next ask reads them.
+    await prStates(dir, fakeGitHost({ ok: true, requests: [{ ...pr, head: 'bbb' }] }).gitHost)
+    assert.deepEqual(mark(), [], 'the checks of a commit that is not its head any more')
+    assert.deepEqual(requestsRead().find(each => each.url === pr.url)?.checks, [], 'the lists are told none, never the old green')
+    github = { head: 'bbb', checks: running }
+    await ask()
+    assert.equal(reads, 2, 'read again at once, not when the last read ages out')
+    assert.deepEqual(mark(), ['running'])
+    assert.deepEqual(told.at(-1)?.find(each => each.url === pr.url)?.checks, running, 'a read in the background tells the lists itself')
+
+    github = { head: 'bbb', checks: passed }
+    clock += CHECKS_GOING_MS
+    await ask()
+    assert.deepEqual(mark(), ['passed'])
+    const settled = reads
+
+    // A push from a checkout here moves origin's ref: GitHub, slower, still says the old head and its green checks.
+    origin = new Map([['agent-heads', 'ccc']])
+    await ask()
+    assert.equal(reads, settled + 1, 'read again at the next ask')
+    assert.deepEqual(mark(), [], 'the old head green is not shown while GitHub has not said the pushed one')
+    await ask()
+    assert.equal(reads, settled + 2, 'and at each ask after, until GitHub says it')
+    assert.deepEqual(mark(), [])
+    github = { head: 'ccc', checks: running }
+    await ask()
+    assert.deepEqual(mark(), ['running'])
+
+    // A press that pushed (Open PR, Update PR) says the head it put there.
+    github = { head: 'ccc', checks: passed }
+    clock += CHECKS_GOING_MS
+    await ask()
+    assert.deepEqual(mark(), ['passed'])
+    const pressed = reads
+    await pushedHead(dir, 'agent-heads', 'ddd', clock)
+    assert.deepEqual(mark(), [])
+    await ask()
+    assert.equal(reads, pressed + 1)
+    assert.deepEqual(mark(), [], 'GitHub still says the old head')
+    github = { head: 'ddd', checks: [] }
+    await ask()
+    assert.deepEqual(mark(), [], 'none started yet')
+    github = { head: 'ddd', checks: running }
+    clock += CHECKS_GOING_MS
+    await ask()
+    assert.deepEqual(mark(), ['running'], 'read again soon while the new head has none: they start in seconds')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a request's conflict is read with its checks, and goes with them to the lists", async () => {
+  const pr = { ...REQUEST, number: 8, url: 'https://github.com/o/conflicts/pull/8', head: 'aaa' }
+  await prStates('/conflicts', fakeGitHost({ ok: true, requests: [pr] }).gitHost)
+  await cachedChecks('/conflicts', 'o/conflicts', { read: async () => [{ url: pr.url, head: 'aaa', checks: [{ name: 'test', state: 'passed' as const }], conflictsWith: 'main' }] })
+  assert.deepEqual(checksRead(pr.url), { checks: [{ name: 'test', state: 'passed' }], conflictsWith: 'main' })
+  assert.equal(requestsRead().find(each => each.url === pr.url)?.conflictsWith, 'main')
 })

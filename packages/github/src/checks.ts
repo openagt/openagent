@@ -9,15 +9,18 @@ import { REQUESTS_LIMIT } from './requests.js'
  * end of a failed GitHub Actions job's log.
  */
 
-/** The gh command line of the one read: every open request's checks, of the working directory's repository or of `repo` (`owner/name`). */
+/** The gh command line of the one read: every open request's checks, with the head commit they are of and its branch, and whether it conflicts with the branch it goes into, of the working directory's repository or of `repo` (`owner/name`). */
 export function checksArgs(repo?: string): string[] {
-  return ['pr', 'list', ...(repo ? ['--repo', repo] : []), '--state', 'open', '--limit', String(REQUESTS_LIMIT), '--json', 'url,statusCheckRollup']
+  return ['pr', 'list', ...(repo ? ['--repo', repo] : []), '--state', 'open', '--limit', String(REQUESTS_LIMIT), '--json', 'url,headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup']
 }
 
-/** One open request's checks, as the read answers them. */
+/** One open request's checks, as the read answers them: the checks of its head commit (`head`), from its branch, and the branch it goes into when it conflicts with it (`conflictsWith`). */
 export interface RequestChecks {
   url: string
+  head?: string
+  branch?: string
   checks: PullRequestCheck[]
+  conflictsWith?: string
 }
 
 /** A check as gh prints it: a check run (GitHub Actions, an app) or a classic commit status. */
@@ -69,7 +72,7 @@ function checkOf(entry: GhCheck): PullRequestCheck | undefined {
 /** The rows gh printed, as each open request's checks, in the order GitHub lists them; a check run again is said once, as it ran last. */
 export function parseChecks(output: unknown): RequestChecks[] {
   if (!Array.isArray(output)) return []
-  return output.flatMap((row: { url?: unknown; statusCheckRollup?: unknown } | null): RequestChecks[] => {
+  return output.flatMap((row: { url?: unknown; headRefName?: unknown; headRefOid?: unknown; baseRefName?: unknown; mergeable?: unknown; statusCheckRollup?: unknown } | null): RequestChecks[] => {
     if (!row || typeof row.url !== 'string') return []
     const all = (Array.isArray(row.statusCheckRollup) ? (row.statusCheckRollup as GhCheck[]) : []).flatMap(entry => {
       const check = entry && typeof entry === 'object' ? checkOf(entry) : undefined
@@ -80,7 +83,11 @@ export function parseChecks(output: unknown): RequestChecks[] {
       const had = last.get(check.name)
       if (had === undefined || (check.startedAt ?? '') >= (had.startedAt ?? '')) last.set(check.name, check)
     }
-    return [{ url: row.url, checks: [...last.values()] }]
+    const head = word(row.headRefOid)
+    const branch = word(row.headRefName)
+    // GitHub says CONFLICTING once it has worked out it cannot merge it; UNKNOWN while it works on it, which says nothing.
+    const conflictsWith = row.mergeable === 'CONFLICTING' ? (word(row.baseRefName) ?? 'its base branch') : undefined
+    return [{ url: row.url, ...(head !== undefined ? { head } : {}), ...(branch !== undefined ? { branch } : {}), checks: [...last.values()], ...(conflictsWith !== undefined ? { conflictsWith } : {}) }]
   })
 }
 
@@ -139,19 +146,30 @@ export async function failedLogTail(url: string | undefined, cwd: string, gh: Gh
   return said.length > 0 ? said.slice(-lines).join('\n') : undefined
 }
 
+/** The line a run is told its pull request's conflict with `base` in: `/reply`'s, and the press's that asks it to fix it. */
+export function conflictLine(base: string): string {
+  return `It conflicts with ${base}, which moved since.`
+}
+
 /** What `/reply`'s skill tells a run woken on a red check to do: the press says it too, for a run with no `/reply`. */
-export const FIX_CHECK_ASK = 'Read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.'
+export const FIX_CHECK_ASK = 'A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.'
+
+/** What `/reply`'s skill tells a run woken on a conflict to do, as the press says it too. */
+export const FIX_CONFLICT_ASK = 'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.'
 
 /**
- * What a run is told to fix its pull request's failed checks: the request and each failed check in
- * `/reply`'s words, the end of each one's log where GitHub has it, and what `/reply`'s skill asks.
+ * What a run is told to fix its pull request: its conflict with the branch it goes into and each
+ * failed check in `/reply`'s words, the end of each check's log where GitHub has it, and what
+ * `/reply`'s skill asks of each.
  */
-export function fixChecksText(pr: { number: number; url: string }, own: boolean, failed: readonly (RedCheck & { log?: string | undefined })[]): string {
+export function fixText(pr: { number: number; url: string }, own: boolean, { conflictsWith, failed }: { conflictsWith?: string | undefined; failed: readonly (RedCheck & { log?: string | undefined })[] }): string {
   const lines = failed.map(check => {
     const line = `- ${redChecksLine([check])}`
     return check.log !== undefined ? `${line}\n  The end of its log:\n\n${fence(check.log)}` : line
   })
-  return [`On ${own ? 'your ' : ''}pull request #${pr.number} (${pr.url}):`, ...lines, '', FIX_CHECK_ASK].join('\n')
+  const conflict = conflictsWith !== undefined ? [`- ${conflictLine(conflictsWith)}`] : []
+  const asks = [...(conflictsWith !== undefined ? [FIX_CONFLICT_ASK] : []), ...(failed.length > 0 ? [FIX_CHECK_ASK] : [])]
+  return [`On ${own ? 'your ' : ''}pull request #${pr.number} (${pr.url}):`, ...conflict, ...lines, '', ...asks].join('\n')
 }
 
 /** A block of `text` as it is, in a fence longer than any it holds. */

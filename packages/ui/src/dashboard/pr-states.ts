@@ -16,7 +16,7 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     if (typeof pr?.url !== 'string') continue
     const before = known.get(pr.url)
     const counted = pr.additions !== undefined && pr.deletions !== undefined
-    const checked = pr.checks !== undefined && JSON.stringify(pr.checks) !== JSON.stringify(before?.checks)
+    const checked = pr.checks !== undefined && (JSON.stringify(pr.checks) !== JSON.stringify(before?.checks) || pr.conflictsWith !== before?.conflictsWith)
     if (before?.state !== pr.state || (counted && (before.additions !== pr.additions || before.deletions !== pr.deletions)) || (pr.run !== undefined && pr.run !== before?.run) || checked) moved = true
     // What a later read does not say stays as the read before said it: a project's listing of what waits on the person
     // names its open requests without their numbers, their lines or whose run each is. Replaced whole, a session's
@@ -30,8 +30,13 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
     }
     // A read that names a run names its copy, or none: the run's own project's.
     if (pr.run !== undefined && pr.repo === undefined) delete kept.repo
-    // Its checks are its open state's: a request merged or closed has none to wait on.
-    if (pr.state !== 'open' && pr.state !== 'draft') delete kept.checks
+    // Its conflict is said with its checks, in the same read: a read of its checks that does not say one says it has none.
+    if (pr.checks !== undefined && pr.conflictsWith === undefined) delete kept.conflictsWith
+    // Its checks and its conflict are its open state's: a request merged or closed has none to wait on.
+    if (pr.state !== 'open' && pr.state !== 'draft') {
+      delete kept.checks
+      delete kept.conflictsWith
+    }
     known.set(pr.url, kept)
   }
   if (!moved) return
@@ -40,8 +45,8 @@ export function pullRequestsRead(prs: readonly PullRequestRead[]): void {
   for (const listener of [...listeners]) listener()
 }
 
-/** How the request at `url` stands, as a module last read it, with its branch, its own lines added and taken out and its checks where it said them; none for one not read. */
-export function pullRequestState(url: string): { state: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] } | undefined {
+/** How the request at `url` stands, as a module last read it, with its branch, its own lines added and taken out, its checks where it said them and the branch it conflicts with; none for one not read. */
+export function pullRequestState(url: string): { state: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string } | undefined {
   const pr = known.get(url)
   return (
     pr && {
@@ -50,6 +55,7 @@ export function pullRequestState(url: string): { state: PullRequestState; title?
       ...(pr.branch !== undefined ? { branch: pr.branch } : {}),
       ...(pr.additions !== undefined && pr.deletions !== undefined ? { diff: { additions: pr.additions, deletions: pr.deletions } } : {}),
       ...(pr.checks !== undefined ? { checks: pr.checks } : {}),
+      ...(pr.conflictsWith !== undefined ? { conflictsWith: pr.conflictsWith } : {}),
     }
   )
 }

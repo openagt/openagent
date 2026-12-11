@@ -249,6 +249,8 @@ export interface PullRequestRead {
   deletions?: number
   /** The checks of its last commit, as its git host last listed them: none listed, none run. Read for open requests only. */
   checks?: PullRequestCheck[]
+  /** The branch it goes into, when it conflicts with it: GitHub cannot merge it. Said with its checks, in the same read; unsaid with them, it does not conflict. */
+  conflictsWith?: string
   /**
    * The run whose work it is, by its id, where the module that read it knows: a request a working
    * run opened, which its record names only once the run ends. The lists of runs mark it on the

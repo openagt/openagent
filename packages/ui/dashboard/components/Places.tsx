@@ -417,7 +417,17 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
         ))}
       {first && (
         <ButtonGroup>
-          <Button size="sm" variant="ghost" className={cn(NEXT_STEP_CLASS, 'min-w-18 justify-center px-3', first.offer.danger && 'text-danger')} data-next-step {...step} {...(hover !== undefined ? { title: hover } : {})} onClick={() => press(first)}>
+          {/* One that cannot be pressed now is greyed and takes no press, its hover still saying why: Merge PR while the request conflicts. */}
+          <Button
+            size="sm"
+            variant="ghost"
+            className={cn(NEXT_STEP_CLASS, 'min-w-18 justify-center px-3', first.offer.danger && 'text-danger', first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10')}
+            data-next-step
+            {...step}
+            {...(first.offer.disabled ? { 'aria-disabled': true } : {})}
+            {...(hover !== undefined ? { title: hover } : {})}
+            onClick={() => !first.offer.disabled && press(first)}
+          >
             {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {busy?.action.busyLabel ?? labelOf(first)}
           </Button>
@@ -435,7 +445,7 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
                     return (
                       <Fragment key={each.key}>
                         {each.offer.danger && at > 0 && !all[at - 1]!.offer.danger && <DropdownMenuSeparator />}
-                        <DropdownMenuItem onClick={() => press(each)} className={each.offer.danger ? 'text-danger' : undefined} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
+                        <DropdownMenuItem onClick={() => press(each)} disabled={each.offer.disabled === true} className={each.offer.danger ? 'text-danger' : undefined} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
                           {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
                           {labelOf(each)}
                         </DropdownMenuItem>

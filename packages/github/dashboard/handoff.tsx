@@ -26,6 +26,8 @@ export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
   const onIt = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
   if (read.armed && pr) return { 'merge-pr': { noteOnly: true, note: `PR #${pr.number} merges when its checks pass.` }, ...onIt }
   if (read.update) return { 'update-pr': { note: 'not in the PR yet', rank: 20 }, ...onIt }
+  // It conflicts: its merge is shown, greyed, and its hover says why.
+  if (read.merge && pr && read.conflictsWith !== undefined) return { 'merge-pr': { disabled: true, title: `Can't merge: conflicts with ${read.conflictsWith}`, rank: 20 }, ...onIt }
   if (read.merge && pr && read.mergeOnGithub) {
     // No account here may merge: the press is GitHub's page of the request, and the bar says why.
     const { 'pr-page': _page, ...rest } = onIt
@@ -73,18 +75,22 @@ function carriesNote(carries: Carries): Pick<UiOffer, 'note' | 'title'> {
   return { note: `${files} over ${base}`, title: `A pull request against ${base} carries ${commits} · ${files} · +${carries.insertions} −${carries.deletions}, this run's work among them.` }
 }
 
-/** How long one read of a run's request answers every press that asks: the bar asks each at once. */
-const SHARED_MS = 1_000
-const shared = new Map<string, { at: number; read: Promise<PrHandoff> }>()
+/**
+ * The read of each run's request still on its way, which every press that asks meanwhile shares: the
+ * bar asks each at once. Only while it is on its way: a bar asked again as the request moves (it
+ * conflicts now) must not be answered by the read from before.
+ */
+const shared = new Map<string, Promise<PrHandoff>>()
 
-/** What the bar offers for the run's request, or a copy's: one read shared by the presses that ask within a second. */
+/** What the bar offers for the run's request, or a copy's: one read shared by the presses that ask while it is on its way. */
 function readPresses(host: UiHost, on: WorkOn): Promise<PrHandoff> {
   const key = keyOf(on)
   const known = shared.get(key)
-  if (known && Date.now() - known.at < SHARED_MS) return known.read
+  if (known) return known
   const read = server(host).pullRequest(on.projectId, { agentId: on.agentId, ...whichOf(on) })
-  shared.set(key, { at: Date.now(), read })
-  read.catch(() => shared.delete(key))
+  shared.set(key, read)
+  const done = () => void (shared.get(key) === read && shared.delete(key))
+  read.then(done, done)
   return read
 }
 

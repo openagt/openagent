@@ -34,6 +34,8 @@ export interface PrHandoff {
   mergeOnGithub?: { note: string; why: string }
   /** The request merges by itself once its checks pass. */
   armed?: true
+  /** The request is open and conflicts with this branch, the one it goes into: GitHub cannot merge it until it is fixed. */
+  conflictsWith?: string
 }
 
 /** What a pull request against the default branch would carry, beyond the run's own work. */

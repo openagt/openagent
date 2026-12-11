@@ -13,4 +13,4 @@ export { HOST, accountsRoot, accountDir, accountLogins, asAccount, ghState, gitC
 export { jobFiles, jobState, startJob, type JobState } from './job.js'
 export { accountNamed, accountToken, ghAs, workingGh } from './working-account.js'
 export { calledAs, peopleLogins } from './team.js'
-export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, fixChecksText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'
+export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, conflictLine, fixText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, FIX_CONFLICT_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'

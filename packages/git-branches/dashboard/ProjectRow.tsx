@@ -52,8 +52,8 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
   // last said: the checkout's read answers without one for the moment its folder is being removed.
   const branch = checkout?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
   last.current = { agentId, shows, branch }
-  // The next step is asked again as what the branch holds or the run's request moves.
-  const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state, saving])
+  // The next step is asked again as what the branch holds or the run's request moves, or conflicts: one that conflicts offers its merge greyed.
+  const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state, pr?.conflictsWith, saving])
   if (!shows || branch === undefined) return null
   return (
     <WorkRow

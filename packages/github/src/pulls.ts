@@ -3,6 +3,7 @@ import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
 import { sameLogin, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
 import { checksGoing, type RequestChecks } from './checks.js'
+import { nodeGitRunner } from '@openagt/git-branches'
 import type { MergeLookup } from '@openagt/hooks/rpc'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
@@ -97,10 +98,14 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
   return listed
 }
 
-/** How every request read here stands, as the newest read of each says, with its checks while it is open: what the lists of runs mark each run's requests by (`pullRequestsRead`). */
+/**
+ * How every request read here stands, as the newest read of each says, with its checks and its
+ * conflict while it is open: what the lists of runs mark each run's requests by (`pullRequestsRead`).
+ * Checks of a commit that is no longer its head are none, never the old ones: a push started new ones.
+ */
 export function requestsRead(): PullRequestRead[] {
   return [...newest.values()].map(({ request }) => {
-    const checks = request.state === 'open' ? checksAt.get(request.url) : undefined
+    const read = request.state === 'open' ? checksRead(request.url) : undefined
     return {
       url: request.url,
       number: request.number,
@@ -108,17 +113,50 @@ export function requestsRead(): PullRequestRead[] {
       ...(request.title ? { title: request.title } : {}),
       ...(request.branch ? { branch: request.branch } : {}),
       ...(request.additions !== undefined && request.deletions !== undefined ? { additions: request.additions, deletions: request.deletions } : {}),
-      ...(checks !== undefined ? { checks } : {}),
+      ...(read !== undefined ? { checks: read.checks, ...(read.conflictsWith !== undefined ? { conflictsWith: read.conflictsWith } : {}) } : {}),
     }
   })
 }
 
-/** Every open request's checks read here, by its address, as the newest read of its repository's said them. */
-const checksAt = new Map<string, PullRequestCheck[]>()
+/** An open request's checks as a read of its repository said them: of which head commit, from which branch, and its conflict; which repository's read (`key`), and its turn. */
+interface ChecksKept {
+  key: string
+  head?: string
+  branch?: string
+  checks: PullRequestCheck[]
+  conflictsWith?: string
+  turn: number
+}
 
-/** The checks of the request at `url`, as the newest read said them; none for one not read. */
-export function checksOf(url: string): PullRequestCheck[] | undefined {
-  return checksAt.get(url)
+/** Every open request's checks read here, by its address, as the newest read of its repository's said them. */
+const checksAt = new Map<string, ChecksKept>()
+
+/** A head commit a push this machine saw put on a branch, by the repository's key and the branch, and when: its request's checks are the old commit's until a read says that head. */
+const awaited = new Map<string, Map<string, { head: string; at: number }>>()
+
+/** How long a head a push put on a branch is waited for: GitHub says it within seconds; one it never says (a branch of the same name elsewhere) is let go. */
+export const AWAIT_HEAD_MS = 5 * 60_000
+
+/** The head a push put on `branch` of the repository `key`, while it is still waited for. */
+function awaitedHead(key: string, branch: string | undefined, now: number = Date.now()): string | undefined {
+  const pushed = branch !== undefined ? awaited.get(key)?.get(branch) : undefined
+  return pushed !== undefined && now - pushed.at < AWAIT_HEAD_MS ? pushed.head : undefined
+}
+
+/** Whether the checks kept of a request are of a commit that is not its head any more: a push this machine saw, or a newer read of the request, says another. */
+function staleChecks(url: string, kept: ChecksKept): boolean {
+  const pushed = awaitedHead(kept.key, kept.branch)
+  if (pushed !== undefined && pushed !== kept.head) return true
+  const listed = newest.get(url)
+  return listed !== undefined && listed.turn > kept.turn && listed.request.head !== '' && kept.head !== undefined && listed.request.head !== kept.head
+}
+
+/** The checks and the conflict of the request at `url`, as the newest read said them: none for one not read; no checks and no conflict while they are of a commit that is no longer its head. */
+export function checksRead(url: string): { checks: PullRequestCheck[]; conflictsWith?: string } | undefined {
+  const kept = checksAt.get(url)
+  if (kept === undefined) return undefined
+  if (staleChecks(url, kept)) return { checks: [] }
+  return { checks: kept.checks, ...(kept.conflictsWith !== undefined ? { conflictsWith: kept.conflictsWith } : {}) }
 }
 
 /**
@@ -128,11 +166,17 @@ export function checksOf(url: string): PullRequestCheck[] | undefined {
  */
 export const CHECKS_GOING_MS = 10_000
 
-/** How old they may be once every one has ended: a push starts new ones, which come to a page within this. */
-export const CHECKS_ENDED_MS = 2 * 60_000
+/**
+ * How old they may be once every one has ended: a push made elsewhere starts new ones, which come to
+ * a page within about 30 s (read every other ask). One gh call per repository.
+ */
+export const CHECKS_ENDED_MS = 20_000
 
-/** Whether the last read of each repository's checks found one going, by its key. */
+/** Whether the last read of each repository's checks found one going, or a head it waits for, by its key. */
 const checksGoingAt = new Map<string, boolean>()
+
+/** The branches of each repository's origin as this machine's remote-tracking refs said them at its last ask, by its key. */
+const originRefsAt = new Map<string, Map<string, string>>()
 
 /** Where a repository's open requests' checks are read: the one at `cwd`, or `repo` (`owner/name`) from there. */
 export type ChecksSource = (cwd: string, repo: string | undefined) => Promise<RequestChecks[]>
@@ -144,32 +188,96 @@ export const cliChecks: ChecksSource = async (cwd, repo) => {
   return Array.isArray(said.output) ? (said.output as RequestChecks[]) : []
 }
 
+/** The branches of origin as the remote-tracking refs of the repository at `cwd` say them, by name: what a push to origin from any of its checkouts moves. */
+export type OriginRefs = (cwd: string) => Promise<Map<string, string>>
+
+/** Read with one `git for-each-ref`: no network. */
+export const originRefs: OriginRefs = async cwd => {
+  const out = await nodeGitRunner()(['for-each-ref', '--format=%(refname:lstrip=3)%09%(objectname)', 'refs/remotes/origin'], cwd)
+  return new Map(out.split('\n').flatMap(line => {
+    const [branch, head] = line.split('\t')
+    return branch && head && branch !== 'HEAD' ? [[branch, head] as [string, string]] : []
+  }))
+}
+
+/** The key a repository's checks are kept and read under: its name on GitHub, whichever of its folders asks. */
+async function checksKey(cwd: string, repo: string | undefined): Promise<string | undefined> {
+  const slug = repo ?? (await homeUrlFor(cwd).catch(() => undefined))?.slice('https://github.com/'.length)
+  return slug === undefined ? undefined : ['checks', slug.toLowerCase()].join(KEY_SEP)
+}
+
+/**
+ * A push this machine made put `head` on `branch` of the repository at `cwd`: the request of the
+ * branch has no checks until a read says that head, and its checks are read again at the next ask.
+ * What a press that pushes says (Open PR, a push into the request); a push to origin from a session
+ * moves origin's remote-tracking ref, which every ask reads itself.
+ */
+export async function pushedHead(cwd: string, branch: string, head: string, now: number = Date.now()): Promise<void> {
+  const key = await checksKey(cwd, undefined)
+  if (key === undefined) return
+  awaited.set(key, new Map([...(awaited.get(key) ?? []), [branch, { head, at: now }]]))
+  invalidate(key)
+}
+
+/** What a read of checks is given beside where: its source, how origin's refs are read, and who is told as soon as it changed something. */
+export interface ChecksOptions {
+  read?: ChecksSource
+  refs?: OriginRefs
+  /** Told how every request read here stands, the moment a read in the background changed a request's checks: the lists hear it then, not at the next ask. */
+  told?: (prs: PullRequestRead[]) => void
+  now?: () => number
+}
+
 /**
  * Read the checks of the open requests of the repository at `cwd`, or of the GitHub repository
- * `repo` (`owner/name`), in one read of GitHub: again only once the last read is
- * {@link CHECKS_GOING_MS} old while a check was going, {@link CHECKS_ENDED_MS} once all had ended.
- * Each is kept as the newest word on its request's checks ({@link requestsRead}); a read that
- * changed one tells whoever listens for a request moving ({@link onPrMoved}). A repository not on
- * GitHub, or a read gh cannot answer, leaves them as they were.
+ * `repo` (`owner/name`), with their conflicts, in one read of GitHub. Again at each ask while a push
+ * this machine saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
+ * last ask, or {@link pushedHead}), once the last read is {@link CHECKS_GOING_MS} old while a check
+ * was going, and {@link CHECKS_ENDED_MS} once all had ended. Each is kept as the newest word on its
+ * request ({@link requestsRead}); a read that changed one tells whoever listens for a request moving
+ * ({@link onPrMoved}) and `told`. A repository not on GitHub, or a read gh cannot answer, leaves them as they were.
  */
-export async function cachedChecks(cwd: string, repo?: string, read: ChecksSource = cliChecks): Promise<void> {
-  const key = ['checks', repo !== undefined ? repo.toLowerCase() : cwd].join(KEY_SEP)
-  const ttlMs = checksGoingAt.get(key) === false ? CHECKS_ENDED_MS : CHECKS_GOING_MS
+export async function cachedChecks(cwd: string, repo?: string, options: ChecksOptions = {}): Promise<void> {
+  const { read = cliChecks, refs = originRefs, told, now = Date.now } = options
+  const key = await checksKey(cwd, repo)
+  if (key === undefined) return
+  // A branch of origin this machine moved since the last ask: a push from one of its checkouts.
+  if (repo === undefined) {
+    const heads = await refs(cwd).catch(() => undefined)
+    const before = originRefsAt.get(key)
+    if (heads !== undefined) {
+      originRefsAt.set(key, heads)
+      if (before !== undefined) for (const [branch, head] of heads) if (before.get(branch) !== head) awaited.set(key, new Map([...(awaited.get(key) ?? []), [branch, { head, at: now() }]]))
+    }
+  }
+  const waiting = [...checksAt].some(([url, kept]) => kept.key === key && staleChecks(url, kept))
+  const ttlMs = waiting ? 0 : checksGoingAt.get(key) === false ? CHECKS_ENDED_MS : CHECKS_GOING_MS
   await cachedRead(
     key,
     async () => {
-      if (repo === undefined && (await homeUrlFor(cwd).catch(() => undefined)) === undefined) return false
+      const turn = ++turns
       const listed = await read(cwd, repo)
       let moved = false
-      for (const { url, checks } of listed) {
-        if (JSON.stringify(checksAt.get(url)) !== JSON.stringify(checks)) moved = true
-        checksAt.set(url, checks)
+      let headMoved = false
+      for (const { url, head, branch, checks, conflictsWith } of listed) {
+        const before = checksAt.get(url)
+        if (before !== undefined && before.head !== head) headMoved = true
+        const kept: ChecksKept = { key, ...(head !== undefined ? { head } : {}), ...(branch !== undefined ? { branch } : {}), checks, ...(conflictsWith !== undefined ? { conflictsWith } : {}), turn }
+        if (before === undefined || before.head !== kept.head || JSON.stringify(before.checks) !== JSON.stringify(checks) || before.conflictsWith !== conflictsWith) moved = true
+        checksAt.set(url, kept)
+        // GitHub says the head a push put there: it is waited for no more.
+        const pushed = branch !== undefined ? awaited.get(key)?.get(branch) : undefined
+        if (pushed !== undefined && pushed.head === head) awaited.get(key)!.delete(branch!)
       }
-      checksGoingAt.set(key, listed.some(request => checksGoing(request.checks)))
-      if (moved) for (const listener of [...moveListeners]) listener()
+      // A head GitHub does not say yet, or a new one, whose checks may not have started yet, is read again soon: they start in seconds.
+      checksGoingAt.set(key, headMoved || listed.some(request => checksGoing(request.checks) || awaitedHead(key, request.branch, now()) !== undefined))
+      if (moved) {
+        for (const listener of [...moveListeners]) listener()
+        told?.(requestsRead())
+      }
       return true
     },
-    { ttlMs },
+    { ttlMs, now },
   ).catch(() => undefined)
 }
 

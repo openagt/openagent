@@ -57,6 +57,22 @@ describe('the next step of a session', () => {
     expect(screen.getByRole('menuitem', { name: 'Close PR' }).className).toContain('text-danger')
   })
 
+  test("one that cannot be pressed now (Merge PR while its request conflicts): greyed, its hover says why, a press does nothing", async () => {
+    let ran = 0
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', offer: () => ({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 }), run: async () => (ran++, { ok: true }), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    render(
+      <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [merge] } })}>
+        <HandoffOffers projectId="p1" agentId="r-conflict" />
+      </ModulesContext.Provider>,
+    )
+    const press = await screen.findByRole('button', { name: 'Merge PR' })
+    expect(press.getAttribute('aria-disabled')).toBe('true')
+    expect(press.getAttribute('title')).toBe("Can't merge: conflicts with main")
+    fireEvent.click(press)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(ran).toBe(0)
+  })
+
   test("what it says beside its press: drawn on the line above the box; in the Activity panel's one-line row, the press's hover", async () => {
     answer = { note: 'Nothing committed — README.md left uncommitted.', title: 'Commits README.md' }
     const draw = (place: 'line' | 'activity') =>

@@ -62,7 +62,7 @@ github checks [--repo <owner/name>]
 github check-log <url>
 ```
 
-`checks`: the checks of the project's open pull requests, or with `--repo` another repository's, every one's in one read: each pull request's `url` and its `checks`, each with `name`, `state` (`waiting`, `running`, `passed`, `failed`, `skipped`), `startedAt`, `endedAt` and `url`, its page. `check-log`: the end of the log of a failed GitHub Actions check, by that page's address, its failed steps' (`log`); nothing for a check of another app.
+`checks`: the checks of the project's open pull requests, or with `--repo` another repository's, every one's in one read: each pull request's `url`, its head commit (`head`) and branch (`branch`), `conflictsWith` (the branch it goes into) when it conflicts with it, and its `checks`, each with `name`, `state` (`waiting`, `running`, `passed`, `failed`, `skipped`), `startedAt`, `endedAt` and `url`, its page. `check-log`: the end of the log of a failed GitHub Actions check, by that page's address, its failed steps' (`log`); nothing for a check of another app.
 
 For a pull request's discussion and diff, and for the project's issues, use `gh` directly: `gh pr view <number>` for its text and `gh pr view <number> --comments` for its discussion, `gh pr diff <number>`, `gh issue list`, `gh issue view <number>` and `gh issue view <number> --comments`. `--comments` prints only the comments, never the text they answer: run both. `gh` is installed and logged in where you run.
 

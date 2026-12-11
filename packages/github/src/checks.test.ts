@@ -1,14 +1,14 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { actionsJobOf, checksArgs, checksGoing, failedLogTail, fixChecksText, parseChecks, redChecksLine } from './checks.js'
+import { actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
 
-// The checks of a repository's open pull requests, every one's in one read, and the words a red check is told to a run in.
+// The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a run in.
 
 const NEVER = '0001-01-01T00:00:00Z'
 const run = (name: string, status: string, conclusion: string, startedAt = '2026-12-11T10:00:00Z', completedAt = NEVER) => ({ __typename: 'CheckRun', name, status, conclusion, startedAt, completedAt, detailsUrl: `https://github.com/o/r/actions/runs/1/job/${name.length}` })
 
-test("one read for every open request's checks, of the project's repository or of another by its name", () => {
-  assert.deepEqual(checksArgs(), ['pr', 'list', '--state', 'open', '--limit', '50', '--json', 'url,statusCheckRollup'])
+test("one read for every open request's checks, with its head commit and its conflict, of the project's repository or of another by its name", () => {
+  assert.deepEqual(checksArgs(), ['pr', 'list', '--state', 'open', '--limit', '50', '--json', 'url,headRefName,headRefOid,baseRefName,mergeable,statusCheckRollup'])
   assert.deepEqual(checksArgs('o/r').slice(0, 4), ['pr', 'list', '--repo', 'o/r'])
 })
 
@@ -60,6 +60,19 @@ test('a check run again is said once, as it ran last; a request with no checks h
   assert.deepEqual(parseChecks('nope'), [])
 })
 
+test("a request's head commit and branch; one GitHub says it cannot merge conflicts with the branch it goes into; one it is still working out does not", () => {
+  const read = parseChecks([
+    { url: 'https://github.com/o/r/pull/1', headRefName: 'agent-a', headRefOid: 'abc', baseRefName: 'main', mergeable: 'CONFLICTING', statusCheckRollup: [] },
+    { url: 'https://github.com/o/r/pull/2', headRefName: 'agent-b', headRefOid: 'def', baseRefName: 'main', mergeable: 'UNKNOWN' },
+    { url: 'https://github.com/o/r/pull/3', baseRefName: 'main', mergeable: 'MERGEABLE' },
+  ])
+  assert.deepEqual(read, [
+    { url: 'https://github.com/o/r/pull/1', head: 'abc', branch: 'agent-a', checks: [], conflictsWith: 'main' },
+    { url: 'https://github.com/o/r/pull/2', head: 'def', branch: 'agent-b', checks: [] },
+    { url: 'https://github.com/o/r/pull/3', checks: [] },
+  ])
+})
+
 test("a red check in /reply's words: one by its page, several each by theirs", () => {
   assert.equal(redChecksLine([{ name: 'test', url: 'https://x/1' }]), 'The check "test" failed (https://x/1).')
   assert.equal(redChecksLine([{ name: 'test' }]), 'The check "test" failed (no link).')
@@ -67,10 +80,12 @@ test("a red check in /reply's words: one by its page, several each by theirs", (
 })
 
 test("what a run is told to fix its request's failed checks: the request, each check in /reply's words with the end of its log, and what /reply's skill asks", () => {
-  const text = fixChecksText({ number: 12, url: 'https://github.com/o/r/pull/12' }, true, [
-    { name: 'test', url: 'https://github.com/o/r/actions/runs/1/job/2', log: 'FAIL cart.test.ts\n```js\nexpect(1).toBe(2)\n```' },
-    { name: 'vercel', url: 'https://vercel.com/1' },
-  ])
+  const text = fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, true, {
+    failed: [
+      { name: 'test', url: 'https://github.com/o/r/actions/runs/1/job/2', log: 'FAIL cart.test.ts\n```js\nexpect(1).toBe(2)\n```' },
+      { name: 'vercel', url: 'https://vercel.com/1' },
+    ],
+  })
   assert.equal(
     text,
     [
@@ -86,10 +101,27 @@ test("what a run is told to fix its request's failed checks: the request, each c
       '````',
       '- The check "vercel" failed (https://vercel.com/1).',
       '',
-      'Read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.',
+      'A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.',
     ].join('\n'),
   )
-  assert.match(fixChecksText({ number: 12, url: 'https://github.com/o/r/pull/12' }, false, [{ name: 'test' }]), /^On pull request #12 /)
+  assert.match(fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, false, { failed: [{ name: 'test' }] }), /^On pull request #12 /)
+})
+
+test("what a run is told to fix its request's conflict: the conflict first, in /reply's words, and what /reply's skill asks of a conflict, then of its red checks", () => {
+  const pr = { number: 12, url: 'https://github.com/o/r/pull/12' }
+  assert.equal(
+    fixText(pr, true, { conflictsWith: 'main', failed: [] }),
+    [
+      'On your pull request #12 (https://github.com/o/r/pull/12):',
+      '- It conflicts with main, which moved since.',
+      '',
+      'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.',
+    ].join('\n'),
+  )
+  const both = fixText(pr, true, { conflictsWith: 'main', failed: [{ name: 'test', url: 'https://x/1' }] }).split('\n')
+  assert.deepEqual(both.slice(1, 3), ['- It conflicts with main, which moved since.', '- The check "test" failed (https://x/1).'])
+  assert.match(both.at(-2)!, /^A conflict with the base branch/)
+  assert.match(both.at(-1)!, /^A red check/)
 })
 
 test("the end of a failed GitHub Actions job's log, its failed steps', without the job's and the step's names and the times; none for another app's check or a log gh cannot read", async () => {

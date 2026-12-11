@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { PullRequestCheck } from '@openagt/hooks'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { ChecksCard, ChecksMark, checksSum, checkTime, checksWords } from './ChecksMark.js'
+import { ChecksCard, ChecksMark, checksSum, checkTime, checksWords, prSum } from './ChecksMark.js'
 import { RunPrLabels } from './RunPrLabels.js'
 
-// The mark of a pull request's checks after its number, and its hover.
+// The mark of a pull request's conflict or checks after its number, and its hover.
 
 afterEach(cleanup)
 
@@ -25,6 +25,14 @@ describe('how the checks stand together', () => {
     expect(checksWords({ kind: 'running', ended: 3, total: 7 })).toBe('Checks running: 3 of 7 done')
     expect(checksWords({ kind: 'passed', total: 7 })).toBe('All 7 checks passed')
     expect(checksWords({ kind: 'failed', failed: 2, total: 7 })).toBe('2 checks failed')
+  })
+
+  test('the worst problem wins: a conflict, whatever its checks say, then a failed check, then running, then passed', () => {
+    expect(prSum({ checks: FAILED, conflictsWith: 'main' })).toEqual({ kind: 'conflict', base: 'main', checks: { kind: 'failed', failed: 1, total: 7 } })
+    expect(prSum({ conflictsWith: 'main' })).toEqual({ kind: 'conflict', base: 'main', checks: undefined })
+    expect(prSum({ checks: FAILED })).toEqual({ kind: 'failed', failed: 1, total: 7 })
+    expect(prSum({})).toBeUndefined()
+    expect(checksWords({ kind: 'conflict', base: 'main', checks: undefined })).toBe("Can't merge: conflicts with main")
   })
 
   test('each check with its state and how long: passed 45s, running 3m since it started, waiting', () => {
@@ -61,6 +69,18 @@ describe('the mark', () => {
     }
   })
 
+  test('a conflict: an amber "!", over green checks or none, a link to the request, whose page says it', () => {
+    for (const checks of [[check('a', 'passed')], undefined]) {
+      render(<ChecksMark {...RUN} pr={{ number: 7, url: URL, state: 'open', checks, conflictsWith: 'main' }} />)
+      const link = screen.getByRole('link', { name: "Can't merge: conflicts with main, on GitHub" })
+      expect(link.getAttribute('href')).toBe(URL)
+      expect(link.querySelector('svg')!.getAttribute('class')).toContain('text-warning')
+      cleanup()
+    }
+    render(<RunPrLabels prs={[{ number: 7, url: URL, state: 'open', conflictsWith: 'main' }]} run={RUN} />)
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['PR #7 open, on GitHub', "Can't merge: conflicts with main, on GitHub"])
+  })
+
   test("under the message box, the request's label holds its number's link, then its checks' own", () => {
     render(<RunPrLabels prs={[{ number: 7, url: URL, state: 'open', checks: RUNNING }]} run={RUN} />)
     expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['PR #7 open, on GitHub', 'Checks running: 3 of 7 done, on GitHub'])
@@ -90,7 +110,30 @@ describe('the hover', () => {
     expect(screen.getByText('6 passed')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open the failed check' }).getAttribute('href')).toBe('https://github.com/o/r/actions/runs/1/job/2')
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
-    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixChecks', { agentId: 'a1', url: URL }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { agentId: 'a1', url: URL }))
+  })
+
+  const PASSED = Array.from({ length: 7 }, (_, i) => check(`ok ${i}`, 'passed'))
+  const conflictOf = (checks: PullRequestCheck[]) => prSum({ checks, conflictsWith: 'main' })!
+
+  test("a conflict: why it can't merge, the conflict, then the checks: all passed in one row; or the failed ones and how many passed", async () => {
+    const { host, call } = hostSaying({ reply: false, asked: false })
+    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: PASSED, conflictsWith: 'main' }} sum={conflictOf(PASSED)} />, host)
+    expect(screen.getByText("Can't merge: conflicts with main")).toBeTruthy()
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'All 7 checks passed'])
+    expect(screen.getByRole('link', { name: 'Open the pull request on GitHub' }).getAttribute('href')).toBe(URL)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { agentId: 'a1', url: URL }))
+    cleanup()
+    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED, conflictsWith: 'main' }} sum={conflictOf(FAILED)} />, hostSaying({ reply: false, asked: false }).host)
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'testfailed'])
+    expect(screen.getByText('6 passed')).toBeTruthy()
+  })
+
+  test('a conflict, /reply on, on the agent’s own request: it says /reply hands it the conflict', async () => {
+    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: PASSED, conflictsWith: 'main' }} sum={conflictOf(PASSED)} />, hostSaying({ reply: true, asked: false }).host)
+    expect(await screen.findByText('The agent fixes it: /reply hands it the conflict.')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   test('/reply on, on the agent’s own request: no press, it says /reply hands it the check; once the session works, Fixing…', async () => {

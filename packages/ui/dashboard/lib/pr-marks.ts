@@ -27,12 +27,13 @@ export function prStateOf(hostState: string): PrState | undefined {
   return state === 'open' || state === 'draft' || state === 'merged' || state === 'closed' ? state : undefined
 }
 
-/** One of a run's pull requests, and how it stands when the git host said, with its checks while it is open; no state for one not read. */
+/** One of a run's pull requests, and how it stands when the git host said, with its checks and its conflict while it is open; no state for one not read. */
 export interface RunPr {
   number: number
   url: string
   state?: PrState | undefined
   checks?: PullRequestCheck[] | undefined
+  conflictsWith?: string | undefined
 }
 
 /**
@@ -41,11 +42,11 @@ export interface RunPr {
  * list of runs marks it. Every mark of a run's requests reads them here (its row in the sidebar,
  * the labels under its message box), so a merge turns them all at once.
  */
-export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'earlierPrs' | 'copyPrs'>): RunPr[] {
+export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'prConflictsWith' | 'earlierPrs' | 'copyPrs'>): RunPr[] {
   const own = agent.pr
-  const marked = ({ number, url, state, checks }: RunPr): RunPr => ({ number, url, ...(state ? { state } : {}), ...(checks ? { checks } : {}) })
+  const marked = ({ number, url, state, checks, conflictsWith }: RunPr): RunPr => ({ number, url, ...(state ? { state } : {}), ...(checks ? { checks } : {}), ...(conflictsWith ? { conflictsWith } : {}) })
   const others = (prs: readonly RunPr[] | undefined): RunPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
-  return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState, checks: agent.prChecks })] : []), ...others(agent.copyPrs)]
+  return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState, checks: agent.prChecks, conflictsWith: agent.prConflictsWith })] : []), ...others(agent.copyPrs)]
 }
 
 /**

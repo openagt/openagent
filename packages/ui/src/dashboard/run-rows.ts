@@ -9,7 +9,7 @@ import { pullRequestState, requestsOfRun } from './pr-states.js'
 
 /** How a request stands, as the modules last read it (`pr-states.ts`), and the ones read as a run's. */
 type PrStates = {
-  get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: NonNullable<AgentMeta['prChecks']> } | undefined
+  get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: NonNullable<AgentMeta['prChecks']>; conflictsWith?: string } | undefined
   ofRun?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
 }
 
@@ -24,15 +24,15 @@ export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullR
   const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
   if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
   // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
-  const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'branch' | 'diff' | 'checks'> => {
+  const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'branch' | 'diff' | 'checks' | 'conflictsWith'> => {
     const read = known.get(pr.url)
-    return read ? { ...pr, state: read.state, ...(read.diff ? { diff: read.diff } : {}), ...(read.checks ? { checks: read.checks } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr
+    return read ? { ...pr, state: read.state, ...(read.diff ? { diff: read.diff } : {}), ...(read.checks ? { checks: read.checks } : {}), ...(read.conflictsWith ? { conflictsWith: read.conflictsWith } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr
   }
   return withRead.map(agent => {
     const listed = agent.pr && known.get(agent.pr.url)
     const earlierPrs = agent.earlierPrs?.map(pr => marked(pr, true))
     const copyPrs = agent.copyPrs?.map(pr => marked(pr, pr.branch === undefined))
-    const own = listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}), ...(listed.diff ? { prDiff: listed.diff } : {}), ...(listed.checks ? { prChecks: listed.checks } : {}) } : {}
+    const own = listed ? { prState: listed.state, ...(listed.title ? { prTitle: listed.title } : {}), ...(listed.diff ? { prDiff: listed.diff } : {}), ...(listed.checks ? { prChecks: listed.checks } : {}), ...(listed.conflictsWith ? { prConflictsWith: listed.conflictsWith } : {}) } : {}
     return listed || earlierPrs || copyPrs ? { ...agent, ...own, ...(earlierPrs ? { earlierPrs } : {}), ...(copyPrs ? { copyPrs } : {}) } : agent
   })
 }
