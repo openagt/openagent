@@ -4,13 +4,15 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
-import type { RunFound } from '@openagt/hooks'
+import { SCHEDULED_COMMANDS, type RunFound } from '@openagt/hooks'
+import { projectId } from '@openagt/projects'
 import { rpcHost } from '@openagt/hooks/testing'
 import type { GhRunner } from './gh.js'
 import type { GithubAccounts } from './cli.js'
 import { clearCache } from './cache.js'
 import { accountsChanged, accountsWiring, cliWiring } from './host-accounts.js'
-import { mergePr, pullRequest } from './server.js'
+import { cachedChecks, type ChecksSource } from './pulls.js'
+import { fixPr, mergePr, pullRequest } from './server.js'
 
 // Merge PR on a machine whose GitHub accounts may only read the project (an agent account working
 // through its fork): the bar names the account that will merge, or sends the person to GitHub and
@@ -124,4 +126,33 @@ test('GitHub does not say what an account may do: Merge PR is offered as before,
   assert.equal(read.merge, true)
   assert.equal(read.mergeAs, undefined)
   assert.equal(read.mergeOnGithub, undefined)
+})
+
+test("a failed check or a conflict: the bar's first press asks the agent to fix it, unless /reply hands it to the agent or a press here asked it already", async () => {
+  writers.add('writer')
+  const checks = async (read: Awaited<ReturnType<ChecksSource>>) => {
+    clearCache()
+    await cachedChecks(folder, 'o/r', { read: async () => read })
+  }
+  await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }] }])
+  assert.equal((await pullRequest(host(), { agentId: RUN })).fix, undefined, 'all passed: nothing to fix')
+  await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }, { name: 'test', state: 'failed' }] }])
+  const failed = await pullRequest(host(), { agentId: RUN })
+  assert.deepEqual(failed.fix, { failed: 1 })
+  assert.equal(failed.mergeAs, 'writer', 'its merge is still offered, under the arrow')
+  await checks([{ url: URL, checks: [{ name: 'lint', state: 'passed' }], conflictsWith: 'main' }])
+  const conflict = await pullRequest(host(), { agentId: RUN })
+  assert.deepEqual([conflict.fix, conflict.conflictsWith], [{ conflictsWith: 'main', failed: 0 }, 'main'])
+
+  // github-auto-reply on in the project and its /reply row switched on: it hands the agent the conflict by itself.
+  const project = { id: 'r', name: 'r', dir: folder }
+  const replying = { ...host(), project: async () => project, modulesOn: async () => [{ name: 'github-auto-reply', label: 'GitHub replies', plugin: true, skills: ['reply'], steps: true }] }
+  await replying.settings.set(SCHEDULED_COMMANDS, { [projectId(folder)]: { reply: { on: '2026-12-11T10:00:00.000Z' } } })
+  const handed = await pullRequest(replying, { agentId: RUN })
+  assert.deepEqual([handed.fix, handed.conflictsWith], [undefined, 'main'], 'Merge PR greyed, no fix')
+
+  // A press here asked it: not offered again while the agent starts on it.
+  const asking = { ...host(), say: async () => {} }
+  assert.deepEqual(await fixPr(asking, { agentId: RUN, url: URL }), { ok: true })
+  assert.equal((await pullRequest(asking, { agentId: RUN })).fix, undefined)
 })

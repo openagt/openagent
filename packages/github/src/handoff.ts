@@ -36,6 +36,11 @@ export interface PrHandoff {
   armed?: true
   /** The request is open and conflicts with this branch, the one it goes into: GitHub cannot merge it until it is fixed. */
   conflictsWith?: string
+  /**
+   * The open request has a conflict or failed checks, and nothing hands them to the agent yet: not
+   * `/reply`, nor a press here that asked it already. The bar's first press asks it to fix them.
+   */
+  fix?: { conflictsWith?: string; failed: number }
 }
 
 /** What a pull request against the default branch would carry, beyond the run's own work. */

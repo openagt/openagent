@@ -4,7 +4,8 @@ import type { UiOffer } from '../module/index.js'
 import { ModulesContext, mountedOf, type MountedAction } from '../lib/use-modules.js'
 
 const { HandoffOffers } = await import('./Places.js')
-const { WorkRowPlace } = await import('./WorkRow.js')
+const { StepAsIcon, WorkRowPlace } = await import('./WorkRow.js')
+const { GitMerge } = await import('lucide-react')
 
 // A session's next step, as its row draws it: back on a session, the step it last offered.
 
@@ -91,6 +92,36 @@ describe('the next step of a session', () => {
     const press = await screen.findByRole('button', { name: 'Open PR' })
     expect(screen.queryByText('Nothing committed — README.md left uncommitted.')).toBeNull()
     expect(press.getAttribute('title')).toBe('Commits README.md\nNothing committed — README.md left uncommitted.')
+  })
+
+  test("on a row whose step is its icon (a pull request's, in the panel): the icon, named by its words, which its tooltip says with its hover; on the line above the box, words", async () => {
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', icon: GitMerge, offer: () => ({ title: 'Merges PR #7 now, or once its checks pass', rank: 20 }), package: '@openagt/github', module: 'github', projects: ['p1'] }
+    const draw = (place: 'line' | 'activity', actions = [merge]) =>
+      render(
+        <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': actions } })}>
+          <WorkRowPlace.Provider value={place}>
+            <StepAsIcon.Provider value>
+              <HandoffOffers projectId="p1" agentId={`r-icon-${place}-${actions.length}`} />
+            </StepAsIcon.Provider>
+          </WorkRowPlace.Provider>
+        </ModulesContext.Provider>,
+      )
+    draw('activity')
+    const press = await screen.findByRole('button', { name: 'Merge PR' })
+    expect(press.textContent).toBe('')
+    expect(press.querySelector('svg')).toBeTruthy()
+    expect(press.getAttribute('title')).toBeNull()
+    fireEvent.mouseEnter(press)
+    fireEvent.pointerMove(press)
+    fireEvent.focus(press)
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Merge PR\nMerges PR #7 now, or once its checks pass')
+    cleanup()
+    draw('line')
+    expect((await screen.findByRole('button', { name: 'Merge PR' })).textContent).toBe('Merge PR')
+    cleanup()
+    // A press with no icon keeps its words.
+    draw('activity', [openPr])
+    expect((await screen.findByRole('button', { name: 'Open PR' })).textContent).toBe('Open PR')
   })
 
   test('a press in one place asks again every place showing the same step: the line above the box after the panel row', async () => {

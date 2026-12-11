@@ -8,7 +8,8 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { NOTE_CLASS, PrChecksAt, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
+import { NOTE_CLASS, PrChecksAt, StepAsIcon, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button, buttonVariants } from './ui/button.js'
 import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -400,10 +401,33 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
   // Busy on a choice under the arrow, the button says that choice's work: "Closing PR…".
   const busy = pending !== null ? offered.find(each => each.key === pending) : undefined
   const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
+  // On a row whose step is its icon (`StepAsIcon`), its words, its hover and what the press said are the icon's tooltip.
+  const FirstIcon = first?.action.icon
+  const asIcon = useContext(StepAsIcon) && inPanel && FirstIcon !== undefined
+  const firstPress = first && (
+    <Button
+      size="sm"
+      variant="ghost"
+      className={cn(
+        NEXT_STEP_CLASS,
+        asIcon ? 'w-6 justify-center px-0' : 'min-w-18 justify-center px-3',
+        first.offer.danger && 'text-danger',
+        first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10',
+      )}
+      data-next-step
+      {...step}
+      {...(first.offer.disabled ? { 'aria-disabled': true } : {})}
+      {...(asIcon ? { 'aria-label': busy?.action.busyLabel ?? labelOf(first) } : hover !== undefined ? { title: hover } : {})}
+      onClick={() => !first.offer.disabled && press(first)}
+    >
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : asIcon && FirstIcon && <FirstIcon className="h-3.5 w-3.5" aria-hidden />}
+      {!asIcon && (busy?.action.busyLabel ?? labelOf(first))}
+    </Button>
+  )
   return (
     <>
       {/* Why a press was refused, whole: on the message box's card it is said above the box instead (`NextStep`). */}
-      {said && !(said.error && place === 'line') && (
+      {said && !(said.error && place === 'line') && !(asIcon && !said.error) && (
         <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
           {said.text}
         </span>
@@ -418,19 +442,14 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
       {first && (
         <ButtonGroup>
           {/* One that cannot be pressed now is greyed and takes no press, its hover still saying why: Merge PR while the request conflicts. */}
-          <Button
-            size="sm"
-            variant="ghost"
-            className={cn(NEXT_STEP_CLASS, 'min-w-18 justify-center px-3', first.offer.danger && 'text-danger', first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10')}
-            data-next-step
-            {...step}
-            {...(first.offer.disabled ? { 'aria-disabled': true } : {})}
-            {...(hover !== undefined ? { title: hover } : {})}
-            onClick={() => !first.offer.disabled && press(first)}
-          >
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
-            {busy?.action.busyLabel ?? labelOf(first)}
-          </Button>
+          {asIcon ? (
+            <Tooltip>
+              <TooltipTrigger render={firstPress} />
+              <TooltipContent className="whitespace-pre-line">{[busy?.action.busyLabel ?? labelOf(first), hover, said && !said.error ? said.text : undefined].filter(Boolean).join('\n')}</TooltipContent>
+            </Tooltip>
+          ) : (
+            firstPress
+          )}
           {more.length > 0 && (
             <>
               {/* A filled pair's halves apart by a line of the page under them, as shadcn's group of filled buttons: the border's colour on the fill was all but unseen (his report, 2026-11-26). */}

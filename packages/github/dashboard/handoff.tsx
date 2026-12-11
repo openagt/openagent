@@ -1,11 +1,12 @@
-import { ExternalLink, GitMerge, GitPullRequest, GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
+import { ExternalLink, GitMerge, GitPullRequest, GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft, Wrench } from 'lucide-react'
 import type { UiActionAt, UiActionResult, UiHost, UiOffer } from '@openagt/ui/module'
 import { server, type Carries, type PrHandoff } from './calls.js'
 
 // The pull request presses of an ended run's work, in the bar above its message box
 // (`chat.handoff`), for the run's own checkout and for each of its copies of repos (`repo`): Open
 // PR, with a draft under its arrow, the push that brings an open request the newer commits, and
-// its merge. What the branch holds and the presses that keep the work on this machine or publish
+// its merge, after its fix while it has a conflict or a failed check that nothing hands the agent
+// yet (`/reply` does by itself where it is on). What the branch holds and the presses that keep the work on this machine or publish
 // its branch are git-branches'; Open PR comes before its Publish branch, which pushes the same
 // branch without a request.
 //
@@ -15,7 +16,7 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 // and under the arrow of an open one its page on GitHub and its Close, asked first.
 
 /** The presses, by the action that offers each. */
-export type PressId = 'open-pr' | 'draft-pr' | 'update-pr' | 'merge-pr' | 'pr-page' | 'close-pr'
+export type PressId = 'open-pr' | 'draft-pr' | 'update-pr' | 'fix-pr' | 'merge-pr' | 'pr-page' | 'close-pr'
 
 /** A run, or one of its copies of repos (`repo`), or one of the requests it opened before its last (`pr`, by its number), as the bar names it. */
 type WorkOn = { projectId: string; agentId: string; repo?: string; pr?: number }
@@ -23,19 +24,21 @@ type WorkOn = { projectId: string; agentId: string; repo?: string; pr?: number }
 /** What each press offers now, for what was read of the run's request; a press left out is not offered. */
 export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
   const pr = read.pr
-  const onIt = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
-  if (read.armed && pr) return { 'merge-pr': { noteOnly: true, note: `PR #${pr.number} merges when its checks pass.` }, ...onIt }
-  if (read.update) return { 'update-pr': { note: 'not in the PR yet', rank: 20 }, ...onIt }
+  const opened = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
+  if (read.armed && pr) return { 'merge-pr': { noteOnly: true, note: `PR #${pr.number} merges when its checks pass.` }, ...opened }
+  if (read.update) return { 'update-pr': { note: 'not in the PR yet', rank: 20 }, ...opened }
+  // Its fix first, its merge after it under the arrow, with no words beside the fix: who merges is said in the merge's hover.
+  const onIt = read.merge && pr && read.fix ? { 'fix-pr': fixPress(read.fix), ...opened } : opened
   // It conflicts: its merge is shown, greyed, and its hover says why.
   if (read.merge && pr && read.conflictsWith !== undefined) return { 'merge-pr': { disabled: true, title: `Can't merge: conflicts with ${read.conflictsWith}`, rank: 20 }, ...onIt }
   if (read.merge && pr && read.mergeOnGithub) {
     // No account here may merge: the press is GitHub's page of the request, and the bar says why.
     const { 'pr-page': _page, ...rest } = onIt
-    return { 'merge-pr': { label: 'Merge on GitHub', href: pr.url, note: read.mergeOnGithub.note, title: read.mergeOnGithub.why, rank: 20 }, ...rest }
+    return { 'merge-pr': { label: 'Merge on GitHub', href: pr.url, ...(read.fix ? {} : { note: read.mergeOnGithub.note }), title: read.mergeOnGithub.why, rank: 20 }, ...rest }
   }
   if (read.merge && pr) {
     const as = read.mergeAs !== undefined ? ` as @${read.mergeAs}` : ''
-    return { 'merge-pr': { title: `Merges PR #${pr.number}${as} now, or once its checks pass`, ...(read.mergeAs !== undefined ? { note: `merges as @${read.mergeAs}` } : {}), rank: 20 }, ...onIt }
+    return { 'merge-pr': { title: `Merges PR #${pr.number}${as} now, or once its checks pass`, ...(read.mergeAs !== undefined && !read.fix ? { note: `merges as @${read.mergeAs}` } : {}), rank: 20 }, ...onIt }
   }
   const open = read.open
   if (!open) return {}
@@ -43,6 +46,14 @@ export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
     'open-pr': { title: `${open.pushed ? 'Opens' : 'Pushes the branch and opens'} a pull request for ${open.branch}`, rank: 30, ...(open.carries ? carriesNote(open.carries) : {}) },
     'draft-pr': { rank: 40 },
   }
+}
+
+/** The press that asks the agent to fix its request: its conflict, its failed checks, or both, as its words and its hover say. */
+function fixPress(fix: NonNullable<PrHandoff['fix']>): UiOffer {
+  const checks = fix.failed === 1 ? 'the failed check' : 'the failed checks'
+  const what = fix.conflictsWith !== undefined && fix.failed > 0 ? `the conflict with ${fix.conflictsWith} and ${checks}` : fix.conflictsWith !== undefined ? `the conflict with ${fix.conflictsWith}` : checks
+  const label = fix.conflictsWith !== undefined && fix.failed > 0 ? 'Fix PR' : fix.conflictsWith !== undefined ? 'Fix conflict' : 'Fix checks'
+  return { label, title: `Asks the agent to fix ${what}`, rank: 10 }
 }
 
 /**
@@ -117,6 +128,16 @@ export const handoffActions: UiActionAt<'chat.handoff'>[] = [
   press('open-pr', { label: 'Open PR', busyLabel: 'Opening PR…', icon: GitPullRequest, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
   press('draft-pr', { label: 'Create draft PR', busyLabel: 'Opening PR…', icon: GitPullRequestDraft, run: async (host, on) => pressed(on, await server(host).openPr(on.projectId, { agentId: on.agentId, ...repoOf(on), draft: true })) }),
   press('update-pr', { label: 'Update PR', busyLabel: 'Updating PR…', icon: GitPullRequestArrow, run: async (host, on) => pressed(on, await server(host).updatePr(on.projectId, { agentId: on.agentId, ...repoOf(on) })) }),
+  press('fix-pr', {
+    label: 'Fix PR',
+    busyLabel: 'Asking…',
+    icon: Wrench,
+    run: async (host, on) => {
+      const pr = (await readPresses(host, on)).pr
+      if (!pr) return { ok: false, error: 'This session has no pull request to fix.' }
+      return pressed(on, await server(host).fixPr(on.projectId, { agentId: on.agentId, url: pr.url }))
+    },
+  }),
   press('merge-pr', { label: 'Merge PR', busyLabel: 'Merging…', icon: GitMerge, run: async (host, on) => pressed(on, await server(host).mergePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),
   press('pr-page', { label: 'Open on GitHub', icon: ExternalLink }),
   press('close-pr', { label: 'Close PR', busyLabel: 'Closing PR…', icon: GitPullRequestClosed, run: async (host, on) => pressed(on, await server(host).closePr(on.projectId, { agentId: on.agentId, ...whichOf(on) })) }),

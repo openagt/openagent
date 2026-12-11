@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-const { WorkRow } = await import('./WorkRow.js')
+const { StepAsIcon, WorkRow, WorkRowPlace } = await import('./WorkRow.js')
+const { useContext } = await import('react')
 
 afterEach(cleanup)
 
@@ -22,6 +23,24 @@ describe("a repo's row in the session's changes", () => {
     expect(within(copy).queryByRole('link')).toBeNull()
     expect(within(copy).getByRole('button', { name: 'Open PR' })).toBeTruthy()
     expect(within(copy).getByRole('alert').textContent).toBe('Could not open the pull request.')
+  })
+
+  test("in the Activity panel a row with a pull request draws its step as its icon, and stays one line; a row with none, or on the line above the box, words", () => {
+    function Step() {
+      return <button type="button">{useContext(StepAsIcon) ? 'icon' : 'words'}</button>
+    }
+    const pr = { number: 45, url: 'https://github.com/o/r/pull/45', state: 'OPEN' }
+    render(
+      <>
+        <WorkRow name="with-pr" pr={pr} actions={<Step />} />
+        <WorkRow name="without" actions={<Step />} />
+        <WorkRowPlace.Provider value="line">
+          <WorkRow name="on-line" pr={pr} actions={<Step />} />
+        </WorkRowPlace.Provider>
+      </>,
+    )
+    const step = (name: string) => within(screen.getByRole('group', { name: new RegExp(`^${name}`) })).getByRole('button').textContent
+    expect([step('with-pr'), step('without'), step('on-line')]).toEqual(['icon', 'words', 'words'])
   })
 
   test("a row names one pull request, and is named by it: a session's requests of one repository are rows apart", () => {
