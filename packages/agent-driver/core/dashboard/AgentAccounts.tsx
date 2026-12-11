@@ -4,7 +4,7 @@ import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, Dropd
 import { accountUse, runAccounts, type AccountsView, type AccountWindow } from './accounts.js'
 
 // The accounts runs use, per coding agent, in the agent's part of the agent menu under the message
-// box: which one is first, and how full each is. The usage card shows the person's own (`Usage`);
+// box: which one is first, and how full each is. The usage card draws each one's week (`Usage`);
 // adding and removing them is the accounts card's.
 
 /** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */

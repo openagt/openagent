@@ -45,17 +45,17 @@ describe('Agent accounts', () => {
     const rows = accountRows(
       [
         { name: 'This computer', who: 'Suleiman', own: true, limitedUntil: NOW + 2 * HOUR },
-        { name: 'Dani', own: false, mine: true },
-        { name: 'Old', own: false, mine: false, limitedUntil: NOW - HOUR },
+        { name: 'Dani', own: false, of: 'suleimansh', mine: true },
+        { name: 'Old', own: false, of: 'nitedani', mine: false, limitedUntil: NOW - HOUR },
       ],
       [{ name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 20 }] }],
       NOW,
     )
-    // Whose each is: the caller's own unless a teammate shares it, and all of them on a machine of one person, where the list says nothing of it.
-    expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.mine])).toEqual([
-      ['Suleiman', 'limited', NOW + 2 * HOUR, true],
-      ['Dani', 'in-use', undefined, true],
-      ['Old', 'next', undefined, false],
+    // Who shares it: a teammate, never for the caller's own, nor on a machine of one person, where the list says nothing of it.
+    expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.sharedBy])).toEqual([
+      ['Suleiman', 'limited', NOW + 2 * HOUR, undefined],
+      ['Dani', 'in-use', undefined, undefined],
+      ['Old', 'next', undefined, 'nitedani'],
     ])
     expect(rows[1]!.windows).toEqual([{ label: '5 h', percent: 3 }, { label: 'week', percent: 20 }])
   })
@@ -70,7 +70,7 @@ describe('Agent accounts', () => {
   })
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
-    const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, mine: true, windows: [], ...more })
+    const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, windows: [], ...more })
     const view = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true }), row('test', false), row('Suleiman', false)] }
     expect(runAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
     expect(firstAccount(view)?.name).toBe('test')
