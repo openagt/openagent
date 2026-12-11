@@ -64,11 +64,14 @@ test('the items a row with each printed: each run with its words, a run named tw
   })
   // The first branch named holds, a later item's for the same thing too.
   assert.deepEqual(eachItems('[{"for":"pr 6","text":"a"},{"for":"pr 6","text":"b","branch":"fix"},{"for":"pr 6","text":"c","branch":"other"}]'), { resumes: [], starts: [{ for: 'pr 6', text: 'a\n\nb\n\nc', branch: 'fix' }] })
-  // Whose words an item is: kept while every one of an item named twice is the same person's.
+  // Whose words a run to resume is: kept while every one of an item named twice is the same person's.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"run":"r1","text":"c","by":"rom"},{"run":"r1","text":"d","by":"dani"}]'), {
     resumes: [{ run: 'r1', text: 'c\n\nd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }],
   })
+  // A new run two people called for at once is the first's, as their guest when they are one.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"eve","guest":true},{"for":"issue 5","text":"b","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'eve', guest: true }] })
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"eve","guest":true}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }] })
   assert.equal(typeof eachItems('[{"for":"issue 5","text":"a","by":"two words"}]'), 'string', 'by is a username')
   for (const nothing of ['', '[]', 'null']) assert.deepEqual(eachItems(nothing), { resumes: [], starts: [] })
   assert.equal(eachItems('r1'), 'the check printed no JSON')

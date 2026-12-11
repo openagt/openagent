@@ -113,7 +113,7 @@ export interface StartItem {
 /**
  * What a row with `each` printed: each run it names with its words, a run named twice once with
  * its words joined, and each new run it asks for, what it is for and as which account named twice
- * once, the same way: a thread may get a run of each account called there.
+ * once, the same way, for whoever it names first: a thread may get a run of each account called there.
  * Nothing for output that says no work ({@link isDue}); a reason for output that is no such list.
  */
 export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: StartItem[] } | string {
@@ -149,9 +149,10 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
   }
   return {
     resumes: [...runs].map(([run, { texts, by }]) => ({ run, text: texts.join('\n\n'), ...onePerson(by) })),
+    // A new run is its first caller's, when several called for it at once.
     starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, by, guest }) => {
-      const whose = onePerson(by)
-      return { for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...whose, ...(whose.by !== undefined && guest[0] ? { guest: true as const } : {}) }
+      const first = by.findIndex(one => one !== undefined)
+      return { for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...(first >= 0 ? { by: by[first]!, ...(guest[first] ? { guest: true as const } : {}) } : {}) }
     }),
   }
 }

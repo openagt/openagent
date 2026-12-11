@@ -71,11 +71,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * other than its writer's 👀 on it since it was written (#2665: a machine started a run 35s after
  * another put its 👀): asked in one call, only when a run would start, and kept in the cache.
  *
- * A run started for a thread is whoever called's: its record, its picture, its accounts at the
- * coding agent and its picks are theirs, whichever agent account it works as. On a machine shared
- * by a team (Team mode), it works as the account the call named when it is a teammate's
- * (brillout's `@suleimansh-agent` works as suleimansh-agent, in brillout's session); else as the agent account of the person who called the agent (the
- * last call's writer): the one they added in Settings › Accounts, the one they picked for their runs
+ * A run started for a thread is whoever called's, the first of them when several called the same
+ * agent there at once: its record, its picture, its accounts at the coding agent and its picks are
+ * theirs, whichever agent account it works as. On a machine shared by a team (Team mode), it works
+ * as the account the call named when it is a teammate's (brillout's `@suleimansh-agent` works as
+ * suleimansh-agent, in brillout's session); else as the agent account of its caller: the one they added in Settings › Accounts, the one they picked for their runs
  * when they added several; else as the project's agent, the account runs use. Someone who is none
  * of this OpenAgent's people (a collaborator on no team) is the run's guest: theirs, on this
  * computer's accounts and picks, as the teammate's account they named, else as the project's agent.
@@ -750,7 +750,7 @@ export type Told = { run: string; text: string; by?: string } | { for: string; b
 
 /**
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
- * none), with the account that puts it: a continued run's own. A new run's, who called last, and the account that call named. For a
+ * none), with the account that puts it: a continued run's own. A new run's, who called first, whose run it is, and the account a call named. For a
  * run, what it is given, by {@link keyOf}, and from when its window of what is new counts, and the
  * comments it owes from when they are handed (`owed`), and the words that do not call it, which it
  * may leave, or put its own 👀 on (`left`). `hand`: the run works, and its words are handed to
@@ -976,11 +976,10 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     }
     const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
     for (const came of groups.values()) {
-      // Whoever called last, as the account the last call naming one names: the run works as that account.
-      const { by: writer } = came.at(-1)!
+      // Whoever called first is whose run it is, as the account the last call naming one names: the run works as that account.
+      const { by } = came[0]!
       const naming = [...came].reverse().find(call => call.named !== undefined)
       const words = toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came)
-      const by = naming?.by ?? writer
       const after = thread.kind === 'discussion' ? discussionLine(thread.number) : thread.outsider ? outsiderLine(thread.opened?.by, by) : undefined
       const said = after !== undefined ? { ...words, text: `${words.text}\n\n${after}` } : words
       answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...said, ...(by !== undefined ? { by } : {}), ...(naming?.named !== undefined ? { named: naming.named } : {}) })

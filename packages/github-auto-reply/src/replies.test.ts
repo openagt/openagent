@@ -289,12 +289,12 @@ test("a call goes to the thread's run of the account it names, else starts one a
   assert.deepEqual(who(answersFor(read(ping), [elsewhere('brillout-agent')], 'this-box', SINCE)), [`new: ${url}`])
 })
 
-test("a thread no run is on, called with /agent and by an account's name: one run, as the account the last naming call names; two accounts named, a run as each (#2671)", () => {
+test("a thread no run is on, called with /agent and by an account's name: one run, the first caller's, as the account the last naming call names; two accounts named, a run as each (#2671)", () => {
   const url = 'https://github.com/o/r/issues/7'
   const read = (...words: ReturnType<typeof comment>[]) => parseThreads(answer([], [issue(7, { comments: { nodes: words } })]), { agents: ['brillout-agent', 'suleimansh-agent'] })
   const go = comment('rom', '/agent go', AFTER, 'OWNER', 'C-go')
   const named = comment('dani', '@brillout-agent this one', '2026-10-19T11:01:00Z', 'OWNER', 'C-named')
-  assert.deepEqual(answersFor(read(go, named), [], 'this-box', SINCE).map(a => [who([a])[0], a.by, a.named, a.seen]), [[`new: ${url}`, 'dani', 'brillout-agent', ['C-go', 'C-named']]])
+  assert.deepEqual(answersFor(read(go, named), [], 'this-box', SINCE).map(a => [who([a])[0], a.by, a.named, a.seen]), [[`new: ${url}`, 'rom', 'brillout-agent', ['C-go', 'C-named']]])
   const other = comment('rom', '@suleimansh-agent you too', '2026-10-19T11:02:00Z', 'OWNER', 'C-other')
   assert.deepEqual(answersFor(read(named, other), [], 'this-box', SINCE).map(a => [a.named, a.seen]), [
     ['brillout-agent', ['C-named']],
@@ -769,7 +769,7 @@ test("a look takes the fork this machine pushes to from origin's push address", 
   }
 })
 
-test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account once the run started; a writer with no account, as the project's agent", async () => {
+test("on a machine shared by a team, a new run is whoever called first's and works as their agent account, its 👀 put as that account once the run started; a writer with no account, as the project's agent", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
   try {
     const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
@@ -782,20 +782,20 @@ test("on a machine shared by a team, a new run works as the agent account of who
     }
     const reacted: { as: string | undefined; args: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
-    const accounts: Record<string, string | undefined> = { brillout: 'brillout-agent' }
+    const accounts: Record<string, string | undefined> = { brillout: 'brillout-agent', dani: 'dani-agent' }
     const asked: string[] = []
     let runs: RunCard[] = []
     const cache = join(dir, 'look.json')
     const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, people: async () => ['brillout', 'dani', 'jo'], calledAs: async writer => (asked.push(writer), accounts[writer]) })
     const first = await look()
-    assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
-    assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent', 'brillout'], ['https://github.com/o/r/issues/6', undefined, 'jo']])
+    assert.deepEqual(asked, ['dani', 'jo'], 'the first call’s writer: dani on #5, before brillout')
+    assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [['https://github.com/o/r/issues/5', 'dani-agent', 'dani'], ['https://github.com/o/r/issues/6', undefined, 'jo']])
     assert.deepEqual([written, reacted], [[], []], 'no 👀 before the run started')
     // The scheduler started the run for #5: its 👀 comes, as the account it works as.
     const url = 'https://github.com/o/r/issues/5'
-    runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Brillout-Agent', runner: { host: 'this-box', for: url } } })]
+    runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Dani-Agent', runner: { host: 'this-box', for: url } } })]
     await look()
-    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }])
+    assert.deepEqual(reacted, [{ as: 'dani-agent', args: seenArgs(['C-1', 'C-2']) }])
     assert.deepEqual(written, [])
     // Once jo added an account, their call starts a run as it.
     accounts['jo'] = 'jo-agent'
