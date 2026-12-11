@@ -27,7 +27,7 @@ import { agentOf, modelName, useAgents, useNamesRuns } from '../lib/agents.js'
 import { PackageLogo } from './Logins.js'
 import { PR_MARKS, runPrs, type RunPr } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
@@ -1201,8 +1201,9 @@ function HistoryRow({
       <TooltipTrigger render={href !== undefined ? <a href={href} {...row} onClick={inPlace(onClick)} /> : <button type="button" {...row} onClick={onClick} />}>{marks}</TooltipTrigger>
       {/* Pointed at, the row says all of it beside itself. One width for every row, so the card
           never changes size as the pointer goes down the list, and a long name or address wraps
-          or is cut inside it. */}
-      <TooltipContent side="right" align="start" className="w-75 max-w-[calc(100vw-2rem)] p-0">
+          or is cut inside it. On the surface of the side panel's hover cards (HoverCardContent):
+          filled, with no border, their corners (his pick, 12-12). */}
+      <TooltipContent side="right" align="start" className={cn(MENU_SURFACE_CLASS, 'w-75 max-w-[calc(100vw-2rem)] border-0 p-0')}>
         <span className="block space-y-2 px-3 py-3">
           <span data-card="name" className="block text-sm font-medium whitespace-pre-wrap break-words">
             {titleText}
@@ -1214,7 +1215,7 @@ function HistoryRow({
           {chips.length > 0 && (
             <span role="list" className="flex flex-wrap gap-1.5 pt-0.5">
               {chips.map(chip => (
-                <span key={`${chip.fact} ${chip.said}`} role="listitem" aria-label={`${chip.fact}: ${chip.said}`} className="inline-flex max-w-full items-center gap-1 rounded-full border border-border px-2 py-px text-xs text-muted-foreground">
+                <span key={`${chip.fact} ${chip.said}`} role="listitem" aria-label={`${chip.fact}: ${chip.said}`} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-2 py-px text-xs text-muted-foreground">
                   {chip.node}
                   <span className="truncate">{chip.said}</span>
                 </span>
