@@ -103,6 +103,12 @@ export interface AgentDriverOptions {
 export interface GithubOptions {
   /** One of OpenAgent's own GitHub accounts, by its login; the computer's pick when absent. */
   account?: string
+  /**
+   * The thread on GitHub whose call started the run, by its address: its `account` is the one that
+   * call works as, which may be another teammate's (Rom's `@suleimansh-agent` works as
+   * suleimansh-agent), as no pick of the person's may.
+   */
+  calledOn?: string
   /** The branch the run's pull request goes into; the repository's default branch when absent. */
   prBase?: string
 }

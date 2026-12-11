@@ -289,10 +289,20 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
   const dir = ctx.project?.dir ?? homedir()
   const commitsIn: CommitsIn = { ...(ctx.project ? { project: ctx.project.dir } : {}), session: ctx.id }
   const kept = picked === undefined ? await ctx.settings.get(PICKED_GITHUB_ACCOUNT).catch(() => undefined) : undefined
-  // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's.
+  // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
+  // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's run goes on as
+  // the machine's own does.
   const caller = ctx.options.caller
-  if (caller) {
+  if (caller && !caller.guest) {
     const all = accountLogins(accountsRoot(process.env))
+    if (picked !== undefined && ctx.options.github?.calledOn !== undefined) {
+      const called = all.find(login => sameLogin(login, picked))
+      if (called === undefined) throw new Error(`This session works as @${picked} on GitHub, the account its call named, and this computer no longer has it.`)
+      const working = await workAs(dir, called, commitsIn)
+      Object.assign(ctx.env, working.env)
+      ctx.facts.github = { ...ctx.facts.github, account: working.login }
+      return
+    }
     const keptOk = kept !== undefined && loginsFor(caller, all).includes(kept) ? kept : undefined
     const login = teamLogin(caller, picked ?? keptOk, all)
     if (login === undefined) {

@@ -156,6 +156,12 @@ test('a run keeps whom it was started for on its record, and hands it to every s
   assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
 })
 
+test('a run started for a call on the git host tells the github step which thread called it, beside the account the call named: that account is the call\'s, not a pick', () => {
+  const url = 'https://github.com/o/r/issues/2671'
+  assert.deepEqual(markOptions(lasting({ startedFor: SULEIMAN, for: url, gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent', calledOn: url })
+  assert.deepEqual(markOptions(lasting({ gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent' })
+})
+
 test('a run started for a teammate takes their accounts, then the shared ones, the one they put first at the front; another teammate\'s own is not among them', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
