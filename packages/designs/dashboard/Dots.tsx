@@ -2,22 +2,23 @@ import { useId, type CSSProperties } from 'react'
 import { cn } from '@openagt/ui/module'
 import type { View } from './lib/viewport.js'
 
-// The canvas's dots, as React Flow's Background draws its `dots` variant, a little closer: a 1px dot
-// every 16 pixels of the canvas, both times the zoom and moved by the pan, so they go with the boards.
-// React Flow never zooms out past 50% nor in past 200%; boards are big and ours does, so past those the
-// dots keep the look they have there (a 0.5px dot every 8 below, a 2px dot every 32 above) and only
-// move with the pan: never grain, never blots. Faint, in the dashboard's own greys: its faint text's in
-// light (React Flow's #91919a), its strong hairline in dark (#555 on #141414).
+// The canvas's dots, as React Flow's Background draws its `dots` variant at 100% (reactflow.dev's
+// hero): a 1px dot every 20 pixels, moved by the pan so they go with the boards. Boards are big and
+// sit well under 100%, where React Flow's dots, shrinking with the zoom, would crowd into grain: so
+// below 100% ours keep that look. From 100% to 200% they grow with the zoom as React Flow's do, and
+// past 200% (React Flow's most) keep the look they have there, a 2px dot every 40. Faint, in the
+// dashboard's own greys: its faint text's in light (React Flow's #91919a), its strong hairline in
+// dark (#555 on #141414).
 
 /** The canvas's ground: 5% of the text's colour on the page's (light: about #f4f4f5; dark: about #141414). */
 export const GROUND: CSSProperties = { backgroundColor: 'color-mix(in oklab, var(--color-foreground) 5%, var(--color-background))' }
 
-/** The dots' spacing and radius on the canvas at 100%: a 1px dot every 16. */
-export const DOT_GAP = 16
+/** The dots' spacing and radius at 100%, React Flow's own: a 1px dot every 20. */
+export const DOT_GAP = 20
 export const DOT_RADIUS = 0.5
 
-/** The zooms the dots follow, React Flow's whole range: past them, the dots look as they do there. */
-export const DOT_ZOOMS = { least: 0.5, most: 2 }
+/** The zooms the dots grow with, 100% to React Flow's most: past them, the dots look as they do there. */
+export const DOT_ZOOMS = { least: 1, most: 2 }
 
 /** The dots' pattern on the screen for a view: their spacing and radius times its zoom (kept within {@link DOT_ZOOMS}), its tile's corner where the pan puts it. */
 export function dotPattern(view: View): { gap: number; radius: number; x: number; y: number } {

@@ -42,19 +42,17 @@ describe('the canvas’s pan and zoom', () => {
   })
 })
 
-test("the dots are React Flow's between 50% and 200%: a 1px dot every 16 of the canvas, both times the zoom, moved by the pan", () => {
-  expect(dotPattern({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 16, radius: 0.5, x: 0, y: 0 })
-  expect(dotPattern({ x: 45, y: -30, scale: 2 })).toEqual({ gap: 32, radius: 1, x: 13, y: -30 })
-  expect(dotPattern({ x: 21, y: 3, scale: 0.5 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: 3 })
-  const at94 = dotPattern({ x: 0, y: 0, scale: 0.94 })
-  expect(at94.gap).toBeCloseTo(15.04)
-  expect(at94.radius).toBeCloseTo(0.47)
+test("the dots are React Flow's from 100% to 200%: a 1px dot every 20 at 100%, both times the zoom, moved by the pan", () => {
+  expect(dotPattern({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 20, radius: 0.5, x: 0, y: 0 })
+  expect(dotPattern({ x: 45, y: -20, scale: 1.5 })).toEqual({ gap: 30, radius: 0.75, x: 15, y: -20 })
+  expect(dotPattern({ x: 45, y: -30, scale: 2 })).toEqual({ gap: 40, radius: 1, x: 5, y: -30 })
 })
 
-test('past 50% and 200% the dots keep the look they have there, and still move with the pan', () => {
-  expect(dotPattern({ x: 21, y: -3, scale: 0.2 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: -3 })
-  expect(dotPattern({ x: 0, y: 0, scale: 0.02 })).toMatchObject({ gap: 8, radius: 0.25 })
-  expect(dotPattern({ x: 70, y: 0, scale: 4 })).toEqual({ gap: 32, radius: 1, x: 6, y: 0 })
+test('below 100% the dots keep the 100% look and past 200% the 200% look, and still move with the pan', () => {
+  expect(dotPattern({ x: 47, y: -3, scale: 0.21 })).toEqual({ gap: 20, radius: 0.5, x: 7, y: -3 })
+  expect(dotPattern({ x: 0, y: 0, scale: 0.5 })).toMatchObject({ gap: 20, radius: 0.5 })
+  expect(dotPattern({ x: 0, y: 0, scale: 0.02 })).toMatchObject({ gap: 20, radius: 0.5 })
+  expect(dotPattern({ x: 90, y: 0, scale: 4 })).toEqual({ gap: 40, radius: 1, x: 10, y: 0 })
 })
 
 test('a fit with a room of its own on each side centres the boards in what the room leaves', () => {

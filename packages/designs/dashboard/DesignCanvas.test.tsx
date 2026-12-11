@@ -48,10 +48,10 @@ describe('the canvas', () => {
     expect(frame.getAttribute('srcdoc')).toBe('<p>a.html</p>')
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
-    // Fitted at 34%, under React Flow's least zoom: the dots as they are at 50%, a 0.5px dot every 8.
+    // Fitted at 34%, under 100%: the dots as they are at 100%, a 1px dot every 20.
     const pattern = document.querySelector('pattern')!
-    expect(pattern.getAttribute('width')).toBe('8')
-    expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.25')
+    expect(pattern.getAttribute('width')).toBe('20')
+    expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.5')
     // 2680 wide in 1000, 48 around it.
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
@@ -80,11 +80,11 @@ describe('the canvas', () => {
     const dotsBefore = dots()
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
     canvas.setPointerCapture = () => {}
-    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 160, clientY: 130 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 165, clientY: 130 })
     expect(world()).not.toBe(before)
     expect(dots()).not.toBe(dotsBefore)
     expect(canvas.querySelector('[data-pan-cover]')).toBeTruthy()
-    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 160, clientY: 130 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 165, clientY: 130 })
     expect(canvas.querySelector('[data-pan-cover]')).toBeNull()
   })
 })
