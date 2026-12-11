@@ -92,8 +92,6 @@ export interface NewIssue {
   /** Whoever opened it, when the run is theirs. */
   by?: string
   gitAccount?: string
-  /** Whose run it is, when not `by`'s. */
-  person?: string
 }
 
 type Node = Record<string, unknown>
@@ -208,7 +206,7 @@ export async function listNewIssues(
       const key = by.toLowerCase()
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
       const called = await asked.get(key)!
-      return called?.ok ? { ...issue, by, gitAccount: called.login, ...(called.for !== undefined ? { person: called.for } : {}) } : issue
+      return called?.ok ? { ...issue, by, gitAccount: called.login } : issue
     }),
   )
 }

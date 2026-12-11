@@ -200,9 +200,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
   // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
   // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
-  // A run a teammate's words started is theirs: on their own picks and accounts, its record and its commits theirs.
-  // A run is whoever called for it's, or the teammate's whose account they called by name.
-  const whose = item?.start.person ?? item?.start.by
+  // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
+  // brillout's is brillout's session): on their own picks and accounts, its record and its commits theirs.
+  const whose = item?.start.by
   const caller = whose !== undefined ? await deps.teammate?.(whose).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })

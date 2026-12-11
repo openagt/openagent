@@ -318,17 +318,17 @@ test("on the agent's own pull request, a call naming another account starts a ru
   ])
 })
 
-test("a run as another teammate's account, which a call named, is that teammate's: the check says whose, and what it will owe waits under the thread and that account (#2671)", async () => {
+test("a run as another teammate's account, which a call named, is the caller's: the check says whose words, and what it will owe waits under the thread and that account (#2671)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-teammate-'))
   try {
     const url = 'https://github.com/o/r/issues/2671'
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(2671, { comments: { nodes: [comment('brillout', '@suleimansh-agent Why aren’t you reacting?', AFTER, 'MEMBER', 'C-ping')] } })])) : 'HTTP/2.0 200 OK\n\n[]')
     const asked: [string, string | undefined][] = []
-    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), { ok: true, login: named!, for: 'suleimansh' })
+    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), { ok: true, login: named! })
     const owedFor: [string, string | undefined][] = []
     const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
     const told = await listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], calledAs, owedFor: (thread, account) => (owedFor.push([thread, account]), join(dir, 'owed-for.json')) })
-    assert.deepEqual(told.map(one => ('for' in one ? [one.for, one.gitAccount, one.person, one.by] : [])), [[url, 'suleimansh-agent', 'suleimansh', 'brillout']])
+    assert.deepEqual(told.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [[url, 'suleimansh-agent', 'brillout']])
     assert.deepEqual(asked, [['brillout', 'suleimansh-agent']], 'asked once, for the routing and the run')
     assert.deepEqual(owedFor, [[url, 'suleimansh-agent']])
   } finally {

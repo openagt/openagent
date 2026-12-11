@@ -922,7 +922,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   const odd = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: the check printed no list'])
   const half = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch", "gitAccount" and "person" (a username) only beside "for", and "by" a username beside either'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", and "by" a username beside either'])
   const quiet = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -1027,13 +1027,14 @@ test("a run a teammate's words start is theirs: told whom it is for, on their ow
   assert.deepEqual(pickedHere.seen.spawned.map(run => [run.caller?.login, run.account]), [['brillout', 'Dani']])
 })
 
-test("a run a teammate called another teammate's account for by its name is that teammate's, the check says (#2671): on their picks and accounts, its log naming who called", async () => {
-  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/2671', text: '@suleimansh: @brillout-agent why?', by: 'suleimansh', gitAccount: 'brillout-agent', person: 'brillout' }]), stderr: '' })
+test("a run a teammate called another teammate's agent for by its name is the caller's: Rom's `@suleimansh-agent` is Rom's session, working as suleimansh-agent", async () => {
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/2671', text: '@brillout: @suleimansh-agent why?', by: 'brillout', gitAccount: 'suleimansh-agent' }]), stderr: '' })
   const asked: (string | undefined)[] = []
   const { deps: d, seen } = deps({ commands: [replyRow()], check, ...team(asked) })
   assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
-  assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.account, run.effort, run.gitAccount]), [[ROM, 'suleimansh', 'Dani', 'xhigh', 'brillout-agent']])
+  assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.account, run.effort, run.gitAccount]), [[ROM, 'brillout', 'Dani', 'xhigh', 'suleimansh-agent']])
   assert.deepEqual(asked, ['brillout'])
+  assert.deepEqual(runnerMark(seen.markers[0]!)?.startedFor, ROM)
 })
 
 test("a run an outsider's words start is the machine's, as before: told no one it is for, on the machine's picks and accounts", async () => {

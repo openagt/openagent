@@ -135,9 +135,9 @@ test('a run someone called for on GitHub works as the account their call named, 
     assert.deepEqual(await calledAs('Brillout', where), { ok: true, login: 'brillout-agent-2' }, 'the one picked for their runs')
     assert.deepEqual(await calledAs('nitedani', where), { ok: true, login: 'nitedani-agent' })
     assert.deepEqual(await calledAs('brillout', { ...where, named: 'brillout-agent' }), { ok: true, login: 'brillout-agent' }, 'the one of theirs their call named')
-    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent', for: 'nitedani' }, "a teammate's named: theirs, a run of theirs (#2671)")
+    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent' }, "a teammate's named: theirs, in a run of the caller's")
     assert.deepEqual(await calledAs('brillout', { ...where, named: 'left-agent' }), { ok: true, login: 'brillout-agent-2' }, "one of someone no longer on the team: their own")
-    assert.deepEqual(await calledAs('rom', { ...where, named: 'shared-agent' }), { ok: true, login: 'shared-agent', for: 'nitedani' }, 'with no account of their own, a teammate’s they named')
+    assert.deepEqual(await calledAs('rom', { ...where, named: 'shared-agent' }), { ok: true, login: 'shared-agent' }, 'with no account of their own, a teammate’s they named')
     // Rom is on the team with no account of his: naming none, one shared with the team is not his to answer as.
     const rom = await calledAs('rom', where)
     assert.equal(rom?.ok, false)

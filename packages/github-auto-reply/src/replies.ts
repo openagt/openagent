@@ -71,9 +71,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * other than its writer's 👀 on it since it was written (#2665: a machine started a run 35s after
  * another put its 👀): asked in one call, only when a run would start, and kept in the cache.
  *
- * On a machine shared by a team (Team mode), a run started for a thread works as the account the
- * call named when it is a teammate's, the run then that teammate's (brillout's `@suleimansh-agent`
- * is a run of suleimansh's agent); else as the agent account of the person who called the agent (the
+ * A run started for a thread is whoever called's: its record, its picture, its accounts at the
+ * coding agent and its picks are theirs, whichever agent account it works as. On a machine shared
+ * by a team (Team mode), it works as the account the call named when it is a teammate's
+ * (brillout's `@suleimansh-agent` works as suleimansh-agent, in brillout's session); else as the agent account of the person who called the agent (the
  * last call's writer): the one they added in Settings › Accounts, the one they picked for their runs
  * when they added several. Someone not on the team, or who named none and has no account of their
  * own here, starts no run, and nothing is put on the thread: there is no agent account of theirs to
@@ -725,11 +726,10 @@ export const discussionLine = (number: number): string =>
 /**
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
  * branch it works on, and the GitHub account it works as, on a machine shared by a team or when the
- * call named it, and the teammate whose run it is when that account is another teammate's than the
- * caller's (`person`), with the words; and whose words they are (`by`), when they are one person's: the
- * run's log says the scheduler went on with it, or started it, for them.
+ * call named it, with the words; and whose words they are (`by`), when they are one person's: the
+ * run's log says the scheduler went on with it, or started it, for them, and a new run is theirs.
  */
-export type Told = { run: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; person?: string; text: string; by?: string }
+export type Told = { run: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string }
 
 /**
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
@@ -1443,7 +1443,7 @@ export function answeredBy(line: Pick<OwedLine, 'url'>, comment: Pick<Came, 'at'
 
 /**
  * Each new run as the account of the person who called, on a machine shared by a team, or as the
- * account their call named (on a team, a teammate's, whose run it is then), its 👀 put as that account too; a call that
+ * account their call named (on a team, a teammate's), its 👀 put as that account too; a call that
  * can start none is left out, and nothing is put on its thread: the caller has no agent account
  * here to say it with, and OpenAgent never acts as a person's.
  */
@@ -1457,7 +1457,7 @@ async function asCallers(answers: Answer[], as: (writer: string, named?: string)
     // A writer GitHub no longer names is its deleted user's, "ghost": on no team.
     const called = await as(answer.by ?? 'ghost', answer.named)
     if (called === undefined) kept.push(answer)
-    else if (called.ok) kept.push({ ...answer, gitAccount: called.login, as: called.login, ...(called.for !== undefined ? { person: called.for } : {}) })
+    else if (called.ok) kept.push({ ...answer, gitAccount: called.login, as: called.login })
   }
   return kept
 }
