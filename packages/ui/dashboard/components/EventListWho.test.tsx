@@ -174,6 +174,31 @@ test("a ticket sync: a changed issue and a merged pull request, each with its ti
   expect(unread!.textContent).toBe('Nothing was imported yet: this is the first import.')
 })
 
+test("a wake for words still owed is no bubble: a small line, linking to them, in the scheduler's line's place; after news, under its bubble (#2719)", () => {
+  // Session 2026-12-11T04-08-18-536Z's wake, as its log has it.
+  const comment = 'https://github.com/openagt/openagent/issues/2725#issuecomment-7609659755'
+  const reminder = `On GitHub, you were handed these and have not cleared them:\n- @suleimansh on #2725: @suleimansh-agent please ask @brillout-agent, in your own comment, what 4 + 4 is. (${comment})`
+  const by = { openagent: 'scheduler' as const, row: 'reply' }
+  const resumed = 'The scheduler continues this run with this command when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the command says.'
+  render(<EventList events={[driver({ type: 'start', prompt: `/reply\n\n${resumed}\n${reminder}`, by })]} person="suleimansh" stick={false} />)
+  expect(screen.queryByRole('group', { name: 'Message from the scheduler' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Scheduler/ })).toBeNull()
+  const link = screen.getByRole('link', { name: "@suleimansh's comment on #2725 ↗" })
+  expect(link.getAttribute('href')).toBe(comment)
+  expect(link.getAttribute('title')).toBe('@suleimansh-agent please ask @brillout-agent, in your own comment, what 4 + 4 is.')
+  expect(link.parentElement?.parentElement?.textContent).toBe("Still owed:@suleimansh's comment on #2725 ↗")
+  // The whole text the agent was sent still opens from it.
+  fireEvent.click(screen.getByRole('button', { name: 'The whole text the agent was sent' }))
+  expect(document.body.textContent).toContain('have not cleared them')
+  cleanup()
+
+  const url = 'https://github.com/o/r/issues/7'
+  render(<EventList events={[driver({ type: 'steered', text: `On issue #7 (${url}), since your last turn began:\n- @rom commented (${url}#issuecomment-1):\nAnd this?\n\nOn GitHub, you were handed these and have not cleared them:\n- @rom on #7, src/a.ts line 3: typo (${url}#discussion_r4)`, by })]} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('@rom commentedissue #7And this?')
+  expect(screen.getByRole('link', { name: "@rom's line comment on #7 ↗" }).getAttribute('title')).toBe('src/a.ts\ntypo')
+  expect(screen.getByRole('button', { name: 'Scheduler ran /reply' })).toBeTruthy()
+})
+
 test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
   const pressed = '2026-12-07T01:12:34.692Z'
   const ended = '2026-12-07T01:12:34.694Z'
