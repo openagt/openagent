@@ -8,7 +8,7 @@ import { fitView } from './lib/viewport.js'
 
 /**
  * A design drawn small, as its card shows it: every board where the canvas has it, fitted to the
- * card's picture on the canvas's dots, the board picked with its green ring. Nothing in it is
+ * card's picture on the canvas's dots at that zoom, the board picked with its green ring. Nothing in it is
  * pressed: the card opens the design.
  */
 export function MiniDesign({ design, written, at, padding = 16, className }: { design: Design; written: Readonly<Record<string, string>>; at: CanvasAt; padding?: number; className?: string }) {
@@ -32,8 +32,8 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
       className={cn('pointer-events-none relative overflow-hidden', className)}
       style={GROUND}
     >
-      {/* The canvas's dots at 100%, however small the boards are drawn: the same ground as the canvas's. */}
-      <Dots view={{ x: 0, y: 0, scale: 1 }} />
+      {/* The canvas's dots, scaled and placed as the boards are: the canvas's ground at the picture's zoom. */}
+      {view && <Dots view={view} />}
       {view &&
         design.boards.map(board => {
           const left = board.x * scale + view.x
