@@ -1,7 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
-import { DESIGNS_DIR, statusWords } from '../src/design.js'
+import { statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
 import { designPath } from './lib/route.js'
@@ -48,9 +48,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
     <Page
       title="Designs"
       description={
-        <>
-          The mocks and designs agents made for {only ? only.name : 'your projects'}. They live in the repo’s <code className="rounded-sm bg-muted px-1 font-mono text-xs">{DESIGNS_DIR}/</code> folder, so everyone on the team sees the same ones.
-        </>
+        <>The mocks and designs agents made for {only ? only.name : 'your projects'}, each with options to pick from. Everyone on this OpenAgent sees the same ones.</>
       }
       actions={
         only && (
@@ -93,7 +91,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
           ) : (
             <ul className="grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
               {shown.map(design => (
-                <li key={`${design.projectId}/${design.session ?? ''}/${design.folder}`}>
+                <li key={`${design.projectId}/${design.folder}`}>
                   <DesignCard design={design} sessions={read.sessions} named={projects.length > 1} />
                 </li>
               ))}
@@ -108,14 +106,14 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
 /** One design's card: its boards drawn small, its title and where it stands, who asked and when, and the session that made it. */
 function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessions: SessionNames; /** Several projects show: the card says its own. */ named: boolean }) {
   const host = useModuleHost()
-  const path = designPath(design.folder, design.session)
+  const path = designPath(design.folder)
   const open = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
     event.preventDefault()
     host.openPage('designs', path, design.projectId)
   }
   const made = design.design
-  const session = made?.session ?? design.session
+  const session = made?.session
   const asked = askedWords(made?.asked)
   return (
     <a
@@ -124,7 +122,7 @@ function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessio
       className="focus-ring group flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-hairline transition-shadow hover:shadow-md"
     >
       {made ? (
-        <MiniDesign design={made} written={design.written} at={{ projectId: design.projectId, session: design.session, folder: design.folder }} className="h-36 border-b border-hairline" />
+        <MiniDesign design={made} written={design.written} at={{ projectId: design.projectId, folder: design.folder }} className="h-36 border-b border-hairline" />
       ) : (
         <div className="flex h-36 items-center justify-center border-b border-hairline bg-muted px-4 text-center text-xs text-muted-foreground">{design.error}</div>
       )}

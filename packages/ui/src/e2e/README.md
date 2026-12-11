@@ -37,10 +37,10 @@ calls them: what each flow leaves on disk, and what the reads then say. No brows
 
 The real dashboard, started by its built CLI on a throwaway home (`demo.ts`) and handed the
 distribution whose host scripts the runs (`distribution.ts`): a project "shop", its tickets,
-queue, logs and scheduled-agents plugins switched on, and the designs plugin of the computer's,
-with two skills of its own, two tickets, three designs (`demo-designs.ts`), a working, a waiting
-and a done run, a run writing a design, and the Logs, Automations and Designs pages; and a project
-"blog" to add from the picker, whose runs are scripted too, its plugins as a new project's.
+queue, logs, scheduled-agents and designs plugins switched on, with two skills of its own, two
+tickets, three designs (`demo-designs.ts`), a working, a waiting and a done run, a run writing a
+design, and the Logs, Automations and Designs pages; and a project "blog" to add from the picker,
+whose runs are scripted too, its plugins as a new project's.
 OpenAgent's own updates are scripted as well (`fake-updates.ts`): a git checkout with three commits
 of main out, or with `pnpm demo --npm` an install from npm with a release out, as Settings ›
 Updates and the gear's dot show them; the smoke stories' demo runs main. Walk any flow by hand.

@@ -11,6 +11,9 @@ import { projectDataDir, writeFileWhole, type Folders } from '@openagt/store-fil
 import { TICKETS_DIR } from '@openagt/tickets'
 import { QUEUE_FILE } from '@openagt/queue'
 
+/** The folder of a project's data its designs are in (`@openagt/designs`). */
+const DESIGNS_DIR = 'designs/'
+
 /**
  * The plugins a fixture project has on, switched on as a person does in Settings › Plugins once the
  * project is added: what gives it their packages in the dashboard, their pages and cards.
@@ -41,7 +44,7 @@ export interface FixtureOptions {
 
 /**
  * Make `cwd` (an empty directory) a fixture repo holding `files`: committed on `main`, except the
- * tickets and the queue, which go in the project's data, where the product reads them.
+ * tickets, the queue and the designs, which go in the project's data, where the product reads them.
  */
 export async function makeFixtureRepo(cwd: string, files: Record<string, string> = {}, options: FixtureOptions = {}): Promise<void> {
   const user = options.user ?? { name: 'e2e', email: 'e2e@test' }
@@ -49,9 +52,9 @@ export async function makeFixtureRepo(cwd: string, files: Record<string, string>
   await git(cwd, 'config', 'user.email', user.email)
   await git(cwd, 'config', 'user.name', user.name)
   const seeded = Object.keys(files).length ? files : { 'README.md': '# story fixture\n' }
-  // The tickets and the queue live in the project's data, never in the working
+  // The tickets, the queue and the designs live in the project's data, never in the working
   // tree: a story that seeds them names the same paths, and they land where the product reads.
-  const inData = Object.entries(seeded).filter(([file]) => file.startsWith(`${TICKETS_DIR}/`) || file === QUEUE_FILE)
+  const inData = Object.entries(seeded).filter(([file]) => file.startsWith(`${TICKETS_DIR}/`) || file === QUEUE_FILE || file.startsWith(DESIGNS_DIR))
   for (const [file, text] of Object.entries(seeded)) {
     if (inData.some(([f]) => f === file)) continue
     await mkdir(dirname(join(cwd, file)), { recursive: true })

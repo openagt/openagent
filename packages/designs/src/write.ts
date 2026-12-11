@@ -1,22 +1,24 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { boardShort, DESIGN_FILE, DESIGNS_DIR, DesignError, designJson, designOf, parseDesign, type Design } from './design.js'
+import { dirname } from 'node:path'
+import { boardShort, DESIGN_FILE, DesignError, designJson, designOf, parseDesign, type Design } from './design.js'
+import { designPath } from './read.js'
 
-// How a design's files are written in a checkout: whole, through a file beside it renamed over it,
-// so a page reading the folder meanwhile reads the old file or the new one, never half of one.
+// How a design's files are written in the project's data (`data`): whole, through a file beside it
+// renamed over it, so a page reading the folder meanwhile reads the old file or the new one, never
+// half of one.
 
 /** Write one file of a design's folder, whole, making the folder when it is new. */
-export async function writeDesignFile(root: string, folder: string, file: string, content: string): Promise<void> {
-  const path = join(root, DESIGNS_DIR, folder, file)
+export async function writeDesignFile(data: string, folder: string, file: string, content: string): Promise<void> {
+  const path = designPath(data, folder, file)
   await mkdir(dirname(path), { recursive: true })
   const draft = `${path}.${process.pid}.writing`
   await writeFile(draft, content)
   await rename(draft, path)
 }
 
-/** The design in a checkout's folder, as its `design.json` says it; none when there is none. Throws a {@link DesignError} for one that is wrong. */
-export async function designIn(root: string, folder: string): Promise<Design | undefined> {
-  const json = await readFile(join(root, DESIGNS_DIR, folder, DESIGN_FILE), 'utf8').catch(() => undefined)
+/** Design `folder`, as its `design.json` says it; none when there is none. Throws a {@link DesignError} for one that is wrong. */
+export async function designIn(data: string, folder: string): Promise<Design | undefined> {
+  const json = await readFile(designPath(data, folder, DESIGN_FILE), 'utf8').catch(() => undefined)
   return json === undefined ? undefined : parseDesign(json)
 }
 
@@ -63,24 +65,24 @@ export function boardNamed(design: Design, word: string): string | undefined {
   return board?.file
 }
 
-/** Pick one board of the design in a checkout's folder: it is picked, and the design says so. Answers the design as written. */
-export async function pickBoard(root: string, folder: string, word: string): Promise<Design> {
-  const design = await designIn(root, folder)
-  if (!design) throw new DesignError(`${DESIGNS_DIR}/${folder} has no ${DESIGN_FILE}`)
+/** Pick one board of design `folder`: it is picked, and the design says so. Answers the design as written. */
+export async function pickBoard(data: string, folder: string, word: string): Promise<Design> {
+  const design = await designIn(data, folder)
+  if (!design) throw new DesignError(`design ${folder} has no ${DESIGN_FILE}`)
   const picked = boardNamed(design, word)
-  if (picked === undefined) throw new DesignError(`${word} is none of the boards of ${DESIGNS_DIR}/${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+  if (picked === undefined) throw new DesignError(`${word} is none of the boards of design ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
   const { pr: _built, ...rest } = design
   const next: Design = { ...rest, status: 'picked', picked }
-  await writeDesignFile(root, folder, DESIGN_FILE, designJson(next))
+  await writeDesignFile(data, folder, DESIGN_FILE, designJson(next))
   return next
 }
 
-/** Say the design in a checkout's folder is built, by the pull request at `pr`. Answers the design as written. */
-export async function markBuilt(root: string, folder: string, pr: string): Promise<Design> {
-  const design = await designIn(root, folder)
-  if (!design) throw new DesignError(`${DESIGNS_DIR}/${folder} has no ${DESIGN_FILE}`)
+/** Say design `folder` is built, by the pull request at `pr`. Answers the design as written. */
+export async function markBuilt(data: string, folder: string, pr: string): Promise<Design> {
+  const design = await designIn(data, folder)
+  if (!design) throw new DesignError(`design ${folder} has no ${DESIGN_FILE}`)
   if (!/^https?:\/\//.test(pr)) throw new DesignError(`${pr} is no pull request's address`)
   const next: Design = { ...design, status: 'built', pr }
-  await writeDesignFile(root, folder, DESIGN_FILE, designJson(next))
+  await writeDesignFile(data, folder, DESIGN_FILE, designJson(next))
   return next
 }

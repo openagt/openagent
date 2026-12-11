@@ -64,7 +64,7 @@ export interface DemoOptions {
   install?: 'checkout' | 'npm'
 }
 
-/** What the demo's project holds: two tickets, for the Tickets page. */
+/** What the demo's project holds: two tickets, for the Tickets page, and three designs, for the Designs page. */
 const SHOP_FILES: Record<string, string> = {
   'README.md': '# shop\n\nThe demo project: a small web shop.\n',
   // Two skills of its own, committed as a project keeps them: Settings › Skills lists them, and they are commands in the box.
@@ -72,7 +72,7 @@ const SHOP_FILES: Record<string, string> = {
   '.claude/skills/release-notes/SKILL.md': '---\nname: release-notes\ndescription: Write the release notes of the next version from the pull requests merged since the last one.\n---\n\n# Release notes\n\nOne line per merged pull request, newest first.\n',
   'tickets/2026-08-01_login-page.md': 'priority: 8\n\n# Login page\n\n## TLDR\n\nAdd a login page with session cookies.\n',
   'tickets/2026-08-02_dark-mode.md': '# Dark mode\n\n## TLDR\n\nHonor prefers-color-scheme.\n',
-  // Its designs, merged: the Designs page's cards, one picked, one built, one open.
+  // Its designs: the Designs page's cards, one picked, one built, one open.
   ...Object.assign({}, ...SHOP_DESIGNS.map(designFiles)),
 }
 
@@ -88,10 +88,7 @@ const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
 const DEMO_USER = { name: 'Demo', email: 'demo@example.invalid' }
 
 /** The plugins the demo's project has on: the ones with a page of their own, and the fixture's. */
-const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'scheduled-agents']
-
-/** The plugins of the computer's the demo has on: the ones with a page of their own. */
-const COMPUTER_PLUGINS = ['designs']
+const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'scheduled-agents', 'designs']
 
 /** The variables an OpenAgent run hands its agent: an agent running the demo must not hand them on to it. */
 const handedToAgents = (name: string): boolean => name.startsWith('OPENAGENT_') || name === 'AGENT_ID'
@@ -233,10 +230,6 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     for (const plugin of SHOP_PLUGINS) {
       const switched = await call<{ ok: boolean; error?: string }>('sendSwitchPlugin', plugin, true, id)
       if (!switched.ok) throw new Error(`could not switch ${plugin} on in the demo project: ${switched.error}`)
-    }
-    for (const plugin of COMPUTER_PLUGINS) {
-      const switched = await call<{ ok: boolean; error?: string }>('sendSwitchPlugin', plugin, true)
-      if (!switched.ok) throw new Error(`could not switch ${plugin} on on the demo's computer: ${switched.error}`)
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {

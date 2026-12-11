@@ -12,18 +12,18 @@ afterEach(() => {
 
 describe('a design open', () => {
   test('its bar: the way back, its title and where it stands, the session that made it, its boards; Pick… writes the pick', async () => {
-    let design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' }, { from: 'checkout', session: 'run-1' })
+    let design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
     const host = designsHost(
       (name, input) => {
         if (name === 'pick') {
-          design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1', status: 'picked', picked: String(input['board']) }, { from: 'checkout', session: 'run-1' })
+          design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1', status: 'picked', picked: String(input['board']) })
           return { ok: true, design: design.design }
         }
         return name === 'design' ? design : null
       },
       [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
     )
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" session="run-1" />, host)
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     expect(await screen.findByRole('heading', { name: 'Cart page options' })).toBeTruthy()
     expect(screen.getByText('Open')).toBeTruthy()
     expect(await screen.findByRole('link', { name: 'Cart page design' })).toBeTruthy()
@@ -33,19 +33,12 @@ describe('a design open', () => {
 
     await openMenu(screen.getByRole('button', { name: 'Pick…' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /A · Side/ }))
-    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'pick', { folder: '2026-12-11_cart', board: 'a.html', session: 'run-1' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'pick', { folder: '2026-12-11_cart', board: 'a.html' }))
     expect(await screen.findByText('Picked A')).toBeTruthy()
   })
 
-  test('a design read from an ended session’s branch is not picked, and says why', async () => {
-    const host = designsHost(name => (name === 'design' ? listed('2026-12-11_cart', { title: 'Cart' }, { from: 'branch', session: 'run-1' }) : null))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" session="run-1" />, host)
-    const pick = await screen.findByRole('button', { name: 'Pick…' })
-    expect(pick.hasAttribute('disabled') || pick.getAttribute('aria-disabled') === 'true' || pick.hasAttribute('data-disabled')).toBe(true)
-  })
-
-  test('a folder the place does not hold says so', async () => {
+  test('a folder the project does not hold says so', async () => {
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_gone" />, designsHost(() => null))
-    expect(await screen.findByText(/No such design here/)).toBeTruthy()
+    expect(await screen.findByText(/No such design in this project/)).toBeTruthy()
   })
 })

@@ -1,5 +1,5 @@
-// The demo's designs (see README.md): what the demo project "shop" keeps in its repository's
-// `designs/` folder, and the design a `design` run's agent puts board by board, each board a whole
+// The demo's designs (see README.md): what the demo project "shop" keeps in its data's `designs/`
+// folder, and the design a `design` run's agent puts board by board, each board a whole
 // HTML page of the shop, self-contained, as the designs skill asks an agent for.
 
 /** A board of a demo design: its file, title, place and size, and its page. */
@@ -124,7 +124,7 @@ export function designJsonOf(design: Pick<DemoDesign, 'facts' | 'boards'>): stri
   return `${JSON.stringify({ ...design.facts, boards: design.boards.map(({ html: _html, ...board }) => board) }, null, 2)}\n`
 }
 
-/** A design's files, by their paths in the repository. */
+/** A design's files, by their paths in the project's data. */
 export function designFiles(design: DemoDesign): Record<string, string> {
   const dir = `designs/${design.folder}`
   return { [`${dir}/design.json`]: designJsonOf(design), ...Object.fromEntries(design.boards.map(board => [`${dir}/${board.file}`, board.html])) }

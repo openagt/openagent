@@ -5,21 +5,21 @@ import { boardShort, boundsOf, DesignError, designFileAt, designFolderAt, isDesi
 test("a design's folder is <yyyy-mm-dd>_<slug>, and its files a board's HTML or design.json beside it", () => {
   assert.ok(isDesignFolder('2026-12-11_checkout-page'))
   for (const wrong of ['checkout-page', '2026-12-11_', '2026-12-11_Checkout', '2026-12-11_a--b', '../2026-12-11_a']) assert.ok(!isDesignFolder(wrong), wrong)
-  assert.deepEqual(designFileAt('designs/2026-12-11_a/design.json'), { folder: '2026-12-11_a', file: 'design.json' })
-  assert.deepEqual(designFileAt('./2026-12-11_a/b.html'), { folder: '2026-12-11_a', file: 'b.html' })
-  for (const wrong of ['designs/2026-12-11_a/notes.md', 'designs/2026-12-11_a/sub/b.html', 'designs/2026-12-11_a/../b.html', 'other/2026-12-11_a/b.html']) assert.equal(designFileAt(wrong), undefined, wrong)
-  assert.equal(designFolderAt('designs/2026-12-11_a/'), '2026-12-11_a')
+  assert.deepEqual(designFileAt('2026-12-11_a/design.json'), { folder: '2026-12-11_a', file: 'design.json' })
+  assert.deepEqual(designFileAt('2026-12-11_a/b.html'), { folder: '2026-12-11_a', file: 'b.html' })
+  for (const wrong of ['2026-12-11_a/notes.md', '2026-12-11_a/sub/b.html', '2026-12-11_a/../b.html', 'designs/2026-12-11_a/b.html']) assert.equal(designFileAt(wrong), undefined, wrong)
+  assert.equal(designFolderAt('2026-12-11_a/'), '2026-12-11_a')
   assert.equal(designFolderAt('2026-12-11_a/b.html'), undefined)
 })
 
 test('the chat finds the design files a command line puts, however the agent writes it', () => {
-  assert.deepEqual(putsIn("designs put designs/2026-12-11_a/design.json <<'EOF'\n{}\nEOF"), [{ folder: '2026-12-11_a', file: 'design.json' }])
-  assert.deepEqual(putsIn('cd /x && designs put 2026-12-11_a/a.html < /tmp/a.html; designs put "designs/2026-12-11_a/b.html" < b.html'), [
+  assert.deepEqual(putsIn("designs put 2026-12-11_a/design.json <<'EOF'\n{}\nEOF"), [{ folder: '2026-12-11_a', file: 'design.json' }])
+  assert.deepEqual(putsIn('cd /x && designs put 2026-12-11_a/a.html < /tmp/a.html; designs put "2026-12-11_a/b.html" < b.html'), [
     { folder: '2026-12-11_a', file: 'a.html' },
     { folder: '2026-12-11_a', file: 'b.html' },
   ])
   assert.deepEqual(putsIn('designs list'), [])
-  assert.deepEqual(putsIn('mydesigns put designs/2026-12-11_a/a.html'), [], 'only the designs command')
+  assert.deepEqual(putsIn('mydesigns put 2026-12-11_a/a.html'), [], 'only the designs command')
 })
 
 test('a design.json is read with its boards placed and sized where it leaves them out, and said wrong in words', () => {

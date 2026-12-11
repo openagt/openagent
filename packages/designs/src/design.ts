@@ -1,11 +1,12 @@
 // What a design is, and how its files are named: the rules the command, the server part and the
 // dashboard share. Nothing here touches a disk or Node, so the dashboard imports it as it is.
 //
-// A design is a folder of the project's repository, `designs/<yyyy-mm-dd>_<slug>/`: one HTML file
-// per board, and `design.json`, which names the design, places each board on its canvas, and says
-// who asked for it, the session that made it, and where it stands (open, a board picked, built).
+// A design is a folder of the project's data on this computer, `designs/<yyyy-mm-dd>_<slug>/`
+// beside its tickets, never in its repository: one HTML file per board, and `design.json`, which
+// names the design, places each board on its canvas, and says who asked for it, the session that
+// made it, and where it stands (open, a board picked, built). Everyone on this OpenAgent sees it.
 
-/** The repository's folder the designs are in. */
+/** The folder of the project's data the designs are in. */
 export const DESIGNS_DIR = 'designs'
 
 /** The file of a design's folder that says what the design is. */
@@ -66,24 +67,19 @@ export interface DesignFileName {
   file: string
 }
 
-/**
- * The design file a path names: `designs/<folder>/<file>`, or `<folder>/<file>`, a leading `./`
- * allowed; the file a board's HTML or `design.json`. None for anything else.
- */
+/** The design file a path names: `<folder>/<file>`, the file a board's HTML or `design.json`. None for anything else. */
 export function designFileAt(path: string): DesignFileName | undefined {
-  const parts = path.replace(/^\.\//, '').split('/')
-  if (parts[0] === DESIGNS_DIR) parts.shift()
+  const parts = path.split('/')
   if (parts.length !== 2) return undefined
   const [folder, file] = parts as [string, string]
   if (!isDesignFolder(folder) || (file !== DESIGN_FILE && !isBoardFile(file))) return undefined
   return { folder, file }
 }
 
-/** The design folder a path names: `designs/<folder>`, `<folder>`, with or without a trailing slash. */
+/** The design folder a word names: `<folder>`, with or without a trailing slash. */
 export function designFolderAt(path: string): string | undefined {
-  const parts = path.replace(/^\.\//, '').replace(/\/$/, '').split('/')
-  if (parts[0] === DESIGNS_DIR) parts.shift()
-  return parts.length === 1 && isDesignFolder(parts[0]!) ? parts[0] : undefined
+  const folder = path.replace(/\/$/, '')
+  return isDesignFolder(folder) ? folder : undefined
 }
 
 /**
@@ -201,7 +197,7 @@ export function boundsOf(boards: readonly Pick<Board, 'x' | 'y' | 'w' | 'h'>[]):
   return { x: left, y: top, w: right - left, h: bottom - top }
 }
 
-/** A design's folder as read from one place: what its `design.json` says, or why it says nothing, and the boards written so far, each with a mark that changes when it does. */
+/** A design's folder as read: what its `design.json` says, or why it says nothing, and the boards written so far, each with a mark that changes when it does. */
 export interface DesignRead {
   folder: string
   design?: Design
@@ -209,14 +205,4 @@ export interface DesignRead {
   error?: string
   /** The boards' files there, each with a mark that changes when the file does. */
   written: Record<string, string>
-}
-
-/** Where a design was read from: the project's folder, or a session's checkout or branch. */
-export type DesignFrom = 'project' | 'checkout' | 'branch'
-
-/** A design as the dashboard lists it: read, and where from. */
-export interface ListedDesign extends DesignRead {
-  from: DesignFrom
-  /** The session whose checkout or branch it was read from; none for the project's folder. */
-  session?: string
 }

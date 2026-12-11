@@ -534,11 +534,11 @@ test('a command that writes a file inline keeps the words the agent gave it: its
 
 describe("a module's card under a row of steps that ran its command (`chat.call`)", () => {
   const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.command}${call.failed ? ' (failed)' : ''}`).join(' | ')}`}</p>
-  const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: [], computer: true }] } })
+  const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
   const steps: ToolStep[] = [
-    bash('designs put designs/2026-12-11_a/design.json < d.json'),
-    { type: 'action', label: 'Read', detail: '/repo/designs/2026-12-11_a/a.html' },
-    { type: 'action', label: 'Bash', detail: 'cd x && designs put designs/2026-12-11_a/a.html', output: { text: 'no', failed: true } },
+    bash('designs put 2026-12-11_a/design.json < d.json'),
+    { type: 'action', label: 'Read', detail: '/repo/2026-12-11_a/a.html' },
+    { type: 'action', label: 'Bash', detail: 'cd x && designs put 2026-12-11_a/a.html', output: { text: 'no', failed: true } },
     bash('ls designs'),
   ]
 
@@ -550,7 +550,7 @@ describe("a module's card under a row of steps that ran its command (`chat.call`
         </CallRun.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('run-1 working: designs put designs/2026-12-11_a/design.json < d.json | cd x && designs put designs/2026-12-11_a/a.html (failed)')).toBeTruthy()
+    expect(screen.getByText('run-1 working: designs put 2026-12-11_a/design.json < d.json | cd x && designs put 2026-12-11_a/a.html (failed)')).toBeTruthy()
   })
 
   test("is not drawn outside a run's chat, nor under a row that never ran the command", () => {

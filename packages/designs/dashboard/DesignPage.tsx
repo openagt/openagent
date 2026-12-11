@@ -10,9 +10,6 @@ import {
   DropdownMenuTrigger,
   MenuTick,
   SidebarCorner,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   buttonVariants,
   cn,
   runsAgain,
@@ -21,7 +18,7 @@ import {
   useModuleHost,
   type ModuleAgent,
 } from '@openagt/ui/module'
-import { boardShort, statusWords, type ListedDesign } from '../src/design.js'
+import { boardShort, statusWords, type DesignRead } from '../src/design.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { sessionName } from './lib/list.js'
@@ -34,20 +31,19 @@ const READ_EVERY_MS = 3_000
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
  * where it stands, the session that made it and how many boards it has, a Pick… of its boards, and
- * Copy link. Read from the project's folder, or from the session that holds it (`session`), again
- * every few seconds, so a design being written fills in.
+ * Copy link. Read again every few seconds, so a design being written fills in.
  */
-export function DesignPage({ projectId, folder, session }: { projectId: string; folder: string; session?: string | undefined }) {
+export function DesignPage({ projectId, folder }: { projectId: string; folder: string }) {
   const host = useModuleHost()
-  const { value: read, state, reload } = usePolled<ListedDesign | null | undefined>(
-    () => designsClient(host).design(projectId, { folder, ...(session !== undefined ? { session } : {}) }),
+  const { value: read, state, reload } = usePolled<DesignRead | null | undefined>(
+    () => designsClient(host).design(projectId, { folder }),
     undefined,
     READ_EVERY_MS,
-    [projectId, folder, session],
-    { remember: `designs:design:${projectId}:${session ?? ''}:${folder}` },
+    [projectId, folder],
+    { remember: `designs:design:${projectId}:${folder}` },
   )
   const made = read?.design
-  const maker = made?.session ?? session
+  const maker = made?.session
   const { value: agent } = usePolled<ModuleAgent | undefined>(
     maker === undefined ? null : async () => (await host.agents(projectId, { ids: [maker] }))[0],
     undefined,
@@ -62,7 +58,7 @@ export function DesignPage({ projectId, folder, session }: { projectId: string; 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
       <Frame bar={<Crumb onBack={back} title={folder} />}>
-        <p className="p-8 text-sm text-muted-foreground">No such design here: {session !== undefined ? 'its session holds no such folder.' : 'the project’s designs/ folder has no such folder.'}</p>
+        <p className="p-8 text-sm text-muted-foreground">No such design in this project on this OpenAgent.</p>
       </Frame>
     )
   if (read === undefined) return <Frame bar={<Crumb onBack={back} title={folder} />}>{null}</Frame>
@@ -95,8 +91,8 @@ export function DesignPage({ projectId, folder, session }: { projectId: string; 
             </span>
           </Crumb>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {made && <PickMenu design={read} projectId={projectId} session={session} onPicked={reload} />}
-            <CopyLink href={new URL(host.pageHref('designs', designPath(folder, session), projectId), window.location.href).href} />
+            {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
+            <CopyLink href={new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href} />
           </div>
         </>
       }
@@ -105,9 +101,9 @@ export function DesignPage({ projectId, folder, session }: { projectId: string; 
         <DesignCanvas
           design={made}
           written={read.written}
-          at={{ projectId, session: read.session, folder }}
+          at={{ projectId, folder }}
           writing={working ? writingBoard(read)?.file : undefined}
-          fitKey={`${projectId}/${session ?? ''}/${folder}`}
+          fitKey={`${projectId}/${folder}`}
           className="flex-1"
         />
       ) : (
@@ -147,24 +143,18 @@ function Crumb({ onBack, title, children }: { onBack: () => void; title: string;
   )
 }
 
-/** Pick…: the design's boards, the one picked ticked; a pick is written in its design.json, where the design was read from. */
-function PickMenu({ design, projectId, session, onPicked }: { design: ListedDesign; projectId: string; session: string | undefined; onPicked: () => Promise<void> }) {
+/** Pick…: the design's boards, the one picked ticked; a pick is written in its design.json. */
+function PickMenu({ design, projectId, onPicked }: { design: DesignRead; projectId: string; onPicked: () => Promise<void> }) {
   const host = useModuleHost()
   const { busy, error, run } = useAction()
   const made = design.design!
-  const onBranch = design.from === 'branch'
   const pick = (file: string) =>
     run(async () => {
-      const picked = await designsClient(host).pick(projectId, { folder: design.folder, board: file, ...(session !== undefined ? { session } : {}) })
+      const picked = await designsClient(host).pick(projectId, { folder: design.folder, board: file })
       if (!picked.ok) return picked
       await onPicked()
       return { ok: true as const }
     }, 'Could not pick the board')
-  const press = (
-    <DropdownMenuTrigger disabled={onBranch || busy} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'data-[popup-open]:bg-accent')}>
-      Pick…
-    </DropdownMenuTrigger>
-  )
   return (
     <>
       {error && (
@@ -173,14 +163,9 @@ function PickMenu({ design, projectId, session, onPicked }: { design: ListedDesi
         </span>
       )}
       <DropdownMenu>
-        {onBranch ? (
-          <Tooltip>
-            <TooltipTrigger render={<span />}>{press}</TooltipTrigger>
-            <TooltipContent>Its session has ended: the design is read from its branch, which a pick does not change.</TooltipContent>
-          </Tooltip>
-        ) : (
-          press
-        )}
+        <DropdownMenuTrigger disabled={busy} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'data-[popup-open]:bg-accent')}>
+          Pick…
+        </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup value={made.picked ?? ''} onValueChange={value => void pick(String(value))}>
             {made.boards.map(board => (

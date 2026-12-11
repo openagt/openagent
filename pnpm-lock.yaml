@@ -350,12 +350,24 @@ importers:
 
   packages/designs:
     dependencies:
+      '@openagt/browser':
+        specifier: workspace:*
+        version: link:../browser
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@openagt/store-filesystem':
+        specifier: workspace:*
+        version: link:../store-filesystem
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/designs",
   "version": "0.0.1",
-  "description": "Experimental: the mocks and designs agents make, kept in the project's repository (designs/<date>_<slug>/, one HTML file per board and design.json), so the whole team sees the same ones. The designs command and its skill for the agents, the dashboard's Designs page, a design open on a canvas with pan and zoom, a Designs tab beside a session's chat, and a card in the chat for each design a session made.",
+  "description": "Experimental: the mocks and designs agents make, kept in the project's data on this computer (designs/<date>_<slug>/, one HTML file per board and design.json), so everyone on this OpenAgent sees the same ones. The designs command and its skill for the agents, the dashboard's Designs page, a design open on a canvas with pan and zoom, a Designs tab beside a session's chat, a card in the chat for each design a session made, and the picked board's picture in the pull request that built it.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -41,8 +41,12 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/browser": "workspace:*",
     "@openagt/git-branches": "workspace:*",
-    "@openagt/hooks": "workspace:*"
+    "@openagt/github": "workspace:*",
+    "@openagt/hooks": "workspace:*",
+    "@openagt/projects": "workspace:*",
+    "@openagt/store-filesystem": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

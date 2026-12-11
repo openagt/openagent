@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 const DESIGNS = [
-  listed('2026-12-11_cart', { title: 'Cart page options', asked: 'suleimansh', session: 'run-1', made: new Date(Date.now() - 2 * 3_600_000).toISOString() }, { from: 'checkout', session: 'run-1' }),
+  listed('2026-12-11_cart', { title: 'Cart page options', asked: 'suleimansh', session: 'run-1', made: new Date(Date.now() - 2 * 3_600_000).toISOString() }),
   listed('2026-12-10_checkout', { title: 'Checkout page options', status: 'picked', picked: 'a.html', asked: 'Sam Person' }),
   listed('2026-12-09_orders', { title: 'Order history', status: 'built', pr: 'https://github.com/o/r/pull/2727' }),
 ]
@@ -32,10 +32,9 @@ describe('the Designs page', () => {
     expect(screen.getByText('Picked A')).toBeTruthy()
     expect(screen.getByText('Built · #2727')).toBeTruthy()
     expect(screen.getByText(/Asked by Sam Person/)).toBeTruthy()
-    // The project's sessions are read with it, so their designs not merged yet are listed too.
-    expect(host.call).toHaveBeenCalledWith('p', 'list', { sessions: ['run-1'] })
+    expect(host.call).toHaveBeenCalledWith('p', 'list', {})
     fireEvent.click(card)
-    expect(host.openPage).toHaveBeenCalledWith('designs', ['session', 'run-1', '2026-12-11_cart'], 'p')
+    expect(host.openPage).toHaveBeenCalledWith('designs', ['2026-12-11_cart'], 'p')
   })
 
   test('the filters say how many stand at each status and keep those; the search finds by title', async () => {

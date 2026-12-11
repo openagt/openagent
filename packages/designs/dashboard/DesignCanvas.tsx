@@ -14,10 +14,9 @@ import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type
 // click lifts a board's cover, to use the board itself, until Escape or a click beside it. While
 // the canvas pans, one cover lies over everything.
 
-/** Where a design's boards are read from. */
+/** Whose design it is: its project, and its folder. */
 export interface CanvasAt {
   projectId: string
-  session?: string | undefined
   folder: string
 }
 

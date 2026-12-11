@@ -189,8 +189,7 @@ export function PanesProvider({
   const panes = useMemo<Pane[]>(() => {
     if (!shown) return []
     const ofModules = mounted
-      // A module of the computer's is every project's, and the sessions' with none.
-      .filter(panel => panel.computer === true || panel.projects.includes(shown) || (shown === SESSIONS_ID && panel.sessions === true))
+      .filter(panel => panel.projects.includes(shown) || (shown === SESSIONS_ID && panel.sessions === true))
       .map(panel => ({ id: panelId(panel), label: panel.label, icon: panel.icon, panel, ...(panel.changes ? { key: 'changesTab' as const } : panel.files ? { key: 'filesTab' as const } : {}) }))
     const own: Pane[] = [
       ...(docs.length > 0 ? [{ id: DOCS, label: 'Docs', icon: FileText }] : []),
