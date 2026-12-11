@@ -5,8 +5,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { BUILT_MARK, buildFolder, buildsOf, checkoutOf, pointedBuild, runningFolder } from './checkout.js'
-import { checkoutUpdater } from './updater.js'
+import { buildFolder, buildsOf, checkoutOf, checkoutSource, pointedBuild, runningFolder, type CheckoutSourceOptions } from './checkout.js'
+import { READY_MARK } from './source.js'
+import { updater } from './updater.js'
 
 // The update of a git checkout (#2452), on real repositories: an origin, and a checkout of it that
 // OpenAgent runs from. The build's commands stand in for pnpm's: a script that writes a file, or fails.
@@ -37,6 +38,11 @@ async function repos(): Promise<{ root: string; origin: string; home: string; pu
   return { root, origin, home, push }
 }
 
+/** The update of the checkout `home`, its builds run by `commands`. */
+function checkoutUpdater(opts: CheckoutSourceOptions & { restart?: () => void; now?: () => Date }) {
+  return updater({ source: checkoutSource(opts), ...(opts.restart ? { restart: opts.restart } : {}), ...(opts.now ? { now: opts.now } : {}) })
+}
+
 const BUILDS = [['node', ['-e', "require('fs').writeFileSync('built.txt', 'built')"]]] as const
 const FAILS = [['node', ['-e', "console.log('compiling'); console.error('error TS2322: nope'); process.exit(2)"]]] as const
 
@@ -49,7 +55,7 @@ test('origin’s main where the checkout is: up to date, nothing built', async (
     assert.equal(state.step, 'current')
     assert.equal(restarted, 0)
     assert.equal(await pointedBuild(home), undefined)
-    assert.equal((await updater.read()).commit, git(home, 'rev-parse', 'HEAD'))
+    assert.equal((await updater.read()).running, git(home, 'rev-parse', 'HEAD'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -65,11 +71,11 @@ test('origin’s main moved: built in a folder of its own, the checkout points a
     const going = updater.update()
     assert.equal((await updater.read()).state.step, 'checking', 'said at once')
     const state = await going
-    assert.deepEqual(state, { step: 'restarting', commit: next })
+    assert.deepEqual(state, { step: 'restarting', to: next })
     assert.deepEqual(restarts, ['restart'])
     const folder = buildFolder(await buildsOf(home), next)
     assert.equal(await readFile(join(folder, 'built.txt'), 'utf8'), 'built', 'the build ran in the new folder')
-    assert.ok(existsSync(join(folder, BUILT_MARK)))
+    assert.ok(existsSync(join(folder, READY_MARK)))
     assert.equal(git(folder, 'rev-parse', 'HEAD'), next)
     assert.equal(git(home, 'rev-parse', 'HEAD'), before, 'what the running server serves is not touched')
     assert.ok(!existsSync(join(home, 'built.txt')))
@@ -90,7 +96,7 @@ test('a build that fails changes nothing: the checkout runs what it ran, the hal
     const state = await checkoutUpdater({ home, running: home, restart: () => restarted++, commands: FAILS }).update()
     assert.equal(state.step, 'failed')
     assert.ok(state.step === 'failed')
-    assert.match(state.error, /The build of .* failed: `node -e .*` exited with code 2/)
+    assert.match(state.error, /The build of [0-9a-f]{7} failed: `node -e .*` exited with code 2/)
     assert.match(state.log ?? '', /compiling\n.*error TS2322: nope/)
     assert.equal(state.logFile, `${buildFolder(await buildsOf(home), next)}.log`)
     assert.equal(restarted, 0)
@@ -116,7 +122,7 @@ test('the next update keeps the build that runs, for the sessions it started, an
       execFileSync(command, args, { cwd })
     }
     const fromSecond = checkoutUpdater({ home, running: buildFolder(builds, second), restart: () => {}, commands: counting, exec })
-    assert.deepEqual(await fromSecond.update(), { step: 'restarting', commit: third })
+    assert.deepEqual(await fromSecond.update(), { step: 'restarting', to: third })
     assert.ok(existsSync(buildFolder(builds, second)), 'the build that runs stays')
     const fourth = push('fourth')
     await checkoutUpdater({ home, running: buildFolder(builds, third), restart: () => {}, commands: counting, exec }).update()
@@ -137,7 +143,7 @@ test('a checkout pulled and built by hand past its build runs itself; one with n
   const { root, home, push } = await repos()
   try {
     const second = push('second')
-    assert.deepEqual(await checkoutUpdater({ home, running: home, commands: BUILDS }).update(), { step: 'built', commit: second })
+    assert.deepEqual(await checkoutUpdater({ home, running: home, commands: BUILDS }).update(), { step: 'built', to: second })
     assert.equal(await runningFolder(home), buildFolder(await buildsOf(home), second))
     push('third')
     git(home, 'pull', '-q', '--ff-only')
@@ -175,14 +181,14 @@ test('an automatic update does not build again the commit whose build failed, an
     }
     const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec })
     const failed = await updater.update({ auto: true })
-    assert.equal(failed.step === 'failed' && failed.commit, broken)
+    assert.equal(failed.step === 'failed' && failed.to, broken)
     assert.deepEqual(await updater.update({ auto: true }), failed, 'the same failure, not built again')
     assert.equal(runs, 1)
     assert.equal((await updater.update()).step, 'failed', 'a press builds it again')
     assert.equal(runs, 2)
     fails = false
     const next = push('third')
-    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', commit: next })
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', to: next })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -197,8 +203,8 @@ test('a look at origin’s main builds nothing: up to date, or a newer main out 
     assert.deepEqual(await updater.check(), { step: 'current', at: '2026-12-04T09:00:00.000Z' })
     push('second')
     const third = push('third')
-    assert.deepEqual(await updater.check(), { step: 'available', commit: third, behind: 2, at: '2026-12-04T09:00:00.000Z' })
-    assert.deepEqual((await updater.read()).state, { step: 'available', commit: third, behind: 2, at: '2026-12-04T09:00:00.000Z' }, 'said to every reader')
+    assert.deepEqual(await updater.check(), { step: 'available', to: third, behind: 2, at: '2026-12-04T09:00:00.000Z' })
+    assert.deepEqual((await updater.read()).state, { step: 'available', to: third, behind: 2, at: '2026-12-04T09:00:00.000Z' }, 'said to every reader')
     assert.equal(runs, 0)
     assert.equal(await pointedBuild(home), undefined)
   } finally {
@@ -216,15 +222,15 @@ test('a look keeps a failed build of the same main said; an update pressed while
     }
     const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, exec })
     const failed = await updater.update()
-    assert.equal(failed.step === 'failed' && failed.commit, next)
+    assert.equal(failed.step === 'failed' && failed.to, next)
     assert.deepEqual(await updater.check(), failed, 'the failure is still news while main has not moved')
     fails = false
     const looking = updater.check()
     const going = updater.update()
     assert.equal((await updater.read()).state.step, 'checking', 'the press is said at once')
     assert.equal((await looking).step, 'checking', 'the look gives way to the update')
-    assert.deepEqual(await going, { step: 'restarting', commit: next })
-    assert.deepEqual(await updater.check(), { step: 'restarting', commit: next }, 'a look while it restarts changes nothing')
+    assert.deepEqual(await going, { step: 'restarting', to: next })
+    assert.deepEqual(await updater.check(), { step: 'restarting', to: next }, 'a look while it restarts changes nothing')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -249,15 +255,16 @@ test('a checkout with commits of its own past origin’s main is up to date: nei
   }
 })
 
-test("the commits an update brought, newest first, each title's last pull request linked on GitHub; nothing for what is no commit", async () => {
+test("the commits an update brought, newest first, each linked on GitHub to the pull request its title names last, else to itself; nothing for what is no commit", async () => {
   const { root, home, push } = await repos()
   try {
     const from = git(home, 'rev-parse', 'HEAD')
     const fix = push('fix')
-    const updater = checkoutUpdater({ home, running: home })
+    const update = checkoutUpdater({ home, running: home })
     git(home, 'fetch', '-q', 'origin')
-    // An origin on disk: no pull request is linked.
-    assert.deepEqual(await updater.commits(from, fix), [{ hash: fix, title: 'fix' }])
+    const at = (hash: string): string => new Date(git(home, 'show', '-s', '--format=%cI', hash)).toISOString()
+    // An origin on disk: nothing is linked.
+    assert.deepEqual(await update.changes(from, fix), [{ id: fix, title: 'fix', at: at(fix) }])
     git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
     const work = join(root, 'work')
     execFileSync('sh', ['-c', 'echo b > b'], { cwd: work })
@@ -266,12 +273,37 @@ test("the commits an update brought, newest first, each title's last pull reques
     git(work, 'push', '-q', join(root, 'origin'), 'HEAD:main')
     git(home, 'fetch', '-q', join(root, 'origin'), 'main')
     const merged = git(home, 'rev-parse', 'FETCH_HEAD')
-    assert.deepEqual(await updater.commits(from, merged), [
-      { hash: merged, title: 'A closed ticket stays (#2629) (#2632)', pr: { number: 2632, url: 'https://github.com/openagt/openagent/pull/2632' } },
-      { hash: fix, title: 'fix' },
+    assert.deepEqual(await update.changes(from, merged), [
+      { id: merged, title: 'A closed ticket stays (#2629) (#2632)', at: at(merged), url: 'https://github.com/openagt/openagent/pull/2632' },
+      { id: fix, title: 'fix', at: at(fix), url: `https://github.com/openagt/openagent/commit/${fix}` },
     ])
-    assert.deepEqual(await updater.commits('--all', merged), [])
-    assert.deepEqual(await updater.commits(from, 'f'.repeat(40)), [], 'a commit the repository lacks')
+    assert.deepEqual(await update.changes('--all', merged), [])
+    assert.deepEqual(await update.changes(from, 'f'.repeat(40)), [], 'a commit the repository lacks')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('Settings lists the last commits up to what runs, then, once a newer main is out, those coming in it; all of them on GitHub', async () => {
+  const { root, home, push } = await repos()
+  try {
+    git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
+    const origin = join(root, 'origin')
+    const first = git(home, 'rev-parse', 'HEAD')
+    const update = updater({ source: checkoutSource({ home, running: home }) })
+    const recent = await update.list()
+    assert.deepEqual({ ...recent, changes: recent.changes.map(change => change.id) }, { coming: false, changes: [first], all: 'https://github.com/openagt/openagent/commits/main' })
+    const second = push('second')
+    const third = push('third')
+    git(home, 'remote', 'set-url', 'origin', origin)
+    await update.check()
+    git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
+    const coming = await update.list()
+    assert.deepEqual(
+      { ...coming, changes: coming.changes.map(change => change.title) },
+      { coming: true, changes: ['third', 'second'], all: `https://github.com/openagt/openagent/compare/${first}...${third}` },
+    )
+    assert.equal(coming.changes[1]?.id, second)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

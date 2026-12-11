@@ -2,7 +2,6 @@ import { withLocalBin } from './local-bin.js'
 import { refreshLoginShellPath } from './shell-path.js'
 import { startDashboard, type Dashboard } from './dashboard/server.js'
 import { createProjectRuntime } from './daemon-runtime.js'
-import { openAgentUpdates } from './dashboard/openagent-update.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { resolveWebsite } from './dashboard/website.js'
@@ -18,9 +17,10 @@ import { currentCaller } from './team/caller.js'
 import { teamStore } from './team/team-file.js'
 import { githubSignIn } from './team/github-sign-in.js'
 import { openagentPackage } from './version.js'
-import { checkoutOf } from './update/checkout.js'
-import { keepLatest } from './update/keep-latest.js'
-import { checkoutUpdater, type CheckoutUpdater } from './update/updater.js'
+import { watchUpdates } from './update/auto-update.js'
+import { updateSourceOf } from './update/install.js'
+import type { UpdateSource } from './update/source.js'
+import { updater, type Updater } from './update/updater.js'
 import { LAUNCHER_ENV } from './update/launcher.js'
 
 /**
@@ -75,6 +75,8 @@ export interface RunDaemonOptions {
   shutdownDeadlineMs?: number
   /** The modules the dashboard runs, loaded; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
   hooks?: Hooks
+  /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
+  updates?: UpdateSource
 }
 
 /** How long the teardown after Ctrl+C may take before the daemon ends without what is still running. */
@@ -122,9 +124,9 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     console.log(`[openagent] the secure address could not be read (${err instanceof Error ? err.message : String(err)})`)
     return undefined
   })
-  // Run from a git checkout, OpenAgent updates itself to origin's main (#2452), and its launcher starts it again into the build.
+  // OpenAgent updates itself (#2452), from GitHub main or npm's releases as it is installed, and its launcher starts it again into the update.
   const restart = new AbortController()
-  const checkoutUpdate = updaterOf(env, () => restart.abort())
+  const openAgentUpdate = updaterOf(env, opts.updates, () => restart.abort())
   const team = teamStore(teamPath(env))
   const dashboard: Dashboard = await startDashboard({
     port,
@@ -135,8 +137,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
       otherHosts,
       // Each person's own, on a machine shared by a team (team/preferences.ts).
       preferences: teamPreferencesStore(env),
-      openAgentUpdate: openAgentUpdates(),
-      checkoutUpdate,
+      openAgentUpdate,
       // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
       projectState: projectStateReader({ hooks: async () => hooks }),
     },
@@ -185,8 +186,8 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   // plugin kept per computer starts and stops with its switch from then on.
   const lifecycle = new AbortController()
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
-  // With its owner's switch on, a checkout keeps itself on origin's main.
-  if (checkoutUpdate) keepLatest(checkoutUpdate, hooks.settings, lifecycle.signal)
+  // It looks for its updates by itself, and with its owner's switch on, updates itself.
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
@@ -202,7 +203,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     }
     step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping({ restart: restarting, ...(ended === 'update' ? { updated: await updatedCommits(checkoutUpdate) } : {}) })
+    await hooks.stopping({ restart: restarting, ...(ended === 'update' ? { updated: await updatedCommits(openAgentUpdate) } : {}) })
     if (restarting) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.
@@ -213,23 +214,22 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
 }
 
 /**
- * The update of this OpenAgent when it runs from a git checkout: the checkout its code is in, or the
- * build of it its launcher runs; none for an install from npm. Only one its launcher started can
- * start again into what it built.
+ * The update of this OpenAgent, from where `updates` come, or from what it is installed as; none
+ * when it runs with no distribution. Only one its launcher started can start again into it.
  */
-function updaterOf(env: NodeJS.ProcessEnv, restart: () => void): CheckoutUpdater | null {
-  const own = openagentPackage(env)
-  const running = own ? checkoutOf(own.dir) : undefined
-  if (running === undefined) return null
+function updaterOf(env: NodeJS.ProcessEnv, updates: UpdateSource | undefined, restart: () => void): Updater | null {
   const home = env[LAUNCHER_ENV]
-  return checkoutUpdater({ home: home ?? running, running, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
+  const own = openagentPackage(env)
+  const source = updates ?? (own ? updateSourceOf(own, home) : undefined)
+  if (source === undefined) return null
+  return updater({ source, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
 }
 
-/** The commits an update starts again from and to, as far as its updater knows them: the runs it pauses say them. */
-async function updatedCommits(updater: CheckoutUpdater | null): Promise<UpdatedCommits> {
-  const update = await updater?.read().catch(() => undefined)
-  if (update === undefined) return {}
-  return { from: update.commit, ...(update.state.step === 'restarting' ? { to: update.state.commit } : {}) }
+/** The commits (or versions) an update starts again from and to, as far as its updater knows them: the runs it pauses say them. */
+async function updatedCommits(update: Updater | null): Promise<UpdatedCommits> {
+  const read = await update?.read().catch(() => undefined)
+  if (read === undefined) return {}
+  return { from: read.running, ...(read.state.step === 'restarting' ? { to: read.state.to } : {}) }
 }
 
 /**

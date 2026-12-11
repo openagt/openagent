@@ -120,45 +120,11 @@ test('runCli rejects the retired flags and verbs as usage errors (D4/D4b)', asyn
   }
 })
 
-test('the startup footer prints the version, then that it is the latest (#312)', async () => {
+test('the startup footer prints the version, and asks npm nothing: Settings says whether an update is out (#312)', () => {
   const { io, out } = capture()
-  await printStartupFooter(io, { fetchLatest: async () => openagentVersion() })
-  assert.deepEqual(out, [`◆ OpenAgent v${openagentVersion()}`, '  Up to date.'])
-})
-
-test('the footer offers no `openagent stop`: Ctrl-C is how the foreground dashboard ends (#312)', async () => {
-  const { io, out } = capture()
-  await printStartupFooter(io, { fetchLatest: async () => undefined })
-  assert.ok(!out.some(l => l.includes('openagent stop')))
-  assert.ok(out.includes(`◆ OpenAgent v${openagentVersion()}`))
-})
-
-test('the footer offers no positional build command: D4 removed it, and following it exited 2', async () => {
-  const { io, out } = capture()
-  await printStartupFooter(io, { fetchLatest: async () => undefined })
-  assert.ok(!out.some(l => l.includes('<what to build>')))
-})
-
-test('the version prints before npm answers, and a newer release is announced after (#312)', async () => {
-  const { io, out } = capture()
-  let release: (v: string) => void = () => {}
-  const pending = printStartupFooter(io, { fetchLatest: () => new Promise<string>(resolve => (release = resolve)) })
-  // The static half is out while the registry call is still in flight — bare `openagent` blocks on
-  // the server forever, so anything held back until after the await would never be printed there.
-  assert.ok(out.includes(`◆ OpenAgent v${openagentVersion()}`))
-  assert.ok(!out.some(l => l.includes('is out')))
-  release('999.0.0')
-  await pending
-  assert.ok(out.some(l => l.includes('v999.0.0 is out')))
-})
-
-test('an unreachable npm registry costs the footer nothing (#312)', async () => {
-  const { io, out } = capture()
-  await printStartupFooter(io, { fetchLatest: () => Promise.reject(new Error('offline')) })
-  assert.ok(out.includes(`◆ OpenAgent v${openagentVersion()}`))
+  printStartupFooter(io)
   assert.deepEqual(out, [`◆ OpenAgent v${openagentVersion()}`])
 })
-
 
 /** A server on an ephemeral port of this computer, answering with `listener`: what holds the port a second `openagent` is given. */
 async function holdPort(listener: RequestListener): Promise<{ port: number; close: () => Promise<void> }> {

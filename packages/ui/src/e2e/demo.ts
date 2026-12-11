@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/store-filesystem'
 import { projectId } from '../project-id.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
+import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 
 /** The demo's `openagent`: the dashboard's command with the demo's distribution, its runs scripted. */
@@ -58,6 +59,8 @@ export interface DemoOptions {
   seed?: boolean
   /** Where the dashboard's own lines go (the CLI's and its server logs). Dropped when not given. */
   log?: (line: string) => void
+  /** OpenAgent as installed from a git checkout or from npm, with updates out (`fake-updates.ts`); unsaid, a checkout that runs main. */
+  install?: 'checkout' | 'npm'
 }
 
 /** What the demo's project holds: two tickets, for the Tickets page. */
@@ -107,7 +110,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !handedToAgents(name)))
   // Its temporary folder in the home too, so what the dashboard leaves there goes with it.
   await mkdir(join(home, 'tmp'))
-  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') })
+  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') }, options.install ? { [DEMO_UPDATES_ENV]: options.install } : {})
   // Started in the home, which is no repository, so the CLI adds no project of its own. A process
   // group of its own: a Ctrl+C at the terminal reaches only the demo, which stops the runs first.
   const spawnCli = (port: number) => spawn(process.execPath, [CLI, '--port', String(port)], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true })

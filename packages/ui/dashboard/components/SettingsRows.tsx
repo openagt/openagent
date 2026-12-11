@@ -52,7 +52,8 @@ export function SettingsRow({
   note,
 }: {
   label: string
-  description: ReactNode
+  /** What it does, under its label; a row that only says a value has none. */
+  description?: ReactNode
   control: ReactNode
   /** A row the rules turned off: greyed, but still shown with its reason. */
   dimmed?: boolean
@@ -75,7 +76,7 @@ export function SettingsRow({
             {label}
           </label>
         )}
-        <p className="mt-0.5 text-xs text-faint-foreground">{description}</p>
+        {description !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{description}</p>}
         {note !== undefined && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted-foreground">{note}</p>}
       </div>
       {/* On a phone a press or a field in it is 44 high, under the thumb. */}

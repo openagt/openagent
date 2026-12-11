@@ -1,4 +1,3 @@
-import { checkForUpdate, formatUpdateStatus, nodeVersionFetcher, updateCommand, type VersionFetcher } from './update-check.js'
 import { runDaemon, DEFAULT_DAEMON_PORT } from '../daemon.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
@@ -7,7 +6,8 @@ import { openInBrowser } from './browser.js'
 import { NEW_SEGMENT } from '../project-address.js'
 import { openagentPackage, openagentVersion } from '../version.js'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
-import { checkoutOf } from '../update/checkout.js'
+import { launchedOf } from '../update/install.js'
+import type { UpdateSource } from '../update/source.js'
 import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
 import { runUpdateCommand } from '../update/update-command.js'
 
@@ -32,7 +32,7 @@ ${helpRows([
   ['openagent', "Serve the dashboard in the foreground. Ctrl+C stops it; the server logs stream to this terminal. Typed inside a Git repository, it adds that repository to the dashboard's projects and opens its page. With the dashboard running already, it hands the repository to that one."],
   'Options:',
   ['--port <n>', 'Dashboard port (default: 4200).'],
-  ['--update', "Update an OpenAgent run from a git checkout to origin's main: built beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
+  ['--update', "Update OpenAgent: a git checkout to GitHub's main, an install from npm to the latest release. Made ready beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
   ...(uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
@@ -46,7 +46,7 @@ ${helpText("Everything else is the dashboard: it shows a project's runs as their
 export interface CliArgs {
   help: boolean
   version: boolean
-  /** `--update`: update this git checkout to origin's main (`update/update-command.ts`). */
+  /** `--update`: update OpenAgent, from GitHub main or npm's releases as it is installed (`update/update-command.ts`). */
   update?: boolean
   /** `--port <n>`: the port the dashboard binds. Default {@link DEFAULT_DAEMON_PORT}; `0` is ephemeral. */
   port?: number
@@ -112,11 +112,13 @@ export interface CliOptions {
    */
   uninstall?: (argv: string[]) => Promise<number>
   /**
-   * Started as the `openagent` command, from the script `launch` names: from a git checkout, bare
-   * `openagent` serves the dashboard under its launcher (`update/launcher.ts`), which starts it
-   * again into a new build after an update. Absent, it serves in this process.
+   * Started as the `openagent` command, from the script `launch` names: bare `openagent` serves the
+   * dashboard under its launcher (`update/launcher.ts`), which starts it again into an update.
+   * Absent, it serves in this process.
    */
   launch?: string
+  /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
+  updates?: UpdateSource
   io?: CliIO
 }
 
@@ -145,12 +147,11 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
     return 0
   }
   if (args.update) return runUpdateCommand({ port: args.port ?? DEFAULT_DAEMON_PORT, out: io.out, err: io.err })
-  // From a git checkout, the dashboard runs under the launcher, which starts it again after an update.
+  // The dashboard runs under the launcher, which starts it again into an update.
   const own = openagentPackage()
-  const home = opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own ? checkoutOf(own.dir) : undefined
-  if (home !== undefined) return launch({ home, script: opts.launch!, argv })
+  if (opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own) return launch({ ...launchedOf(own), script: opts.launch, argv })
   // Everything else is bare `openagent`: serve the dashboard in the foreground until Ctrl-C.
-  return runForegroundDaemonCmd(args, io)
+  return runForegroundDaemonCmd(args, io, opts.updates)
 }
 
 /**
@@ -158,7 +159,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO): Promise<number> {
+async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, updates: UpdateSource | undefined): Promise<number> {
   const cwd = process.cwd()
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
@@ -168,14 +169,12 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO): Promise<number>
     let url = ''
     ended = await runDaemon(cwd, {
       port,
+      ...(updates ? { updates } : {}),
       onListening: state => {
         url = state.url
         io.out(`◆ dashboard running: ${state.url}`)
         io.out('  Ctrl+C to stop the dashboard. Server logs stream below.')
-        // #312 asks bare `openagent` to print the commands + version too. onListening is sync and
-        // runDaemon then blocks until signalled, so this is fire-and-forget by necessity: the
-        // update line lands a moment later, above the server logs.
-        void printStartupFooter(io)
+        printStartupFooter(io)
       },
       project,
       // Outside a repository there is no project to open: the Overview, where one is added.
@@ -235,22 +234,9 @@ async function joinRunning(port: number, project: string, io: CliIO): Promise<nu
 }
 
 /**
- * The startup footer every dashboard path prints (#312): the version, and then — once npm
- * answers — whether that version is the latest.
- *
- * The update line is deliberately not awaited before the static lines. #312 asks for the static
- * info first, and the foreground path (bare `openagent`) blocks on the server forever, so a line
- * printed after the await would never appear there at all. `checkForUpdate` is already forgiving:
- * offline or slow (2.5s cap) resolves to 'unknown', which prints nothing.
+ * The startup footer every dashboard path prints (#312): the version. Whether a newer one is out is
+ * Settings › Updates', which follows what OpenAgent is installed as (`update/install.ts`).
  */
-export function printStartupFooter(io: CliIO, opts: { fetchLatest?: VersionFetcher } = {}): Promise<void> {
+export function printStartupFooter(io: CliIO): void {
   io.out(`◆ OpenAgent v${openagentVersion()}`)
-  const own = openagentPackage()
-  if (!own) return Promise.resolve()
-  return checkForUpdate(own.version, opts.fetchLatest ?? nodeVersionFetcher(), own.name)
-    .then(status => {
-      const line = formatUpdateStatus(status, updateCommand(own))
-      if (line) io.out(line)
-    })
-    .catch(() => {})
 }

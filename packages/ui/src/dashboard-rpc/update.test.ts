@@ -2,24 +2,24 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { setDashboardContext } from './context.js'
 import { testDashboardContext } from './test-context.js'
-import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, updateCommits } from './update.js'
+import { checkOpenAgentUpdate, onOpenAgentUpdate, onUpdateAutomatically, onUpdateList, setUpdateAutomatically, startOpenAgentUpdate, updateChanges } from './update.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { asCaller } from '../team/caller.js'
-import type { CheckoutUpdater, UpdateStep } from '../update/updater.js'
+import type { Updater, UpdateStep } from '../update/updater.js'
 
 // The update's RPCs (#2452): read by anyone who may see the dashboard, started by the machine's owner alone.
 
 handDownTestDistribution()
 
-function updater(): CheckoutUpdater & { asked: number; looked: number } {
+function updater(): Updater & { asked: number; looked: number } {
   let state: UpdateStep = { step: 'idle' }
   const one = {
     asked: 0,
     looked: 0,
-    read: async () => ({ commit: 'a'.repeat(40), state }),
+    read: async () => ({ from: 'main' as const, running: 'a'.repeat(40), state }),
     check: async () => {
       one.looked++
-      state = { step: 'available', commit: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' }
+      state = { step: 'available', to: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' }
       return state
     },
     update: async () => {
@@ -27,50 +27,59 @@ function updater(): CheckoutUpdater & { asked: number; looked: number } {
       state = { step: 'checking' }
       return state
     },
-    commits: async (from: string, to: string) => [{ hash: to, title: `from ${from.slice(0, 7)}` }],
+    changes: async (from: string, to: string) => [{ id: to, title: `from ${from.slice(0, 7)}` }],
+    list: async () => ({ coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] }),
   }
   return one
 }
 
-test('an install from npm has no update of a checkout: both answer null', async () => {
+test('an OpenAgent run with no package has nothing to update: every read answers null', async () => {
   setDashboardContext(testDashboardContext())
-  assert.equal(await updateCommits('a'.repeat(40), 'b'.repeat(40)), null)
-  assert.equal(await onCheckoutUpdate(), null)
-  assert.equal(await checkCheckoutUpdate(), null)
-  assert.equal(await startCheckoutUpdate(), null)
+  assert.equal(await updateChanges('a'.repeat(40), 'b'.repeat(40)), null)
+  assert.equal(await onOpenAgentUpdate(), null)
+  assert.equal(await checkOpenAgentUpdate(), null)
+  assert.equal(await startOpenAgentUpdate(), null)
+  assert.equal(await onUpdateList(), null)
 })
 
-test('anyone who may see the dashboard looks at origin’s main: it only fetches, and answers with what runs and what is out', async () => {
-  const checkoutUpdate = updater()
-  setDashboardContext(testDashboardContext({ checkoutUpdate }))
+test('what changed and what Settings lists are read by anyone who may see the dashboard', async () => {
+  setDashboardContext(testDashboardContext({ openAgentUpdate: updater() }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  assert.deepEqual(await asCaller(teammate, () => checkCheckoutUpdate()), { commit: 'a'.repeat(40), state: { step: 'available', commit: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' } })
-  assert.equal(checkoutUpdate.looked, 1)
-  assert.equal(checkoutUpdate.asked, 0, 'nothing is built')
+  assert.deepEqual(await asCaller(teammate, () => updateChanges('a'.repeat(40), 'b'.repeat(40))), [{ id: 'b'.repeat(40), title: 'from aaaaaaa' }])
+  assert.deepEqual(await asCaller(teammate, () => onUpdateList()), { coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] })
+})
+
+test('anyone who may see the dashboard looks for an update: it only looks, and answers with what runs and what is out', async () => {
+  const openAgentUpdate = updater()
+  setDashboardContext(testDashboardContext({ openAgentUpdate }))
+  const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
+  assert.deepEqual(await asCaller(teammate, () => checkOpenAgentUpdate()), { from: 'main', running: 'a'.repeat(40), state: { step: 'available', to: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' } })
+  assert.equal(openAgentUpdate.looked, 1)
+  assert.equal(openAgentUpdate.asked, 0, 'nothing is built')
 })
 
 test('the owner, or anyone on a machine with no team, starts the update; a teammate is refused and nothing starts', async () => {
-  const checkoutUpdate = updater()
-  setDashboardContext(testDashboardContext({ checkoutUpdate }))
+  const openAgentUpdate = updater()
+  setDashboardContext(testDashboardContext({ openAgentUpdate }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => startCheckoutUpdate()), /Only the machine's owner updates OpenAgent/)
-  assert.equal(checkoutUpdate.asked, 0)
-  assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => startCheckoutUpdate()), { step: 'checking' })
-  assert.deepEqual(await startCheckoutUpdate(), { step: 'checking' })
-  assert.equal(checkoutUpdate.asked, 2)
-  assert.deepEqual(await asCaller(teammate, () => onCheckoutUpdate()), { commit: 'a'.repeat(40), state: { step: 'checking' } })
+  await assert.rejects(asCaller(teammate, () => startOpenAgentUpdate()), /Only the machine's owner updates OpenAgent/)
+  assert.equal(openAgentUpdate.asked, 0)
+  assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => startOpenAgentUpdate()), { step: 'checking' })
+  assert.deepEqual(await startOpenAgentUpdate(), { step: 'checking' })
+  assert.equal(openAgentUpdate.asked, 2)
+  assert.deepEqual(await asCaller(teammate, () => onOpenAgentUpdate()), { from: 'main', running: 'a'.repeat(40), state: { step: 'checking' } })
 })
 
-test('keeping the machine on the latest main: off until its owner switches it, null for an install from npm, and no teammate switches it', async () => {
+test('updating automatically: off until the owner switches it, null with nothing to update, and no teammate switches it', async () => {
   setDashboardContext(testDashboardContext())
-  assert.equal(await onKeepLatest(), null)
-  setDashboardContext(testDashboardContext({ checkoutUpdate: updater() }))
-  assert.equal(await onKeepLatest(), false)
+  assert.equal(await onUpdateAutomatically(), null)
+  setDashboardContext(testDashboardContext({ openAgentUpdate: updater() }))
+  assert.equal(await onUpdateAutomatically(), false)
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => setKeepLatest(true)), /Only the machine's owner updates OpenAgent/)
-  assert.equal(await onKeepLatest(), false)
-  await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => setKeepLatest(true))
-  assert.equal(await asCaller(teammate, () => onKeepLatest()), true, "the machine's, the same for all")
-  await setKeepLatest(false)
-  assert.equal(await onKeepLatest(), false)
+  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(true)), /Only the machine's owner updates OpenAgent/)
+  assert.equal(await onUpdateAutomatically(), false)
+  await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => setUpdateAutomatically(true))
+  assert.equal(await asCaller(teammate, () => onUpdateAutomatically()), true, "the machine's, the same for all")
+  await setUpdateAutomatically(false)
+  assert.equal(await onUpdateAutomatically(), false)
 })

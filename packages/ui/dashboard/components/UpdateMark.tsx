@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ArrowUp, ChevronRight } from 'lucide-react'
-import { openAgentWords, othersMark, updatesIn, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
+import { openAgentWords, othersMark, shortId, updatesIn, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
-import { updateCommits, type UpdateCommit } from '../rpc/update.js'
+import { updateChanges, type UpdateChange } from '../rpc/update.js'
 import { attentionKey } from './Attention.js'
 
 // An update on the rail's Settings gear and on the Settings row it is in (Rom asked for the notice to
@@ -76,13 +76,13 @@ export function UpdateTip({ notice, onSettings }: { notice: UpdateNotice; onSett
   )
 }
 
-/** "What changed": the commits the update brought, read once opened, each its short hash and its title, which opens its pull request. */
+/** "What changed": the commits (or releases) the update brought, read once opened, each its short hash (or version) and its title, which opens its pull request. */
 export function WhatChanged({ from, to }: { from: string; to: string }) {
-  // Undefined until read; null where OpenAgent is no checkout (an install from npm), or the read failed.
-  const [commits, setCommits] = useState<UpdateCommit[] | null | undefined>(undefined)
+  // Undefined until read; null where OpenAgent has nothing to update, or the read failed.
+  const [commits, setCommits] = useState<UpdateChange[] | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const toggle = (): void => {
-    if (!open && commits === undefined) void updateCommits(from, to).then(setCommits, () => setCommits(null))
+    if (!open && commits === undefined) void updateChanges(from, to).then(setCommits, () => setCommits(null))
     setOpen(!open)
   }
   return (
@@ -92,20 +92,20 @@ export function WhatChanged({ from, to }: { from: string; to: string }) {
       </button>
       {open &&
         (commits === undefined ? (
-          <p className="text-xs text-muted-foreground">Reading the commits…</p>
+          <p className="text-xs text-muted-foreground">Reading what changed…</p>
         ) : commits === null || commits.length === 0 ? (
-          <p className="text-xs text-muted-foreground">The commits of this update are not on this machine.</p>
+          <p className="text-xs text-muted-foreground">What this update brought could not be read.</p>
         ) : (
           <ul aria-label="What changed" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto text-xs">
             {commits.map(commit => (
-              <li key={commit.hash} className="flex min-w-0 items-baseline gap-2">
-                <span className="shrink-0 font-mono text-muted-foreground">{commit.hash.slice(0, 7)}</span>
-                {commit.pr ? (
-                  <a href={commit.pr.url} target="_blank" rel="noreferrer" className="min-w-0 text-foreground hover:underline">
-                    {commit.title}
+              <li key={commit.id} className="flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0 font-mono text-muted-foreground">{shortId(commit.id)}</span>
+                {commit.url ? (
+                  <a href={commit.url} target="_blank" rel="noreferrer" className="min-w-0 text-foreground hover:underline">
+                    {commit.title ?? commit.id}
                   </a>
                 ) : (
-                  <span className="min-w-0 text-foreground">{commit.title}</span>
+                  <span className="min-w-0 text-foreground">{commit.title ?? commit.id}</span>
                 )}
               </li>
             ))}

@@ -38,8 +38,11 @@ The real dashboard, started by its built CLI on a throwaway home (`demo.ts`) and
 distribution whose host scripts the runs (`distribution.ts`): a project "shop", its tickets,
 queue, logs and scheduled-agents plugins switched on, with two skills of its own, two tickets, a
 working, a waiting and a done run, and the Logs and Automations pages; and a project "blog" to
-add from the picker, whose runs are scripted too, its plugins as a new project's. Walk any flow
-by hand. Ctrl+C stops the runs and the dashboard, and removes the home.
+add from the picker, whose runs are scripted too, its plugins as a new project's. OpenAgent's own
+updates are scripted as well (`fake-updates.ts`): a git checkout with three commits of main out, or
+with `pnpm demo --npm` an install from npm with a release out, as Settings › Updates and the gear's
+dot show them; the smoke stories' demo runs main. Walk any flow by hand. Ctrl+C stops the runs and
+the dashboard, and removes the home.
 
 ## The browser smoke stories: `smoke-*.test.ts`
 

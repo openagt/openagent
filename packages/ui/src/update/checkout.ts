@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { addressOfRemote, originUrl } from '@openagt/hooks'
+import { errorMessage } from '../error-message.js'
+import { READY_MARK, changeUrl, execLogged, short, type Exec, type UpdateChange, type UpdateSource } from './source.js'
 
 /**
  * OpenAgent run from a git checkout of its repository (#2452), rather than installed from npm: the
@@ -15,9 +18,6 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 /** The branch an update follows: origin's main. */
 export const MAIN = 'main'
-
-/** The file a build folder gets once it installed and built in full: only a folder with it is ever run. */
-export const BUILT_MARK = '.openagent-built'
 
 /**
  * The checkout the package in `packageDir` is part of: the folder above it with the repository's
@@ -54,8 +54,17 @@ export function headOf(checkout: string): Promise<string> {
  */
 export async function buildsOf(checkout: string, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const repository = await git(checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
-  const state = env['XDG_STATE_HOME'] || join(env['HOME'] || homedir(), '.local', 'state')
-  return join(state, 'openagent', 'builds', createHash('sha256').update(repository).digest('hex').slice(0, 12))
+  return join(stateFolder(env), 'builds', hashOf(repository))
+}
+
+/** This user's OpenAgent state folder: `$XDG_STATE_HOME/openagent`, or under `~/.local/state`. */
+export function stateFolder(env: NodeJS.ProcessEnv = process.env): string {
+  return join(env['XDG_STATE_HOME'] || join(env['HOME'] || homedir(), '.local', 'state'), 'openagent')
+}
+
+/** A short name of its own for the folder at `path`. */
+export function hashOf(path: string): string {
+  return createHash('sha256').update(path).digest('hex').slice(0, 12)
 }
 
 /** The folder the build of `commit` is in. */
@@ -99,7 +108,110 @@ export async function runningFolder(checkout: string): Promise<string> {
   const commit = await pointedBuild(checkout).catch(() => undefined)
   if (commit === undefined) return checkout
   const folder = buildFolder(await buildsOf(checkout), commit)
-  if (!existsSync(join(folder, BUILT_MARK))) return checkout
+  if (!existsSync(join(folder, READY_MARK))) return checkout
   const own = await headOf(checkout).catch(() => undefined)
   return own !== undefined && (await isAncestor(checkout, own, commit)) ? folder : checkout
+}
+
+export interface CheckoutSourceOptions {
+  /** The checkout OpenAgent was started from: the one that points at the build to run. */
+  home: string
+  /** The folder the running code is in: the checkout, or the build it points at. */
+  running: string
+  /** How a build's commands run. */
+  exec?: Exec
+  /** The commands that install and build a checkout: pnpm's, as the repository says. */
+  commands?: readonly (readonly [string, readonly string[]])[]
+}
+
+/** How a checkout is installed and built: as AGENTS.md says, the lockfile as it is. */
+export const BUILD_COMMANDS: readonly (readonly [string, readonly string[]])[] = [
+  ['pnpm', ['install', '--frozen-lockfile']],
+  ['pnpm', ['build']],
+]
+
+/** A commit as a caller names it: a full or short hash, never an option git would take. */
+const COMMIT = /^[0-9a-f]{7,64}$/
+
+/**
+ * The updates of a git checkout: origin's main, each commit of it built in a folder of its own, a
+ * worktree of the same repository in this user's state folder.
+ */
+export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
+  const exec = opts.exec ?? execLogged
+  const commands = opts.commands ?? BUILD_COMMANDS
+  /** The repository on GitHub, as its pages are addressed: none when origin is elsewhere. */
+  const repo = async (): Promise<string | undefined> => {
+    const address = addressOfRemote((await originUrl(opts.home)) ?? '')
+    return address?.startsWith('github.com/') ? `https://${address}` : undefined
+  }
+  /** The commits `range` names, newest first, read as a list says them. */
+  const log = async (range: string, max: number): Promise<UpdateChange[]> => {
+    const out = await git(opts.home, ['log', '--format=%H%x1f%s%x1f%cI', `--max-count=${max}`, range]).catch(() => '')
+    const at = await repo()
+    return out
+      .split('\n')
+      .filter(line => line !== '')
+      .map(line => {
+        const [id = '', title = '', when = ''] = line.split('\x1f')
+        return { id, title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title) } : {}) }
+      })
+  }
+  return {
+    from: 'main',
+    running: () => headOf(opts.running),
+    async newest() {
+      await git(opts.home, ['fetch', '--quiet', 'origin', MAIN]).catch((err: unknown) => {
+        throw new Error(`Could not look at origin’s main: ${errorMessage(err)}`)
+      })
+      const to = await git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
+      // What runs lacks none of main's commits when it runs main, or main and commits of its own past it.
+      const behind = Number(await git(opts.home, ['rev-list', '--count', `${await headOf(opts.running)}..${to}`]))
+      return { to, behind }
+    },
+    async folder(to) {
+      return buildFolder(await buildsOf(opts.home), to)
+    },
+    prepare: (to, folder, logFile) => build(opts.home, folder, to, logFile, commands, exec),
+    pointAt: to => pointAt(opts.home, to),
+    async drop(keep) {
+      const builds = await buildsOf(opts.home)
+      for (const entry of await readdir(builds).catch(() => [])) {
+        const commit = entry.replace(/\.log$/, '')
+        if (keep.includes(commit) || !/^[0-9a-f]{40,64}$/.test(commit)) continue
+        if (entry.endsWith('.log')) await rm(join(builds, entry), { force: true })
+        else await dropFolder(opts.home, join(builds, entry))
+      }
+    },
+    changes: (from, to, max) => (COMMIT.test(from) && COMMIT.test(to) ? log(`${from}..${to}`, max) : Promise.resolve([])),
+    recent: (to, max) => (COMMIT.test(to) ? log(to, max) : Promise.resolve([])),
+    async all(from, to) {
+      const at = await repo()
+      if (at === undefined) return undefined
+      return from !== undefined && to !== undefined ? `${at}/compare/${from}...${to}` : `${at}/commits/${MAIN}`
+    },
+  }
+}
+
+/**
+ * Install and build `commit` in `folder`, a worktree of the repository made afresh: a folder an
+ * earlier build left half-made goes first. One that fails goes too, its log kept beside it.
+ */
+async function build(home: string, folder: string, commit: string, logFile: string, commands: CheckoutSourceOptions['commands'] & {}, exec: Exec): Promise<void> {
+  await dropFolder(home, folder)
+  await mkdir(dirname(folder), { recursive: true })
+  await writeFile(logFile, '')
+  try {
+    await git(home, ['worktree', 'add', '--force', '--detach', folder, commit])
+    for (const [command, args] of commands) await exec(command, [...args], folder, logFile)
+  } catch (err) {
+    await dropFolder(home, folder)
+    throw new Error(`The build of ${short(commit)} failed: ${errorMessage(err)}`)
+  }
+}
+
+/** A build's folder gone, and the repository's note of it as a worktree with it. */
+async function dropFolder(home: string, folder: string): Promise<void> {
+  await rm(folder, { recursive: true, force: true })
+  await git(home, ['worktree', 'prune']).catch(() => {})
 }

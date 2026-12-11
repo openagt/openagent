@@ -1,54 +1,60 @@
 import { distributionSettings } from '../distribution-hooks.js'
 import { currentCaller } from '../team/caller.js'
-import { KEEP_LATEST } from '../update/keep-latest.js'
-import { contextCheckoutUpdate } from './context.js'
-import type { CheckoutUpdate, UpdateCommit, UpdateStep } from '../update/updater.js'
+import { UPDATE_AUTOMATICALLY } from '../update/auto-update.js'
+import { contextOpenAgentUpdate } from './context.js'
+import type { UpdateChange } from '../update/source.js'
+import type { OpenAgentUpdate, UpdateList, UpdateStep } from '../update/updater.js'
 
-// The update of an OpenAgent run from a git checkout (#2452): where it stands, for Settings and for
-// `openagent --update`; and the press that starts one, the machine owner's alone. Null throughout
-// for an install from npm, which its installer updates.
+// OpenAgent's own update (#2452), from GitHub main for a git checkout or npm's releases for an
+// install from npm: where it stands, for Settings, the gear and `openagent --update`; what it lists;
+// and the presses that start one or switch updating automatically, the machine owner's alone. Null
+// throughout when OpenAgent runs with no distribution, which has nothing to update.
 
-/** The commit that runs and where an update stands; null for an install from npm. */
-export async function onCheckoutUpdate(): Promise<CheckoutUpdate | null> {
-  return (await contextCheckoutUpdate()?.read()) ?? null
+/** What it follows, what runs, and where an update stands. */
+export async function onOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
+  return (await contextOpenAgentUpdate()?.read()) ?? null
 }
 
 /**
- * Look at origin's main without building, for Settings as it opens: whether what runs is up to
- * date, or a newer main is out. Anyone who may see the dashboard asks it: it only fetches. Null for
- * an install from npm.
+ * Look at the newest without making it ready, for Settings as it opens and its Check again: whether
+ * what runs is up to date, or a newer one is out. Anyone who may see the dashboard asks it: it only looks.
  */
-export async function checkCheckoutUpdate(): Promise<CheckoutUpdate | null> {
-  const updater = contextCheckoutUpdate()
-  if (!updater) return null
-  await updater.check()
-  return updater.read()
+export async function checkOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
+  const update = contextOpenAgentUpdate()
+  if (!update) return null
+  await update.check()
+  return update.read()
 }
 
-/** The commits an update from `from` to `to` brought, for "What changed" on a session it paused; null for an install from npm. */
-export async function updateCommits(from: string, to: string): Promise<UpdateCommit[] | null> {
-  return (await contextCheckoutUpdate()?.commits(String(from), String(to))) ?? null
+/** What Settings lists: what is coming in the update out, else the last updates up to what runs. */
+export async function onUpdateList(): Promise<UpdateList | null> {
+  return (await contextOpenAgentUpdate()?.list()) ?? null
 }
 
-/** Start an update unless one is under way, answered at once with its step; null for an install from npm. */
-export async function startCheckoutUpdate(): Promise<UpdateStep | null> {
+/** The updates from `from` to `to`, for "What changed" on a session an update paused and on the gear. */
+export async function updateChanges(from: string, to: string): Promise<UpdateChange[] | null> {
+  return (await contextOpenAgentUpdate()?.changes(String(from), String(to))) ?? null
+}
+
+/** Start an update unless one is under way, answered at once with its step. */
+export async function startOpenAgentUpdate(): Promise<UpdateStep | null> {
   ownerOnly()
-  const updater = contextCheckoutUpdate()
-  if (!updater) return null
-  void updater.update()
-  return (await updater.read()).state
+  const update = contextOpenAgentUpdate()
+  if (!update) return null
+  void update.update()
+  return (await update.read()).state
 }
 
-/** Whether this machine keeps itself on origin's main (`update/keep-latest.ts`); null for an install from npm. */
-export async function onKeepLatest(): Promise<boolean | null> {
-  if (!contextCheckoutUpdate()) return null
-  return (await distributionSettings()).get(KEEP_LATEST)
+/** Whether this machine updates OpenAgent by itself (`update/auto-update.ts`). */
+export async function onUpdateAutomatically(): Promise<boolean | null> {
+  if (!contextOpenAgentUpdate()) return null
+  return (await distributionSettings()).get(UPDATE_AUTOMATICALLY)
 }
 
-/** Switch keeping this machine on origin's main, the machine owner's alone. */
-export async function setKeepLatest(on: boolean): Promise<void> {
+/** Switch updating automatically, the machine owner's alone. */
+export async function setUpdateAutomatically(on: boolean): Promise<void> {
   ownerOnly()
-  await (await distributionSettings()).set(KEEP_LATEST, on === true)
+  await (await distributionSettings()).set(UPDATE_AUTOMATICALLY, on === true)
 }
 
 function ownerOnly(): void {

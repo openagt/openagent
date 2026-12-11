@@ -5,7 +5,6 @@ import type { ActiveAgent } from '../../src/index.js'
 // The Overview's own layout: its cards on a grid, ordered, sized and hidden by the person's layout
 // for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, the
 // agents at work are handed in as the shell reads them, and the preferences are a plain object a write changes.
-vi.mock('./OpenAgentUpdate.js', () => ({ OpenAgentUpdate: () => null }))
 vi.mock('../rpc/agents.js', () => ({ onNamesRuns: async () => true, onCodingAgents: async () => [] }))
 vi.mock('./OnboardingChecklist.js', () => ({ OnboardingChecklist: () => <div>onboarding</div> }))
 const modules = vi.hoisted(() => ({ gone: false }))
