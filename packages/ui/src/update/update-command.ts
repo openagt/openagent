@@ -1,14 +1,14 @@
 import { readTeam, teamPath } from '@openagt/hooks'
-import { checkoutOf, runningFolder } from './checkout.js'
-import { checkoutUpdater, short, type CheckoutUpdate, type CheckoutUpdater, type UpdateStep } from './updater.js'
-import { updateCommand } from '../cli/update-check.js'
-import { openagentPackage } from '../version.js'
+import { launchedOf, updateSourceOf } from './install.js'
+import { short, type UpdateFrom } from './source.js'
+import { updater as updaterOf, type OpenAgentUpdate, type Updater, type UpdateStep } from './updater.js'
+import { openagentPackage, packageAt, type OpenAgentPackage } from '../version.js'
 
 /**
- * `openagent --update` (#2452): the update of an OpenAgent run from a git checkout, as Settings'
- * Update now does it. The dashboard running on the port does it, saying each step, and starts
- * again into the new build; with none running, this command builds, and the next start runs it. An
- * install from npm is updated by its installer, which this says.
+ * `openagent --update` (#2452): OpenAgent's update, as Settings' Update now does it, from GitHub
+ * main for a git checkout or npm's releases for an install from npm. The dashboard running on the
+ * port does it, saying each step, and starts again into the update; with none running, this command
+ * makes it ready, and the next start runs it.
  */
 
 export interface UpdateCommandOptions {
@@ -20,8 +20,8 @@ export interface UpdateCommandOptions {
   everyMs?: number
   /** How long the dashboard may take to answer again once it started again; {@link BACK_MS} when unsaid. */
   backMs?: number
-  /** The update this command runs itself when no dashboard answers; the checkout's own when unsaid. */
-  updater?: (home: string) => Promise<CheckoutUpdater>
+  /** The update this command runs itself when no dashboard answers; the install's own when unsaid. */
+  updater?: () => Promise<Updater>
 }
 
 /** How long a dashboard that starts again into its build may take to answer again. */
@@ -29,29 +29,35 @@ const BACK_MS = 3 * 60_000
 
 export async function runUpdateCommand(opts: UpdateCommandOptions): Promise<number> {
   const own = openagentPackage(opts.env)
-  const home = own ? checkoutOf(own.dir) : undefined
-  if (!own || home === undefined) {
-    opts.err(`This OpenAgent is no git checkout${own ? `: it is installed from npm. Update it with: ${updateCommand(own)}` : '.'}`)
+  if (!own) {
+    opts.err('This OpenAgent runs with no package: there is nothing to update.')
     return 1
   }
   const dashboard = await runningDashboard(opts.port, opts.env)
   if (dashboard) return followDashboard(dashboard, opts)
-  opts.out(`◆ No dashboard answers on port ${opts.port}: building here.`)
-  const updater = await (opts.updater ?? (async (checkout: string) => checkoutUpdater({ home: checkout, running: await runningFolder(checkout), log: opts.out })))(home)
-  return said(await updater.update(), opts, false)
+  opts.out(`◆ No dashboard answers on port ${opts.port}: updating here.`)
+  const updater = await (opts.updater ?? (() => ownUpdater(own, opts.out)))()
+  return said(await updater.update(), (await updater.read()).from, opts, false)
+}
+
+/** The update of what OpenAgent is installed as, from what its launcher runs now. */
+async function ownUpdater(own: OpenAgentPackage, log: (line: string) => void): Promise<Updater> {
+  const { home, folder } = launchedOf(own)
+  return updaterOf({ source: updateSourceOf(packageAt(await folder(home)) ?? own, home), log })
 }
 
 /** The step an update ended on, said: 0 when it went well. */
-function said(state: UpdateStep, opts: Pick<UpdateCommandOptions, 'out' | 'err'>, running: boolean): number {
+function said(state: UpdateStep, from: UpdateFrom, opts: Pick<UpdateCommandOptions, 'out' | 'err'>, running: boolean): number {
+  const ready = from === 'main' ? 'Built' : 'Installed'
   switch (state.step) {
     case 'current':
-      opts.out("◆ Up to date: OpenAgent runs origin's main.")
+      opts.out(from === 'main' ? "◆ Up to date: OpenAgent runs GitHub's main." : '◆ Up to date: OpenAgent runs the latest release.')
       return 0
     case 'restarting':
-      opts.out(`◆ Built ${short(state.commit)}. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.`)
+      opts.out(`◆ ${ready} ${short(state.to)}. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.`)
       return 0
     case 'built':
-      opts.out(`◆ Built ${short(state.commit)}. ${running ? 'This dashboard was not started by its launcher: start it again to run it.' : 'The next start of OpenAgent runs it.'}`)
+      opts.out(`◆ ${ready} ${short(state.to)}. ${running ? 'This dashboard was not started by its launcher: start it again to run it.' : 'The next start of OpenAgent runs it.'}`)
       return 0
     case 'failed':
       opts.err(`✗ ${state.error}${state.log ? `\n${state.log}` : ''}${state.logFile ? `\n  The whole log: ${state.logFile}` : ''}\n  OpenAgent goes on as it was.`)
@@ -63,43 +69,44 @@ function said(state: UpdateStep, opts: Pick<UpdateCommandOptions, 'out' | 'err'>
 
 /** Ask the dashboard to update, and say its steps until it settles. */
 async function followDashboard(dashboard: Dashboard, opts: UpdateCommandOptions): Promise<number> {
-  let state = (await dashboard.call<UpdateStep | null>('startCheckoutUpdate')) ?? undefined
-  if (state === undefined) {
-    opts.err(`The OpenAgent on port ${opts.port} is no git checkout: it cannot be updated this way.`)
+  const from = dashboard.from
+  let state = (await dashboard.call<UpdateStep | null>('startOpenAgentUpdate')) ?? undefined
+  if (state === undefined || from === undefined) {
+    opts.err(`The OpenAgent on port ${opts.port} runs with no package: there is nothing to update.`)
     return 1
   }
   let told = ''
   for (;;) {
-    if (state.step === 'building' && told !== state.commit) {
-      told = state.commit
-      opts.out(`◆ Installing and building ${short(state.commit)}…`)
+    if (state.step === 'building' && told !== state.to) {
+      told = state.to
+      opts.out(from === 'main' ? `◆ Installing and building ${short(state.to)}…` : `◆ Installing ${state.to}…`)
     }
     if (state.step === 'restarting') {
-      said(state, opts, true)
-      return backOn(dashboard, state.commit, opts)
+      said(state, from, opts, true)
+      return backOn(dashboard, state.to, opts)
     }
-    if (state.step !== 'checking' && state.step !== 'building' && state.step !== 'idle') return said(state, opts, true)
+    if (state.step !== 'checking' && state.step !== 'building' && state.step !== 'idle') return said(state, from, opts, true)
     await pause(opts)
-    const read = await dashboard.call<CheckoutUpdate | null>('onCheckoutUpdate').catch(() => undefined)
+    const read = await dashboard.call<OpenAgentUpdate | null>('onOpenAgentUpdate').catch(() => undefined)
     // Gone between two looks, or a new one that never updated: it started again into what it built.
     if (!read || read.state.step === 'idle') return backOn(dashboard, told || undefined, opts)
     state = read.state
   }
 }
 
-/** Wait for the dashboard to answer again once it started again, and say the commit it runs: `commit`, when that is known. */
-async function backOn(dashboard: Dashboard, commit: string | undefined, opts: UpdateCommandOptions): Promise<number> {
+/** Wait for the dashboard to answer again once it started again, and say what it runs: `to`, when that is known. */
+async function backOn(dashboard: Dashboard, to: string | undefined, opts: UpdateCommandOptions): Promise<number> {
   const deadline = Date.now() + (opts.backMs ?? BACK_MS)
   while (Date.now() < deadline) {
     await pause(opts)
-    const read = await dashboard.call<CheckoutUpdate | null>('onCheckoutUpdate').catch(() => undefined)
+    const read = await dashboard.call<OpenAgentUpdate | null>('onOpenAgentUpdate').catch(() => undefined)
     // The one that is stopping still answers a moment, as restarting.
     if (!read || read.state.step === 'restarting') continue
-    if (commit !== undefined && read.commit !== commit) {
-      opts.err(`✗ OpenAgent is back on ${short(read.commit)}, not ${short(commit)}: its log says why.`)
+    if (to !== undefined && read.running !== to) {
+      opts.err(`✗ OpenAgent is back on ${short(read.running)}, not ${short(to)}: its log says why.`)
       return 1
     }
-    opts.out(`◆ OpenAgent is back, on ${short(read.commit)}.`)
+    opts.out(`◆ OpenAgent is back, on ${short(read.running)}.`)
     return 0
   }
   opts.err(`✗ OpenAgent did not answer again on port ${opts.port} within ${Math.round((opts.backMs ?? BACK_MS) / 60_000)} minutes: its log says why.`)
@@ -112,6 +119,8 @@ function pause(opts: Pick<UpdateCommandOptions, 'everyMs'>): Promise<void> {
 
 interface Dashboard {
   call<T>(name: string): Promise<T>
+  /** What its updates follow; none when it runs with no package. */
+  from: UpdateFrom | undefined
 }
 
 /** The OpenAgent dashboard on `port` of this computer, called as `openagent` calls it (`join-dashboard.ts`); none when nothing answers there. */
@@ -129,8 +138,8 @@ async function runningDashboard(port: number, env: NodeJS.ProcessEnv = process.e
     if (!res.ok) throw new Error(body.error ?? `the dashboard answered ${res.status}`)
     return body.ret as T
   }
-  return call('onCheckoutUpdate').then(
-    () => ({ call }),
+  return call<OpenAgentUpdate | null>('onOpenAgentUpdate').then(
+    read => ({ call, from: read?.from }),
     () => undefined,
   )
 }

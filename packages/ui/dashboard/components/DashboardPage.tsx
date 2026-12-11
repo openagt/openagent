@@ -6,7 +6,6 @@ import { Button } from './ui/button.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 import { OnboardingChecklist } from './OnboardingChecklist.js'
-import { OpenAgentUpdate } from './OpenAgentUpdate.js'
 import { useAgents, useNamesRuns } from '../lib/agents.js'
 import { Agents } from './Agents.js'
 import { useRunsDoing } from '../lib/use-doing.js'
@@ -136,16 +135,12 @@ export function DashboardPage({
     updatePreferences({ overviewLayouts: rest })
   }
 
-  // What needs the person leads the cards; the notices come right under it, wherever the layout puts it: OpenAgent's own update, then the modules'.
+  // What needs the person leads the cards; the modules' notices come right under it, wherever the layout puts it.
+  // OpenAgent's own update is no notice here: the Settings gear's dot says it.
   const underNeedsYou: Under = {
     // With that card off the page, under the box.
     card: arranged.some(({ card, hidden }) => card.id === needsYou && !hidden) ? needsYou : START,
-    node: (
-      <>
-        <OpenAgentUpdate />
-        <OverviewNotices projects={shownProjects} />
-      </>
-    ),
+    node: <OverviewNotices projects={shownProjects} />,
   }
 
   const arranging: Arranging = {

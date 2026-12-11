@@ -6,19 +6,28 @@ import { portOf } from '../cli/cli.js'
 import { NEW_SEGMENT, projectAddresses } from '../project-address.js'
 import { startDemo } from './demo.js'
 
-const USAGE = `Usage: pnpm demo [--port <n>]
+const USAGE = `Usage: pnpm demo [--port <n>] [--npm]
 
   The real dashboard on a throwaway home, with a project whose runs are scripted and offline.
-  --port <n>  the port it listens on; a free one otherwise.`
+  --port <n>  the port it listens on; a free one otherwise.
+  --npm       OpenAgent as installed from npm, following its releases; a git checkout following
+              GitHub main otherwise. Either way an update is out (Settings › Updates), scripted too.`
 
-/** The port the arguments ask for, 0 for a free one; or the first of them that cannot be read, said as `openagent` says it. */
-function portAsked([first, value, extra]: string[]): number | { refused: string } {
+/** What the arguments ask for: the port, 0 for a free one, and the install; or the first of them that cannot be read, said as `openagent` says it. */
+function asked(args: string[]): { port: number; install: 'checkout' | 'npm' } | { refused: string } {
   const unknown = (arg: string) => ({ refused: arg.startsWith('-') ? `unknown option: ${arg}` : `unknown command: ${arg}` })
-  if (first === undefined) return 0
-  if (first !== '--port') return unknown(first)
-  const port = portOf(value)
-  if (port === undefined) return { refused: 'invalid --port: must be a port number from 0 to 65535' }
-  return extra === undefined ? port : unknown(extra)
+  let port = 0
+  let install: 'checkout' | 'npm' = 'checkout'
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at]!
+    if (arg === '--npm') install = 'npm'
+    else if (arg === '--port') {
+      const given = portOf(args[++at])
+      if (given === undefined) return { refused: 'invalid --port: must be a port number from 0 to 65535' }
+      port = given
+    } else return unknown(arg)
+  }
+  return { port, install }
 }
 
 const args = process.argv.slice(2)
@@ -26,17 +35,19 @@ if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
   console.log(USAGE)
   process.exit(0)
 }
-const port = portAsked(args)
-if (typeof port !== 'number') {
-  console.error(`${port.refused}\n\n${USAGE}`)
+const picked = asked(args)
+if ('refused' in picked) {
+  console.error(`${picked.refused}\n\n${USAGE}`)
   process.exit(2)
 }
+const { port, install } = picked
 
 console.log('Starting the demo…')
 // The dashboard's last lines, said if it stops on its own.
 const said: string[] = []
 const demo = await startDemo({
   port,
+  install,
   seed: true,
   log: line => {
     said.push(line)

@@ -9,7 +9,7 @@ import { UpdateNoticeContext, type UpdateNotice } from '../lib/update-notice.js'
 // The projects' rail: Home, a press per project with what waits there, and at its foot Settings and the person.
 
 vi.mock('./PersonMenu.js', () => ({ PersonMenu: () => <button type="button">the person</button> }))
-vi.mock('../rpc/update.js', () => ({ updateCommits: vi.fn(async () => []) }))
+vi.mock('../rpc/update.js', () => ({ updateChanges: vi.fn(async () => []) }))
 vi.mock('./SidebarProject.js', () => ({ SidebarProject: () => <button type="button">Add a project</button> }))
 
 afterEach(cleanup)
@@ -165,9 +165,17 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(tip.textContent).toBe('Updating OpenAgent' + 'The sessions are paused and go on by themselves.')
   })
 
+  test('while an update of OpenAgent is out, the still blue dot; its hover says it: the one place it shows', async () => {
+    withNotice({ updating: false, out: 'OpenAgent 0.69.7 is out', see: () => {}, others: [] })
+    const gear = screen.getByRole('button', { name: 'Settings, OpenAgent 0.69.7 is out' })
+    expect(gear.querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    fireEvent.focus(gear)
+    expect((await screen.findByRole('tooltip')).textContent).toBe('OpenAgent 0.69.7 is out')
+  })
+
   test('after, a still blue dot; its hover says the commit, and What changed lists what the update brought', async () => {
-    const { updateCommits } = await import('../rpc/update.js')
-    vi.mocked(updateCommits).mockResolvedValueOnce([{ hash: 'f8c9db516590c68ca548d5fc22b003349a238f92', title: 'A picked project links its own settings (#2641)', pr: { number: 2641, url: 'https://github.com/openagt/openagent/pull/2641' } }])
+    const { updateChanges } = await import('../rpc/update.js')
+    vi.mocked(updateChanges).mockResolvedValueOnce([{ id: 'f8c9db516590c68ca548d5fc22b003349a238f92', title: 'A picked project links its own settings (#2641)', url: 'https://github.com/openagt/openagent/pull/2641' }])
     withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [] })
     const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5' })
     const dot = gear.querySelector('[data-update-mark="updated"]')!
@@ -178,7 +186,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(within(tip).getByText('OpenAgent updated to f8c9db5')).toBeTruthy()
     fireEvent.click(within(tip).getByRole('button', { name: 'What changed' }))
     const list = await within(tip).findByRole('list', { name: 'What changed' })
-    expect(vi.mocked(updateCommits)).toHaveBeenCalledWith('b429fa098393e8369e5735ae3f767d8c0a063027', 'f8c9db516590c68ca548d5fc22b003349a238f92')
+    expect(vi.mocked(updateChanges)).toHaveBeenCalledWith('b429fa098393e8369e5735ae3f767d8c0a063027', 'f8c9db516590c68ca548d5fc22b003349a238f92')
     expect(within(list).getByRole('link').getAttribute('href')).toBe('https://github.com/openagt/openagent/pull/2641')
   })
 

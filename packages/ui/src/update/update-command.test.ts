@@ -7,10 +7,11 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { DISTRIBUTION_ENV } from '@openagt/hooks'
 import { runUpdateCommand } from './update-command.js'
-import type { CheckoutUpdate, UpdateStep } from './updater.js'
+import type { OpenAgentUpdate, Updater, UpdateStep } from './updater.js'
 
-// `openagent --update` (#2452): an install from npm is told its installer; a checkout's dashboard
-// that runs does the update and the command says its steps; with none running, the command builds.
+// `openagent --update` (#2452): the dashboard that runs does the update and the command says its
+// steps; with none running, the command makes it ready itself: a checkout's build, or an install
+// from npm's release.
 
 function said() {
   const out: string[] = []
@@ -25,42 +26,44 @@ async function installedAt(dir: string): Promise<NodeJS.ProcessEnv> {
   return { [DISTRIBUTION_ENV]: join(dir, 'dist', 'distribution.js'), XDG_CONFIG_HOME: join(dir, 'config') }
 }
 
-test('an install from npm is told how it is updated, and nothing is done', async () => {
+/** A port nothing listens on: one just freed. */
+async function freePort(): Promise<number> {
+  const server = createServer().listen(0)
+  await new Promise(resolve => server.once('listening', resolve))
+  const port = (server.address() as AddressInfo).port
+  await new Promise(resolve => server.close(resolve))
+  return port
+}
+
+/** An update that ends on `end`, from `from`. */
+function ending(from: OpenAgentUpdate['from'], end: UpdateStep): Updater {
+  return { read: async () => ({ from, running: 'a', state: { step: 'idle' } }), check: async () => ({ step: 'idle' }), update: async () => end, changes: async () => [], list: async () => ({ coming: false, changes: [] }) }
+}
+
+test('with no dashboard on the port, the update is made ready here, and the next start runs it: a checkout built, an install from npm installed', async () => {
   const root = await mkdtemp(join(tmpdir(), 'openagent-update-cmd-'))
   try {
-    const env = await installedAt(join(root, 'node_modules', '@openagt', 'dashboard'))
-    const { out, err, io } = said()
-    assert.equal(await runUpdateCommand({ port: 1, env, ...io }), 1)
-    assert.deepEqual(out, [])
-    assert.match(err.join('\n'), /installed from npm\. Update it with: npm i -g @openagt\/dashboard/)
+    const env = await installedAt(join(root, 'packages', 'dashboard'))
+    const port = await freePort()
+    const checkout = said()
+    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('main', { step: 'built', to: 'b'.repeat(40) }), ...checkout.io }), 0)
+    assert.match(checkout.out.join('\n'), /No dashboard answers .* updating here[\s\S]*Built bbbbbbb\. The next start of OpenAgent runs it\./)
+    const npm = said()
+    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'built', to: '1.0.1' }), ...npm.io }), 0)
+    assert.match(npm.out.join('\n'), /Installed 1\.0\.1\. The next start of OpenAgent runs it\./)
+    const current = said()
+    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'current', at: 'now' }), ...current.io }), 0)
+    assert.match(current.out.join('\n'), /Up to date: OpenAgent runs the latest release\./)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
 })
 
-test('with no dashboard on the port, the checkout is built here, and the next start runs it', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'openagent-update-cmd-'))
-  try {
-    await writeFile(join(root, 'pnpm-workspace.yaml'), '')
-    await mkdir(join(root, '.git'))
-    const env = await installedAt(join(root, 'packages', 'dashboard'))
-    const homes: string[] = []
-    const updater = async (home: string) => {
-      homes.push(home)
-      return { read: async () => ({ commit: 'a', state: { step: 'idle' } as const }), check: async (): Promise<UpdateStep> => ({ step: 'idle' }), update: async (): Promise<UpdateStep> => ({ step: 'built', commit: 'b'.repeat(40) }), commits: async () => [] }
-    }
-    const { out, io } = said()
-    // A port nothing listens on: one just freed.
-    const server = createServer().listen(0)
-    await new Promise(resolve => server.once('listening', resolve))
-    const port = (server.address() as AddressInfo).port
-    await new Promise(resolve => server.close(resolve))
-    assert.equal(await runUpdateCommand({ port, env, updater, ...io }), 0)
-    assert.deepEqual(homes, [root])
-    assert.match(out.join('\n'), /No dashboard answers .* building here[\s\S]*Built bbbbbbbbb\. The next start of OpenAgent runs it\./)
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
+test('an OpenAgent run with no package is told there is nothing to update', async () => {
+  const { out, err, io } = said()
+  assert.equal(await runUpdateCommand({ port: 1, env: {}, ...io }), 1)
+  assert.deepEqual(out, [])
+  assert.match(err.join('\n'), /nothing to update/)
 })
 
 test('the dashboard that runs does the update: the command says its steps until it is back on the build, or why it failed', async () => {
@@ -70,29 +73,29 @@ test('the dashboard that runs does the update: the command says its steps until 
   const env = await installedAt(join(root, 'packages', 'dashboard'))
   const old = 'a'.repeat(40)
   const commit = 'c'.repeat(40)
-  const building: CheckoutUpdate = { commit: old, state: { step: 'building', commit, since: 'now' } }
-  const back: CheckoutUpdate = { commit, state: { step: 'idle' } }
-  const failed: CheckoutUpdate = { commit: old, state: { step: 'failed', error: 'The build of ccccccccc failed: `pnpm build` exited with code 1', at: 'now', log: 'error TS1', logFile: '/x.log' } }
+  const building: OpenAgentUpdate = { from: 'main', running: old, state: { step: 'building', to: commit, since: 'now' } }
+  const back: OpenAgentUpdate = { from: 'main', running: commit, state: { step: 'idle' } }
+  const failed: OpenAgentUpdate = { from: 'main', running: old, state: { step: 'failed', error: 'The build of ccccccc failed: `pnpm build` exited with code 1', at: 'now', log: 'error TS1', logFile: '/x.log' } }
   // What each look finds: `gone`, no answer, as while it starts again.
-  const stories: { answers: (CheckoutUpdate | 'gone')[]; code: number; out: string[]; err?: RegExp }[] = [
+  const stories: { answers: (OpenAgentUpdate | 'gone')[]; code: number; out: string[]; err?: RegExp }[] = [
     // The restart seen, then gone a while, then back on the build.
-    { answers: [building, building, { commit: old, state: { step: 'restarting', commit } }, { commit: old, state: { step: 'restarting', commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccccc…', '◆ Built ccccccccc. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.', '◆ OpenAgent is back, on ccccccccc.'] },
+    { answers: [building, building, { from: 'main', running: old, state: { step: 'restarting', to: commit } }, { from: 'main', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.', '◆ OpenAgent is back, on ccccccc.'] },
     // Started again between two looks: the new one answers at once.
-    { answers: [building, back], code: 0, out: ['◆ Installing and building ccccccccc…', '◆ OpenAgent is back, on ccccccccc.'] },
+    { answers: [building, back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Gone between two looks, the restart unseen.
-    { answers: [building, 'gone', back], code: 0, out: ['◆ Installing and building ccccccccc…', '◆ OpenAgent is back, on ccccccccc.'] },
+    { answers: [building, 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Back on what it ran.
-    { answers: [building, 'gone', { commit: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccccc…'], err: /OpenAgent is back on aaaaaaaaa, not ccccccccc/ },
+    { answers: [building, 'gone', { from: 'main', running: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccc…'], err: /OpenAgent is back on aaaaaaa, not ccccccc/ },
     // Never back.
-    { answers: [building, 'gone'], code: 1, out: ['◆ Installing and building ccccccccc…'], err: /did not answer again on port \d+/ },
-    { answers: [building, failed], code: 1, out: ['◆ Installing and building ccccccccc…'], err: /exited with code 1\nerror TS1\n  The whole log: \/x\.log\n  OpenAgent goes on as it was\./ },
+    { answers: [building, 'gone'], code: 1, out: ['◆ Installing and building ccccccc…'], err: /did not answer again on port \d+/ },
+    { answers: [building, failed], code: 1, out: ['◆ Installing and building ccccccc…'], err: /exited with code 1\nerror TS1\n  The whole log: \/x\.log\n  OpenAgent goes on as it was\./ },
   ]
   for (const story of stories) {
     const calls: string[] = []
     const server = createServer((req, res) => {
       calls.push(req.url!)
-      if (req.url === '/_rpc/startCheckoutUpdate') return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ret: { step: 'checking' } }))
-      const answer = calls.length === 1 ? { commit: old, state: { step: 'idle' } } : story.answers.length > 1 ? story.answers.shift()! : story.answers[0]!
+      if (req.url === '/_rpc/startOpenAgentUpdate') return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ret: { step: 'checking' } }))
+      const answer = calls.length === 1 ? { from: 'main', running: old, state: { step: 'idle' } } : story.answers.length > 1 ? story.answers.shift()! : story.answers[0]!
       if (answer === 'gone') return void res.writeHead(503, { 'content-type': 'application/json' }).end('{"error":"starting"}')
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ret: answer }))
     }).listen(0, '127.0.0.1')
@@ -100,7 +103,7 @@ test('the dashboard that runs does the update: the command says its steps until 
     try {
       const { out, err, io } = said()
       const code = await runUpdateCommand({ port: (server.address() as AddressInfo).port, env, everyMs: 1, backMs: 200, ...io })
-      assert.equal(calls[1], '/_rpc/startCheckoutUpdate')
+      assert.equal(calls[1], '/_rpc/startOpenAgentUpdate')
       assert.deepEqual([code, out], [story.code, story.out])
       if (story.err) assert.match(err.join('\n'), story.err)
       else assert.deepEqual(err, [])

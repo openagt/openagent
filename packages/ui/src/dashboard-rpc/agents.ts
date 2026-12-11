@@ -1,12 +1,10 @@
 import { NAME_RUNS, type AgentCalls, type DriverModel } from '@openagt/hooks'
 import { distributionHooks, distributionSettings } from '../distribution-hooks.js'
-import { contextOpenAgentUpdate } from './context.js'
-import type { OpenAgentUpdate } from '../dashboard/openagent-update.js'
 
 // What a run's agent says of itself (`run.agent`, #2394), for every page that shows a run: its
 // name, its mark, its models and how its calls read, read off the distribution's coding agents.
 // The shell names none of them. Whether runs are named as they start (the catalog's setting), so a
-// list says a name is coming. And whether a newer OpenAgent is out.
+// list says a name is coming.
 
 /** What one coding agent offers: its models, or why it could not say; `missing` when its program is not on this computer. */
 export type AgentModelsSaid = { models: DriverModel[] } | { models: []; error: string; missing?: true }
@@ -43,9 +41,4 @@ export async function onCodingAgents(): Promise<AgentSaid[]> {
 /** Whether each run started on this computer is named as it starts: a list says "naming…" until its name is in. */
 export async function onNamesRuns(): Promise<boolean> {
   return (await distributionSettings()).get(NAME_RUNS).catch(() => true)
-}
-
-/** A newer OpenAgent than the one running here; null when there is none. */
-export async function onOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
-  return (await contextOpenAgentUpdate().read()) ?? null
 }

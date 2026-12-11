@@ -1,32 +1,41 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, CircleArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
-import { checkCheckoutUpdate, onCheckoutUpdate, onKeepLatest, setKeepLatest, startCheckoutUpdate, type CheckoutUpdate, type UpdateStep } from '../rpc/update.js'
+import { useEffect, useState, type ComponentType } from 'react'
+import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
+import {
+  checkOpenAgentUpdate,
+  onOpenAgentUpdate,
+  onUpdateAutomatically,
+  onUpdateList,
+  setUpdateAutomatically,
+  startOpenAgentUpdate,
+  type OpenAgentUpdate,
+  type UpdateList,
+  type UpdateStep,
+} from '../rpc/update.js'
 import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
+import { formatClock, formatDateTime, formatElapsed, formatRelative } from '../lib/format-date.js'
 import { useAction } from '../lib/use-action.js'
+import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
-import { openAgentMark, openAgentWords, useUpdateNotice } from '../lib/update-notice.js'
+import { openAgentMark, openAgentWords, shortId, useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
-import { SettingsSection, ToggleRow } from './SettingsRows.js'
-import { RowUpdateMark, WhatChanged } from './UpdateMark.js'
+import { cardSurface } from './ui/card.js'
+import { Section } from './ui/section.js'
+import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
+import { RowUpdateMark } from './UpdateMark.js'
 
-// Settings › Updates (#2452): an OpenAgent run from a git checkout says the commit it runs, and its
-// owner's press updates it to origin's main, built beside the running one; the page then follows
-// the build to its end, and its switch keeps the machine on origin's main by itself. An install from
-// npm says its installer updates it. The page looks at origin's main as it opens, and offers the
-// update only once a newer main is out: up to date, it says so and offers to look again.
-// First, whether this page runs the build OpenAgent serves (#2637, `lib/build-watch.ts`). Opened, it
-// sees the update the rail's gear marked (`lib/update-notice.ts`), which it says with what changed.
+// Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
+// as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
+// update is made ready beside the one that runs, which then starts again into it. On top, a card says
+// where it stands, with the one press that fits (Check again, Update now, Try again); under it, rows
+// say where updates come from, what runs, and the owner's "Update automatically"; last, the latest
+// updates, or those coming in the one out. The page looks for an update as it opens. Only a tab
+// behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload notice, above the card.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
 const EVERY_MS = 60_000
-
-/** Whether pressing builds something: a newer main is out, or the build of one failed and may be tried again. */
-function offered(state: UpdateStep): boolean {
-  return state.step === 'available' || (state.step === 'failed' && state.commit !== undefined)
-}
 
 /** Whether an update is under way. */
 function going(state: UpdateStep | undefined): boolean {
@@ -37,21 +46,21 @@ export function UpdateSettings() {
   const { team } = useTeam()
   // Read again often while it goes, so a tab that did not press sees it too.
   const [often, setOften] = useState(false)
-  const { value: update, reload } = usePolled<CheckoutUpdate | null | undefined>(onCheckoutUpdate, undefined, often ? UPDATING_EVERY_MS : EVERY_MS, [])
+  const { value: update, reload } = usePolled<OpenAgentUpdate | null | undefined>(onOpenAgentUpdate, undefined, often ? UPDATING_EVERY_MS : EVERY_MS, [])
   if (going(update?.state) !== often) setOften(!often)
-  const { value: keep, reload: reloadKeep } = usePolled<boolean | null | undefined>(onKeepLatest, undefined, null, [])
+  const { value: auto, reload: reloadAuto } = usePolled<boolean | null | undefined>(onUpdateAutomatically, undefined, null, [])
+  // The list follows what runs and the update out, read once what runs is known.
+  const target = update && 'to' in update.state ? update.state.to : undefined
+  const { value: list } = usePolled<UpdateList | null | undefined>(update ? onUpdateList : null, undefined, null, [update?.running, target])
   const { busy, error, run } = useAction()
   const looking = useAction()
-  // The update the gear marked, said here while the page is open; and seen, so the mark goes.
+  // Opened, the update the gear marked is seen, and its dot goes.
   const notice = useUpdateNotice()
-  const [seenUpdate, setSeenUpdate] = useState<{ from: string; to: string } | undefined>(undefined)
   const { from: updatedFrom, to: updatedTo } = notice.updated ?? {}
   useEffect(() => {
-    if (updatedFrom === undefined || updatedTo === undefined) return
-    setSeenUpdate({ from: updatedFrom, to: updatedTo })
-    notice.see()
+    if (updatedFrom !== undefined && updatedTo !== undefined) notice.see()
   }, [updatedFrom, updatedTo, notice])
-  // A page that showed OpenAgent starting again into its update shows nothing but that: once the new build answers, it loads it.
+  // A page that showed OpenAgent starting again into its update shows nothing but that: once the new one answers, it loads it.
   const outdated = useOutdatedPage()
   const [restarted, setRestarted] = useState(false)
   if (update?.state.step === 'restarting' && !restarted) setRestarted(true)
@@ -59,83 +68,69 @@ export function UpdateSettings() {
     if (restarted && outdated) reloadPage()
   }, [restarted, outdated])
   const look = async (): Promise<void> => {
-    await looking.run(() => checkCheckoutUpdate(), 'Looking at origin’s main ended without a word.')
+    await looking.run(() => checkOpenAgentUpdate(), 'Checking for updates ended without a word.')
     await reload()
   }
-  // Look as the page opens, so it says at once whether a newer main is out.
+  // Look as the page opens, so it says at once whether an update is out.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void look(), [])
   if (update === undefined) return null
   if (update === null)
     return (
-      <SettingsSection description="OpenAgent is installed from npm on this machine: its installer updates it.">
+      <SettingsSection description="OpenAgent runs here with no package: there is nothing to update.">
         <PageSync outdated={outdated} />
       </SettingsSection>
     )
+  const ownerLogin = team.on ? team.owner.login : undefined
   const owner = !team.on || (team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase())
-  const pressed = busy || going(update.state)
-  const searching = looking.busy && !pressed
   const press = async (): Promise<void> => {
-    await run(() => startCheckoutUpdate(), 'It ended without a word.')
+    await run(() => startOpenAgentUpdate(), 'It ended without a word.')
     await reload()
   }
-  const keepOn = async (on: boolean): Promise<void> => {
-    await run(() => setKeepLatest(on), 'It ended without a word.')
-    await reloadKeep()
+  const switchAuto = async (on: boolean): Promise<void> => {
+    await run(() => setUpdateAutomatically(on), 'It ended without a word.')
+    await reloadAuto()
   }
+  const main = update.from === 'main'
   return (
-    <SettingsSection
-      description={
-        <>
-          OpenAgent runs from a git checkout on this machine, at <code className="font-mono">{update.commit.slice(0, 9)}</code>. An update builds origin’s main beside it, then starts OpenAgent again into it: the
-          sessions working pause and go on by themselves.
-        </>
-      }
-      action={
-        searching ? undefined : owner && (pressed || offered(update.state)) ? (
-          <Button size="sm" variant="outline" aria-disabled={pressed || undefined} className={cn(pressed && 'opacity-50')} onClick={() => void (pressed || press())}>
-            {pressed && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
-            {pressed ? 'Updating…' : 'Update now'}
-          </Button>
-        ) : !offered(update.state) && !pressed ? (
-          <Button size="sm" variant="outline" onClick={() => void look()}>
-            Check again
-          </Button>
-        ) : undefined
-      }
-    >
+    <SettingsSection>
       <PageSync outdated={outdated} />
-      {seenUpdate && (
-        <div className="flex flex-col gap-1">
-          <Done words={`OpenAgent was updated from ${seenUpdate.from.slice(0, 9)} to ${seenUpdate.to.slice(0, 9)}.`} />
-          <div className="pl-6">
-            <WhatChanged from={seenUpdate.from} to={seenUpdate.to} />
-          </div>
-        </div>
-      )}
-      {!owner && <p className="text-xs text-faint-foreground">{`Only @${team.on ? team.owner.login : ''} updates OpenAgent.`}</p>}
-      {searching ? <Going words="Looking for a newer main on origin…" /> : <UpdateLine state={update.state} />}
-      {typeof keep === 'boolean' && (
-        <ToggleRow
-          label="Keep this machine on the latest main"
-          description="Every few minutes, look at origin’s main and update when it moved. A commit whose build failed is not built again: the next one is."
-          checked={keep}
-          disabled={!owner || busy}
-          onChange={on => void keepOn(on)}
-        />
-      )}
+      <StatusCard update={update} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
           {error ?? looking.error}
         </p>
       )}
+      <SettingsRow label="Updates from" description={main ? 'A git checkout on this machine' : 'Installed from npm on this machine'} control={<Value>{main ? 'GitHub main' : 'npm releases'}</Value>} />
+      <SettingsRow label="Running" control={<Value mono={main}>{shortId(update.running)}</Value>} />
+      {typeof auto === 'boolean' && (
+        <ToggleRow
+          label="Update automatically"
+          description={
+            !owner
+              ? `Only @${ownerLogin ?? ''} updates OpenAgent on this machine.`
+              : main
+                ? 'Builds each new commit of main once it lands, then starts again into it.'
+                : 'Installs each new release once it is out, then starts again into it.'
+          }
+          checked={auto}
+          disabled={!owner || busy}
+          onChange={on => void switchAuto(on)}
+        />
+      )}
+      {list && list.changes.length > 0 && <Updates list={list} />}
     </SettingsSection>
   )
 }
 
-/** Whether this page runs the build OpenAgent serves; one OpenAgent was updated under loads the new build at its next page, or now by Reload. */
+/** A row's value, at its right. */
+function Value({ mono = false, children }: { mono?: boolean; children: string }) {
+  return <span className={cn('text-sm text-muted-foreground', mono && 'font-mono')}>{children}</span>
+}
+
+/** Only in a tab behind what OpenAgent serves: it was updated under the page, which loads the new version at its next page, or now by Reload. */
 function PageSync({ outdated }: { outdated: boolean }) {
-  if (!outdated) return <Done words="This page runs the version OpenAgent serves." />
+  if (!outdated) return null
   return (
     <p role="status" className="flex items-center gap-2 text-sm">
       <RefreshCw className="size-4 shrink-0 text-info" aria-hidden />
@@ -147,7 +142,7 @@ function PageSync({ outdated }: { outdated: boolean }) {
   )
 }
 
-/** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot after until this entry is opened. */
+/** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot while one is out, and after one until this entry is opened. */
 export function UpdateRowMark() {
   const notice = useUpdateNotice()
   const words = openAgentWords(notice)
@@ -155,53 +150,112 @@ export function UpdateRowMark() {
   return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
-/** Where the update stands, in a line; the failure with the end of its build's log. */
-function UpdateLine({ state }: { state: UpdateStep }) {
+/** How the card says where the update stands: its icon, its words, the grey line under them, and its press. */
+interface Status {
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+  tone: string
+  spin?: boolean
+  title: string
+  line?: string
+  press?: 'check' | 'update' | 'retry'
+}
+
+/** Where the update stands, as the card says it; `searching`, the page is looking for one. */
+function statusOf(update: OpenAgentUpdate, searching: boolean, now: number): Status {
+  const { state } = update
+  const main = update.from === 'main'
+  const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
+  if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…' }
   switch (state.step) {
     case 'idle':
-      return null
-    case 'checking':
-      return <Going words="Fetching origin’s main…" />
-    case 'building':
-      return <Going words={`Installing and building ${state.commit.slice(0, 9)}… The running OpenAgent is not touched meanwhile.`} />
-    case 'restarting':
-      return <Going words={`Starting again into ${state.commit.slice(0, 9)}. This page reloads once it is back.`} />
-    case 'built':
-      return <Done words={`Built ${state.commit.slice(0, 9)}. This OpenAgent was not started by its launcher: start it again to run the build.`} />
+      return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', press: 'check' }
     case 'current':
-      return <Done words={`Up to date with origin’s main, as of ${new Date(state.at).toLocaleTimeString()}.`} />
+      return { icon: CheckCircle2, tone: 'text-success', title: 'Up to date', line: `Checked ${formatClock(state.at)}`, press: 'check' }
     case 'available':
-      return (
-        <p role="status" className="flex items-center gap-2 text-sm">
-          <CircleArrowUp className="size-4 shrink-0 text-info" aria-hidden />
-          {`A newer main is out: ${state.commit.slice(0, 9)}, ${state.behind === 1 ? '1 commit' : `${state.behind} commits`} past what runs.`}
-        </p>
-      )
+      return {
+        icon: CircleArrowUp,
+        tone: 'text-info',
+        title: main ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} on main` : `OpenAgent ${state.to} is out`,
+        line: `Checked ${formatClock(state.at)}`,
+        press: 'update',
+      }
+    case 'building':
+      return { ...busy, title: `Updating to ${shortId(state.to)}`, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
+    case 'restarting':
+      return { ...busy, title: `Updating to ${shortId(state.to)}`, line: 'Starting again: the sessions pause, and go on by themselves' }
+    case 'built':
+      return { icon: CheckCircle2, tone: 'text-info', title: `${shortId(state.to)} is ready`, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
-      return (
-        <div role="alert" className="space-y-1 text-sm">
-          <p className="text-danger">{`${state.error} OpenAgent goes on as it was.`}</p>
-          {state.log !== undefined && <pre className="max-h-60 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap">{state.log}</pre>}
-          {state.logFile !== undefined && <p className="text-xs text-faint-foreground">{`The whole log: ${state.logFile}`}</p>}
-        </div>
-      )
+      return state.to !== undefined
+        ? { icon: CircleAlert, tone: 'text-danger', title: `The ${main ? 'build' : 'install'} of ${shortId(state.to)} failed`, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
+        : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }
 
-function Going({ words }: { words: string }) {
+/** The press each status offers: building something is the owner's; a teammate checks again. */
+const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try again' } as const
+
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits; a failure with the end of its log. */
+function StatusCard({ update, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
+  const now = useNow(update.state.step === 'building')
+  const status = statusOf(update, searching, now)
+  const Icon = status.icon
+  const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
+  const { state } = update
   return (
-    <p role="status" className="flex items-center gap-2 text-sm">
-      <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-      {words}
-    </p>
+    <div className={cn(cardSurface, 'p-4')}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+        <Icon className={cn('size-5 shrink-0', status.tone, status.spin && 'animate-spin')} aria-hidden />
+        <div role="status" className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{status.title}</p>
+          {status.line !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{status.line}</p>}
+        </div>
+        {press !== undefined && (
+          <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
+            {PRESS_WORDS[press]}
+          </Button>
+        )}
+      </div>
+      {state.step === 'failed' && state.to !== undefined && (
+        <div className="mt-3 space-y-1 pl-8">
+          <p className="text-xs text-muted-foreground">{state.error}</p>
+          {state.log !== undefined && <pre className="max-h-60 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap">{state.log}</pre>}
+          {state.logFile !== undefined && <p className="text-xs text-faint-foreground">{`The whole log: ${state.logFile}`}</p>}
+        </div>
+      )}
+    </div>
   )
 }
 
-function Done({ words }: { words: string }) {
+/** The latest updates up to what runs, or those coming in the one out: each its commit (or version), its title and when, then where all of them are. */
+function Updates({ list }: { list: UpdateList }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-sm">
-      <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
-      {words}
-    </p>
+    <Section title={list.coming ? 'Coming in this update' : 'Recent updates'}>
+      <ul className="divide-y divide-hairline">
+        {list.changes.map(change => (
+          <li key={change.id} className="flex min-w-0 items-baseline gap-3 py-3 text-sm">
+            <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{shortId(change.id)}</span>
+            {change.url !== undefined ? (
+              <a href={change.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline">
+                {change.title ?? ''}
+              </a>
+            ) : (
+              <span className="min-w-0 flex-1 truncate">{change.title ?? ''}</span>
+            )}
+            {change.at !== undefined && (
+              <time dateTime={change.at} title={formatDateTime(change.at)} className="shrink-0 text-xs text-faint-foreground">
+                {formatRelative(change.at)}
+              </time>
+            )}
+          </li>
+        ))}
+      </ul>
+      {list.all !== undefined && (
+        <a href={list.all} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          All updates
+          <ChevronRight className="size-3.5" aria-hidden />
+        </a>
+      )}
+    </Section>
   )
 }

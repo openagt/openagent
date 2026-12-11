@@ -30,13 +30,19 @@ export function openagentPackage(env: NodeJS.ProcessEnv = process.env): OpenAgen
 
 function packageAbove(file: string): OpenAgentPackage | undefined {
   for (let dir = dirname(file); ; dir = dirname(dir)) {
-    try {
-      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: unknown; version?: unknown }
-      if (typeof pkg.name === 'string' && pkg.name) return { name: pkg.name, version: typeof pkg.version === 'string' ? pkg.version : 'unknown', dir }
-    } catch {
-      // No package.json here, or none that reads: the folder above.
-    }
+    const found = packageAt(dir)
+    if (found) return found
     if (dirname(dir) === dir) return undefined
+  }
+}
+
+/** The package whose folder is `dir`: none where it has no `package.json` with a name, or none that reads. */
+export function packageAt(dir: string): OpenAgentPackage | undefined {
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: unknown; version?: unknown }
+    return typeof pkg.name === 'string' && pkg.name ? { name: pkg.name, version: typeof pkg.version === 'string' ? pkg.version : 'unknown', dir } : undefined
+  } catch {
+    return undefined
   }
 }
 

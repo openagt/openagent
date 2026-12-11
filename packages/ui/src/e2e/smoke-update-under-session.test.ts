@@ -47,12 +47,13 @@ test('a session page stays put through a restart into a new build, shows the car
     assert.equal(await page.evaluate(samePage), true, 'the session page reloaded')
     assert.equal(page.url(), session)
 
-    // Its next page is a full load, the new build's, which Settings › Updates says it runs.
+    // Its next page is a full load, the new build's: Settings › Updates has no Reload notice.
     await page.getByRole('link', { name: 'Settings' }).or(page.getByRole('button', { name: 'Settings', exact: true })).first().click()
     await page.waitForURL(/\/settings/)
     await page.waitForLoadState('load')
     assert.equal(await page.evaluate(samePage), false, 'Settings opened in the old build')
     await page.getByRole('button', { name: 'Updates' }).click()
-    await page.getByText('This page runs the version OpenAgent serves.').waitFor()
+    await page.getByText('Updates from').waitFor()
+    assert.equal(await page.getByText('OpenAgent was updated under this page').count(), 0)
   })
 })

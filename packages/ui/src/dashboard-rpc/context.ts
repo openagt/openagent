@@ -2,8 +2,7 @@ import { readRun, readRuns, type AgentMeta, type RunHosts } from '../store/index
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
 import type { PreferencesStore } from '../registry.js'
-import type { OpenAgentUpdates } from '../dashboard/openagent-update.js'
-import type { CheckoutUpdater } from '../update/updater.js'
+import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartAgentOptions, StartAgentResult, StartedInResult } from '../dashboard/types.js'
 import { LOCAL_HOST, type ProjectRef, type RunHost, type RunRef } from '@openagt/hooks'
@@ -41,10 +40,8 @@ export interface DashboardContext {
   otherHosts: (project?: ProjectRef) => Promise<RunHost[]>
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
-  /** Whether a newer OpenAgent than the one running here is out. */
-  openAgentUpdate: OpenAgentUpdates
-  /** The update of an OpenAgent run from a git checkout to origin's main (#2452); null for an install from npm. */
-  checkoutUpdate: CheckoutUpdater | null
+  /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
+  openAgentUpdate: Updater | null
   /** What a project's page and row say of it beside its runs (#1500): what needs fixing there, and why its data stays here. */
   projectState: ProjectStateReader
 }
@@ -156,13 +153,9 @@ export function contextPreferences(): PreferencesStore {
   return fromContext('preferences')
 }
 
-/** Whether a newer OpenAgent than the one running here is out. */
-export function contextOpenAgentUpdate(): OpenAgentUpdates {
+/** OpenAgent's own update; null when it runs with no distribution. */
+export function contextOpenAgentUpdate(): Updater | null {
   return fromContext('openAgentUpdate')
-}
-
-export function contextCheckoutUpdate(): CheckoutUpdater | null {
-  return fromContext('checkoutUpdate')
 }
 
 /** What a project's page and row say of it beside its runs (#1500). */
