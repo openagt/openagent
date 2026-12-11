@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { stopTask } from '../rpc/control.js'
 import { cn } from '../lib/utils.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 // The ■ on one task of a working run, as Claude Code on the web has it on each row of its
 // Background tasks: a command its agent left in the background, or a subagent. It stops that one
@@ -28,23 +29,30 @@ export function StopTask({ projectId, agentId, task, name, className }: { projec
   }
   const label = refused !== null ? `Could not stop ${name}: ${refused}` : stopping ? `Stopping ${name}` : `Stop ${name}`
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={refused !== null ? label : stopping ? 'Stopping…' : 'Stop'}
-      aria-disabled={stopping || undefined}
-      onClick={event => {
-        // A row that opens something holds the ■: its press is the ■'s alone.
-        event.stopPropagation()
-        if (!stopping) void press()
-      }}
-      className={cn(
-        'focus-ring inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground aria-disabled:pointer-events-none',
-        refused !== null && 'text-danger',
-        className,
-      )}
-    >
-      {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-[11px] rounded-[3px] bg-current" />}
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            aria-disabled={stopping || undefined}
+            onClick={event => {
+              // A row that opens something holds the ■: its press is the ■'s alone.
+              event.stopPropagation()
+              if (!stopping) void press()
+            }}
+            className={cn(
+              'focus-ring inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground aria-disabled:pointer-events-none',
+              refused !== null && 'text-danger',
+              className,
+            )}
+          />
+        }
+      >
+        {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-[11px] rounded-[3px] bg-current" />}
+      </TooltipTrigger>
+      {/* Refused, why, whole: wrapped, never across the screen. */}
+      <TooltipContent className="max-w-80 wrap-anywhere">{refused !== null ? label : stopping ? 'Stopping…' : 'Stop'}</TooltipContent>
+    </Tooltip>
   )
 }

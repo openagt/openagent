@@ -77,6 +77,20 @@ test("a session's part lists what it left running, each with its port, Open and 
   await waitFor(() => expect(stops).toEqual([{ agentId: ENDED, pid: 500, startTicks: 5000 }]))
 })
 
+test("a process's hover is a card beside its row, not the browser's tooltip: its whole command, then when it started, its folder and its port", async () => {
+  const { host } = hostWith(RUNS)
+  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  const part = await screen.findByRole('region', { name: 'Left running' })
+  const row = within(part).getByText('python3 -m http.server 8765').closest('div')!
+  expect(part.querySelector('[title]')).toBeNull()
+  fireEvent.mouseEnter(row)
+  fireEvent.mouseMove(row)
+  const card = await screen.findByText('/work/shop')
+  const details = card.closest('dl')!
+  expect([...details.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Started', 'Folder', 'Port'])
+  expect(within(details).getByText('8765')).toBeTruthy()
+})
+
 test('a session that left nothing running shows no part', async () => {
   const { host, callComputer } = hostWith(RUNS)
   const { container } = renderWithHost(<LeftPart projectId="shop" agentId={WORKING} working />, host)

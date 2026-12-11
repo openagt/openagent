@@ -1,9 +1,10 @@
-import { createContext, isValidElement, useContext, useId, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useId, useRef, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils.js'
 import { inPlace } from '../../lib/in-place.js'
 import { cardSurface } from './card.js'
 import { useHeadingTag } from './section.js'
+import { HoverCard, HoverCardContent, HoverCardTrigger } from './hover-card.js'
 
 // Inside {@link PanelGroups}: a list's columns are the page's, so a row's fact stands in one place down every list.
 const PageColumns = createContext(false)
@@ -190,13 +191,15 @@ export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact
  * comes to the row for (Answer, Review); then the fact stands just before them, centred on the row with
  * them, and is left to a screen reader on a phone, where the room is the name's.
  */
-export function PanelRow({ state, before, title, titleHint, meta = [], under, columns, fact, actions, actionsAtRest = false, href, external = false, onClick, className, 'aria-label': label }: {
+export function PanelRow({ state, before, title, titleHint, details, meta = [], under, columns, fact, actions, actionsAtRest = false, href, external = false, onClick, className, 'aria-label': label }: {
   state?: ReactNode
   /** On the name's line before it, 12 after `state`, its own column (a ticket's priority): `meta` starts under the name, not under it. */
   before?: ReactNode
   title: ReactNode
   /** Said under the pointer over the name: the whole text where the name stands in for it. */
   titleHint?: string | undefined
+  /** In place of `titleHint`, where the whole is long (a command): a card under the row, its {@link HoverDetails}. */
+  details?: ReactNode
   meta?: Fact[]
   under?: ReactNode
   columns?: ReactNode
@@ -226,9 +229,11 @@ export function PanelRow({ state, before, title, titleHint, meta = [], under, co
         {title}
       </span>
     )
+  const row = useRef<HTMLLIElement>(null)
   const parts = meta.filter(part => part !== undefined && part !== null && part !== false && part !== '')
   return (
     <li
+      ref={row}
       aria-label={label}
       className={cn(
         // The list's columns (see Panel): the row's own parts, its fact where its presses show at rest, its presses.
@@ -246,7 +251,16 @@ export function PanelRow({ state, before, title, titleHint, meta = [], under, co
         {state !== undefined && <span className="flex h-5 w-4 shrink-0 items-center">{state}</span>}
         {before !== undefined && <span className="flex h-5 shrink-0 items-center">{before}</span>}
         <span className="min-w-0 flex-1">
-          {named}
+          {details !== undefined ? (
+            <HoverCard>
+              <HoverCardTrigger render={named} />
+              <HoverCardContent side="bottom" sideOffset={4} anchor={row}>
+                {details}
+              </HoverCardContent>
+            </HoverCard>
+          ) : (
+            named
+          )}
           {/* One line: every part but the last is said whole and the last gives way, cut with "…". */}
           {parts.length > 0 && <Facts facts={parts} className="mt-1 text-xs text-faint-foreground" oneLine />}
           {under !== undefined && <span className="mt-1 block text-xs">{under}</span>}
