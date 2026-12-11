@@ -1,11 +1,9 @@
-import { type RunCard, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/agent-driver'
-import type { DriverQuota, DriverRateWindow, DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
+import { type RunCard, freesIn, isLimited, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/agent-driver'
+import type { AutomationLimitArgs, AutomationRoom, DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
 import type { DataWrite } from '@openagt/store-filesystem'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
-import { quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
-import { accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
 import type { StartPoint } from './start-point.js'
@@ -14,13 +12,13 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
 /**
  * One tick (#1774): sweep, read the schedule, and for each command decide in
  * the cheapest order — can the coding agent run it, is it switched on on this machine, is it due by its pace (this machine's, else its skill's), is its check
- * due, is its cap reached, is its skill where a run's checkout starts, can the coding agent start at all, is there quota — then mark and spawn one run. Every decision is one line in the state, so a
+ * due, is its cap reached, is its skill where a run's checkout starts, can the coding agent start at all, is there an account with room — then mark and spawn one run. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A run its check started is handed
  * what the check printed, with its prompt. A row with `each` has a line for each item its check
  * prints: a run it resumes, or a new one it starts for what the item names.
  *
- * The quota is read only when everything else says start: a read spawns the agent's CLI and the
- * agent's own usage fetch is refused upstream when asked too often.
+ * The limit is asked only when everything else says start: a module that limits unattended work
+ * may read the agent's quota, which spawns its CLI.
  *
  * Two processes can start the same command (the scheduler, and a person's "Run now"). Each marks
  * before it spawns, then counts again: the marker that landed second past the cap is withdrawn, and
@@ -48,14 +46,10 @@ export interface TickDeps {
   busy: (id: string) => Promise<boolean>
   /** Whether a coding agent's CLI can start a session: a missing or logged-out one starts nothing. */
   ready: (agent: AgentName) => Promise<DriverReadiness>
-  /** How much of Claude's quota is used: the one agent whose quota can be read. */
-  quota: () => Promise<DriverQuota>
-  /** An agent's accounts the project's runs use, in the order they try them: with two or more, or one that is not the person's own login, unattended work goes on whichever has room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
+  /** An agent's accounts the project's runs use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
-  /** How full a Codex account is now, read from its own home. */
-  codexUsage?: (account: AgentAccount) => Promise<DriverRateWindow[]>
-  /** Where automations stop on an account of `owner`'s (its GitHub username; none: the computer's person's, the team owner on a machine shared by a team): their line, as points from the quota boundary. Whoever a run is for, it stops at the line of the account's owner. */
-  spendOffset: (owner: string | undefined) => Promise<number>
+  /** Where the modules that limit unattended work (`automation.limit`, a plugin's) let a run go; none: wherever runs go. */
+  limit?: (args: Omit<AutomationLimitArgs, 'settings' | 'dir'>) => Promise<AutomationRoom>
   mint: () => string
   writeMarker: (card: RunCard) => Promise<DataWrite>
   withdrawMarker: (id: string) => Promise<unknown>
@@ -81,7 +75,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   if (!deps.state.on) return { ...record, note: 'off' }
   if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
 
-  const held: Readings = { readiness: {}, accounts: {}, offsets: {} }
+  const held: Readings = { readiness: {}, accounts: {} }
   for (const command of deps.schedule.commands) record.decisions.push(...(await decisions(deps, command, held)))
   return record
 }
@@ -93,7 +87,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
  */
 export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
   if (!deps.state.on) return []
-  const held: Readings = { readiness: {}, accounts: {}, offsets: {} }
+  const held: Readings = { readiness: {}, accounts: {} }
   const decided: TickDecision[] = []
   for (const command of deps.schedule.commands) {
     if (command.checkEvery && due(command)) decided.push(...(await decisions(deps, command, held)))
@@ -119,7 +113,7 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  */
 export async function startNow(deps: TickDeps, command: ScheduledCommand, clock: () => number = Date.now): Promise<StartedNow> {
   const giveUpAt = clock() + NOW_READY_MS
-  const decided = await decide(deps, command, { readiness: {}, accounts: {}, offsets: {} }, { late: () => clock() > giveUpAt })
+  const decided = await decide(deps, command, { readiness: {}, accounts: {} }, { late: () => clock() > giveUpAt })
   // A row with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
   return first?.started ? { ok: true, run: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
@@ -129,12 +123,8 @@ export async function startNow(deps: TickDeps, command: ScheduledCommand, clock:
 interface Readings {
   /** Per coding agent. */
   readiness: Partial<Record<AgentName, DriverReadiness>>
-  /** Claude's usage, the one quota that can be read; the headroom it leaves is worked out per model. */
-  quota?: DriverQuota
   /** The accounts runs take, per coding agent, and per teammate a run is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
-  /** Each owner's line ({@link TickDeps.spendOffset}), by their username, lower case; `''` the computer's person's. */
-  offsets: Record<string, Promise<number>>
 }
 
 /** One line of what was decided for a command, and the run it started or resumed, as the command's last run. */
@@ -345,43 +335,29 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
 
 /**
  * Whether a run on `agent` and `model` may go now: the agent can start, and, but for a run a
- * person asked for, there is quota and the scheduler was not stopped. The reason when not; else,
- * with several accounts of the agent, the one with room the run goes on. `only` is the account a
- * person picked for the command: the quota asked is that account's alone, and one this computer
- * no longer has starts nothing, rather than another account the person did not pick.
+ * person asked for, an account is not at its limit, the modules that limit unattended work let it
+ * go, and the scheduler was not stopped. The reason when not; else the account the run goes on,
+ * where one is picked for it. `only` is the account a person picked for the command: that account
+ * alone, and one this computer no longer has starts nothing, rather than another account the
+ * person did not pick.
  */
 async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefined, held: Readings, byHand?: { late: () => boolean }, only?: string, caller?: TeamCaller): Promise<{ reason: string } | { account?: string }> {
-  // Both read once per tick, and only now: each spawns the agent's CLI.
+  // Read once per tick, and only now: it spawns the agent's CLI.
   const readiness = (held.readiness[agent] ??= await deps.ready(agent))
   if (readiness.problems.length > 0) return { reason: `not ready: ${readiness.problems.join(' ')}` }
   if (byHand) return {}
-  let account: string | undefined
-  const input = { now: deps.now().getTime(), ...(model !== undefined ? { model } : {}) }
-  // Each account's line is its owner's, read once a tick.
-  const offsetOf = (account: AgentAccount | undefined): Promise<number> => (held.offsets[account?.owner?.toLowerCase() ?? ''] ??= deps.spendOffset(account?.owner))
+  const now = deps.now().getTime()
   const all = await accountsOf(deps, held, agent, caller)
   if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account here is @${caller.login}'s or shared with the team` }
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
-  // An added account alone (a project's own one) is read as an added one is, never as the person's own.
+  const free = accounts.filter(a => !isLimited(a, now))
+  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} free again in ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
+  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, now })) ?? {}
+  if ('reason' in room) return { reason: `quota: ${room.reason}` }
+  // Several accounts, or an added one alone (a project's own one): the run is told which, the one a limit named, else the first free one, as a person's run takes it. The person's own login alone is named to no run.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
-  if (agent === 'claude-code') {
-    const own = async (): Promise<DriverQuota> => (held.quota ??= await deps.quota().catch((): DriverQuota => ({ available: false, reason: 'fetch-failed' })))
-    if (several) {
-      const room = await accountWithRoom(accounts, readClaudeAccount(own), input, offsetOf, 'Claude')
-      if ('reason' in room) return { reason: `quota: ${room.reason}` }
-      account = room.account
-    } else {
-      const quota = await own()
-      const headroom = quotaHeadroom(quota.available ? quotaBoundaryStatus({ windows: quota.windows, ...input, limitOffset: await offsetOf(accounts[0]) }) : undefined)
-      if (!headroom.start) return { reason: `quota: ${headroom.reason}` }
-    }
-  } else if (several && deps.codexUsage) {
-    // Codex's one own login starts without the question, as it always did: Codex says so itself when it has none left.
-    const room = await accountWithRoom(accounts, readCodexAccount(deps.codexUsage), input, offsetOf, 'Codex')
-    if ('reason' in room) return { reason: `quota: ${room.reason}` }
-    account = room.account
-  }
+  const account = several ? (room.account ?? free[0]?.name) : undefined
   // The stop may have come in during the readings above: a stopped scheduler starts nothing.
   if (deps.stopped?.()) return { reason: 'not started: the scheduler was stopped' }
   return account !== undefined ? { account } : {}

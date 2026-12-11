@@ -8,6 +8,7 @@ import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from '.
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
+import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
@@ -86,6 +87,12 @@ export interface Hooks {
   hosts(project?: ProjectRef): Promise<RunHost[]>
   /** How git reaches `remote` as an account: the first module with an account for it says. */
   gitAccess(remote: string): Promise<GitAccess | undefined>
+  /**
+   * Where a run an automation starts by itself may go, as every module on that limits one
+   * (`automation.limit`) answers, in the distribution's order: the first that holds it back says
+   * why, else the first account one names; with none, wherever runs go. One that throws holds it back.
+   */
+  automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -356,6 +363,21 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     async routes() {
       const given = (await onModules(undefined, undefined, 'app.route')).flatMap(module => (module.hooks['app.route'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')
+    },
+    async automationLimit(args) {
+      let account: string | undefined
+      for (const module of await onModules(undefined, undefined, 'automation.limit')) {
+        try {
+          const room = await module.hooks['automation.limit']!({ ...args, settings })
+          if ('reason' in room) return room
+          account ??= room.account
+        } catch (error) {
+          report(module.name, 'automation.limit', error)
+          // A limit that cannot say where the room is holds the run back: it may be the one past its line.
+          return { reason: `${module.name} could not tell: ${error instanceof Error ? error.message : String(error)}` }
+        }
+      }
+      return account !== undefined ? { account } : {}
     },
     gitAccess,
     gitAccounts: {

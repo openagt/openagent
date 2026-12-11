@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { STATUS, hostAnswering } from './fixtures.js'
-import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, nextWords, ownPace, pace, paceArgs, paceProblem, publishChoices, publishLabel, publishes, readSchedulers, readSpendOffset, saveSpendOffset, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, typedOffset, withDraft, rowTitle, unlistedWords } from './schedulers.js'
+import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, nextWords, ownPace, pace, paceArgs, paceProblem, publishChoices, publishLabel, publishes, readSchedulers, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, withDraft, rowTitle, unlistedWords } from './schedulers.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -162,25 +162,6 @@ describe('reading and saving through the server part', () => {
     expect(rows[0]!.commands).toHaveLength(2)
     expect(rows[1]).toEqual({ project: OTHER, error: 'not inside a git repository', on: false, keepAlive: false, running: false, commands: [], unreadable: [], codingAccounts: {} })
     expect(schedulerStatus(rows[1]!).label).toBe('not readable')
-  })
-
-  test('a typed offset is a whole number held to the reach of the bar; text that is no number yet is none', () => {
-    expect(typedOffset('7.6')).toBe(8)
-    expect(typedOffset('-200')).toBe(-50)
-    expect(typedOffset('200')).toBe(50)
-    expect(typedOffset('0')).toBe(0)
-    expect(typedOffset('-')).toBeUndefined()
-    expect(typedOffset(' ')).toBeUndefined()
-    expect(typedOffset('')).toBeUndefined()
-  })
-
-  test("the person's line is read and saved in the first project, the same in every one; with no project there is none", async () => {
-    const { host, call } = hostAnswering((_projectId, args) => (args[0] === 'spendOffset' ? { ok: true, output: 7 } : { ok: false, error: 'a line is a number of percentage points' }))
-    expect(await readSpendOffset(host, [GEMSTACK, OTHER])).toBe(7)
-    expect(await saveSpendOffset(host, [GEMSTACK, OTHER], -12.5)).toEqual({ ok: false, error: 'a line is a number of percentage points' })
-    expect(call.mock.calls).toEqual([['p1', 'spendOffset', {}], ['p1', 'saveSpendOffset', { points: -12.5 }]])
-    expect(await readSpendOffset(host, [])).toBeUndefined()
-    expect(await saveSpendOffset(host, [], 3)).toEqual({ ok: false, error: 'no project has the scheduler' })
   })
 })
 
@@ -383,7 +364,6 @@ describe('in words', () => {
     expect(said('cap reached (3 in flight: a on x, b on y, c on z)')).toBe('3 are already running')
     // The quota holds it back: that it waits, and why in the tool's words; a usage that could not be read, with what to check.
     expect(said('quota: the week is 90% used')).toBe('Waits for quota: the week is 90% used')
-    expect(said('quota: the quota could not be read, so there is no way to tell what is spare')).toBe("Waits until Claude Code's usage can be read: check it is logged in and online")
     // A reason only the tool knows stays in the tool's words.
     expect(said('check failed: not found: queue')).toBe('Check failed: not found: queue')
     expect(said('not ready: `claude` is not logged in.')).toBe('Not ready: `claude` is not logged in.')

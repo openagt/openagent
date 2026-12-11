@@ -167,7 +167,7 @@ async function readStateFile(repo: string): Promise<State> {
   try {
     const parsed = JSON.parse(raw) as Partial<State>
     // The scheduler's own model, which its runs once started on, is gone: they start on the person's pick.
-    // Nor the one spend offset every account once had: where automations stop is each account's owner's, in OpenAgent's settings.
+    // Nor the one spend offset every account once had: where automations stop is the usage-limit plugin's.
     const { switches: _switches, switchedBy: _switchedBy, paces: _paces, model: _model, spendOffset: _spendOffset, ...kept } = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<State> & { model?: unknown; spendOffset?: unknown }
     return { ...DEFAULT_STATE, ...kept }
   } catch {

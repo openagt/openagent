@@ -1,5 +1,5 @@
 import { projectId } from '@openagt/projects'
-import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
+import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type AutomationLimitArgs, type AutomationRoom, type Hooks, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
 import type { PacePick } from './pace.js'
 
 /**
@@ -21,10 +21,22 @@ export interface Picks {
 /** Where the settings come from: the distribution handed down to this process, read once; a test gives its own. */
 export const picksSettings: { of: () => Promise<Settings | undefined> } = { of: handedDown }
 
-let loaded: Promise<Settings | undefined> | undefined
-function handedDown(): Promise<Settings | undefined> {
-  loaded ??= loadHandedDown().then(modules => (modules ? createHooks(modules).settings : undefined))
+let loaded: Promise<Hooks | undefined> | undefined
+/** The distribution handed down to this process, loaded once; none outside OpenAgent. */
+function handedHooks(): Promise<Hooks | undefined> {
+  loaded ??= loadHandedDown().then(modules => (modules ? createHooks(modules) : undefined))
   return loaded
+}
+function handedDown(): Promise<Settings | undefined> {
+  return handedHooks().then(hooks => hooks?.settings)
+}
+
+/**
+ * Where the plugins on that limit unattended work (`automation.limit`) let a run go: asked through
+ * the distribution handed down to this process. Outside OpenAgent there is none, and nothing holds it.
+ */
+export async function automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
+  return (await (await handedHooks())?.automationLimit(args)) ?? {}
 }
 
 /** Why a switch or a pace cannot be saved here. */

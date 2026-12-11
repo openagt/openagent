@@ -33,8 +33,8 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     assert.deepEqual((await onPlugins()).projects.map(row => `${row.name} ${row.on ? 'on' : 'off'}`), rows?.map(row => `${row.name} ${row.on ? 'on' : 'off'}`), 'as every project has them')
     assert.deepEqual(
       (await onPlugins()).computer.map(row => `${row.name} ${row.on ? 'on' : 'off'}`),
-      ['notifications-command off', 'notifications-browser on', 'discover on', 'ui-renderer-mermaid off', 'host-claude-web off'],
-      'notifications-command, ui-renderer-mermaid and host-claude-web start off, notifications-browser and discover on',
+      ['notifications-command off', 'notifications-browser on', 'discover on', 'ui-renderer-mermaid off', 'host-claude-web off', 'usage-limit off'],
+      'notifications-command, ui-renderer-mermaid, host-claude-web and usage-limit start off, notifications-browser and discover on',
     )
 
     assert.deepEqual(await sendSwitchPlugin('tickets', true, id), { ok: true })

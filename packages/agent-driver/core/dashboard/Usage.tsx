@@ -30,12 +30,11 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 // may be gone by now), its colour the two compared. Under it, each account is a row, a thin bar with
 // the same line on it; a press on one draws it.
 //
-// The stop line is a module's: a package that starts unattended work may put on the bars the line
-// that work stops at, as an offset from each account's boundary. It is the person's own line, on
-// every account of theirs, so one handle moves it on all of them: the graph draws the room left
-// before it, dimmed, and the handle; the module reads the offset and saves the one a drag picked.
-// A teammate's account has neither: automations stop on it at its owner's line.
-// With no such module the card shows the accounts only.
+// The stop line is a module's (usage-limit, a plugin): it may put on the bars the line unattended
+// work stops at, as an offset from each account's boundary, the same on every account, so one
+// handle moves it on all of them: the graph draws the room left before it, dimmed, and the handle;
+// the module reads the offset and saves the one a drag picked. With no such module the card shows
+// the accounts only.
 
 /**
  * The bar's colour per tone. Fill and marker share a scale so the comparison reads at a glance.
@@ -255,7 +254,7 @@ function LineBar({ percent, tone, line }: { percent: number | undefined; tone: Q
   )
 }
 
-/** Each account as a row, a teammate's without the person's line and saying whose it is on hover: a press draws it in the graph. */
+/** Each account as a row, a teammate's saying whose it is on hover: a press draws it in the graph. */
 function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; shown: string; now: number; offset: number | undefined; onPick: (key: string) => void }) {
   return (
     <div className="border-t border-border pt-3">
@@ -279,7 +278,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
                 <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
                 <span className="truncate">{account.name}</span>
               </span>
-              <LineBar percent={percent} tone={tone} line={week && offset !== undefined && account.sharedBy === undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
+              <LineBar percent={percent} tone={tone} line={week && offset !== undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
               <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
             </button>
           )
@@ -344,8 +343,8 @@ const Pool = createContext<{ rows: PoolRow[]; now: number } | null>(null)
  * The accounts: the one picked drawn as its week, with the line a module's usage line
  * (`usage.line`) puts on it, how far the line goes in a sentence (one with a month's limit alone
  * says it has no week instead), and each account a row with the line on its bar. The handle moves
- * the line on all of the person's; the module saves where it rests, and a save that failed is said
- * under the graph. A teammate's, drawn, has no line to move: the sentence says it is its owner's.
+ * the line on all of them; the module saves where it rests, and a save that failed is said under
+ * the graph.
  */
 function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
   const data = useContext(Pool)
@@ -356,17 +355,15 @@ function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onCh
   // The one runs take first, until a row is pressed.
   const shown = rows.find(row => row.key === picked) ?? rows.find(row => row.account.state === 'in-use') ?? rows[0]!
   const week = weekOf(shown.account, now)
-  const { sharedBy } = shown.account
   return (
     <div className="space-y-4">
       <AccountHead row={shown} week={week} now={now} />
-      {week && <WeekGraph week={week} {...(offset !== undefined && sharedBy === undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
+      {week && <WeekGraph week={week} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
       {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
       {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is full.</p>}
-      {week && offset !== undefined && sharedBy !== undefined && <p className="text-xs text-muted-foreground">{`Automations stop on this account at @${sharedBy}'s line.`}</p>}
-      {week && offset !== undefined && sharedBy === undefined && (
+      {week && offset !== undefined && (
         <p className="text-xs text-muted-foreground">
-          Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of each of your accounts.
+          Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of this account.
           {onChangeOffset && ' Drag to change.'}
         </p>
       )}
@@ -392,7 +389,7 @@ function NoAccounts({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the stop line a module puts on their own. */
+/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the stop line a module puts on them. */
 export function Usage({ projects }: UiCardProps) {
   const host = useModuleHost()
   const { views } = useAllAccounts(host)
