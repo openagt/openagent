@@ -1,5 +1,5 @@
 import { Check, MessageSquare } from 'lucide-react'
-import { ActivityPart, EnvironmentRow, HoverDetails, rpcClient, useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
+import { ActivityPart, EnvironmentRow, formatAge, HoverDetails, rpcClient, useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
 import type { OwedLine } from '../src/server.js'
 
 // What the session's run owes on GitHub, in its Activity panel (`chat.activity`): each comment
@@ -28,7 +28,17 @@ export function OwedPart({ projectId, agentId, working }: UiRunProps) {
         <EnvironmentRow
           key={line.url}
           icon={line.done === undefined ? MessageSquare : Check}
-          details={<HoverDetails text={line.said} details={[{ name: 'Answered', value: line.done === undefined ? 'Not yet' : line.done.how }]} />}
+          details={
+            <HoverDetails
+              title={line.said}
+              state={
+                line.done === undefined
+                  ? { mark: <MessageSquare className="size-3.5 shrink-0" aria-hidden />, said: `Not answered yet · handed ${formatAge(line.handed)}` }
+                  : { mark: <Check className="size-3.5 shrink-0 text-success" aria-hidden />, said: `Answered · ${formatAge(line.done.at)}` }
+              }
+              details={[line.done !== undefined && { name: 'Answer', value: line.done.how }]}
+            />
+          }
           end={<span className="shrink-0 text-xs text-muted-foreground">{line.done === undefined ? 'open' : 'answered'}</span>}
         >
           <a href={line.url} target="_blank" rel="noreferrer" className={line.done === undefined ? undefined : 'text-muted-foreground'}>

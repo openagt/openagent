@@ -9,6 +9,7 @@ import {
   PanelGroup,
   PanelRow,
   PartDescription,
+  RunMark,
   StopTask,
   Tooltip,
   TooltipContent,
@@ -16,6 +17,7 @@ import {
   cn,
   formatAge,
   formatDateTime,
+  formatDuration,
   useModuleHost,
   usePolled,
   useProjects,
@@ -110,12 +112,18 @@ function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftPro
   )
 }
 
-/** What the pointer on a process says of it, in its row's card: its whole command, then when it started, what with, where it works, where it listens. */
+/**
+ * What the pointer on a process says of it, in its row's card: its whole command; that it is left
+ * running, where it listens or else for how long; then when it started, what with, where it works,
+ * where it listens, and a network of its own.
+ */
 function ProcessDetails({ left }: { left: LeftProcess }) {
   const ports = [...new Set(left.ports.map(port => port.port))]
   return (
     <HoverDetails
-      command={left.command}
+      title={left.command}
+      mono
+      state={{ mark: <RunMark status="running" />, said: `Left running · ${portsSaid(left) ?? formatDuration(Date.now() - Date.parse(left.startedAt))}` }}
       details={[
         { name: 'Started', value: formatDateTime(left.startedAt) },
         left.startedWith !== undefined && { name: 'Started with', value: left.startedWith, mono: true },
@@ -125,6 +133,11 @@ function ProcessDetails({ left }: { left: LeftProcess }) {
       ]}
     />
   )
+}
+
+/** What the pointer on a background task its agent waits on says of it, in its row's card: its whole command, how long it has run, and what it is for. */
+function TaskDetails({ command, description, since }: { command: string; description?: string | undefined; since: string }) {
+  return <HoverDetails title={command} mono state={{ mark: <RunMark status="running" />, said: `Running · ${formatDuration(Date.now() - Date.parse(since))}` }} details={[description !== undefined && { name: 'For', value: description }]} />
 }
 
 
@@ -206,7 +219,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                 key={`${run.runId}:task:${task.id}`}
                 state={<SquareTerminal className="size-4 text-muted-foreground" aria-hidden />}
                 title={task.command !== undefined ? shortCommand(task.command) : (task.description ?? 'A background task')}
-                {...(task.command !== undefined ? { details: <HoverDetails command={task.command} details={[task.description !== undefined && { name: 'For', value: task.description }]} /> } : {})}
+                {...(task.command !== undefined ? { details: <TaskDetails command={task.command} description={task.description} since={task.since} /> } : {})}
                 meta={[session, 'its agent waits on it', `since ${formatAge(task.since)}`]}
                 href={href}
                 onClick={onClick}

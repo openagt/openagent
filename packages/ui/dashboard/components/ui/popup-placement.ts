@@ -24,3 +24,6 @@ export function usePopupPosition(): { positionMethod: PopupPlacement; collisionP
  */
 export const POPUP_MOTION_CLASS =
   'origin-(--transform-origin) transition-[opacity,scale] duration-140 data-[ending-style]:duration-90 data-[starting-style]:scale-97 data-[starting-style]:opacity-0 data-[ending-style]:scale-97 data-[ending-style]:opacity-0 data-instant:transition-none'
+
+/** A tooltip's surface: the card's colour, a hairline, the corners of a field and a shadow. The sidebar Log's session card and a row's details card stand on it too. */
+export const HINT_SURFACE_CLASS = 'rounded-md border border-hairline bg-card text-card-foreground shadow-lg'

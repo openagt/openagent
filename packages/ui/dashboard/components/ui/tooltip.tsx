@@ -2,7 +2,7 @@
 import { createContext, useContext, useRef, type ComponentProps, type RefObject } from 'react'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { cn } from '../../lib/utils.js'
-import { POPUP_MOTION_CLASS, usePopupPosition } from './popup-placement.js'
+import { HINT_SURFACE_CLASS, POPUP_MOTION_CLASS, usePopupPosition } from './popup-placement.js'
 
 // A trimmed shadcn-style Tooltip on Base UI (already a dep across the ui/ kit — no Radix pulled
 // in). Per item:
@@ -111,7 +111,7 @@ function TooltipContent({
           // that no element carries a `title`.
           role="tooltip"
           className={cn(
-            'rounded-md border border-hairline bg-card px-2 py-1 text-xs text-card-foreground shadow-lg',
+            cn(HINT_SURFACE_CLASS, 'px-2 py-1 text-xs'),
             POPUP_MOTION_CLASS,
             className,
           )}

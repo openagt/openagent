@@ -2,7 +2,7 @@ import { PreviewCard } from '@base-ui/react/preview-card'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/utils.js'
 import { MENU_SURFACE_CLASS } from './dropdown-menu.js'
-import { POPUP_MOTION_CLASS, usePopupPosition } from './popup-placement.js'
+import { HINT_SURFACE_CLASS, POPUP_MOTION_CLASS, usePopupPosition } from './popup-placement.js'
 
 // A link's card that opens while the pointer or the keyboard rests on the link (Base UI's preview
 // card): a tooltip that holds presses, on the popover's surface. The link stays a link: a click
@@ -21,9 +21,12 @@ export function HoverCardContent({
   side = 'top',
   align = 'start',
   anchor,
+  look = 'popover',
   children,
   ...props
 }: ComponentProps<typeof PreviewCard.Popup> & {
+  /** On the popover's surface, padded; or as the sidebar Log's session card, 300 wide, its parts padding themselves ({@link CARD_PARTS}). */
+  look?: 'popover' | 'card'
   sideOffset?: number
   side?: 'top' | 'bottom' | 'left' | 'right'
   align?: 'start' | 'center' | 'end'
@@ -34,7 +37,7 @@ export function HoverCardContent({
   return (
     <PreviewCard.Portal>
       <PreviewCard.Positioner {...position} side={side} sideOffset={sideOffset} align={align} {...(anchor !== undefined ? { anchor } : {})} className="z-50 outline-none">
-        <PreviewCard.Popup data-overlay="panel" className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, 'p-3', className)} {...props}>
+        <PreviewCard.Popup data-overlay="panel" className={cn(look === 'card' ? cn(HINT_SURFACE_CLASS, CARD_WIDTH) : cn(MENU_SURFACE_CLASS, 'p-3'), POPUP_MOTION_CLASS, className)} {...props}>
           {children as ReactNode}
         </PreviewCard.Popup>
       </PreviewCard.Positioner>
@@ -42,23 +45,53 @@ export function HoverCardContent({
   )
 }
 
-/** One short row of a {@link HoverDetails}: what it says, and its value; a command's value in mono. */
+/** The width of a card ({@link CARD_PARTS}): one for every row, so it never changes size as the pointer goes down a list. */
+export const CARD_WIDTH = 'w-75 max-w-[calc(100vw-2rem)]'
+
+/**
+ * The parts of a hover card about one thing, the sidebar Log's session card's: what it is (`name`)
+ * and how it stands (`state`: its mark, then muted words) in a padded block (`body`), then under a
+ * divider its foot (`foot`). On {@link HINT_SURFACE_CLASS}, {@link CARD_WIDTH} wide.
+ */
+export const CARD_PARTS = {
+  body: 'block space-y-2 px-3 py-3',
+  name: 'block text-sm font-medium whitespace-pre-wrap break-words',
+  state: 'flex items-center gap-1.5 text-xs text-muted-foreground',
+  foot: 'border-t border-border px-3 py-2',
+} as const
+
+/** One short row of a {@link HoverDetails}' foot: what it says, and its value; a command's or a path's value in mono. */
 export type HoverDetail = { name: string; value: ReactNode; mono?: boolean }
 
 /**
- * What a row's hover card says of a thing whose name the row cuts (a process, a command, a comment):
- * its whole text first, wrapped, a few lines at most, in mono for a command (`command`), then the
- * rest as short rows, a name and its value, each three lines at most. As wide as it needs, up to 22rem
- * (24 with the card's padding) and never wider than the window: a long command wraps, never spans the screen.
+ * What a row's card says of a thing whose name the row cuts (a command, a process, a comment), in
+ * the parts of the sidebar's session card ({@link CARD_PARTS}): its whole text (`title`, in mono for
+ * a command), wrapped, three lines at most; under it how it stands (`state`: "Running · 16s"); then,
+ * under the divider, the rest as short rows, a name and its value, three lines at most each. Drawn
+ * in a {@link HoverCardContent} of the `card` look.
  */
-export function HoverDetails({ command, text, details = [] }: { command?: string | undefined; text?: string | undefined; details?: readonly (HoverDetail | false | undefined)[] }) {
+export function HoverDetails({ title, mono = false, state, details = [] }: {
+  title: string
+  mono?: boolean
+  state?: { mark: ReactNode; said: string } | undefined
+  details?: readonly (HoverDetail | false | undefined)[]
+}) {
   const rows = details.filter((row): row is HoverDetail => row !== false && row !== undefined)
   return (
-    <div className="flex w-max max-w-[min(22rem,calc(100vw-3.5rem))] flex-col gap-2">
-      {command !== undefined && <p className="line-clamp-4 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap">{command}</p>}
-      {text !== undefined && <p className="line-clamp-4 text-sm wrap-anywhere whitespace-pre-line">{text}</p>}
+    <>
+      <div className={CARD_PARTS.body}>
+        <p data-card="name" className={cn(CARD_PARTS.name, 'line-clamp-3', mono && 'font-mono wrap-anywhere')}>
+          {title}
+        </p>
+        {state !== undefined && (
+          <p data-card="state" className={CARD_PARTS.state}>
+            {state.mark}
+            <span className="min-w-0 truncate">{state.said}</span>
+          </p>
+        )}
+      </div>
       {rows.length > 0 && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+        <dl data-card="foot" className={cn(CARD_PARTS.foot, 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs')}>
           {rows.map(row => (
             <div key={row.name} className="contents">
               <dt className="text-muted-foreground">{row.name}</dt>
@@ -67,6 +100,6 @@ export function HoverDetails({ command, text, details = [] }: { command?: string
           ))}
         </dl>
       )}
-    </div>
+    </>
   )
 }

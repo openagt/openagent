@@ -77,7 +77,7 @@ test("a session's part lists what it left running, each with its port, Open and 
   await waitFor(() => expect(stops).toEqual([{ agentId: ENDED, pid: 500, startTicks: 5000 }]))
 })
 
-test("a process's hover is a card beside its row, not the browser's tooltip: its whole command, then when it started, its folder and its port", async () => {
+test("a process's hover is a card beside its row, as the sidebar's session card: its whole command, that it is left running and where, then when it started, its folder and its port", async () => {
   const { host } = hostWith(RUNS)
   renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
   const part = await screen.findByRole('region', { name: 'Left running' })
@@ -85,10 +85,12 @@ test("a process's hover is a card beside its row, not the browser's tooltip: its
   expect(part.querySelector('[title]')).toBeNull()
   fireEvent.mouseEnter(row)
   fireEvent.mouseMove(row)
-  const card = await screen.findByText('/work/shop')
-  const details = card.closest('dl')!
+  const details = (await screen.findByText('/work/shop')).closest('dl')!
   expect([...details.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Started', 'Folder', 'Port'])
   expect(within(details).getByText('8765')).toBeTruthy()
+  const card = details.parentElement!
+  expect(card.querySelector('[data-card="name"]')!.textContent).toBe('python3 -m http.server 8765')
+  expect(card.querySelector('[data-card="state"]')!.textContent).toBe('Left running · port 8765')
 })
 
 test('a session that left nothing running shows no part', async () => {

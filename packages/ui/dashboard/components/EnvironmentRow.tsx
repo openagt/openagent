@@ -33,7 +33,7 @@ export function EnvironmentRow({ icon: Icon, title, details, end, children }: { 
     return (
       <HoverCard>
         <HoverCardTrigger render={row} />
-        <HoverCardContent side="left" align="start" sideOffset={12}>
+        <HoverCardContent look="card" side="left" align="start" sideOffset={12}>
           {details}
         </HoverCardContent>
       </HoverCard>

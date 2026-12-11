@@ -254,7 +254,7 @@ export function PanelRow({ state, before, title, titleHint, details, meta = [], 
           {details !== undefined ? (
             <HoverCard>
               <HoverCardTrigger render={named} />
-              <HoverCardContent side="bottom" sideOffset={4} anchor={row}>
+              <HoverCardContent look="card" side="bottom" sideOffset={4} anchor={row}>
                 {details}
               </HoverCardContent>
             </HoverCard>

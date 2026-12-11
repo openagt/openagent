@@ -30,6 +30,7 @@ import { agentLabel, awaitingName } from '../lib/agent-label.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { CARD_PARTS, CARD_WIDTH } from './ui/hover-card.js'
 import { ProjectRail } from './ProjectRail.js'
 import { useMenuActions } from './Places.js'
 import { ProjectOpenItems } from './ProjectOpenItems.js'
@@ -1202,12 +1203,12 @@ function HistoryRow({
       {/* Pointed at, the row says all of it beside itself. One width for every row, so the card
           never changes size as the pointer goes down the list, and a long name or address wraps
           or is cut inside it. */}
-      <TooltipContent side="right" align="start" className="w-75 max-w-[calc(100vw-2rem)] p-0">
-        <span className="block space-y-2 px-3 py-3">
-          <span data-card="name" className="block text-sm font-medium whitespace-pre-wrap break-words">
+      <TooltipContent side="right" align="start" className={cn(CARD_WIDTH, 'p-0')}>
+        <span className={CARD_PARTS.body}>
+          <span data-card="name" className={CARD_PARTS.name}>
             {titleText}
           </span>
-          <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span data-card="state" className={CARD_PARTS.state}>
             <RunMark status={marked} />
             {capitalized(word)} · {subtitle}
           </span>
@@ -1223,7 +1224,7 @@ function HistoryRow({
           )}
         </span>
         {(scheduled !== undefined || person || ranOn) && (
-          <span data-card="foot" className="flex items-center gap-3 border-t border-border px-3 py-2">
+          <span data-card="foot" className={cn(CARD_PARTS.foot, 'flex items-center gap-3')}>
             {scheduled !== undefined ? (
               <>
                 <SchedulerMark className="size-7" />

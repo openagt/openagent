@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button } from './ui/button.js'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js'
 import { HoverDetails } from './ui/hover-card.js'
+import { RunMark } from './RunMark.js'
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet.js'
 import { usePanesShown } from './Panes.js'
 import { setActivityShown, useActivityAsked, useActivityShown } from '../lib/panes.js'
@@ -153,7 +154,9 @@ export function ActivityPanel({
               <EnvironmentRow
                 key={task.id}
                 icon={SquareTerminal}
-                {...(task.command !== undefined ? { details: <HoverDetails command={task.command} /> } : {})}
+                {...(task.command !== undefined
+                  ? { details: <HoverDetails title={task.command} mono state={{ mark: <RunMark status="running" />, said: `Running · ${lasted(now - Date.parse(task.since))}` }} details={[task.description !== undefined && { name: 'For', value: task.description }]} /> }
+                  : {})}
                 end={
                   <>
                     <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
