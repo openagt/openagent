@@ -1,36 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { QUOTA_KEPT_MS } from './names.js'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeRun } from '@openagt/agent-driver'
-import { checkPath, keepQuota, ownerOfAccount, runHome, startScheduler } from './scheduler.js'
+import { checkPath, runHome, startScheduler } from './scheduler.js'
 import { readState } from './state.js'
 import { removeRepo, testRepo } from './test-repo.js'
-import { SPEND_OFFSET, chainStore, settingsAs, settingsIn, type DriverQuota, type Team } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
-
-// Claude's quota, read once and used again for a while: a read spawns the CLI and takes seconds.
-
-test('a reading is used again while it is young, read anew once it is old, and never kept when it could not be made', async () => {
-  let reads = 0
-  let answer: DriverQuota = { available: true, windows: [] }
-  let now = 1_000_000
-  const quota = keepQuota(async () => (reads++, answer), () => now)
-  await quota()
-  now += QUOTA_KEPT_MS - 1
-  await quota()
-  assert.equal(reads, 1, 'young: used again')
-  now += 1
-  await quota()
-  assert.equal(reads, 2, 'old: read anew')
-  answer = { available: false, reason: 'fetch-failed' }
-  now += QUOTA_KEPT_MS
-  assert.deepEqual(await quota(), answer)
-  assert.deepEqual(await quota(), answer)
-  assert.equal(reads, 4, 'a reading that could not be made is asked again')
-})
 
 test('a stop ends the scheduler after the tick in flight: ticks that outlasted the interval do not wait in a line it has to run first', async () => {
   const repo = await testRepo()
@@ -77,14 +53,3 @@ test("a run a row's check names goes on where it was started: the project's own 
   }
 })
 
-test("an account's line is its owner's: the team owner's and one from before Team mode are the computer's, a teammate's their own, and with Team mode off every one is the computer's person's", async () => {
-  const settings = settingsIn(chainStore([memoryStore()]))
-  await settings.set(SPEND_OFFSET, 5)
-  await settingsAs(settings, { login: 'rom', owner: false, teamOwner: 'suleiman' }).set(SPEND_OFFSET, -20)
-  const team: Team = { on: true, owner: { login: 'Suleiman', id: 1 }, members: [{ login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }
-  const line = (team: Team, owner: string | undefined) => settingsAs(settings, ownerOfAccount(team, owner)).get(SPEND_OFFSET)
-  assert.equal(await line(team, undefined), 5)
-  assert.equal(await line(team, 'suleiman'), 5)
-  assert.equal(await line(team, 'Rom'), -20)
-  assert.equal(await line({ ...team, on: false }, 'Rom'), 5)
-})

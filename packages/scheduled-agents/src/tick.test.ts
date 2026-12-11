@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { runnerMark, type RunCard, type RunnerMark } from '@openagt/agent-driver'
-import type { AgentAccount, DriverQuota, TeamCaller } from '@openagt/hooks'
+import type { AgentAccount, AutomationLimitArgs, AutomationRoom, TeamCaller } from '@openagt/hooks'
 import { DEFAULT_STATE, type State } from './state.js'
 import { parseInterval, type Interval } from './pace.js'
 import { skillSchedule, type ScheduledCommand } from './schedule.js'
@@ -16,12 +16,16 @@ const NOW = new Date('2026-09-16T14:01:00.000Z')
 /** When this machine switched its commands on: two hours before the tick. */
 const ON = '2026-09-16T12:00:00.250Z'
 
-/** A week that resets four days out, with the account's week at `percentUsed`. */
-function quota(percentUsed: number): DriverQuota {
-  const resets = new Date(NOW.getTime() + 4 * 24 * 60 * 60 * 1000)
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][resets.getUTCMonth()]
-  return { available: true, windows: [{ label: 'Current week (all models)', kind: 'week', percentUsed, resetsAtText: `${month} ${resets.getUTCDate()} at 7am (UTC)` }] }
+/** What a limit was asked: the agent, model and accounts of each run it was asked about. */
+type Asked = Omit<AutomationLimitArgs, 'settings' | 'dir'>[]
+
+/** A limit, as a plugin's: it answers `answer` for each run, and keeps what it was asked in `asked`. */
+function limiting(answer: (args: Asked[number]) => AutomationRoom = () => ({}), asked: Asked = []): { limit: NonNullable<TickDeps['limit']>; asked: Asked } {
+  return { limit: async args => (asked.push(args), answer(args)), asked }
 }
+
+/** What a limit says of a run it holds back. */
+const PAST = { reason: 'every Claude account is past the line (This computer: Current week (all models) is 90% used)' }
 
 function running(id: string, command: string, host = 'other-box'): RunCard {
   return { id, startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: `/${command}`, caller: { runner: { host } } }
@@ -81,9 +85,6 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     // A run counts for the command its prompt names: a skill's with its slash, an automation's kept on this machine without.
     inFlight: async command => [...cards, ...seen.markers].filter(c => c.status === 'running' && (c.intent === `/${command}` || c.intent === command)),
     ready: async () => ({ problems: [], warnings: [] }),
-    quota: async () => quota(10),
-    // Every owner's line on the boundary, unless a test says otherwise.
-    spendOffset: async () => 0,
     mint: () => `2026-09-16T14-01-00-00${ids++}Z`,
     writeMarker: async card => {
       seen.markers.push(card)
@@ -421,34 +422,31 @@ test('the checks in order: not a command of its coding agent, check failed, not 
   const notDue = deps({ check: async () => ({ ok: true, stdout: '[]\n', stderr: '' }) })
   assert.deepEqual((await tick(notDue.deps)).decisions, [{ command: 'work-queue', outcome: 'not due' }])
 
-  const capped = deps({ inFlightCards: [running('2026-09-16T13-00-00-000Z', 'work-queue')] })
-  let quotaRead = false
-  capped.deps.quota = async () => { quotaRead = true; return quota(10) }
+  const limit = limiting()
+  const capped = deps({ inFlightCards: [running('2026-09-16T13-00-00-000Z', 'work-queue')], limit: limit.limit })
   assert.deepEqual((await tick(capped.deps)).decisions, [{ command: 'work-queue', outcome: 'cap reached (1 in flight: 2026-09-16T13-00-00-000Z on other-box)' }])
-  assert.equal(quotaRead, false, 'the quota is read only when everything else says start')
+  assert.deepEqual(limit.asked, [], 'the limit is asked only when everything else says start')
   assert.deepEqual(capped.seen.markers, [])
 
-  const spent = deps({ quota: async () => quota(90) })
-  const decisions = (await tick(spent.deps)).decisions
-  assert.equal(decisions.length, 1)
-  assert.match(decisions[0]!.outcome, /^quota: Current week \(all models\) is 90% used, at or past day 4 of the week's \d+%$/)
+  const spent = deps(limiting(() => PAST))
+  assert.deepEqual((await tick(spent.deps)).decisions, [{ command: 'work-queue', outcome: `quota: ${PAST.reason}` }])
   assert.deepEqual(spent.seen.spawned, [])
 })
 
-test('a coding agent that cannot start starts nothing: said once per tick, before the quota is read, and nothing is marked', async () => {
+test('a coding agent that cannot start starts nothing: said once per tick, before the limit is asked, and nothing is marked', async () => {
   let reads = 0
-  let quotaRead = false
+  const limit = limiting()
   const { deps: d, seen } = deps({
     commands: [command('a', { when: 'x' }), command('b', { when: 'y' })],
     ready: async () => { reads++; return { problems: ['`claude` is not logged in. Run `claude auth login`, then start again.'], warnings: [] } },
-    quota: async () => { quotaRead = true; return quota(10) },
+    limit: limit.limit,
   })
   assert.deepEqual((await tick(d)).decisions, [
     { command: 'a', outcome: 'not ready: `claude` is not logged in. Run `claude auth login`, then start again.' },
     { command: 'b', outcome: 'not ready: `claude` is not logged in. Run `claude auth login`, then start again.' },
   ])
   assert.equal(reads, 1)
-  assert.equal(quotaRead, false)
+  assert.deepEqual(limit.asked, [])
   assert.deepEqual(seen.markers, [])
 
   const capped = deps({ inFlightCards: [running('2026-09-16T13-00-00-000Z', 'work-queue')], ready: async () => { reads++; return { problems: [], warnings: [] } } })
@@ -456,9 +454,10 @@ test('a coding agent that cannot start starts nothing: said once per tick, befor
   assert.equal(reads, 1, 'the agent is asked only when everything cheaper says start')
 })
 
-test("an unreadable quota stands the tick down: not knowing is not 'nothing used'", async () => {
-  const { deps: d } = deps({ quota: async () => ({ available: false, reason: 'timeout' }) })
-  assert.deepEqual((await tick(d)).decisions, [{ command: 'work-queue', outcome: 'quota: the quota could not be read, so there is no way to tell what is spare' }])
+test("with no limit, a due run starts on the account runs take: no account is named, and nothing of the quota is asked", async () => {
+  const { deps: d, seen } = deps({ accounts: async () => [{ name: 'This computer' }] })
+  assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
+  assert.equal(seen.spawned[0]!.account, undefined)
 })
 
 test("a marker that lands past the cap is withdrawn: the first `cap` ids in time order are the runs", async () => {
@@ -563,19 +562,19 @@ test("a skill's unreadable schedule is named in the state and the readable comma
   assert.deepEqual(idle.decisions, alone.decisions)
 })
 
-test("a row on Codex, by this machine's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and Claude's quota is never read", async () => {
+test("a row on Codex, by this machine's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and the limit is asked of Codex", async () => {
   const both = [CLAUDE, CODEX]
   const commands = [command('update-tickets', { when: 'gh issue list', dirs: both }), command('review', { every: every('1d'), dirs: both, agent: 'codex' }), command('work-queue', { dirs: both })]
   const asked: string[] = []
   const probed: string[] = []
-  let quotaReads = 0
+  const limit = limiting((args): AutomationRoom => (args.agent === 'codex' ? {} : PAST))
   const { deps: d, seen } = deps({
     commands,
     stateOver: { switches: { 'update-tickets': ON, review: ON }, runsOn: { 'update-tickets': 'codex' } },
     atStart: async file => (asked.push(file), { ref: 'origin/main', reached: true, there: true }),
     ready: async agent => (probed.push(agent), { problems: [], warnings: [] }),
-    // No quota left at all: a run on Claude Code would stand down.
-    quota: async () => (quotaReads++, quota(100)),
+    // No room on Claude: a run on Claude Code would stand down.
+    limit: limit.limit,
   })
   const record = await tick(d)
   assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'started', 'switched off on this machine'])
@@ -585,7 +584,7 @@ test("a row on Codex, by this machine's pick or because its skill says so: its r
   assert.deepEqual(seen.markers.map(m => [m.driver, 'model' in m]), [['codex', false], ['codex', false]])
   assert.deepEqual(asked, ['.agents/skills/update-tickets/SKILL.md', '.agents/skills/review/SKILL.md'])
   assert.deepEqual(probed, ['codex'], 'each agent is asked once per tick, and only the ones a run would be on')
-  assert.equal(quotaReads, 0)
+  assert.deepEqual(limit.asked.map(args => args.agent), ['codex', 'codex'])
   // What the skills say is listed, not this machine's picks: the agent each is made for, its model when it names one, and who can run it.
   assert.deepEqual(record.schedule.map(c => [c.command, c.agent, c.model, c.able]), [['update-tickets', 'claude-code', undefined, ['claude-code', 'codex']], ['review', 'codex', undefined, ['claude-code', 'codex']], ['work-queue', 'claude-code', undefined, ['claude-code', 'codex']]])
 
@@ -664,27 +663,27 @@ test("the effort a run thinks at: the level picked here for the model it starts 
   ])
 })
 
-test("an account picked for a command: its quota alone is asked, the run starts on it, and one this computer no longer has starts nothing; a pick made for another agent is none", async () => {
-  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
+test("an account picked for a command: the limit is asked of that account alone, the run starts on it, and one this computer no longer has starts nothing; a pick made for another agent is none", async () => {
+  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani' }
   const accounts = async () => [{ name: 'Rom' }, dani]
-  // Rom has room, and Dani is picked: the run starts on Dani.
-  const onDani = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Dani' } } } })
+  const onDani = deps({ ...limiting(), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Dani' } } } })
   await tick(onDani.deps)
   assert.equal(onDani.seen.spawned[0]!.account, 'Dani')
-  // Rom, the person's own login, picked and past its line: Dani's room starts nothing.
-  const onRom = deps({ quota: async () => quota(90), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
-  assert.match((await tick(onRom.deps)).decisions[0]!.outcome, /^quota: Current week \(all models\) is 90% used/)
+  // Rom, the person's own login, picked and past the line: Dani's room starts nothing.
+  const limit = limiting((args): AutomationRoom => (args.accounts.some(a => a.name === 'Rom') ? PAST : {}))
+  const onRom = deps({ limit: limit.limit, accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
+  assert.equal((await tick(onRom.deps)).decisions[0]!.outcome, `quota: ${PAST.reason}`)
+  assert.deepEqual(limit.asked.map(args => args.accounts.map(a => a.name)), [['Rom']])
   assert.deepEqual(onRom.seen.spawned, [])
-  // The person's own login alone, picked: its quota is read as always, and the run is told to start on it.
-  const own = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
-  await tick(own.deps)
-  assert.equal(own.seen.spawned[0]!.account, 'Rom')
+  // The person's own login, picked, at its limit: nothing starts.
+  const limited = deps({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }, dani], stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
+  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'quota: Rom is at its limit (Rom free again in 1 h)')
   const gone = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Old' } } } })
   assert.equal((await tick(gone.deps)).decisions[0]!.outcome, "its account Old is not one of Claude Code's on this computer: pick another in its row's Edit")
   assert.deepEqual(gone.seen.spawned, [])
-  const other = deps({ quota: async () => quota(10), accounts, stateOver: { accounts: { 'work-queue': { agent: 'codex', account: 'Dani' } } } })
+  const other = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'codex', account: 'Dani' } } } })
   await tick(other.deps)
-  assert.equal(other.seen.spawned[0]!.account, 'Rom', 'whichever has room, the first')
+  assert.equal(other.seen.spawned[0]!.account, 'Rom', 'the first not at its limit')
 })
 
 test('a model picked while a command ran on another agent is not sent to the agent it runs on now: each starts on the person\'s own pick for the agent it is on now', async () => {
@@ -698,24 +697,14 @@ test('a model picked while a command ran on another agent is not sent to the age
   assert.deepEqual(seen.markers.map(card => [card.driver, card.model]), [['claude-code', 'sonnet'], ['codex', 'gpt-6-luna']])
 })
 
-test("Claude's quota is read once per tick however many models its rows start on, and each row is held by its own model's week beside the account's", async () => {
-  let reads = 0
-  const week = quota(10)
-  const withSonnet: DriverQuota = { available: true, windows: [...(week.available ? week.windows : []), { label: 'Current week (Sonnet)', kind: 'week-model', percentUsed: 99 }] }
+test("the limit is asked for each row with the model it starts on, and holds back only the rows it says", async () => {
   const commands = [command('a', { when: 'x', model: 'opus' }), command('b', { when: 'y', model: 'sonnet' }), command('c', { when: 'z', model: 'haiku' })]
-  const { deps: d, seen } = deps({ commands, quota: async () => (reads++, withSonnet) })
+  const limit = limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {}))
+  const { deps: d, seen } = deps({ commands, limit: limit.limit })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started').replace(/^(quota: Current week \(Sonnet\) is 99% used).*/, '$1')), ['started', 'quota: Current week (Sonnet) is 99% used', 'started'])
+  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['started', 'quota: Current week (Sonnet) is 99% used', 'started'])
   assert.deepEqual(seen.spawned.map(run => run.model), ['opus', 'haiku'])
-  assert.equal(reads, 1)
-})
-
-test('the quota is read once per tick, however many commands start', async () => {
-  let reads = 0
-  const { deps: d, seen } = deps({ commands: [command('a', { when: 'x' }), command('b', { when: 'y' })], quota: async () => { reads++; return quota(1) } })
-  await tick(d)
-  assert.equal(seen.spawned.length, 2)
-  assert.equal(reads, 1)
+  assert.deepEqual(limit.asked.map(args => [args.agent, args.model]), [['claude-code', 'opus'], ['claude-code', 'sonnet'], ['claude-code', 'haiku']])
 })
 
 test('the schedule is listed as the skills say it, switched on or off, with the scheduler off too', async () => {
@@ -730,10 +719,10 @@ test('the schedule is listed as the skills say it, switched on or off, with the 
   assert.deepEqual(started.schedule, said)
 })
 
-test('a run asked for by hand starts whatever the switch, the pace and the quota: the check still decides, and the run is handed what it printed', async () => {
+test('a run asked for by hand starts whatever the switch, the pace and the limit: the check still decides, and the run is handed what it printed', async () => {
   const paced = command('update-tickets', { every: every('1h'), when: 'gh issue list' })
-  // Switched off, started a minute ago, and no quota left: a tick would start nothing.
-  const over = { commands: [paced], stateOver: { switches: {} }, lastStart: async () => '2026-09-16T13:59:00.000Z', quota: async () => quota(100), stillOn: async () => false, stopped: () => true }
+  // Switched off, started a minute ago, and past the line: a tick would start nothing.
+  const over = { commands: [paced], stateOver: { switches: {} }, lastStart: async () => '2026-09-16T13:59:00.000Z', ...limiting(() => PAST), stillOn: async () => false, stopped: () => true }
   const asked = deps(over)
   const started = await startNow(asked.deps, paced)
   assert.deepEqual(started, { ok: true, run: { id: asked.seen.spawned[0]!.id, at: NOW.toISOString() } })
@@ -759,7 +748,7 @@ test('a run asked for by hand starts whatever the switch, the pace and the quota
   assert.deepEqual(switched.seen.since, ['2026-09-16T13:59:30Z'])
 })
 
-test('a run asked for by hand is held by what holds a tick apart from the switch, the pace and the quota: the cap, where a checkout starts, the coding agent, the skill folder; nothing is swept', async () => {
+test('a run asked for by hand is held by what holds a tick apart from the switch, the pace and the limit: the cap, where a checkout starts, the coding agent, the skill folder; nothing is swept', async () => {
   const queue = command('work-queue')
   const off = { stateOver: { switches: {} } }
   const full = deps({ ...off, inFlightCards: [running('r1', 'work-queue')] })
@@ -797,11 +786,11 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   const cheap = deps(off)
   await startNow(cheap.deps, command('update-tickets', { when: 'x', model: 'haiku' }))
   assert.deepEqual(cheap.seen.spawned.map(({ driver, model }) => [driver, model]), [['claude-code', 'haiku']])
-  // The quota is not even read, and the publish pick of this machine goes with the run as on a tick.
-  let reads = 0
-  const picked = deps({ stateOver: { switches: {}, publishes: { 'work-queue': 'pr' } }, quota: async () => (reads++, quota(100)) })
+  // The limit is not even asked, and the publish pick of this machine goes with the run as on a tick.
+  const limit = limiting(() => PAST)
+  const picked = deps({ stateOver: { switches: {}, publishes: { 'work-queue': 'pr' } }, limit: limit.limit })
   await startNow(picked.deps, queue)
-  assert.deepEqual([reads, picked.seen.spawned[0]!.publish], [0, 'pr'])
+  assert.deepEqual([limit.asked.length, picked.seen.spawned[0]!.publish], [0, 'pr'])
 })
 
 test('a stop that came in during the tick starts nothing: no marker, no spawn, the decision says so', async () => {
@@ -864,20 +853,18 @@ test('a row with each continues the run its check names: the command and the wor
   assert.equal(record.schedule[0]!.each, true)
 })
 
-test('a row with each asks each run\'s own coding agent whether it can start, and Claude\'s quota for the run\'s own model: a run that cannot go now says why, and the others go', async () => {
+test('a row with each asks each run\'s own coding agent whether it can start, and the limit for the run\'s own agent and model: a run that cannot go now says why, and the others go', async () => {
   const both = replyRow({ dirs: [CLAUDE, CODEX], cap: 3 })
   const asked: string[] = []
-  const week = quota(10)
-  const sonnetSpent: DriverQuota = { available: true, windows: [...(week.available ? week.windows : []), { label: 'Current week (Sonnet)', kind: 'week-model', percentUsed: 99 }] }
   const { deps: d, seen } = deps({
     commands: [both],
     ...printing(['on-sonnet', 'a'], ['on-codex', 'b'], ['on-opus', 'c']),
     ...records(ended('on-sonnet', { model: 'sonnet' }), ended('on-codex', { driver: 'codex', model: 'gpt-5' }), ended('on-opus')),
     ready: async agent => (asked.push(agent), { problems: [], warnings: [] }),
-    quota: async () => sonnetSpent,
+    ...limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {})),
   })
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => x.outcome.replace(/^(.*quota: Current week \(Sonnet\) is 99% used).*/, '$1')), ['run on-sonnet not resumed: quota: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
+  assert.deepEqual(record.decisions.map(x => x.outcome), ['run on-sonnet not resumed: quota: Current week (Sonnet) is 99% used', 'resumed on-codex', 'resumed on-opus'])
   assert.deepEqual(seen.resumed.map(r => r.id), ['on-codex', 'on-opus'])
   // Each agent asked once per tick.
   assert.deepEqual(asked, ['claude-code', 'codex'])
@@ -952,8 +939,8 @@ test('a row with each is switched like any row: off, its check is not run; switc
   assert.deepEqual([...flipped.seen.resumed, ...stopped.seen.resumed], [])
 })
 
-test('a row with each, asked by hand: whatever its switch and the quota; the answer is the first run it resumed, or every reason none went', async () => {
-  const over = { commands: [replyRow()], stateOver: { switches: {} }, quota: async () => quota(100), stillOn: async () => false }
+test('a row with each, asked by hand: whatever its switch and the limit; the answer is the first run it resumed, or every reason none went', async () => {
+  const over = { commands: [replyRow()], stateOver: { switches: {} }, ...limiting(() => PAST), stillOn: async () => false }
   const asked = deps({ ...over, ...printing(['gone', 'x'], ['r1', 'y']), ...records(ended('r1')) })
   assert.deepEqual(await startNow(asked.deps, replyRow()), { ok: true, run: { id: 'r1', at: NOW.toISOString() }, resumed: true })
   const none = deps({ ...over, ...printing(['gone', 'x'], ['going', 'y']), ...records({ ...ended('going'), status: 'running' }) })
@@ -1120,79 +1107,51 @@ test('between ticks, only the rows that may be checked more often and are due ag
   assert.deepEqual(await glance({ ...d, state: { ...d.state, on: false } }, () => true), [])
 })
 
-test('with several Claude accounts unattended work goes on the first with room, and the run or the resume is told which; with every one past its line nothing starts, and the line says each', async () => {
-  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
-  const started = deps({ quota: async () => quota(90), accounts: async () => [{ name: 'Rom' }, dani] })
-  assert.match((await tick(started.deps)).decisions[0]!.outcome, /^started /)
-  assert.equal(started.seen.spawned[0]!.account, 'Dani')
-
-  const own = deps({ quota: async () => quota(10), accounts: async () => [{ name: 'Rom' }, dani] })
+test('with several accounts unattended work goes on the first not at its limit, and the run or the resume is told which; with every one at its limit nothing starts, and the line says when each frees', async () => {
+  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani' }
+  const limited = { limitedUntil: NOW.getTime() + 60 * 60_000 }
+  const own = deps({ accounts: async () => [{ name: 'Rom' }, dani] })
   await tick(own.deps)
   assert.equal(own.seen.spawned[0]!.account, 'Rom')
 
-  const resumed = deps({ commands: [replyRow()], ...printing(['r1', 'why?']), ...records(ended('r1')), quota: async () => quota(90), accounts: async () => [{ name: 'Rom' }, dani] })
+  const started = deps({ accounts: async () => [{ name: 'Rom', ...limited }, dani] })
+  assert.match((await tick(started.deps)).decisions[0]!.outcome, /^started /)
+  assert.equal(started.seen.spawned[0]!.account, 'Dani')
+
+  const resumed = deps({ commands: [replyRow()], ...printing(['r1', 'why?']), ...records(ended('r1')), accounts: async () => [{ name: 'Rom', ...limited }, dani] })
   await tick(resumed.deps)
   assert.equal(resumed.seen.resumed[0]!.account, 'Dani')
 
-  const spent = deps({ quota: async () => quota(90), accounts: async () => [{ name: 'Rom' }, { ...dani, limitedUntil: NOW.getTime() + 60 * 60_000 }] })
-  const [decision] = (await tick(spent.deps)).decisions
-  assert.match(decision!.outcome, /^quota: every Claude account is past its line \(Rom: Current week \(all models\) is 90% used, .*; Dani is at its limit, free again in 1 h\)$/)
+  const spent = deps({ accounts: async () => [{ name: 'Rom', ...limited }, { ...dani, limitedUntil: NOW.getTime() + 3 * 60 * 60_000 }] })
+  assert.equal((await tick(spent.deps)).decisions[0]!.outcome, 'quota: every Claude Code account is at its limit (Rom free again in 1 h; Dani free again in 3 h)')
   assert.deepEqual(spent.seen.spawned, [])
+
+  // The same for Codex's.
+  const codex = deps({ commands: [command('work-queue', { when: 'npx queue', dir: CODEX })], accounts: async agent => (agent === 'codex' ? [{ name: 'Rom', ...limited }, { name: 'Dani', login: 'codex-dani' }] : []) })
+  await tick(codex.deps)
+  assert.deepEqual(codex.seen.spawned.map(s => [s.driver, s.account]), [['codex', 'Dani']])
 })
 
-test("each account stops at its owner's line, asked once a tick per owner: the person's own login at theirs, a teammate's account at the teammate's", async () => {
-  // Both accounts 40% used, the week's boundary past it (47%): only a line 10 short of it stops one.
-  const rom = { name: 'Rom', login: 'sk-ant-oat01-rom', owner: 'Rom', windows: [{ window: 'seven_day', percentUsed: 40, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
-  const asked: (string | undefined)[] = []
-  const lines = (own: number, roms: number) => async (owner: string | undefined) => (asked.push(owner), owner === undefined ? own : roms)
-  const commands = [command('work-queue'), command('triage', { every: every('1h') })]
-  const mine = deps({ commands, quota: async () => quota(40), accounts: async () => [{ name: 'This computer' }, rom], spendOffset: lines(-10, 0) })
-  await tick(mine.deps)
-  assert.deepEqual(mine.seen.spawned.map(s => s.account), ['Rom', 'Rom'], "the person's own stops 10 points short; Rom's line is on the boundary")
-  assert.deepEqual(asked, [undefined, 'Rom'], 'each owner once, though two rows asked')
-
-  const theirs = deps({ quota: async () => quota(40), accounts: async () => [{ name: 'This computer' }, rom], spendOffset: lines(0, -10) })
-  await tick(theirs.deps)
-  assert.equal(theirs.seen.spawned[0]!.account, 'This computer')
-
-  // One account alone is gated by its owner's line too.
-  const alone = deps({ quota: async () => quota(40), spendOffset: async () => -10 })
-  assert.match((await tick(alone.deps)).decisions[0]!.outcome, /^quota: Current week \(all models\) is 40% used, at or past day 4 of the 37% line \(-10 on the week's 47%\)$/)
+test('the limit is asked with the accounts not at their limit, in the order runs try them, and the account it names is the one the run goes on', async () => {
+  const limit = limiting(() => ({ account: 'Lea' }))
+  const accounts: AgentAccount[] = [{ name: 'Rom' }, { name: 'Dani', login: 'd', limitedUntil: NOW.getTime() + 60 * 60_000 }, { name: 'Lea', login: 'l' }]
+  const { deps: d, seen } = deps({ limit: limit.limit, accounts: async () => accounts })
+  await tick(d)
+  assert.deepEqual(limit.asked, [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
+  assert.equal(seen.spawned[0]!.account, 'Lea')
 })
 
-test('with one Claude account the gate is as it always was, and no run is told an account', async () => {
-  const one = deps({ quota: async () => quota(10), accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }] })
+test('with the person\'s own login alone no run is told an account; one at its limit starts nothing', async () => {
+  const one = deps({ accounts: async () => [{ name: 'Rom' }] })
   await tick(one.deps)
   assert.equal(one.seen.spawned.length, 1)
   assert.equal('account' in one.seen.spawned[0]!, false)
+  const limited = deps({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }] })
+  assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'quota: Rom is at its limit (Rom free again in 1 h)')
 })
 
-test('a project whose runs use one added account alone: unattended work is gated by that account, never by the person\'s own quota, and the run is told it', async () => {
-  const dani = { name: 'Dani', login: 'sk-ant-oat01-dani', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] }
-  const room = deps({ quota: async () => quota(99), accounts: async () => [dani] })
+test('a project whose runs use one added account alone: the run is told it', async () => {
+  const room = deps({ accounts: async () => [{ name: 'Dani', login: 'sk-ant-oat01-dani' }] })
   await tick(room.deps)
   assert.equal(room.seen.spawned[0]!.account, 'Dani')
-  const full = deps({ quota: async () => quota(10), accounts: async () => [{ ...dani, limitedUntil: NOW.getTime() + 60 * 60_000 }] })
-  assert.match((await tick(full.deps)).decisions[0]!.outcome, /^quota: every Claude account is past its line \(Dani is at its limit/)
-})
-
-test('with several Codex accounts unattended Codex work goes on the first with room, each read live, and the run is told which; one own Codex login starts as always, unread', async () => {
-  const codex = [command('work-queue', { when: 'npx queue', dir: CODEX })]
-  const read: string[] = []
-  const usage = (percents: Record<string, number>) => async (account: { name: string }) => (read.push(account.name), [{ window: 'thirty_day', percentUsed: percents[account.name]!, resetsAt: NOW.getTime() + 20 * 24 * 60 * 60 * 1000 }])
-  const accounts = async (agent: string) => (agent === 'codex' ? [{ name: 'Rom' }, { name: 'Dani', login: 'codex-dani' }] : [])
-  const started = deps({ commands: codex, accounts, codexUsage: usage({ Rom: 100, Dani: 3 }) })
-  assert.match((await tick(started.deps)).decisions[0]!.outcome, /^started /)
-  assert.deepEqual(started.seen.spawned.map(s => [s.driver, s.account]), [['codex', 'Dani']])
-  assert.deepEqual(read, ['Rom', 'Dani'])
-
-  const none = deps({ commands: codex, accounts, codexUsage: usage({ Rom: 100, Dani: 100 }) })
-  assert.match((await tick(none.deps)).decisions[0]!.outcome, /^quota: every Codex account is past its line \(Rom: Current month is used up; Dani: Current month is used up\)$/)
-  assert.deepEqual(none.seen.spawned, [])
-
-  read.length = 0
-  const one = deps({ commands: codex, accounts: async () => [{ name: 'Rom' }], codexUsage: usage({ Rom: 100 }) })
-  await tick(one.deps)
-  assert.deepEqual(one.seen.spawned.map(s => [s.driver, 'account' in s]), [['codex', false]])
-  assert.deepEqual(read, [], 'one own login is not read')
 })

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/scheduled-agents",
   "version": "0.1.30",
-  "description": "Start coding agents on a schedule, with the skill that tells an agent how: the skills of a project and of the plugins on in it say which commands can run on a schedule, each with its check, its pace and how many at once, and each person switches them on for their own machine; the scheduler checks, and asks agent-runner to run one agent per due command; and it brings the dashboard's Automations page, where a person switches each scheduled command, sets its pace and how many agents work on it at once, and picks how far its runs publish, the Scheduler section of its Settings page, the Scheduler card of its Overview and the stop line on its usage bar.",
+  "description": "Start coding agents on a schedule, with the skill that tells an agent how: the skills of a project and of the plugins on in it say which commands can run on a schedule, each with its check, its pace and how many at once, and each person switches them on for their own machine; the scheduler checks, and asks agent-runner to run one agent per due command; and it brings the dashboard's Automations page, where a person switches each scheduled command, sets its pace and how many agents work on it at once, and picks how far its runs publish and the Scheduler card of its Overview. Where the runs it starts by itself stop on an agent's accounts is the usage-limit plugin's: without it, a run takes an account until that account is at its limit, as a person's run does.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -42,8 +42,6 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
-    "@openagt/agent-driver-claude-code": "workspace:*",
-    "@openagt/agent-driver-codex": "workspace:*",
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/projects": "workspace:*",

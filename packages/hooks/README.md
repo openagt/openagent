@@ -27,6 +27,7 @@ A package with up to three entries, each there only if it is needed:
 | `app.lifecycle` | work of its own while OpenAgent is open |
 | `app.attention` | what needs the person: to set up, or waiting on them |
 | `app.route` | an address for callers that are no page of the dashboard |
+| `automation.limit` | where the runs automations start by themselves may go, or why not |
 
 ### The UI hooks
 

@@ -2,7 +2,6 @@ import { MODULE_NAME } from './module.js'
 import { contextPickOf, type AgentDriverOptions, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
-import { MAX_SPEND_OFFSET } from './ui.js'
 
 // The catalog (#2394): the settings modules own and other modules read, declared here beside the
 // hooks, so a reader names the setting and never the module that saves it. Each is saved through
@@ -276,21 +275,6 @@ export const SCHEDULED_COMMANDS = defineSetting<Record<string, ScheduledCommands
     })
     return Object.fromEntries(projects)
   },
-})
-
-/**
- * scheduled-agents': where a person's automations stop on each of their accounts, the handle on the
- * Overview's usage bar. How far past the quota boundary of an account's week a scheduled run may
- * still start on it, in percentage points, within {@link MAX_SPEND_OFFSET} either way; half a day
- * of the week's allowance until they move it. Each person's own, and an account's: a run on an
- * account stops at its owner's line, whoever the run is for. A number that is not one reads as unset.
- */
-export const SPEND_OFFSET = defineSetting<number>({
-  key: 'scheduled-agents.spendOffset',
-  scope: 'computer',
-  perPerson: true,
-  default: 100 / 14,
-  parse: value => (typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, -MAX_SPEND_OFFSET), MAX_SPEND_OFFSET) : undefined),
 })
 
 /**

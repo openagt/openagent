@@ -10,14 +10,14 @@ const sendSpendOffset = vi.fn(async (_points: number): Promise<{ ok: true } | { 
 let savedOffset: number | undefined = 0
 const readOffset = vi.fn(async (_host: ModuleHost, _projects: UiProject[]): Promise<number | undefined> => savedOffset)
 
-/** A module's usage line, as the scheduler's draws one: the offset its read answers, on the bars, whose handle saves through its save. */
+/** A module's usage line, as usage-limit's draws one: the offset its read answers, on the bars, whose handle saves through its save. */
 function StopLine({ projects, Bar }: UiUsageLineProps) {
   const host = useModuleHost()
   const key = projects.map(p => p.id).join(',')
   const { value: saved } = usePolled<number | undefined>(() => readOffset(host, projects), undefined, 10_000, [host.package, key])
   return <Bar {...(saved !== undefined ? { offset: saved, onChangeOffset: sendSpendOffset } : {})} />
 }
-const STOP_LINE: MountedView<'usage.line'> = { place: 'usage.line', id: 'stop-line', View: StopLine, package: '@openagt/scheduled-agents', projects: ['p1'] }
+const STOP_LINE: MountedView<'usage.line'> = { place: 'usage.line', id: 'stop-line', View: StopLine, package: '@openagt/usage-limit', projects: [], computer: true }
 const NOTHING = mountedOf()
 const WITH_LINE = mountedOf({ views: { 'usage.line': [STOP_LINE] } })
 const PROJECTS: UiProject[] = [
@@ -172,7 +172,7 @@ describe("the usage card shows every account the person's runs may take", () => 
   })
 })
 
-describe("the usage card's stop line is a module's, the person's own on each of their accounts", () => {
+describe("the usage card's stop line is a module's, the same on every account", () => {
   test('with no module that declares one the card shows the accounts only: no handle, no sentence, no line on a row', async () => {
     render(NOTHING)
     await rows()
@@ -182,32 +182,33 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     expect(readOffset).not.toHaveBeenCalled()
   })
 
-  test('the module is asked with only the projects that have its package, and its answer is where the handle rests, said in one sentence', async () => {
+  test("the module, the computer's, is asked with every project, and its answer is where the handle rests, said in one sentence", async () => {
     savedOffset = 4
     await show()
-    expect(readOffset.mock.calls[0]![1]).toEqual([{ id: 'p1', name: 'gemstack' }])
+    expect(readOffset.mock.calls[0]![1]).toEqual(PROJECTS)
     // The own login, in use, resets in 3 days: its boundary is at 4/7 of the week.
     expect(Number(handle().value)).toBeCloseTo((4 / 7) * 100 + 4, 1)
-    expect(screen.getByText(/^Automations stop at/).textContent).toBe('Automations stop at 61% of each of your accounts. Drag to change.')
+    expect(screen.getByText(/^Automations stop at/).textContent).toBe('Automations stop at 61% of this account. Drag to change.')
     expect(screen.getByText('61%', { selector: 'span.rounded-sm' })).toBeTruthy()
   })
 
-  test("each row's line is the same line on that account's own week; a teammate's has none, automations stopping on it at its owner's", async () => {
+  test("each row's line is the same line on that account's own week, a teammate's too", async () => {
     savedOffset = 10
     await show()
     const [own, work, shared, codex] = lines()
-    expect(shared).toBeUndefined()
+    expect(shared).toEqual(expect.any(Number))
     expect(own).toBeCloseTo((4 / 7) * 100 + 10, 1)
     expect(work).toBeCloseTo((2 / 7) * 100 + 10, 1)
     expect(codex).toBeCloseTo((5 / 7) * 100 + 10, 1)
   })
 
-  test("a teammate's account, picked, has no handle, and says automations stop on it at its owner's line", async () => {
+  test("a teammate's account, picked, has the handle too: one line for every account", async () => {
+    savedOffset = 4
     await show()
     fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: /^Rom/ }))
     expect(screen.getByRole('img', { name: /^90% of the week used/ })).toBeTruthy()
-    expect(screen.queryByLabelText('Automations stop at')).toBeNull()
-    expect(screen.getByText(/^Automations stop/).textContent).toBe("Automations stop on this account at @brillout's line.")
+    expect(screen.getByLabelText('Automations stop at')).toBeTruthy()
+    expect(screen.getByText(/^Automations stop at/).textContent).toMatch(/^Automations stop at \d+% of this account\. Drag to change\.$/)
   })
 
   test('an account with a month\'s limit and no week, picked, says so in place of the graph, and no sentence of where automations stop', async () => {
@@ -219,7 +220,7 @@ describe("the usage card's stop line is a module's, the person's own on each of 
     expect(screen.getByText('No weekly limit: automations use this account until the month is full.')).toBeTruthy()
     expect(screen.queryByLabelText('Automations stop at')).toBeNull()
     expect(screen.queryByText(/Automations stop at/)).toBeNull()
-    expect(lines()).toEqual([expect.any(Number), expect.any(Number), undefined, undefined])
+    expect(lines()).toEqual([expect.any(Number), expect.any(Number), expect.any(Number), undefined])
   })
 
   test('a module that reads no offset leaves the card without a handle', async () => {

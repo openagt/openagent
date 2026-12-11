@@ -1,5 +1,6 @@
 import type { AccountAccess } from './account.js'
 import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
+import type { AutomationLimit } from './automation.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { RunHost, RunSkills, RunStep } from './run.js'
@@ -26,11 +27,13 @@ export interface NodeHooks {
   'app.attention'?: AppAttention
   /** The addresses it answers for callers that are no page of the app's. */
   'app.route'?: readonly AppRoute[]
+  /** Where it holds the runs automations start by themselves. */
+  'automation.limit'?: AutomationLimit
 }
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route']
+export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per

@@ -4,16 +4,14 @@ import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
-import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
-import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { SPEND_OFFSET, callerEnv, originUrl, readTeam, remoteHostOf, sameLogin, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type Team, type GitRunner, type Settings, type DriverQuota, type TeamCaller } from '@openagt/hooks'
-import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, QUOTA_KEPT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
+import { callerEnv, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
+import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
-import { picksSettings } from './picks.js'
+import { automationLimit, picksSettings } from './picks.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
@@ -45,30 +43,6 @@ export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (
 
 /** This package's executable, for the scheduler's own process: the bin beside `dist/`. */
 const BIN = fileURLToPath(new URL('../bin/scheduler', import.meta.url))
-
-/**
- * Claude's quota for a project's ticks: a reading this process made less than {@link QUOTA_KEPT_MS}
- * ago is used again, so a run waited for starts seconds sooner. A reading that could not be made
- * is not kept: the next asks again.
- */
-export function keepQuota(read: () => Promise<DriverQuota>, now: () => number = Date.now): () => Promise<DriverQuota> {
-  let kept: { at: number; quota: DriverQuota } | undefined
-  return async () => {
-    if (kept && now() - kept.at < QUOTA_KEPT_MS) return kept.quota
-    const quota = await read()
-    kept = quota.available ? { at: now(), quota } : undefined
-    return quota
-  }
-}
-
-const quotaKeepers = new Map<string, () => Promise<DriverQuota>>()
-
-/** This process's keeper of Claude's quota for the project. */
-function keptQuota(repo: string): () => Promise<DriverQuota> {
-  let keeper = quotaKeepers.get(repo)
-  if (!keeper) quotaKeepers.set(repo, (keeper = keepQuota(() => readClaudeQuota({ cwd: repo }))))
-  return keeper
-}
 
 /** What a tick of the real project is run with, where whoever runs it says: its git (node's, else), where its lines go (nowhere, else), and whether the scheduler was told to stop. */
 interface Wiring {
@@ -114,24 +88,6 @@ export function agentAccounts(agent: AgentName, caller?: TeamCaller): AgentAccou
   return caller !== undefined ? accountsOfRun(path, caller) : readAccounts(path)
 }
 
-/**
- * The person an account of `owner`'s (a GitHub username; none: the computer's person's) is, as the
- * settings keep their picks: the team owner's are the computer's, a teammate's their own. With Team
- * mode off, every account is the computer's person's.
- */
-export function ownerOfAccount(team: Team, owner: string | undefined): TeamCaller {
-  const teamOwner = team.on ? team.owner?.login : undefined
-  const teammate = owner !== undefined && teamOwner !== undefined && !sameLogin(owner, teamOwner)
-  return { login: teammate ? owner : (teamOwner ?? ''), owner: !teammate, teamOwner: teamOwner ?? '' }
-}
-
-/** Where automations stop on an account of `owner`'s: their line, kept in OpenAgent's settings; the default outside OpenAgent, where its settings are not handed down. */
-export async function ownersLine(owner: string | undefined): Promise<number> {
-  const settings = await picksSettings.of()
-  if (!settings) return SPEND_OFFSET.default
-  return settingsAs(settings, ownerOfAccount(await readTeam(teamPath(process.env)), owner)).get(SPEND_OFFSET)
-}
-
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -152,13 +108,10 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     findRun: async id => (await findRun(repo, id)) ?? (await findRun(sessionsHome(), id).catch(() => undefined)),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(repo, agent),
-    quota: keptQuota(repo),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller),
-    // Each account's line is its owner's, read from OpenAgent's settings.
-    spendOffset: ownersLine,
-    // The person's own Codex login from their own home; an added one from its folder, where its login is.
-    codexUsage: account => readCodexUsage({ home: account.login === undefined ? personalCodexHome() : accountFolder(account) }),
+    // Where the plugins that limit unattended work let a run go, the usage limit's among them.
+    limit: args => automationLimit({ ...args, dir: repo }),
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),

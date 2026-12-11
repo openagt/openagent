@@ -1,7 +1,6 @@
-import { MAX_SPEND_OFFSET, effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
 import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
 import type { PublishPick, TickDecision } from '../src/state.js'
-import { QUOTA_UNREAD } from '../src/quota-boundary.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
 import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTimeOfDay, type PacePick, type PaceUnit } from '../src/pace.js'
 
@@ -347,28 +346,9 @@ export function readSchedulers(host: UiHost, projects: readonly UiProject[]): Pr
   )
 }
 
-/** The spend offset a typed text means: a whole number of points held to the reach of the usage bar's handle; `undefined` while the text is no number yet (empty, a minus sign alone). */
-export function typedOffset(raw: string): number | undefined {
-  if (raw.trim() === '' || !Number.isFinite(Number(raw))) return undefined
-  return Math.min(Math.max(Math.round(Number(raw)), -MAX_SPEND_OFFSET), MAX_SPEND_OFFSET)
-}
-
-export type Saved = { ok: true } | { ok: false; error: string }
-
 /** A command, or a save, that could not even be asked, as its answer: a failure that says why, so the page says it and the next one still runs. */
 export function notAsked(err: unknown): { ok: false; error: string } {
   return { ok: false, error: err instanceof Error ? err.message : String(err) }
-}
-
-/** Where the person's automations stop on each of their accounts: their line, the same in every project, so read in the first of `projects`; none with no project. */
-export async function readSpendOffset(host: Pick<UiHost, 'call'>, projects: readonly UiProject[]): Promise<number | undefined> {
-  return projects[0] !== undefined ? server(host).spendOffset(projects[0].id, {}) : undefined
-}
-
-/** Move the person's line, saved in the first of `projects`: it is theirs, in every project. */
-export function saveSpendOffset(host: Pick<UiHost, 'call'>, projects: readonly UiProject[], points: number): Promise<Saved> {
-  if (projects[0] === undefined) return Promise.resolve({ ok: false, error: 'no project has the scheduler' })
-  return server(host).saveSpendOffset(projects[0].id, { points }).then((): Saved => ({ ok: true }), notAsked)
 }
 
 /** The picks a scheduled command's publish menu lists: every one where the project has a git host package, else no level, Commit and Publish branch, since no pull request can be opened; and the pick in force when the project is not offered it. */
@@ -602,7 +582,7 @@ export function outcomeWords(outcome: string | undefined): string | undefined {
   const capped = /^cap reached \((\d+) in flight/.exec(outcome)
   if (capped) return capped[1] === '1' ? 'One is already running' : `${capped[1]} are already running`
   const quota = /^quota: (.*)$/.exec(outcome)
-  if (quota) return quota[1] === QUOTA_UNREAD ? "Waits until Claude Code's usage can be read: check it is logged in and online" : `Waits for quota: ${quota[1]}`
+  if (quota) return `Waits for quota: ${quota[1]}`
   return sentence(outcome)
 }
 

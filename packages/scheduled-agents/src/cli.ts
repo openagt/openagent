@@ -1,8 +1,6 @@
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
-import { SPEND_OFFSET, type GitRunner } from '@openagt/hooks'
-import { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
-import { picksSettings } from './picks.js'
+import type { GitRunner } from '@openagt/hooks'
 import { codingAgent, driverFor } from '@openagt/agent-driver'
 import { agentAccounts, checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { PUBLISH_PICKS, agentInForce, modelInForce, readState, updateState, withAgent, withModel, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOff, withSwitchedOn, switcherOf, type PublishPick, type State } from './state.js'
@@ -29,9 +27,8 @@ ${helpRows([
   ['status', `the state file with this machine's switches and paces, whether the scheduler's process is alive, and the schedule as the project's files say it now`],
   ['model <command> <id|skill>', `the model this machine's runs of a scheduled command start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the person's own pick for that agent, with its effort, as their sessions start on, taken for any name`],
   ['effort <command> <level|skill>', `how hard this machine's runs of a scheduled command think, a level of the model they start on, as its coding agent names it (low, high, …); kept with that model, and holding only while the runs start on it, so refused while the command names no model here (neither picked nor its skill's); skill for the person's own pick again, with their model, else the model's own level, taken for any name. Picking another model takes it back`],
-  ['account <command> <name|skill>', `the account of its coding agent's that this machine's runs of a scheduled command start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; the quota asked before a start is that account's alone, and a usage limit moves a run on to the next account with room. skill for whichever account has room again, taken for any name`],
-  ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model, effort and account picked for the command go with either: each is one agent's. Only Claude's quota can be read: a run on Codex starts without that question`],
-  ['offset <points>', `where automations stop on each of your accounts, whoever's run takes it: how far past the quota boundary of its week a run may still start, in percentage points, within ${MAX_SPEND_OFFSET} either way. Kept in OpenAgent's settings, so saved only where OpenAgent started this command`],
+  ['account <command> <name|skill>', `the account of its coding agent's that this machine's runs of a scheduled command start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; a start waits while that account is at its limit, and a usage limit moves a run on to the next account with room. skill for whichever account has room again, taken for any name`],
+  ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model, effort and account picked for the command go with either: each is one agent's.`],
   ['switch <command> <on|off>', "whether a scheduled command runs on this machine, the command as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this command: from its dashboard, or an agent it started"],
   ['publish <command> <nothing|commit|branch|pr|merge>', `how far this machine's runs of a scheduled command publish; until picked, the level its skill names (publish:), else commit. Of a row that also resumes runs, as its agent and model, only for the runs it starts: one it resumes goes on with its own`],
   ['pace <command> <skill|work|N<m|h|d|w|mo>> [HH:MM]', `how often at most a scheduled command starts on this machine: an interval (15m, 6h, 2d, 2w, 1mo; 1 to 9999), with a time of day for days, weeks or months (2d 10:00, this machine's time); work for whenever its check finds work; skill for the skill's own pace again, taken for any name`],
@@ -48,8 +45,6 @@ ${helpRows([
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
 
 /** Why a line cannot be saved here. */
-const NO_LINE = "where automations stop is OpenAgent's settings, which a command reaches only where OpenAgent started it: from its dashboard, or an agent it started"
-
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void
@@ -146,17 +141,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!ableAgents(command).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', command: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${AGENT_SKILLS_DIR[to]}, and the skill of ${name} is only under ${command.dirs.join(' and ')}`)
     // The agent the command is made for is no pick to keep: the command then follows its skill again. The model picked for the command goes either way: a model is one agent's.
     return saved(repo, s => withAgent(s, name, to === homeAgent(command) ? undefined : to), git)
-  },
-
-  async offset(args) {
-    const { positionals } = parseCommandArgs(args, {}, 1)
-    const points = Number(positionals[0])
-    if (!Number.isFinite(points)) throw new UsageError(`${positionals[0]} is not a number of percentage points`)
-    const settings = await picksSettings.of()
-    if (!settings) throw new Error(NO_LINE)
-    // The line of whoever the command runs for: the settings keep it per person.
-    await settings.set(SPEND_OFFSET, SPEND_OFFSET.parse(points)!)
-    return { ok: true, spendOffset: await settings.get(SPEND_OFFSET) }
   },
 
   async switch(args, io, git) {

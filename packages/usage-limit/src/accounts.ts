@@ -1,8 +1,7 @@
 import { QUOTA_WEEK_MS, quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
-import { freesIn, isLimited } from '@openagt/agent-driver'
 import type { DriverQuota, DriverQuotaWindow, DriverRateWindow, AgentAccount } from '@openagt/hooks'
 
-// Unattended work on several accounts of one agent: it starts when any account is under its line,
+// Unattended work on the accounts of one agent: it starts when any account is under the line,
 // and on that one. How an account's windows are read is the agent's: Claude's own login live,
 // an added one by what the last turn on it said (its login may not read `/usage`); every Codex
 // login live, from its own home.
@@ -74,29 +73,25 @@ export function readCodexAccount(usage: (account: AgentAccount) => Promise<Drive
   }
 }
 
-/** The account unattended work goes on, or why none: every account at its limit or past its line, each at its owner's (`offsetOf`). */
+/** The account unattended work goes on, or why none: every account past the line, `offset` points from its boundary. */
 export async function accountWithRoom(
   accounts: readonly AgentAccount[],
   read: ReadAccount,
   input: { now: number; model?: string },
-  offsetOf: (account: AgentAccount) => Promise<number>,
+  offset: number,
   agent = 'Claude',
 ): Promise<{ account: string } | { reason: string }> {
   const why: string[] = []
   for (const account of accounts) {
-    if (isLimited(account, input.now)) {
-      why.push(`${account.name} is at its limit, free again in ${freesIn(account.limitedUntil!, input.now)}`)
-      continue
-    }
     const reading = await read(account, input.now)
     if ('room' in reading) return { account: account.name }
     if ('reason' in reading) {
       why.push(reading.reason)
       continue
     }
-    const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: reading.windows, ...input, limitOffset: await offsetOf(account) }))
+    const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: reading.windows, ...input, limitOffset: offset }))
     if (headroom.start) return { account: account.name }
     why.push(`${account.name}: ${headroom.reason}`)
   }
-  return { reason: `every ${agent} account is past its line (${why.join('; ')})` }
+  return { reason: `every ${agent} account is past the line (${why.join('; ')})` }
 }

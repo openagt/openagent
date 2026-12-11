@@ -2,13 +2,14 @@ import type { DriverQuotaWindow } from '@openagt/hooks'
 /**
  * The spend boundary: how much of the account's week unattended work may have spent by now.
  *
- * The boundary is OpenAgent's (its `quota-boundary.ts`, #879/#960), copied here as it is,
- * and the stand-down is this tool's own: the boundary is the pro-rated share of the week's
- * allowance that has elapsed, rising continuously with the clock, and unattended work stands
- * down once a window in force passes it plus the user's cushion. Two properties fall out of it: nothing is left on the floor, since the boundary
- * reaches the full allowance exactly as the week resets; and work a person asks for cannot be
- * starved by work nobody asked for. Copied rather than imported because this tool depends on
- * @openagt/agent-driver-claude-code, which reads the windows, and not on OpenAgent, which only draws the boundary.
+ * The boundary is agent-driver's (its `usage/quota-boundary.ts`, #879/#960), which the usage card
+ * draws, copied here as it is, and the stand-down is this plugin's own: the boundary is the
+ * pro-rated share of the week's allowance that has elapsed, rising continuously with the clock,
+ * and unattended work stands down once a window in force passes it plus the line. Two properties
+ * fall out of it: nothing is left on the floor, since the boundary reaches the full allowance
+ * exactly as the week resets; and work a person asks for cannot be starved by work nobody asked
+ * for. Copied rather than imported because this plugin depends on the agents' own packages, which
+ * read the windows, and not on agent-driver, which runs the runs.
  */
 
 

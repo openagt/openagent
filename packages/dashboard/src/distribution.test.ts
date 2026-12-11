@@ -8,7 +8,7 @@ import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHande
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, notifications-browser and discover are the plugins it starts on, notifications-command, ui-renderer-mermaid, host-claude-web and host-github-actions among those off", async () => {
+test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, notifications-browser and discover are the plugins it starts on, notifications-command, ui-renderer-mermaid, host-claude-web, usage-limit and host-github-actions among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'store-filesystem',
@@ -24,6 +24,7 @@ test("the distribution's modules load from its own install, the store's and the 
     'discover',
     'ui-renderer-mermaid',
     'host-claude-web',
+    'usage-limit',
     'ask',
     'logs',
     'tickets',
@@ -41,6 +42,7 @@ test("the distribution's modules load from its own install, the store's and the 
   assert.equal(modules!.find(entry => entry.module.name === 'discover')?.module.plugin?.scope, 'person', 'so is discover')
   assert.equal(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
   assert.equal(modules!.find(entry => entry.module.name === 'host-claude-web')?.module.plugin?.scope, 'computer', 'host-claude-web is kept per computer: its browser and its token are this computer\'s')
+  assert.equal(modules!.find(entry => entry.module.name === 'usage-limit')?.module.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
   assert.equal(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin?.scope, 'project', 'host-github-actions is kept per project')
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
 })
