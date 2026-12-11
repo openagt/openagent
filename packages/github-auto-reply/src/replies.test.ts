@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -287,6 +287,50 @@ test("a call goes to the thread's run of the account it names, else starts one a
   const elsewhere = (login: string) => forThreadAs('re', url, login, { status: 'running', caller: { host: 'other-box', for: url, gitAccount: login, runner: { host: 'other-box', for: url } } })
   assert.deepEqual(answersFor(read(ping), [elsewhere('suleimansh-agent')], 'this-box', SINCE), [])
   assert.deepEqual(who(answersFor(read(ping), [elsewhere('brillout-agent')], 'this-box', SINCE)), [`new: ${url}`])
+})
+
+test("a run woken on a thread hears what the other agents wrote there since its last turn began, the last five, each by who, a link and its first line, as notes it owes nothing; not its own account's, nor while it works; an agent's words wake nobody (#2725)", () => {
+  const url = 'https://github.com/o/r/issues/2725'
+  const at = (minute: number) => `2026-12-11T04:${String(minute).padStart(2, '0')}:00Z`
+  const said = (login: string, body: string, minute: number, id: string, association = 'MEMBER') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
+  const agent = (login: string, text: string, minute: number, id: string) => said(login, `<img src="logo.svg"> (opus-5-5, high effort) · [@suleimansh's session](https://x/s)\n\n${text}\n\n<!-- openagent -->`, minute, id, 'COLLABORATOR')
+  const read = (...words: Record<string, unknown>[]) => parseThreads(answer([], [issue(2725, { comments: { nodes: words } })]), { agents: ['brillout-agent', 'suleimansh-agent'], people: ['suleimansh'] })
+  const ended = forThreadAs('rs', url, 'suleimansh-agent', { turnStartedAt: at(10), endedAt: at(15) })
+  const notes = [
+    agent('brillout-agent', 'Before its turn.', 5, 'IC_old'),
+    agent('suleimansh-agent', 'Its own answer.', 14, 'IC_own'),
+    ...[1, 2, 3, 4, 5].map(n => agent('brillout-agent', `${n} + ${n} = ${2 * n}.\n\nMore below.`, 15 + n, `IC_n${n}`)),
+    agent('brillout-agent', `${'x'.repeat(210)}`, 21, 'IC_long'),
+  ]
+  const call = said('suleimansh', '@suleimansh-agent what did brillout-agent answer?', 22, 'IC_call')
+  assert.deepEqual(told(answersFor(read(...notes, call), [ended], 'this-box')), [
+    {
+      run: 'rs',
+      text: [
+        `On issue #2725 (${url}), since your last turn began:`,
+        `- @suleimansh commented (${url}#IC_call):`,
+        '@suleimansh-agent what did brillout-agent answer?',
+        '',
+        'Other agents wrote there since your last turn began (the last 5 at most, each by its first line):',
+        ...[2, 3, 4, 5].map(n => `- @brillout-agent (${url}#IC_n${n}): ${n} + ${n} = ${2 * n}.`),
+        `- @brillout-agent (${url}#IC_long): ${'x'.repeat(200)}…`,
+        '',
+        OTHER_AGENTS_NOTES,
+      ].join('\n'),
+      seen: ['IC_call'],
+      as: 'suleimansh-agent',
+      by: 'suleimansh',
+    },
+  ])
+  assert.deepEqual(answersFor(read(...notes), [ended], 'this-box'), [], "an agent's words wake nobody")
+  const working = forThreadAs('rs', url, 'suleimansh-agent', { turnStartedAt: at(10), status: 'running' })
+  delete working.endedAt
+  assert.deepEqual(answersFor(read(...notes, call), [working], 'this-box').map(a => a.text.includes(OTHER_AGENTS_NOTES)), [false], 'handed while it works: no wake')
+  // The account a run that names none worked as is the one runs use; not known, any note may be its own.
+  const plain = forThread('rp', url, { turnStartedAt: at(10), endedAt: at(15) })
+  const anyone = said('suleimansh', '/agent go on', 22, 'IC_go')
+  assert.deepEqual(answersFor(read(...notes, anyone), [plain], 'this-box', undefined, [], { runsAs: 'brillout-agent' }).map(a => a.text.split('\n').filter(line => line.startsWith('- @'))), [[`- @suleimansh commented (${url}#IC_go):`, `- @suleimansh-agent (${url}#IC_own): Its own answer.`]])
+  assert.deepEqual(answersFor(read(...notes, anyone), [plain], 'this-box').map(a => a.text.includes(OTHER_AGENTS_NOTES)), [false])
 })
 
 test("words naming two agents call both: each goes to its own run on the thread, else starts one; the caller's next words reach both; two that work as one account are one run", () => {
