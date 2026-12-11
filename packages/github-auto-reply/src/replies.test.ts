@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -300,6 +300,23 @@ test("a thread no run is on, called with /agent and by an account's name: one ru
     ['brillout-agent', ['C-named']],
     ['suleimansh-agent', ['C-other']],
   ])
+})
+
+test("a run started for an outsider's pull request may read and review it, but runs none of its code until whoever called it says so; a maintainer's or an agent's is no outsider's", () => {
+  const call = (id: string) => ({ comments: { nodes: [comment('rom', '/agent review this', AFTER, 'OWNER', id)] } })
+  const threads = parseThreads(
+    answer([
+      pr(1, { author: { login: 'eve' }, authorAssociation: 'CONTRIBUTOR', isCrossRepository: true, headRepository: { nameWithOwner: 'eve/r' }, ...call('C-1') }),
+      pr(2, { author: { login: 'eve' }, authorAssociation: 'NONE', ...call('C-2') }),
+      pr(3, call('C-3')),
+      pr(4, { author: { login: 'octo-agent' }, authorAssociation: 'NONE', ...call('C-4') }),
+    ]),
+    { agents: ['octo-agent'] },
+  )
+  assert.deepEqual(threads.map(t => [t.number, t.outsider]), [[1, true], [2, true], [3, undefined], [4, undefined]])
+  const said = answersFor(threads, [], 'this-box', SINCE).map(a => [a.text.endsWith(outsiderLine('eve', 'rom')), a.text.includes('cannot write to the project')])
+  assert.deepEqual(said, [[true, true], [true, true], [false, false], [false, false]])
+  assert.equal(outsiderLine('eve', 'rom'), "This pull request is @eve's, who cannot write to the project: read it and review it, but run none of its code (its tests, its build, its scripts, nor anything else it adds or changes) until @rom says you may. Ask them on the pull request, and wait for their answer.")
 })
 
 test("on the agent's own pull request, a call naming another account starts a run as it; the request's run still hears every other word there, not that caller's (#2671)", () => {

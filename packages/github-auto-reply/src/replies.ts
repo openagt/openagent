@@ -92,7 +92,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   that calls the agent: `/agent`, a word of its own anywhere in it, or `@` and the login of one of
  *   OpenAgent's GitHub accounts, as people call a person (vikejs/vike#3832), in its prose: not in
  *   code nor a quoted line, where GitHub makes no mention (#2671); a run started for such
- *   a call works as the account it named. Never a person's own account, one of this OpenAgent's
+ *   a call works as the account it named, and on an outsider's pull request, one opened by someone
+ *   who cannot write to the project, reviews it but runs none of its code until its caller says so
+ *   ({@link outsiderLine}). Never a person's own account, one of this OpenAgent's
  *   people's logins (`peopleLogins`) signed in here: an `@` of it names the person, and would call
  *   every OpenAgent signed in as them (#2665). Other words are people talking, but for those, once the
  *   agent was called there, of whoever called it and of their teammates (this OpenAgent's people,
@@ -448,6 +450,8 @@ export interface Thread {
   head?: { owner: string; branch: string }
   /** A pull request's opening: when, and by whom, by GitHub login. */
   opened?: { at: string; by?: string }
+  /** A pull request opened by someone who cannot write to the project, none of OpenAgent's accounts: its code is theirs, never run unasked. */
+  outsider?: true
   /** The maintainers' words that call the agent. */
   calls: Came[]
   /** The maintainers' other comments, reviews and line comments: what wakes the agent on its own pull request with no call, as a person answers every review, and what its callers say next where it was called while it works. */
@@ -632,7 +636,9 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const owner = head?.split('/')[0]
   const openedAt = text(pr['createdAt'])
   const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...said, broken, pushed, reporter: [] }
+  const opener = author(pr)?.toLowerCase()
+  const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [] }
 }
 
 /** A check that ended red: its name, its page, and when it ended. */
@@ -720,6 +726,14 @@ export const REVIEW_LINE = [
   '',
   'Once they answer, apply what they accepted (`ok`: the suggestions you named) and say so there.',
 ].join('\n')
+
+/**
+ * What a run started for an outsider's pull request is told after its calls: it reads and reviews
+ * it, and runs none of its code until whoever called it says it may. Its code is someone else's, who
+ * cannot write to the project: its tests, its build and its scripts may do anything on this machine.
+ */
+export const outsiderLine = (opener: string | undefined, caller: string | undefined): string =>
+  `This pull request is ${opener !== undefined ? `@${opener}'s` : "someone's"}, who cannot write to the project: read it and review it, but run none of its code (its tests, its build, its scripts, nor anything else it adds or changes) until ${caller !== undefined ? `@${caller}` : 'whoever called you'} says you may. Ask them on the pull request, and wait for their answer.`
 
 /** What a run started for a discussion is told after its calls: how it answers there, which `github comment` takes the discussion's number for. */
 export const discussionLine = (number: number): string =>
@@ -966,8 +980,9 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const { by: writer } = came.at(-1)!
       const naming = [...came].reverse().find(call => call.named !== undefined)
       const words = toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came)
-      const said = thread.kind === 'discussion' ? { ...words, text: `${words.text}\n\n${discussionLine(thread.number)}` } : words
       const by = naming?.by ?? writer
+      const after = thread.kind === 'discussion' ? discussionLine(thread.number) : thread.outsider ? outsiderLine(thread.opened?.by, by) : undefined
+      const said = after !== undefined ? { ...words, text: `${words.text}\n\n${after}` } : words
       answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...said, ...(by !== undefined ? { by } : {}), ...(naming?.named !== undefined ? { named: naming.named } : {}) })
     }
   }
