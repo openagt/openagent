@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createRef } from 'react'
 import type { Editor } from '@tiptap/core'
 
@@ -15,6 +15,7 @@ vi.mock('../lib/editors.js', () => ({ useDetectedEditors: () => [] }))
 vi.mock('../rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands: vi.fn(async () => ({ commands: [] })) }))
 
 const { Composer } = await import('./Composer.js')
+const { keepDraft, keptDraft } = await import('../lib/draft-handoff.js')
 type ComposerHandle = import('./Composer.js').ComposerHandle
 
 beforeEach(() => {
@@ -62,5 +63,62 @@ describe('words handed back to the box (append)', () => {
     const { handle, editor } = await renderBox()
     act(() => handle.append('a < b & c > d'))
     expect(editor.getText()).toBe('first draft words\n\na < b & c > d')
+  })
+})
+
+describe('the same box open in another tab', () => {
+  /** The other tab keeping `now` for the box over `was`, as the browser tells this one. */
+  const otherTabKeeps = (was: string | undefined, now: string | undefined) =>
+    act(() => {
+      if (now === undefined) localStorage.removeItem('oa.draft:p1:run-1')
+      else localStorage.setItem('oa.draft:p1:run-1', now)
+      window.dispatchEvent(new StorageEvent('storage', { key: 'oa.draft:p1:run-1', oldValue: was ?? null, newValue: now ?? null, storageArea: localStorage }))
+    })
+
+  async function renderKeptBox() {
+    keepDraft('p1:run-1', 'what both tabs show')
+    render(<Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent draftKey="p1:run-1" />)
+    const box = (await screen.findByRole('textbox', { name: 'Message' })) as HTMLElement & { editor: Editor }
+    await waitFor(() => expect(box.editor.storage.markdown.getMarkdown()).toBe('what both tabs show'))
+    return box.editor
+  }
+
+  test('empties when its message is sent there, so it is not sent twice, and keeps nothing back', async () => {
+    const editor = await renderKeptBox()
+    otherTabKeeps('what both tabs show', undefined)
+    expect(editor.storage.markdown.getMarkdown()).toBe('')
+    expect(keptDraft('p1:run-1')).toBeUndefined()
+  })
+
+  test('shows what is typed there, then what is typed here is kept for both', async () => {
+    const editor = await renderKeptBox()
+    otherTabKeeps('what both tabs show', 'what both tabs show and more')
+    expect(editor.storage.markdown.getMarkdown()).toBe('what both tabs show and more')
+    act(() => void editor.commands.insertContent(' here'))
+    expect(keptDraft('p1:run-1')).toBe('what both tabs show and more here')
+  })
+
+  test('an empty box takes what is typed there', async () => {
+    render(<Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent draftKey="p1:run-1" />)
+    const box = (await screen.findByRole('textbox', { name: 'Message' })) as HTMLElement & { editor: Editor }
+    otherTabKeeps(undefined, 'started there')
+    expect(box.editor.storage.markdown.getMarkdown()).toBe('started there')
+  })
+
+  test('edited here since, it is left alone, and keeps what it shows once edited again', async () => {
+    const editor = await renderKeptBox()
+    act(() => void editor.commands.insertContent(' edited here'))
+    otherTabKeeps('what both tabs show', undefined)
+    expect(editor.storage.markdown.getMarkdown()).toBe('what both tabs show edited here')
+    act(() => void editor.commands.insertContent('!'))
+    expect(keptDraft('p1:run-1')).toBe('what both tabs show edited here!')
+  })
+
+  test('another box\'s draft changing leaves it alone', async () => {
+    const editor = await renderKeptBox()
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'oa.draft:p1:run-2', oldValue: 'what both tabs show', newValue: null, storageArea: localStorage }))
+    })
+    expect(editor.storage.markdown.getMarkdown()).toBe('what both tabs show')
   })
 })

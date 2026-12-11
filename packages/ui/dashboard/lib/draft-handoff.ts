@@ -99,9 +99,23 @@ export function keptDraft(key: string): string | undefined {
   return kept(KEPT_DRAFT_KEY + key)
 }
 
-/** Keep what the box `key` names holds; an empty box, as a sent prompt leaves it, keeps nothing. */
-export function keepDraft(key: string, text: string): void {
-  keep(KEPT_DRAFT_KEY + key, text.trim() === '' ? undefined : text)
+/** Keep what the box `key` names holds; an empty box, as a sent prompt leaves it, keeps nothing. Returns what it kept. */
+export function keepDraft(key: string, text: string): string | undefined {
+  const draft = text.trim() === '' ? undefined : text
+  keep(KEPT_DRAFT_KEY + key, draft)
+  return draft
+}
+
+/**
+ * Call `take` each time another tab keeps a new draft for the box `key` names, with the draft it kept
+ * before and the one it keeps now (none, once that tab sent it); returns what stops it.
+ */
+export function onKeptDraft(key: string, take: (was: string | undefined, now: string | undefined) => void): () => void {
+  const listener = (event: StorageEvent) => {
+    if (event.key === KEPT_DRAFT_KEY + key) take(event.oldValue || undefined, event.newValue || undefined)
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
 }
 
 /** The messages sent to `run` that it had not read when the page was left or reloaded. */

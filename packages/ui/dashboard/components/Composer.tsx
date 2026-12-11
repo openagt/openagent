@@ -19,7 +19,7 @@ import type { ControlBox } from './Places.js'
 import { BoxMenu } from './BoxMenu.js'
 import { RunOnMenu } from './RunOnMenu.js'
 import { selectHost, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
-import { keepDraft, keptDraft, takePendingDraft } from '../lib/draft-handoff.js'
+import { keepDraft, keptDraft, onKeptDraft, takePendingDraft } from '../lib/draft-handoff.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { useIsMobile } from '../lib/use-mobile.js'
 import { readyCommands, useCommands } from '../lib/use-commands.js'
@@ -240,6 +240,28 @@ export const Composer = forwardRef<ComposerHandle, {
   }, [inAgent])
   const phone = useIsMobile()
 
+  // The same box open in another tab keeps its draft under the same key: while this one still shows
+  // what that one kept, it follows it, emptied by a send there (else a press here would send it twice)
+  // and showing what is typed there. A box edited here since is left alone.
+  // `keptShown` is the draft this box shows as kept (none while it shows nothing); while it takes
+  // another tab's, it keeps nothing back, that tab's being kept already.
+  const keptShown = useRef(carriedDraft?.text)
+  const following = useRef(false)
+  useEffect(() => {
+    if (draftKey === undefined) return
+    return onKeptDraft(draftKey, (was, now) => {
+      if (keptShown.current !== was) return
+      keptShown.current = now
+      following.current = true
+      try {
+        if (now === undefined) editorRef.current?.clear()
+        else editorRef.current?.loadTemplate(now, false)
+      } finally {
+        following.current = false
+      }
+    })
+  }, [draftKey])
+
   // A synchronous latch alongside the async `busy` prop (#948): two fast ⌘↵ presses both read
   // `busy === false` (React state lags), fired two starts, and the second surfaced a spurious
   // "already active" error. The ref flips before any await.
@@ -271,7 +293,7 @@ export const Composer = forwardRef<ComposerHandle, {
 
   const onPromptEdit = (value: string) => {
     setPrompt(value)
-    if (draftKey !== undefined) keepDraft(draftKey, value)
+    if (draftKey !== undefined && !following.current) keptShown.current = keepDraft(draftKey, value)
     onPromptChange?.(value)
   }
 
