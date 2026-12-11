@@ -42,12 +42,19 @@ describe('the canvas’s pan and zoom', () => {
   })
 })
 
-test('the dots are a 1px dot every 16 pixels of the canvas, both times the zoom, moved by the pan: none skipped', () => {
+test("the dots are React Flow's between 50% and 200%: a 1px dot every 16 of the canvas, both times the zoom, moved by the pan", () => {
   expect(dotPattern({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 16, radius: 0.5, x: 0, y: 0 })
   expect(dotPattern({ x: 45, y: -30, scale: 2 })).toEqual({ gap: 32, radius: 1, x: 13, y: -30 })
-  const out = dotPattern({ x: 0, y: 0, scale: 0.1 })
-  expect(out.gap).toBeCloseTo(1.6)
-  expect(out.radius).toBeCloseTo(0.05)
+  expect(dotPattern({ x: 21, y: 3, scale: 0.5 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: 3 })
+  const at94 = dotPattern({ x: 0, y: 0, scale: 0.94 })
+  expect(at94.gap).toBeCloseTo(15.04)
+  expect(at94.radius).toBeCloseTo(0.47)
+})
+
+test('past 50% and 200% the dots keep the look they have there, and still move with the pan', () => {
+  expect(dotPattern({ x: 21, y: -3, scale: 0.2 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: -3 })
+  expect(dotPattern({ x: 0, y: 0, scale: 0.02 })).toMatchObject({ gap: 8, radius: 0.25 })
+  expect(dotPattern({ x: 70, y: 0, scale: 4 })).toEqual({ gap: 32, radius: 1, x: 6, y: 0 })
 })
 
 test('a fit with a room of its own on each side centres the boards in what the room leaves', () => {
