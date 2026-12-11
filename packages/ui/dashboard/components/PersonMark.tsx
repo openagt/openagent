@@ -1,3 +1,4 @@
+import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/utils.js'
 
@@ -47,6 +48,15 @@ export function PersonMark({ email, name, picture, you = false, said, className 
     >
       {email && !went?.landed && personLetters(personName(email, name))}
       {picture && went?.landed !== false && <img src={picture} alt="" referrerPolicy="no-referrer" onLoad={() => setSettled({ picture, landed: true })} onError={() => setSettled({ picture, landed: false })} className="absolute inset-0 size-full object-cover" />}
+    </span>
+  )
+}
+
+/** The scheduler's mark where a person's would be, for a run it started on its own, nobody asking: its clock, in the round a person's picture fills. Decoration: whatever is around it says what it is. */
+export function SchedulerMark({ className }: { className?: string | undefined }) {
+  return (
+    <span aria-hidden className={cn('relative flex size-7 shrink-0 items-center justify-center rounded-full bg-muted-foreground/15 text-muted-foreground', className)}>
+      <CalendarClock className="size-[65%]" />
     </span>
   )
 }

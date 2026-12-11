@@ -184,7 +184,7 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   // On Claude Code, on the person's own pick (Opus here): neither its skill nor a pick made here names another.
   assert.deepEqual([marker.driver, marker.model], ['claude-code', 'opus'])
   // Nobody picked a publish level on this machine: the run commits its work.
-  assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'commit' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'commit' }, publish: 'commit' })
+  assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'commit', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'commit' }, publish: 'commit' })
   // The run is handed what its check printed; its prompt stays the command alone, as the marker's does.
   assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue' }])
 })
@@ -325,9 +325,9 @@ test("this machine's publish pick goes on the marker and to the spawned run: com
   // The card says the agent each run is on, as its options' agent-driver slice.
   const OPUS = { driver: 'claude-code', model: 'opus' }
   assert.deepEqual(seen.markers.map(m => m.caller), [
-    { runner: { host: 'this-box' }, host: 'this-box', options: { 'agent-driver': OPUS } },
-    { runner: { host: 'this-box', publish: 'merge' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'merge' }, publish: 'merge' },
-    { runner: { host: 'this-box', publish: 'commit' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'commit' }, publish: 'commit' },
+    { runner: { host: 'this-box', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': OPUS } },
+    { runner: { host: 'this-box', publish: 'merge', scheduled: 'triage quick' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'merge' }, publish: 'merge' },
+    { runner: { host: 'this-box', publish: 'commit', scheduled: 'plan-tickets' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'commit' }, publish: 'commit' },
   ])
   assert.deepEqual(seen.spawned.map(s => [s.prompt, s.publish]), [['/work-queue', undefined], ['/triage quick', 'merge'], ['/plan-tickets', 'commit']])
   assert.deepEqual(record.schedule, [
@@ -1061,6 +1061,19 @@ test("a teammate's words on a run of another teammate's wake it as that run's pe
   assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r1'])
   assert.deepEqual(seen.resumed.map(run => [run.id, run.calledBy, run.account]), [['r1', 'suleimansh', 'Dani']])
   assert.deepEqual(asked, ['brillout'])
+})
+
+test("a run the scheduler starts on its own, nobody asking, is marked as its command's: one someone's words called for, or a person started by hand, is not", async () => {
+  const own = deps()
+  assert.match((await tick(own.deps)).decisions[0]!.outcome, /^started /)
+  assert.equal(runnerMark(own.seen.markers[0]!)?.scheduled, 'work-queue')
+  const byHand = deps()
+  assert.equal((await startNow(byHand.deps, command('work-queue'))).ok, true)
+  assert.equal(runnerMark(byHand.seen.markers[0]!)?.scheduled, undefined)
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: '@rom: /agent go', by: 'rom' }, { for: 'https://x/issues/6', text: 'a' }]), stderr: '' })
+  const called = deps({ commands: [replyRow({ cap: 3 })], check })
+  await tick(called.deps)
+  assert.deepEqual(called.seen.markers.map(card => [runnerMark(card)?.for, runnerMark(card)?.scheduled]), [['https://x/issues/5', undefined], ['https://x/issues/6', 'reply']])
 })
 
 test('a row with each resumes first, then starts: its cap counts the runs it resumed in this tick, and a run the row\'s agent cannot run says so', async () => {

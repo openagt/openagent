@@ -79,6 +79,8 @@ export interface Lasting {
   projectSkills?: ProjectSkillsPick
   /** On a machine shared by a team, who the run was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
+  /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a run someone's words called for, or a person started by hand. */
+  scheduled?: string
 }
 
 /** The repos a mark names, as far as they are repos: anything else there is left out. */
@@ -142,6 +144,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(pluginsWithout ? { pluginsWithout } : {}),
     ...(projectSkills !== undefined ? { projectSkills } : {}),
     ...(startedFor !== undefined ? { startedFor } : {}),
+    ...(typeof mark.scheduled === 'string' && isSkillName(mark.scheduled) ? { scheduled: mark.scheduled } : {}),
   }
 }
 

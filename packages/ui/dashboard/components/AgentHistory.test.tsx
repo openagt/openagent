@@ -675,6 +675,16 @@ describe('whose run a row is', () => {
     expect(onPeople.mock.calls.map(([projectId]) => projectId)).toEqual(['p1'])
   })
 
+  test("a run the scheduler started on its own shows the scheduler's clock, not the computer's person: it says the command and the coding agent's account", () => {
+    renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ id: 'r1', title: 'Ticket sync', person: 'ada@x.dev', scheduled: 'update-tickets', codingAccount: 'Suleiman' }), agent({ id: 'r2', title: 'Triage', person: 'ada@x.dev', scheduled: 'triage' })]} selectedAgentId={null} onSelect={() => {}} />)
+    const mark = within(row(/^Ticket sync/)).getByRole('img', { name: 'Scheduler · /update-tickets · Suleiman' })
+    expect(mark.querySelector('svg')).toBeTruthy()
+    expect(within(row(/^Ticket sync/)).queryByText('AD')).toBeNull()
+    expect(row(/^Ticket sync/).getAttribute('aria-label')).toContain('Scheduler · /update-tickets · Suleiman')
+    expect(within(row(/^Triage/)).getByRole('img', { name: 'Scheduler · /triage' })).toBeTruthy()
+    expect(onPeople).not.toHaveBeenCalled()
+  })
+
   test('a run that names nobody has no mark', () => {
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent({ title: 'Very old' })]} selectedAgentId={null} onSelect={() => {}} />)
     expect(row(/^Very old/).querySelector('[class*="rounded-full"][class*="size-3.5"]')).toBeNull()

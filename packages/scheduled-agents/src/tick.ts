@@ -243,7 +243,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
   // Whom it is for goes on its marker too: a run is recorded where its marker sits, the teammate's folder.
-  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(caller !== undefined ? { startedFor: caller } : {}) }
+  // A run nobody asked for, neither a person's press nor someone's words, is the scheduler's own: the sidebar shows its clock.
+  const unasked = !byHand && item?.start.by === undefined
+  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(caller !== undefined ? { startedFor: caller } : {}), ...(unasked ? { scheduled: command.name } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
   if (!marked.ok) {
     // Whatever of it was written is taken back, so no record says running for a run that never was.

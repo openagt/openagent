@@ -3,7 +3,7 @@ import { Fragment, memo, useEffect, useRef, useState, type PointerEvent as React
 import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown, Settings } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
-import { PersonMark, personName } from './PersonMark.js'
+import { PersonMark, SchedulerMark, personName } from './PersonMark.js'
 import { effortLabel } from '../lib/effort.js'
 import type { ComponentType } from 'react'
 import type { AgentMeta, AgentStatus, RecentAgent, ProjectSummary, Waiting } from '../../src/index.js'
@@ -328,7 +328,8 @@ export function AgentHistory({
   // own: the projects it has a copy of are asked instead (a teammate's session on a shared machine).
   const hostsOf = (row: Row): (string | null)[] => (row.projectId === SESSIONS_ID ? (row.agent.under ?? []).map(project => project.id) : [row.projectId])
   const accountIn = usePeople(
-    rows.flatMap(row => hostsOf(row).map(projectId => ({ projectId, person: row.agent.person }))),
+    // A run the scheduler started on its own shows its clock: nobody's picture is asked for it.
+    rows.flatMap(row => (row.agent.scheduled !== undefined ? [] : hostsOf(row).map(projectId => ({ projectId, person: row.agent.person })))),
     onPeople,
     'sidebar:people',
   )
@@ -370,7 +371,7 @@ export function AgentHistory({
       // swapping it for the name a moment later.
       naming={awaitingName(row.agent, namesRuns)}
       driver={row.agent.driver}
-      {...(row.agent.person ? { person: row.agent.person, account: accountOf(row, row.agent.person), ...ownMark(row.agent.person) } : {})}
+      {...(row.agent.scheduled !== undefined ? { scheduled: row.agent.scheduled, ...(row.agent.codingAccount !== undefined ? { codingAccount: row.agent.codingAccount } : {}) } : row.agent.person ? { person: row.agent.person, account: accountOf(row, row.agent.person), ...ownMark(row.agent.person) } : {})}
       {...(row.agent.model ? { model: modelName(agentOf(codingAgents, row.agent.driver), row.agent.model) } : {})}
       {...(row.agent.effort ? { effort: row.agent.effort } : {})}
       {...(row.agent.base ? { base: row.agent.base } : {})}
@@ -1009,6 +1010,8 @@ function HistoryRow({
   account,
   name,
   picture,
+  scheduled,
+  codingAccount,
 }: {
   status: AgentStatus
   /** Which of the marks that tell runs apart the person asked for; the row's hover and its name say them all. */
@@ -1058,6 +1061,10 @@ function HistoryRow({
   name?: string | undefined
   /** Their picture when the git host has none to give: the person's own, for their own runs. */
   picture?: string | undefined
+  /** The scheduler's command that started it on its own, nobody asking: its clock stands for a person, and says the command. */
+  scheduled?: string | undefined
+  /** The coding agent's account it ran on, as its record last said: a scheduled run's hover says it. */
+  codingAccount?: string | undefined
 }) {
   const ran = agentOf(useAgents(), driver)
   // The host it runs on, by the name its project's module gives it.
@@ -1075,7 +1082,9 @@ function HistoryRow({
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the machine, in the Human Queue's words and icon, gray (his pick).
   const left = work ? { Icon: work.mark === 'changes' ? FilePen : GitBranch, said: work.said } : undefined
-  const personWords = person ? personSaid(person, account) : undefined
+  // A run the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
+  const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined
+  const personWords = schedulerWords ?? (person ? personSaid(person, account) : undefined)
   const agentSaid = ran ? [ran.label, ...(model ? [model] : [])].join(' · ') : undefined
   // Everything about the run in one sentence, the row's name for a reader that cannot see its
   // marks or point at it: the word, where the run is and when it started, whose it is, which
@@ -1158,9 +1167,7 @@ function HistoryRow({
       {show.person && (personWords || standIn) && (
         <span className="relative flex shrink-0">
           {personWords ? (
-            <RowMark said={personWords}>
-              <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className={PERSON_MARK} />
-            </RowMark>
+            <RowMark said={personWords}>{scheduled !== undefined ? <SchedulerMark className={PERSON_MARK} /> : <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className={PERSON_MARK} />}</RowMark>
           ) : (
             <PersonMark className={PERSON_MARK} />
           )}
@@ -1215,9 +1222,17 @@ function HistoryRow({
             </span>
           )}
         </span>
-        {(person || ranOn) && (
+        {(scheduled !== undefined || person || ranOn) && (
           <span data-card="foot" className="flex items-center gap-3 border-t border-border px-3 py-2">
-            {person && (
+            {scheduled !== undefined ? (
+              <>
+                <SchedulerMark className="size-7" />
+                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span className="truncate text-sm">Scheduler · /{scheduled}</span>
+                  {codingAccount !== undefined && <span className="truncate text-xs text-muted-foreground">{codingAccount}</span>}
+                </span>
+              </>
+            ) : person && (
               <>
                 <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className="size-7" />
                 <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -1228,7 +1243,7 @@ function HistoryRow({
               </>
             )}
             {ran && ranOn && (
-              <span role="img" aria-label={[ran.label, ...ranOn].join(' · ')} className={cn('flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap', !person && 'flex-1')}>
+              <span role="img" aria-label={[ran.label, ...ranOn].join(' · ')} className={cn('flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap', !person && scheduled === undefined && 'flex-1')}>
                 <PackageLogo svg={ran.logo} className="size-3.5 shrink-0" />
                 {ranOn[0] && <span>{ranOn[0]}</span>}
                 {ranOn[1] && <span className="text-muted-foreground">· {ranOn[1]}</span>}

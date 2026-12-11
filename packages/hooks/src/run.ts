@@ -413,6 +413,8 @@ export interface RunSummary {
   prompt: string
   /** Whose run it is, by the email its record is kept under. */
   person?: string
+  /** The scheduler's command that started it on its own, nobody asking (`update-tickets`): the run is the scheduler's, whoever's computer it is. */
+  scheduled?: string
   /** What it cost so far, in US dollars. */
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */

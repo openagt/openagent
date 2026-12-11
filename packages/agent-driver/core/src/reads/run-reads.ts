@@ -268,7 +268,8 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const ticket = (card as RunCard & { ticket?: unknown }).ticket
   // The cap its session holds, as the run's own tool keeps its pick: a run it did not start has none.
   const mark = runnerMarkOf(card)
-  const contextCap = typeof mark['host'] === 'string' ? contextCapOf(lasting(mark).context) : undefined
+  const kept = lasting(mark)
+  const contextCap = typeof mark['host'] === 'string' ? contextCapOf(kept.context) : undefined
   return {
     id: card.id,
     ...(at.project !== undefined ? { project: at.project } : {}),
@@ -280,6 +281,7 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     ...(card.caller?.['naming'] === true ? { naming: true as const } : {}),
     prompt: card.intent ?? '',
     ...(card.person !== undefined ? { person: card.person } : {}),
+    ...(kept.scheduled !== undefined ? { scheduled: kept.scheduled } : {}),
     ...(card.cost !== undefined ? { cost: card.cost } : {}),
     ...(card.contextTokens !== undefined ? { contextTokens: card.contextTokens } : {}),
     ...(card.contextWindow !== undefined ? { contextWindow: card.contextWindow } : {}),
