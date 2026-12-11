@@ -16,6 +16,12 @@ export interface TeamCaller {
   owner: boolean
   /** The team owner's GitHub username: whose what has no owner is. */
   teamOwner: string
+  /**
+   * Not one of this OpenAgent's people: someone who can write to the project on its git host and
+   * called its agent there, whose run it is. They have nothing of their own here, and their run goes
+   * on this computer's accounts and picks, as a run of the machine's own.
+   */
+  guest?: true
 }
 
 /** Logins compare as GitHub compares them: case does not count. */
@@ -28,14 +34,14 @@ export function sameLogin(a: string, b: string): boolean {
  * owner's) and maybe shared is for `caller`: theirs, or shared. Everything is, with no caller.
  */
 export function ownedFor(caller: TeamCaller | undefined, owned: { owner?: string; shared?: boolean }): boolean {
-  if (!caller) return true
+  if (!caller || caller.guest) return true
   if (owned.shared) return true
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
-/** Whether `caller` may change something owned: only its owner (the team owner for what has none); anyone with no caller. */
+/** Whether `caller` may change something owned: only its owner (the team owner for what has none); anyone with no caller, and a guest's run, which goes on this computer's. */
 export function ownsIt(caller: TeamCaller | undefined, owned: { owner?: string }): boolean {
-  if (!caller) return true
+  if (!caller || caller.guest) return true
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
@@ -65,7 +71,13 @@ export function teamCallerOf(value: unknown): TeamCaller | undefined {
     ...(typeof parsed.name === 'string' ? { name: parsed.name } : {}),
     ...(typeof parsed.id === 'number' ? { id: parsed.id } : {}),
     ...(typeof parsed.avatar === 'string' && parsed.avatar.startsWith('https://') ? { avatar: parsed.avatar } : {}),
+    ...(parsed.guest === true ? { guest: true as const } : {}),
   }
+}
+
+/** `login`, someone who is none of this OpenAgent's people, as the caller of a run their words on the git host started: a guest of the team of `teamOwner`, else of this computer's. */
+export function guestOf(login: string, teamOwner: string | undefined): TeamCaller {
+  return { login, owner: false, teamOwner: teamOwner ?? login, guest: true }
 }
 
 /** The environment that says `caller` to a command: none for no caller. */

@@ -25,3 +25,21 @@ test('the run list says the context cap a run ran with: its pick, none for the f
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test("the run list says the scheduler's command a run was started for on its own, nobody asking, as its mark keeps it; none for any other run", async () => {
+  const git = nodeGitRunner()
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-scheduled-')))
+  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const scheduledOf = async (id: string, runner: Record<string, unknown>): Promise<string | undefined> => {
+    assert.equal((await writeRun(root, { id, startedAt: '2026-12-03T16:41:27.724Z', status: 'done', driver: 'claude-code', caller: { runner: { host: 'here', ...runner } } }, [])).ok, true)
+    return (await listedRuns(root, 'test', { ids: [id] }, deps))[0]?.scheduled
+  }
+  try {
+    await git(['init', '-b', 'main'], root)
+    assert.equal(await scheduledOf('2026-12-03T16-41-27-724Z', { scheduled: 'update-tickets' }), 'update-tickets')
+    assert.equal(await scheduledOf('2026-12-03T16-41-28-724Z', {}), undefined)
+    assert.equal(await scheduledOf('2026-12-03T16-41-29-724Z', { scheduled: 'Not a name' }), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

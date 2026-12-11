@@ -455,6 +455,37 @@ test('on a machine shared by a team, a run works as its person’s account or a 
   }
 })
 
+test("on a machine shared by a team, a run started for a call on GitHub works as the account the call named, another teammate's too (Rom's `@suleimansh-agent`); a pick in the dashboard stays its person's; a guest's goes on as the machine's", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-team-called-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = dir
+  try {
+    for (const login of ['brillout-agent', 'suleimansh-agent']) {
+      mkdirSync(join(dir, 'openagent-github', login), { recursive: true })
+      writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
+    }
+    // As on experiment: nothing shared with the team.
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [], runsFor: {} } }))
+    const step = accountStep([SHOP.dir], { 'brillout-agent': 'brillout-token', 'suleimansh-agent': 'suleimansh-token' }, 'suleimansh-agent')
+    const rom = { login: 'brillout', name: 'Rom', owner: false, teamOwner: 'suleimansh' }
+    const called = fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'Suleimansh-Agent', calledOn: 'https://github.com/o/r/issues/2671' } } })
+    await step.run(called)
+    assert.deepEqual([called.env, called.facts.github], [{ GH_TOKEN: 'suleimansh-token' }, { account: 'suleimansh-agent' }])
+    // The same account picked in the dashboard, for no call: not Rom's, and nobody shared it.
+    await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'suleimansh-agent' } } })), /@suleimansh-agent is not your GitHub account here/)
+    // An account the call named that this computer no longer has: refused, not another one worked as.
+    await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'gone-agent', calledOn: 'https://github.com/o/r/issues/2671' } } })), /@gone-agent on GitHub, the account its call named, and this computer no longer has it/)
+    // A guest's run that named none: the project's agent, the account runs use, as a run of the machine's.
+    const guest = fakeRun({ project: SHOP, options: { caller: { login: 'passer-by', owner: false, teamOwner: 'suleimansh', guest: true }, github: { calledOn: 'https://github.com/o/r/issues/7' } } })
+    await step.run(guest)
+    assert.deepEqual(guest.facts.github, { account: 'suleimansh-agent' })
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test("a run told to publish whose account cannot write to the project has its checkout's pushes go to the account's fork, and its agent is told; one not told to publish makes no fork", async () => {
   const asked: string[] = []
   const step = stepOf("push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", { onGithub: async () => true, pushTarget: async cwd => (asked.push(cwd), { ok: true, fork: 'brillout-agent/vike' }) })

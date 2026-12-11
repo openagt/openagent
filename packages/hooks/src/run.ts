@@ -103,6 +103,12 @@ export interface AgentDriverOptions {
 export interface GithubOptions {
   /** One of OpenAgent's own GitHub accounts, by its login; the computer's pick when absent. */
   account?: string
+  /**
+   * The thread on GitHub whose call started the run, by its address: its `account` is the one that
+   * call works as, which may be another teammate's (Rom's `@suleimansh-agent` works as
+   * suleimansh-agent), as no pick of the person's may.
+   */
+  calledOn?: string
   /** The branch the run's pull request goes into; the repository's default branch when absent. */
   prBase?: string
 }
@@ -413,6 +419,8 @@ export interface RunSummary {
   prompt: string
   /** Whose run it is, by the email its record is kept under. */
   person?: string
+  /** The scheduler's command that started it on its own, nobody asking (`update-tickets`): the run is the scheduler's, whoever's computer it is. */
+  scheduled?: string
   /** What it cost so far, in US dollars. */
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */

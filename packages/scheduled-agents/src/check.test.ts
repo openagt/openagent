@@ -64,24 +64,28 @@ test('the items a row with each printed: each run with its words, a run named tw
   })
   // The first branch named holds, a later item's for the same thing too.
   assert.deepEqual(eachItems('[{"for":"pr 6","text":"a"},{"for":"pr 6","text":"b","branch":"fix"},{"for":"pr 6","text":"c","branch":"other"}]'), { resumes: [], starts: [{ for: 'pr 6', text: 'a\n\nb\n\nc', branch: 'fix' }] })
-  // Whose words an item is: kept while every one of an item named twice is the same person's.
+  // Whose words a run to resume is: kept while every one of an item named twice is the same person's.
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"Rom"},{"run":"r1","text":"c","by":"rom"},{"run":"r1","text":"d","by":"dani"}]'), {
     resumes: [{ run: 'r1', text: 'c\n\nd' }],
     starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }],
   })
+  // A new run two people called for at once is the first's, as their guest when they are one.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"eve","guest":true},{"for":"issue 5","text":"b","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'eve', guest: true }] })
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"rom"},{"for":"issue 5","text":"b","by":"eve","guest":true}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'rom' }] })
   assert.equal(typeof eachItems('[{"for":"issue 5","text":"a","by":"two words"}]'), 'string', 'by is a username')
   for (const nothing of ['', '[]', 'null']) assert.deepEqual(eachItems(nothing), { resumes: [], starts: [] })
   assert.equal(eachItems('r1'), 'the check printed no JSON')
   assert.equal(eachItems('{"run":"r1","text":"x"}'), 'the check printed no list')
-  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch", "gitAccount" and "person" (a username) only beside "for", and "by" a username beside either'
-  for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"run":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}', '{"run":"r1","text":"x","person":"rom"}', '{"for":"issue 5","text":"x","person":"two words"}']) assert.equal(eachItems(`[${item}]`), odd, item)
+  const odd = 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true beside "for" and "by"'
+  for (const item of ['{"run":"r1","text":""}', '{"run":7,"text":"x"}', '"r1"', '{"text":"x"}', '{"run":"r1","for":"issue 5","text":"x"}', '{"run":"r1","text":"x","branch":"fix"}', '{"for":"issue 5","text":"x","branch":""}', '{"run":"r1","text":"x","gitAccount":"octo"}', '{"for":"issue 5","text":"x","gitAccount":"two words"}', '{"for":"issue 5","text":"x","guest":true}', '{"for":"issue 5","text":"x","by":"rom","guest":"yes"}', '{"run":"r1","text":"x","by":"rom","guest":true}']) assert.equal(eachItems(`[${item}]`), odd, item)
   // The account a new run works as at the git host: one run for a thing as each account, a thread called as two accounts gets two (#2671).
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent"},{"for":"issue 5","text":"b","gitAccount":"brillout-agent"},{"for":"issue 5","text":"c","gitAccount":"Dani-Agent"}]'), {
     resumes: [],
     starts: [{ for: 'issue 5', text: 'a\n\nc', gitAccount: 'Dani-Agent' }, { for: 'issue 5', text: 'b', gitAccount: 'brillout-agent' }],
   })
-  // Whose run it is, when not whoever called: the teammate whose account they called by its name.
-  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent","by":"rom","person":"dani"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a', gitAccount: 'dani-agent', person: 'dani', by: 'rom' }] })
+  // Whoever called is whose run it is, whichever agent's account they called by its name; as its guest, when they are none of this OpenAgent's people.
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","by":"someone","guest":true},{"for":"issue 5","text":"b","by":"someone","guest":true}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a\n\nb', by: 'someone', guest: true }] })
+  assert.deepEqual(eachItems('[{"for":"issue 5","text":"a","gitAccount":"dani-agent","by":"rom"}]'), { resumes: [], starts: [{ for: 'issue 5', text: 'a', gitAccount: 'dani-agent', by: 'rom' }] })
 })
 
 test("what a resumed run is told: the command, then the opening words and the check's words for it; an automation kept on this machine, its name, its text, then the same; long words are cut as a check's output is", () => {

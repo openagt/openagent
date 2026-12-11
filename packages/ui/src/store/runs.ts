@@ -31,6 +31,8 @@ export interface AgentMeta {
    * ran it. A run of this computer's that has no record yet is its project's git user's.
    */
   person?: string
+  /** The scheduler's command that started it on its own, nobody asking: the sidebar marks it with the scheduler's clock, not a person's picture. */
+  scheduled?: string
   /** What this session was asked for. */
   intent?: string
   /** The session's short name, as a list shows it: two to five words a small model gave it. */
@@ -103,6 +105,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.cost !== undefined ? { cost: run.cost } : {}),
     ...(run.computer !== undefined ? { host: run.computer } : {}),
     ...(run.person !== undefined ? { person: run.person } : {}),
+    ...(run.scheduled !== undefined ? { scheduled: run.scheduled } : {}),
     ...(run.prompt ? { intent: run.prompt } : {}),
     ...(run.title !== undefined ? { title: run.title } : {}),
     ...(run.naming ? { naming: true as const } : {}),

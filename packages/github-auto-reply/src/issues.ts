@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
-import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, lookedPath } from './replies.js'
 
 /**
@@ -9,6 +9,10 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, 
  * row, which has `each`, so the scheduler starts one run per item, its record naming the issue
  * (`for`). The run reads the issue once and comments with one of three answers: it fixes it now, a
  * ticket is made, or a question back.
+ *
+ * Only an issue someone who can write to the project opened starts a run: only they start a session,
+ * which is theirs. An outsider's issue starts nothing; once a maintainer calls the agent there,
+ * `reply` starts a session, the caller's.
  *
  * New is opened since the row was switched on on this machine (`since`), and still open. Left out:
  * - an issue a run of this machine is for, from any row: answered already, or a maintainer called
@@ -32,10 +36,10 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, 
  * (the row's cap is held), and an agent elsewhere may take it meanwhile. What the question last
  * answered, and when the last read found none, are a cache in the clone's own `.git` folder.
  *
- * Whoever opened an issue is its run's caller, as a call's writer is for `reply`: on a machine shared
- * by a team, a teammate with an agent account here has their own agent answer it, on their accounts
- * ({@link calledAs}). Anyone else's issue, and a teammate's who has no agent account here, is
- * answered by the project's own agent, as the account runs use.
+ * Whoever opened an issue is its run's caller, as a call's writer is for `reply`, and the run is
+ * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
+ * answer it, on their accounts ({@link calledAs}); anyone else, the project's own agent, as the
+ * account runs use; someone who is none of this OpenAgent's people as the run's guest.
  *
  * While a run answers its issue, the issue is that run's: update-tickets, which brings new issues
  * across as tickets too, makes none for it ({@link answering}), or the two write one each (#2610).
@@ -89,11 +93,11 @@ export function issuesArgs(): string[] {
 export interface NewIssue {
   for: string
   text: string
-  /** Whoever opened it, when the run is theirs. */
+  /** Whoever opened it: the run is theirs. */
   by?: string
   gitAccount?: string
-  /** Whose run it is, when not `by`'s. */
-  person?: string
+  /** Whoever opened it is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts. */
+  guest?: true
 }
 
 type Node = Record<string, unknown>
@@ -128,9 +132,9 @@ const seenByOthers = (issue: Node): boolean => {
 }
 
 /**
- * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since`, none a run of
- * `cards` is for, nor one that calls the agent, that one of OpenAgent's accounts opened or an agent answered or took, or that a
- * maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
+ * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
+ * someone who can write to the project, none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
+ * accounts opened or an agent answered or took, or that a maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = []): NewIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
@@ -141,10 +145,10 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (byAgent(issue, agents) || seenByOthers(issue) || (maintainer(issue) && callIn(body, callable(agents, people)) !== undefined)) return []
+    if (!maintainer(issue) || byAgent(issue, agents) || seenByOthers(issue) || callIn(body, callable(agents, people)) !== undefined) return []
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
     const by = author(issue)
-    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}${maintainer(issue) ? ', who can write to the project' : ''}.`, ...(by !== undefined ? { by } : {}) }]
+    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}) }]
   })
 }
 
@@ -180,8 +184,8 @@ export async function listNewIssues(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
-    /** The account an issue's opener's run works as ({@link calledAs}): none off a team. */
-    calledAs?: (opener: string) => Promise<CalledAs | undefined>
+    /** The account an issue's opener's run works as ({@link calledAs}): none for the project's agent. */
+    calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
@@ -200,15 +204,17 @@ export async function listNewIssues(
   const found = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
   await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}) })
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
-  const asked = new Map<string, Promise<CalledAs | undefined>>()
+  // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
+  const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
   return Promise.all(
     found.map(async ({ by, ...issue }) => {
       if (by === undefined) return issue
       const key = by.toLowerCase()
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
-      const called = await asked.get(key)!
-      return called?.ok ? { ...issue, by, gitAccount: called.login, ...(called.for !== undefined ? { person: called.for } : {}) } : issue
+      const login = await asked.get(key)!
+      const guest = !people.some(person => person.toLowerCase() === key)
+      return { ...issue, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }
     }),
   )
 }

@@ -67,8 +67,8 @@ const AUTOMATED = '🤖 *automated*'
 
 /**
  * Who started the run that writes: one of the scheduler's rows, an automation, by its name
- * (`work-queue`), or a person, in a session of theirs, by their GitHub username on a machine
- * shared by a team.
+ * (`work-queue`), that nobody asked for; or a person, in a session of theirs, by their GitHub
+ * username on a machine shared by a team, or whose words on GitHub called for it.
  */
 export type StartedBy = { automation: string } | { person: true; login?: string }
 
@@ -135,7 +135,8 @@ export async function writerOf(diary: string | undefined): Promise<Writer | unde
 
 /**
  * Who started the run whose log is `diary`, as its first prompt says (`start`'s `by`): a row of
- * the scheduler, else a person; read up to that line alone, a long log is not read whole.
+ * the scheduler, the person whose words it started the run for when it says one (the session is
+ * theirs: "@brillout's session"), else a person; read up to that line alone, a long log is not read whole.
  */
 export async function startedIn(diary: string): Promise<StartedBy | undefined> {
   const lines = createInterface({ input: createReadStream(diary), crlfDelay: Infinity })
@@ -145,7 +146,10 @@ export async function startedIn(diary: string): Promise<StartedBy | undefined> {
       const entry = JSON.parse(line) as { kind?: unknown; by?: Record<string, unknown> }
       if (entry.kind !== 'start') continue
       const by = entry.by
-      if (by?.['openagent'] === 'scheduler') return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
+      if (by?.['openagent'] === 'scheduler') {
+        if (typeof by['for'] === 'string') return { person: true, login: by['for'] }
+        return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
+      }
       return { person: true, ...(typeof by?.['login'] === 'string' ? { login: by['login'] } : {}) }
     }
     return undefined

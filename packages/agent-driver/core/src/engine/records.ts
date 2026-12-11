@@ -79,6 +79,8 @@ export interface Lasting {
   projectSkills?: ProjectSkillsPick
   /** On a machine shared by a team, who the run was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
+  /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a run someone's words called for, or a person started by hand. */
+  scheduled?: string
 }
 
 /** The repos a mark names, as far as they are repos: anything else there is left out. */
@@ -142,6 +144,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(pluginsWithout ? { pluginsWithout } : {}),
     ...(projectSkills !== undefined ? { projectSkills } : {}),
     ...(startedFor !== undefined ? { startedFor } : {}),
+    ...(typeof mark.scheduled === 'string' && isSkillName(mark.scheduled) ? { scheduled: mark.scheduled } : {}),
   }
 }
 
@@ -197,7 +200,8 @@ export function agentAsked(driver: string, model?: string, effort?: string): Age
  */
 export function markOptions(mark: Lasting): RunOptions {
   const branches = { ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
-  const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}) }
+  // A run the scheduler started for a call on the git host works as the account that call named: the github module lets it.
+  const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}), ...(mark.for !== undefined ? { calledOn: mark.for } : {}) }
   return {
     ...(mark.publish !== undefined ? { publish: mark.publish } : {}),
     ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}),

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import type { CalledAs } from '@openagt/github'
 import { ISSUES_READ_EVERY_MS, answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -13,27 +12,27 @@ import { ISSUES_READ_EVERY_MS, answering, issuesArgs, listAnswering, listNewIssu
 const SINCE = '2026-12-08T16:00:00Z'
 const LATER = '2026-12-08T16:05:00Z'
 
-/** An issue as GitHub answers it: opened after the row was switched on by someone who cannot write to the project, nothing on it, unless said. */
-const issue = (number: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt: LATER, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'NONE', comments: { nodes: [] }, ...over })
+/** An issue as GitHub answers it: opened after the row was switched on by a collaborator, who can write to the project, nothing on it, unless said. */
+const issue = (number: number, over: Record<string, unknown> = {}): Record<string, unknown> => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt: LATER, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'COLLABORATOR', comments: { nodes: [] }, ...over })
 const answer = (issues: Record<string, unknown>[]): unknown => ({ data: { repository: { issues: { nodes: issues } } } })
 const comment = (login: string, body: string, authorAssociation = 'NONE') => ({ author: { login }, authorAssociation, body })
 const forIssue = (number: number): RunCard => ({ id: `r${number}`, startedAt: LATER, status: 'running', caller: { for: `https://github.com/o/r/issues/${number}` } })
 const numbers = (found: { for: string }[]): number[] => found.map(item => Number(item.for.split('/').at(-1)))
 
-test('a new issue is told as what its run is for, with who opened it and whether they can write to the project', () => {
-  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null })]), [], SINCE), [
-    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani.', by: 'dani' },
+test("a new issue is told as what its run is for, with who opened it; only someone who can write to the project starts a run: an outsider's issue starts nothing", () => {
+  assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null }), issue(12, { author: { login: 'eve' }, authorAssociation: 'NONE' }), issue(13, { authorAssociation: 'CONTRIBUTOR' })]), [], SINCE), [
+    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani' },
     { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom' },
-    { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone.' },
+    { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone, who can write to the project.' },
   ])
 })
 
-test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent's account opened or an agent answered, one a maintainer commented on; a person's issue with an agent's mark in its body is answered", () => {
+test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent's account opened or an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
     issue(3),
-    issue(4, { authorAssociation: 'MEMBER', body: '/agent fix it' }),
+    issue(4, { body: '/agent fix it' }),
     issue(5, { authorAssociation: 'MEMBER', body: 'Fix it, @octo-agent' }),
     // A person's issue is theirs, whatever its body holds: 🤖, or an agent's words pasted with their mark.
     issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
@@ -41,12 +40,12 @@ test("left out: opened before the row was switched on, one a run is for, one tha
     issue(7, { author: { login: 'octo-agent' } }),
     issue(8, { comments: { nodes: [comment('octo-agent', 'Fixing this now.\n\n<!-- openagent -->')] } }),
     issue(11, { comments: { nodes: [comment('rom', 'Known, see #3.', 'OWNER')] } }),
-    // An outsider's /agent calls nobody: reply starts no run for it, so it is answered here.
-    issue(12, { body: '/agent please' }),
+    // An outsider's issue, its /agent too, starts nothing: a maintainer calls the agent there.
+    issue(12, { authorAssociation: 'NONE', body: '/agent please' }),
     // Someone else's comment takes nothing.
     issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 12, 13])
+  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 13])
 })
 
 test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with someone else's 👀 was taken by an agent elsewhere (#2665)", () => {
@@ -118,13 +117,12 @@ test('when no issue changed since a read that found no new issue, a look reads n
   }
 })
 
-test("whoever opened an issue is its run's caller: a teammate with an agent account here gets their own agent, anyone else's issue the project's own, as off a team", async () => {
+test("whoever opened an issue is its run's caller, and the run theirs: a teammate with an agent account here gets their own agent, anyone else the project's; someone who is none of this OpenAgent's people, as its guest", async () => {
   const asked: string[] = []
   // As on a machine shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
-  const calledAs = async (opener: string): Promise<CalledAs | undefined> => {
+  const calledAs = async (opener: string): Promise<string | undefined> => {
     asked.push(opener)
-    if (opener === 'brillout') return { ok: true, login: 'brillout-agent' }
-    return { ok: false, why: `@${opener} has no account here` }
+    return opener === 'brillout' ? 'brillout-agent' : undefined
   }
   const issues = [
     issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
@@ -133,17 +131,17 @@ test("whoever opened an issue is its run's caller: a teammate with an agent acco
     issue(4, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
     issue(5, { author: null }),
   ]
-  const look = (as: (opener: string) => Promise<CalledAs | undefined>) =>
-    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => [], calledAs: as })
-  const found = await look(calledAs)
+  const look = (as: (opener: string) => Promise<string | undefined>, people: string[]) =>
+    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => people, calledAs: as })
+  const found = await look(calledAs, ['suleimansh', 'brillout', 'eve'])
   assert.deepEqual(
     found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
-    [{ for: 1, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 2 }, { for: 3 }, { for: 4, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 5 }],
+    [{ for: 1, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 2, by: 'dani', guest: true }, { for: 3, by: 'eve' }, { for: 4, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 5 }],
   )
   // Asked once per opener, whoever opened none is not asked.
   assert.deepEqual(asked, ['brillout', 'dani', 'eve'])
-  // Off a team, every issue is the project's own agent's, as before.
-  assert.deepEqual((await look(async () => undefined)).map(item => Object.keys(item).sort()), issues.map(() => ['for', 'text']))
+  // Off a team, every issue is the project's own agent's; whoever opened it is the run's guest unless they are this computer's person.
+  assert.deepEqual((await look(async () => undefined, ['brillout'])).map(item => [item.by, item.guest]), [['brillout', undefined], ['dani', true], ['eve', true], ['brillout', undefined], [undefined, undefined]])
 })
 
 test('answering: the issues the running answer-issue runs are for, oldest run first; an ended run, another command\'s run, or one for nothing is not answering', async () => {

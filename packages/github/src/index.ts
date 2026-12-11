@@ -12,4 +12,4 @@ export { writeComment, commentArgs, COMMENT_MARK, DIARY_ENV, ASSETS_URL, type Co
 export { HOST, accountsRoot, accountDir, accountLogins, asAccount, ghState, gitConfig, runsAccount, runsAccountDir, useForRuns, picksPath, runEnv, startLogin, loginUnderWay, type AccountFacts, type GhAccount, type GhState, type LoggingIn } from './accounts.js'
 export { jobFiles, jobState, startJob, type JobState } from './job.js'
 export { accountNamed, accountToken, ghAs, workingGh } from './working-account.js'
-export { calledAs, peopleLogins, type CalledAs } from './team.js'
+export { calledAs, peopleLogins } from './team.js'

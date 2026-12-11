@@ -414,12 +414,16 @@ test("people: the GitHub account behind each commit email, by the newest commit 
   assert.equal((await run('/r', ['people'], { gh })).code, 2, 'no email: a usage error')
 })
 
-test("people: GitHub's own address for an account says the account, with no commit and no question", async () => {
+test("people: GitHub's own address for an account says the account, with no commit and no question, in its older form too", async () => {
   const gh: GhRunner = async () => {
     throw new Error('asked GitHub')
   }
-  const people = await run('/r', ['people', '1005638+brillout@users.noreply.github.com'], { gh })
-  assert.deepEqual(people.out, [{ email: '1005638+brillout@users.noreply.github.com', login: 'brillout', avatar: 'https://avatars.githubusercontent.com/u/1005638' }])
+  const people = await run('/r', ['people', '1005638+brillout@users.noreply.github.com', 'someone@users.noreply.github.com'], { gh })
+  assert.deepEqual(people.out, [
+    { email: '1005638+brillout@users.noreply.github.com', login: 'brillout', avatar: 'https://avatars.githubusercontent.com/u/1005638' },
+    // Its older form, with no number: a guest's runs are kept under it.
+    { email: 'someone@users.noreply.github.com', login: 'someone', avatar: 'https://github.com/someone.png' },
+  ])
 })
 
 test('comment: a new one on a pull request; GitHub answers its id and url; the usage errors and the refusal', async () => {
@@ -613,7 +617,7 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   }
 })
 
-test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, or a person; nothing for no log", async () => {
+test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'started-by-'))
   try {
     const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))
@@ -624,7 +628,8 @@ test("who started the run that writes, as its log's first prompt says: an automa
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { automation: 'reply' } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom' } })
+    assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

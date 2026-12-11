@@ -53,36 +53,29 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
   return runsLoginFor(caller, logins, path)
 }
 
-/** What a run someone called for on GitHub works as: an account here, and whose run it is when that account is another teammate's (`for`); or why no run starts. */
-export type CalledAs = { ok: true; login: string; for?: string } | { ok: false; why: string }
-
 /**
- * The account a run works as that `writer`, a GitHub user, called for on a thread (`/agent`, or
- * `@` and the login of one of OpenAgent's accounts, `named`). On a machine shared by a team: the
- * account they named when it is a teammate's, theirs or another's (#2671: brillout's
- * `@suleimansh-agent` is a run as suleimansh-agent), else the agent account they added in Settings ›
- * Accounts, the one they picked for their runs when they added several; why no run starts for
- * someone not on the team, or who named none and has no account of their own here. While Team mode
- * is off, the account they named; none when they named none: the run works as the account runs use.
+ * The account a run works as that `writer`, a GitHub user who can write to the project, called for
+ * on a thread (`/agent`, or `@` and the login of one of OpenAgent's accounts, `named`), whoever's
+ * session it is: the caller's. On a machine shared by a team: the account they named when it is a
+ * teammate's, theirs or another's (brillout's `@suleimansh-agent` works as suleimansh-agent, and is
+ * brillout's session all the same), else the agent account they added in Settings › Accounts, the
+ * one they picked for their runs when they added several, else none: the project's agent, the
+ * account runs use. Someone not on the team has no account of their own here. While Team mode is
+ * off, the account they named; none when they named none: the project's agent.
  */
-export async function calledAs(writer: string, where: { named?: string; team?: string; root?: string; picks?: string } = {}): Promise<CalledAs | undefined> {
+export async function calledAs(writer: string, where: { named?: string; team?: string; root?: string; picks?: string } = {}): Promise<string | undefined> {
   const team = await readTeam(where.team ?? teamPath(process.env))
-  if (!team.on) return where.named !== undefined ? { ok: true, login: where.named } : undefined
-  const caller = teammateOf(team, writer)
-  if (!caller) return { ok: false, why: `@${writer} is not on the team of this OpenAgent, so it has no GitHub account of theirs to work as: no run was started.` }
+  if (!team.on) return where.named
   const picks = readTeamPicks(where.picks ?? picksPath())
   const logins = accountLogins(where.root ?? accountsRoot())
-  // A teammate's account answers when named: the teammate called it by its name, as they would call that teammate.
+  const choose = (among: readonly string[], wanted: string | undefined) => (wanted !== undefined ? among.find(one => sameLogin(one, wanted)) : undefined)
+  // A teammate's account answers when named: the caller called it by its name, as they would call that teammate.
   const teammates = logins.filter(login => teammateOf(team, picks.owners[login] ?? team.owner!.login) !== undefined)
+  const caller = teammateOf(team, writer)
+  if (!caller) return choose(teammates, where.named)
   // Unnamed, theirs alone: an account someone else shares with the team is not the caller's to answer as.
   const own = ownLoginsFor(caller, logins, where.picks ?? picksPath())
-  const picked = picks.runsFor[caller.login.toLowerCase()]
-  const choose = (among: readonly string[], wanted: string | undefined) => (wanted !== undefined ? among.find(one => sameLogin(one, wanted)) : undefined)
-  const login = choose(teammates, where.named) ?? choose(own, picked) ?? own[0]
-  if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Settings › Accounts, then write /agent again.` }
-  // Another teammate's account works for that teammate: a run of their agent, on what they picked for their runs.
-  const owner = picks.owners[login] ?? team.owner!.login
-  return { ok: true, login, ...(own.includes(login) ? {} : { for: teammateOf(team, owner)!.login }) }
+  return choose(teammates, where.named) ?? choose(own, picks.runsFor[caller.login.toLowerCase()]) ?? own[0]
 }
 
 /**
@@ -167,5 +160,5 @@ export async function writeTeammateOwners(login: string, owners: readonly string
 
 /** Whether `caller` is a teammate: on a machine shared by a team, and not its owner, whose are the machine's. */
 export function isTeammate(caller: TeamCaller | undefined): caller is TeamCaller {
-  return caller !== undefined && !caller.owner
+  return caller !== undefined && !caller.owner && !caller.guest
 }
