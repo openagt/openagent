@@ -144,7 +144,8 @@ describe('once the agent has ended', () => {
     // Session 2026-12-06T02-39-14-231Z: #2518 merged, then #2521 opened on the same branch, which held both: +449 −68.
     handoff = { ...PUSHED, insertions: 449, deletions: 68 }
     draw({ pr: { number: 2521, url: 'https://x/pull/2521', state: 'open', diff: { additions: 120, deletions: 9 } }, earlierPrs: [{ number: 2518, url: 'https://x/pull/2518', state: 'merged', diff: { additions: 329, deletions: 59 } }] })
-    expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
+    // A row with a request has its steps in its chevron's menu, named by the next one.
+    expect(await screen.findByRole('button', { name: 'Next steps: Next step' })).toBeTruthy()
     expect(row()!.getAttribute('aria-label')).toBe('This project #2521: its work')
     expect(within(row()!).getByText('120 lines added, 9 removed')).toBeTruthy()
     expect(within(row()!).queryByRole('link', { name: 'This project #2518' })).toBeNull()

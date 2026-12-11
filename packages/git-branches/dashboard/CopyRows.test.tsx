@@ -68,7 +68,8 @@ test("a copy's next steps are asked again as its request moves: one just merged 
   held = { site: worked }
   const open = [{ repo: 'site', number: 2, url: 'https://github.com/me/site/pull/2', state: 'open' as const }]
   const view = renderWithHost(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={open} />, host, modules)
-  await screen.findByRole('button', { name: 'Take it further' })
+  // A row with a request has its steps in its chevron's menu, named by the next one.
+  await screen.findByRole('button', { name: 'Next steps: Take it further' })
   const asked = offeredFor.length
   view.rerender(<CopyRows projectId="p1" agentId="run-3" working={false} ended saving={false} copyPrs={[{ ...open[0]!, state: 'merged' }]} />)
   await waitFor(() => expect(offeredFor.length).toBeGreaterThan(asked))
