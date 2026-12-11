@@ -48,10 +48,10 @@ describe('the canvas', () => {
     expect(frame.getAttribute('srcdoc')).toBe('<p>a.html</p>')
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
-    // React Flow's dots, closer: a 1px dot every 16 at 100%, both times the zoom.
+    // A 1px dot every 16 on the screen, however small the boards are drawn.
     const pattern = document.querySelector('pattern')!
-    expect(Number(pattern.getAttribute('width'))).toBeCloseTo(16 * 0.3373, 2)
-    expect(Number(pattern.querySelector('circle')!.getAttribute('r'))).toBeCloseTo(0.5 * 0.3373, 3)
+    expect(pattern.getAttribute('width')).toBe('16')
+    expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.5')
     // 2680 wide in 1000, 48 around it.
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
