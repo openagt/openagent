@@ -617,7 +617,7 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   }
 })
 
-test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, or a person; nothing for no log", async () => {
+test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'started-by-'))
   try {
     const log = async (id: string, ...lines: object[]) => (await writeFile(join(dir, `${id}.jsonl`), lines.map(line => JSON.stringify(line)).join('\n') + '\n'), join(dir, `${id}.jsonl`))
@@ -628,7 +628,8 @@ test("who started the run that writes, as its log's first prompt says: an automa
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { automation: 'reply' } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom' } })
+    assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
