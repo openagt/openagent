@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { PullRequestState } from '@openagt/hooks'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card.js'
 
 // The parts and rows of a session's Activity panel (ActivityPanel), which the modules draw theirs with too.
 
@@ -16,9 +17,11 @@ export function ActivityPart({ name, children }: { name: string; children: React
 
 /**
  * A row of the Environment, as Claude Code's: its icon, what it names, and at its end what it
- * offers. Its hover says what the row is (`title`) and lights it.
+ * offers. Its hover lights it and says what the row is: in a few words, a tooltip (`title`); the
+ * whole of what the row cuts (a command, a comment: {@link HoverDetails}), a card beside the
+ * row (`details`), its top on the row's, on the panel's side toward the chat.
  */
-export function EnvironmentRow({ icon: Icon, title, end, children }: { icon: ComponentType<{ className?: string }>; title?: ReactNode; end?: ReactNode; children: ReactNode }) {
+export function EnvironmentRow({ icon: Icon, title, details, end, children }: { icon: ComponentType<{ className?: string }>; title?: ReactNode; details?: ReactNode; end?: ReactNode; children: ReactNode }) {
   const row = (
     <div className="-mx-1.5 flex h-8 min-w-0 items-center gap-3 rounded-md px-1.5 text-sm hover:bg-accent">
       <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -26,11 +29,20 @@ export function EnvironmentRow({ icon: Icon, title, end, children }: { icon: Com
       {end}
     </div>
   )
+  if (details !== undefined)
+    return (
+      <HoverCard>
+        <HoverCardTrigger render={row} />
+        <HoverCardContent side="left" align="start" sideOffset={12}>
+          {details}
+        </HoverCardContent>
+      </HoverCard>
+    )
   if (title === undefined) return row
   return (
     <Tooltip>
       <TooltipTrigger render={row} />
-      <TooltipContent className="whitespace-pre-line">{title}</TooltipContent>
+      <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{title}</TooltipContent>
     </Tooltip>
   )
 }

@@ -108,7 +108,7 @@ export function WorkRow({
                     <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
                   </span>
                 </TooltipTrigger>
-                <TooltipContent className="whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
+                <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
               </Tooltip>
               {/* Its checks, right after its number: a link of their own, beside the request's. */}
               {checksOf?.(pr)}
@@ -127,7 +127,7 @@ export function WorkRow({
               >
                 {name}
               </TooltipTrigger>
-              <TooltipContent className="whitespace-pre-line">{where}</TooltipContent>
+              <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{where}</TooltipContent>
             </Tooltip>
           )}
           {summary &&

@@ -3,12 +3,16 @@ import { Globe, Loader2, SquareTerminal } from 'lucide-react'
 import {
   ActivityPart,
   EnvironmentRow,
+  HoverDetails,
   NO_PROJECT,
   Panel,
   PanelGroup,
   PanelRow,
   PartDescription,
   StopTask,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   cn,
   formatAge,
   formatDateTime,
@@ -83,27 +87,46 @@ function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftPro
   const name = shortCommand(left.command)
   const label = refused !== null ? `Could not stop ${name}: ${refused}` : stopping ? `Stopping ${name}` : `Stop ${name}`
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={refused !== null ? label : stopping ? 'Stopping…' : 'Stop'}
-      aria-disabled={stopping || undefined}
-      onClick={event => {
-        event.stopPropagation()
-        event.preventDefault()
-        if (!stopping) void press()
-      }}
-      className={cn('focus-ring inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground aria-disabled:pointer-events-none', refused !== null && 'text-danger')}
-    >
-      {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-[11px] rounded-[3px] bg-current" />}
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            aria-disabled={stopping || undefined}
+            onClick={event => {
+              event.stopPropagation()
+              event.preventDefault()
+              if (!stopping) void press()
+            }}
+            className={cn('focus-ring inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground aria-disabled:pointer-events-none', refused !== null && 'text-danger')}
+          />
+        }
+      >
+        {stopping ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <span aria-hidden className="size-[11px] rounded-[3px] bg-current" />}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-80 wrap-anywhere">{refused !== null ? label : stopping ? 'Stopping…' : 'Stop'}</TooltipContent>
+    </Tooltip>
   )
 }
 
-/** What the pointer on a process says of it: its whole command, what it was started with, when, where it works, where it listens. */
-function processSaid(left: LeftProcess): string {
-  return [left.command, left.startedWith !== undefined && `Started with ${left.startedWith}`, `Started ${formatDateTime(left.startedAt)}`, left.cwd !== undefined && `In ${left.cwd}`, portsSaid(left), left.ownNetwork && 'In a network of its own: its ports cannot be opened from here'].filter(Boolean).join('\n')
+/** What the pointer on a process says of it, in its row's card: its whole command, then when it started, what with, where it works, where it listens. */
+function ProcessDetails({ left }: { left: LeftProcess }) {
+  const ports = [...new Set(left.ports.map(port => port.port))]
+  return (
+    <HoverDetails
+      command={left.command}
+      details={[
+        { name: 'Started', value: formatDateTime(left.startedAt) },
+        left.startedWith !== undefined && { name: 'Started with', value: left.startedWith, mono: true },
+        left.cwd !== undefined && { name: 'Folder', value: left.cwd, mono: true },
+        ports.length > 0 && { name: ports.length === 1 ? 'Port' : 'Ports', value: ports.join(', ') },
+        left.ownNetwork && { name: 'Network', value: 'Its own: its ports cannot be opened from here' },
+      ]}
+    />
+  )
 }
+
 
 /** A session's Activity part: the processes it left running, each with Open and Stop. Nothing when it left none. */
 export function LeftPart({ agentId }: UiRunProps) {
@@ -117,7 +140,7 @@ export function LeftPart({ agentId }: UiRunProps) {
         <EnvironmentRow
           key={`${left.pid}:${left.startTicks}`}
           icon={left.ports.length > 0 ? Globe : SquareTerminal}
-          title={processSaid(left)}
+          details={<ProcessDetails left={left} />}
           end={
             <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               {portsSaid(left) !== undefined && <span>{portsSaid(left)}</span>}
@@ -183,7 +206,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                 key={`${run.runId}:task:${task.id}`}
                 state={<SquareTerminal className="size-4 text-muted-foreground" aria-hidden />}
                 title={task.command !== undefined ? shortCommand(task.command) : (task.description ?? 'A background task')}
-                titleHint={[task.command, task.description].filter(Boolean).join('\n')}
+                {...(task.command !== undefined ? { details: <HoverDetails command={task.command} details={[task.description !== undefined && { name: 'For', value: task.description }]} /> } : {})}
                 meta={[session, 'its agent waits on it', `since ${formatAge(task.since)}`]}
                 href={href}
                 onClick={onClick}
@@ -199,7 +222,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                   className={cn(old && 'text-muted-foreground')}
                   state={left.ports.length > 0 ? <Globe className="size-4 text-muted-foreground" aria-hidden /> : <SquareTerminal className="size-4 text-muted-foreground" aria-hidden />}
                   title={<span className="font-mono text-xs">{shortCommand(left.command)}</span>}
-                  titleHint={processSaid(left)}
+                  details={<ProcessDetails left={left} />}
                   meta={[session, portsSaid(left), `started ${formatAge(left.startedAt)}`, ended]}
                   {...(old ? { before: <OldMark /> } : {})}
                   href={href}
