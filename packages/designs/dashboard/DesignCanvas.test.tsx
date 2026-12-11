@@ -48,6 +48,10 @@ describe('the canvas', () => {
     expect(frame.getAttribute('srcdoc')).toBe('<p>a.html</p>')
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
+    // React Flow's dots, closer: a 1px dot every 16 at 100%, both times the zoom.
+    const pattern = document.querySelector('pattern')!
+    expect(Number(pattern.getAttribute('width'))).toBeCloseTo(16 * 0.3373, 2)
+    expect(Number(pattern.querySelector('circle')!.getAttribute('r'))).toBeCloseTo(0.5 * 0.3373, 3)
     // 2680 wide in 1000, 48 around it.
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
@@ -70,13 +74,17 @@ describe('the canvas', () => {
   test('a drag pans, under one cover over every board while it lasts', async () => {
     show()
     const canvas = await screen.findByRole('application')
-    const before = (canvas.firstElementChild as HTMLElement).style.transform
+    const world = () => (canvas.querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    const dots = () => canvas.querySelector('pattern')!.getAttribute('x')
+    const before = world()
+    const dotsBefore = dots()
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
     canvas.setPointerCapture = () => {}
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 160, clientY: 130 })
-    expect((canvas.firstElementChild as HTMLElement).style.transform).not.toBe(before)
-    expect(canvas.querySelector(':scope > .absolute.inset-0')).toBeTruthy()
+    expect(world()).not.toBe(before)
+    expect(dots()).not.toBe(dotsBefore)
+    expect(canvas.querySelector('[data-pan-cover]')).toBeTruthy()
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 160, clientY: 130 })
-    expect(canvas.querySelector(':scope > .absolute.inset-0')).toBeNull()
+    expect(canvas.querySelector('[data-pan-cover]')).toBeNull()
   })
 })

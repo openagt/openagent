@@ -3,7 +3,7 @@ import { cn } from '@openagt/ui/module'
 import { boundsOf, type Design } from '../src/design.js'
 import { BoardFrame } from './BoardFrame.js'
 import type { CanvasAt } from './DesignCanvas.js'
-import { dotted } from './lib/dots.js'
+import { Dots, GROUND } from './Dots.js'
 import { fitView } from './lib/viewport.js'
 
 /**
@@ -30,8 +30,10 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
       ref={box}
       aria-hidden
       className={cn('pointer-events-none relative overflow-hidden', className)}
-      style={dotted(14)}
+      style={GROUND}
     >
+      {/* The canvas's dots at 100%, however small the boards are drawn: the same ground as the canvas's. */}
+      <Dots view={{ x: 0, y: 0, scale: 1 }} />
       {view &&
         design.boards.map(board => {
           const left = board.x * scale + view.x

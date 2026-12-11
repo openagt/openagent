@@ -3,8 +3,8 @@ import { Minus, Plus } from 'lucide-react'
 import { Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
 import { boundsOf, type Design } from '../src/design.js'
 import { BoardFrame } from './BoardFrame.js'
-import { dotGap, dotted, DOT_GAP } from './lib/dots.js'
-import { fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
+import { Dots, GROUND } from './Dots.js'
+import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the toolbar's
@@ -20,6 +20,13 @@ export interface CanvasAt {
   session?: string | undefined
   folder: string
 }
+
+/**
+ * The room a fit leaves around the boards: the boards and the titles above them stand in the middle
+ * of what the toolbar leaves, with room around: above them their titles' line, under them the
+ * toolbar's band (16 under it, 36 of its own).
+ */
+const FIT_ROOM = { top: FIT_PADDING + 20, right: FIT_PADDING, bottom: FIT_PADDING + 52, left: FIT_PADDING }
 
 /** How far a press may move and still be a click, not a drag. */
 const CLICK_SLOP = 3
@@ -76,7 +83,7 @@ export function DesignCanvas({
   }, [fitKey])
   useEffect(() => {
     if (size.w === 0 || size.h === 0) return
-    setViewState(was => (was === null || !moved.current ? fitView(bounds, size.w, size.h) : was))
+    setViewState(was => (was === null || !moved.current ? fitView(bounds, size.w, size.h, 1, FIT_ROOM) : was))
     // `boundsKey` says all of `bounds` that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.w, size.h, boundsKey, fitKey])
@@ -169,11 +176,12 @@ export function DesignCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      style={view ? dotted(dotGap(view.scale), view.x, view.y) : dotted(DOT_GAP)}
+      style={GROUND}
       className={cn('relative min-h-0 touch-none overflow-hidden select-none', panning ? 'cursor-grabbing' : 'cursor-grab', className)}
     >
       {view && (
         <>
+          <Dots view={view} />
           <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
             {design.boards.map(board => (
               <div key={board.file} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
@@ -213,7 +221,7 @@ export function DesignCanvas({
         </>
       )}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
-      {panning && <div className="absolute inset-0" />}
+      {panning && <div data-pan-cover className="absolute inset-0" />}
       {view && (
         <div data-canvas-tools className="absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline">
           {tools}
@@ -227,7 +235,7 @@ export function DesignCanvas({
           <Press label="Zoom in" onClick={() => middle(ZOOM_STEP)}>
             <Plus aria-hidden className="size-4" />
           </Press>
-          <Button variant="ghost" size="sm" onClick={() => setView(fitView(bounds, size.w, size.h))}>
+          <Button variant="ghost" size="sm" onClick={() => setView(fitView(bounds, size.w, size.h, 1, FIT_ROOM))}>
             Fit
           </Button>
         </div>

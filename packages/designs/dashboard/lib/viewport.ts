@@ -42,14 +42,18 @@ export function panBy(view: View, dx: number, dy: number): View {
   return { ...view, x: view.x + dx, y: view.y + dy }
 }
 
+/** The room a fit leaves on each side, in screen pixels: one number for all four, or each its own. */
+export type FitRoom = number | { top: number; right: number; bottom: number; left: number }
+
 /**
- * The view that shows the whole box, centred in a screen `width` by `height`, with `padding`
- * around it: never drawn bigger than `most` (a lone small board stays its size).
+ * The view that shows the whole box, centred in what a screen `width` by `height` leaves inside
+ * `room`: never drawn bigger than `most` (a lone small board stays its size).
  */
-export function fitView(box: Box, width: number, height: number, most = 1, padding = FIT_PADDING): View {
-  const room = (size: number) => Math.max(1, size - padding * 2)
-  const scale = clampScale(Math.min(room(width) / Math.max(1, box.w), room(height) / Math.max(1, box.h), most))
-  return { x: (width - box.w * scale) / 2 - box.x * scale, y: (height - box.h * scale) / 2 - box.y * scale, scale }
+export function fitView(box: Box, width: number, height: number, most = 1, room: FitRoom = FIT_PADDING): View {
+  const { top, right, bottom, left } = typeof room === 'number' ? { top: room, right: room, bottom: room, left: room } : room
+  const inner = { w: Math.max(1, width - left - right), h: Math.max(1, height - top - bottom) }
+  const scale = clampScale(Math.min(inner.w / Math.max(1, box.w), inner.h / Math.max(1, box.h), most))
+  return { x: left + (inner.w - box.w * scale) / 2 - box.x * scale, y: top + (inner.h - box.h * scale) / 2 - box.y * scale, scale }
 }
 
 /** What a turn of the wheel or a trackpad's gesture asks: a zoom by `factor`, or a pan by (dx, dy). */
