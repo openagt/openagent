@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -289,6 +289,37 @@ test("a call goes to the thread's run of the account it names, else starts one a
   assert.deepEqual(who(answersFor(read(ping), [elsewhere('brillout-agent')], 'this-box', SINCE)), [`new: ${url}`])
 })
 
+test("words naming two agents call both: each goes to its own run on the thread, else starts one; the caller's next words reach both; two that work as one account are one run", () => {
+  const url = 'https://github.com/o/r/issues/7'
+  const agents = ['brillout-agent', 'suleimansh-agent']
+  const read = (...words: ReturnType<typeof comment>[]) => parseThreads(answer([], [issue(7, { comments: { nodes: words } })]), { agents })
+  const both = comment('rom', '@suleimansh-agent and @brillout-agent, please check this', AFTER, 'OWNER', 'C-both')
+  assert.deepEqual(read(both)[0]!.calls.map(c => [c.seen, c.named]), [['C-both', 'suleimansh-agent'], ['C-both', 'brillout-agent']])
+  assert.deepEqual(named('@a-agent, @B-Agent and @a-agent again', ['a-agent', 'b-agent']), ['a-agent', 'b-agent'])
+  // No run on the thread: a new run as each.
+  assert.deepEqual(answersFor(read(both), [], 'this-box', SINCE).map(a => [who([a])[0], a.by, a.named, a.seen]), [
+    [`new: ${url}`, 'rom', 'suleimansh-agent', ['C-both']],
+    [`new: ${url}`, 'rom', 'brillout-agent', ['C-both']],
+  ])
+  // brillout-agent has a run there: it takes the words, and only suleimansh-agent's run is new.
+  const brillouts = forThreadAs('rb', url, 'brillout-agent')
+  assert.deepEqual(answersFor(read(both), [brillouts], 'this-box', SINCE).map(a => [who([a])[0], a.named, a.seen]), [
+    ['rb', undefined, ['C-both']],
+    [`new: ${url}`, 'suleimansh-agent', ['C-both']],
+  ])
+  // Both have one: each takes them, and the caller's next words, with no call, reach both.
+  const suleimanshs = forThreadAs('rs', url, 'suleimansh-agent')
+  const next = comment('rom', 'Mostly the tests.', '2026-10-19T11:01:00Z', 'OWNER', 'C-next')
+  assert.deepEqual(answersFor(read(both, next), [brillouts, suleimanshs], 'this-box', SINCE).map(a => [who([a])[0], reached(a)]), [
+    ['rb', ['C-both', 'C-next']],
+    ['rs', ['C-both', 'C-next']],
+  ])
+  // Both names work as one account for their writer: one run, told the words once.
+  const one = answersFor(read(both), [], 'this-box', SINCE, [], { resolve: () => 'rom-agent' })
+  assert.deepEqual(one.map(a => [who([a])[0], a.seen]), [[`new: ${url}`, ['C-both']]])
+  assert.equal(one[0]!.text.split('please check this').length, 2)
+})
+
 test("a thread no run is on, called with /agent and by an account's name: one run, the first caller's, as the account the last naming call names; two accounts named, a run as each (#2671)", () => {
   const url = 'https://github.com/o/r/issues/7'
   const read = (...words: ReturnType<typeof comment>[]) => parseThreads(answer([], [issue(7, { comments: { nodes: words } })]), { agents: ['brillout-agent', 'suleimansh-agent'] })
@@ -388,7 +419,7 @@ test("a new run is not started for a call an agent elsewhere took already, someo
         ],
       },
     }),
-    ['I_1'],
+    ['I_1 suleimansh-agent'],
   )
   assert.match(eyesArgs(['I_1', 'C_2']).at(-1)!, /nodes\(ids: \["I_1","C_2"\]\)/)
 
@@ -409,6 +440,38 @@ test("a new run is not started for a call an agent elsewhere took already, someo
     asked.length = 0
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
     assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_2']).at(-1)], 'the one taken elsewhere is known')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("words naming two agents, one of which has a run on the thread: that run's 👀 takes nothing from the other's new run; the other's own 👀 elsewhere does, and is not asked again", async () => {
+  const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
+  const dir = await mkdtemp(join(tmpdir(), 'replies-two-named-'))
+  try {
+    const url = 'https://github.com/o/r/issues/7'
+    const both = comment('rom', '@suleimansh-agent and @brillout-agent, please check this', AFTER, 'OWNER', 'C-both')
+    let on: [string, string][] = [['brillout-agent', '2026-10-19T11:00:05Z']]
+    const asked: string[][] = []
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[3]!.startsWith('query=mutation')) return '{}'
+      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [{ id: 'C-both', author: { login: 'rom' }, createdAt: AFTER, lastEditedAt: null, ...eyes(...on) }] } }))
+      return JSON.stringify(answer([], [issue(7, { comments: { nodes: [both] } })]))
+    }
+    let now = 1_000_000
+    const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
+    assert.deepEqual(who(await look()), ['rb', `new: ${url}`], "brillout-agent's 👀 is its own run's, here or elsewhere")
+    // suleimansh-agent's own 👀, an agent elsewhere took its call: no run starts here, and it is known, never asked again.
+    on = [...on, ['suleimansh-agent', '2026-10-19T11:00:35Z']]
+    const started = async () => (await look()).flatMap(one => ('for' in one ? [one.for] : []))
+    now += WHOLE_READ_EVERY_MS
+    assert.deepEqual(await started(), [])
+    now += WHOLE_READ_EVERY_MS
+    asked.length = 0
+    assert.deepEqual(await started(), [])
+    assert.deepEqual(asked, [])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
