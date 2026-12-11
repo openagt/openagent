@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { errorMessage } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import type { Board, Design } from './design.js'
+import { pickedOption, type Board, type Design } from './design.js'
 
 // What a built design says in the body of the pull request that built it: a link to the design on
 // the dashboard, for the team, and a picture of the board picked, which GitHub keeps itself, as an
@@ -25,9 +25,9 @@ const END = '<!-- /openagent:design -->'
 
 /** The design's part of a body: a link to it (its title alone out of a project), what was picked, then `picture`, a line of its own. */
 export function designSection(design: Design, link: string | undefined, picture: string | undefined): string {
-  const board = design.boards.find(each => each.file === design.picked)
+  const option = pickedOption(design)
   const title = link === undefined ? design.title : `[${design.title}](${link})`
-  return [START, `**Design:** ${title}${board ? ` · picked ${board.title}` : ''}`, ...(picture !== undefined ? ['', picture] : []), END].join('\n')
+  return [START, `**Design:** ${title}${option ? ` · picked ${option.title}` : ''}`, ...(picture !== undefined ? ['', picture] : []), END].join('\n')
 }
 
 /** `body` with `section` in place of the design's part it has, else after it. */
@@ -51,15 +51,16 @@ export async function describeInRequest({ pr, design, link, gh, picture }: { pr:
   const edit = async (section: string, attach: string[] = [], cwd = tmpdir()) => {
     await run(['pr', 'edit', pr, '--body', withSection(body, section), ...attach.flatMap(file => ['--attach', file])], cwd)
   }
-  const board = design.boards.find(each => each.file === design.picked)
+  const option = pickedOption(design)
+  const board = design.boards.find(each => each.file === option?.board)
   let missing: string | undefined
   if (board) {
     const dir = await mkdtemp(join(tmpdir(), 'designs-picture-'))
     try {
-      const file = `${board.file.replace(/\.html$/, '')}.png`
+      const file = `${option!.id.replace(/\.html$/, '')}.png`
       await writeFile(join(dir, file), await picture(board))
       // gh uploads the file and writes its address in place of the reference to it.
-      await edit(designSection(design, link, `![${board.title}](./${file})`), [`./${file}#${board.title.replace(/#/g, '')}`], dir)
+      await edit(designSection(design, link, `![${option!.title}](./${file})`), [`./${file}#${option!.title.replace(/#/g, '')}`], dir)
       return { edited: true, picture: 'attached' }
     } catch (err) {
       missing = errorMessage(err)
@@ -68,7 +69,7 @@ export async function describeInRequest({ pr, design, link, gh, picture }: { pr:
     }
   }
   try {
-    await edit(designSection(design, link, missing === undefined ? undefined : `_The picture of ${board!.title} is missing: it could not be attached._`))
+    await edit(designSection(design, link, missing === undefined ? undefined : `_The picture of ${option!.title} is missing: it could not be attached._`))
   } catch (err) {
     return { edited: false, error: errorMessage(err) }
   }

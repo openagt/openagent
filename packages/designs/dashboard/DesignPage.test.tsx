@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignPage } from './DesignPage.js'
 import { designsHost, listed } from './test-host.js'
+import type { Comment } from '../src/thread.js'
 
 afterEach(() => {
   cleanup()
@@ -40,5 +41,93 @@ describe('a design open', () => {
   test('a folder the project does not hold says so', async () => {
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_gone" />, designsHost(() => null))
     expect(await screen.findByText(/No such design in this project/)).toBeTruthy()
+  })
+})
+
+describe("a design's comments", () => {
+  // jsdom lays nothing out: the canvas is told it is 1000 by 600, as a ResizeObserver would.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe() {
+          this.told([{ contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        disconnect() {}
+      },
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const ASKED: Comment = {
+    id: 'c1',
+    kind: 'ask',
+    board: 'a.html',
+    state: 'dark',
+    at: [10, 10],
+    element: { label: 'button · Pay', selector: 'button#pay', rect: { x: 0, y: 0, w: 10, h: 10 } },
+    marks: [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [20, 20] }],
+    by: { name: 'Ana Lee' },
+    made: '2026-12-12T10:00:00.000Z',
+    text: 'Make the button green',
+    sessions: ['run-1'],
+    replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: A2 has it green.', agent: true, changed: ['a.html'] }],
+  }
+  const OWED: Comment = { ...ASKED, id: 'c2', text: 'And the total bolder', replies: [] }
+  const NOTE: Comment = { ...ASKED, id: 'c3', kind: 'note', text: 'Ask legal about the words', sessions: [], replies: [] }
+
+  test('Comments shows what is owed; the panel lists each thread as a card, the agent’s answer with the boards it changed, and a reply goes to the agent', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const host = designsHost(
+      (name, input) => {
+        if (name === 'design') return design
+        if (name === 'comments') return [ASKED, OWED, NOTE]
+        if (name === 'reply') return { ok: true, comment: { ...OWED, replies: [{ by: { name: 'Ana Lee' }, at: '2026-12-12T11:00:00.000Z', text: String(input['text']) }] }, sent: 'run-1' }
+        return null
+      },
+      [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
+    )
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    const open = await screen.findByRole('button', { name: /Comments\s*1 owed/ })
+    fireEvent.click(open)
+    const panel = await screen.findByRole('complementary', { name: 'Comments' })
+    expect(within(panel).getByRole('radio', { name: /All\s*3/ })).toBeTruthy()
+    expect(panel.textContent).toContain('Make the button green')
+    expect(panel.textContent).toContain('Done: A2 has it green.')
+    expect(panel.textContent).toContain('Changed A')
+    fireEvent.click(within(panel).getByRole('radio', { name: /Owed\s*1/ }))
+    expect(panel.textContent).not.toContain('Make the button green')
+    expect(panel.textContent).toContain('And the total bolder')
+    fireEvent.click(within(panel).getByRole('radio', { name: /Notes\s*1/ }))
+    expect(panel.textContent).toContain('Ask legal about the words')
+    fireEvent.click(within(panel).getByRole('radio', { name: /Owed/ }))
+    fireEvent.click(within(panel).getByRole('button', { name: /And the total bolder/ }))
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Reply to the agent' }), { target: { value: 'Bolder still' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send the reply' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'reply', { folder: '2026-12-11_cart', id: 'c2', text: 'Bolder still' }))
+  })
+
+  test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'gone' })
+    const startRun = vi.fn(async () => ({ ok: true as const, agentId: 'run-9' }))
+    const host = designsHost(
+      name => {
+        if (name === 'design') return design
+        if (name === 'comment') return { ok: true, comment: { ...OWED, id: 'c9', sessions: undefined }, start: { prompt: 'Ana commented on the design…', title: 'Design: Cart page options' } }
+        if (name === 'started') return { ok: true, comment: { ...OWED, id: 'c9', sessions: ['run-9'] } }
+        return null
+      },
+      [],
+      { startRun },
+    )
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    fireEvent.click(await screen.findByRole('button', { name: 'A · Side' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
+    const card = await screen.findByRole('dialog', { name: 'Ask the agent' })
+    expect(card.textContent).toMatch(/new session/i)
+    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Bigger' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(startRun).toHaveBeenCalledWith('p', 'Ana commented on the design…', { land: false, title: 'Design: Cart page options' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'started', { folder: '2026-12-11_cart', id: 'c9', session: 'run-9' }))
   })
 })

@@ -19,6 +19,7 @@ A word in the prompt picks what the scripted agent does:
 | `leave` | its coding agent leaves a small web server running and ends: the session's Activity panel and the Overview list it under Left running, with Open and Stop |
 | `scratch` | its coding agent keeps a log and a screenshot in its session's scratch folder (its `TMPDIR`): the Files pane shows them under Scratch, with the disk they take |
 | `design` | its coding agent puts a design with the designs command, its design.json first, then its four boards one by one: the session's Designs tab fills in, and the chat has the design's card; with `unfinished`, it waits for `<checkout>/.openagent/go` before its last board |
+| `commented on the design` | a person's ask from a design's canvas, as the designs plugin sends it: its coding agent puts a board beside the one asked about, the element asked about marked out in it, and answers in the comment's thread, all with the real designs command |
 | `refuse` | the host refuses it, and the page says why |
 | `agents` | its coding agent starts subagents of its own, one of which fails, and it keeps working until it is stopped; with `many`, more of them |
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |
@@ -38,7 +39,7 @@ calls them: what each flow leaves on disk, and what the reads then say. No brows
 The real dashboard, started by its built CLI on a throwaway home (`demo.ts`) and handed the
 distribution whose host scripts the runs (`distribution.ts`): a project "shop", its tickets,
 queue, logs, scheduled-agents and designs plugins switched on, with two skills of its own, two
-tickets, three designs (`demo-designs.ts`), a working, a waiting and a done run, a run writing a
+tickets, four designs (`demo-designs.ts`, one of them a page with controls of its own), a working, a waiting and a done run, a run writing a
 design, and the Logs, Automations and Designs pages; and a project "blog" to add from the picker,
 whose runs are scripted too, its plugins as a new project's.
 OpenAgent's own updates are scripted as well (`fake-updates.ts`): a git checkout with three commits

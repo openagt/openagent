@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DESIGN_FILE, DESIGNS_DIR, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, parseDesign, type DesignRead } from './design.js'
+import { owed, type Comment } from './thread.js'
 
 // The designs of a project, read from its data (`data`, the project's directory in the person's
 // folder): the page, the pane, the chat's card and the command all read them the same way.
@@ -29,7 +30,7 @@ export async function readDesign(data: string, folder: string): Promise<DesignRe
   const json = await readDesignFile(data, folder, DESIGN_FILE)
   if (json === undefined) return { folder, error: 'Its design.json is not written yet.', written }
   try {
-    return { folder, design: parseDesign(json), written }
+    return { folder, design: parseDesign(json), written, ...(await commentsCount(data, folder)) }
   } catch (err) {
     return { folder, error: err instanceof DesignError ? err.message : String(err), written }
   }
@@ -43,3 +44,15 @@ export async function readDesigns(data: string): Promise<DesignRead[]> {
 
 /** Whether design `folder` is there: its design.json, or a board of it, written. */
 export const isThere = (read: DesignRead): boolean => read.design !== undefined || Object.keys(read.written).length > 0
+
+/** How many comments a design has, and how many of its asks are owed an answer: none when it has none. */
+async function commentsCount(data: string, folder: string): Promise<Pick<DesignRead, 'comments'>> {
+  const json = await readFile(designPath(data, folder, 'comments.json'), 'utf8').catch(() => undefined)
+  if (json === undefined) return {}
+  try {
+    const comments = JSON.parse(json) as Comment[]
+    return Array.isArray(comments) && comments.length > 0 ? { comments: { all: comments.length, owed: comments.filter(owed).length } } : {}
+  } catch {
+    return {}
+  }
+}

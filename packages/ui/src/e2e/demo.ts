@@ -64,7 +64,7 @@ export interface DemoOptions {
   install?: 'checkout' | 'npm'
 }
 
-/** What the demo's project holds: two tickets, for the Tickets page, and three designs, for the Designs page. */
+/** What the demo's project holds: two tickets, for the Tickets page, and four designs, for the Designs page. */
 const SHOP_FILES: Record<string, string> = {
   'README.md': '# shop\n\nThe demo project: a small web shop.\n',
   // Two skills of its own, committed as a project keeps them: Settings › Skills lists them, and they are commands in the box.

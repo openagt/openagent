@@ -1,14 +1,21 @@
-import { nodeGitRunner } from '@openagt/git-branches'
+import { keepImage } from '@openagt/agent-driver'
+import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
+import { askPage, askSize, askText, replyText } from './ask.js'
+import { pickedElement } from './bridge.js'
+import { changeComment, commentId, readComments, writeComments } from './comments.js'
 import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Design, type DesignRead } from './design.js'
-import { isThere, readDesign, readDesignFile, readDesigns } from './read.js'
-import { pickBoard } from './write.js'
+import { shootBoard } from './picture.js'
+import { designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
+import { marksOf, stateOf, type Comment, type Writer } from './thread.js'
+import { designIn, pickBoard, writeDesignFile } from './write.js'
 
 // The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
-// session's Designs tab and the chat's cards read, cheap enough to poll, and the pick. Every design
-// is read from the project's data on this computer. What a caller sends is checked here, whatever
-// its type says: it comes from a page.
+// session's Designs tab and the chat's cards read, cheap enough to poll; the pick; and the
+// comments, an ask sent to the session that made the design. Every design is read from the
+// project's data on this computer. What a caller sends is checked here, whatever its type says: it
+// comes from a page.
 
 const isAgentId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
 
@@ -57,4 +64,174 @@ export const pick = act(async (host, input: { folder: string; board: string }): 
   )
   if (!written.ok) return written
   return picked ? { ok: true, design: picked } : { ok: false, error: refused ?? `No ${DESIGN_FILE} to pick in.` }
+})
+
+/** The longest a comment, or a reply, is. */
+const MAX_TEXT = 10_000
+
+/** A change of the project's data, one at a time per project; a design that is wrong said in words. */
+async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+  let value: T | undefined
+  let refused: string | undefined
+  const written = await withProjectData(
+    host.root,
+    async data => {
+      try {
+        value = await op(data)
+      } catch (err) {
+        if (!(err instanceof DesignError)) throw err
+        refused = err.message
+      }
+    },
+    { git: nodeGitRunner() },
+  )
+  if (!written.ok) return written
+  return refused !== undefined ? { ok: false, error: refused } : { ok: true, value: value as T }
+}
+
+/** Who writes: the caller on a machine shared by a team, else the person's own name and email in git. */
+async function writerOf(host: RpcHost): Promise<Writer> {
+  if (host.caller) return { name: host.caller.name ?? host.caller.login }
+  const git = nodeGitRunner()
+  const said = async (key: string) => (await git(['config', key], host.root).catch(() => '')).trim() || undefined
+  const [name, email] = await Promise.all([said('user.name'), said('user.email')])
+  return { name: name ?? email ?? 'Someone', ...(email !== undefined ? { email } : {}) }
+}
+
+/** What became of sending a comment to the agent: the session it went to; or the prompt of a session to start, the one that made the design being gone; or why it could not go. */
+export interface Sending {
+  /** The session it went to. */
+  sent?: string
+  /** No session of the design's is left: the page starts one with this. */
+  start?: { prompt: string; title: string }
+  /** Why it could not go to the session it was for. */
+  unsent?: string
+}
+
+/**
+ * Send `text` to the session the design's asks go to: the last one an ask of it went to that is
+ * still on this computer, else the one that made it. A session that ended goes on with it; when
+ * none is left, a new one is to be started with it, which the page does.
+ */
+async function send(host: RpcHost, design: Design, comments: readonly Comment[], text: string, images: string[]): Promise<Sending> {
+  const sent = comments
+    .flatMap(comment => (comment.sessions ?? []).map(session => ({ session, at: comment.replies.at(-1)?.at ?? comment.made })))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(each => each.session)
+  for (const session of [...new Set([...sent, ...(design.session !== undefined ? [design.session] : [])])]) {
+    if (!(await host.run(session).catch(() => undefined))) continue
+    try {
+      await host.say(session, { kind: 'message', text, ...(images.length > 0 ? { images } : {}) })
+      return { sent: session }
+    } catch (err) {
+      return { unsent: errorMessage(err) }
+    }
+  }
+  return { start: { prompt: text, title: `Design: ${design.title}` } }
+}
+
+/** A design's comments, the oldest first. */
+export const comments = read(async (host, input: { folder: string }): Promise<Comment[]> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return []
+  return readComments(await dataOf(host), input.folder)
+})
+
+/** What a comment is sent as. */
+export interface NewComment {
+  folder: string
+  kind: 'ask' | 'note'
+  board: string
+  text: string
+  at: [number, number]
+  state?: string
+  width?: number
+  element?: unknown
+  marks?: unknown
+}
+
+/**
+ * Make a comment on a board. An ask goes to the agent with a picture of the board as the person
+ * saw it, the element ringed and what they drew over it; a note wakes nobody.
+ */
+export const comment = act(async (host, input: NewComment): Promise<({ ok: true; comment: Comment } & Sending) | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return { ok: false, error: 'No such design.' }
+  const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
+  const kind = input.kind === 'note' ? 'note' : 'ask'
+  if (text === '') return { ok: false, error: kind === 'ask' ? 'Say what to change.' : 'The note says nothing.' }
+  const data = await dataOf(host)
+  const design = await designIn(data, input.folder).catch(() => undefined)
+  const board = design?.boards.find(each => each.file === input.board)
+  if (!design || !board) return { ok: false, error: 'No such board.' }
+  const at = Array.isArray(input.at) && input.at.every(n => typeof n === 'number' && Number.isFinite(n)) ? ([input.at[0], input.at[1]] as [number, number]) : ([0, 0] as [number, number])
+  const element = pickedElement(input.element)
+  const state = stateOf(input.state)
+  const now = new Date()
+  const made: Comment = {
+    id: commentId(now),
+    kind,
+    board: board.file,
+    ...(state !== undefined ? { state } : {}),
+    ...(board.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
+    at,
+    ...(element ? { element } : {}),
+    marks: marksOf(input.marks),
+    by: await writerOf(host),
+    made: now.toISOString(),
+    text,
+    replies: [],
+  }
+  // The picture, drawn before the comment is written: Chrome takes a moment, the project's lock none of it.
+  const shot = kind === 'ask' ? await pictureOf(data, input.folder, board, made).catch(() => undefined) : undefined
+  const picture = shot !== undefined ? `comments/${made.id}.png` : undefined
+  const written = await change(host, async at => {
+    if (shot !== undefined) await writeDesignFile(at, input.folder, picture!, shot)
+    const all = [...(await readComments(at, input.folder)), { ...made, ...(picture !== undefined ? { picture } : {}) }]
+    await writeComments(at, input.folder, all)
+    return all
+  })
+  if (!written.ok) return written
+  const saved = written.value.at(-1)!
+  if (kind === 'note') return { ok: true, comment: saved }
+  const kept = shot !== undefined ? await keepImage('image/png', shot).catch(() => undefined) : undefined
+  const sending = await send(host, design, written.value, askText(design, input.folder, saved, picture !== undefined ? designPath(data, input.folder, picture) : undefined), kept?.ok ? [kept.name] : [])
+  return { ok: true, ...(await noted(host, input.folder, saved, sending)) }
+})
+
+/** A picture of the board an ask is on, as the person saw it. */
+async function pictureOf(data: string, folder: string, board: Design['boards'][number], made: Comment): Promise<Buffer | undefined> {
+  const html = await readDesignFile(data, folder, board.file)
+  return html === undefined ? undefined : shootBoard(askPage(html, made), askSize(board, made))
+}
+
+/** The comment as it is once sent: the session it went to, noted on it. */
+async function noted(host: RpcHost, folder: string, comment: Comment, sending: Sending): Promise<{ comment: Comment } & Sending> {
+  const to = sending.sent
+  if (to === undefined) return { comment, ...sending }
+  const recorded = await change(host, data => changeComment(data, folder, comment.id, sentTo(to)))
+  return { comment: recorded.ok ? recorded.value : comment, ...sending }
+}
+
+const sentTo = (session: string) => (comment: Comment): Comment => ({ ...comment, sessions: [...(comment.sessions ?? []).filter(each => each !== session), session] })
+
+/** Reply in a comment's thread: on an ask, the agent is sent the reply, and owes an answer again. */
+export const reply = act(async (host, input: { folder: string; id: string; text: string }): Promise<({ ok: true; comment: Comment } & Sending) | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string') return { ok: false, error: 'No such comment.' }
+  const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
+  if (text === '') return { ok: false, error: 'The reply says nothing.' }
+  const by = await writerOf(host)
+  const written = await change(host, async data => {
+    const changed = await changeComment(data, input.folder, input.id, comment => ({ ...comment, replies: [...comment.replies, { by, at: new Date().toISOString(), text }] }))
+    return { changed, all: await readComments(data, input.folder), design: await designIn(data, input.folder) }
+  })
+  if (!written.ok) return written
+  const { changed, all, design } = written.value
+  if (changed.kind === 'note' || !design) return { ok: true, comment: changed }
+  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, replyText(design, input.folder, changed, text, by.name), []))) }
+})
+
+/** Note that a comment went to the session the page started for it, the one that made the design being gone. */
+export const started = act(async (host, input: { folder: string; id: string; session: string }): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isAgentId(input.session)) return { ok: false, error: 'No such comment.' }
+  const written = await change(host, data => changeComment(data, input.folder, input.id, sentTo(input.session)))
+  return written.ok ? { ok: true, comment: written.value } : written
 })

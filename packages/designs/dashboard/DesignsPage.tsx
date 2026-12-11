@@ -139,6 +139,12 @@ function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessio
             From the session <span className="text-foreground">{sessions[session] ?? session}</span>
           </p>
         )}
+        {design.comments && (
+          <p className="truncate text-xs text-muted-foreground">
+            {`${design.comments.all} comment${design.comments.all === 1 ? '' : 's'}`}
+            {design.comments.owed > 0 && <span className="font-medium text-warning">{` · ${design.comments.owed} owed an answer`}</span>}
+          </p>
+        )}
       </div>
     </a>
   )

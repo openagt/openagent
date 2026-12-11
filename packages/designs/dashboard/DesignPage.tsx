@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, Link2 } from 'lucide-react'
+import { Check, ChevronLeft, Link2, MessageCircle } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -18,10 +18,15 @@ import {
   useModuleHost,
   type ModuleAgent,
 } from '@openagt/ui/module'
-import { boardShort, statusWords, type DesignRead } from '../src/design.js'
+import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/design.js'
+import { owed } from '../src/thread.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
-import { sessionName } from './lib/list.js'
+import { CommentsPanel } from './CommentsPanel.js'
+import { useComments } from './lib/comments.js'
+import { commentSessions, sessionName, useAgent, useSessionNames } from './lib/list.js'
+import { useReach } from './lib/reach.js'
+import { statesOf, withStates } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
 
@@ -30,8 +35,10 @@ const READ_EVERY_MS = 3_000
 
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
- * where it stands, the session that made it and how many boards it has, a Pick… of its boards, and
- * Copy link. Read again every few seconds, so a design being written fills in.
+ * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
+ * options, and Copy link. Read again every few seconds, so a design being written fills in, and the
+ * agent's answers come. The boards' states are kept in the address, so Copy link opens the same
+ * view; an open comment shows its board in the state it was made on.
  */
 export function DesignPage({ projectId, folder }: { projectId: string; folder: string }) {
   const host = useModuleHost()
@@ -44,16 +51,29 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   )
   const made = read?.design
   const maker = made?.session
-  const { value: agent } = usePolled<ModuleAgent | undefined>(
-    maker === undefined ? null : async () => (await host.agents(projectId, { ids: [maker] }))[0],
-    undefined,
-    15_000,
-    [projectId, maker],
-    'previous',
-    runsAgain(projectId),
-  )
+  const agent = useAgent(host, projectId, maker, 15_000)
   const working = agent?.status === 'running'
   const back = () => host.backToPage('designs')
+  const thread = useComments(host, projectId, folder)
+  const { reach } = useReach(host, projectId, made, thread.comments)
+  const sessions = useSessionNames(host, projectId, [...(maker !== undefined ? [maker] : []), ...commentSessions(thread.comments)])
+  const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
+  const [focused, setFocused] = useState<string | undefined>(undefined)
+  const [panel, setPanel] = useState(false)
+  const focusedComment = thread.comments.find(comment => comment.id === focused)
+  // An open comment shows its board as it was when the comment was made.
+  const shownStates = focusedComment?.state !== undefined ? { ...states, [focusedComment.board]: focusedComment.state } : states
+  const onState = (file: string, said: string) => {
+    if (states[file] === said) return
+    const next = { ...states, [file]: said }
+    setStates(next)
+    host.adjustPage(undefined, withStates(window.location.search, next))
+  }
+  const focus = (id: string | undefined) => {
+    setFocused(id)
+    if (id !== undefined) setPanel(true)
+  }
+  const owedCount = thread.comments.filter(owed).length
 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
@@ -90,9 +110,16 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
               {boardsWords(read, working)}
             </span>
           </Crumb>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+            {made && (
+              <Button variant="outline" size="sm" aria-pressed={panel} onClick={() => setPanel(!panel)} className={cn(panel && 'bg-accent')}>
+                <MessageCircle aria-hidden className="size-3.5" />
+                <span className="max-sm:sr-only">Comments</span>
+                {owedCount > 0 ? <span className="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold text-warning">{owedCount} owed</span> : thread.comments.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{thread.comments.length}</span>}
+              </Button>
+            )}
             {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
-            <CopyLink href={new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href} />
+            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${Object.keys(states).length > 0 ? `?${withStates('', states)}` : ''}`} />
           </div>
         </>
       }
@@ -104,11 +131,20 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
           at={{ projectId, folder }}
           writing={working ? writingBoard(read)?.file : undefined}
           fitKey={`${projectId}/${folder}`}
+          comments={thread.comments}
+          sessions={sessions}
+          focused={focused}
+          onFocus={focus}
+          states={shownStates}
+          onState={onState}
+          onSend={thread.send}
+          reach={reach}
           className="flex-1"
         />
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
       )}
+      {made && panel && <CommentsPanel comments={thread.comments} design={made} sessions={sessions} open={focused} onOpen={setFocused} onReply={thread.reply} onClose={() => setPanel(false)} />}
     </Frame>
   )
 }
@@ -168,11 +204,11 @@ function PickMenu({ design, projectId, onPicked }: { design: DesignRead; project
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup value={made.picked ?? ''} onValueChange={value => void pick(String(value))}>
-            {made.boards.map(board => (
-              <DropdownMenuRadioItem key={board.file} value={board.file}>
-                <span className="min-w-0 flex-1 truncate">{board.title}</span>
-                <MenuTick on={made.picked === board.file} />
-                <span className="sr-only">{boardShort(board)}</span>
+            {choicesOf(made).map(option => (
+              <DropdownMenuRadioItem key={option.id} value={option.id}>
+                <span className="min-w-0 flex-1 truncate">{option.title}</span>
+                <MenuTick on={made.picked === option.id} />
+                <span className="sr-only">{boardShort(option)}</span>
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -193,7 +229,7 @@ function CopyLink({ href }: { href: string }) {
   return (
     <Button variant="outline" size="sm" onClick={copy}>
       {copied ? <Check aria-hidden className="size-3.5 text-success" /> : <Link2 aria-hidden className="size-3.5" />}
-      {copied ? 'Copied' : 'Copy link'}
+      <span className="max-sm:sr-only">{copied ? 'Copied' : 'Copy link'}</span>
     </Button>
   )
 }

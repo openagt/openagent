@@ -19,7 +19,11 @@ import {
   useModuleHost,
   type UiPaneProps,
 } from '@openagt/ui/module'
-import { statusWords, type DesignRead } from '../src/design.js'
+import { statusWords, type Design, type DesignRead } from '../src/design.js'
+import { CommentCard } from './CommentCard.js'
+import { useComments } from './lib/comments.js'
+import { commentSessions, useSessionNames } from './lib/list.js'
+import { useReach } from './lib/reach.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
@@ -80,17 +84,42 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
           <ArrowUpRight aria-hidden className="size-3.5" />
         </a>
       </PaneActions>
-      {made ? (
-        <DesignCanvas
-          design={made}
-          written={shown.written}
-          at={{ projectId, folder: shown.folder }}
-          writing={working ? writingBoard(shown)?.file : undefined}
-          fitKey={shown.folder}
-          className="flex-1"
-        />
-      ) : (
-        <PaneNote>{shown.error}</PaneNote>
+      {made ? <PaneCanvas key={shown.folder} projectId={projectId} read={shown} design={made} working={working} /> : <PaneNote>{shown.error}</PaneNote>}
+    </div>
+  )
+}
+
+/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread over the canvas. */
+function PaneCanvas({ projectId, read, design, working }: { projectId: string; read: DesignRead; design: Design; working: boolean }) {
+  const host = useModuleHost()
+  const thread = useComments(host, projectId, read.folder)
+  const { reach } = useReach(host, projectId, design, thread.comments)
+  const sessions = useSessionNames(host, projectId, [...(design.session !== undefined ? [design.session] : []), ...commentSessions(thread.comments)])
+  const [states, setStates] = useState<Record<string, string>>({})
+  const [focused, setFocused] = useState<string | undefined>(undefined)
+  const open = thread.comments.find(comment => comment.id === focused)
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      <DesignCanvas
+        design={design}
+        written={read.written}
+        at={{ projectId, folder: read.folder }}
+        writing={working ? writingBoard(read)?.file : undefined}
+        fitKey={read.folder}
+        comments={thread.comments}
+        sessions={sessions}
+        focused={focused}
+        onFocus={setFocused}
+        states={open?.state !== undefined ? { ...states, [open.board]: open.state } : states}
+        onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
+        onSend={thread.send}
+        reach={reach}
+        className="flex-1"
+      />
+      {open && (
+        <div className="absolute top-2 right-2 left-2 z-20 max-h-[calc(100%-5rem)] overflow-y-auto sm:left-auto sm:w-80">
+          <CommentCard comment={open} design={design} sessions={sessions} open onOpen={() => setFocused(undefined)} onReply={text => thread.reply(open.id, text)} />
+        </div>
       )}
     </div>
   )

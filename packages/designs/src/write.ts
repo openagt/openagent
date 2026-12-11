@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { boardShort, DESIGN_FILE, DesignError, designJson, designOf, parseDesign, type Design } from './design.js'
+import { boardShort, choicesOf, DESIGN_FILE, DesignError, designJson, designOf, parseDesign, type Design } from './design.js'
 import { designPath } from './read.js'
 
 // How a design's files are written in the project's data (`data`): whole, through a file beside it
@@ -8,7 +8,7 @@ import { designPath } from './read.js'
 // half of one.
 
 /** Write one file of a design's folder, whole, making the folder when it is new. */
-export async function writeDesignFile(data: string, folder: string, file: string, content: string): Promise<void> {
+export async function writeDesignFile(data: string, folder: string, file: string, content: string | Uint8Array): Promise<void> {
   const path = designPath(data, folder, file)
   await mkdir(dirname(path), { recursive: true })
   const draft = `${path}.${process.pid}.writing`
@@ -41,8 +41,8 @@ export function completeDesign(put: unknown, was: Design | undefined, writer: Wr
   const session = design.session ?? was?.session ?? writer.session
   const kept = !said && was ? { status: was.status, ...(was.picked !== undefined ? { picked: was.picked } : {}), ...(was.pr !== undefined ? { pr: was.pr } : {}) } : {}
   const merged: Design = { ...design, ...kept }
-  // A pick kept from before names a board this design may no longer have.
-  if (merged.picked !== undefined && !merged.boards.some(board => board.file === merged.picked)) {
+  // A pick kept from before names an option this design may no longer have.
+  if (merged.picked !== undefined && !choicesOf(merged).some(option => option.id === merged.picked)) {
     delete merged.picked
     if (merged.status === 'picked') merged.status = 'open'
   }
@@ -55,22 +55,23 @@ export function completeDesign(put: unknown, was: Design | undefined, writer: Wr
     ...(merged.picked !== undefined ? { picked: merged.picked } : {}),
     ...(merged.pr !== undefined ? { pr: merged.pr } : {}),
     boards: merged.boards,
+    ...(merged.options ? { options: merged.options } : {}),
   }
 }
 
-/** The board of a design a word names: its file, its file without `.html`, its title, or its short name ("D"), any case. */
-export function boardNamed(design: Design, word: string): string | undefined {
+/** The option of a design a word names: its id, its id without `.html`, its title, or its short name ("D"), any case. */
+export function optionNamed(design: Design, word: string): string | undefined {
   const asked = word.trim().toLowerCase()
-  const board = design.boards.find(each => [each.file, each.file.replace(/\.html$/, ''), each.title, boardShort(each)].some(name => name.toLowerCase() === asked))
-  return board?.file
+  const option = choicesOf(design).find(each => [each.id, each.id.replace(/\.html$/, ''), each.title, boardShort(each)].some(name => name.toLowerCase() === asked))
+  return option?.id
 }
 
-/** Pick one board of design `folder`: it is picked, and the design says so. Answers the design as written. */
+/** Pick one option of design `folder`: it is picked, and the design says so. Answers the design as written. */
 export async function pickBoard(data: string, folder: string, word: string): Promise<Design> {
   const design = await designIn(data, folder)
   if (!design) throw new DesignError(`design ${folder} has no ${DESIGN_FILE}`)
-  const picked = boardNamed(design, word)
-  if (picked === undefined) throw new DesignError(`${word} is none of the boards of design ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+  const picked = optionNamed(design, word)
+  if (picked === undefined) throw new DesignError(`${word} is none of the options of design ${folder}: ${choicesOf(design).map(option => option.id).join(', ')}`)
   const { pr: _built, ...rest } = design
   const next: Design = { ...rest, status: 'picked', picked }
   await writeDesignFile(data, folder, DESIGN_FILE, designJson(next))

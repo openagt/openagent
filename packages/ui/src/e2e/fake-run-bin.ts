@@ -34,10 +34,14 @@
 //             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
 //   "design"  the run's coding agent puts a design with the designs command, its design.json first,
 //             then its boards one by one, as the designs skill asks; with "unfinished", it waits for
-//             `<checkout>/.openagent/go` before its last board, so it is certainly still writing it.
+//             `<checkout>/.openagent/go` before its last board, so it is certainly still writing it;
+//   "commented on the design"  a person asked about a design from its canvas (`@openagt/designs`'s
+//             message): the coding agent puts a board answering it, beside the one asked about,
+//             and answers in the comment's thread, with the real designs command.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { FakeDriver, Told, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
@@ -377,9 +381,11 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (pictures) lastText = await showImages(prompt, log, checkout, extras, stop.signal)
     const scratches = prompt.includes('scratch') && !continued
     if (scratches) lastText = await keepScratch(prompt, log, id, extras)
-    const designs = prompt.includes('design') && !continued
+    const answers = ASKED.test(words(prompt))
+    if (answers) lastText = await answerComment(words(prompt), log, checkout, id, extras)
+    const designs = prompt.includes('design') && !continued && !answers
     if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
   } catch {
     status = 'failed'
   }
@@ -432,6 +438,54 @@ async function drawDesign(prompt: string, log: SessionLog, checkout: string, id:
     await log.record({ type: 'output', id: `toolu_board_${at}`, text: JSON.stringify({ ok: true, file: `${folder}/${board.file}` }) })
   }
   const said = `The design is ${folder}: today’s cart, then A with the summary on the side, B with a free shipping bar, and C with big pictures.`
+  await log.record({ type: 'text', text: said })
+  return said
+}
+
+/** The first line of a person's ask from a design's canvas: who, the design's title, its folder. */
+const ASKED = /commented on the design "(.*)" \(([^)]+)\):/
+
+/** The designs command, as a run finds it on its PATH: its package's own. */
+async function designsCommand(args: string[], cwd: string, id: string, stdin?: string): Promise<unknown> {
+  const bin = join(createRequire(import.meta.url).resolve('@openagt/designs/package.json'), '..', 'bin', 'designs')
+  return new Promise((resolve, reject) => {
+    const child = execFile(process.execPath, [bin, ...args], { cwd, env: { ...process.env, [AGENT_ID_ENV]: id } }, (err, out, said) => (err ? reject(new Error(`designs ${args.join(' ')}: ${said || err.message}`)) : resolve(JSON.parse(out))))
+    child.stdin?.end(stdin ?? '')
+  })
+}
+
+/**
+ * What the coding agent does with a person's ask from a design's canvas, as the designs skill asks:
+ * reads the design, puts a new board beside the one asked about, the element asked about marked
+ * out in it, and answers in the comment's thread. The real designs command does each.
+ */
+async function answerComment(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras): Promise<string> {
+  const [, , folder] = ASKED.exec(prompt)!
+  const comment = /designs answer \S+ (\S+) </.exec(prompt)?.[1] ?? ''
+  const file = /^Board: .*\((\S+\.html)\)/m.exec(prompt)?.[1] ?? ''
+  const selector = /^Element: .* \((.+)\)$/m.exec(prompt)?.[1]
+  await log.record(startEvent(prompt, extras))
+  const step = async (n: number, summary: string, args: string[], stdin?: string): Promise<{ ok?: boolean } & Record<string, unknown>> => {
+    const detail = `designs ${args.join(' ')}${stdin !== undefined ? ` < ${args[0] === 'answer' ? 'answer.md' : args[1]!.split('/').pop()}` : ''}`
+    await log.record({ type: 'action', label: 'Bash', detail, summary, id: `toolu_answer_${n}` })
+    const out = (await designsCommand(args, checkout, id, stdin)) as { ok?: boolean } & Record<string, unknown>
+    await log.record({ type: 'output', id: `toolu_answer_${n}`, text: JSON.stringify(out) })
+    return out
+  }
+  const shown = (await step(0, 'Read the design', ['show', folder!])) as { design: { title: string; boards: Array<{ file: string; title: string; x: number; y: number; w: number; h: number }> } & Record<string, unknown> }
+  const boards = shown.design.boards
+  const asked = boards.find(board => board.file === file) ?? boards[0]!
+  const html = await readFile(join(await projectDataDir(checkout), 'designs', folder!, asked.file), 'utf8')
+  // The answer: the element asked about made the page's loudest thing, a board of its own beside the one asked about.
+  const look = `<style>${selector ?? 'body'}{outline:3px solid #16a34a!important;outline-offset:4px;background:#dcfce7!important;color:#14532d!important}</style>`
+  const changed = html.replace(/<\/head>/i, `${look}</head>`)
+  const name = asked.file.replace(/\.html$/, '')
+  const next = { file: `${name}-2.html`, title: `${asked.title.split(' · ')[0]}2 · As asked`, x: Math.max(...boards.map(board => board.x + board.w)) + 120, y: asked.y, w: asked.w, h: asked.h }
+  const { boards: _boards, ...facts } = shown.design
+  await step(1, 'Put the design', ['put', `${folder}/design.json`], JSON.stringify({ ...facts, boards: [...boards.filter(board => board.file !== next.file), next] }, null, 2))
+  await step(2, `Put board ${next.title}`, ['put', `${folder}/${next.file}`], changed)
+  const said = `I put ${next.title.split(' · ')[0]} beside ${asked.title.split(' · ')[0]}: ${selector !== undefined ? 'the element you picked' : 'the board'} stands out now, in green, so it is the first thing seen.`
+  await step(3, 'Answer the comment', ['answer', folder!, comment], said)
   await log.record({ type: 'text', text: said })
   return said
 }
