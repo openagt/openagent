@@ -3,7 +3,7 @@
   "asked": "Suleiman Shahbari",
   "session": "2026-12-11T19-58-04-610Z",
   "made": "2026-12-11T20:03:30.641Z",
-  "status": "open",
+  "status": "picked",
   "boards": [
     {
       "file": "today.html",
@@ -45,5 +45,6 @@
       "w": 960,
       "h": 940
     }
-  ]
+  ],
+  "picked": "d.html"
 }
