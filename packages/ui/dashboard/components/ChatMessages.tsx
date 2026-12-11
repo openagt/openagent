@@ -320,16 +320,14 @@ const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.add
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
 // beside it on hover. A text not read as such things is shown as it was sent (`text`); none when it is the command.
-// Words the agent was handed before and has not cleared, said again as its ended session is woken for them, are no
-// news, no bubble: a small line says them, `Still owed: @suleimansh's comment on #2725 ↗`, linking to them; it takes
-// the place of the scheduler's line when the message brought nothing else.
+// Words the agent was handed before and has not cleared, said again as its ended session is woken for them, are not in
+// the bubble: the session's Owed on GitHub list names them. A wake for them alone has no bubble, and its line says so:
+// "Scheduler reminded about a comment still owed".
 
 export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   const items = news?.items.filter(item => item.kind !== 'owed') ?? []
-  const owed = news?.items.filter(item => item.kind === 'owed') ?? []
-  // A wake for owed words alone: their line is the message's.
-  const owedOnly = news !== undefined && items.length === 0
+  const owed = (news?.items.length ?? 0) - items.length
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {news !== undefined ? (
@@ -343,22 +341,16 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
       ) : (
         text.trim() !== `/${command}` && <MessageBox text={text} label="Message from the scheduler" />
       )}
-      {owed.length > 0 && !owedOnly && <StillOwed owed={owed} className="mt-1 pr-1" />}
-      <div className="mt-1 flex min-h-6 max-w-full items-center gap-2 pr-1 text-muted-foreground">
-        <div className="flex shrink-0 items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+      <div className="mt-1 flex h-6 max-w-full items-center gap-2 pr-1 text-muted-foreground">
+        <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
           {at !== undefined && <SaidAt at={at} />}
           <CopyMessage text={sentText(sent)} />
         </div>
-        {owedOnly ? (
-          <>
-            <StillOwed owed={owed} />
-            <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="The whole text the agent was sent" title="The whole text the agent was sent" className="shrink-0 hover:text-foreground">
-              <OpenChevron open={open} className="size-3.5 shrink-0" />
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
-            <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
+          <CalendarClock aria-hidden className="size-3.5 shrink-0" />
+          {news !== undefined && items.length === 0 ? (
+            <span>Scheduler reminded about {owed === 1 ? 'a comment' : `${owed} comments`} still owed</span>
+          ) : (
             <span>
               {started ? 'Scheduler started this session' : 'Scheduler'}
               {command !== undefined && (
@@ -368,9 +360,9 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
                 </>
               )}
             </span>
-            <OpenChevron open={open} className="size-3.5 shrink-0" />
-          </button>
-        )}
+          )}
+          <OpenChevron open={open} className="size-3.5 shrink-0" />
+        </button>
       </div>
       {open && (
         <div className="flex w-full max-w-[85%] min-w-0">
@@ -378,35 +370,6 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
         </div>
       )}
     </div>
-  )
-}
-
-/**
- * The small grey line of words the agent still owes: `Still owed: @suleimansh's comment on #2725 ↗`, each a link to
- * them, their words on its hover.
- */
-function StillOwed({ owed, className }: { owed: Extract<NewsItem, { kind: 'owed' }>[]; className?: string }) {
-  return (
-    <p className={cn('flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground', className)}>
-      <CalendarClock aria-hidden className="size-3.5 shrink-0" />
-      <span>Still owed:</span>
-      {owed.map((item, at) => {
-        const what = `@${item.login}'s ${item.of === 'comment' || item.of === 'line comment' || item.of === 'review' ? `${item.of} on` : item.of} ${item.place.label}`
-        const words = [item.place.path, item.body].filter(part => part !== undefined && part !== '').join('\n')
-        return (
-          <span key={at} className="min-w-0 [overflow-wrap:anywhere]">
-            {item.place.url !== undefined ? (
-              <a href={item.place.url} target="_blank" rel="noreferrer" title={words || undefined} className="hover:text-foreground hover:underline">
-                {what} ↗
-              </a>
-            ) : (
-              <span title={words || undefined}>{what}</span>
-            )}
-            {at < owed.length - 1 && ','}
-          </span>
-        )
-      })}
-    </p>
   )
 }
 
