@@ -89,6 +89,13 @@ function entryWords(entry: UiSaidEntry): string {
   return entry.share !== undefined ? `${entry.words}, ${Math.round(entry.share)}% used` : entry.words
 }
 
+/**
+ * The button takes the message box's lit edge and shadow whenever the box has them (`BOX`,
+ * Composer.tsx): the two read as one card (#2714). Its own focus and its own open menu do not light it.
+ */
+const LIT_WITH_BOX =
+  'group-has-[[data-slot=message-box]:focus-within]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]:focus-within]/composer:shadow-(--box-shadow-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:shadow-(--box-shadow-lit)'
+
 export function BoxMenu({
   setup,
   controls,
@@ -148,7 +155,8 @@ export function BoxMenu({
     </>
   )
   const buttonClass = cn(
-    'focus-ring inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card pr-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground max-md:h-9',
+    'focus-ring inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card pr-2 text-sm text-muted-foreground transition-[color,background-color,border-color,box-shadow] duration-180 hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[popup-open]:bg-accent data-[popup-open]:text-foreground max-md:h-9',
+    LIT_WITH_BOX,
     agentPicks || project ? 'pl-1' : 'pl-2',
   )
   const label = words ? `Session setup: ${words}` : 'Session setup'
