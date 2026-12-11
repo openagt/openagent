@@ -52,8 +52,9 @@ describe("a session's earlier pull requests", () => {
     expect(within(second!).getByText('40 lines added')).toBeTruthy()
     // A draft's mark is grey, as a single request's is.
     expect(second!.querySelector('svg')!.getAttribute('class')).toContain('text-muted-foreground')
-    await waitFor(() => expect(within(first!).getByRole('button', { name: 'Merge PR' })).toBeTruthy())
-    expect(within(second!).getByRole('button', { name: 'Merge PR' })).toBeTruthy()
+    // Each has its steps in its chevron's menu, named by the next one.
+    await waitFor(() => expect(within(first!).getByRole('button', { name: 'Next steps: Merge PR' })).toBeTruthy())
+    expect(within(second!).getByRole('button', { name: 'Next steps: Merge PR' })).toBeTruthy()
     expect(asked.map(on => on.pr).sort()).toEqual([2515, 2516])
   })
 
@@ -63,10 +64,10 @@ describe("a session's earlier pull requests", () => {
       { number: 2519, url: url(2519), state: 'open', diff: { additions: 7, deletions: 1 } },
     ])
     const [merged, open] = rows()
-    await waitFor(() => expect(within(open!).getByRole('button', { name: 'Merge PR' })).toBeTruthy())
+    await waitFor(() => expect(within(open!).getByRole('button', { name: 'Next steps: Merge PR' })).toBeTruthy())
     expect(merged!.querySelector('svg')!.getAttribute('class')).toContain('text-merged')
     expect(within(merged!).getByText('329 lines added, 59 removed')).toBeTruthy()
-    expect(within(merged!).queryByRole('button', { name: 'Merge PR' })).toBeNull()
+    expect(within(merged!).queryByRole('button', { name: /Merge PR/ })).toBeNull()
     expect(asked.map(on => on.pr)).toEqual([2519])
   })
 

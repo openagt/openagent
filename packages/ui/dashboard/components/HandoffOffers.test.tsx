@@ -114,7 +114,7 @@ describe('the next step of a session', () => {
         </ModulesContext.Provider>,
       )
     draw('activity')
-    const chevron = await screen.findByRole('button', { name: 'Next steps' })
+    const chevron = await screen.findByRole('button', { name: 'Next steps: Fix conflict' })
     expect(chevron.getAttribute('title')).toBe('Fix conflict, and more')
     expect(screen.queryByRole('button', { name: 'Fix conflict' })).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1)

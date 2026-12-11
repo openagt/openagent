@@ -468,7 +468,7 @@ export function HandoffOffers({ projectId, agentId, repo, pr, again }: { project
           menu(
             <DropdownMenuTrigger
               type="button"
-              aria-label="Next steps"
+              aria-label={`Next steps: ${labelOf(first)}`}
               title={`${labelOf(first)}${choices.length > 1 ? ', and more' : ''}`}
               data-next-step
               {...step}
