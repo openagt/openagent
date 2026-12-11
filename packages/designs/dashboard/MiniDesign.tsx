@@ -32,7 +32,7 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
       className={cn('pointer-events-none relative overflow-hidden', className)}
       style={GROUND}
     >
-      {/* The canvas's dots, as big and as far apart as on the canvas, their tile where the boards' origin is. */}
+      {/* The canvas's dots at the picture's zoom, as the canvas draws them at that zoom. */}
       {view && <Dots view={view} />}
       {view &&
         design.boards.map(board => {

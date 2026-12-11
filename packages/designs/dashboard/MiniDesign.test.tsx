@@ -31,7 +31,7 @@ const DESIGN = {
   ],
 }
 
-test("a card's picture has the canvas's dots, a 1px dot every 16 on the screen, their tile where its boards' origin is", () => {
+test("a card's picture has the canvas's dots at its own zoom, kept to 50%'s look below it, their tile where its boards' origin is", () => {
   const { container } = renderWithHost(
     <MiniDesign design={DESIGN} written={{}} at={{ projectId: 'p', folder: '2026-12-11_cart' }} />,
     designsHost(() => null),
@@ -41,8 +41,9 @@ test("a card's picture has the canvas's dots, a 1px dot every 16 on the screen, 
   const board = container.querySelector<HTMLElement>('[style*="left"]')!
   expect(parseFloat(board.style.width)).toBeCloseTo(1280 * scale, 3)
   const pattern = container.querySelector('pattern')!
-  expect(pattern.getAttribute('width')).toBe('16')
-  expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.5')
-  expect(Number(pattern.getAttribute('x'))).toBeCloseTo(parseFloat(board.style.left) % 16, 3)
-  expect(Number(pattern.getAttribute('y'))).toBeCloseTo(parseFloat(board.style.top) % 16, 3)
+  // Drawn at 14%: the dots as the canvas has them at 50%, a 0.5px dot every 8.
+  expect(pattern.getAttribute('width')).toBe('8')
+  expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.25')
+  expect(Number(pattern.getAttribute('x'))).toBeCloseTo(parseFloat(board.style.left) % 8, 3)
+  expect(Number(pattern.getAttribute('y'))).toBeCloseTo(parseFloat(board.style.top) % 8, 3)
 })

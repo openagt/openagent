@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DOT_GAP, DOT_RADIUS, dotOffset } from '../Dots.js'
+import { dotPattern } from '../Dots.js'
 import { clampScale, fitView, MAX_SCALE, MIN_SCALE, panBy, percent, wheelAsk, zoomAt } from './viewport.js'
 
 const wheel = (deltaY: number, more: Partial<{ deltaX: number; deltaMode: number; ctrlKey: boolean; metaKey: boolean }> = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, ...more })
@@ -42,12 +42,19 @@ describe('the canvas’s pan and zoom', () => {
   })
 })
 
-test('the dots are a 1px dot every 16 pixels of the screen at every zoom, their tile on the world origin wherever the view puts it', () => {
-  expect([DOT_GAP, DOT_RADIUS]).toEqual([16, 0.5])
-  expect(dotOffset({ x: 0, y: 0, scale: 1 })).toEqual({ x: 0, y: 0 })
-  expect(dotOffset({ x: 45, y: -30, scale: 2 })).toEqual({ x: 13, y: -14 })
-  // A zoom at the cursor moves the origin, and the dots with it, by no more than it moved.
-  expect(dotOffset({ x: 100.5, y: 3, scale: 0.23 })).toEqual({ x: 4.5, y: 3 })
+test("the dots are React Flow's between 50% and 200%: a 1px dot every 16 of the canvas, both times the zoom, moved by the pan", () => {
+  expect(dotPattern({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 16, radius: 0.5, x: 0, y: 0 })
+  expect(dotPattern({ x: 45, y: -30, scale: 2 })).toEqual({ gap: 32, radius: 1, x: 13, y: -30 })
+  expect(dotPattern({ x: 21, y: 3, scale: 0.5 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: 3 })
+  const at94 = dotPattern({ x: 0, y: 0, scale: 0.94 })
+  expect(at94.gap).toBeCloseTo(15.04)
+  expect(at94.radius).toBeCloseTo(0.47)
+})
+
+test('past 50% and 200% the dots keep the look they have there, and still move with the pan', () => {
+  expect(dotPattern({ x: 21, y: -3, scale: 0.2 })).toEqual({ gap: 8, radius: 0.25, x: 5, y: -3 })
+  expect(dotPattern({ x: 0, y: 0, scale: 0.02 })).toMatchObject({ gap: 8, radius: 0.25 })
+  expect(dotPattern({ x: 70, y: 0, scale: 4 })).toEqual({ gap: 32, radius: 1, x: 6, y: 0 })
 })
 
 test('a fit with a room of its own on each side centres the boards in what the room leaves', () => {
