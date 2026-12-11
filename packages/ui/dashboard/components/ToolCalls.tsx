@@ -690,20 +690,35 @@ export function stepsImages(steps: readonly ToolStep[]): KeptImage[] {
 }
 
 /**
+ * Shows a picture of the agent's steps large, over the page. The chat holds the picture shown
+ * (`StepPictureViewer`), not the row its tile is in: when a turn ends its steps fold behind its
+ * line, and a picture someone has open stays open.
+ */
+const ShowStepPicture = createContext<(picture: StepImage) => void>(() => {})
+
+/** The large view of the pictures of the steps under it: one picture at a time, open until it is closed. */
+export function StepPictureViewer({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState<StepImage | null>(null)
+  return (
+    <ShowStepPicture.Provider value={setShown}>
+      {children}
+      <ImageViewer src={shown?.src} name={shown?.label} onOpenFile={shown?.openFile} onClose={() => setShown(null)} />
+    </ShowStepPicture.Provider>
+  )
+}
+
+/**
  * The images the steps of a row read or made, under it, as T3 Code shows one: each 230px wide at
  * most, the newest last. A click shows one large, its file's name under it.
  */
 function StepPictures({ pictures }: { pictures: readonly StepImage[] }) {
-  const [shown, setShown] = useState<StepImage | null>(null)
+  const show = useContext(ShowStepPicture)
   return (
-    <>
-      <ul aria-label="Images" className="mt-1 mb-2 flex flex-wrap gap-2 pl-6.5">
-        {pictures.map(picture => (
-          <StepPicture key={picture.name} picture={picture} onOpen={() => setShown(picture)} />
-        ))}
-      </ul>
-      <ImageViewer src={shown?.src} name={shown?.label} onOpenFile={shown?.openFile} onClose={() => setShown(null)} />
-    </>
+    <ul aria-label="Images" className="mt-1 mb-2 flex flex-wrap gap-2 pl-6.5">
+      {pictures.map(picture => (
+        <StepPicture key={picture.name} picture={picture} onOpen={() => show(picture)} />
+      ))}
+    </ul>
   )
 }
 
@@ -726,16 +741,13 @@ function StepPicture({ picture, onOpen }: { picture: StepImage; onOpen: () => vo
  * at its line's end, the newest last. A click shows one large, its file's name under it.
  */
 function StepImages({ pictures }: { pictures: readonly StepImage[] }) {
-  const [shown, setShown] = useState<StepImage | null>(null)
+  const show = useContext(ShowStepPicture)
   return (
-    <>
-      <span role="group" aria-label="Images" className="-my-1 flex items-center gap-1">
-        {pictures.map(picture => (
-          <StepThumbnail key={picture.name} picture={picture} onOpen={() => setShown(picture)} />
-        ))}
-      </span>
-      <ImageViewer src={shown?.src} name={shown?.label} onOpenFile={shown?.openFile} onClose={() => setShown(null)} />
-    </>
+    <span role="group" aria-label="Images" className="-my-1 flex items-center gap-1">
+      {pictures.map(picture => (
+        <StepThumbnail key={picture.name} picture={picture} onOpen={() => show(picture)} />
+      ))}
+    </span>
   )
 }
 
