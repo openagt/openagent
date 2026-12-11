@@ -61,10 +61,9 @@ export type CalledAs = { ok: true; login: string } | { ok: false; why: string }
  * `@` and the login of one of OpenAgent's accounts, `named`). On a machine shared by a team: the
  * account they named when it is a teammate's, theirs or another's (brillout's `@suleimansh-agent`
  * works as suleimansh-agent, and is brillout's session all the same), else the agent account they
- * added in Settings › Accounts, the one they picked for their runs when they added several; why no
- * run starts for someone not on the team, or who named none and has no account of their own here.
- * While Team mode is off, the account they named; none when they named none: the run works as the
- * account runs use.
+ * added in Settings › Accounts, the one they picked for their runs when they added several, else
+ * none: the project's agent, the account runs use. Why no run starts for someone not on the team.
+ * While Team mode is off, the account they named; none when they named none: the project's agent.
  */
 export async function calledAs(writer: string, where: { named?: string; team?: string; root?: string; picks?: string } = {}): Promise<CalledAs | undefined> {
   const team = await readTeam(where.team ?? teamPath(process.env))
@@ -80,8 +79,7 @@ export async function calledAs(writer: string, where: { named?: string; team?: s
   const picked = picks.runsFor[caller.login.toLowerCase()]
   const choose = (among: readonly string[], wanted: string | undefined) => (wanted !== undefined ? among.find(one => sameLogin(one, wanted)) : undefined)
   const login = choose(teammates, where.named) ?? choose(own, picked) ?? own[0]
-  if (login === undefined) return { ok: false, why: `@${caller.login} has no GitHub account for their agents on this OpenAgent: no run was started. Add one in Settings › Accounts, then write /agent again.` }
-  return { ok: true, login }
+  return login !== undefined ? { ok: true, login } : undefined
 }
 
 /**

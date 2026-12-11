@@ -116,7 +116,7 @@ test('what has no person behind it works as no teammate’s own account: the own
   assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))
 
-test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their runs’ pick among several; someone on no team, or with no account of their own who named none, gets why; off with none named, none', async () => {
+test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their runs’ pick among several, else none, the project’s agent; someone on no team gets why', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
   try {
     const root = join(dir, 'accounts')
@@ -138,10 +138,8 @@ test('a run someone called for on GitHub works as the account their call named, 
     assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent' }, "a teammate's named: theirs, in a run of the caller's")
     assert.deepEqual(await calledAs('brillout', { ...where, named: 'left-agent' }), { ok: true, login: 'brillout-agent-2' }, "one of someone no longer on the team: their own")
     assert.deepEqual(await calledAs('rom', { ...where, named: 'shared-agent' }), { ok: true, login: 'shared-agent' }, 'with no account of their own, a teammate’s they named')
-    // Rom is on the team with no account of his: naming none, one shared with the team is not his to answer as.
-    const rom = await calledAs('rom', where)
-    assert.equal(rom?.ok, false)
-    assert.match(rom && !rom.ok ? rom.why : '', /@rom has no GitHub account for their agents on this OpenAgent: no run was started\. Add one in Settings › Accounts/)
+    // Rom is on the team with no account of his: naming none, one shared with the team is not his to answer as; the project's agent is.
+    assert.equal(await calledAs('rom', where), undefined)
     const stranger = await calledAs('passer-by', where)
     assert.match(stranger && !stranger.ok ? stranger.why : '', /@passer-by is not on the team of this OpenAgent/)
   } finally {

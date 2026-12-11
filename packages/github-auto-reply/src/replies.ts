@@ -76,10 +76,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * by a team (Team mode), it works as the account the call named when it is a teammate's
  * (brillout's `@suleimansh-agent` works as suleimansh-agent, in brillout's session); else as the agent account of the person who called the agent (the
  * last call's writer): the one they added in Settings › Accounts, the one they picked for their runs
- * when they added several. Someone not on the team, or who named none and has no account of their
- * own here, starts no run, and nothing is put on the thread: there is no agent account of theirs to
- * say it with. A run continued for a thread goes on as the account it worked as. Off, a run works as
- * the account the call named, else as the account runs use.
+ * when they added several; else as the project's agent, the account runs use. Someone not on the
+ * team starts no run, and nothing is put on the thread. A run continued for a thread goes on as the
+ * account it worked as. Off, a run works as the account the call named, else as the account runs use.
  *
  * What counts, of a maintainer's words only: a person who can write to the repository, GitHub's
  * owner, member or collaborator, when written or last edited. One that carries the 🤖 line, or the

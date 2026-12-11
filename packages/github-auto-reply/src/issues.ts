@@ -32,10 +32,10 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, 
  * (the row's cap is held), and an agent elsewhere may take it meanwhile. What the question last
  * answered, and when the last read found none, are a cache in the clone's own `.git` folder.
  *
- * Whoever opened an issue is its run's caller, as a call's writer is for `reply`: on a machine shared
- * by a team, a teammate with an agent account here has their own agent answer it, on their accounts
- * ({@link calledAs}). Anyone else's issue, and a teammate's who has no agent account here, is
- * answered by the project's own agent, as the account runs use.
+ * Whoever opened an issue is its run's caller, as a call's writer is for `reply`, and the run is
+ * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
+ * answer it, on their accounts ({@link calledAs}); a teammate with none, the project's own agent, as
+ * the account runs use. Anyone else's issue is answered by the project's agent, in no one's run.
  *
  * While a run answers its issue, the issue is that run's: update-tickets, which brings new issues
  * across as tickets too, makes none for it ({@link answering}), or the two write one each (#2610).
@@ -178,7 +178,7 @@ export async function listNewIssues(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
-    /** The account an issue's opener's run works as ({@link calledAs}): none off a team. */
+    /** The account an issue's opener's run works as ({@link calledAs}): none for the project's agent. */
     calledAs?: (opener: string) => Promise<CalledAs | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
@@ -206,7 +206,8 @@ export async function listNewIssues(
       const key = by.toLowerCase()
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
       const called = await asked.get(key)!
-      return called?.ok ? { ...issue, by, gitAccount: called.login } : issue
+      if (called === undefined) return { ...issue, by }
+      return called.ok ? { ...issue, by, gitAccount: called.login } : issue
     }),
   )
 }
