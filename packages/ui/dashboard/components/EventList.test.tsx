@@ -1673,6 +1673,25 @@ describe('EventList finished turns', () => {
     expect(screen.getAllByRole('button', { name: 'Open chart.png' })).toHaveLength(1)
   })
 
+  test('a picture of its steps someone has open stays open when the turn ends and its steps fold behind its line', async () => {
+    const chart = `${'c'.repeat(64)}.png`
+    const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    const events = [...turn.slice(0, 3), made, ...turn.slice(3, 6)]
+    const { rerender } = render(<EventList events={events} working stick={false} />)
+    fireEvent.click(within(screen.getByRole('list', { name: 'Images' })).getByRole('button', { name: 'Open chart.png' }))
+    expect((await screen.findByRole('dialog', { name: 'Image' })).querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
+    rerender(<EventList events={[...events, settled(131)]} stick={false} />)
+    // The steps are behind the line now (the page under the picture is hidden from a screen reader), the picture still over the page.
+    expect(screen.getByRole('button', { name: 'Worked for 2m 11s', hidden: true })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'Images', hidden: true })).toBeNull()
+    const large = screen.getByRole('dialog', { name: 'Image' })
+    expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
+    // Its close still closes it.
+    fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
+  })
+
   test('where the agent used its browser is behind the line with its other steps; in a turn still going on it stays shown', () => {
     const looked = (seconds: number): RunEvent => ({ kind: 'screen', url: 'http://127.0.0.1:1/?t=x', label: `browser · localhost:3000/${seconds}`, at: at(seconds) })
     const browsing = [prompt('go', 0), said('Looking at it.', 5), looked(20), ran('one', 30), looked(40), said('All done.', 130)]

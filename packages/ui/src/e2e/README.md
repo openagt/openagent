@@ -15,7 +15,7 @@ A word in the prompt picks what the scripted agent does:
 | `hold` | waits for `<checkout>/.openagent/go` before its first turn, so it is certainly still working |
 | `commit` | commits a file, so its branch holds work to push |
 | `edit` | reads the checkout's README.md and adds a line to it: an opened step says the file by its path in the project, and "Open diff" shows the change |
-| `images` | makes logo.svg and chart.png in its checkout, reads a screenshot it then deletes, and names the images in its reply, beside a badge on the web and OpenAgent's marks of Claude Code and Codex |
+| `images` | makes logo.svg and chart.png in its checkout, reads a screenshot it then deletes, and names the images in its reply, beside a badge on the web and OpenAgent's marks of Claude Code and Codex; with `unfinished`, it waits for `<checkout>/.openagent/go` before its reply |
 | `leave` | its coding agent leaves a small web server running and ends: the session's Activity panel and the Overview list it under Left running, with Open and Stop |
 | `scratch` | its coding agent keeps a log and a screenshot in its session's scratch folder (its `TMPDIR`): the Files pane shows them under Scratch, with the disk they take |
 | `design` | its coding agent puts a design with the designs command, its design.json first, then its four boards one by one: the session's Designs tab fills in, and the chat has the design's card; with `unfinished`, it waits for `<checkout>/.openagent/go` before its last board |

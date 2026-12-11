@@ -28,7 +28,8 @@
 //   "images"  the run's coding agent makes two images in the checkout, logo.svg and chart.png, with
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, beside a badge on the web and
-//             OpenAgent's marks of Claude Code and Codex;
+//             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
+//             `<checkout>/.openagent/go` before its reply, so its turn is certainly still going on;
 //   "scratch" the run's coding agent keeps a log and a screenshot in its session's scratch folder,
 //             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
 //   "design"  the run's coding agent puts a design with the designs command, its design.json first,
@@ -159,9 +160,10 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" v
 
 /**
  * What an `images` run's coding agent does: makes logo.svg and chart.png in the checkout with one
- * command, reads a screenshot it then deletes, and names the images in its reply.
+ * command, reads a screenshot it then deletes, and names the images in its reply; with
+ * `unfinished`, its reply waits for `go` in the run's own folder.
  */
-async function showImages(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras): Promise<string> {
+async function showImages(prompt: string, log: SessionLog, checkout: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
   await log.record(startEvent(prompt, extras))
   const make = "cat > logo.svg <<'EOF'\n<svg …/>\nEOF\npython3 /tmp/chart.py chart.png"
   await log.record({ type: 'action', label: 'Bash', detail: 'cat > logo.svg <<\'EOF\' <svg …/> EOF python3 /tmp/chart.py chart.png', whole: make, summary: 'Make the logo and the chart', id: 'toolu_make' })
@@ -174,6 +176,13 @@ async function showImages(prompt: string, log: SessionLog, checkout: string, ext
   await log.record({ type: 'action', label: 'Read', detail: shot, id: 'toolu_look' })
   await log.record({ type: 'output', id: 'toolu_look', text: '', seen: [{ mediaType: 'image/png', data: (await readFile(shot)).toString('base64') }] })
   await rm(shots, { recursive: true, force: true })
+  if (prompt.includes('unfinished')) {
+    while (!signal.aborted && !(await exists(join(checkout, OPENAGENT_DIR, 'go')))) {
+      if (!(await exists(checkout))) return ''
+      await sleep(50)
+    }
+    if (signal.aborted) return ''
+  }
   const said = [
     'I made both images. By their whole paths:',
     '',
@@ -364,7 +373,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     const edits = prompt.includes('edit') && !continued
     if (edits) lastText = await editReadme(prompt, log, checkout, extras)
     const pictures = prompt.includes('images') && !continued
-    if (pictures) lastText = await showImages(prompt, log, checkout, extras)
+    if (pictures) lastText = await showImages(prompt, log, checkout, extras, stop.signal)
     const scratches = prompt.includes('scratch') && !continued
     if (scratches) lastText = await keepScratch(prompt, log, id, extras)
     const designs = prompt.includes('design') && !continued

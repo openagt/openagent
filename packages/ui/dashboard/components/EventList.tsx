@@ -16,7 +16,7 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, Dots, LiveRow, ToolCalls, stepsImages } from './ToolCalls.js'
+import { BackgroundLine, Dots, LiveRow, StepPictureViewer, ToolCalls, stepsImages } from './ToolCalls.js'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
@@ -517,108 +517,111 @@ export function EventList({
   }
 
   return (
-    <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
-      <Glide working={working} onGlide={setGlide} />
-      <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} keyed={scrollKeyed} />
-      <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
-      {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
-      {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
-      <MessageScroller className="isolate flex-1">
-        <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
-          {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
-          {/* The chat's column: 16 in on a phone, 32 on a desktop, its words 16 in from the message box's edges, as Claude Code on the web's are (his pick, 12-09): the box is the wider of the two. */}
-          {/* In a pane the column fills the pane, at any width it is given, and its right padding is
-              less by the scroll bar's room (`--log-gutter`), so it stands as far from both of its edges. */}
-          <MessageScrollerContent
-            spacerClassName="order-last"
-            className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(8)-var(--log-gutter,0px))] md:pl-8' : 'mx-auto max-w-3xl px-4 md:px-8')}
-          >
-            {/* First in the page, so never the row the browser keeps in place when a row above
-                it grows: a steps line opened at the log's end opens under the line, the line
-                where it was, as Claude Code's does, not pushed up by the room held still. */}
-            {/* As tall as the message box, and 16 more: with the rows the last answer keeps under its words (its presses, the line of the step going on), the last word stands about 100 over the box (his pick, 12-09: with room for "Jump to latest" too it stood 146 over it, and the arrow is not shown at the end). */}
-            <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+1rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
-            {/* Over the first row while lines are before it: its place is kept, and it moves while they are read. */}
-            {cut && (
-              <div data-testid="older-lines" {...(loadingOlder ? { role: 'status', 'aria-label': 'Loading earlier messages' } : { 'aria-hidden': true })} className="flex h-5 shrink-0 items-center justify-center text-muted-foreground [overflow-anchor:none]">
-                {loadingOlder && <Dots />}
-              </div>
-            )}
-            {head && (
-              <MessageScrollerItem messageId="head" className="-mx-1.5 rounded-sm px-1.5">
-                {head}
-              </MessageScrollerItem>
-            )}
-            {headLine}
-            {rows.map((e, i) => {
-              const steered = steeredText(e)
-              const message = steered ?? textOf(e)
-              const choiceRow = choiceRows?.rows.get(e)
-              const prev = i > 0 ? rows[i - 1] : undefined
-              // The first of a run of same-kind rows carries the run's time. A subagent's row above
-              // this one breaks the run.
-              const chunkHead = !prev || subagentsAt.has(i) || rowGroup(prev) !== rowGroup(e)
-              const at = e.at
-              // The user's own message: a prompt, or one the agent read as it worked.
-              const own = (isPrompt(e) && message !== null) || steered !== undefined
-              // What the chat says for a row that is none of the above; nothing when the
-              // terminal's own line is what it says (row-words.ts).
-              const words = switches.words.get(e) ?? rowWords(e)
-              // The prompt the agent was resumed with after an answer in its card: a box, not a message.
-              const answer = own && message !== null ? answeredQuestion(message) : undefined
-              const inPlace = e === answeredInPlace
-              // The last row of a turn the agent finished: its copy and its time under it.
-              const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
-              return (
-                <Fragment key={idOf(e)}>
-                {i === 0 && !isPrompt(e) && foldLine(foldByPrompt.get(undefined))}
-                {foldLine(foldByFirst.get(e))}
-                {e === liveFirst && wokenLine()}
-                {!foldedAt(i) && startedRows(i)}
-                {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
-                {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
-                  <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
-                  {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
-                      Code's has none: the column it takes would narrow a message being written as it lands. */}
-                  {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
-                    <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
-                      {formatAge(at)}
-                    </Hovered>
-                  )}
-                </MessageScrollerItem>}
-                {isPrompt(e) && (foldLine(foldByPrompt.get(e)) ?? workingLine(e))}
-                </Fragment>
-              )
-            })}
-            {liveFirst === undefined && wokenLine()}
-            {startedRows(rows.length)}
-            {written && (
-              <MessageScrollerItem messageId="writing" className={ROW}>
-                <Writing text={written} />
-              </MessageScrollerItem>
-            )}
-            {/* The moving row's place is kept when it has nothing to say (a message being written,
-                the agent's turn over): nothing under it moves up when it goes, nor down when it comes. */}
-            {(rows.length > 0 || head !== undefined) && (
-              <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
-                {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
-                {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : !betweenSteps && <LiveRow step={current} />))}
-              </div>
-            )}
-            {queued.map(({ id, text, images, ...waiting }) => (
-              <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className={ROW}>
-                <WaitingPrompt text={text} images={images} waiting={waiting} />
-              </MessageScrollerItem>
-            ))}
-            {tail}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <PromptRail items={rail} viewport={viewport} byHand={() => scrollKeyed.current?.()} readBack={onReadBack} />
-        <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
-      </MessageScroller>
-      {/* After the scroller, so the rows are measured and its own opening place is already applied. */}
-      {openedAt && <OpenAtReply messageId={idOf(openedAt)} viewport={viewport} />}
-    </MessageScrollerProvider>
+    // A picture of the steps opened stays open while its row goes behind its turn's line.
+    <StepPictureViewer>
+      <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
+        <Glide working={working} onGlide={setGlide} />
+        <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} keyed={scrollKeyed} />
+        <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
+        {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
+        {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
+        <MessageScroller className="isolate flex-1">
+          <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
+            {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
+            {/* The chat's column: 16 in on a phone, 32 on a desktop, its words 16 in from the message box's edges, as Claude Code on the web's are (his pick, 12-09): the box is the wider of the two. */}
+            {/* In a pane the column fills the pane, at any width it is given, and its right padding is
+                less by the scroll bar's room (`--log-gutter`), so it stands as far from both of its edges. */}
+            <MessageScrollerContent
+              spacerClassName="order-last"
+              className={cn('w-full gap-3 pt-[calc(var(--chat-top,0px)+1rem)] font-mono text-xs', evenEdges ? 'pr-[calc(--spacing(4)-var(--log-gutter,0px))] pl-4 md:pr-[calc(--spacing(8)-var(--log-gutter,0px))] md:pl-8' : 'mx-auto max-w-3xl px-4 md:px-8')}
+            >
+              {/* First in the page, so never the row the browser keeps in place when a row above
+                  it grows: a steps line opened at the log's end opens under the line, the line
+                  where it was, as Claude Code's does, not pushed up by the room held still. */}
+              {/* As tall as the message box, and 16 more: with the rows the last answer keeps under its words (its presses, the line of the step going on), the last word stands about 100 over the box (his pick, 12-09: with room for "Jump to latest" too it stood 146 over it, and the arrow is not shown at the end). */}
+              <div ref={endRoom} data-testid="log-end-room" className="order-9998 h-[calc(var(--chat-bottom,0px)+1rem)] shrink-0 [overflow-anchor:none]" aria-hidden />
+              {/* Over the first row while lines are before it: its place is kept, and it moves while they are read. */}
+              {cut && (
+                <div data-testid="older-lines" {...(loadingOlder ? { role: 'status', 'aria-label': 'Loading earlier messages' } : { 'aria-hidden': true })} className="flex h-5 shrink-0 items-center justify-center text-muted-foreground [overflow-anchor:none]">
+                  {loadingOlder && <Dots />}
+                </div>
+              )}
+              {head && (
+                <MessageScrollerItem messageId="head" className="-mx-1.5 rounded-sm px-1.5">
+                  {head}
+                </MessageScrollerItem>
+              )}
+              {headLine}
+              {rows.map((e, i) => {
+                const steered = steeredText(e)
+                const message = steered ?? textOf(e)
+                const choiceRow = choiceRows?.rows.get(e)
+                const prev = i > 0 ? rows[i - 1] : undefined
+                // The first of a run of same-kind rows carries the run's time. A subagent's row above
+                // this one breaks the run.
+                const chunkHead = !prev || subagentsAt.has(i) || rowGroup(prev) !== rowGroup(e)
+                const at = e.at
+                // The user's own message: a prompt, or one the agent read as it worked.
+                const own = (isPrompt(e) && message !== null) || steered !== undefined
+                // What the chat says for a row that is none of the above; nothing when the
+                // terminal's own line is what it says (row-words.ts).
+                const words = switches.words.get(e) ?? rowWords(e)
+                // The prompt the agent was resumed with after an answer in its card: a box, not a message.
+                const answer = own && message !== null ? answeredQuestion(message) : undefined
+                const inPlace = e === answeredInPlace
+                // The last row of a turn the agent finished: its copy and its time under it.
+                const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
+                return (
+                  <Fragment key={idOf(e)}>
+                  {i === 0 && !isPrompt(e) && foldLine(foldByPrompt.get(undefined))}
+                  {foldLine(foldByFirst.get(e))}
+                  {e === liveFirst && wokenLine()}
+                  {!foldedAt(i) && startedRows(i)}
+                  {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
+                  {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
+                    <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
+                    {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
+                        Code's has none: the column it takes would narrow a message being written as it lands. */}
+                    {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
+                      <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
+                        {formatAge(at)}
+                      </Hovered>
+                    )}
+                  </MessageScrollerItem>}
+                  {isPrompt(e) && (foldLine(foldByPrompt.get(e)) ?? workingLine(e))}
+                  </Fragment>
+                )
+              })}
+              {liveFirst === undefined && wokenLine()}
+              {startedRows(rows.length)}
+              {written && (
+                <MessageScrollerItem messageId="writing" className={ROW}>
+                  <Writing text={written} />
+                </MessageScrollerItem>
+              )}
+              {/* The moving row's place is kept when it has nothing to say (a message being written,
+                  the agent's turn over): nothing under it moves up when it goes, nor down when it comes. */}
+              {(rows.length > 0 || head !== undefined) && (
+                <div data-testid="live-line" className="-mx-1.5 flex min-h-5 shrink-0 items-center gap-2 rounded-sm px-1.5">
+                  {/* Under the reply as it streams, too: the agent is still at it, and T3 Code keeps its row there. */}
+                  {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : !betweenSteps && <LiveRow step={current} />))}
+                </div>
+              )}
+              {queued.map(({ id, text, images, ...waiting }) => (
+                <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className={ROW}>
+                  <WaitingPrompt text={text} images={images} waiting={waiting} />
+                </MessageScrollerItem>
+              ))}
+              {tail}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <PromptRail items={rail} viewport={viewport} byHand={() => scrollKeyed.current?.()} readBack={onReadBack} />
+          <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
+        </MessageScroller>
+        {/* After the scroller, so the rows are measured and its own opening place is already applied. */}
+        {openedAt && <OpenAtReply messageId={idOf(openedAt)} viewport={viewport} />}
+      </MessageScrollerProvider>
+    </StepPictureViewer>
   )
 }
 
