@@ -35,9 +35,11 @@ test('the words a run may leave are kept beside its owed list, each address once
     const path = leftPath(owedPath(dir, 'r1'))
     assert.equal(path, join(dir, '.agent-runner', 'runs', 'r1.github-left.json'))
     assert.deepEqual(await readLeft(path), [])
-    await addLeft(path, [{ url: 'u-a', id: 'IC_a' }, { url: 'u-b', id: 'IC_b' }, { url: 'u-a', id: 'IC_a' }])
-    await addLeft(path, [{ url: 'u-b', id: 'IC_b' }])
-    assert.deepEqual(await readLeft(path), [{ url: 'u-a', id: 'IC_a' }, { url: 'u-b', id: 'IC_b' }])
+    const a = { url: 'u-a', said: '@rom on #1: a', id: 'IC_a' }
+    const b = { url: 'u-b', said: '@rom on #1: b', id: 'IC_b' }
+    await addLeft(path, [a, b, a])
+    await addLeft(path, [b])
+    assert.deepEqual(await readLeft(path), [a, b])
     await writeFile(path, '{ torn')
     assert.deepEqual(await readLeft(path), [])
   } finally {
