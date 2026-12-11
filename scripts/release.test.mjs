@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, repositoryOf, setVersions } from './release.mjs'
-import { hasTrust, isReleaseTrust, parseTrustList } from './release-init.mjs'
+import { changedSince, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
 
 const write = (path, text) => {
   mkdirSync(dirname(path), { recursive: true })
@@ -117,4 +117,42 @@ test('npm trust is there from npm 11.15.0 on', () => {
   assert.equal(hasTrust('11.14.9'), false)
   assert.equal(hasTrust('10.9.2'), false)
   assert.equal(hasTrust('garbage'), false)
+})
+
+test('what npm lists a few minutes after publishing it is waited for, then what it still does not list is said', async () => {
+  let clock = 0
+  const sleep = async ms => {
+    clock += ms
+  }
+  const now = () => clock
+  // npm lists a after 2 minutes, b after 6, c never
+  const listedAt = { a: 2 * 60_000, b: 6 * 60_000, c: Infinity }
+  const asked = []
+  const check = async name => {
+    asked.push(name)
+    return clock >= listedAt[name]
+  }
+  const left = await waitUntil(['a', 'b', 'c'], check, { timeoutMs: 10 * 60_000, everyMs: 15_000, sleep, now })
+  assert.deepEqual(left, ['c'])
+  assert.ok(clock <= 10 * 60_000 && clock > 9 * 60_000)
+  // Once listed, a package is not asked for again
+  assert.equal(asked.filter(name => name === 'a').length, 2 * 4 + 1)
+
+  clock = 0
+  assert.deepEqual(await waitUntil(['a'], async () => true, { sleep, now }), [])
+  assert.equal(clock, 0)
+})
+
+test('npm runs without what pnpm run adds to the environment, with which it would tell the registry it is pnpm', () => {
+  const env = npmEnv({
+    PATH: '/bin',
+    HOME: '/home/x',
+    NPM_CONFIG_USERCONFIG: '/home/x/.npmrc',
+    npm_config_user_agent: 'pnpm/12.25.1 npm/? node/? linux x64',
+    npm_config_node_gyp: '/x/node-gyp',
+    npm_lifecycle_event: 'release:init',
+    npm_execpath: '/x/pnpm',
+    npm_package_json: '/x/package.json',
+  })
+  assert.deepEqual(env, { PATH: '/bin', HOME: '/home/x', NPM_CONFIG_USERCONFIG: '/home/x/.npmrc' })
 })

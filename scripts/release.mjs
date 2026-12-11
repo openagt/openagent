@@ -19,7 +19,7 @@ export const MAIN_PACKAGE = '@openagt/dashboard'
 /** What a release reaches: a push that changes none of these publishes nothing new. */
 export const RELEASED_PATHS = ['packages', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json']
 
-const REGISTRY = 'https://registry.npmjs.org'
+export const REGISTRY = 'https://registry.npmjs.org'
 
 /**
  * The workspace's public packages, the ones a release publishes: name, folder, version, and the
@@ -167,15 +167,24 @@ function pack(dir, into) {
   return join(into, made[0])
 }
 
-/** The packages whose version `version` npm's registry does not list yet, retried while it catches up. */
-async function notListed(packages, version) {
-  let missing = packages
-  for (let attempt = 0; attempt < 12 && missing.length > 0; attempt++) {
-    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 5_000))
-    const listed = await Promise.all(missing.map(async pkg => !!(await packument(pkg.name))?.versions?.[version]))
-    missing = missing.filter((_, i) => !listed[i])
+/** How long npm may take to list what was just published: it says "a few minutes". */
+export const LISTING_TIMEOUT_MS = 10 * 60_000
+const LISTING_EVERY_MS = 15_000
+
+/**
+ * The ones of `items` for which `check` is still false after `timeoutMs`, asked again every `everyMs`
+ * for those it was false for: none when all came true. `log` hears of each wait.
+ */
+export async function waitUntil(items, check, { timeoutMs = LISTING_TIMEOUT_MS, everyMs = LISTING_EVERY_MS, log = () => {}, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now } = {}) {
+  const until = now() + timeoutMs
+  let left = items
+  for (;;) {
+    const results = await Promise.all(left.map(check))
+    left = left.filter((_, i) => !results[i])
+    if (left.length === 0 || now() + everyMs > until) return left
+    log(`Waiting for npm to list ${left.length} of ${items.length}…`)
+    await sleep(everyMs)
   }
-  return missing
 }
 
 /**
@@ -222,8 +231,9 @@ export async function release(root, { always, log = console.log }) {
     rmSync(tarballs, { recursive: true, force: true })
   }
 
-  const unlisted = await notListed(packages, version)
-  if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')}`)
+  // npm lists a new version a few minutes after it says it published it.
+  const unlisted = await waitUntil(packages, async pkg => !!(await packument(pkg.name))?.versions?.[version], { log })
+  if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')} after ${LISTING_TIMEOUT_MS / 60_000} minutes`)
   return version
 }
 

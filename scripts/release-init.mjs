@@ -11,13 +11,17 @@
 //    Then every package must have been published by it.
 //
 // npm asks for 2FA at the first call that needs it and offers to skip it for the next 5 minutes:
-// accept, and the rest of the run asks for nothing more.
+// accept, and the rest of the run asks for nothing more. For that, every call is the same npm, run
+// directly, as from the terminal: one npm with `npm trust` is fetched once when the installed one is
+// older, rather than `pnpm dlx` at each call, and npm runs without what `pnpm run` adds to the
+// environment, with which npm tells the registry it is pnpm.
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAIN_PACKAGE, RELEASE_WORKFLOW, isReleaseWorkflow, packument, publicPackages, publishedByRelease, repositoryOf } from './release.mjs'
+import { LISTING_TIMEOUT_MS, MAIN_PACKAGE, REGISTRY, RELEASE_WORKFLOW, isReleaseWorkflow, packument, publicPackages, publishedByRelease, repositoryOf, waitUntil } from './release.mjs'
 
 /** `npm trust` came with npm 11.15.0. */
 const NPM_TRUST = [11, 15, 0]
@@ -63,28 +67,42 @@ export function hasTrust(version) {
   return true
 }
 
-/** The npm to run: the installed one when it has `npm trust`, else npm 11 through pnpm. */
-function findNpm() {
-  const installed = spawnSync('npm', ['--version'], { encoding: 'utf8' })
+/**
+ * The environment npm runs in: `env` without what `pnpm run` adds (its `npm_…`, lowercase), so that
+ * npm speaks to the registry as when run from the terminal; with pnpm's `npm_config_user_agent`, it
+ * says it is pnpm.
+ */
+export function npmEnv(env) {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith('npm_')))
+}
+
+/** The npm to run, `[command, ...args]`: the installed one when it has `npm trust`, else npm's latest, fetched once into `dir`. */
+async function findNpm(dir) {
+  const installed = spawnSync('npm', ['--version'], { encoding: 'utf8', env: npmEnv(process.env) })
   if (installed.status === 0 && hasTrust(installed.stdout)) return ['npm']
-  return ['pnpm', 'dlx', 'npm@11']
+  const manifest = await (await fetch(`${REGISTRY}/npm/latest`)).json()
+  console.log(`npm ${installed.status === 0 ? installed.stdout.trim() : '(none)'} has no \`npm trust\`: using npm ${manifest.version}, fetched once.`)
+  const tarball = Buffer.from(await (await fetch(manifest.dist.tarball)).arrayBuffer())
+  const [algorithm, digest] = manifest.dist.integrity.split('-')
+  if (createHash(algorithm).update(tarball).digest('base64') !== digest) throw new Error(`npm ${manifest.version}'s tarball does not match its integrity`)
+  writeFileSync(join(dir, 'npm.tgz'), tarball)
+  execFileSync('tar', ['xzf', 'npm.tgz'], { cwd: dir })
+  return [process.execPath, join(dir, 'package', 'bin', 'npm-cli.js')]
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-async function main() {
+async function main(scratch) {
   const root = realpathSync(join(fileURLToPath(import.meta.url), '..', '..'))
   const packages = publicPackages(root)
   const repo = repositoryOf(packages)
-  const [npmCommand, ...npmPrefix] = findNpm()
+  const [npmCommand, ...npmPrefix] = await findNpm(scratch)
+  const env = npmEnv(process.env)
   // In the terminal: npm asks for 2FA only where it has it.
-  const npm = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { stdio: 'inherit' }).status === 0
-  const npmOutput = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const npm = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { stdio: 'inherit', env }).status === 0
+  const npmOutput = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env })
 
-  if (npmOutput('whoami').status !== 0) {
-    console.error(`npm is not logged in: run \`${[npmCommand, ...npmPrefix].join(' ')} login\`, then this again.`)
-    process.exit(1)
-  }
+  if (npmOutput('whoami').status !== 0) throw new Error('npm is not logged in: run `npm login`, then this again.')
 
   // 1. What npm's registry says
   const status = new Map()
@@ -148,10 +166,7 @@ async function main() {
     await pause(TRUST_PAUSE_MS)
     if (!trust()) failed.push(pkg.name)
   }
-  if (failed.length > 0) {
-    console.error(`\nNot connected: ${failed.join(', ')}. Run this again; npm's answer above says why.`)
-    process.exit(1)
-  }
+  if (failed.length > 0) throw new Error(`Not connected: ${failed.join(', ')}. Run this again; npm's answer above says why.`)
 
   // 4. The release that uses the connections
   console.log(`\nRunning ${RELEASE_WORKFLOW}: each new connection must publish within 2 days, or npm drops it.`)
@@ -168,17 +183,25 @@ async function main() {
   if (!run) throw new Error(`The run of ${RELEASE_WORKFLOW} did not show up: see https://github.com/${repo}/actions`)
   const watched = spawnSync('gh', ['run', 'watch', String(run.databaseId), '--repo', repo, '--exit-status'], { stdio: 'inherit' })
   if (watched.status !== 0) {
-    console.error(`\nThe release failed: https://github.com/${repo}/actions/runs/${run.databaseId}\nFix it and run this again within 2 days, before npm drops the new connections.`)
-    process.exit(1)
+    throw new Error(`The release failed: https://github.com/${repo}/actions/runs/${run.databaseId}\nFix it and run this again within 2 days, before npm drops the new connections.`)
   }
 
-  const notPublished = []
-  for (const pkg of packages) if (!(await publishedByRelease(await packument(pkg.name), repo))) notPublished.push(pkg.name)
+  // npm's registry shows what was just published a few minutes after.
+  const notPublished = await waitUntil(packages, async pkg => await publishedByRelease(await packument(pkg.name), repo), { log: console.log })
   if (notPublished.length > 0) {
-    console.error(`\nNot published by ${RELEASE_WORKFLOW}: ${notPublished.join(', ')}. Run this again within 2 days.`)
-    process.exit(1)
+    throw new Error(`Not published by ${RELEASE_WORKFLOW} after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again within 2 days.`)
   }
   console.log(`\nEvery package is published by ${RELEASE_WORKFLOW}.`)
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main()
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const scratch = mkdtempSync(join(tmpdir(), 'openagent-release-init-'))
+  try {
+    await main(scratch)
+  } catch (error) {
+    console.error(`\n${error.message}`)
+    process.exitCode = 1
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
