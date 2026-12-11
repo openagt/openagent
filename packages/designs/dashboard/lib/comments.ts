@@ -1,0 +1,43 @@
+import { usePolled, type ModuleHost } from '@openagt/ui/module'
+import type { Comment } from '../../src/thread.js'
+import type { NewComment } from '../../src/server.js'
+import { designsClient } from './client.js'
+
+// A design's comments as a page reads them, and how one is sent: an ask goes to the session that
+// made the design, which the server wakes; when that session is gone, the page starts a new one
+// with it, as a person's press starts a run, and notes on the comment that it went there.
+
+/** What sending a comment or a reply came to: the comment as written, and where it went or why it did not. */
+export type Sent = { ok: true; comment: Comment; session?: string; warning?: string } | { ok: false; error: string }
+
+/** How often a design's comments are read again: often, so the agent's answer shows as it comes. */
+const READ_EVERY_MS = 3_000
+
+export function useComments(host: ModuleHost, projectId: string, folder: string) {
+  const client = designsClient(host)
+  const { value: comments, reload } = usePolled<Comment[]>(() => client.comments(projectId, { folder }), [], READ_EVERY_MS, [projectId, folder], { remember: `designs:comments:${projectId}:${folder}` })
+
+  /** Where a comment went once the server sent it, or the session the page starts for it. */
+  const landed = async (result: Awaited<ReturnType<typeof client.comment>>): Promise<Sent> => {
+    if (!result.ok) return result
+    let sent: Sent = { ok: true, comment: result.comment }
+    if (result.sent !== undefined) sent = { ...sent, session: result.sent }
+    else if (result.unsent !== undefined) sent = { ...sent, warning: `Kept, but not sent to the agent: ${result.unsent}` }
+    else if (result.start !== undefined) {
+      const started = await host.startRun(projectId, result.start.prompt, { land: false, title: result.start.title })
+      if (started.ok) {
+        const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.agentId })
+        sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.agentId }
+      } else sent = { ...sent, warning: `Kept, but no session could be started for it: ${started.error}` }
+    }
+    await reload()
+    return sent
+  }
+
+  return {
+    comments,
+    reload,
+    send: async (comment: Omit<NewComment, 'folder'>): Promise<Sent> => landed(await client.comment(projectId, { folder, ...comment })),
+    reply: async (id: string, text: string): Promise<Sent> => landed(await client.reply(projectId, { folder, id, text })),
+  }
+}

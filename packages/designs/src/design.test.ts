@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boardShort, boundsOf, DesignError, designFileAt, designFolderAt, isDesignFolder, parseDesign, putsIn, statusWords } from './design.js'
+import { boardShort, boundsOf, choicesOf, DesignError, designFileAt, designFolderAt, isDesignFolder, parseDesign, pickedOption, putsIn, statusWords } from './design.js'
 
 test("a design's folder is <yyyy-mm-dd>_<slug>, and its files a board's HTML or design.json beside it", () => {
   assert.ok(isDesignFolder('2026-12-11_checkout-page'))
@@ -41,8 +41,10 @@ test('a design.json is read with its boards placed and sized where it leaves the
     ['{"title":"x"}', /boards/],
     ['{"title":"x","boards":[{"file":"../a.html"}]}', /HTML file/],
     ['{"title":"x","boards":[{"file":"a.html"},{"file":"a.html"}]}', /two boards/],
-    ['{"title":"x","status":"picked","boards":[{"file":"a.html"}]}', /names the board picked/],
+    ['{"title":"x","status":"picked","boards":[{"file":"a.html"}]}', /names the option picked/],
     ['{"title":"x","picked":"b.html","boards":[{"file":"a.html"}]}', /none of the design/],
+    ['{"title":"x","boards":[{"file":"a.html"}],"options":[{"id":"a","board":"z.html"}]}', /one of the design's boards/],
+    ['{"title":"x","boards":[{"file":"a.html"}],"options":[{"id":"a","board":"a.html"},{"id":"a","board":"a.html"}]}', /two options/],
   ] as const)
     assert.throws(() => parseDesign(json), (err: unknown) => err instanceof DesignError && said.test(err.message), json)
 })
@@ -58,4 +60,31 @@ test("a design's badge says where it stands, a board by its letter", () => {
   assert.equal(statusWords({ status: 'built', pr: 'https://github.com/o/r/pull/2727', boards }), 'Built · #2727')
   assert.equal(statusWords({ status: 'built', boards }), 'Built')
   assert.equal(boardShort({ title: 'Today' }), 'Today')
+})
+
+test('a design may name its options, sections of one page each shown in a state of it, and a board may be a responsive page', () => {
+  const design = parseDesign(
+    JSON.stringify({
+      title: 'Pay',
+      status: 'picked',
+      picked: 'b',
+      boards: [{ file: 'page.html', title: 'The page', page: true }, { file: 'today.html', title: 'Today' }],
+      options: [
+        { id: 'a', title: 'A · Tabs on top', board: 'page.html', state: 'a' },
+        { id: 'b', title: 'B · Floating card', board: 'page.html', state: 'b-dark' },
+      ],
+    }),
+  )
+  assert.equal(design.boards[0]!.page, true)
+  assert.equal(design.boards[1]!.page, undefined)
+  assert.deepEqual(choicesOf(design).map(option => [option.id, option.board, option.state]), [
+    ['a', 'page.html', 'a'],
+    ['b', 'page.html', 'b-dark'],
+  ])
+  assert.equal(pickedOption(design)?.title, 'B · Floating card')
+  assert.equal(statusWords(design), 'Picked B')
+  // Without options, the boards are the options, by their files.
+  assert.deepEqual(choicesOf({ boards: design.boards }).map(option => option.id), ['page.html', 'today.html'])
+  // One board alone: an option needs no board named.
+  assert.equal(parseDesign(JSON.stringify({ title: 'x', boards: [{ file: 'p.html' }], options: [{ id: 'a' }] })).options?.[0]?.board, 'p.html')
 })

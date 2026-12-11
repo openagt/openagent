@@ -1,0 +1,118 @@
+import { MAX_STATE, type PickedElement } from './bridge.js'
+
+// The comments on a design, as everything reads them: the dashboard too, so nothing here touches
+// a disk or Node. Each one is made on a board, at a point of it, on an element of it or on the
+// whole board, in the state the board was in, with what the person drew. An ask is for the agent:
+// it goes to the session that made the design, and is owed an answer until the agent's reply is
+// the last word of its thread. A note is for people, and wakes nobody.
+
+/** The most marks one comment holds, and points one stroke of the pen. */
+const MAX_MARKS = 60
+const MAX_POINTS = 2_000
+
+/** The colours a mark is drawn in. */
+export const MARK_COLOURS = ['#e5484d', '#f59e0b', '#3b82f6', '#18181b'] as const
+
+/** One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape from one point to another. */
+export type Mark =
+  | { kind: 'pen'; colour: string; points: [number, number][] }
+  | { kind: 'arrow' | 'box' | 'circle'; colour: string; from: [number, number]; to: [number, number] }
+
+/** Who wrote: a login on a machine shared by a team, else the person's git name and email. */
+export interface Writer {
+  name: string
+  email?: string
+  /** The agent's reply: the session that wrote it. */
+  session?: string
+}
+
+/** One message of a thread after its first: a person's, or the agent's. */
+export interface Reply {
+  by: Writer
+  at: string
+  text: string
+  /** The agent wrote it, through `designs answer`. */
+  agent?: true
+  /** The boards the agent changed since it was asked, by their files. */
+  changed?: string[]
+}
+
+/** A comment: the first message of its thread, where it was made, and the replies. */
+export interface Comment {
+  id: string
+  kind: 'ask' | 'note'
+  board: string
+  /** The board's state when it was made (`a-240-dark`). */
+  state?: string
+  /** The width a page board had when it was made: what its marks are drawn at. */
+  width?: number
+  /** Where its pin is, on the board. */
+  at: [number, number]
+  element?: PickedElement
+  marks: Mark[]
+  by: Writer
+  made: string
+  text: string
+  /** The picture the agent was sent, of the board with what was drawn: its file beside the comments. */
+  picture?: string
+  /** The sessions it was sent to, the last one last. */
+  sessions?: string[]
+  replies: Reply[]
+}
+
+/** Whether an ask still waits on the agent: its last word is a person's. */
+export function owed(comment: Pick<Comment, 'kind' | 'replies'>): boolean {
+  if (comment.kind !== 'ask') return false
+  const last = comment.replies.at(-1)
+  return last === undefined || last.agent !== true
+}
+
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const point = (value: unknown): [number, number] | undefined => (Array.isArray(value) && value.length === 2 && finite(value[0]) && finite(value[1]) ? [value[0], value[1]] : undefined)
+
+/** The marks a page sent, checked: each a known kind, its colour one of ours, its points numbers; the rest left out. */
+export function marksOf(value: unknown): Mark[] {
+  if (!Array.isArray(value)) return []
+  const marks: Mark[] = []
+  for (const entry of value.slice(0, MAX_MARKS)) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const raw = entry as Record<string, unknown>
+    const colour = MARK_COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS[0]
+    if (raw['kind'] === 'pen' && Array.isArray(raw['points'])) {
+      const points = raw['points'].slice(0, MAX_POINTS).map(point).filter((each): each is [number, number] => each !== undefined)
+      if (points.length > 0) marks.push({ kind: 'pen', colour, points })
+    } else if (raw['kind'] === 'arrow' || raw['kind'] === 'box' || raw['kind'] === 'circle') {
+      const from = point(raw['from'])
+      const to = point(raw['to'])
+      if (from && to) marks.push({ kind: raw['kind'], colour, from, to })
+    }
+  }
+  return marks
+}
+
+/** A board's state as a comment keeps it, or none. */
+export function stateOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value.slice(0, MAX_STATE) : undefined
+}
+
+/** The marks as SVG shapes, in the board's pixels: what the picture the agent is sent draws over the board, and the canvas over a comment's board. */
+export function marksSvg(marks: readonly Mark[], width = 3): string {
+  const head = (from: [number, number], to: [number, number]) => {
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
+    const size = 6 + width * 3
+    const a = (turn: number) => `${to[0] - size * Math.cos(angle + turn)},${to[1] - size * Math.sin(angle + turn)}`
+    return `M${a(0.45)} L${to[0]},${to[1]} L${a(-0.45)}`
+  }
+  return marks
+    .map(mark => {
+      const stroke = `fill="none" stroke="${mark.colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
+      if (mark.kind === 'pen') return `<path ${stroke} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
+      const [x1, y1] = mark.from
+      const [x2, y2] = mark.to
+      if (mark.kind === 'arrow') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2} ${head(mark.from, mark.to)}"/>`
+      const [x, y, w, h] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
+      if (mark.kind === 'box') return `<rect ${stroke} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
+      return `<ellipse ${stroke} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
+    })
+    .join('')
+}

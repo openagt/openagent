@@ -9,6 +9,7 @@ import type { GhRunner } from '@openagt/github'
 import { CALLER_ENV } from '@openagt/hooks'
 import { projectDataDir } from '@openagt/store-filesystem'
 import { runCli, type CliDeps } from './cli.js'
+import { writeComments } from './comments.js'
 
 const git = nodeGitRunner()
 const FOLDER = '2026-12-11_checkout-page'
@@ -144,6 +145,66 @@ test("built says so in the design, and in the pull request's body: a link to the
     assert.equal(last.split('<!-- openagent:design -->').length, 2, 'one part, replaced')
     assert.match(last, /\[Checkout page\]\(https:/)
     assert.match(last, /The picture of B · Side summary is missing/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test("answer puts the agent's answer in a comment's thread, naming the boards it put since; comments shows what is owed", async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>')
+    const data = await projectDataDir(root)
+    // Asked once both boards were put: the one put again after is the one the answer changed.
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const made = new Date().toISOString()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await writeComments(data, FOLDER, [
+      { id: 'c1', kind: 'ask', board: 'b.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made, text: 'Bigger', replies: [] },
+      { id: 'c2', kind: 'note', board: 'a.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made, text: 'For Bo', replies: [] },
+    ])
+    assert.deepEqual((await run(root, ['comments', FOLDER])).json.comments.map((each: { id: string; owed: boolean }) => [each.id, each.owed]), [
+      ['c1', true],
+      ['c2', false],
+    ])
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1 style="font-size:4em">B</h1>')
+    const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { AGENT_ID: 'run-1' })
+    assert.equal(answered.code, 0, answered.stderr)
+    assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'run-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
+    assert.equal((await run(root, ['comments', FOLDER])).json.comments[0].owed, false)
+    assert.equal((await run(root, ['answer', FOLDER, 'c9'], 'x')).json.reason, 'no-comment')
+    assert.equal((await run(root, ['answer', FOLDER, 'c1'], '  ')).json.reason, 'no-text')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('look draws the boards as they were put, each at its size and in its state, a page board at the width asked', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    const design = { title: 'Pay', boards: [{ file: 'page.html', title: 'The page', page: true, w: 1280, h: 900 }, { file: 'phone.html', title: 'Phone', w: 390, h: 844 }], options: [{ id: 'a', board: 'page.html', state: 'tabs' }, { id: 'b', board: 'page.html', state: 'card' }] }
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(design))
+    await run(root, ['put', `${FOLDER}/page.html`], '<!doctype html><html><head></head><body>page</body></html>')
+    await run(root, ['pick', FOLDER, 'b'])
+    const drawn: Array<{ html: string; size: { w: number; h: number } }> = []
+    const look = async (html: string, size: { w: number; h: number }) => (drawn.push({ html, size }), Buffer.from('png'))
+    const env = { TMPDIR: root }
+    const looked = await run(root, ['look', FOLDER, '--width', '390'], '', env, { look })
+    assert.equal(looked.code, 0, looked.stderr)
+    assert.deepEqual(looked.json.drawn.map((each: { board: string; state?: string; error?: string }) => [each.board, each.state ?? each.error]), [
+      ['page.html', 'card'],
+      ['phone.html', 'not written yet'],
+    ])
+    assert.equal(await readFile(looked.json.drawn[0].picture, 'utf8'), 'png')
+    assert.deepEqual(drawn[0]!.size, { w: 390, h: 900 })
+    assert.match(drawn[0]!.html, /state: "card"/, 'in the state of the option picked')
+    const one = await run(root, ['look', FOLDER, 'page', '--state', 'tabs'], '', env, { look })
+    assert.equal(one.json.drawn.length, 1)
+    assert.match(drawn[1]!.html, /state: "tabs"/)
+    assert.deepEqual(drawn[1]!.size, { w: 1280, h: 900 })
+    assert.equal((await run(root, ['look', FOLDER, 'z'], '', env, { look })).json.reason, 'no-board')
   } finally {
     await cleanup()
   }

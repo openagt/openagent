@@ -1,5 +1,7 @@
-import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
+import { useEffect, useRef, useState } from 'react'
+import { runsAgain, usePolled, type ModuleAgent, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'
+import type { Comment } from '../../src/thread.js'
 import { designsClient } from './client.js'
 
 // The designs of the Designs page: each project's, with the names of the sessions that made them;
@@ -55,4 +57,51 @@ export function statusCounts(designs: readonly DesignRead[]): Record<DesignStatu
   const counts: Record<DesignStatus, number> = { open: 0, picked: 0, built: 0 }
   for (const design of designs) if (design.design) counts[design.design.status]++
   return counts
+}
+
+/** The names of the sessions `ids`, read every little while: the ones a design's comments went to, and their answers came from. */
+export function useSessionNames(host: ModuleHost, projectId: string, ids: readonly string[]): SessionNames {
+  const key = [...new Set(ids)].sort().join(',')
+  const [missing, setMissing] = useState(false)
+  const since = useRef({ key, at: Date.now() })
+  if (since.current.key !== key) since.current = { key, at: Date.now() }
+  const { value } = usePolled<SessionNames>(
+    key === '' ? null : async () => Object.fromEntries((await host.agents(projectId, { ids: key.split(',') })).map(agent => [agent.id, sessionName(agent)])),
+    {},
+    // A session just started may not be listed yet: asked again soon, until it is.
+    missing ? SOON_MS : 30_000,
+    [projectId, key],
+    'previous',
+    runsAgain(projectId),
+  )
+  useEffect(() => setMissing(key !== '' && key.split(',').some(id => !(id in value)) && Date.now() - since.current.at < SOON_FOR_MS), [key, value])
+  return value
+}
+
+/** How soon a read of sessions is made again when one asked for is not listed yet. */
+const SOON_MS = 4_000
+/** How long after a session is named it is looked for that soon: a gone one is not asked for every few seconds for good. */
+const SOON_FOR_MS = 60_000
+
+/** A session of the project, read again as runs change: undefined until read, null when it is not listed (gone, or not yet). */
+export function useAgent(host: ModuleHost, projectId: string, id: string | undefined, everyMs: number): ModuleAgent | null | undefined {
+  const [missing, setMissing] = useState(false)
+  const since = useRef({ id, at: Date.now() })
+  if (since.current.id !== id) since.current = { id, at: Date.now() }
+  const { value } = usePolled<ModuleAgent | null | undefined>(
+    id === undefined ? null : async () => (await host.agents(projectId, { ids: [id] }))[0] ?? null,
+    undefined,
+    // One just started may not be listed yet: asked again soon, for a while, until it is.
+    missing ? SOON_MS : everyMs,
+    [projectId, id],
+    'previous',
+    runsAgain(projectId),
+  )
+  useEffect(() => setMissing(id !== undefined && value === null && Date.now() - since.current.at < SOON_FOR_MS), [id, value])
+  return value
+}
+
+/** Every session a design's comments name: the ones they went to, and the ones that answered. */
+export function commentSessions(comments: readonly Comment[]): string[] {
+  return comments.flatMap(comment => [...(comment.sessions ?? []), ...comment.replies.flatMap(reply => (reply.by.session !== undefined ? [reply.by.session] : []))])
 }

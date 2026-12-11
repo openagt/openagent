@@ -24,7 +24,12 @@ export const MAX_BOARD_BYTES = 2 * 1024 * 1024
 /** Where a design stands: nobody picked yet, a board picked, or built in a pull request. */
 export type DesignStatus = 'open' | 'picked' | 'built'
 
-/** One board of a design: its HTML file in the design's folder, its title, and its place and size on the canvas. */
+/**
+ * One board of a design: its HTML file in the design's folder, its title, and its place and size
+ * on the canvas. A page board (`page`) is a responsive page instead: it fills the width it is given
+ * (the Designs page, the session tab, a phone) and is as tall as its page, `w` by `h` only its size
+ * on the canvas and in a picture.
+ */
 export interface Board {
   file: string
   title: string
@@ -32,6 +37,20 @@ export interface Board {
   y: number
   w: number
   h: number
+  page?: true
+}
+
+/**
+ * One option of a design, as the person picks between them: a board, or, when the options are
+ * sections of one page, the board and the state it shows that option in (`a-240-dark`), as
+ * design.json names them.
+ */
+export interface DesignOption {
+  /** What `picked` names it by: its board's file, or the id design.json gives it. */
+  id: string
+  title: string
+  board: string
+  state?: string
 }
 
 /** A design, as its `design.json` says it once read. */
@@ -44,11 +63,13 @@ export interface Design {
   /** When it was first written, ISO 8601. */
   made?: string
   status: DesignStatus
-  /** The board picked, by its file: set once a board is picked, and kept once built. */
+  /** The option picked, by its id (a board's file, unless design.json names its options): set once one is picked, and kept once built. */
   picked?: string
   /** The pull request that built it: its address. */
   pr?: string
   boards: Board[]
+  /** The options, when they are not the boards themselves: sections of one page, each shown in a state of it. */
+  options?: DesignOption[]
 }
 
 /** A design folder's name: `<yyyy-mm-dd>_<slug>`, the slug kebab-case. */
@@ -126,13 +147,14 @@ export function designOf(value: unknown): Design {
     const placed = finite(board['x']) && finite(board['y'])
     const x = placed ? (board['x'] as number) : right
     const y = placed ? (board['y'] as number) : 0
-    boards.push({ file, title: text(board['title']) ?? file.replace(/\.html$/, ''), x, y, w, h })
+    boards.push({ file, title: text(board['title']) ?? file.replace(/\.html$/, ''), x, y, w, h, ...(board['page'] === true ? { page: true as const } : {}) })
     right = Math.max(right, x + w + BOARD_GAP)
   }
+  const options = raw['options'] === undefined ? undefined : optionsOf(raw['options'], boards)
   const status = raw['status'] === 'picked' || raw['status'] === 'built' ? raw['status'] : 'open'
   const picked = text(raw['picked'])
-  if (picked !== undefined && !boards.some(board => board.file === picked)) throw new DesignError(`the board picked, ${picked}, is none of the design's boards`)
-  if (status === 'picked' && picked === undefined) throw new DesignError('a picked design names the board picked: "picked": "<file>"')
+  if (picked !== undefined && !choicesOf({ boards, ...(options ? { options } : {}) }).some(option => option.id === picked)) throw new DesignError(`the option picked, ${picked}, is none of the design's ${options ? 'options' : 'boards'}`)
+  if (status === 'picked' && picked === undefined) throw new DesignError('a picked design names the option picked: "picked": "<board file, or option id>"')
   const optional = (key: 'asked' | 'session' | 'made' | 'pr') => (text(raw[key]) !== undefined ? { [key]: text(raw[key])! } : {})
   return {
     title,
@@ -143,7 +165,35 @@ export function designOf(value: unknown): Design {
     ...(picked !== undefined ? { picked } : {}),
     ...optional('pr'),
     boards,
+    ...(options ? { options } : {}),
   }
+}
+
+/** The options design.json names, checked: each an id, a title, one of the boards, and the state it shows the option in. */
+function optionsOf(value: unknown, boards: readonly Board[]): DesignOption[] {
+  if (!Array.isArray(value) || value.length === 0) throw new DesignError('options is a list, each with its id, its title and its board')
+  const options: DesignOption[] = []
+  for (const [at, entry] of value.entries()) {
+    const raw = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const id = text(raw['id'])
+    if (id === undefined || !/^[A-Za-z0-9][\w.-]*$/.test(id)) throw new DesignError(`option ${at + 1}'s id is a short word, as "a"`)
+    if (options.some(other => other.id === id)) throw new DesignError(`two options are ${id}`)
+    const board = text(raw['board']) ?? (boards.length === 1 ? boards[0]!.file : undefined)
+    if (board === undefined || !boards.some(each => each.file === board)) throw new DesignError(`option ${id}'s board is one of the design's boards, by its file`)
+    const state = text(raw['state'])
+    options.push({ id, title: text(raw['title']) ?? id, board, ...(state !== undefined ? { state } : {}) })
+  }
+  return options
+}
+
+/** The options a person picks between: the ones design.json names, else every board. */
+export function choicesOf(design: Pick<Design, 'boards' | 'options'>): DesignOption[] {
+  return design.options ?? design.boards.map(board => ({ id: board.file, title: board.title, board: board.file }))
+}
+
+/** The option picked, when one is. */
+export function pickedOption(design: Pick<Design, 'boards' | 'options' | 'picked'>): DesignOption | undefined {
+  return design.picked === undefined ? undefined : choicesOf(design).find(option => option.id === design.picked)
 }
 
 /** A design from the text of its `design.json`; throws a {@link DesignError} saying what is wrong. */
@@ -162,7 +212,7 @@ export function designJson(design: Design): string {
   return `${JSON.stringify(design, null, 2)}\n`
 }
 
-/** A board's short name: what its title says before " · " ("D" of "D · Card + rows"), when that is short; else its whole title. */
+/** A board's or an option's short name: what its title says before " · " ("D" of "D · Card + rows"), when that is short; else its whole title. */
 export function boardShort(board: Pick<Board, 'title'>): string {
   const head = board.title.split(' · ')[0]!.trim()
   return head !== board.title && head.length <= 3 ? head : board.title
@@ -175,14 +225,14 @@ export function prNumber(url: string): number | undefined {
 }
 
 /** Where a design stands, in the few words its badge says: "Open", "Picked D", "Built · #2727". */
-export function statusWords(design: Pick<Design, 'status' | 'picked' | 'pr' | 'boards'>): string {
+export function statusWords(design: Pick<Design, 'status' | 'picked' | 'pr' | 'boards' | 'options'>): string {
   if (design.status === 'built') {
     const number = design.pr === undefined ? undefined : prNumber(design.pr)
     return number === undefined ? 'Built' : `Built · #${number}`
   }
   if (design.status === 'picked') {
-    const board = design.boards.find(each => each.file === design.picked)
-    return board ? `Picked ${boardShort(board)}` : 'Picked'
+    const option = pickedOption(design)
+    return option ? `Picked ${boardShort(option)}` : 'Picked'
   }
   return 'Open'
 }
@@ -205,4 +255,6 @@ export interface DesignRead {
   error?: string
   /** The boards' files there, each with a mark that changes when the file does. */
   written: Record<string, string>
+  /** How many comments it has, and how many of its asks wait on the agent. */
+  comments?: { all: number; owed: number }
 }

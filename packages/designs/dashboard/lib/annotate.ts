@@ -1,0 +1,87 @@
+import type { PickedElement } from '../../src/bridge.js'
+import type { Mark } from '../../src/thread.js'
+
+// Where a board is on the screen, and what the person draws on it: a board's own pixels (its
+// page's, scrolled or not) to the screen's and back, the marks a drag makes, and where a comment's
+// pin goes. Apart from React, so it is tested alone.
+
+/** A board as drawn now: where its top left is on the screen, at which scale, and how far its page is scrolled. */
+export interface Placed {
+  file: string
+  left: number
+  top: number
+  w: number
+  h: number
+  scale: number
+  scrollX: number
+  scrollY: number
+}
+
+export type Point = [number, number]
+
+/** A point of a board's page on the screen. */
+export const toScreen = (placed: Placed, [x, y]: Point): Point => [placed.left + (x - placed.scrollX) * placed.scale, placed.top + (y - placed.scrollY) * placed.scale]
+
+/** A point of the screen on a board's page. */
+export const toBoard = (placed: Placed, [sx, sy]: Point): Point => [(sx - placed.left) / placed.scale + placed.scrollX, (sy - placed.top) / placed.scale + placed.scrollY]
+
+/** A point of the screen in a board's window, as the board's own `elementFromPoint` takes it: its page less its scroll. */
+export const toWindow = (placed: Placed, [sx, sy]: Point): Point => [(sx - placed.left) / placed.scale, (sy - placed.top) / placed.scale]
+
+/** The board drawn under a point of the screen, the one drawn last first. */
+export function boardAt(placed: readonly Placed[], [sx, sy]: Point): Placed | undefined {
+  return [...placed].reverse().find(each => sx >= each.left && sx <= each.left + each.w * each.scale && sy >= each.top && sy <= each.top + each.h * each.scale)
+}
+
+/** The tools of the canvas's foot. */
+export type Tool = 'select' | 'hand' | 'pen' | 'arrow' | 'box' | 'circle' | 'sticky'
+
+/** The key each tool is picked by, as design tools have them. */
+export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen', a: 'arrow', r: 'box', o: 'circle', n: 'sticky' }
+
+/** A pen's stroke ends with a point no nearer the last than this, in the board's pixels: a stroke of a few hundred points, not thousands. */
+const PEN_STEP = 2
+
+/** A stroke of the pen with one more point, unless it is too near the last. */
+export function penTo(mark: Extract<Mark, { kind: 'pen' }>, point: Point): Extract<Mark, { kind: 'pen' }> {
+  const last = mark.points.at(-1)
+  if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < PEN_STEP) return mark
+  return { ...mark, points: [...mark.points, [Math.round(point[0]), Math.round(point[1])]] }
+}
+
+/** A shape dragged from one point to another; none for a drag too short to be one. */
+export function shapeOf(kind: 'arrow' | 'box' | 'circle', colour: string, from: Point, to: Point): Mark | undefined {
+  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return undefined
+  return { kind, colour, from: [Math.round(from[0]), Math.round(from[1])], to: [Math.round(to[0]), Math.round(to[1])] }
+}
+
+/** The box a set of marks covers, in the board's pixels; none for no marks. */
+export function marksBounds(marks: readonly Mark[]): { x: number; y: number; w: number; h: number } | undefined {
+  const points = marks.flatMap(mark => (mark.kind === 'pen' ? mark.points : [mark.from, mark.to]))
+  if (points.length === 0) return undefined
+  const xs = points.map(p => p[0])
+  const ys = points.map(p => p[1])
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+/** Where a comment's pin goes: the picked element's top right corner, else the end of what was drawn, else where the person pressed. */
+export function pinAt(element: PickedElement | undefined, marks: readonly Mark[], pressed: Point): Point {
+  if (element) return [Math.round(element.rect.x + element.rect.w), Math.round(element.rect.y)]
+  const last = marks.at(-1)
+  if (last) return last.kind === 'pen' ? last.points.at(-1)! : last.to
+  return [Math.round(pressed[0]), Math.round(pressed[1])]
+}
+
+/**
+ * Where a board's title goes, above it: 20px up, but never over the board above it, which a small
+ * zoom leaves only a few pixels from it (the narrow session tab): there it sits tight under that board.
+ */
+export function titleTop(placed: Placed, all: readonly Placed[]): number {
+  const above = all
+    .filter(other => other !== placed && other.left < placed.left + placed.w * placed.scale && other.left + other.w * other.scale > placed.left && other.top < placed.top)
+    .map(other => other.top + other.h * other.scale)
+    .filter(bottom => bottom <= placed.top)
+  return Math.max(placed.top - 20, ...above.map(bottom => bottom + 2))
+}

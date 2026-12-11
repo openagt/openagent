@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsHost } from './test-host.js'
+import type { Comment } from '../src/thread.js'
 
 // jsdom lays nothing out: the canvas is told it is 1000 by 600, as a ResizeObserver would.
 beforeEach(() => {
@@ -45,7 +46,8 @@ describe('the canvas', () => {
     show()
     const frame = (await screen.findByTitle('A · Side')) as HTMLIFrameElement
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
-    expect(frame.getAttribute('srcdoc')).toBe('<p>a.html</p>')
+    // The board's own page, after the bridge that tells the canvas its state and size.
+    expect(frame.getAttribute('srcdoc')).toMatch(/^<script data-designs-bridge>[^]*<\/script><p>a\.html<\/p>$/)
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
     // Fitted at 34%, under 100%: the dots as they are at 100%, a 1px dot every 20.
@@ -86,5 +88,107 @@ describe('the canvas', () => {
     expect(canvas.querySelector('[data-pan-cover]')).toBeTruthy()
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 165, clientY: 130 })
     expect(canvas.querySelector('[data-pan-cover]')).toBeNull()
+  })
+})
+
+describe('marking a board up', () => {
+  // jsdom has neither: a drawing holds the pointer, and a menu closing waits on its animations.
+  beforeEach(() => {
+    HTMLElement.prototype.setPointerCapture = () => {}
+    Element.prototype.getAnimations ??= () => []
+  })
+
+  function markUp(comments: Comment[] = []) {
+    const onSend = vi.fn(async (comment: object) => ({ ok: true as const, comment: { id: 'c1', ...comment } as unknown as Comment, session: 'run-1' }))
+    const onState = vi.fn()
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={comments} onSend={onSend} onState={onState} reach={{ name: 'Cart page design', words: 'It is running: it reads your ask now.' }} />, host)
+    return { onSend, onState }
+  }
+  /** The board's frame answering as the bridge in it does: the element at a point, its state. */
+  const answering = async (title: string, element: object | null) => {
+    const frame = (await screen.findByTitle(title)) as HTMLIFrameElement
+    // Its page loaded (jsdom draws no srcdoc, but loads the frame once): the window it has from now on.
+    await new Promise(resolve => {
+      frame.addEventListener('load', resolve, { once: true })
+      setTimeout(resolve, 500)
+    })
+    const board = frame.contentWindow!
+    const say = (data: object) => act(() => window.dispatchEvent(new MessageEvent('message', { data, source: board })))
+    vi.spyOn(board, 'postMessage').mockImplementation(((asked: { designs: string; ask: number }) => {
+      if (asked.designs === 'at') queueMicrotask(() => void say({ designs: 'at', ask: asked.ask, element }))
+    }) as typeof board.postMessage)
+    return say
+  }
+
+  test('the tools sit at the foot beside the zoom; Ask with nothing picked says what to do', async () => {
+    markUp()
+    const tools = await screen.findByRole('toolbar', { name: 'Tools' })
+    for (const name of ['Select', 'Hand', 'Pen', 'Shapes', 'Sticky note: for people, it wakes nobody', 'Ask the agent', 'Zoom out', 'Fit']) expect(within(tools).getByRole('button', { name })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
+    expect(await screen.findByText(/Pick an element, or a board by its title, or draw on one/)).toBeTruthy()
+  })
+
+  test('an element picked, a drawing over it, and words: the ask goes with all three, in the state the board said', async () => {
+    const { onSend, onState } = markUp()
+    const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 10, y: 20, w: 100, h: 40 } }
+    const say = await answering('A · Side', element)
+    say({ designs: 'state', state: 'dark' })
+    expect(onState).toHaveBeenCalledWith('a.html', 'dark')
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    fireEvent.pointerDown(cover, { button: 0, pointerId: 1, clientX: 700, clientY: 200 })
+    fireEvent.pointerUp(cover, { button: 0, pointerId: 1, clientX: 700, clientY: 200 })
+    await waitFor(() => expect(document.querySelector('[data-outline="picked"]')).toBeTruthy())
+
+    // A shape picked from its menu, drawn outside the canvas, lets go of nothing.
+    await openMenu(screen.getByRole('button', { name: 'Shapes' }))
+    const box = await screen.findByRole('menuitem', { name: /Box/ })
+    fireEvent.pointerDown(box, { button: 0, pointerId: 9 })
+    fireEvent.pointerUp(box, { button: 0, pointerId: 9 })
+    fireEvent.click(box)
+    expect(document.querySelector('[data-outline="picked"]')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    fireEvent.pointerDown(cover, { button: 0, pointerId: 2, clientX: 700, clientY: 200 })
+    fireEvent.pointerMove(cover, { pointerId: 2, clientX: 740, clientY: 220 })
+    fireEvent.pointerMove(cover, { pointerId: 2, clientX: 780, clientY: 260 })
+    fireEvent.pointerUp(cover, { pointerId: 2, clientX: 780, clientY: 260 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
+    const card = await screen.findByRole('dialog', { name: 'Ask the agent' })
+    expect(card.textContent).toContain('button · Pay')
+    expect(card.textContent).toContain('dark')
+    expect(card.textContent).toContain('To Cart page design')
+    fireEvent.change(screen.getByRole('textbox', { name: 'What to change' }), { target: { value: 'Make it green' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; board: string; text: string; state: string; element: object; marks: Array<{ kind: string; points: unknown[] }> }
+    expect([sent.kind, sent.board, sent.text, sent.state]).toEqual(['ask', 'a.html', 'Make it green', 'dark'])
+    expect(sent.element).toEqual(element)
+    expect(sent.marks).toHaveLength(1)
+    expect(sent.marks[0]!.kind).toBe('pen')
+    expect(sent.marks[0]!.points.length).toBeGreaterThanOrEqual(2)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  test('a sticky note goes as a note, for people', async () => {
+    const { onSend } = markUp()
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Sticky note: for people, it wakes nobody' }))
+    fireEvent.pointerDown(document.querySelector('[data-board-cover="today.html"]')!, { button: 0, pointerId: 1, clientX: 200, clientY: 200 })
+    const card = await screen.findByRole('dialog', { name: 'Sticky note' })
+    fireEvent.change(card.querySelector('textarea')!, { target: { value: 'Ask legal' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the note' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'note', board: 'today.html', text: 'Ask legal', marks: [] })
+  })
+
+  test('a comment is a pin on its board, and an answer owed shows on it', async () => {
+    const comment: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
+    markUp([comment])
+    const pin = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
+    expect(pin.getAttribute('data-owed')).toBe('true')
   })
 })

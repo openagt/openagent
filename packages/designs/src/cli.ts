@@ -1,14 +1,20 @@
 import { checkoutRoot, nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { AGENT_ID_ENV, callerFromEnv, type GitRunner } from '@openagt/hooks'
-import { Refused, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, FAILED, type Command } from '@openagt/hooks/command'
+import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, FAILED, type Command } from '@openagt/hooks/command'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { projectId } from '@openagt/projects'
 import { commandWrite, projectDataDir } from '@openagt/store-filesystem'
-import { DESIGN_FILE, DesignError, designFileAt, designFolderAt, designJson, MAX_BOARD_BYTES, type Design } from './design.js'
+import { withBridge } from './bridge.js'
+import { changeComment, readComments } from './comments.js'
+import { choicesOf, DESIGN_FILE, DesignError, designFileAt, designFolderAt, designJson, MAX_BOARD_BYTES, pickedOption, type Design } from './design.js'
 import { describeInRequest, type PictureOf, type RequestNote } from './pr.js'
 import { shootBoard } from './picture.js'
 import { isThere, readDesign, readDesignFile, readDesigns } from './read.js'
+import { owed } from './thread.js'
 import { completeDesign, designIn, markBuilt, pickBoard, writeDesignFile } from './write.js'
 
 /**
@@ -23,7 +29,10 @@ ${helpRows([
   ['list', "every design of the project, newest first, as one JSON array"],
   ['show <folder>', 'one design: its design.json as read, and the boards written so far'],
   ['put <folder>/<file>', `write one file of a design from stdin: ${DESIGN_FILE}, or a board's HTML`],
-  ['pick <folder> <board>', 'say which board was picked: its file, or its short name ("D")'],
+  ['pick <folder> <option>', 'say which option was picked: its board\'s file or its id, or its short name ("D")'],
+  ['look <folder> [<board>] [--state <s>] [--width <px>]', "draw the boards as they were put, each at its size (a page board at --width, 1280 unsaid), in its state: PNG files in your scratch folder, to look at"],
+  ['comments <folder>', "the design's comments, each with its thread, and whether it is owed an answer"],
+  ['answer <folder> <comment>', "answer in a comment's thread, from stdin, once you changed what it asks: the boards you changed since are named with it"],
   ['built <folder> <pr-url>', "say the design is built, by the pull request at that address: its body links to the design, with a picture of the board picked"],
 ])}
 
@@ -47,6 +56,8 @@ export interface CliDeps {
   gh?: () => Promise<GhRunner>
   /** A board's picture, for `built`. */
   picture?: PictureOf
+  /** How `look` draws a board. */
+  look?: typeof shootBoard
 }
 
 interface Ctx {
@@ -116,6 +127,60 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     return { ok: true, folder, design }
   },
 
+  async look(args, ctx) {
+    const { values, positionals } = parseCommandArgs(args, { state: { type: 'string' }, width: { type: 'string' } }, 1, 2)
+    const folder = folderArg(positionals[0]!)
+    const data = await dataOf(ctx)
+    const design = await designIn(data, folder).catch(() => undefined)
+    if (!design) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
+    const boards = positionals[1] === undefined ? design.boards : design.boards.filter(board => [board.file, board.file.replace(/\.html$/, '')].includes(positionals[1]!))
+    if (boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: positionals[1] }, `${positionals[1]} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+    const width = values.width !== undefined ? Number(values.width) : undefined
+    if (width !== undefined && !(width >= 200 && width <= 4000)) throw new UsageError('--width is a width in pixels, 200 to 4000')
+    const out = await mkdtemp(join(ctx.env['TMPDIR'] || tmpdir(), `designs-look-${folder}-`))
+    const drawn = []
+    for (const board of boards) {
+      const html = await readDesignFile(data, folder, board.file)
+      if (html === undefined) {
+        drawn.push({ board: board.file, error: 'not written yet' })
+        continue
+      }
+      const state = values.state ?? pickedState(design, board.file)
+      const size = board.page ? { w: width ?? 1280, h: board.h } : board
+      const file = join(out, board.file.replace(/\.html$/, '.png'))
+      await writeFile(file, await (ctx.deps.look ?? shootBoard)(withBridge(html, state), size, ctx.env))
+      drawn.push({ board: board.file, picture: file, ...(state !== undefined ? { state } : {}) })
+    }
+    return { ok: true, folder, drawn }
+  },
+
+  async comments(args, ctx) {
+    const { positionals } = parseCommandArgs(args, {}, 1)
+    const folder = folderArg(positionals[0]!)
+    const data = await dataOf(ctx)
+    if (!(await designIn(data, folder).catch(() => undefined))) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
+    return { ok: true, folder, comments: (await readComments(data, folder)).map(comment => ({ ...comment, owed: owed(comment) })) }
+  },
+
+  async answer(args, ctx) {
+    const { positionals } = parseCommandArgs(args, {}, 2)
+    const folder = folderArg(positionals[0]!)
+    const text = (await ctx.io.stdin()).trim()
+    if (text === '') throw new Refused({ ok: false, reason: 'no-text' }, 'the answer is read from stdin: say what you changed')
+    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    const comment = await write(ctx, async data => {
+      const read = await readDesign(data, folder)
+      return changeComment(data, folder, positionals[1]!, comment => {
+        // The boards written since the person last spoke in the thread: what the agent changed for it.
+        const asked = Date.parse(comment.replies.filter(reply => !reply.agent).at(-1)?.at ?? comment.made)
+        const changed = Object.entries(read.written).filter(([, stamp]) => Number(stamp.split(':')[0]) > asked).map(([file]) => file)
+        return { ...comment, replies: [...comment.replies, { by: { name: 'Agent', ...(session !== undefined ? { session } : {}) }, at: new Date().toISOString(), text, agent: true as const, ...(changed.length > 0 ? { changed } : {}) }] }
+      }).catch(err => (err instanceof DesignError ? err : Promise.reject(err)))
+    })
+    if (comment instanceof DesignError) throw new Refused({ ok: false, reason: 'no-comment', folder, comment: positionals[1] }, comment.message)
+    return { ok: true, folder, comment }
+  },
+
   async built(args, ctx) {
     const { positionals } = parseCommandArgs(args, {}, 2)
     const folder = folderArg(positionals[0]!)
@@ -127,7 +192,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       design,
       link: await designLink(ctx, folder),
       gh: ctx.deps.gh ?? (() => workingGh({ gh: nodeGhRunner(), cwd: ctx.io.cwd, env: ctx.env })),
-      picture: ctx.deps.picture ?? (board => readDesignFile(data, folder, board.file).then(html => (html === undefined ? Promise.reject(new Error(`${board.file} is not written`)) : shootBoard(html, board, ctx.env)))),
+      picture: ctx.deps.picture ?? (board => readDesignFile(data, folder, board.file).then(html => (html === undefined ? Promise.reject(new Error(`${board.file} is not written`)) : shootBoard(withBridge(html, pickedOption(design)?.state), board, ctx.env)))),
     })
     return { ok: true, folder, design, request }
   },
@@ -166,4 +231,11 @@ async function designLink({ io, env, git }: Ctx, folder: string): Promise<string
   if (root === undefined) return undefined
   // The project by its address on the dashboard: its folder's name, as its id writes it.
   return `${await dashboardUrl(env)}/${encodeURIComponent(projectId(root).replace(/-[^-]+$/, ''))}/designs/${folder}`
+}
+
+/** The state a board is drawn in when none is asked: the picked option's, when it is on that board, else its first option's. */
+function pickedState(design: Design, file: string): string | undefined {
+  const picked = pickedOption(design)
+  if (picked?.board === file) return picked.state
+  return choicesOf(design).find(option => option.board === file)?.state
 }
