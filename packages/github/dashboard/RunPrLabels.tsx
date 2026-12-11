@@ -29,7 +29,7 @@ export function RunPrs({ projectId, agentId, working, prs }: UiChatLabelsProps) 
  * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
  * on the message box shows that row, its own.
  */
-export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined }[]; run?: UiRunProps }) {
+export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; run?: UiRunProps }) {
   if (prs.length === 0) return null
   return (
     <span className="flex shrink-0 items-center gap-1.5">
@@ -37,7 +37,7 @@ export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url:
         const state = pr.state === undefined ? undefined : prStateOf(pr.state)
         const mark = state ? PR_MARKS[state] : undefined
         const Icon = mark?.Icon ?? GitPullRequest
-        const checks = run !== undefined && pr.checks?.length ? <ChecksMark {...run} pr={{ ...pr, state }} /> : null
+        const checks = run !== undefined && (pr.checks?.length || pr.conflictsWith !== undefined) ? <ChecksMark {...run} pr={{ ...pr, state }} /> : null
         return (
           <span
             key={pr.url}

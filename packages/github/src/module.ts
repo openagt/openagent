@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -68,7 +68,7 @@ export interface GithubDeps {
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
   /** Read the checks of every open request of the project at `dir`. */
-  requestChecks?: (dir: string) => Promise<unknown>
+  requestChecks?: (dir: string, repo: undefined, options: { told: (prs: PullRequestRead[]) => void }) => Promise<unknown>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
   runAs?: (dir: string, login: string | undefined) => Promise<RunAccount | { ok: false; error: string }>
   /** The GitHub accounts behind these commit emails of the repository at `dir`. */
@@ -150,8 +150,9 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           app.runs(args.project).catch(() => []),
           agentLogins().catch((): string[] => []),
           (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
-          // Every open request's checks, in one read, on every page: the marks beside their numbers fill as they end.
-          (deps.requestChecks ?? cachedChecks)(args.project.dir),
+          // Every open request's checks and conflicts, in one read, on every page: the marks beside their numbers fill as they end.
+          // A read that lands after this answer (a push moved a branch) tells the lists itself.
+          (deps.requestChecks ?? cachedChecks)(args.project.dir, undefined, { told: prs => args.pullRequestsRead?.(prs) }),
         ])
         // A request a run just opened, which the listing does not have yet, is said as its page says it.
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])

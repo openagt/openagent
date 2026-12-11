@@ -11,7 +11,7 @@ import { SCHEDULED_COMMANDS, type InboxLine } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { cliWiring } from './host-accounts.js'
 import type { Request } from './requests.js'
-import { checksHelp, fixChecks, runPrs } from './server.js'
+import { checksHelp, fixPr, runPrs } from './server.js'
 
 // The run's pull requests, as the row above its message box shows them.
 
@@ -24,7 +24,7 @@ cliWiring.deps = {
   gh: async args => {
     const repo = args[args.indexOf('--repo') + 1]!
     if (args[0] === 'run') return 'test\tRun tests\t2026-12-11T10:00:00.0000000Z FAIL cart.test.ts\n'
-    if (args.includes('url,statusCheckRollup')) {
+    if (args.some(arg => arg.endsWith(',statusCheckRollup'))) {
       checksAsked.push(repo)
       return '[]'
     }
@@ -172,7 +172,8 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/o/fix.git'], { cwd: dir })
     const url = 'https://github.com/o/fix/pull/5'
     const job = 'https://github.com/o/fix/actions/runs/1/job/2'
-    await cachedChecks(dir, 'o/fix', async () => [{ url, checks: [{ name: 'lint', state: 'passed' }, { name: 'test', state: 'failed', url: job }] }])
+    const conflicting = 'https://github.com/o/fix/pull/7'
+    await cachedChecks(dir, 'o/fix', { read: async () => [{ url, checks: [{ name: 'lint', state: 'passed' }, { name: 'test', state: 'failed', url: job }] }, { url: conflicting, checks: [{ name: 'lint', state: 'passed' }], conflictsWith: 'main' }] })
     const project = { id: 'fix', name: 'fix', dir }
     const said: InboxLine[] = []
     let status = 'done'
@@ -191,18 +192,27 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
 
     // Never while it works.
     status = 'running'
-    assert.deepEqual(await fixChecks(host, { agentId: RUN, url }), { ok: false, error: 'The session is working: it fixes one thing at a time.' })
+    assert.deepEqual(await fixPr(host, { agentId: RUN, url }), { ok: false, error: 'The session is working: it fixes one thing at a time.' })
     status = 'done'
-    assert.equal((await fixChecks(host, { agentId: RUN, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
-    assert.deepEqual(await fixChecks(host, { agentId: RUN, url }), { ok: true })
+    assert.equal((await fixPr(host, { agentId: RUN, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
+    assert.deepEqual(await fixPr(host, { agentId: RUN, url }), { ok: true })
     assert.equal(said.length, 1)
     const line = said[0]!
     assert.equal(line.kind, 'message')
     assert.equal(
       line.kind === 'message' ? line.text : '',
-      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\nRead why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.`,
+      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\nA red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.`,
     )
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: true }, 'its hover says it is on it')
+
+    // A conflict with the branch it goes into is fixed as a red check is, in /reply's words.
+    const other = { ...host, run: async () => found({ status, branch: 'agent-fix', pr: { number: 7, url: conflicting } }) }
+    assert.deepEqual(await fixPr(other, { agentId: RUN, url: conflicting }), { ok: true })
+    const conflict = said[1]!
+    assert.equal(
+      conflict.kind === 'message' ? conflict.text : '',
+      `On your pull request #7 (${conflicting}):\n- It conflicts with main, which moved since.\n\nA conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.`,
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

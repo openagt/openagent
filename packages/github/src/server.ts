@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, SCHEDULED_COMMANDS, START_FROM, profileOf, sessionsHome, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestState } from '@openagt/hooks'
+import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, SCHEDULED_COMMANDS, START_FROM, profileOf, sessionsHome, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
-import { cachedChecks, checksOf, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
+import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
 import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
@@ -15,7 +15,7 @@ import type { GithubAccounts } from './cli.js'
 import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
-import { fixChecksText } from './checks.js'
+import { fixText } from './checks.js'
 import { projectId } from '@openagt/projects'
 
 // github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
@@ -182,6 +182,9 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
   host.pullRequestsRead(requestsRead())
   if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
   if (!offered.merge || !offered.pr) return offered
+  // A request that conflicts with the branch it goes into cannot merge: its press says why, greyed.
+  const conflictsWith = checksRead(offered.pr.url)?.conflictsWith
+  if (conflictsWith !== undefined) return { ...offered, conflictsWith }
   // Who merges: named beside the press, or none here, and the press sends the person to GitHub.
   const merger = await mergerOf(read?.at.cwd ?? earlier?.cwd ?? host.root, host.caller).catch(() => undefined)
   if (merger === undefined) return offered
@@ -403,9 +406,9 @@ async function notedRequests(root: string, checkout: string, agentId: string): P
 }
 
 /** Read how the requests of the repository a request at `url` is in stand, and its open ones' checks, by its name on GitHub: one with no folder here. */
-async function statesOfRepository(url: string, cwd: string): Promise<void> {
+async function statesOfRepository(url: string, cwd: string, told: (prs: PullRequestRead[]) => void): Promise<void> {
   const repository = repositoryOf(url)
-  if (repository !== undefined) await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug)])
+  if (repository !== undefined) await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug, { told })])
 }
 
 /** One of a run's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
@@ -446,16 +449,18 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   if (!record?.pr && !record?.earlierPrs?.length && copies.length === 0 && left.length === 0 && !current && othersOpened.length === 0 && noted.own.length === 0) return []
   // Each copy is its own repository on GitHub: its requests are read where it is, for their states;
   // one with no folder here, opened from a clone gone since, by its repository's name on GitHub (#2664).
-  // Their open ones' checks too, each repository's in one read, while the page shows: the marks beside their numbers fill as they end.
+  // Their open ones' checks and conflicts too, each repository's in one read, while the page shows: the marks beside their numbers
+  // fill as they end. A read that lands after this answer tells the lists itself (`told`), not at the page's next ask.
+  const told = (prs: PullRequestRead[]) => host.pullRequestsRead(prs)
   const [states] = await Promise.all([
     cachedPrStates(host.root).catch(() => undefined),
-    cachedChecks(host.root),
+    cachedChecks(host.root, undefined, { told }),
     ...copies.map(async pr => {
       const at = await workAt(host.root, agentId, run, pr.repo).catch(() => undefined)
-      if (at) await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd)])
-      else await statesOfRepository(pr.url, host.root)
+      if (at) await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd, undefined, { told })])
+      else await statesOfRepository(pr.url, host.root, told)
     }),
-    ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root)),
+    ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root, told)),
   ])
   // Only its account's: a request on a branch it moved through to review it is the contributor's (`openedByAccount`), as its record keeps at its end.
   const leftOn = since !== undefined ? await requestsReadOn(host.root, left, since, account) : []
@@ -510,7 +515,7 @@ async function replyHands(host: RpcHost, run: RunFound | undefined, url: string)
   return modules.some(module => module.name === AUTO_REPLY.module && module.skills.includes(AUTO_REPLY.row)) && commands[projectId(project.dir)]?.[AUTO_REPLY.row]?.on !== undefined
 }
 
-/** What the hover of the run's request at `url` offers for its failed checks ({@link ChecksHelp}). */
+/** What the hover of the run's request at `url` offers for its conflict and its failed checks ({@link ChecksHelp}). */
 export const checksHelp = read(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<ChecksHelp> => {
   if (!isRunId(agentId) || typeof url !== 'string') return { reply: false, asked: false }
   const run = await host.run(agentId)
@@ -520,17 +525,19 @@ export const checksHelp = read(async (host: RpcHost, { agentId, url }: { agentId
 })
 
 /**
- * Ask the run to fix its request's failed checks: it goes on with each failed check in the words
- * `/reply` tells it one in, and the end of each one's log. Refused while the run works: it is told
- * one thing to fix at a time, and a red check `/reply` handed it may be what it is on.
+ * Ask the run to fix its request: it goes on with its conflict with the branch it goes into and each
+ * failed check, in the words `/reply` tells it them in, with the end of each check's log. Refused
+ * while the run works: it is told one thing to fix at a time, and what `/reply` handed it may be what it is on.
  */
-export const fixChecks = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {
+export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {
   if (!isRunId(agentId) || typeof url !== 'string') return { ok: false, error: 'Unknown session.' }
   const run = await host.run(agentId)
   if (isWorking(run?.record?.status)) return { ok: false, error: 'The session is working: it fixes one thing at a time.' }
   if (!isRunsRequest(run?.record, url)) return { ok: false, error: 'That pull request is not this session’s.' }
-  const failed = (checksOf(url) ?? []).filter(check => check.state === 'failed')
-  if (failed.length === 0) return { ok: false, error: 'No check of that pull request failed.' }
+  const read = checksRead(url)
+  const failed = (read?.checks ?? []).filter(check => check.state === 'failed')
+  const conflictsWith = read?.conflictsWith
+  if (failed.length === 0 && conflictsWith === undefined) return { ok: false, error: 'That pull request has no conflict and no failed check.' }
   const number = Number(url.match(/\/pull\/(\d+)/)?.[1])
   const logs = await Promise.all(failed.map(async check => {
     const said = check.url !== undefined ? await cliAnswer(['check-log', check.url], host.root).catch(() => undefined) : undefined
@@ -539,7 +546,7 @@ export const fixChecks = act(async (host: RpcHost, { agentId, url }: { agentId: 
   }))
   const own = run?.record?.for !== url
   try {
-    await host.say(agentId, { kind: 'message', text: fixChecksText({ number, url }, own, logs) })
+    await host.say(agentId, { kind: 'message', text: fixText({ number, url }, own, { conflictsWith, failed: logs }) })
     fixAsked.set(agentId, { url, at: Date.now() })
     return { ok: true }
   } catch (err) {

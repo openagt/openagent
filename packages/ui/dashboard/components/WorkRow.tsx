@@ -30,8 +30,8 @@ export const OpenChanges = createContext<((repo?: string) => void) | undefined>(
  */
 export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
 
-/** A row's pull request: its number and address, how it stands, its title, and its checks as its git host module last read them. */
-export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; checks?: readonly PullRequestCheck[] | undefined }
+/** A row's pull request: its number and address, how it stands, its title, its checks and the branch it conflicts with, as its git host module last read them. */
+export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 
 /**
  * The class of words a row's next step says beside its press (`HandoffOffers`): no width of their

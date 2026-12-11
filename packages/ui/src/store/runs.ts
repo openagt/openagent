@@ -72,10 +72,12 @@ export interface AgentMeta {
   prDiff?: { additions: number; deletions: number }
   /** The checks of the run's pull request's last commit, while it is open, as the git host last listed them: marked like {@link prState}. */
   prChecks?: PullRequestCheck[]
-  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch, its own lines added and taken out, and its checks. */
-  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[] }[]
-  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, and its checks. */
-  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[] }[]
+  /** The branch the run's pull request goes into, while it conflicts with it, as the git host last said with its checks: marked like {@link prState}. */
+  prConflictsWith?: string
+  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
+  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's, a cloud session's `web`), absent for one on this computer. */
   target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */

@@ -127,15 +127,15 @@ export interface UiWorkProps extends UiRunProps {
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
   /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
-  pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] }
+  pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string }
   /**
    * The pull requests of the project it opened before that one, the oldest first, each as its git
    * host module last read it: how it stands, its branch, its own lines added and taken out, and its
    * checks. Each has a row of its own, before the project's, with its own next step while it is open.
    */
-  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[] })[]
+  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
   /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch), how each stands and its checks. */
-  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff; checks?: PullRequestCheck[] })[]
+  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
 }
 
 /**
@@ -144,7 +144,7 @@ export interface UiWorkProps extends UiRunProps {
  * module last read them.
  */
 export interface UiPrChecksProps extends UiRunProps {
-  pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined }
+  pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 }
 
 /** What a card under a row of a run's steps is given (`chat.call`): the run, and the command lines of the row that ran the card's command. */
@@ -300,7 +300,7 @@ export interface UiChatLabelsProps extends UiRunProps {
    * copies'), each with how it stands as the list of runs marks it: the state its row in the
    * sidebar, its title bar and its Changes rows show, so a label turns with them.
    */
-  prs: readonly (PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined })[]
+  prs: readonly (PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined })[]
 }
 
 /**
@@ -552,6 +552,8 @@ export interface UiOffer {
   confirm?: UiConfirm
   /** It loses something: drawn in the danger colour. */
   danger?: true
+  /** It cannot be pressed now: drawn greyed, its `title` says why ("Can't merge: conflicts with main"). */
+  disabled?: true
   /** Its place among the place's offers, lower first; the action's `order`, else 50, when unsaid. In the bar under a run the first is its press, the others are under its arrow. */
   rank?: number
 }

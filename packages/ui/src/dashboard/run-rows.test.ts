@@ -77,10 +77,10 @@ test("a working session's requests read as its copy's (`repo`) are that copy's, 
   ])
 })
 
-test("each of a run's open requests is marked with its checks, as its git host last listed them: its own, an earlier one's, a copy's", () => {
+test("each of a run's open requests is marked with its checks and its conflict, as its git host last listed them: its own, an earlier one's, a copy's", () => {
   const checks = [{ name: 'test', state: 'running' as const }]
   const read = new Map([
-    ['https://example.com/pull/7', { state: 'open' as const, checks }],
+    ['https://example.com/pull/7', { state: 'open' as const, checks, conflictsWith: 'main' }],
     ['https://example.com/pull/6', { state: 'open' as const, checks: [{ name: 'lint', state: 'failed' as const }] }],
     ['https://example.com/pull/9', { state: 'merged' as const }],
   ])
@@ -95,6 +95,8 @@ test("each of a run's open requests is marked with its checks, as its git host l
   }
   const [marked] = withPrStates([run], { get: url => read.get(url) })
   assert.deepEqual(marked!.prChecks, checks)
+  assert.equal(marked!.prConflictsWith, 'main')
+  assert.equal(marked!.earlierPrs?.[0]?.conflictsWith, undefined)
   assert.deepEqual(marked!.earlierPrs?.[0]?.checks, [{ name: 'lint', state: 'failed' }])
   assert.equal(marked!.copyPrs?.[0]?.checks, undefined)
 })

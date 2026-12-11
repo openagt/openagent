@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { addLeft, leftPath, open, owe, owedForPath, owedPath, readOwed, updateOwed, type LeftLine, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -644,7 +644,7 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const broken = redChecks(nodes(commit?.['contexts']), pr.number)
   const base = pr['baseRef'] as Node | null | undefined
   const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
-  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: `It conflicts with ${base?.['name']}, which moved since.`, short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
+  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: conflictLine(String(base?.['name'])), short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
   const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
   const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
   const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())

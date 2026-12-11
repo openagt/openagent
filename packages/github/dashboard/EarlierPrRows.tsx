@@ -23,8 +23,8 @@ export function EarlierPrRows({ projectId, agentId, ended, projectName, earlierP
 }
 
 function EarlierPrRow({ projectId, agentId, ended, name, pr }: { projectId: string; agentId: string; ended: boolean; name: string; pr: EarlierPr }) {
-  // Asked again as the request moves: one just merged offers no merge.
-  const again = useMemo(() => ({}), [pr.state])
+  // Asked again as the request moves: one just merged offers no merge; one that conflicts, its merge greyed.
+  const again = useMemo(() => ({}), [pr.state, pr.conflictsWith])
   const open = pr.state === 'open' || pr.state === 'draft'
   return (
     <WorkRow

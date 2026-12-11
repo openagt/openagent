@@ -50,7 +50,7 @@ function CopyRow({ projectId, agentId, repo, ended, working, prs }: { projectId:
   const pr = shown ? (prs.find(one => one.branch !== undefined && one.branch === handoff.branch) ?? [...prs].reverse().find(one => one.branch === undefined)) : undefined
   const others = prs.filter(one => one !== pr)
   // The next step is asked again as what the copy holds or its request moves, as the project's row asks it: a request just merged offers no merge.
-  const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state])
+  const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state, pr?.conflictsWith])
   const settled = ended && left !== null
   return (
     <>
@@ -74,7 +74,7 @@ function CopyRow({ projectId, agentId, repo, ended, working, prs }: { projectId:
 /** One of a copy's requests other than its branch's: the copy's name, the request's branch, its mark, and while it is open its own step (`chat.handoff` with the copy and its number). */
 function CopyPrRow({ projectId, agentId, repo, ended, pr }: { projectId: string; agentId: string; repo: string; ended: boolean; pr: CopyPr }) {
   // Asked again as the request moves: one just merged offers no merge.
-  const again = useMemo(() => ({}), [pr.state])
+  const again = useMemo(() => ({}), [pr.state, pr.conflictsWith])
   const open = pr.state === 'open' || pr.state === 'draft'
   return (
     <WorkRow

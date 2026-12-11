@@ -25,11 +25,12 @@ describe('what the bar offers for the run’s request', () => {
     expect(prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'a'.repeat(40), commits: 1, files: 2, insertions: 1, deletions: 0 } } })['open-pr']?.note).toBe('2 files over the main branch')
   })
 
-  test('an open request: its merge; the push of commits it does not have first; armed, said and not pressed; nothing to do, nothing', () => {
+  test('an open request: its merge; the push of commits it does not have first; armed, said and not pressed; conflicting, greyed with why; nothing to do, nothing', () => {
     const { 'pr-page': _page, 'close-pr': _close, ...needs } = prPresses({ pr: PR, merge: true })
     expect(needs).toEqual({ 'merge-pr': { title: 'Merges PR #7 now, or once its checks pass', rank: 20 } })
     expect(prPresses({ pr: PR, update: true })['update-pr']).toEqual({ note: 'not in the PR yet', rank: 20 })
     expect(prPresses({ pr: PR, armed: true })['merge-pr']).toEqual({ noteOnly: true, note: 'PR #7 merges when its checks pass.' })
+    expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main' })['merge-pr']).toEqual({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 })
     expect(prPresses({ pr: { ...PR, state: 'MERGED' } })).toEqual({})
     expect(prPresses({})).toEqual({})
   })

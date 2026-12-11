@@ -66,3 +66,26 @@ test("a request's checks: a read that changes them tells the lists; one that say
     stop()
   }
 })
+
+test("a request's conflict goes with its checks: a read of them that says one tells the lists, one that does not says it has none; a read without checks keeps it", () => {
+  let told = 0
+  const stop = onPrMoved(() => told++)
+  const url = 'https://github.com/o/r/pull/13'
+  const checks = [{ name: 'test', state: 'passed' as const }]
+  try {
+    pullRequestsRead([{ url, state: 'open', checks }])
+    pullRequestsRead([{ url, state: 'open', checks, conflictsWith: 'main' }])
+    assert.equal(told, 2, 'a conflict is news, its checks the same')
+    assert.equal(pullRequestState(url)?.conflictsWith, 'main')
+    pullRequestsRead([{ url, state: 'open' }])
+    assert.equal(pullRequestState(url)?.conflictsWith, 'main', 'the listing of what waits says no checks, nor their conflict')
+    pullRequestsRead([{ url, state: 'open', checks }])
+    assert.equal(told, 3)
+    assert.equal(pullRequestState(url)?.conflictsWith, undefined, 'fixed')
+    pullRequestsRead([{ url, state: 'open', checks, conflictsWith: 'main' }])
+    pullRequestsRead([{ url, state: 'merged' }])
+    assert.equal(pullRequestState(url)?.conflictsWith, undefined)
+  } finally {
+    stop()
+  }
+})

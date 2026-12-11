@@ -1,3 +1,4 @@
+import { pushedHead } from './pulls.js'
 import { forgetAddressTips, pushBranchByName, pushRefusalLine, type PushOutcome } from '@openagt/git-branches'
 import type { GitRunner, PushedAs } from '@openagt/hooks'
 import { cliAnswer } from './host-accounts.js'
@@ -45,5 +46,8 @@ export async function pushAsAccount(cwd: string, branch: string, git: GitRunner,
   // A fork GitHub would not bring up for want of the workflow scope: the push's refusal for that scope says so.
   const pushed = !tried.ok && tried.reason === 'push-failed' && fork !== undefined && needsWorkflowScope(behind) ? { ...tried, forkBehind: fork } : tried
   if (!pushed.ok) return { ok: false, error: pushRefusalLine(branch, pushed, undefined) }
+  // Its request's checks are of the old head until GitHub says this one: read again at once.
+  const head = (await git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`], cwd).catch(() => '')).trim()
+  if (head !== '') await pushedHead(cwd, branch, head)
   return { ok: true, ...(fork !== undefined ? { fork } : {}) }
 }
