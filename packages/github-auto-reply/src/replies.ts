@@ -19,7 +19,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * called on, or on a new issue it answered: they may be people talking to each other (#2692), or
  * whoever opened the issue to themselves (#2588). The run puts its own 👀 on one of those once it
  * decides it is for it and goes on with it (#2700: `github-auto-reply seen`), by its id, which the
- * look keeps beside its owed list (`leftPath`).
+ * look keeps beside its owed list (`leftPath`), and owes it from then on, as it owes a call.
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
  * message in its turn under way, as a person's Enter is, and gets its 👀 then. The run is told, as
@@ -98,7 +98,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  *   or a closed one (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR";
  *   #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is
  *   told it may leave such words, no reply and no 👀, and end its turn; they get no 👀 of
- *   the look's, and are not owed. One it goes on with, it puts its own 👀 on (#2700);
+ *   the look's, and are not owed. One it goes on with, it puts its own 👀 on, and owes (#2700);
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
@@ -858,10 +858,11 @@ export interface Accounts {
 /**
  * What a run is told after words that do not call it, its callers', their teammates' and those of
  * whoever opened the issue it answered: they may be talking to each other, or to themselves. One it
- * goes on with, it puts its 👀 on, as a look does on a call it hands (#2700: whoever wrote saw none).
+ * goes on with, it puts its 👀 on, as a look does on a call it hands (#2700: whoever wrote saw none),
+ * and owes it from then on.
  */
 export const MAYBE_NOT_FOR_YOU =
-  'The words above that do not call you may be people talking to each other, or to themselves, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn. One that is for you, put your 👀 on as you go on with it, so its writer sees you took it: `github-auto-reply seen <its address>`.'
+  'The words above that do not call you may be people talking to each other, or to themselves, and you do not owe them: leave one that is not for you, no reply and no 👀; when none is for you, just end your turn. One that is for you, put your 👀 on as you go on with it, so its writer sees you took it: `github-auto-reply seen <its address>`; you owe it then, as a call.'
 
 /**
  * For each thread with something new: each of its runs that something is for, when that run is
@@ -945,7 +946,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const words = { ...toldOwing(head, came.filter(c => !maybe(c))), text: told(head, came).text }
       const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : [])]
       const said = { ...words, text: [words.text, ...after].join('\n\n') }
-      const left = came.filter(maybe).flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, id: c.seen }] : []))
+      const left = came.filter(maybe).flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, said: c.short, id: c.seen }] : []))
       answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(left.length > 0 ? { left } : {}), ...(run.running ? { hand: true as const } : {}) })
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names

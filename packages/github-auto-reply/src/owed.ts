@@ -5,7 +5,8 @@ import { waitingPath } from '@openagt/agent-driver'
 
 /**
  * What a run owes on GitHub (#3841): each comment OpenAgent handed it, as a message while it worked
- * or in the prompt that woke it, and whether it is answered. The check adds a line as it hands a
+ * or in the prompt that woke it, and the words that do not call it that it took ({@link LeftLine}),
+ * and whether each is answered. The check adds a line as it hands a
  * comment, and clears it once the run's account answered it there: a reply in a line comment's own
  * thread, or a comment that links to it or quotes it. The agent clears one itself when it did what
  * the comment asks and no reply says so (`github-auto-reply owed done <url>`). A run that ends with
@@ -15,13 +16,13 @@ import { waitingPath } from '@openagt/agent-driver'
  * the project's, or the sessions home for a session with no project. It outlives the run's checkout.
  */
 
-/** One comment a run was handed. */
+/** One comment a run was handed, or words it took that do not call it. */
 export interface OwedLine {
   /** The comment's address on GitHub: what it is known and cleared by. */
   url: string
   /** It, on one line, as the run was handed it: "@brillout on #3841, src/a.ts line 3: Why?". */
   said: string
-  /** When it was handed. */
+  /** When it was handed; words that do not call it, when the run took them. */
   handed: string
   /** Answered or done: when, and how, the reply's address or what the agent said it did. */
   done?: { at: string; how: string }
@@ -102,10 +103,10 @@ export const open = (lines: readonly OwedLine[]): OwedLine[] => lines.filter(lin
  * each other, or to themselves, so they are not owed and no look puts 👀 on them; the run may leave
  * them. Once it decides one is for it and goes on with it, it puts its own 👀 on it, as its account
  * (`github-auto-reply seen <url>`): by GitHub's id, which the run is not told, so the look keeps it here.
+ * They are owed from then on, as a call is, cleared once the run answers them: whoever wrote them
+ * sees them on its list (Rom's words on #2672 it answered were on none, as if it answered only its caller).
  */
-export interface LeftLine {
-  /** The words' address on GitHub, as the run was handed them. */
-  url: string
+export interface LeftLine extends Pick<OwedLine, 'url' | 'said'> {
   /** Their GitHub id, for the 👀. */
   id: string
 }
@@ -121,7 +122,7 @@ export async function readLeft(path: string): Promise<LeftLine[]> {
   if (raw === undefined) return []
   try {
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? parsed.filter((v: Partial<LeftLine> | null): v is LeftLine => typeof v === 'object' && v !== null && typeof v.url === 'string' && typeof v.id === 'string') : []
+    return Array.isArray(parsed) ? parsed.filter((v: Partial<LeftLine> | null): v is LeftLine => typeof v === 'object' && v !== null && typeof v.url === 'string' && typeof v.said === 'string' && typeof v.id === 'string') : []
   } catch {
     return []
   }

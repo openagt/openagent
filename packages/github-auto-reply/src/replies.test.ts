@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { CalledAs, GhRunner } from '@openagt/github'
 import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
-import { leftPath, owedPath, readLeft, readOwed } from './owed.js'
+import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
 // thread is, what of GitHub's answer counts, the threads a new run is started for, and the one read.
@@ -575,7 +575,7 @@ test("once the agent was called on a thread, every later word of its caller and 
       state,
     )
     assert.equal(handed!.owed, undefined, 'not owed: it may stay silent')
-    assert.deepEqual(handed!.left, [{ url: `${url}#IC_1`, id: 'IC_1' }, { url: `${url}#IC_3`, id: 'IC_3' }], 'kept by their ids, for the 👀 the run puts on one it goes on with (#2700)')
+    assert.deepEqual(handed!.left, [{ url: `${url}#IC_1`, said: '@brillout on #3852: Without test', id: 'IC_1' }, { url: `${url}#IC_3`, said: '@rom on #3852: Agreed, no test.', id: 'IC_3' }], 'kept by their ids, for the 👀 the run puts on one it goes on with (#2700)')
   }
   // It ended at 16:52 after answering: what its caller and their teammates write next wakes it (#2692: the answer to its "Done in #55"), anyone else's does not.
   const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
@@ -607,7 +607,7 @@ test("on a new issue the answer-issue row's run answered, whoever opened it reac
   assert.deepEqual(told(woken), [
     { run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani, who opened it, commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: [], by: 'dani' },
   ])
-  assert.deepEqual([reached(woken[0]!), woken[0]!.owed, woken[0]!.left], [['IC_a'], undefined, [{ url: `${url}#IC_a`, id: 'IC_a' }]])
+  assert.deepEqual([reached(woken[0]!), woken[0]!.owed, woken[0]!.left], [['IC_a'], undefined, [{ url: `${url}#IC_a`, said: '@dani on #77: 2.3, on Linux.', id: 'IC_a' }]])
   const working = answered({ status: 'running' })
   delete working.endedAt
   assert.deepEqual(who(answersFor(read([reply]), [working], 'this-box')), ['r'], 'handed while it works')
@@ -1124,7 +1124,7 @@ test("the words a run may leave, its caller's that do not call it, get no 👀 o
     assert.equal(queued.length, 1)
     assert.ok(queued[0]!.endsWith(MAYBE_NOT_FOR_YOU), 'told it may leave them, or put its 👀 on one it goes on with')
     assert.deepEqual([reacted, await readOwed(owedPath(dir, 'r1'))], [[], []], 'no 👀, nothing owed')
-    assert.deepEqual(await left(), [{ url: `${url}#IC_2`, id: 'IC_2' }])
+    assert.deepEqual(await left(), [{ url: `${url}#IC_2`, said: '@rom on #2672: And the docs?', id: 'IC_2' }])
 
     // Ended, it is woken for the next, which is kept beside the first.
     words.push(said('Never mind.', '2026-12-10T10:20:00Z', 'IC_3'))
@@ -1133,6 +1133,14 @@ test("the words a run may leave, its caller's that do not call it, get no 👀 o
     assert.deepEqual(who(await look()), ['r1'])
     assert.deepEqual([reacted, await readOwed(owedPath(dir, 'r1'))], [[], []])
     assert.deepEqual((await left()).map(line => line.id), ['IC_2', 'IC_3'])
+
+    // It takes the first (`github-auto-reply seen`): owed from then on, the look clears it once its account's reply quotes it; the one it left stays out.
+    await updateOwed(owedPath(dir, 'r1'), lines => owe(lines, [{ url: `${url}#IC_2`, said: '@rom on #2672: And the docs?', handed: '2026-12-10T10:21:00.000Z' }]))
+    words.push({ ...comment('octo-agent', '> And the docs?\n\nAdded them.\n\n<!-- openagent -->', '2026-12-10T10:25:00Z', 'NONE', 'IC_4'), url: `${url}#IC_4` })
+    runs = [{ ...working, status: 'done', endedAt: '2026-12-10T10:26:00.000Z' }]
+    clock = Date.parse('2026-12-10T10:30:00Z')
+    await look()
+    assert.deepEqual((await readOwed(owedPath(dir, 'r1'))).map(line => [line.url, line.done?.how]), [[`${url}#IC_2`, `${url}#IC_4`]])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
