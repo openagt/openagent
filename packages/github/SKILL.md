@@ -57,6 +57,13 @@ github requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [
 
 The project's newest 50 pull requests, or with `--repo` another repository's, newest first, all states unless `--state`, only `<b>`'s with `--branch`; `--since` keeps those created since, or merged since with `--state merged`. Each has `number`, `url`, `state` (`open`, `merged`, `closed`), `title`, `draft`, `branch`, `head`, `createdAt`, `author` (who opened it, by login), and for a merged one `mergedAt` and `mergeCommit` (the commit it landed as).
 
+```
+github checks [--repo <owner/name>]
+github check-log <url>
+```
+
+`checks`: the checks of the project's open pull requests, or with `--repo` another repository's, every one's in one read: each pull request's `url` and its `checks`, each with `name`, `state` (`waiting`, `running`, `passed`, `failed`, `skipped`), `startedAt`, `endedAt` and `url`, its page. `check-log`: the end of the log of a failed GitHub Actions check, by that page's address, its failed steps' (`log`); nothing for a check of another app.
+
 For a pull request's discussion and diff, and for the project's issues, use `gh` directly: `gh pr view <number>` for its text and `gh pr view <number> --comments` for its discussion, `gh pr diff <number>`, `gh issue list`, `gh issue view <number>` and `gh issue view <number> --comments`. `--comments` prints only the comments, never the text they answer: run both. `gh` is installed and logged in where you run.
 
 ## Landing a pull request for a person

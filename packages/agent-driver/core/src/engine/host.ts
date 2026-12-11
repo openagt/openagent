@@ -311,6 +311,7 @@ function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: strin
   const base = text('base')
   const baseCommit = text('baseCommit')
   const landed = text('landed')
+  const started = text('for')
   const branch = checkout?.branch ?? card.branch
   const options = isMap(caller['options']) ? (caller['options'] as RunOptions) : undefined
   const earlierPrs = Array.isArray(caller['earlierPrs']) ? (caller['earlierPrs'] as unknown[]).filter(isPullRequest) : undefined
@@ -322,6 +323,7 @@ function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: strin
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(card.intent !== undefined ? { prompt: card.intent } : {}),
     ...(card.title !== undefined ? { title: card.title } : {}),
+    ...(started !== undefined ? { for: started } : {}),
     ...(options ? { options } : {}),
     ...(host !== undefined ? { host } : {}),
     ...(branch !== undefined ? { branch } : {}),

@@ -1,7 +1,8 @@
 import { cachedRead, invalidate, type Cached } from './cache.js'
 import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
-import { sameLogin, type PullRequestRead, type RunSummary } from '@openagt/hooks'
+import { sameLogin, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
+import { checksGoing, type RequestChecks } from './checks.js'
 import type { MergeLookup } from '@openagt/hooks/rpc'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
@@ -96,16 +97,80 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
   return listed
 }
 
-/** How every request read here stands, as the newest read of each says: what the lists of runs mark each run's requests by (`pullRequestsRead`). */
+/** How every request read here stands, as the newest read of each says, with its checks while it is open: what the lists of runs mark each run's requests by (`pullRequestsRead`). */
 export function requestsRead(): PullRequestRead[] {
-  return [...newest.values()].map(({ request }) => ({
-    url: request.url,
-    number: request.number,
-    state: listedStateOf(request),
-    ...(request.title ? { title: request.title } : {}),
-    ...(request.branch ? { branch: request.branch } : {}),
-    ...(request.additions !== undefined && request.deletions !== undefined ? { additions: request.additions, deletions: request.deletions } : {}),
-  }))
+  return [...newest.values()].map(({ request }) => {
+    const checks = request.state === 'open' ? checksAt.get(request.url) : undefined
+    return {
+      url: request.url,
+      number: request.number,
+      state: listedStateOf(request),
+      ...(request.title ? { title: request.title } : {}),
+      ...(request.branch ? { branch: request.branch } : {}),
+      ...(request.additions !== undefined && request.deletions !== undefined ? { additions: request.additions, deletions: request.deletions } : {}),
+      ...(checks !== undefined ? { checks } : {}),
+    }
+  })
+}
+
+/** Every open request's checks read here, by its address, as the newest read of its repository's said them. */
+const checksAt = new Map<string, PullRequestCheck[]>()
+
+/** The checks of the request at `url`, as the newest read said them; none for one not read. */
+export function checksOf(url: string): PullRequestCheck[] | undefined {
+  return checksAt.get(url)
+}
+
+/**
+ * How old a repository's checks may be before they are read again while one of them is going: the
+ * dashboard asks every 15 s (the waiting list, a session's page), and each of its asks reads them
+ * again then.
+ */
+export const CHECKS_GOING_MS = 10_000
+
+/** How old they may be once every one has ended: a push starts new ones, which come to a page within this. */
+export const CHECKS_ENDED_MS = 2 * 60_000
+
+/** Whether the last read of each repository's checks found one going, by its key. */
+const checksGoingAt = new Map<string, boolean>()
+
+/** Where a repository's open requests' checks are read: the one at `cwd`, or `repo` (`owner/name`) from there. */
+export type ChecksSource = (cwd: string, repo: string | undefined) => Promise<RequestChecks[]>
+
+/** The checks read with `github checks` in this process, as the account runs use. */
+export const cliChecks: ChecksSource = async (cwd, repo) => {
+  const said = await cliAnswer(['checks', ...(repo !== undefined ? [`--repo=${repo}`] : [])], cwd)
+  if (!said.ok) throw new Error(said.error)
+  return Array.isArray(said.output) ? (said.output as RequestChecks[]) : []
+}
+
+/**
+ * Read the checks of the open requests of the repository at `cwd`, or of the GitHub repository
+ * `repo` (`owner/name`), in one read of GitHub: again only once the last read is
+ * {@link CHECKS_GOING_MS} old while a check was going, {@link CHECKS_ENDED_MS} once all had ended.
+ * Each is kept as the newest word on its request's checks ({@link requestsRead}); a read that
+ * changed one tells whoever listens for a request moving ({@link onPrMoved}). A repository not on
+ * GitHub, or a read gh cannot answer, leaves them as they were.
+ */
+export async function cachedChecks(cwd: string, repo?: string, read: ChecksSource = cliChecks): Promise<void> {
+  const key = ['checks', repo !== undefined ? repo.toLowerCase() : cwd].join(KEY_SEP)
+  const ttlMs = checksGoingAt.get(key) === false ? CHECKS_ENDED_MS : CHECKS_GOING_MS
+  await cachedRead(
+    key,
+    async () => {
+      if (repo === undefined && (await homeUrlFor(cwd).catch(() => undefined)) === undefined) return false
+      const listed = await read(cwd, repo)
+      let moved = false
+      for (const { url, checks } of listed) {
+        if (JSON.stringify(checksAt.get(url)) !== JSON.stringify(checks)) moved = true
+        checksAt.set(url, checks)
+      }
+      checksGoingAt.set(key, listed.some(request => checksGoing(request.checks)))
+      if (moved) for (const listener of [...moveListeners]) listener()
+      return true
+    },
+    { ttlMs },
+  ).catch(() => undefined)
 }
 
 /**

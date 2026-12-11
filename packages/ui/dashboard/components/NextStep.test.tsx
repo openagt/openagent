@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ModulesContext, mountedOf, type MountedAction, type MountedView } from '../lib/use-modules.js'
 import { HandoffOffers } from './Places.js'
-import type { UiChatLabelsProps, UiWorkProps } from '../module/index.js'
+import type { UiChatLabelsProps, UiPrChecksProps, UiWorkProps } from '../module/index.js'
 import { WorkRow } from './WorkRow.js'
 
 const { useNextStep } = await import('./NextStep.js')
@@ -29,7 +29,7 @@ let steps: Record<string, string | undefined> = {}
 /** The repos whose work the person discarded: their steps are still offered. */
 let aside = new Set<string>()
 /** The rows' pull requests, by the repo. */
-let rowPrs: Record<string, { number: number; url: string; state?: string }> = {}
+let rowPrs: Record<string, { number: number; url: string; state?: string; checks?: { name: string; state: 'failed' }[] }> = {}
 const Rows = () => (
   <>
     {Object.entries(steps).map(([name, step]) => (
@@ -47,8 +47,11 @@ const Labels = ({ prs }: UiChatLabelsProps) => (
   </>
 )
 const labels: MountedView<'chat.labels'> = { place: 'chat.labels', id: 'prs', View: Labels, package: '@openagt/github', projects: ['p1'] }
+/** Each request's checks as the git host's module marks them, after its number: a link of their own. */
+const Checks = ({ agentId, pr }: UiPrChecksProps) => (pr.checks?.length ? <a href={`${pr.url}/checks`} data-checks-mark="">{`checks of ${agentId}'s #${pr.number}`}</a> : null)
+const checksMarks: MountedView<'pr.checks'> = { place: 'pr.checks', id: 'checks', View: Checks, package: '@openagt/github', projects: ['p1'] }
 const draw = (props: UiWorkProps = work, prs: Prs = []) => (
-  <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [rows], 'chat.labels': [labels] } })}>
+  <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [rows], 'chat.labels': [labels], 'pr.checks': [checksMarks] } })}>
     <Step work={props} prs={prs} />
   </ModulesContext.Provider>
 )
@@ -190,6 +193,31 @@ describe("the next step's card, on the message box", () => {
     // The keyboard on a label opens its own too.
     fireEvent.focus(screen.getByRole('link', { name: '#2623' }))
     expect(shownRows()).toEqual(['oa-newuser #2623 #2623: its work'])
+  })
+
+  test("a request's row draws its checks after its number, as the run's; the pointer on a label's checks opens their own card, not this one", () => {
+    vi.useFakeTimers()
+    const open = { number: 2633, url: 'https://github.com/o/r/pull/2633', state: 'open', checks: [{ name: 'test', state: 'failed' as const }] }
+    steps = { 'oa-newuser': 'Merge PR' }
+    rowPrs = { 'oa-newuser': open }
+    render(draw(work, [open] as Prs))
+    // The row's mark, after its number, the run's.
+    const mark = card().querySelector('[data-work-row] [data-checks-mark]')
+    expect(mark?.textContent).toBe("checks of r1's #2633")
+    expect(mark?.previousElementSibling?.textContent).toContain('#2633')
+    // The label's own: the pointer on it leaves this card shut.
+    const labelMark = document.createElement('a')
+    labelMark.setAttribute('data-checks-mark', '')
+    label().appendChild(labelMark)
+    fireEvent.pointerEnter(labelMark, { pointerType: 'mouse' })
+    fireEvent.pointerOver(labelMark, { pointerType: 'mouse' })
+    leftAWhile()
+    expect(shown()).toBe(false)
+    fireEvent.pointerOver(screen.getByRole('link', { name: '#2633' }), { pointerType: 'mouse' })
+    expect(shown()).toBe(true)
+    fireEvent.pointerOver(labelMark, { pointerType: 'mouse' })
+    leftAWhile()
+    expect(shown()).toBe(false)
   })
 
   test("with no row of its own a pull request's label opens nothing", () => {

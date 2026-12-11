@@ -4,7 +4,7 @@ import { ChevronRight, X } from 'lucide-react'
 import type { UiChatLabelsProps, UiWorkProps } from '../module/index.js'
 import { askActivity } from '../lib/panes.js'
 import { cn } from '../lib/utils.js'
-import { usePressSaid, ViewsAt } from './Places.js'
+import { RowsOfRun, usePressSaid, ViewsAt } from './Places.js'
 import { WorkRowPlace } from './WorkRow.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the
@@ -30,6 +30,9 @@ const prUrlOf = (target: EventTarget | null, place: HTMLElement | null): string 
   const found = target instanceof Element ? target.closest('[data-pr-url]') : null
   return found && place?.contains(found) ? found.getAttribute('data-pr-url') : null
 }
+
+/** Whether `target` is a pull request's checks mark (`pr.checks`, `data-checks-mark`): a link with a card of its own, which the next step's card does not open over. */
+const onChecks = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-checks-mark]') !== null
 
 /** How long the card stays once the pointer has left it and its label: the time to cross from one to the other. */
 const LEAVE_MS = 150
@@ -139,9 +142,17 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       data-next-step-label=""
       className="flex shrink-0 items-center gap-1.5"
       {...over}
-      // Between two labels the card stays the last one's.
-      onPointerOver={aimAt}
+      // Its pointer over says where the pointer is, which entering it does not (React's enter is the label's own): a request's
+      // checks have their own card, and the pointer or the keyboard on them shuts this one. Between two labels the card stays the last one's.
+      onPointerEnter={undefined}
+      onPointerOver={event => {
+        if (event.pointerType === 'touch') return aimAt(event)
+        if (onChecks(event.target)) return leave()
+        aimAt(event)
+        stay()
+      }}
       onFocus={event => {
+        if (onChecks(event.target)) return leave()
         aimAt(event)
         stay()
       }}
@@ -153,7 +164,7 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       }}
       // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own.
       onClickCapture={event => {
-        if (!touched.current || tappedOpen.current || !holds) return
+        if (!touched.current || tappedOpen.current || !holds || onChecks(event.target)) return
         event.preventDefault()
         event.stopPropagation()
         stay()
@@ -191,7 +202,9 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       )}
       <div ref={setRows} className="min-w-0 flex-1" hidden={saying}>
         <WorkRowPlace.Provider value="line">
-          <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+          <RowsOfRun run={work}>
+            <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+          </RowsOfRun>
         </WorkRowPlace.Provider>
       </div>
       {more > 0 && (

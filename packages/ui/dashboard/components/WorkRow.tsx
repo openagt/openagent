@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { PullRequestState } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestState } from '@openagt/hooks'
 import { cn } from '../lib/utils.js'
 import { prTone } from './EnvironmentRow.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
@@ -25,6 +25,15 @@ export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
 export const OpenChanges = createContext<((repo?: string) => void) | undefined>(undefined)
 
 /**
+ * What a row draws right after its pull request's number: the mark of the request's checks (the
+ * modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
+ */
+export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
+
+/** A row's pull request: its number and address, how it stands, its title, and its checks as its git host module last read them. */
+export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; checks?: readonly PullRequestCheck[] | undefined }
+
+/**
  * The class of words a row's next step says beside its press (`HandoffOffers`): no width of their
  * own, they fill what the row has left and are cut there, so they never push the repo's name out or
  * draw over what it holds.
@@ -34,7 +43,7 @@ export const NOTE_CLASS = 'w-0 min-w-0 flex-1 truncate'
 /**
  * One repo's row, as Claude Code's Changes rows: a mark (a pull request's, in its state's colour,
  * else a change's), the repo's name in grey, its pull request's number, what its branch holds
- * (+N −N), and at its end the next step. Every row has this one shape, so their presses line up.
+ * (+N −N), and at its end the next step. Its request's checks have a mark of their own after its number (`pr.checks`). Every row has this one shape, so their presses line up.
  * The branch and the folder are its name's hover. With a pull request, the mark, the name and the number are one
  * link to it, whose hover says the request's title and state first, and a request merged or closed
  * says "Merged" or "Closed" at the row's end when it has no step, nor words, of its own.
@@ -60,7 +69,7 @@ export function WorkRow({
   path?: string | undefined
   /** What the branch holds, in a phrase. */
   summary?: ReactNode
-  pr?: { number: number; url: string; state?: string | undefined; title?: string | undefined } | undefined
+  pr?: WorkRowPr | undefined
   /** The next step (Commit, Open PR, Merge), or the words that stand where it would be. */
   actions?: ReactNode
   /** Why the next step just failed. */
@@ -73,6 +82,7 @@ export function WorkRow({
   const ended = state === 'merged' ? 'Merged' : state === 'closed' ? 'Closed' : undefined
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
+  const checksOf = useContext(PrChecksAt)
   const nameClass = cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')
   const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
@@ -85,20 +95,24 @@ export function WorkRow({
             what is left. A name wider than the whole row is cut, and nothing is drawn over anything else. */}
         <div className="flex min-w-0 shrink items-center gap-2">
           {pr ? (
-            <Tooltip>
-              {/* The mark, the repo's name and the request's number are one link to the request: all that names
-                  it, so a name cut to one letter still leads there. */}
-              <TooltipTrigger
-                render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className={cn('focus-ring group/pr flex min-w-0 items-center rounded-sm', onLine ? 'gap-2' : 'gap-3')} />}
-              >
-                <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
-                  <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
-            </Tooltip>
+            <>
+              <Tooltip>
+                {/* The mark, the repo's name and the request's number are one link to the request: all that names
+                    it, so a name cut to one letter still leads there. */}
+                <TooltipTrigger
+                  render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className={cn('focus-ring group/pr flex min-w-0 items-center rounded-sm', onLine ? 'gap-2' : 'gap-3')} />}
+                >
+                  <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
+                    <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
+              </Tooltip>
+              {/* Its checks, right after its number: a link of their own, beside the request's. */}
+              {checksOf?.(pr)}
+            </>
           ) : (
             <Tooltip>
               {/* The repo's name opens its changes, as its count does: a row with nothing committed yet has no count to press. */}

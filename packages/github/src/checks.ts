@@ -1,0 +1,162 @@
+import type { PullRequestCheck, PullRequestCheckState } from '@openagt/hooks'
+import { nodeGhRunner, type GhRunner } from './gh.js'
+import { REQUESTS_LIMIT } from './requests.js'
+
+/**
+ * The checks of a repository's open pull requests, every one's in one read: what the mark beside a
+ * request's number fills, passes or fails by. And the words a red check is told to a run in, the
+ * same from github-auto-reply's `/reply` as from the press that asks the agent to fix it, with the
+ * end of a failed GitHub Actions job's log.
+ */
+
+/** The gh command line of the one read: every open request's checks, of the working directory's repository or of `repo` (`owner/name`). */
+export function checksArgs(repo?: string): string[] {
+  return ['pr', 'list', ...(repo ? ['--repo', repo] : []), '--state', 'open', '--limit', String(REQUESTS_LIMIT), '--json', 'url,statusCheckRollup']
+}
+
+/** One open request's checks, as the read answers them. */
+export interface RequestChecks {
+  url: string
+  checks: PullRequestCheck[]
+}
+
+/** A check as gh prints it: a check run (GitHub Actions, an app) or a classic commit status. */
+interface GhCheck {
+  __typename?: unknown
+  name?: unknown
+  workflowName?: unknown
+  status?: unknown
+  conclusion?: unknown
+  startedAt?: unknown
+  completedAt?: unknown
+  detailsUrl?: unknown
+  context?: unknown
+  state?: unknown
+  targetUrl?: unknown
+}
+
+/** A conclusion that ended green, as GitHub's merge box counts it. */
+const PASSED = new Set(['SUCCESS'])
+const SKIPPED = new Set(['SKIPPED', 'NEUTRAL'])
+
+const word = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+
+/**
+ * A check as it stands. A classic status has no `status`: its `state` is both how far it is and how
+ * it ended. A check run not started yet (queued, waiting on an approval or another job) is waiting;
+ * a cancelled, timed-out or stale one failed, as `readPr` counts it for a merge on green.
+ */
+function checkOf(entry: GhCheck): PullRequestCheck | undefined {
+  const run = entry.__typename === 'CheckRun' || entry.status !== undefined
+  const name = word(run ? entry.name : entry.context) ?? word(entry.name) ?? word(entry.context)
+  if (name === undefined) return undefined
+  let state: PullRequestCheckState
+  if (run) {
+    const status = word(entry.status)
+    const conclusion = word(entry.conclusion) ?? ''
+    state = status !== 'COMPLETED' ? (status === 'IN_PROGRESS' ? 'running' : 'waiting') : PASSED.has(conclusion) ? 'passed' : SKIPPED.has(conclusion) ? 'skipped' : 'failed'
+  } else {
+    const verdict = word(entry.state) ?? ''
+    state = verdict === 'SUCCESS' ? 'passed' : verdict === 'PENDING' ? 'running' : verdict === 'EXPECTED' ? 'waiting' : 'failed'
+  }
+  const startedAt = word(entry.startedAt)
+  const endedAt = run && state !== 'running' && state !== 'waiting' ? word(entry.completedAt) : undefined
+  const url = word(run ? entry.detailsUrl : entry.targetUrl)
+  // A job that never started, skipped, says it started when it ended: its time is no run's.
+  return { name, state, ...(startedAt !== undefined && !startedAt.startsWith('0001') ? { startedAt } : {}), ...(endedAt !== undefined && !endedAt.startsWith('0001') ? { endedAt } : {}), ...(url !== undefined ? { url } : {}) }
+}
+
+/** The rows gh printed, as each open request's checks, in the order GitHub lists them; a check run again is said once, as it ran last. */
+export function parseChecks(output: unknown): RequestChecks[] {
+  if (!Array.isArray(output)) return []
+  return output.flatMap((row: { url?: unknown; statusCheckRollup?: unknown } | null): RequestChecks[] => {
+    if (!row || typeof row.url !== 'string') return []
+    const all = (Array.isArray(row.statusCheckRollup) ? (row.statusCheckRollup as GhCheck[]) : []).flatMap(entry => {
+      const check = entry && typeof entry === 'object' ? checkOf(entry) : undefined
+      return check ? [check] : []
+    })
+    const last = new Map<string, PullRequestCheck>()
+    for (const check of all) {
+      const had = last.get(check.name)
+      if (had === undefined || (check.startedAt ?? '') >= (had.startedAt ?? '')) last.set(check.name, check)
+    }
+    return [{ url: row.url, checks: [...last.values()] }]
+  })
+}
+
+/** Every open request's checks, of the repository at `cwd` or of `repo`. Throws when gh cannot answer: "none" and "could not tell" must not look alike to a mark that says passed. */
+export async function listChecks(cwd: string, repo: string | undefined, gh: GhRunner = nodeGhRunner()): Promise<RequestChecks[]> {
+  return parseChecks(JSON.parse(await gh(checksArgs(repo), cwd)) as unknown)
+}
+
+/** Whether some check is not over: waiting to start or running. */
+export function checksGoing(checks: readonly PullRequestCheck[]): boolean {
+  return checks.some(check => check.state === 'waiting' || check.state === 'running')
+}
+
+/** A red check, as a run is told it: its name and its page. */
+export interface RedCheck {
+  name: string
+  url?: string | undefined
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+export const and = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
+
+/**
+ * The line a run is told a red check in, or several of one workflow's run: github-auto-reply's
+ * `/reply` wakes the agent on its own pull request with it, and the press that asks the agent to fix
+ * a failed check says it in the same words.
+ */
+export function redChecksLine(red: readonly RedCheck[]): string {
+  const names = and(red.map(r => `"${r.name}"`))
+  return red.length === 1 ? `The check ${names} failed (${red[0]!.url ?? 'no link'}).` : `The checks ${and(red.map(r => `"${r.name}" (${r.url ?? 'no link'})`))} failed.`
+}
+
+/** The most lines of a failed job's log a run is handed: its end, where the error is. */
+export const LOG_TAIL_LINES = 60
+
+/** The GitHub Actions job a check's page is of, by its repository and its id: none for a check of another app, or a commit status. */
+export function actionsJobOf(url: string | undefined): { repo: string; job: string } | undefined {
+  const match = url?.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/actions\/runs\/\d+\/job(?:s)?\/(\d+)/)
+  return match ? { repo: match[1]!, job: match[2]! } : undefined
+}
+
+/**
+ * The end of a failed GitHub Actions job's log, its failed steps' (`gh run view --log-failed`), each
+ * line without the job's and the step's names and its time: none for a check of another app, or a
+ * log gh cannot read (expired, not allowed).
+ */
+export async function failedLogTail(url: string | undefined, cwd: string, gh: GhRunner = nodeGhRunner(), lines: number = LOG_TAIL_LINES): Promise<string | undefined> {
+  const job = actionsJobOf(url)
+  if (job === undefined) return undefined
+  const log = await gh(['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed'], cwd).catch(() => '')
+  const said = log
+    .split('\n')
+    .map(line => line.replace(/^[^\t]*\t[^\t]*\t/, '').replace(/^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\r$/, ''))
+    .filter((line, at, all) => line.trim() !== '' || (at > 0 && at < all.length - 1))
+  while (said.length > 0 && said.at(-1)!.trim() === '') said.pop()
+  return said.length > 0 ? said.slice(-lines).join('\n') : undefined
+}
+
+/** What `/reply`'s skill tells a run woken on a red check to do: the press says it too, for a run with no `/reply`. */
+export const FIX_CHECK_ASK = 'Read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.'
+
+/**
+ * What a run is told to fix its pull request's failed checks: the request and each failed check in
+ * `/reply`'s words, the end of each one's log where GitHub has it, and what `/reply`'s skill asks.
+ */
+export function fixChecksText(pr: { number: number; url: string }, own: boolean, failed: readonly (RedCheck & { log?: string | undefined })[]): string {
+  const lines = failed.map(check => {
+    const line = `- ${redChecksLine([check])}`
+    return check.log !== undefined ? `${line}\n  The end of its log:\n\n${fence(check.log)}` : line
+  })
+  return [`On ${own ? 'your ' : ''}pull request #${pr.number} (${pr.url}):`, ...lines, '', FIX_CHECK_ASK].join('\n')
+}
+
+/** A block of `text` as it is, in a fence longer than any it holds. */
+function fence(text: string): string {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map(run => run[0].length))
+  const ticks = '`'.repeat(longest + 1)
+  return `${ticks}\n${text}\n${ticks}`
+}

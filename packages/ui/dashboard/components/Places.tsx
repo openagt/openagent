@@ -1,18 +1,19 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import type { RunOptions } from '@openagt/hooks'
-import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type ViewPlace, type ViewPlaces } from '../module/index.js'
+import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type UiRunProps, type ViewPlace, type ViewPlaces } from '../module/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedAction, type MountedOption, type MountedView } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { NOTE_CLASS, WorkRowPlace } from './WorkRow.js'
+import { NOTE_CLASS, PrChecksAt, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
 import { Button, buttonVariants } from './ui/button.js'
 import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { cn } from '../lib/utils.js'
+import { prStateOf } from '../lib/pr-marks.js'
 
 // How the shell draws the places modules fill that are not pages of their own (#2394): the
 // controls of the message box, the labels of a session's row, and the actions of the hand-off bar
@@ -54,6 +55,13 @@ export function ViewsAt<P extends ViewPlace>({ place, projectId, props, label }:
       })}
     </>
   )
+}
+
+/** The run whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the run's, after its number. */
+export function RowsOfRun({ run, children }: { run: UiRunProps; children: ReactNode }) {
+  const { projectId, agentId, working } = run
+  const checksOf = useCallback((pr: WorkRowPr) => <ViewsAt place="pr.checks" projectId={projectId} props={{ projectId, agentId, working, pr: { ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) } }} label="pull request checks" />, [projectId, agentId, working])
+  return <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>
 }
 
 /** The box a message box's controls are drawn for: which box, the options picked there, and how they change. */

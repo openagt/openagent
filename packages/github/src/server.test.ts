@@ -6,19 +6,28 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cachedPrStates, cachedPrsForBranch } from './pulls.js'
+import { cachedChecks, cachedPrStates, cachedPrsForBranch } from './pulls.js'
+import { SCHEDULED_COMMANDS, type InboxLine } from '@openagt/hooks'
+import { projectId } from '@openagt/projects'
 import { cliWiring } from './host-accounts.js'
 import type { Request } from './requests.js'
-import { runPrs } from './server.js'
+import { checksHelp, fixChecks, runPrs } from './server.js'
 
 // The run's pull requests, as the row above its message box shows them.
 
 /** A repository with no folder here is read at GitHub by its name (`requests --repo`): gh is scripted, as the account runs use, and says what each was asked. */
 const ghAsked: string[] = []
+/** The repositories whose open requests' checks were read, by name, apart. */
+const checksAsked: string[] = []
 const GH_LISTS: Record<string, unknown[]> = {}
 cliWiring.deps = {
   gh: async args => {
     const repo = args[args.indexOf('--repo') + 1]!
+    if (args[0] === 'run') return 'test\tRun tests\t2026-12-11T10:00:00.0000000Z FAIL cart.test.ts\n'
+    if (args.includes('url,statusCheckRollup')) {
+      checksAsked.push(repo)
+      return '[]'
+    }
     ghAsked.push(repo)
     return JSON.stringify(GH_LISTS[repo] ?? [])
   },
@@ -140,6 +149,7 @@ test("a working session's requests opened from a clone outside it are its own as
     const working = rpcHost({ root: dir, run: async () => ({ checkout: dir, ...found(record) }), pullRequestsRead: prs => void told.push([...prs]) })
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
+    assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")
     // Read again, each stands as GitHub said, and the dashboard is told both are the run's.
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
       [3873, 'open'],
@@ -150,6 +160,49 @@ test("a working session's requests opened from a clone outside it are its own as
       [263, 'vike-react', RUN],
       [3873, undefined, RUN],
     ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a failed check: /reply hands it to the run by itself on its own request, its row switched on; else a press asks the run, in /reply's words with the end of the check's log, never while it works", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fix-checks-'))
+  try {
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/o/fix.git'], { cwd: dir })
+    const url = 'https://github.com/o/fix/pull/5'
+    const job = 'https://github.com/o/fix/actions/runs/1/job/2'
+    await cachedChecks(dir, 'o/fix', async () => [{ url, checks: [{ name: 'lint', state: 'passed' }, { name: 'test', state: 'failed', url: job }] }])
+    const project = { id: 'fix', name: 'fix', dir }
+    const said: InboxLine[] = []
+    let status = 'done'
+    const host = rpcHost({ root: dir, project: async () => project, run: async () => found({ status, branch: 'agent-fix', pr: { number: 5, url } }), say: async (_id, line) => void said.push(line) })
+
+    // No /reply here: the press is offered.
+    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: false })
+    // github-auto-reply on and its row switched on: /reply hands the run its own request's red check.
+    const replying = { ...host, modulesOn: async () => [{ name: 'github-auto-reply', label: 'GitHub replies', plugin: true, skills: ['reply', 'answer-issue'], steps: true }] }
+    assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: false, asked: false }, 'its row is off')
+    await host.settings.set(SCHEDULED_COMMANDS, { [projectId(dir)]: { reply: { on: '2026-12-11T10:00:00.000Z' } } })
+    assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: true, asked: false })
+    // A request the run was started for is someone else's: /reply wakes it there only on a call.
+    const forIt = { ...replying, run: async () => found({ status, branch: 'agent-fix', pr: { number: 5, url }, for: url }) }
+    assert.deepEqual(await checksHelp(forIt, { agentId: RUN, url }), { reply: false, asked: false })
+
+    // Never while it works.
+    status = 'running'
+    assert.deepEqual(await fixChecks(host, { agentId: RUN, url }), { ok: false, error: 'The session is working: it fixes one thing at a time.' })
+    status = 'done'
+    assert.equal((await fixChecks(host, { agentId: RUN, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
+    assert.deepEqual(await fixChecks(host, { agentId: RUN, url }), { ok: true })
+    assert.equal(said.length, 1)
+    const line = said[0]!
+    assert.equal(line.kind, 'message')
+    assert.equal(
+      line.kind === 'message' ? line.text : '',
+      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\nRead why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.`,
+    )
+    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: true }, 'its hover says it is on it')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

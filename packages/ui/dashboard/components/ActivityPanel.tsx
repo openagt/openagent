@@ -10,7 +10,7 @@ import { formatResetMoment } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
 import { ContextSize, pickWords, type ContextChoice } from './ContextCaps.js'
-import { ViewsAt } from './Places.js'
+import { RowsOfRun, ViewsAt } from './Places.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button } from './ui/button.js'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js'
@@ -169,7 +169,9 @@ export function ActivityPanel({
       )}
       <ViewsAt place="chat.activity" projectId={work.projectId} props={{ projectId: work.projectId, agentId: work.agentId, working: work.working }} label="session's activity" />
       <Part name="Changes">
-        <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+        <RowsOfRun run={work}>
+          <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+        </RowsOfRun>
         {/* No row says anything: the session has no work to hand off. */}
         <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row]))>&]:block">No changes yet.</p>
       </Part>

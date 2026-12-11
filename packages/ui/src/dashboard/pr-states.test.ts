@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { afterEach, test } from 'node:test'
-import { forgetPullRequestStates, onPrMoved, pullRequestsRead, requestsOfRun } from './pr-states.js'
+import { forgetPullRequestStates, onPrMoved, pullRequestState, pullRequestsRead, requestsOfRun } from './pr-states.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './kept-reads.js'
 
 afterEach(forgetPullRequestStates)
@@ -44,4 +44,25 @@ test('a request that moved is never answered by what was read before it: "Waitin
   const asked = keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2)))
   assert.equal(await asked, 'merged')
   forgetKept()
+})
+
+test("a request's checks: a read that changes them tells the lists; one that says none of them keeps them; merged, it has none to wait on", () => {
+  let told = 0
+  const stop = onPrMoved(() => told++)
+  const url = 'https://github.com/o/r/pull/12'
+  try {
+    pullRequestsRead([{ url, state: 'open', checks: [{ name: 'test', state: 'running' }] }])
+    assert.equal(told, 1)
+    pullRequestsRead([{ url, state: 'open', checks: [{ name: 'test', state: 'running' }] }])
+    assert.equal(told, 1, 'the same checks are no news')
+    pullRequestsRead([{ url, state: 'open', checks: [{ name: 'test', state: 'failed' }] }])
+    assert.equal(told, 2, 'a check that ended is')
+    // The listing of what waits on the person says no checks: they stay as the last read said them.
+    pullRequestsRead([{ url, state: 'open' }])
+    assert.deepEqual(pullRequestState(url)?.checks, [{ name: 'test', state: 'failed' }])
+    pullRequestsRead([{ url, state: 'merged' }])
+    assert.equal(pullRequestState(url)?.checks, undefined)
+  } finally {
+    stop()
+  }
 })
