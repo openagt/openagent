@@ -25,6 +25,8 @@ An account that cannot write to the project pushes to its own fork, and its pull
 
 A pull request whose body has a line `Closes #<number>` closes that issue when it merges.
 
+Screenshots: after `github open`, run `gh pr edit <number> --attach './shot.png#alt text'` from the pictures' folder, which adds each one at the end of the body; never push pictures to a branch or commit them.
+
 ## Commenting on an issue, a pull request or a discussion
 
 ```
