@@ -4,7 +4,7 @@ import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settin
 import type { ProjectRef } from './project.js'
 import { chainStore, COMPUTER, PERSON, projectScope, scopeKey } from './store.js'
 import { memoryStore } from './testing.js'
-import { readCallersWith, type TeamCaller } from './team.js'
+import { guestOf, ownedFor, ownsIt, readCallersWith, teamCallerOf, type TeamCaller } from './team.js'
 
 // Settings through the store: each scope's own file, the default until something is set, and a
 // file a person broke by hand that never stops a module.
@@ -128,5 +128,16 @@ test('a process acting for nobody, a scheduler, reads a pick kept per person as 
   assert.equal(await rom.get(agent), 'opus xhigh')
   assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the machine’s')
   assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }).get(agent), 'opus high', 'the owner’s is the machine’s')
+  assert.equal(await settingsAs(settings, guestOf('brillout', 'suleimansh')).get(agent), 'opus high', 'a guest’s is the machine’s, whatever their login')
   assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
+})
+
+test("a guest, a collaborator on no team whose words started a run, goes on this computer's things: every account is for them, and they survive the run's environment", () => {
+  const guest = guestOf('someone', 'suleimansh')
+  assert.deepEqual(guest, { login: 'someone', owner: false, teamOwner: 'suleimansh', guest: true })
+  assert.deepEqual(guestOf('someone', undefined).teamOwner, 'someone', 'off a team, nobody else’s')
+  assert.equal(ownedFor(guest, { owner: 'brillout' }), true)
+  assert.equal(ownsIt(guest, {}), true)
+  assert.equal(ownsIt({ login: 'someone', owner: false, teamOwner: 'suleimansh' }, {}), false, 'a teammate does not own the team owner’s')
+  assert.deepEqual(teamCallerOf(JSON.parse(JSON.stringify(guest))), guest)
 })

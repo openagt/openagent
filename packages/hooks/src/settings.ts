@@ -80,9 +80,9 @@ function keyOf(setting: Setting<unknown>): string {
   return setting.perPerson ? personKey(setting.key, callerNow()) : setting.key
 }
 
-/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the owner's and the machine's `key`. */
+/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the owner's, a guest's and the machine's `key`. */
 function personKey(key: string, caller: TeamCaller | undefined): string {
-  return caller && !caller.owner ? `${key}@${caller.login.toLowerCase()}` : key
+  return caller && !caller.owner && !caller.guest ? `${key}@${caller.login.toLowerCase()}` : key
 }
 
 /**

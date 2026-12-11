@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import type { CalledAs } from '@openagt/github'
 import { ISSUES_READ_EVERY_MS, answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -118,14 +117,12 @@ test('when no issue changed since a read that found no new issue, a look reads n
   }
 })
 
-test("whoever opened an issue is its run's caller: a teammate with an agent account here gets their own agent, one with none the project's in a run of theirs, anyone else's issue the project's own", async () => {
+test("whoever opened an issue is its run's caller, and the run theirs: a teammate with an agent account here gets their own agent, anyone else the project's; someone who is none of this OpenAgent's people, as its guest", async () => {
   const asked: string[] = []
   // As on a machine shared by a team: brillout's own account is brillout-agent; dani is on no team; eve is a teammate with no agent account here.
-  const calledAs = async (opener: string): Promise<CalledAs | undefined> => {
+  const calledAs = async (opener: string): Promise<string | undefined> => {
     asked.push(opener)
-    if (opener === 'brillout') return { ok: true, login: 'brillout-agent' }
-    if (opener === 'eve') return undefined
-    return { ok: false, why: `@${opener} is not on the team` }
+    return opener === 'brillout' ? 'brillout-agent' : undefined
   }
   const issues = [
     issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
@@ -134,17 +131,17 @@ test("whoever opened an issue is its run's caller: a teammate with an agent acco
     issue(4, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }),
     issue(5, { author: null }),
   ]
-  const look = (as: (opener: string) => Promise<CalledAs | undefined>) =>
-    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => [], calledAs: as })
-  const found = await look(calledAs)
+  const look = (as: (opener: string) => Promise<string | undefined>, people: string[]) =>
+    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => people, calledAs: as })
+  const found = await look(calledAs, ['suleimansh', 'brillout', 'eve'])
   assert.deepEqual(
     found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
-    [{ for: 1, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 2 }, { for: 3, by: 'eve' }, { for: 4, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 5 }],
+    [{ for: 1, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 2, by: 'dani', guest: true }, { for: 3, by: 'eve' }, { for: 4, by: 'brillout', gitAccount: 'brillout-agent' }, { for: 5 }],
   )
   // Asked once per opener, whoever opened none is not asked.
   assert.deepEqual(asked, ['brillout', 'dani', 'eve'])
-  // Off a team, every issue is the project's own agent's, still its opener's words.
-  assert.deepEqual((await look(async () => undefined)).map(item => Object.keys(item).sort()), issues.map(one => (one.author === null ? ['for', 'text'] : ['by', 'for', 'text'])))
+  // Off a team, every issue is the project's own agent's; whoever opened it is the run's guest unless they are this computer's person.
+  assert.deepEqual((await look(async () => undefined, ['brillout'])).map(item => [item.by, item.guest]), [['brillout', undefined], ['dani', true], ['eve', true], ['brillout', undefined], [undefined, undefined]])
 })
 
 test('answering: the issues the running answer-issue runs are for, oldest run first; an ended run, another command\'s run, or one for nothing is not answering', async () => {

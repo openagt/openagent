@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
-import type { CalledAs, GhRunner } from '@openagt/github'
+import type { GhRunner } from '@openagt/github'
 import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
 
@@ -208,8 +208,8 @@ test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent,
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '@brillout-agent remove tests', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
     const asked: [string, string | undefined][] = []
-    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), named !== undefined ? { ok: true, login: named } : undefined)
-    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], calledAs }), [
+    const calledAs = async (writer: string, named?: string): Promise<string | undefined> => (asked.push([writer, named]), named)
+    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent'], people: async () => ['rom'], calledAs }), [
       { for: 'https://github.com/o/r/issues/5', gitAccount: 'brillout-agent', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n@brillout-agent remove tests', by: 'rom' },
     ])
     assert.deepEqual(asked, [['rom', 'brillout-agent']])
@@ -324,13 +324,33 @@ test("a run as another teammate's account, which a call named, is the caller's: 
     const url = 'https://github.com/o/r/issues/2671'
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(2671, { comments: { nodes: [comment('brillout', '@suleimansh-agent Why aren’t you reacting?', AFTER, 'MEMBER', 'C-ping')] } })])) : 'HTTP/2.0 200 OK\n\n[]')
     const asked: [string, string | undefined][] = []
-    const calledAs = async (writer: string, named?: string): Promise<CalledAs | undefined> => (asked.push([writer, named]), { ok: true, login: named! })
+    const calledAs = async (writer: string, named?: string): Promise<string | undefined> => (asked.push([writer, named]), named)
     const owedFor: [string, string | undefined][] = []
     const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
     const told = await listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], calledAs, owedFor: (thread, account) => (owedFor.push([thread, account]), join(dir, 'owed-for.json')) })
     assert.deepEqual(told.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [[url, 'suleimansh-agent', 'brillout']])
     assert.deepEqual(asked, [['brillout', 'suleimansh-agent']], 'asked once, for the routing and the run')
     assert.deepEqual(owedFor, [[url, 'suleimansh-agent']])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a collaborator on no team starts a run that is theirs as its guest, as the project's agent unless they named a teammate's; a teammate's is theirs, not a guest's", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-guest-'))
+  try {
+    const words = (number: number, by: string, body: string, association: string) => issue(number, { comments: { nodes: [comment(by, body, AFTER, association, `C-${number}`)] } })
+    const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [words(1, 'passer-by', '/agent look', 'COLLABORATOR'), words(2, 'passer-by', '@suleimansh-agent look', 'COLLABORATOR'), words(3, 'brillout', '/agent look', 'MEMBER')])) : 'HTTP/2.0 200 OK\n\n[]')
+    const calledAs = async (writer: string, named?: string): Promise<string | undefined> => named ?? (writer === 'brillout' ? 'brillout-agent' : undefined)
+    const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['suleimansh', 'brillout'], runsAs: () => 'project-agent', calledAs })
+    assert.deepEqual(
+      told.map(one => ('for' in one ? [Number(one.for.split('/').at(-1)), one.by, one.gitAccount, one.guest] : [])).sort(),
+      [
+        [1, 'passer-by', undefined, true],
+        [2, 'passer-by', 'suleimansh-agent', true],
+        [3, 'brillout', 'brillout-agent', undefined],
+      ],
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -732,7 +752,7 @@ test("a look takes the fork this machine pushes to from origin's push address", 
   }
 })
 
-test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account once the run started; a writer on no team, or with no account, starts none, and nothing is put on their thread", async () => {
+test("on a machine shared by a team, a new run works as the agent account of whoever called last, its 👀 put as that account once the run started; a writer with no account, as the project's agent", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-team-'))
   try {
     const calls = [comment('dani', '/agent first', AFTER, 'COLLABORATOR', 'C-1'), comment('brillout', '/agent fix it', '2026-10-19T11:05:00Z', 'OWNER', 'C-2')]
@@ -745,18 +765,15 @@ test("on a machine shared by a team, a new run works as the agent account of who
     }
     const reacted: { as: string | undefined; args: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, args }), '{}')
-    const accounts: Record<string, CalledAs> = {
-      brillout: { ok: true, login: 'brillout-agent' },
-      jo: { ok: false, why: '@jo has no GitHub account for their agents on this OpenAgent: no run was started.' },
-    }
+    const accounts: Record<string, string | undefined> = { brillout: 'brillout-agent' }
     const asked: string[] = []
     let runs: RunCard[] = []
     const cache = join(dir, 'look.json')
-    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, calledAs: async writer => (asked.push(writer), accounts[writer]) })
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache, since: SINCE, people: async () => ['brillout', 'dani', 'jo'], calledAs: async writer => (asked.push(writer), accounts[writer]) })
     const first = await look()
     assert.deepEqual(asked, ['brillout', 'jo'], 'the last call’s writer: brillout on #5')
-    assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent']])
-    assert.deepEqual([written, reacted], [[], []], "nothing on jo's thread, and no 👀 before the run started")
+    assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [['https://github.com/o/r/issues/5', 'brillout-agent', 'brillout'], ['https://github.com/o/r/issues/6', undefined, 'jo']])
+    assert.deepEqual([written, reacted], [[], []], 'no 👀 before the run started')
     // The scheduler started the run for #5: its 👀 comes, as the account it works as.
     const url = 'https://github.com/o/r/issues/5'
     runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Brillout-Agent', runner: { host: 'this-box', for: url } } })]
@@ -764,20 +781,21 @@ test("on a machine shared by a team, a new run works as the agent account of who
     assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['C-1', 'C-2']) }])
     assert.deepEqual(written, [])
     // Once jo added an account, their call starts a run as it.
-    accounts['jo'] = { ok: true, login: 'jo-agent' }
+    accounts['jo'] = 'jo-agent'
     assert.deepEqual((await look()).map(one => ('for' in one ? [one.for, one.gitAccount] : [])), [['https://github.com/o/r/issues/6', 'jo-agent']])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test('outside Team mode a new run works as the account runs use: the check names none', async () => {
+test("outside Team mode a new run works as the account runs use: the check names none; it is whoever called's, as its guest unless they are this computer's person", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-solo-'))
   try {
     const gh: GhRunner = async args => (args[1] === 'graphql' && args[3]!.startsWith('query=mutation') ? '{}' : args[1] === 'graphql' ? JSON.stringify(answer([], [issue(5, { body: '/agent add a README', createdAt: AFTER })])) : 'HTTP/2.0 200 OK\n\n[]')
-    assert.deepEqual(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, calledAs: async () => undefined }), [
-      { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom' },
-    ])
+    const look = (people: string[]) => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, `look-${people.length}.json`), since: SINCE, people: async () => people, calledAs: async () => undefined })
+    const told = { for: 'https://github.com/o/r/issues/5', text: 'You are called on issue #5 (https://github.com/o/r/issues/5), "Issue 5":\n- @rom opened it (https://github.com/o/r/issues/5):\n/agent add a README', by: 'rom' }
+    assert.deepEqual(await look(['rom']), [told])
+    assert.deepEqual(await look(['suleimansh', 'other']), [{ ...told, guest: true }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

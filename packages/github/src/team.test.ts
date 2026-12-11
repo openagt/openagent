@@ -116,7 +116,7 @@ test('what has no person behind it works as no teammate’s own account: the own
   assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))
 
-test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their runs’ pick among several, else none, the project’s agent; someone on no team gets why', async () => {
+test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their runs’ pick among several, else none, the project’s agent; someone on no team has none of their own', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
   try {
     const root = join(dir, 'accounts')
@@ -130,18 +130,20 @@ test('a run someone called for on GitHub works as the account their call named, 
     const where = { team, root, picks }
     // Team mode off: the run works as the account runs use.
     assert.equal(await calledAs('brillout', where), undefined)
-    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent' }, 'the account their call named')
+    assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', 'the account their call named')
     writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
-    assert.deepEqual(await calledAs('Brillout', where), { ok: true, login: 'brillout-agent-2' }, 'the one picked for their runs')
-    assert.deepEqual(await calledAs('nitedani', where), { ok: true, login: 'nitedani-agent' })
-    assert.deepEqual(await calledAs('brillout', { ...where, named: 'brillout-agent' }), { ok: true, login: 'brillout-agent' }, 'the one of theirs their call named')
-    assert.deepEqual(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), { ok: true, login: 'nitedani-agent' }, "a teammate's named: theirs, in a run of the caller's")
-    assert.deepEqual(await calledAs('brillout', { ...where, named: 'left-agent' }), { ok: true, login: 'brillout-agent-2' }, "one of someone no longer on the team: their own")
-    assert.deepEqual(await calledAs('rom', { ...where, named: 'shared-agent' }), { ok: true, login: 'shared-agent' }, 'with no account of their own, a teammate’s they named')
+    assert.equal(await calledAs('Brillout', where), 'brillout-agent-2', 'the one picked for their runs')
+    assert.equal(await calledAs('nitedani', where), 'nitedani-agent')
+    assert.equal(await calledAs('brillout', { ...where, named: 'brillout-agent' }), 'brillout-agent', 'the one of theirs their call named')
+    assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', "a teammate's named: theirs, in a run of the caller's")
+    assert.equal(await calledAs('brillout', { ...where, named: 'left-agent' }), 'brillout-agent-2', 'one of someone no longer on the team: their own')
+    assert.equal(await calledAs('rom', { ...where, named: 'shared-agent' }), 'shared-agent', 'with no account of their own, a teammate’s they named')
     // Rom is on the team with no account of his: naming none, one shared with the team is not his to answer as; the project's agent is.
     assert.equal(await calledAs('rom', where), undefined)
-    const stranger = await calledAs('passer-by', where)
-    assert.match(stranger && !stranger.ok ? stranger.why : '', /@passer-by is not on the team of this OpenAgent/)
+    // A collaborator on no team: the teammate's account they named, else the project's agent.
+    assert.equal(await calledAs('passer-by', { ...where, named: 'brillout-agent' }), 'brillout-agent')
+    assert.equal(await calledAs('passer-by', { ...where, named: 'left-agent' }), undefined)
+    assert.equal(await calledAs('passer-by', where), undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

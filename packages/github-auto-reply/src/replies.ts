@@ -6,7 +6,7 @@ import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCa
 import { addLeft, leftPath, open, owe, owedForPath, owedPath, readOwed, updateOwed, type LeftLine, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, copyBranches, nodeGhRunner, peopleLogins, pushFork, runsAccountDir, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, copyBranches, nodeGhRunner, peopleLogins, pushFork, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -76,9 +76,12 @@ import { COMMENT_MARK, accountLogins, accountsRoot, branchesWorked, calledAs, co
  * by a team (Team mode), it works as the account the call named when it is a teammate's
  * (brillout's `@suleimansh-agent` works as suleimansh-agent, in brillout's session); else as the agent account of the person who called the agent (the
  * last call's writer): the one they added in Settings › Accounts, the one they picked for their runs
- * when they added several; else as the project's agent, the account runs use. Someone not on the
- * team starts no run, and nothing is put on the thread. A run continued for a thread goes on as the
- * account it worked as. Off, a run works as the account the call named, else as the account runs use.
+ * when they added several; else as the project's agent, the account runs use. Someone who is none
+ * of this OpenAgent's people (a collaborator on no team) is the run's guest: theirs, on this
+ * computer's accounts and picks, as the teammate's account they named, else as the project's agent.
+ * A run continued for a thread goes on as the account it worked as, and stays whose it was. Off, a
+ * run works as the account the call named, else as the account runs use; it is the caller's when
+ * they are not this computer's person.
  *
  * What counts, of a maintainer's words only: a person who can write to the repository, GitHub's
  * owner, member or collaborator, when written or last edited. One that carries the 🤖 line, or the
@@ -726,9 +729,10 @@ export const discussionLine = (number: number): string =>
  * What the scheduler is told for a thread: the run to continue, or what a new run is for, the
  * branch it works on, and the GitHub account it works as, on a machine shared by a team or when the
  * call named it, with the words; and whose words they are (`by`), when they are one person's: the
- * run's log says the scheduler went on with it, or started it, for them, and a new run is theirs.
+ * run's log says the scheduler went on with it, or started it, for them, and a new run is theirs,
+ * as their guest when they are none of this OpenAgent's people (`guest`).
  */
-export type Told = { run: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string }
+export type Told = { run: string; text: string; by?: string } | { for: string; branch?: string; gitAccount?: string; text: string; by?: string; guest?: true }
 
 /**
  * The same, and the words among it, by GitHub's ids, for their 👀 (a red check or a conflict is
@@ -868,10 +872,9 @@ export const MAYBE_NOT_FOR_YOU =
  * this machine's, and the words it is told, handed to it at once when it works; or what a new run
  * is for, with the calls made there since `since`. A call goes to the thread's run of the account
  * it names, as that call works (`accounts.resolve`: on a team, the caller's own when they named one
- * that is no teammate's), or starts one as that account: never to another account's run there
- * (#2671: brillout's `@suleimansh-agent` went to brillout-agent's run). A call that names none
- * (`/agent`) goes to the thread's last run, whoever's, as does one whose account cannot work for
- * its writer. A run another machine works on is left to it, and the calls for it. New, for a run,
+ * that is no teammate's, else the project's agent), or starts one as that account: never to another
+ * account's run there (#2671: brillout's `@suleimansh-agent` went to brillout-agent's run). A call
+ * that names none (`/agent`) goes to the thread's last run, whoever's. A run another machine works on is left to it, and the calls for it. New, for a run,
  * is what came since its window began and it was not given (`given`); with nothing given, since its
  * last turn began, as its record says, for one recorded before the runner kept that time since its
  * start while it works and since its end once it ended.
@@ -888,7 +891,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
   for (const thread of threads) {
     const its = runs.filter(r => r.for === thread.url || r.prs.includes(thread.url) || (thread.branch !== undefined && onBranchOf(thread, r, thread.branch)) || pushedFrom(thread, r))
     const last = latest(its)
-    /** The account a call names, as it works: none for `/agent`, nor for a writer it cannot work for. */
+    /** The account a call names, as it works: none for `/agent`. */
     const accountOf = (call: Came): string | undefined => (call.named !== undefined ? resolve(call.by ?? 'ghost', call.named) : undefined)
     /** The run a call goes to: the thread's last run of the account it names, else its last run; none, a new run. */
     const routeOf = (call: Came): Ran | undefined => {
@@ -1225,7 +1228,7 @@ export async function listReplies(
     now?: () => number
     cache?: string
     since?: string
-    calledAs?: (writer: string, named?: string) => Promise<CalledAs | undefined>
+    calledAs?: (writer: string, named?: string) => Promise<string | undefined>
     /** The account runs use, which a run whose record names none worked as. */
     runsAs?: () => string | undefined
     /** OpenAgent's GitHub accounts, by login: a maintainer who names one calls the agent, unless it is a person's own. */
@@ -1316,19 +1319,19 @@ export async function listReplies(
   const people = await (deps.people ?? (() => peopleLogins()))()
   const threads = parseThreads(withDiscussions(read, discussions), { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))(), people })
   // Whose each call naming an account is, as it works: asked once per writer and account, for the runs it goes to and those it starts.
-  const asked = new Map<string, Promise<CalledAs | undefined>>()
-  const askCalledAs = (writer: string, named?: string): Promise<CalledAs | undefined> => {
+  const asked = new Map<string, Promise<string | undefined>>()
+  const askCalledAs = (writer: string, named?: string): Promise<string | undefined> => {
     const key = `${writer.toLowerCase()} ${named?.toLowerCase() ?? ''}`
     if (!asked.has(key)) asked.set(key, (deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))(writer, named))
     return asked.get(key)!
   }
+  // A call naming an account the caller cannot work as goes to the project's agent: its run there, or a new one as it.
+  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
   const resolved = new Map<string, string | undefined>()
   for (const call of threads.flatMap(thread => thread.calls)) {
     if (call.named === undefined) continue
-    const called = await askCalledAs(call.by ?? 'ghost', call.named)
-    resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, called === undefined ? call.named : called.ok ? called.login : undefined)
+    resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, (await askCalledAs(call.by ?? 'ghost', call.named)) ?? runsAs)
   }
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
   const found = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people })
   // A working run is handed its words at once, each thing once: one that ended as they came is handed them at the next look, as an ended run is.
   for (const answer of found) {
@@ -1374,7 +1377,7 @@ export async function listReplies(
     else toScheduler.push({ run: card.id, text: reminder, seen: [], wake, ...(as !== undefined ? { as } : {}) })
   }
   // How a comment is cleared, a run is told by the module, once in its conversation (BRINGS_COMMENTS), not with each comment.
-  const answers = await asCallers(toScheduler, askCalledAs)
+  const answers = await asCallers(toScheduler, askCalledAs, people)
   // An ended run owes what it is handed as it is handed: its agent may answer, and clear it, before any look sees it took it;
   // and may put its 👀 on the words it may leave as soon as it has them.
   // A run to start for a thread has no id yet: what it will owe waits under the thread's address, and the run takes it as it starts.
@@ -1442,11 +1445,11 @@ export function answeredBy(line: Pick<OwedLine, 'url'>, comment: Pick<Came, 'at'
 
 /**
  * Each new run as the account of the person who called, on a machine shared by a team, or as the
- * account their call named (on a team, a teammate's), its 👀 put as that account too; a call that
- * can start none is left out, and nothing is put on its thread: the caller has no agent account
- * here to say it with, and OpenAgent never acts as a person's.
+ * account their call named (on a team, a teammate's), its 👀 put as that account too; else as the
+ * project's agent, the account runs use. Whoever called is the run's guest when they are none of
+ * this OpenAgent's `people`: a collaborator on no team, or anyone but this computer's person off one.
  */
-async function asCallers(answers: Answer[], as: (writer: string, named?: string) => Promise<CalledAs | undefined>): Promise<Answer[]> {
+async function asCallers(answers: Answer[], as: (writer: string, named?: string) => Promise<string | undefined>, people: readonly string[]): Promise<Answer[]> {
   const kept: Answer[] = []
   for (const answer of answers) {
     if (!('for' in answer)) {
@@ -1454,9 +1457,9 @@ async function asCallers(answers: Answer[], as: (writer: string, named?: string)
       continue
     }
     // A writer GitHub no longer names is its deleted user's, "ghost": on no team.
-    const called = await as(answer.by ?? 'ghost', answer.named)
-    if (called === undefined) kept.push(answer)
-    else if (called.ok) kept.push({ ...answer, gitAccount: called.login, as: called.login })
+    const login = await as(answer.by ?? 'ghost', answer.named)
+    const guest = answer.by !== undefined && !people.some(person => person.toLowerCase() === answer.by!.toLowerCase())
+    kept.push({ ...answer, ...(login !== undefined ? { gitAccount: login, as: login } : {}), ...(guest ? { guest: true as const } : {}) })
   }
   return kept
 }

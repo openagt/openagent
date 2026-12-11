@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { callerEnv, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, guestOf, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -120,7 +120,10 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
       const settings = await picksSettings.of()
       return settings ? pickedFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
     },
-    teammate: async login => teammateOf(await readTeam(teamPath(process.env)), login),
+    callerOf: async (login, guest) => {
+      const team = await readTeam(teamPath(process.env))
+      return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? team.owner?.login : undefined) : undefined)
+    },
     // A teammate's run is told whom it is for as a person's own start is: its record, its commits and its accounts are theirs.
     spawn: ({ caller, ...run }) => spawnRun(repo, { ...run, ...(caller !== undefined ? { env: callerEnv(caller) } : {}) }),
     resume: async run => spawnResume(await runHome(repo, run.id), run),

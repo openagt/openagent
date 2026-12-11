@@ -55,8 +55,12 @@ export interface TickDeps {
   withdrawMarker: (id: string) => Promise<unknown>
   /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. `caller`'s, for a run started for a teammate. */
   picked: (agent: AgentName, caller?: TeamCaller) => Promise<{ model?: string; effort?: string }>
-  /** On a machine shared by a team, the teammate a login on the git host is: a run their words started is theirs. None for anyone else, and while Team mode is off. */
-  teammate?: (login: string) => Promise<TeamCaller | undefined>
+  /**
+   * Whose a run is that the words of `login`, on the git host, started: on a machine shared by a
+   * team, the teammate they are; the guest they are when the check says they are none of this
+   * OpenAgent's people (`guest`). None for this computer's own person, whose runs are the machine's.
+   */
+  callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /** Continue an ended run in its own process, with the text it is told and the row that resumes it, for whose words when one person's, on the account picked for it; resolves once it is spawned. */
@@ -202,8 +206,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
   // brillout's is brillout's session): on their own picks and accounts, its record and its commits theirs.
+  // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's picks and accounts.
   const whose = item?.start.by
-  const caller = whose !== undefined ? await deps.teammate?.(whose).catch(() => undefined) : undefined
+  const caller = whose !== undefined ? await deps.callerOf?.(whose, item?.start.guest === true).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })
   const named = modelInForce(deps.state, command, agent)

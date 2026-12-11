@@ -19,14 +19,18 @@ export interface GitHubPerson {
 /** How many emails one ask looks up: one question each. */
 export const MAX_PEOPLE = 20
 
-/** GitHub's own address for an account, `<id>+<login>@users.noreply.github.com`: what a server's git signs with when it was given no email. */
-const OWN_ADDRESS = /^(\d+)\+([^@]+)@users\.noreply\.github\.com$/i
+/**
+ * GitHub's own address for an account, `<id>+<login>@users.noreply.github.com`: what a server's git
+ * signs with when it was given no email; or `<login>@users.noreply.github.com`, its older form, what
+ * the runs of a guest whose number OpenAgent never learnt are kept under.
+ */
+const OWN_ADDRESS = /^(?:(\d+)\+)?([^@+]+)@users\.noreply\.github\.com$/i
 
 export async function peopleByEmail(cwd: string, emails: readonly string[], gh: GhRunner): Promise<GitHubPerson[]> {
   const found = await Promise.all(
     emails.slice(0, MAX_PEOPLE).map(async (email): Promise<GitHubPerson | undefined> => {
       const own = OWN_ADDRESS.exec(email)
-      if (own) return { email, login: own[2]!, avatar: `https://avatars.githubusercontent.com/u/${own[1]!}` }
+      if (own) return { email, login: own[2]!, avatar: own[1] !== undefined ? `https://avatars.githubusercontent.com/u/${own[1]}` : `https://github.com/${own[2]!}.png` }
       const said = await gh(['api', `repos/{owner}/{repo}/commits?author=${encodeURIComponent(email)}&per_page=1`, '--jq', '.[0].author // empty | {login: .login, avatar: .avatar_url}'], cwd).catch(() => '')
       if (!said.trim()) return undefined
       const { login, avatar } = JSON.parse(said) as Record<string, unknown>

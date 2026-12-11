@@ -17,7 +17,7 @@ export function teamPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs?: 
   const machine = registryPreferencesStore(env, ...(fs ? [fs] : []))
   const theirs = (): PreferencesStore => {
     const caller = currentCaller()
-    return caller && !caller.owner ? registryPreferencesStore(personPreferencesEnv(env, caller.login), ...(fs ? [fs] : [])) : machine
+    return caller && !caller.owner && !caller.guest ? registryPreferencesStore(personPreferencesEnv(env, caller.login), ...(fs ? [fs] : [])) : machine
   }
   return {
     read: () => theirs().read(),

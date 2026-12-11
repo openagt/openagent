@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
-import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type CalledAs, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, lookedPath } from './replies.js'
 
 /**
@@ -34,8 +34,8 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, 
  *
  * Whoever opened an issue is its run's caller, as a call's writer is for `reply`, and the run is
  * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
- * answer it, on their accounts ({@link calledAs}); a teammate with none, the project's own agent, as
- * the account runs use. Anyone else's issue is answered by the project's agent, in no one's run.
+ * answer it, on their accounts ({@link calledAs}); anyone else, the project's own agent, as the
+ * account runs use; someone who is none of this OpenAgent's people as the run's guest.
  *
  * While a run answers its issue, the issue is that run's: update-tickets, which brings new issues
  * across as tickets too, makes none for it ({@link answering}), or the two write one each (#2610).
@@ -89,9 +89,11 @@ export function issuesArgs(): string[] {
 export interface NewIssue {
   for: string
   text: string
-  /** Whoever opened it, when the run is theirs. */
+  /** Whoever opened it: the run is theirs. */
   by?: string
   gitAccount?: string
+  /** Whoever opened it is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts. */
+  guest?: true
 }
 
 type Node = Record<string, unknown>
@@ -179,7 +181,7 @@ export async function listNewIssues(
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
     /** The account an issue's opener's run works as ({@link calledAs}): none for the project's agent. */
-    calledAs?: (opener: string) => Promise<CalledAs | undefined>
+    calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
     cache?: string
@@ -198,16 +200,17 @@ export async function listNewIssues(
   const found = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people)
   await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}) })
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
-  const asked = new Map<string, Promise<CalledAs | undefined>>()
+  // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
+  const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
   return Promise.all(
     found.map(async ({ by, ...issue }) => {
       if (by === undefined) return issue
       const key = by.toLowerCase()
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
-      const called = await asked.get(key)!
-      if (called === undefined) return { ...issue, by }
-      return called.ok ? { ...issue, by, gitAccount: called.login } : issue
+      const login = await asked.get(key)!
+      const guest = !people.some(person => person.toLowerCase() === key)
+      return { ...issue, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }
     }),
   )
 }
