@@ -171,6 +171,16 @@ export interface Comment {
 const bodyOf = (body: string, first: string): string => `${first}\n\n${body}\n\n${COMMENT_MARK}`
 
 /**
+ * The text of a comment as GitHub has it, `body`: what an agent wrote, without the first line and
+ * the mark this command adds ({@link bodyOf}); any other comment whole.
+ */
+export function commentText(body: string): string {
+  const trimmed = body.trim()
+  if (!trimmed.endsWith(COMMENT_MARK)) return trimmed
+  return trimmed.slice(0, -COMMENT_MARK.length).split('\n').slice(1).join('\n').trim()
+}
+
+/**
  * The gh command line of a new comment on issue or pull request `number`: the first line, the text,
  * the mark. With `replyTo`, a line comment of pull request `number` by its id, a reply in that line
  * comment's thread, where its reviewer reads it, instead of one in the conversation.

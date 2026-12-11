@@ -10,7 +10,7 @@ import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
-import { ASSETS_URL, bylineOf, startedIn, writerOf } from './comment.js'
+import { ASSETS_URL, bylineOf, commentArgs, commentText, startedIn, writerOf } from './comment.js'
 import { readOpened } from './opened.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
@@ -615,6 +615,12 @@ test("a comment's first line: Codex's logo, light and dark, with its model as Co
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("a comment's text, as an agent wrote it: without the first line and the mark the command adds; any other comment whole", () => {
+  const posted = commentArgs(7, '4 + 4 = 8.\n\nAsk me more.', bylineOf(undefined, { session: 'https://x/r/w' })).find(arg => arg.startsWith('body='))!.slice('body='.length)
+  assert.equal(commentText(posted), '4 + 4 = 8.\n\nAsk me more.')
+  assert.equal(commentText('  Looks good.\n\n🤖 Generated with Claude Code\n'), 'Looks good.\n\n🤖 Generated with Claude Code')
 })
 
 test("who started the run that writes, as its log's first prompt says: an automation by its row, a person by their username, whoever's words the scheduler started it for, or a person; nothing for no log", async () => {
