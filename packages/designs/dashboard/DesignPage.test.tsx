@@ -165,7 +165,6 @@ describe("a design's comments", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'A · Side' }))
     fireEvent.click(within(await screen.findByRole('toolbar', { name: 'The whole of A · Side: what to do' })).getByRole('button', { name: 'Comment' }))
     const card = await screen.findByRole('dialog', { name: 'Comment' })
-    expect(card.textContent).toMatch(/new session/i)
     fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Bigger' } })
     fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
     await waitFor(() => expect(startRun).toHaveBeenCalledWith('p', 'Ana commented on the design…', { land: false, title: 'Design: Cart page options' }))

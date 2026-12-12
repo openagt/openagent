@@ -108,15 +108,11 @@ export type HandWritten = { ok: true; stamp: string; was: string } | { ok: false
 interface Draft {
   /** Whether "Ask the agent" starts checked. */
   ask: boolean
-  /** The board, by its file; none for a note on the canvas, `at` and `near` then in the canvas's own pixels. */
+  /** The board, by its file; none for a note on the canvas, `at` then in the canvas's own pixels. */
   file?: string
   element?: PickedElement
-  /** What it is about, in words: "Drawing", the element, the whole board. */
-  label: string
   /** Where its pin goes, if not by what is drawn. */
   at: Point
-  /** What its box opens beside. */
-  near: Box
   /** The drawing the comment tool drew for it, by its id: taken back if the box is closed unsent. */
   drawn?: string
 }
@@ -524,7 +520,7 @@ export function DesignCanvas({
       // A sticky note goes anywhere, and so does the comment tool's: beside the boards, it stands on the canvas, a note for people.
       const [x, y] = toBoard(canvas, local(event))
       const at: Point = [Math.round(x), Math.round(y)]
-      setDraft({ ask: false, label: 'On the canvas', at, near: pointBox(at) })
+      setDraft({ ask: false, at })
     } else if (press.cover === undefined) {
       // A click beside the boards hands the canvas back, lets go of what was picked, and closes the comment open.
       setEntered(null)
@@ -712,7 +708,7 @@ export function DesignCanvas({
     } else if (tool === 'sticky') {
       event.stopPropagation()
       const at: Point = [Math.round(point[0]), Math.round(point[1])]
-      setDraft({ ask: false, file, label: `On ${boardOf(file)?.title ?? file}`, at, near: pointBox(at) })
+      setDraft({ ask: false, file, at })
     } else if (tool === 'comment') {
       // A click or a drag, told apart once it moves or lets go.
       event.stopPropagation()
@@ -806,7 +802,7 @@ export function DesignCanvas({
       setSelectedMark(id)
       if (drew.kind !== 'pen') setTool('select')
       // The comment tool's drag: the box opens beside what it drew.
-      if (press) setDraft({ ask: true, file: stroke.file, label: 'Drawing', at: pinAt(undefined, [mark], [0, 0]), near: marksBounds([mark])!, drawn: id })
+      if (press) setDraft({ ask: true, file: stroke.file, at: pinAt(undefined, [mark], [0, 0]), drawn: id })
     }
     setStroke(null)
   }
@@ -824,7 +820,7 @@ export function DesignCanvas({
       commentOnPicked(chosen)
     } else {
       const pressed: Point = [Math.round(at[0]), Math.round(at[1])]
-      setDraft({ ask: true, file, label: `On ${boardOf(file)?.title ?? file}`, at: pressed, near: pointBox(pressed) })
+      setDraft({ ask: true, file, at: pressed })
     }
   }
 
@@ -854,7 +850,7 @@ export function DesignCanvas({
     const chosen = drawings.all.find(each => each.id === id)
     if (!chosen) return
     const marks = drawnOn(chosen.file)
-    setDraft({ ask, file: chosen.file, label: 'Drawing', at: pinAt(undefined, marks, [0, 0]), near: marksBounds([chosen.mark])! })
+    setDraft({ ask, file: chosen.file, at: pinAt(undefined, marks, [0, 0]) })
   }
   /** Open the comment box on what is picked: an element, or a whole board; what was drawn on its board goes with it. */
   const commentOnPicked = (chosen: Picked, ask = true) => {
@@ -864,9 +860,7 @@ export function DesignCanvas({
       ask,
       file: chosen.file,
       ...(element ? { element } : {}),
-      label: element ? element.label : `The whole of ${board?.title ?? chosen.file}`,
       at: pinAt(element, drawnOn(chosen.file), chosen.at),
-      near: element ? element.rect : board ? { x: 0, y: 0, w: board.w, h: Math.min(board.h, 200) } : pointBox(chosen.at),
     })
   }
 
@@ -880,7 +874,7 @@ export function DesignCanvas({
     const last = drawings.all.filter(each => each.asked === undefined && isMine(each) && shows(each)).at(-1)
     if (last) {
       const marks = drawnOn(last.file)
-      return setDraft({ ask: true, file: last.file, label: 'Drawing', at: pinAt(undefined, marks, [0, 0]), near: marksBounds(marks)! })
+      return setDraft({ ask: true, file: last.file, at: pinAt(undefined, marks, [0, 0]) })
     }
     const only = pageBoard ?? (design.boards.length === 1 ? design.boards[0] : undefined)
     if (only) return commentOnPicked({ file: only.file, at: [only.w - 16, 16] })
@@ -1165,13 +1159,14 @@ export function DesignCanvas({
     )
   }
 
-  /** Where a comment box opens: right beside what it is about, else left of it, kept in the view. */
-  const boxBeside = (file: string | undefined, near: Box) => {
-    const rect = onScreen(file, near) ?? { x: size.w / 2, y: size.h / 2, w: 0, h: 0 }
-    const [w, h, gap] = [320, 250, 12]
-    const left = rect.x + rect.w + gap + w <= size.w - 8 ? rect.x + rect.w + gap : rect.x - gap - w >= 8 ? rect.x - gap - w : Math.max(8, size.w - w - 8)
-    const top = Math.min(Math.max(8, rect.y), Math.max(8, size.h - h - 64))
-    return { left, top }
+  /** Where a comment's pin goes on the screen, and its card beside it, kept in the view: right of the pin, else left of it. */
+  const draftAt = (made: Draft) => {
+    const point = made.file !== undefined && (made.element || goingWith(made.file).length > 0) ? pinAt(made.element, drawnOn(made.file), made.at) : made.at
+    const at = onScreen(made.file, pointBox(point)) ?? { x: size.w / 2, y: size.h / 2 }
+    const [w, h, gap] = [288, 110, 10]
+    const left = at.x + 28 + gap + w <= size.w - 8 ? at.x + 28 + gap : Math.max(8, at.x - gap - w)
+    const top = Math.min(Math.max(8, at.y - 28), Math.max(8, size.h - h - 64))
+    return { pin: { left: at.x, top: at.y }, card: { left, top } }
   }
 
   const zoom = view && !pageBoard && (
@@ -1384,15 +1379,12 @@ export function DesignCanvas({
       })}
       {draft && (
         <CommentBox
-          key={`${draft.label}:${draft.file ?? ''}`}
-          label={draft.label}
-          boardTitle={draft.file === undefined || draft.label.startsWith('On ') || draft.label.startsWith('The whole of ') ? undefined : (boardOf(draft.file)?.title ?? draft.file)}
-          state={draft.file === undefined ? undefined : (live[draft.file] ?? states[draft.file])}
-          marks={draft.file !== undefined ? drawnOn(draft.file) : []}
+          key={`${draft.file ?? ''}:${draft.at.join()}:${draft.element?.selector ?? ''}`}
+          me={{ name: people.me?.name ?? 'You', picture: people.me?.avatar }}
+          {...draftAt(draft)}
           reach={reach}
           ask={draft.ask}
           canAsk={draft.file !== undefined}
-          style={boxBeside(draft.file, draft.near)}
           onSend={send}
           onClose={closeDraft}
         />

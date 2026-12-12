@@ -4,6 +4,7 @@ import { AgentRanOn, Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, D
 import { boardShort, type Design } from '../src/design.js'
 import { asksOf, owed, type Asked, type Comment, type Reply, type SeenComment } from '../src/thread.js'
 import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
+import { sendsOnEnter } from './CommentBox.js'
 import type { Changed, Sent } from './lib/comments.js'
 import { sessionName } from './lib/list.js'
 import { pictureOf, type People } from './lib/people.js'
@@ -271,9 +272,7 @@ export function CommentCard({
             <Textarea
               value={text}
               onChange={event => setText(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && text.trim()) void send()
-              }}
+              onKeyDown={event => sendsOnEnter(event, () => void (text.trim() && send()))}
               rows={1}
               aria-label={comment.kind === 'ask' ? 'Reply to the agent' : 'Reply'}
               placeholder={comment.kind === 'ask' ? 'Reply to the agent…' : 'Reply…'}
