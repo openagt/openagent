@@ -113,7 +113,7 @@ export async function runCommandLine<Context extends unknown[]>(argv: string[], 
 
 type Options = Record<string, { type: 'string' | 'boolean' }>
 
-type ParsedArgs<O extends Options> = ReturnType<typeof parseArgs<{ args: string[]; options: O; allowPositionals: true; strict: true }>>
+export type ParsedArgs<O extends Options> = ReturnType<typeof parseArgs<{ args: string[]; options: O; allowPositionals: true; strict: true }>>
 
 /**
  * `parseArgs` with the count of positional arguments checked: anything it cannot read, or too few

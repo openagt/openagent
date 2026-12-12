@@ -1,12 +1,12 @@
-import { callerEnv, defineModule, OPENAGENT_DIR, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext } from '@openagt/hooks'
+import { callerEnv, defineModule, OPENAGENT_DIR, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, workingCard } from '@openagt/agent-driver'
+import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { ANSWER_ISSUE, REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
-import { LOOK_EVERY_MS, lookUnheard, type UnheardDeps } from './unheard.js'
+import { LOOK_EVERY_MS, lookUnheard, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its callers' and their teammates' next words where it was called, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
@@ -54,6 +54,16 @@ async function coveredBy(app: AppContext): Promise<string[]> {
   return (await app.projects()).flatMap(project => (project.remote?.startsWith('github.com/') ? [project.remote.slice('github.com/'.length)] : []))
 }
 
+/** The run a session started for a call off this machine's projects is: the reply row's, for the thread, for its caller, as the account called. */
+export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedRun {
+  return { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
+}
+
+/** The resume of that session with its caller's next words: the reply row's, for their writer when one person wrote them. */
+export function unheardResume(id: string, text: string, by: string | undefined): SpawnedResume {
+  return { id, text, row: REPLY, ...(by !== undefined ? { calledBy: by } : {}) }
+}
+
 /** The watcher's hands on this machine: its accounts' notifications, and the sessions with no project in the sessions home. */
 export function unheardDeps(app: AppContext): UnheardDeps {
   const home = sessionsHome()
@@ -70,17 +80,16 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       const ready = await readyToRun(home, undefined, { login: account })
       return ready.problems.length > 0 ? ready.problems.join(' ') : undefined
     },
-    // As a scheduler's row starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.
+    // As the reply row starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.
     start: async start => {
       await mkdir(join(home, OPENAGENT_DIR), { recursive: true })
       const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
-      const startedAt = new Date().toISOString()
-      await spawnRun(home, { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) })
+      await startRun(home, unheardRun(start, caller, new Date().toISOString()))
     },
     hand: (run, message) => handWhileWorking(home, run.id, message),
     resume: async (run, text, by) => {
       if ((await lockHolder(home, run.id, isPidAlive)) !== undefined) return false
-      await spawnResume(home, { id: run.id, text, ...(by !== undefined ? { calledBy: by } : {}) })
+      await startResume(home, unheardResume(run.id, text, by))
       return true
     },
     owed: run => owedPath(home, run),

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from '../fake.js'
@@ -10,7 +10,8 @@ import { PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, typ
 import { memoryStore } from '@openagt/hooks/testing'
 import { markerCard, writeMarker } from './records.js'
 import { runCommand } from './run.js'
-import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs } from './runner.js'
+import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, startResume, startRun } from './runner.js'
+import { isPidAlive, lockHolder, runStderrPath } from './run-lock.js'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 import { fakeGithub, testAgent, testModules } from './run-test-support.js'
@@ -335,6 +336,33 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
     // One this computer cannot use stops the run, naming it.
     const out = await readyToRun(repo, 'claude-code', { agent, gitHostEnv, login: 'stranger' })
     assert.match(out.problems[0]!, /works as @stranger at the git host.*gh knows no account stranger/)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+// #2758: a watcher spawned every run with --called-by and no --row; each process refused it at
+// once, on its stderr alone, and the watcher counted the call as answered.
+
+test("a start whose command line the run refuses is refused at once, in the starter, and nothing is spawned", async () => {
+  const repo = await testRepo()
+  try {
+    await assert.rejects(startRun(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', calledBy: 'rom', mark: true }), /--called-by names, with --row, the username on the git host whose words called for the run/)
+    await assert.rejects(startResume(repo, { id: 'r1', text: 'and the docs', calledBy: 'rom' }), /--called-by names, with --row/)
+    assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined, 'no lock is left behind')
+    await assert.rejects(access(runStderrPath(repo, 'r1')), 'no process was spawned')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a start whose run's process ended before it took the run is refused with what the process said; it is no run", async () => {
+  const repo = await testRepo()
+  try {
+    // A line every run takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
+    await assert.rejects(startRun(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the run's process ended before it took the run: no distribution was handed down to this process/)
+    assert.equal(await findRun(repo, 'r1'), undefined)
+    assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined)
   } finally {
     await removeRepo(repo)
   }

@@ -1,14 +1,15 @@
-import { isAbsolute, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
-import { errorMessage, nodeGitRunner, sessionsHomeOf, projectRoot, sessionRepos, type SessionProject } from '@openagt/git-branches'
-import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, byOf, callerFromEnv, contextPickOf, type GitRunner } from '@openagt/hooks'
+import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
+import { errorMessage, nodeGitRunner, sessionsHomeOf, projectRoot, sessionRepos } from '@openagt/git-branches'
+import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, type GitRunner } from '@openagt/hooks'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { RunOutcome, RunRequest } from './run.js'
 import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
-import { hasImage, isAgentImage } from '../images.js'
-import { isPublish, NO_PUBLISH, PUBLISH_LEVELS } from './records.js'
+import { hasImage } from '../images.js'
+import { NO_PUBLISH } from './records.js'
+import { parseWithTexts, readRunLine } from './run-line.js'
 
 /**
  * The command line: JSON on stdout, one line for a person on stderr, and the exit code says how
@@ -68,47 +69,6 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
   return runCommandLine(argv, io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io, git)
 }
 
-/** The flags of `run`: what a run is asked, how its process is started, and what a resume continues it with. */
-const RUN_FLAGS = {
-  id: { type: 'string' },
-  model: { type: 'string' },
-  effort: { type: 'string' },
-  context: { type: 'string' },
-  resume: { type: 'string' },
-  answer: { type: 'string' },
-  inbox: { type: 'boolean' },
-  detach: { type: 'boolean' },
-  mark: { type: 'boolean' },
-  driver: { type: 'string' },
-  publish: { type: 'string' },
-  attach: { type: 'string' },
-  image: { type: 'string', multiple: true },
-  started: { type: 'string' },
-  base: { type: 'string' },
-  'pr-base': { type: 'string' },
-  branch: { type: 'string' },
-  for: { type: 'string' },
-  row: { type: 'string' },
-  'called-by': { type: 'string' },
-  scheduled: { type: 'boolean' },
-  repos: { type: 'string' },
-  projects: { type: 'string' },
-} as const
-
-/** `--projects`, a JSON list of the projects the session may bring in, each `{ "name", "dir" }`: refused as a usage error when it is not one. */
-function projectsFlag(value: string): SessionProject[] {
-  const list = ((): unknown => {
-    try {
-      return JSON.parse(value)
-    } catch {
-      return undefined
-    }
-  })()
-  const projects = Array.isArray(list) ? list.filter((one): one is SessionProject => one && typeof one === 'object' && typeof one.name === 'string' && one.name.trim() !== '' && typeof one.dir === 'string' && isAbsolute(one.dir)) : []
-  if (!Array.isArray(list) || projects.length !== list.length) throw new UsageError('--projects is a JSON list of projects, each { "name": <its name>, "dir": <its folder> }')
-  return projects
-}
-
 /** `--driver`, refused as a usage error when it names no coding agent of the distribution handed down to this process. */
 async function knownAgent(driver: string | undefined): Promise<void> {
   if (driver === undefined) return
@@ -119,45 +79,12 @@ async function knownAgent(driver: string | undefined): Promise<void> {
 
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async run(args, io, git) {
-    const { positionals, values } = parseWithTexts(args, RUN_FLAGS, 0, 1)
+    const { positionals, values, publish, noLevel, calledBy, context, images, projects } = readRunLine(args)
     const repo = await project(io.cwd, git)
     const driver = values.driver
-    const publish = isPublish(values.publish) ? values.publish : undefined
-    // A resume may also take the run's level away: from there on its prompts go as written.
-    const noLevel = values.resume !== undefined && values.publish === NO_PUBLISH
-    if (values.publish !== undefined && publish === undefined && !noLevel) throw new UsageError(`unknown publish level "${values.publish}"; the levels are ${PUBLISH_LEVELS.join(', ')}${values.resume !== undefined ? `, or ${NO_PUBLISH}` : ''}`)
-    if (values.resume !== undefined) {
-      if (driver !== undefined) throw new UsageError('--resume takes no --driver: a run continues on the coding agent its record names')
-      if (values.id !== undefined) throw new UsageError('--resume takes no --id: a run continues under its own')
-      if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a run\'s first prompt only')
-      if (values.started !== undefined) throw new UsageError('--resume takes no --started: a run continues from the start its record names')
-      if (values.base !== undefined) throw new UsageError('--resume takes no --base: a run continues on its own branch')
-      if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
-      if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a run continues on its own branch')
-      if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
-      if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
-      if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
-      if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a run')
-      if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
-    }
     await knownAgent(driver)
-    if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
-    const calledBy = values['called-by']?.trim()
-    if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
-    if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')
-    const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
-    if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
-    if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
-    if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch needs a branch name')
-    if (values['pr-base'] !== undefined && !values['pr-base'].trim()) throw new UsageError('--pr-base needs a branch name')
-    if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the run is for')
-    const images = values.image ?? []
-    const notAnImage = images.find(name => !isAgentImage(name))
-    if (notAnImage !== undefined) throw new UsageError(`--image names a PNG, JPEG, GIF or WebP image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
-    if (images.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --image: images go with a text')
     const missing = (await Promise.all(images.map(async name => ((await hasImage(name)) ? undefined : name)))).find(name => name !== undefined)
     if (missing !== undefined) throw new UsageError(`the image ${missing} is not kept on this computer`)
-    if (values.attach !== undefined && !values.attach.trim()) throw new UsageError('--attach needs a text')
     // A session with no project works in a folder with no git: no branch to start from or work on. What it publishes is its
     // copies of repos, the ones it is given and the ones it brings in (`branches add`), which its level makes ready as they come.
     const noProject = (await sessionsHomeOf(repo)) !== undefined
@@ -174,8 +101,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       throw new Refused({ ok: false, reason: 'not-a-repo', detail: line }, line)
     }) : undefined
     const repos = named?.map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo))
-    const projects = values.projects !== undefined ? projectsFlag(values.projects) : undefined
-    if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a run spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
     // The account at the git host picked for this session, by whoever started the run: in the environment ({@link GIT_ACCOUNT_ENV}).
     const gitAccount = process.env[GIT_ACCOUNT_ENV]?.trim() || undefined
     if (gitAccount !== undefined && values.resume !== undefined) throw new UsageError(`${GIT_ACCOUNT_ENV} is for a new run: a run continues as the account its record names`)
@@ -216,10 +141,10 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (values.detach) return { ok: true, detached: true, ...(await detachResume(repo, resume)) }
       return answered(await resumeProject(repo, { ...resume, log: io.stderr }))
     }
-    if (positionals[0] === undefined) throw new UsageError('expected 1 argument(s), got 0')
     // What the run is asked, the same whether it goes on in this process or in one of its own.
     const asked: RunRequest & { driver?: string } = {
-      prompt: positionals[0],
+      // A new run's line has its prompt: it is read so.
+      prompt: positionals[0]!,
       ...(values.model !== undefined ? { model: values.model } : {}),
       ...(values.effort !== undefined ? { effort: values.effort } : {}),
       ...(context !== undefined ? { context } : {}),
@@ -237,10 +162,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(repos !== undefined ? { repos } : {}),
       ...(projects !== undefined ? { projects } : {}),
     }
-    if (values.detach) {
-      if (values.id !== undefined) throw new UsageError('--detach takes no --id: the run\'s id is minted and answered')
-      return { ok: true, detached: true, ...(await detachRun(repo, asked)) }
-    }
+    if (values.detach) return { ok: true, detached: true, ...(await detachRun(repo, asked)) }
     return answered(
       await runProject(repo, {
         ...asked,
@@ -286,44 +208,4 @@ async function project(cwd: string, git: GitRunner): Promise<string> {
   const sessions = await sessionsHomeOf(cwd)
   if (sessions !== undefined) return sessions
   return inRepo(() => projectRoot(cwd, git))
-}
-
-type Options = Record<string, { type: 'string' | 'boolean' }>
-
-/**
- * The arguments with every text made safe for the reader of options: a text may open with a dash
- * (`- fix the tests`, an answer that is a list), and a line of a project's hook file hands it
- * over as it was typed. An argument that is one of the command's own flags, alone or with `=` and
- * a value, is a flag; a flag that takes a text takes the next argument whole, whatever it opens
- * with, unless that is another of the command's flags, which leaves it with no text for the
- * reader to refuse. One word behind a dash that is no flag of the command (`--help`, a flag
- * misspelled) is left for the reader to refuse too: nobody's prompt is that. Everything else is a
- * text, handed over after `--`.
- */
-export function withTextsApart(args: readonly string[], options: Options): string[] {
-  const flags: string[] = []
-  const texts: string[] = []
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!
-    if (arg === '--') {
-      texts.push(...args.slice(i + 1))
-      break
-    }
-    const option = ownFlag(arg, options)
-    if (!option) (/^--?[A-Za-z][\w-]*$/.test(arg) ? flags : texts).push(arg)
-    else if (option.type === 'string' && !arg.includes('=') && i + 1 < args.length && !ownFlag(args[i + 1]!, options)) flags.push(`${arg}=${args[++i]}`)
-    else flags.push(arg)
-  }
-  return [...flags, '--', ...texts]
-}
-
-/** The command's own flag an argument is, alone (`--model`) or with `=` and a value; nothing for any other argument. */
-function ownFlag(arg: string, options: Options): Options[string] | undefined {
-  const name = /^--([a-z][a-z-]*)(=[\s\S]*)?$/.exec(arg)?.[1]
-  return name !== undefined && Object.hasOwn(options, name) ? options[name] : undefined
-}
-
-/** The command's arguments read strictly, as {@link parseCommandArgs} reads them, each text set apart first by {@link withTextsApart}. */
-function parseWithTexts<O extends Options>(args: string[], options: O, min: number, max: number = min) {
-  return parseCommandArgs(withTextsApart(args, options), options, min, max)
 }

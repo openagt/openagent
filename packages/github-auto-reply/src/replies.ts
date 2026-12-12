@@ -1240,6 +1240,12 @@ export function seenArgs(ids: string[]): string[] {
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
 }
 
+/** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: a call they took and could not start a run for. */
+export function unseenArgs(ids: string[]): string[] {
+  const reactions = ids.map((id, i) => `r${i}: removeReaction(input: { subjectId: ${JSON.stringify(id)}, content: EYES }) { clientMutationId }`)
+  return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
+}
+
 /**
  * Whether what a look handed was taken: the run it named goes on with it, or went on and ended since;
  * or a run was started for the thread it named, as the account it named: a thread has a run of each account called there.

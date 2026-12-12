@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, MAYBE_NOT_FOR_YOU, eyesArgs, named, prose, seenArgs, takenElsewhere } from './replies.js'
+import { AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, eyesArgs, named, prose, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
 import { addLeft, leftPath, owe, updateOwed, type LeftLine } from './owed.js'
 
 /**
@@ -29,7 +29,8 @@ import { addLeft, leftPath, owe, updateOwed, type LeftLine } from './owed.js'
  * account: it clones the repository into its own folder, pushing to the account's fork when it
  * cannot write there (`github fork`). Not when that account's 👀 is on the call already: another
  * machine holding the account took it. A session that cannot start now (its coding agent not
- * ready) leaves the call unheard, and the next look tries again.
+ * ready), or whose run did not take it (its process refused it), leaves the call unheard, its 👀
+ * taken back, and the next look tries again.
  *
  * Once the session is there, the next words of OpenAgent's people on that thread reach it, as
  * `replies.ts` hands a project's run its callers' next words: at once while it works, a resume once
@@ -108,10 +109,11 @@ export interface UnheardDeps {
   host: string
   /** Why a session as `account` cannot start now, in words; nothing when it can. */
   notReady: (account: string) => Promise<string | undefined>
+  /** Start the session: resolves once its run took it, throws when it did not. */
   start: (start: UnheardStart) => Promise<void>
   /** Hand a message to a run while it works: whether it has it. */
   hand: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
-  /** Resume an ended run with `text`, for `by`: whether it went on (a run still held by a process does not). */
+  /** Resume an ended run with `text`, for `by`: whether its run took it (a run still held by a process does not); throws when its process refused it. */
   resume: (run: RunCard, text: string, by: string | undefined) => Promise<boolean>
   /** Where a run keeps what it owes, by its id; and where what a run started for a thread, as an account, will owe waits. */
   owed: (run: string) => string
@@ -274,14 +276,21 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], car
       return calls
     }
     // The 👀 first: another machine holding the account then leaves the call.
-    await gh(seenArgs(calls.map(word => word.id)), homedir()).catch(() => undefined)
+    const ids = calls.map(word => word.id)
+    await gh(seenArgs(ids), homedir()).catch(() => undefined)
     const by = calls[0]!.by
     const owedAt = new Date().toISOString()
-    await updateOwed(deps.owedFor(on.url, account), lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), handed: owedAt }))))
+    const owedFor = deps.owedFor(on.url, account)
+    const urls = calls.map(word => word.url)
+    await updateOwed(owedFor, lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), handed: owedAt }))))
     try {
       await deps.start({ for: on.url, account, by, prompt: unheardPrompt(on, by, account), attached: calls.map(word => wordLine(word, on)).join('\n') })
     } catch (err) {
+      // Heard only once a run took it: its 👀 and what it would owe go, and the next look tries again.
       log(`[github-auto-reply] no session for @${by}'s call on ${on.url} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
+      await gh(unseenArgs(ids), homedir()).catch(() => undefined)
+      await updateOwed(owedFor, lines => lines.filter(line => !urls.includes(line.url)))
+      return calls
     }
     return []
   }
@@ -289,8 +298,11 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], car
   const talk = words.filter(word => !word.call)
   const text = [`On ${on.repo}#${on.number} (${on.url}), where you were called:`, ...words.map(word => wordLine(word, on)), ...(talk.length > 0 ? ['', MAYBE_NOT_FOR_YOU] : [])].join('\n')
   const by = words.every(word => sameLogin(word.by, words[0]!.by)) ? words[0]!.by : undefined
-  const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, ...(by !== undefined ? { for: by } : {}) } }
-  const went = session.status === 'running' ? await deps.hand(session, message).catch(() => false) : await deps.resume(session, text, by).catch(() => false)
+  const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(by !== undefined ? { for: by } : {}) } }
+  const went = await (session.status === 'running' ? deps.hand(session, message) : deps.resume(session, text, by)).catch((err: unknown) => {
+    log(`[github-auto-reply] the words on ${on.url} did not reach session ${session.id} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
+    return false
+  })
   if (!went) return words
   if (calls.length > 0) await gh(seenArgs(calls.map(word => word.id)), homedir()).catch(() => undefined)
   const handed = new Date().toISOString()

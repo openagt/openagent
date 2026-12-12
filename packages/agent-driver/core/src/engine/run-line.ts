@@ -1,0 +1,156 @@
+import { isAbsolute } from 'node:path'
+import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/hooks/command'
+import { byOf, contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
+import type { SessionProject } from '@openagt/git-branches'
+import { isAgentImage } from '../images.js'
+import { isPublish, NO_PUBLISH, PUBLISH_LEVELS, type Publish } from './records.js'
+
+/**
+ * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does
+ * anything (#2758: a watcher spawned runs with `--called-by` and no `--row`, which every run
+ * refused at once, and nothing said so but the run's stderr). Its own command reads it here, and
+ * so does whoever spawns it ({@link spawnRun}): a line it would refuse is refused in the spawner,
+ * before any process.
+ */
+
+/** The flags of `run`: what a run is asked, how its process is started, and what a resume continues it with. */
+export const RUN_FLAGS = {
+  id: { type: 'string' },
+  model: { type: 'string' },
+  effort: { type: 'string' },
+  context: { type: 'string' },
+  resume: { type: 'string' },
+  answer: { type: 'string' },
+  inbox: { type: 'boolean' },
+  detach: { type: 'boolean' },
+  mark: { type: 'boolean' },
+  driver: { type: 'string' },
+  publish: { type: 'string' },
+  attach: { type: 'string' },
+  image: { type: 'string', multiple: true },
+  started: { type: 'string' },
+  base: { type: 'string' },
+  'pr-base': { type: 'string' },
+  branch: { type: 'string' },
+  for: { type: 'string' },
+  row: { type: 'string' },
+  'called-by': { type: 'string' },
+  scheduled: { type: 'boolean' },
+  repos: { type: 'string' },
+  projects: { type: 'string' },
+} as const
+
+/** `--projects`, a JSON list of the projects the session may bring in, each `{ "name", "dir" }`: refused as a usage error when it is not one. */
+function projectsFlag(value: string): SessionProject[] {
+  const list = ((): unknown => {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return undefined
+    }
+  })()
+  const projects = Array.isArray(list) ? list.filter((one): one is SessionProject => one && typeof one === 'object' && typeof one.name === 'string' && one.name.trim() !== '' && typeof one.dir === 'string' && isAbsolute(one.dir)) : []
+  if (!Array.isArray(list) || projects.length !== list.length) throw new UsageError('--projects is a JSON list of projects, each { "name": <its name>, "dir": <its folder> }')
+  return projects
+}
+
+
+/** A `run` command line read, its flags checked against each other: what the command goes on with. */
+export interface RunLine {
+  positionals: string[]
+  values: ParsedArgs<typeof RUN_FLAGS>['values']
+  publish?: Publish
+  /** A resume takes the run's level away: from there on its prompts go as written. */
+  noLevel: boolean
+  calledBy?: string
+  context?: ContextPick
+  images: string[]
+  projects?: SessionProject[]
+}
+
+/**
+ * Read `args`, the arguments of `run` (after the command's name), and refuse, as a usage error,
+ * what no run takes whatever its machine: flags that do not go together, values no flag takes.
+ * What depends on the machine (a coding agent, an image kept, a repo, the environment) is the
+ * command's to check.
+ */
+export function readRunLine(args: string[]): RunLine {
+  const { positionals, values } = parseWithTexts(args, RUN_FLAGS, 0, 1)
+  const publish = isPublish(values.publish) ? values.publish : undefined
+  const noLevel = values.resume !== undefined && values.publish === NO_PUBLISH
+  if (values.publish !== undefined && publish === undefined && !noLevel) throw new UsageError(`unknown publish level "${values.publish}"; the levels are ${PUBLISH_LEVELS.join(', ')}${values.resume !== undefined ? `, or ${NO_PUBLISH}` : ''}`)
+  if (values.resume !== undefined) {
+    if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a run continues on the coding agent its record names')
+    if (values.id !== undefined) throw new UsageError('--resume takes no --id: a run continues under its own')
+    if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a run\'s first prompt only')
+    if (values.started !== undefined) throw new UsageError('--resume takes no --started: a run continues from the start its record names')
+    if (values.base !== undefined) throw new UsageError('--resume takes no --base: a run continues on its own branch')
+    if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
+    if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a run continues on its own branch')
+    if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
+    if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
+    if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
+    if (positionals[0] === undefined && values.answer === undefined && !values.inbox) throw new UsageError('a text, --answer or --inbox is needed to resume a run')
+    if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
+  }
+  if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
+  const calledBy = values['called-by']?.trim()
+  if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
+  if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')
+  const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
+  if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
+  if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
+  if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch needs a branch name')
+  if (values['pr-base'] !== undefined && !values['pr-base'].trim()) throw new UsageError('--pr-base needs a branch name')
+  if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the run is for')
+  const images = values.image ?? []
+  const notAnImage = images.find(name => !isAgentImage(name))
+  if (notAnImage !== undefined) throw new UsageError(`--image names a PNG, JPEG, GIF or WebP image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
+  if (images.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --image: images go with a text')
+  if (values.attach !== undefined && !values.attach.trim()) throw new UsageError('--attach needs a text')
+  const projects = values.projects !== undefined ? projectsFlag(values.projects) : undefined
+  if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a run spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
+  if (values.resume === undefined && positionals[0] === undefined) throw new UsageError('expected 1 argument(s), got 0')
+  if (values.detach && values.id !== undefined) throw new UsageError('--detach takes no --id: the run\'s id is minted and answered')
+  return { positionals, values, ...(publish !== undefined ? { publish } : {}), noLevel, ...(calledBy !== undefined ? { calledBy } : {}), ...(context !== undefined ? { context } : {}), images, ...(projects !== undefined ? { projects } : {}) }
+}
+
+type Options = Record<string, { type: 'string' | 'boolean' }>
+
+/**
+ * The arguments with every text made safe for the reader of options: a text may open with a dash
+ * (`- fix the tests`, an answer that is a list), and a line of a project's hook file hands it
+ * over as it was typed. An argument that is one of the command's own flags, alone or with `=` and
+ * a value, is a flag; a flag that takes a text takes the next argument whole, whatever it opens
+ * with, unless that is another of the command's flags, which leaves it with no text for the
+ * reader to refuse. One word behind a dash that is no flag of the command (`--help`, a flag
+ * misspelled) is left for the reader to refuse too: nobody's prompt is that. Everything else is a
+ * text, handed over after `--`.
+ */
+export function withTextsApart(args: readonly string[], options: Options): string[] {
+  const flags: string[] = []
+  const texts: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+    if (arg === '--') {
+      texts.push(...args.slice(i + 1))
+      break
+    }
+    const option = ownFlag(arg, options)
+    if (!option) (/^--?[A-Za-z][\w-]*$/.test(arg) ? flags : texts).push(arg)
+    else if (option.type === 'string' && !arg.includes('=') && i + 1 < args.length && !ownFlag(args[i + 1]!, options)) flags.push(`${arg}=${args[++i]}`)
+    else flags.push(arg)
+  }
+  return [...flags, '--', ...texts]
+}
+
+/** The command's own flag an argument is, alone (`--model`) or with `=` and a value; nothing for any other argument. */
+function ownFlag(arg: string, options: Options): Options[string] | undefined {
+  const name = /^--([a-z][a-z-]*)(=[\s\S]*)?$/.exec(arg)?.[1]
+  return name !== undefined && Object.hasOwn(options, name) ? options[name] : undefined
+}
+
+/** The command's arguments read strictly, as {@link parseCommandArgs} reads them, each text set apart first by {@link withTextsApart}. */
+export function parseWithTexts<O extends Options>(args: string[], options: O, min: number, max: number = min): ParsedArgs<O> {
+  return parseCommandArgs(withTextsApart(args, options), options, min, max)
+}

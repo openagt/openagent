@@ -48,7 +48,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     if (query?.includes('reactions(content: EYES')) {
       return JSON.stringify({ data: { nodes: (world.eyes ?? []).map(eye => ({ id: eye.id, author: { login: 'brillout' }, createdAt: '2026-12-12T10:00:30Z', reactions: { nodes: [{ user: { login: eye.login }, createdAt: '2026-12-12T10:00:40Z' }] } })) } })
     }
-    if (query?.includes('addReaction')) return '{}'
+    if (query?.includes('addReaction') || query?.includes('removeReaction')) return '{}'
     throw new Error(`not faked: ${args.join(' ')}`)
   }
   const deps: UnheardDeps = {
@@ -205,6 +205,33 @@ test('a session that cannot start now puts no 👀, and the call is heard again 
   }
 })
 
+test("a call whose run did not take it is no call heard: its 👀 is taken back, it is owed nowhere, and the next look starts it again", async () => {
+  let refuses = true
+  const lines: string[] = []
+  const f = await fixture(PING, { log: line => void lines.push(line) })
+  f.deps.start = async start => {
+    if (refuses) throw new Error("the run's process ended before it took the run: --called-by names, with --row, the username on the git host whose words called for the run")
+    f.started.push(start)
+  }
+  try {
+    await f.looks()
+    assert.deepEqual(f.started, [])
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C1'] }])
+    const unseen = f.asked.filter(one => one.args.some(arg => arg.includes('removeReaction')))
+    assert.deepEqual(unseen.map(one => ({ as: one.as, ids: [...one.args.join(' ').matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]) })), [{ as: 'brillout-agent', ids: ['C1'] }])
+    assert.deepEqual(await readOwed(f.deps.owedFor(THREAD, 'brillout-agent')), [])
+    assert.match(lines.join('\n'), /no session for @brillout's call on .* as @brillout-agent: the run's process ended before it took the run/)
+    refuses = false
+    await f.again()
+    assert.equal(f.started.length, 1)
+    assert.deepEqual((await readOwed(f.deps.owedFor(THREAD, 'brillout-agent'))).map(line => line.url), [`${THREAD}#issuecomment-C1`])
+    await f.again()
+    assert.equal(f.started.length, 1, 'heard once it started')
+  } finally {
+    await f.done()
+  }
+})
+
 /** The session started for the thread, as its record names it. */
 const session = (status: RunCard['status']): RunCard => ({ id: 's1', startedAt: '2026-12-12T09:00:00Z', status, caller: { host: 'this-box', for: THREAD, gitAccount: 'brillout-agent' } })
 
@@ -240,6 +267,26 @@ test('an ended session is resumed with them, for their writer; one still held by
     assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C2'] }])
     await f.again()
     assert.equal(f.resumed.length, 1, 'heard once')
+  } finally {
+    await f.done()
+  }
+})
+
+test("words whose resume its process refused are not heard: said in the log, and tried again at the next look", async () => {
+  let refuses = true
+  const lines: string[] = []
+  const f = await fixture({ ...PING, comments: [words('C2', 'brillout', '@brillout-agent and the docs')] }, { runs: async () => [session('done')], log: line => void lines.push(line) })
+  f.deps.resume = async (run, text, by) => {
+    if (refuses) throw new Error("the run's process ended before it took the run: run s1 is still recorded running")
+    return (f.resumed.push({ run: run.id, text, ...(by !== undefined ? { by } : {}) }), true)
+  }
+  try {
+    await f.looks()
+    assert.deepEqual(f.eyed(), [])
+    assert.match(lines.join('\n'), /the words on .* did not reach session s1 as @brillout-agent: the run's process ended before it took the run/)
+    refuses = false
+    await f.again()
+    assert.deepEqual(f.resumed.map(({ run }) => run), ['s1'])
   } finally {
     await f.done()
   }

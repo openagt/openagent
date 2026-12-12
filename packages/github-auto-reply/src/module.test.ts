@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import replies, { BRINGS_COMMENTS, seeIssue, unheardLifecycle } from './module.js'
+import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
+import { readRunLine, resumeArgs, runArgs } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -119,4 +120,30 @@ test("the watcher of pings off this machine's projects looks while the plugin is
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.equal(looks, after, 'stopped')
   assert.equal(replies.hooks['app.lifecycle']?.started !== undefined, true)
+})
+
+// #2758 on experiment: the watcher started its sessions with --called-by and no --row, which
+// agent-runner refuses, so no session ever ran; the tests had a stand-in for the start.
+
+const CALL = { for: 'https://github.com/suleimansh/test-project/issues/58', account: 'suleimansh-agent', by: 'suleimansh', prompt: 'Do what the call asks.', attached: '- @suleimansh commented: @suleimansh-agent fix it' }
+
+test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply row's, for whose call it is, for the thread, as the account", () => {
+  const run = unheardRun(CALL, undefined, '2026-12-12T21:00:00.000Z')
+  const line = readRunLine(runArgs(run).slice(1))
+  assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
+  assert.equal(run.gitAccount, 'suleimansh-agent')
+  const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
+  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', calledBy: 'suleimansh' })
+  // Words of more than one person resume it for nobody in particular: still the reply row's.
+  assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
+})
+
+test("the watcher's start spawns the real agent-runner, which reads its line and goes on to load the run; a run it did not take is no start", async () => {
+  const app = { signal: new AbortController().signal, projects: async () => [] } as unknown as AppContext
+  // No distribution is handed down to a test: past its command line, the real process stops there, and says so.
+  await assert.rejects(unheardDeps(app).start(CALL), (err: Error) => {
+    assert.doesNotMatch(err.message, /--called-by|--row|usage/i)
+    assert.match(err.message, /the run's process ended before it took the run: no distribution was handed down/)
+    return true
+  })
 })
