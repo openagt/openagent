@@ -169,6 +169,33 @@ describe("a design's comments", () => {
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'reply', { folder: '2026-12-11_cart', id: 'c2', text: 'Bolder still' }))
   })
 
+  test('while the agent works on an ask: "Thinking…" over the toolbar, with Stop, which stops its session; in the thread that waits, a row of the agent’s, "Working…"; not working, the answer is owed', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['run-1'] }] : null)
+    const stopRun = vi.fn(async () => ({ ok: true as const }))
+    const host = designsHost(answer, [{ id: 'run-1', status: 'running', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }], { stopRun })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    const pill = await screen.findByRole('status', { name: 'Cart page design is working on your ask' })
+    expect(pill.textContent).toBe('Thinking…')
+    const thread = await openThread(/And the total bolder/)
+    const row = thread.querySelector<HTMLElement>('[data-working]')!
+    expect(row.textContent).toBe('Cart page designnowWorking…')
+    expect(within(thread).queryByText(/Answer owed/)).toBeNull()
+    fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(stopRun).toHaveBeenCalledWith('p', 'run-1'))
+    // One that cannot be stopped says why.
+    stopRun.mockResolvedValueOnce({ ok: false, error: 'It runs on another computer.' } as never)
+    fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
+    expect(await screen.findByText('It runs on another computer.')).toBeTruthy()
+    cleanup()
+
+    // Its session ended, nobody is at work: the answer is owed, and nothing to stop.
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    const waiting = await openThread(/And the total bolder/)
+    expect(within(waiting).getByText(/Answer owed/)).toBeTruthy()
+    expect(screen.queryByText('Thinking…')).toBeNull()
+  })
+
   test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'gone' })
     const startRun = vi.fn(async () => ({ ok: true as const, agentId: 'run-9' }))

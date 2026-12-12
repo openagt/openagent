@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Download, Maximize2, Minus, MousePointerClick, Plus } from 'lucide-react'
+import { Download, Maximize2, Minus, MousePointerClick, Plus, Sparkles, Square } from 'lucide-react'
 import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, FocusHome, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
@@ -19,6 +19,7 @@ import { barHalf, ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { type BoardActs } from './lib/boards.js'
+import type { AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
 import { changedBetween } from './lib/css.js'
 import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
@@ -180,6 +181,7 @@ export function DesignCanvas({
   onSend,
   onHand,
   onBoards,
+  work,
   reach,
   room,
   start,
@@ -222,6 +224,8 @@ export function DesignCanvas({
   onBoards?: BoardActs
   /** The session an ask goes to, and what sending does to it. */
   reach?: Reach
+  /** The agent is at work on the design's asks now: "Thinking…" over the toolbar, with Stop, and "Working…" in the threads that wait. */
+  work?: AskWork | undefined
   /** The design's live room: the others' cursors are drawn, and this page's pointer said. */
   room?: DesignRoom | undefined
   /** The board the canvas starts on, as a link says: one alone, or one selected. Read once. */
@@ -1667,11 +1671,13 @@ export function DesignCanvas({
           onReply={onReply && (text => onReply(focusedComment.id, text))}
           onClose={() => onFocus?.(undefined)}
           presses={presses?.(focusedComment.id)}
+          working={work?.name}
         />
       )}
-      {(landed.length > 0 || hint !== null) && (
+      {(landed.length > 0 || hint !== null || work) && (
         <div data-canvas-tools className={cn('pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 *:pointer-events-auto', drawing ? 'bottom-28' : 'bottom-16')}>
           <Landed asks={landed} presses={presses} onRead={id => onFocus?.(id)} onGone={dismiss} />
+          {work && <Thinking work={work} onRefused={setHint} />}
           {hint !== null && (
             <p role="status" className="max-w-[calc(100vw-2rem)] rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
               {hint}
@@ -1769,6 +1775,33 @@ function Press({ label, onClick, children }: { label: string; onClick: () => voi
 }
 
 /** A small press over a board the pointer is on. */
+/** The agent at work on the design's asks, said over the toolbar: "Thinking…", and Stop, which ends the turn it is in. */
+function Thinking({ work, onRefused }: { work: AskWork; onRefused: (why: string) => void }) {
+  const [stopping, setStopping] = useState(false)
+  const stop = () => {
+    setStopping(true)
+    void work
+      .stop()
+      .then(
+        done => !done.ok && onRefused(done.error),
+        (err: unknown) => onRefused(err instanceof Error ? err.message : String(err)),
+      )
+      .finally(() => setStopping(false))
+  }
+  return (
+    <div data-thinking role="status" aria-label={`${work.name} is working on your ask`} onPointerDown={event => event.stopPropagation()} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-3 text-xs shadow-md ring-1 ring-hairline">
+      <Sparkles aria-hidden className="size-3.5 animate-pulse text-muted-foreground" />
+      <span className="text-shimmer">Thinking…</span>
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Stop" disabled={stopping} onClick={stop} className="size-6 rounded-full" />}>
+          <Square aria-hidden className="size-3 fill-current" />
+        </TooltipTrigger>
+        <TooltipContent>Stop {work.name}</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}
+
 /** The key that does what a menu's item does, at the item's right. */
 const MenuKey = ({ children }: { children: ReactNode }) => <kbd className="ml-auto pl-6 font-sans text-xs text-muted-foreground">{children}</kbd>
 

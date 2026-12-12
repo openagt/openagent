@@ -64,7 +64,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   const working = agent?.status === 'running'
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
-  const { reach } = useReach(host, projectId, made, thread.comments)
+  const { reach, work } = useReach(host, projectId, made, thread.comments)
   const people = usePeople(host, projectId, thread.comments, maker)
   const room = useDesignRoom(host, projectId, folder)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
@@ -169,6 +169,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onSend={thread.send}
             onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
             onBoards={boards}
+            work={work}
             reach={reach}
             room={room}
             start={boardView}

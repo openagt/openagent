@@ -1,6 +1,7 @@
 import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
 import type { Design } from '../../src/design.js'
-import type { Comment } from '../../src/thread.js'
+import { useMemo } from 'react'
+import { owed, type Comment } from '../../src/thread.js'
 import type { Reach } from '../CommentBox.js'
 import { sessionName, useAgent } from './list.js'
 
@@ -25,9 +26,23 @@ export function reachWords(agent: Pick<ModuleAgent, 'status' | 'title' | 'name' 
   return { name, words: 'It ended: this wakes it' }
 }
 
-/** The session a design's asks go to, read every little while: what the Ask card says. */
-export function useReach(host: ModuleHost, projectId: string, design: Design | undefined, comments: readonly Comment[]): { session: string | undefined; agent: ModuleAgent | null | undefined; reach: Reach } {
+/** The agent at work on a design's asks: its session's name, and Stop, which ends the turn it is in. */
+export interface AskWork {
+  name: string
+  stop: () => Promise<{ ok: true } | { ok: false; error: string }>
+}
+
+/**
+ * The session a design's asks go to, read every little while: what the Ask card says. And, while
+ * an ask waits on its answer and the session runs, the agent at work on it (`work`): the session
+ * is read every couple of seconds then, so the canvas says "Thinking…" soon after an ask is sent
+ * and stops saying it soon after the answer.
+ */
+export function useReach(host: ModuleHost, projectId: string, design: Design | undefined, comments: readonly Comment[]): { session: string | undefined; agent: ModuleAgent | null | undefined; reach: Reach; work: AskWork | undefined } {
   const session = askedSession(design, comments)
-  const agent = useAgent(host, projectId, session, 15_000)
-  return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent) }
+  const owing = comments.some(owed)
+  const agent = useAgent(host, projectId, session, owing ? 2_000 : 15_000)
+  const working = owing && session !== undefined && agent?.status === 'running' ? sessionName(agent) : undefined
+  const work = useMemo((): AskWork | undefined => (working === undefined || session === undefined ? undefined : { name: working, stop: () => host.stopRun(projectId, session) }), [host, projectId, session, working])
+  return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent), work }
 }

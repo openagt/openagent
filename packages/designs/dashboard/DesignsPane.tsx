@@ -97,7 +97,7 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
   const host = useModuleHost()
   const boards = useMemo(() => boardActs(host, projectId, read.folder, reload), [host, projectId, read.folder, reload])
   const thread = useComments(host, projectId, read.folder)
-  const { reach } = useReach(host, projectId, design, thread.comments)
+  const { reach, work } = useReach(host, projectId, design, thread.comments)
   const people = usePeople(host, projectId, thread.comments, design.session)
   const room = useDesignRoom(host, projectId, read.folder)
   const [states, setStates] = useState<Record<string, string>>({})
@@ -129,6 +129,7 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
         onSend={thread.send}
         onHand={thread.hand}
         onBoards={boards}
+        work={work}
         reach={reach}
         room={room}
         className="flex-1"

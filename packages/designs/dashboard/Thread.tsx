@@ -51,9 +51,12 @@ export function Thread({
   onReply,
   onClose,
   presses,
+  working,
 }: {
   comment: SeenComment
   people: People
+  /** The agent is at work on the design's asks now, by its session's name: an ask of this thread still waiting says so. */
+  working?: string | undefined
   style?: CSSProperties
   /** Reply in it; without it, it is read only. */
   onReply?: ((text: string) => Promise<Sent>) | undefined
@@ -195,12 +198,23 @@ export function Thread({
             ))}
           </ul>
         )}
-        {owed(comment) && (
-          <span data-owed className="flex items-center gap-2 text-xs text-muted-foreground">
-            <AgentMark className="opacity-60" />
-            Answer owed
-          </span>
-        )}
+        {/* An ask still waiting: the agent at work on it, as the reply it will be; else that an answer is owed. */}
+        {owed(comment) &&
+          (working !== undefined ? (
+            <span data-working role="status" className="flex flex-col gap-1">
+              <span className="flex min-w-0 items-center gap-2 text-xs">
+                <AgentMark />
+                <span className="min-w-0 truncate font-medium">{working}</span>
+                <span className="shrink-0 text-muted-foreground">now</span>
+              </span>
+              <span className="text-shimmer pl-8 text-sm">Working…</span>
+            </span>
+          ) : (
+            <span data-owed className="flex items-center gap-2 text-xs text-muted-foreground">
+              <AgentMark className="opacity-60" />
+              Answer owed
+            </span>
+          ))}
       </div>
       {onReply && editing === null && (
         <div className="shrink-0 border-t border-border px-3 py-2">
