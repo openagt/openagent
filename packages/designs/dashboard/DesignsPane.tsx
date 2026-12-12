@@ -29,10 +29,11 @@ import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
+import { showDesign, useShownDesign } from './lib/shown.js'
 import { statusTone, writingBoard } from './lib/words.js'
 
 // The Designs tab beside a session's chat: the designs the session made, live as its agent writes
-// them, the newest shown, on the same canvas as Designs has, a board being written ringed; the
+// them, the newest shown (or the one whose card in the chat was clicked), on the same canvas as Designs has, a board being written ringed; the
 // others a pick away in the title; and "Open in Designs". On a project's own page, the way to the
 // Designs page.
 
@@ -60,7 +61,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
     [projectId, agentId, activity],
     { remember: `designs:pane:${projectId}:${agentId}` },
   )
-  const [picked, setPicked] = useState<string | undefined>(undefined)
+  const picked = useShownDesign(projectId, agentId)
   const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
@@ -69,7 +70,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneTitle>
-        <DesignPicker designs={designs} shown={shown} onPick={setPicked} />
+        <DesignPicker designs={designs} shown={shown} onPick={folder => showDesign(projectId, agentId, folder)} />
       </PaneTitle>
       <PaneActions>
         <a

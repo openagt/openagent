@@ -5,10 +5,12 @@ import { DESIGN_FILE, putsIn, type DesignRead } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
+import { showDesign } from './lib/shown.js'
 import { boardsWords } from './lib/words.js'
 
 // A design's card in a session's chat, under the step that put its design.json: its boards drawn
-// small, its title, how far it is written ("3 of 4 boards · writing D"), and Open in Designs. Read
+// small, its title, how far it is written ("3 of 4 boards · writing D"), and Open: it shows the design in
+// the session's Designs tab beside the chat. Read
 // again every few seconds while the session works, so the card fills in with its boards. Under a
 // finished turn's answer, once its steps are folded, a card for each design the turn made or
 // changed, a board alone too. A design the turn going on puts opens the session's Designs tab
@@ -38,20 +40,22 @@ export function DesignCallCards({ projectId, agentId, working, calls, live, answ
   const opens = live ? designsPut(calls, true).map(folder => `${agentId}:${folder}`).filter(key => !opened.has(key)).join('\n') : ''
   useEffect(() => {
     if (opens === '') return
-    for (const key of opens.split('\n')) opened.add(key)
+    const keys = opens.split('\n')
+    for (const key of keys) opened.add(key)
+    showDesign(projectId, agentId, keys.at(-1)!.slice(agentId.length + 1))
     host.openPane(projectId, agentId, 'designs')
   }, [opens, host, projectId, agentId])
   if (folders.length === 0) return null
   return (
     <div className="mt-2 flex flex-col gap-2">
       {folders.map(folder => (
-        <DesignCallCard key={folder} projectId={projectId} working={working} folder={folder} />
+        <DesignCallCard key={folder} projectId={projectId} agentId={agentId} working={working} folder={folder} />
       ))}
     </div>
   )
 }
 
-function DesignCallCard({ projectId, working, folder }: { projectId: string; working: boolean; folder: string }) {
+function DesignCallCard({ projectId, agentId, working, folder }: { projectId: string; agentId: string; working: boolean; folder: string }) {
   const host = useModuleHost()
   const { value: read } = usePolled<DesignRead | null | undefined>(
     () => designsClient(host).design(projectId, { folder }),
@@ -67,8 +71,10 @@ function DesignCallCard({ projectId, working, folder }: { projectId: string; wor
       href={host.pageHref('designs', path, projectId)}
       onClick={event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return
+        // Beside the chat, as claude.ai opens a card's canvas; the Designs page a ⌘-click or the tab's own link away.
         event.preventDefault()
-        host.openPage('designs', path, projectId)
+        showDesign(projectId, agentId, folder)
+        host.openPane(projectId, agentId, 'designs')
       }}
       className="focus-ring group flex max-w-md items-center gap-3 rounded-lg bg-card p-2 font-sans shadow-sm ring-1 ring-hairline hover:ring-hairline-strong"
     >
@@ -81,7 +87,7 @@ function DesignCallCard({ projectId, working, folder }: { projectId: string; wor
         <span className="truncate text-sm font-medium text-foreground">{made?.title ?? folder}</span>
         <span className="truncate text-xs text-muted-foreground">{read ? (made ? `Design · ${boardsWords(read, working)}` : read.error) : 'Design'}</span>
         <span className="flex items-center text-xs text-primary group-hover:underline">
-          Open in Designs
+          Open
           <ChevronRight aria-hidden className="size-3" />
         </span>
       </div>
