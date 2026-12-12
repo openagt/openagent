@@ -115,6 +115,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         states={open?.board !== undefined && open.state !== undefined ? { ...states, [open.board]: open.state } : states}
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
+        onHand={thread.hand}
         reach={reach}
         room={room}
         className="flex-1"

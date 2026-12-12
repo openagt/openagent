@@ -47,7 +47,8 @@
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/projects": "workspace:*",
-    "@openagt/store-filesystem": "workspace:*"
+    "@openagt/store-filesystem": "workspace:*",
+    "parse5": "^8.0.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

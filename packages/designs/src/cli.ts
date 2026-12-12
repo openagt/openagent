@@ -9,8 +9,9 @@ import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { projectId } from '@openagt/projects'
 import { commandWrite, projectDataDir } from '@openagt/store-filesystem'
 import { withBridge } from './bridge.js'
+import { boardsByHand, readByHand } from './byhand.js'
 import { changeComment, readComments } from './comments.js'
-import { choicesOf, DESIGN_FILE, DesignError, designFileAt, designFolderAt, designJson, MAX_BOARD_BYTES, pickedOption, type Design } from './design.js'
+import { choicesOf, DESIGN_FILE, DesignError, designFileAt, designFolderAt, designJson, MAX_BOARD_BYTES, pickedOption, type Board, type Design } from './design.js'
 import { describeInRequest, type PictureOf, type RequestNote } from './pr.js'
 import { shootBoard } from './picture.js'
 import { isThere, readDesign, readDesignFile, readDesigns } from './read.js'
@@ -30,6 +31,7 @@ ${helpRows([
   ['show <folder>', 'one design: its design.json as read, and the boards written so far'],
   ['put <folder>/<file>', `write one file of a design from stdin: ${DESIGN_FILE}, or a board's HTML`],
   ['pick <folder> <option>', 'say which option was picked: its board\'s file or its id, or its short name ("D")'],
+  ['get <folder> [<board>]', "the boards as they are now, with what people changed in them by hand: HTML files in your scratch folder, to change and put again"],
   ['look <folder> [<board>] [--state <s>] [--width <px>]', "draw the boards as they were put, each at its size (a page board at --width, 1280 unsaid), in its state: PNG files in your scratch folder, to look at"],
   ['comments <folder>', "the design's comments, each with its thread, and whether it is owed an answer"],
   ['answer <folder> <comment>', "answer in a comment's thread, from stdin, once you changed what it asks: the boards you changed since are named with it"],
@@ -95,7 +97,9 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     const path = `${named.folder}/${named.file}`
     if (named.file !== DESIGN_FILE) {
       if (Buffer.byteLength(content) > MAX_BOARD_BYTES) throw new Refused({ ok: false, reason: 'too-big', path }, `a board weighs ${MAX_BOARD_BYTES / 1024 / 1024} MB at most: put its pictures in it as SVG, small`)
-      await write(ctx, data => writeDesignFile(data, named.folder, named.file, content))
+      // A board a person changed by hand is not written over from the copy the agent has, which is without their changes.
+      const written = await write(ctx, async data => ((await boardsByHand(data, named.folder)).includes(named.file) ? false : (await writeDesignFile(data, named.folder, named.file, content), true)))
+      if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed by hand since you wrote it: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
       return { ok: true, file: path }
     }
     let put: unknown
@@ -127,14 +131,36 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     return { ok: true, folder, design }
   },
 
+  async get(args, ctx) {
+    const { positionals } = parseCommandArgs(args, {}, 1, 2)
+    const folder = folderArg(positionals[0]!)
+    const { design, boards } = await boardsAsked(await dataOf(ctx), folder, positionals[1])
+    const out = await mkdtemp(join(ctx.env['TMPDIR'] || tmpdir(), `designs-get-${folder}-`))
+    // Read and taken off the list of those changed by hand in one go: a change by hand meanwhile is on the list again.
+    const got = await write(ctx, async data => {
+      const byHand = await boardsByHand(data, folder)
+      const read = []
+      for (const board of boards) {
+        const html = await readDesignFile(data, folder, board.file)
+        if (html === undefined) {
+          read.push({ board: board.file, error: 'not written yet' })
+          continue
+        }
+        const file = join(out, board.file)
+        await writeFile(file, html)
+        read.push({ board: board.file, file, ...(byHand.includes(board.file) ? { byHand: true } : {}) })
+      }
+      await readByHand(data, folder, boards.map(board => board.file))
+      return read
+    })
+    return { ok: true, folder, title: design.title, boards: got }
+  },
+
   async look(args, ctx) {
     const { values, positionals } = parseCommandArgs(args, { state: { type: 'string' }, width: { type: 'string' } }, 1, 2)
     const folder = folderArg(positionals[0]!)
     const data = await dataOf(ctx)
-    const design = await designIn(data, folder).catch(() => undefined)
-    if (!design) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
-    const boards = positionals[1] === undefined ? design.boards : design.boards.filter(board => [board.file, board.file.replace(/\.html$/, '')].includes(positionals[1]!))
-    if (boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: positionals[1] }, `${positionals[1]} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+    const { design, boards } = await boardsAsked(data, folder, positionals[1])
     const width = values.width !== undefined ? Number(values.width) : undefined
     if (width !== undefined && !(width >= 200 && width <= 4000)) throw new UsageError('--width is a width in pixels, 200 to 4000')
     const out = await mkdtemp(join(ctx.env['TMPDIR'] || tmpdir(), `designs-look-${folder}-`))
@@ -214,6 +240,15 @@ async function designWrite(ctx: Ctx, path: string, op: (data: string) => Promise
   const outcome = await write(ctx, data => op(data).catch(err => (err instanceof DesignError ? err : Promise.reject(err))))
   if (outcome instanceof DesignError) throw invalid(path, outcome)
   return outcome
+}
+
+/** A design and the boards of it a command is asked for: the one named, by its file or its file's name, else all of them. */
+async function boardsAsked(data: string, folder: string, named: string | undefined): Promise<{ design: Design; boards: Board[] }> {
+  const design = await designIn(data, folder).catch(() => undefined)
+  if (!design) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
+  const boards = named === undefined ? design.boards : design.boards.filter(board => [board.file, board.file.replace(/\.html$/, '')].includes(named))
+  if (boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: named }, `${named} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+  return { design, boards }
 }
 
 const invalid = (path: string, err: DesignError) => new Refused({ ok: false, reason: 'invalid-design', path, error: err.message }, `${path}: ${err.message}`)

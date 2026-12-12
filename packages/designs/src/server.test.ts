@@ -8,7 +8,7 @@ import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
 import { changeComment } from './comments.js'
-import { board, comment, comments, design, edit, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
+import { board, comment, comments, design, edit, hand, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -357,5 +357,65 @@ test("an answer is undone: the boards go back as they were before its ask, and t
     await assert.rejects(access(at(`comments/${second}`)))
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("an edit made in a board by hand is written into the board's file, and the file's mark answered; an element not in the file as drawn, a board not of the design, are refused", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-hand-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const folder = join(await projectDataDir(root), 'designs', '2026-12-10_pay')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }, { file: 'b.html', title: 'B', w: 400, h: 300 }] }))
+    const page = '<!doctype html><html><head></head><body><h1>Pay now</h1><p>One</p><p>Two</p></body></html>'
+    await writeFile(join(folder, 'a.html'), page)
+    await writeFile(join(folder, 'stray.html'), page)
+    const host = rpcHost({ root, settings: memorySettings() })
+    const at = { folder: '2026-12-10_pay', file: 'a.html' }
+    const h1 = { path: [0], tag: 'h1', said: 'Pay now' }
+    const file = () => readFile(join(folder, 'a.html'), 'utf8')
+
+    const before = (await design(host, { folder: at.folder }))?.written['a.html']
+    const words = await hand(host, { ...at, element: h1, edit: { kind: 'words', text: 'Pay later' } })
+    assert.ok(words.ok)
+    assert.equal(await file(), page.replace('Pay now', 'Pay later'))
+    // The marks are the ones the design is read with, before and after: the page that made the edit knows the file is as it left it.
+    const read = await design(host, { folder: at.folder })
+    assert.equal(words.ok && words.stamp, read?.written['a.html'])
+    assert.equal(words.ok && words.was, before)
+    assert.notEqual(before, read?.written['a.html'])
+
+    const styled = await hand(host, { ...at, element: { ...h1, said: 'Pay later' }, edit: { kind: 'style', css: 'color: green' } })
+    assert.ok(styled.ok)
+    const moved = await hand(host, { ...at, element: { path: [2], tag: 'p', said: 'Two' }, edit: { kind: 'move', to: 0 } })
+    assert.ok(moved.ok)
+    assert.equal(await file(), '<!doctype html><html><head></head><body><p>Two</p><h1 style="color: green">Pay later</h1><p>One</p></body></html>')
+
+    // The agent wrote the board otherwise: the next ask tells it which boards are no longer as it wrote them.
+    const said: InboxLine[] = []
+    const asking = rpcHost({ root, settings: memorySettings(), run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line) })
+    const asked = await comment(asking, { folder: at.folder, kind: 'ask', board: 'b.html', marks: [], at: [0, 0], text: 'Make B like A' })
+    assert.ok(asked.ok && asked.sent === 'maker')
+    const text = said[0]?.kind === 'message' ? said[0].text : ''
+    assert.match(text, /\nChanged by hand since you wrote it: a\.html\. Get it as it is now before you change it \(`designs get 2026-12-10_pay`\), and keep what they changed\.\n/)
+    assert.match(text.split('\n').at(-1)!, /designs answer 2026-12-10_pay \S+ < answer\.md/, 'how to answer stays its last line')
+
+    // The page saw other words than the file has: its script drew them, or the agent rewrote the board meanwhile.
+    const stale = await hand(host, { ...at, element: h1, edit: { kind: 'words', text: 'x' } })
+    assert.ok(!stale.ok && /not in its file as it is drawn/.test(stale.error))
+    const refused = async (input: Parameters<typeof hand>[1], error: RegExp | string) => {
+      const done = await hand(host, input)
+      assert.ok(!done.ok, JSON.stringify(input))
+      assert.match(done.error, typeof error === 'string' ? new RegExp(error) : error)
+    }
+    await refused({ ...at, file: 'stray.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ ...at, file: 'b.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'not written yet')
+    await refused({ ...at, file: '../a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ folder: '../x', file: 'a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ ...at, element: { path: ['0'], tag: 'h1', said: '' }, edit: { kind: 'words', text: 'x' } }, 'No such edit')
+    await refused({ ...at, element: { path: [0], tag: 'p', said: 'Two' }, edit: { kind: 'script', text: 'x' } }, 'No such edit')
+    assert.equal(await readFile(join(folder, 'stray.html'), 'utf8'), page)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

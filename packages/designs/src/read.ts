@@ -17,14 +17,20 @@ export async function readDesignFile(data: string, folder: string, file: string)
   return readFile(path, 'utf8').catch(() => undefined)
 }
 
+/** The mark of one board's file, which changes when the file does; none when there is no such file. */
+export async function boardMark(data: string, folder: string, file: string): Promise<string | undefined> {
+  const found = await stat(designPath(data, folder, file)).catch(() => undefined)
+  return found?.isFile() ? `${found.mtimeMs}:${found.size}` : undefined
+}
+
 /** One design's folder, read: its `design.json` and the boards written so far, each with a mark that changes when it does. */
 export async function readDesign(data: string, folder: string): Promise<DesignRead> {
   const names = (await readdir(designPath(data, folder)).catch((): string[] => [])).filter(isBoardFile).sort()
   const written: Record<string, string> = {}
   await Promise.all(
     names.map(async name => {
-      const found = await stat(designPath(data, folder, name)).catch(() => undefined)
-      if (found?.isFile()) written[name] = `${found.mtimeMs}:${found.size}`
+      const mark = await boardMark(data, folder, name)
+      if (mark !== undefined) written[name] = mark
     }),
   )
   const json = await readDesignFile(data, folder, DESIGN_FILE)

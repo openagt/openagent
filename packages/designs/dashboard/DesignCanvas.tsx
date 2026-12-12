@@ -1,15 +1,17 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Download, Maximize2, Minus, Plus } from 'lucide-react'
+import { Download, Maximize2, Minus, MousePointerClick, Plus } from 'lucide-react'
 import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
-import type { BoardSays, PickedElement } from '../src/bridge.js'
+import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
+import type { HandEdit, HandTarget } from '../src/hand.js'
 import type { NewComment } from '../src/server.js'
 import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type ShapeKind } from '../src/thread.js'
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
-import { BoardFrame, type BoardLink } from './BoardFrame.js'
+import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
 import { Dots, GROUND } from './Dots.js'
+import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { useDrawings, type Drawing } from './lib/drawings.js'
 import { nearestWidth, SelectionBar, ToolOptions, WIDTHS, type Look } from './MarkBars.js'
@@ -37,6 +39,15 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // copies a link that opens it alone, and copies or downloads its picture, which the server draws.
 // ⇧1 fits all boards, ⇧0 goes to 100%, ⇧2 zooms to the board selected. The board alone and the
 // board selected are told to the page (`onView`), which keeps them in its address.
+//
+// Select also edits a board by hand, as claude.ai's canvas does (where the page is given `onHand`):
+// a click picks the outermost thing under the pointer, or the thing beside what is picked; each
+// double click goes one level deeper, and on words has them typed over in the board itself, its
+// cover lifted until Enter or Escape. The element picked has a panel (`HandPanel`): its look, and
+// its own CSS. A drag of it moves it among its siblings, a line showing where it would go. The
+// board makes each change itself, at once; the server writes it into the board's file, which the
+// agent writes too, and this page does not draw the board again for it (`BoardFrame`'s `own`). A
+// double click no longer hands the board over then: the icon over it does, and its menu.
 //
 // The foot's tools mark the boards up, as claude.ai's canvas does: Select picks an element of a
 // board (the board says which, through its bridge) or, by its title, the whole board; the pen and
@@ -81,8 +92,13 @@ const PAGE_ROOM = { wide: 24, narrow: 8, top: 48, foot: 64 }
 interface Picked {
   file: string
   element?: PickedElement
+  /** What editing the element by hand needs of it; none for one that is not edited (a screen, what the board's script cannot place). */
+  hand?: Hand
   at: Point
 }
+
+/** An edit by hand written into a board's file: the file's mark before and then, or why it was not written. */
+export type HandWritten = { ok: true; stamp: string; was: string } | { ok: false; error: string }
 
 /** A comment being written: about what, where its pin goes and its box opens beside. A note may be on no board, on the canvas beside them. */
 interface Draft {
@@ -117,6 +133,12 @@ interface Moving {
 /** How long the pointer rests on a board before its title says it can be used. */
 const USE_HINT_MS = 600
 
+/** How long an element's CSS rests, set from its panel, before it is written into the board's file. */
+const STYLE_REST_MS = 300
+
+/** Whether a point is in a box, both in a board's pixels. */
+const within = (box: Rect, [x, y]: Point): boolean => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
+
 export function DesignCanvas({
   design,
   written,
@@ -132,6 +154,7 @@ export function DesignCanvas({
   states = {},
   onState,
   onSend,
+  onHand,
   reach,
   room,
   start,
@@ -162,6 +185,8 @@ export function DesignCanvas({
   onState?: (file: string, state: string) => void
   /** Send an ask or a note; without it, the canvas is looked at only. */
   onSend?: (comment: Omit<NewComment, 'folder'>) => Promise<Sent>
+  /** Write an edit made in a board by hand into the board's file; without it, Select picks and nothing is edited. */
+  onHand?: (file: string, element: HandTarget, edit: HandEdit) => Promise<HandWritten>
   /** The session an ask goes to, and what sending does to it. */
   reach?: Reach
   /** The design's live room: the others' cursors are drawn, and this page's pointer said. */
@@ -201,6 +226,19 @@ export function DesignCanvas({
     const selected = design.boards.find(board => board.file === start?.selected)
     return selected ? { file: selected.file, at: [selected.w - 16, 16] } : null
   })
+  const pickedNow = useRef(picked)
+  pickedNow.current = picked
+  // Editing a board by hand. The board whose words are being typed over, its cover lifted for it;
+  // each board's file as this page's own edits left it, which its frame shows already; how often a
+  // board was drawn again after an edit refused; and where the element being dragged would go
+  // among its siblings.
+  const [typing, setTyping] = useState<string | null>(null)
+  const [owns, setOwns] = useState<Readonly<Record<string, OwnEdits>>>({})
+  const ownsNow = useRef(owns)
+  const writtenNow = useRef(written)
+  writtenNow.current = written
+  const [redraws, setRedraws] = useState<Readonly<Record<string, number>>>({})
+  const [placing, setPlacing] = useState<{ file: string; line: Rect | null } | null>(null)
   // What is drawn on the boards, the room's, and the drawing selected.
   const drawings = useDrawings(room?.doc, room?.login)
   const [selectedMark, setSelectedMark] = useState<string | null>(null)
@@ -412,7 +450,8 @@ export function DesignCanvas({
 
   useEffect(() => {
     if (hint === null) return
-    const gone = setTimeout(() => setHint(null), 3_000)
+    // Long enough to read: a refusal says why in a sentence or two.
+    const gone = setTimeout(() => setHint(null), Math.max(3_000, hint.length * 60))
     return () => clearTimeout(gone)
   }, [hint])
 
@@ -518,14 +557,103 @@ export function DesignCanvas({
     return true
   }
 
-  /** Pick the element under a point of a board, as the board says it is. */
-  const pickAt = async (file: string, point: Point) => {
+  /** The path of what is picked on a board: where a click's levels go from. */
+  const pickedPath = (file: string) => (pickedNow.current?.file === file ? pickedNow.current.hand?.path : undefined)
+  /**
+   * Pick at a point of a board, by levels, as the board says them: a click picks the outermost
+   * thing there, or the thing beside what is picked; a double click (`deeper`) goes one level into
+   * what is picked, and on words lets them be typed over, in place.
+   */
+  const pickAt = async (file: string, point: Point, level: 'click' | 'deeper' = 'click') => {
     const where = placedOf(file)
     if (!where) return
-    const element = await links.current.get(file)?.elementAt(...toWindow(where, point))
-    setPicked({ file, ...(element ? { element } : {}), at: toBoard(where, point) })
+    const link = links.current.get(file)
+    const found = await link?.pickAt(...toWindow(where, point), level, pickedPath(file))
+    setPicked({ file, ...(found ? { element: found.element, ...(found.hand ? { hand: found.hand } : {}) } : {}), at: toBoard(where, point) })
     setSelectedMark(null)
     setHint(null)
+    if (found?.edit && found.hand && onHand) {
+      // The cover is lifted: nothing under the pointer is asked of the board, or outlined, while it is typed in.
+      asking.current++
+      setHover(null)
+      setTyping(file)
+      link?.typeWords(found.hand.path)
+    }
+  }
+
+  // An edit by hand is on the board already, as the board itself made it; here it is written into
+  // the board's file, one edit after the other. One refused (the file has no such element: the
+  // board's script drew it) is said, and the board drawn again as its file has it.
+  const writes = useRef<Promise<void>>(Promise.resolve())
+  const write = (file: string, of: Hand, edit: HandEdit) => {
+    if (!onHand) return
+    const own = (next: OwnEdits | undefined) => {
+      const { [file]: _, ...rest } = ownsNow.current
+      ownsNow.current = next ? { ...rest, [file]: next } : rest
+      setOwns(ownsNow.current)
+    }
+    writes.current = writes.current.then(async () => {
+      // The marks the file had under this page's edits so far, while the page reads one of them; else from the one it reads now.
+      const seen = writtenNow.current[file]
+      const before = ownsNow.current[file]
+      const marks = before && seen !== undefined && before.marks.includes(seen) ? before.marks : seen !== undefined ? [seen] : []
+      own({ writing: true, marks })
+      const done = await onHand(file, { path: of.path, tag: of.tag, said: of.said }, edit).catch((err: unknown): HandWritten => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
+      // Written over the file as this page has it, the frame shows the file already. Over another's
+      // change the page had not read, it does not: the board is drawn again once read.
+      if (done.ok) return own(done.was === marks[marks.length - 1] ? { writing: false, marks: [...marks, done.stamp] } : undefined)
+      own(undefined)
+      setRedraws(was => ({ ...was, [file]: (was[file] ?? 0) + 1 }))
+      setPicked(was => (was?.file === file && was.element ? null : was))
+      setHint(done.error)
+    })
+  }
+  /** What is picked, as the board has it after an edit: its box, its words, its CSS. */
+  const repick = (file: string, now: { element: PickedElement; hand?: Hand } | null | undefined) => now && setPicked(was => (was?.file === file && was.element ? { file, element: now.element, ...(now.hand ? { hand: now.hand } : {}), at: was.at } : was))
+  /** The board is done with the words typed over: kept, they are written into its file. */
+  const typed = async (file: string, path: number[], text: string | undefined) => {
+    setTyping(null)
+    // The keys are the canvas's again (Escape, the tools'), not the board's the words were typed in.
+    if (document.activeElement instanceof HTMLIFrameElement && box.current?.contains(document.activeElement)) document.activeElement.blur()
+    const was = pickedNow.current
+    if (text === undefined || was?.file !== file || !was.hand || was.hand.path.join() !== path.join()) return
+    write(file, was.hand, { kind: 'words', text })
+    repick(file, await links.current.get(file)?.element(path))
+  }
+  // The CSS of the element picked, set from its panel: shown on the board at once, written once
+  // the person rests (a colour well says every shade on its way).
+  const styling = useRef<{ file: string; of: Hand; css: string; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const writeStyle = () => {
+    const last = styling.current
+    styling.current = null
+    if (!last) return
+    clearTimeout(last.timer)
+    write(last.file, last.of, { kind: 'style', css: last.css })
+  }
+  useEffect(() => writeStyle, [])
+  const restyle = async (css: string) => {
+    const was = pickedNow.current
+    if (!was?.hand) return
+    const now = await links.current.get(was.file)?.style(was.hand.path, css)
+    if (!now?.hand) return
+    repick(was.file, now)
+    // Another element's CSS waiting to be written goes first.
+    if (styling.current && (styling.current.file !== was.file || styling.current.of.path.join() !== was.hand.path.join())) writeStyle()
+    if (styling.current) clearTimeout(styling.current.timer)
+    styling.current = { file: was.file, of: was.hand, css, timer: setTimeout(writeStyle, STYLE_REST_MS) }
+  }
+  // The element picked, dragged: it goes where it is dropped among its siblings.
+  const reorder = useRef<{ file: string; pointerId: number; from: Point; hand: Hand; moved: boolean } | null>(null)
+  const dropAt = async (file: string, of: Hand, point: Point) => {
+    const where = placedOf(file)
+    const link = links.current.get(file)
+    if (!where || !link) return
+    const place = await link.place(of.path, ...toWindow(where, point))
+    if (!place || place.to === of.path[of.path.length - 1]) return
+    const now = await link.move(of.path, place.to)
+    if (!now) return
+    repick(file, now)
+    write(file, of, { kind: 'move', to: place.to })
   }
 
   // A cover's own presses, for the tools that draw or place on a board.
@@ -557,6 +685,11 @@ export function DesignCanvas({
       commenting.current = { file, pointerId: event.pointerId, from: local(event) }
       setPicked(null)
       setSelectedMark(null)
+    } else if (tool === 'select' && onHand && picked?.file === file && picked.hand && picked.element && within(picked.element.rect, point)) {
+      // A press on the element picked: a drag moves it among its siblings, a click picks as ever.
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      reorder.current = { file, pointerId: event.pointerId, from: local(event), hand: picked.hand, moved: false }
     } else if (pageBoard && tool === 'select') {
       // A page has no canvas to pan: a press picks.
       event.stopPropagation()
@@ -581,18 +714,44 @@ export function DesignCanvas({
       setHover(null)
       return
     }
+    const moving = reorder.current?.file === file ? reorder.current : null
+    if (moving) {
+      // The element picked is dragged: a line shows where it would go.
+      const now = local(event)
+      if (!moving.moved && Math.hypot(now[0] - moving.from[0], now[1] - moving.from[1]) < CLICK_SLOP) return
+      moving.moved = true
+      setHover(null)
+      const ask = ++asking.current
+      requestAnimationFrame(() => {
+        if (ask !== asking.current) return
+        void links.current
+          .get(file)
+          ?.place(moving.hand.path, ...toWindow(where, now))
+          .then(place => ask === asking.current && reorder.current === moving && setPlacing(place ? { file, line: place.line } : null))
+      })
+      return
+    }
     if ((tool !== 'select' && tool !== 'comment') || drag.current?.dragged || !onSend) return
-    // The element under the pointer, asked of the board at most once a frame.
+    // What a click here would pick, asked of the board at most once a frame: Select's by levels, the comment tool's the innermost.
     const ask = ++asking.current
+    const point = toWindow(where, local(event))
     requestAnimationFrame(() => {
       if (ask !== asking.current) return
-      void links.current
-        .get(file)
-        ?.elementAt(...toWindow(where, local(event)))
-        .then(element => ask === asking.current && setHover(element ? { file, element } : null))
+      const link = links.current.get(file)
+      const found = tool === 'select' ? link?.pickAt(...point, 'click', pickedPath(file)).then(at => at?.element ?? null) : link?.elementAt(...point)
+      void found?.then(element => ask === asking.current && setHover(element ? { file, element } : null))
     })
   }
   const onCoverUp = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
+    const moving = reorder.current?.file === file ? reorder.current : null
+    if (moving) {
+      reorder.current = null
+      asking.current++
+      setPlacing(null)
+      if (moving.moved) void dropAt(file, moving.hand, local(event))
+      else void pickAt(file, local(event))
+      return
+    }
     const press = commenting.current?.file === file ? commenting.current : null
     commenting.current = null
     if (!stroke) {
@@ -731,8 +890,14 @@ export function DesignCanvas({
       onState?.(file, said.state)
     } else if (said.designs === 'scroll') setScrolls(was => ({ ...was, [file]: [said.x, said.y] }))
     else if (said.designs === 'size') setPageSizes(was => (was[file]?.w === said.w && was[file]?.h === said.h ? was : { ...was, [file]: { w: said.w, h: said.h } }))
+    else if (said.designs === 'words') void typed(file, said.path, said.text)
   }
-  const linkOf = (file: string) => (link: BoardLink | null) => (link ? links.current.set(file, link) : links.current.delete(file))
+  const linkOf = (file: string) => (link: BoardLink | null) => {
+    if (link) return void links.current.set(file, link)
+    links.current.delete(file)
+    // A board drawn again while its words were typed over: nobody types in it now, its cover is back.
+    setTyping(was => (was === file ? null : was))
+  }
 
   const middle = (factor: number) => view && setView(zoomAt(view, size.w / 2, size.h / 2, factor))
   const fitAll = () => setView(fitView(bounds, size.w, size.h, 1, FIT_ROOM))
@@ -776,6 +941,8 @@ export function DesignCanvas({
   }
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = drawsWith(tool)
+  /** Select edits the boards by hand: a double click goes deeper into a board, not into using it. */
+  const byHand = tool === 'select' && onHand !== undefined
 
   /** Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not resolved. */
   const pinned = (comment: Comment) => comment.id === focused || (pins ? pins.includes(comment.id) : comment.resolved === undefined)
@@ -912,6 +1079,16 @@ export function DesignCanvas({
     return <SelectionBar what={picked.element ? picked.element.label : `The whole of ${board?.title ?? picked.file}`} style={barOver({ ...rect, y: rect.y - (picked.element ? 4 : 22) })} onComment={() => commentOnPicked(picked)} />
   }
 
+  /** The side the picked element's panel stands at: the right; the left when the element was pressed under the right, so the next press there is the board's still. */
+  const panelSide = (file: string, pressed: Point): 'left' | 'right' => {
+    const at = onScreen(file, pointBox(pressed))
+    return at && at.x > size.w - HAND_PANEL_WIDTH - 24 ? 'left' : 'right'
+  }
+  /** The line where the element being dragged would go. */
+  const lineAt = (file: string, line: Rect) => {
+    const at = onScreen(file, line)
+    return at && <div aria-hidden data-place-line className="pointer-events-none absolute rounded-full bg-info" style={{ left: at.x, top: at.y, width: Math.max(2, at.w), height: Math.max(2, at.h) }} />
+  }
   const outline = (file: string, element: PickedElement, tone: 'hover' | 'picked') => {
     const where = placedOf(file)
     if (!where) return null
@@ -987,7 +1164,7 @@ export function DesignCanvas({
         <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           {design.boards.map(board => (
             <div key={board.file} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
-              <BoardFrame board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} writing={board.file === writing} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} />
+              <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} writing={board.file === writing} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
             </div>
           ))}
         </div>
@@ -996,6 +1173,8 @@ export function DesignCanvas({
         placed.map(where => (
           <div key={where.file} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
             <BoardFrame
+              key={redraws[pageBoard.file] ?? 0}
+              own={owns[pageBoard.file]}
               board={pageBoard}
               at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
               writing={pageBoard.file === writing}
@@ -1024,7 +1203,11 @@ export function DesignCanvas({
               >
                 {board.title}
                 {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
-                {inUse ? (
+                {typing === where.file ? (
+                  <span data-use-hint className="ml-1.5 text-faint-foreground">
+                    · Typing: Enter keeps it, Esc does not
+                  </span>
+                ) : inUse ? (
                   <span data-use-hint className="ml-1.5 text-faint-foreground">
                     · In use: Esc to leave
                   </span>
@@ -1033,7 +1216,7 @@ export function DesignCanvas({
                   !drawing &&
                   tool !== 'sticky' && (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      · Double-click to use it
+                      {byHand ? '· Double-click to go deeper, and on words to type' : '· Double-click to use it'}
                     </span>
                   )
                 )}
@@ -1041,6 +1224,11 @@ export function DesignCanvas({
             )}
             {!pageBoard && (
               <div data-canvas-tools data-board-icons={where.file} className={cn('absolute flex -translate-x-full gap-0.5 transition-opacity focus-within:opacity-100 hover:opacity-100', over === where.file ? 'opacity-100' : 'opacity-0')} style={{ left: where.left + width, top: titleTop(where, placed) - 2 }}>
+                {byHand && (
+                  <BoardPress label={`Use ${board.title}: click and type in it`} onClick={() => setEntered(where.file)}>
+                    <MousePointerClick aria-hidden className="size-3" />
+                  </BoardPress>
+                )}
                 <BoardPress label={`Open ${board.title} alone`} onClick={() => showAlone(where.file)}>
                   <Maximize2 aria-hidden className="size-3" />
                 </BoardPress>
@@ -1062,10 +1250,15 @@ export function DesignCanvas({
                     onPointerLeave={() => {
                       rest(null)
                       setOver(was => (was === where.file ? null : was))
+                      // Off the board (onto the picked element's panel, say), nothing of it is pointed at.
+                      asking.current++
+                      setHover(was => (was?.file === where.file ? null : was))
                     }}
-                    onDoubleClick={() => {
+                    onDoubleClick={event => {
                       rest(null)
-                      setEntered(where.file)
+                      // Select goes one level deeper into the board; any other tool hands the board over, to be used.
+                      if (byHand) void pickAt(where.file, local(event), 'deeper')
+                      else setEntered(where.file)
                     }}
                     onPointerDown={onCoverDown(where.file)}
                     onPointerMove={onCoverMove(where.file)}
@@ -1076,6 +1269,7 @@ export function DesignCanvas({
                       where.file === writing && 'ring-2 ring-info',
                       picked?.file === where.file && !picked.element && 'ring-2 ring-info',
                       inUse && 'pointer-events-none ring-2 ring-primary',
+                      typing === where.file && 'pointer-events-none',
                       (drawing || tool === 'comment') && 'cursor-crosshair',
                       tool === 'sticky' && 'cursor-copy',
                     )}
@@ -1085,6 +1279,7 @@ export function DesignCanvas({
               />
               <DropdownMenuContent className="min-w-48">
                 {pageBoard ? !pages && <DropdownMenuItem onClick={() => showAlone(undefined)}>Back to all boards</DropdownMenuItem> : <DropdownMenuItem onClick={() => showAlone(where.file)}>Open alone</DropdownMenuItem>}
+                {!inUse && <DropdownMenuItem onClick={() => setEntered(where.file)}>Use the board</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => copyLink(where.file)}>Copy link to this board</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => copyAsPng(where.file)}>Copy as PNG</DropdownMenuItem>
@@ -1099,6 +1294,7 @@ export function DesignCanvas({
       </svg>
       {hover && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
       {picked?.element && outline(picked.file, picked.element, 'picked')}
+      {placing?.line && lineAt(placing.file, placing.line)}
       {selectedMarks()}
       {onSend && !draft && selectionBar()}
       {comments.map(comment => {
@@ -1149,6 +1345,7 @@ export function DesignCanvas({
           {hint}
         </p>
       )}
+      {byHand && picked?.element && picked.hand && <HandPanel what={picked.element.label} hand={picked.hand} side={panelSide(picked.file, picked.at)} onStyle={css => void restyle(css)} />}
       {pageBoard && <AloneBar boards={design.boards} board={pageBoard} size={sized} onBoard={showAlone} onSize={sizeAlone} {...(pages ? {} : { onBack: () => showAlone(undefined) })} />}
       {(view || pageBoard) &&
         (onSend ? (

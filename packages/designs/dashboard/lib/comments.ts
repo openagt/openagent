@@ -1,4 +1,5 @@
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
+import type { HandEdit, HandTarget } from '../../src/hand.js'
 import type { Comment, SeenComment } from '../../src/thread.js'
 import type { NewComment } from '../../src/server.js'
 import { designsClient } from './client.js'
@@ -6,7 +7,8 @@ import { designsClient } from './client.js'
 // A design's comments as a page reads them, and how one is sent: an ask goes to the session that
 // made the design, which the server wakes; when that session is gone, the page starts a new one
 // with it, as a person's press starts a run, and notes on the comment that it went there. An
-// answer of the agent's is undone, or asked again a different way, through the same server.
+// answer of the agent's is undone, or asked again a different way, through the same server; and
+// so is an edit made in a board by hand written into the board's file.
 
 /** What sending a comment or a reply came to: the comment as written, and where it went or why it did not. */
 export type Sent = { ok: true; comment: Comment; session?: string; warning?: string } | { ok: false; error: string }
@@ -63,5 +65,7 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     undo: (id: string, reply: number, undone: boolean): Promise<Changed> => changed(client.undo(projectId, { folder, id, reply, undone })),
     /** Ask the agent for a different try at a thread's last ask. */
     rethink: async (id: string): Promise<Sent> => landed(await client.rethink(projectId, { folder, id })),
+    /** Write an edit made in a board by hand into the board's file. */
+    hand: (file: string, element: HandTarget, edit: HandEdit) => client.hand(projectId, { folder, file, element, edit }),
   }
 }

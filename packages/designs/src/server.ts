@@ -4,11 +4,13 @@ import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
+import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
-import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Board, type Design, type DesignRead } from './design.js'
+import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
+import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { shootBoard } from './picture.js'
-import { designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
+import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { asksOf, keptAt, marksOf, owed, stateOf, type Comment, type SeenComment, type Writer } from './thread.js'
 import { asKept, isKept, keepBoards, keptIn, putBack } from './undo.js'
 import { designIn, pickBoard, writeDesignFile } from './write.js'
@@ -16,7 +18,8 @@ import { designIn, pickBoard, writeDesignFile } from './write.js'
 // The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
 // session's Designs tab and the chat's cards read, cheap enough to poll; the pick; and the
 // comments, an ask sent to the session that made the design, its answer undone or asked again a
-// different way. Every design is read from the
+// different way; and an edit a person made in a board by hand, written into the board's file.
+// Every design is read from the
 // project's data on this computer. What a caller sends is checked here, whatever its type says: it
 // comes from a page.
 
@@ -257,7 +260,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   const saved = written.value.at(-1)!
   if (kind === 'note') return { ok: true, comment: saved }
   const kept = shot !== undefined ? await keepImage('image/png', shot).catch(() => undefined) : undefined
-  const sending = await send(host, design, written.value, askText(design, input.folder, saved, picture !== undefined ? designPath(data, input.folder, picture) : undefined), kept?.ok ? [kept.name] : [])
+  const sending = await send(host, design, written.value, askText(design, input.folder, saved, picture !== undefined ? designPath(data, input.folder, picture) : undefined, await boardsByHand(data, input.folder)), kept?.ok ? [kept.name] : [])
   return { ok: true, ...(await noted(host, input.folder, saved, sending)) }
 })
 
@@ -292,7 +295,7 @@ export const reply = act(async (host, input: { folder: string; id: string; text:
   if (!written.ok) return written
   const { changed, all, design } = written.value
   if (changed.kind === 'note' || !design) return { ok: true, comment: changed }
-  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, replyText(design, input.folder, changed, text, by.name), []))) }
+  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, replyText(design, input.folder, changed, text, by.name, await boardsByHand(await dataOf(host), input.folder)), []))) }
 })
 
 /** Keep the boards as they are before the next word of an ask's thread, and answer where; none for a note, or no such comment. */
@@ -442,6 +445,37 @@ export const rethink = act(async (host, input: { folder: string; id: string }): 
   if (!written.ok) return written
   const { changed, all, design, said, answer, restored, shot, picture } = written.value
   const kept = shot !== undefined ? await keepImage('image/png', shot).catch(() => undefined) : undefined
-  const text = rethinkText(design, input.folder, changed, { text: said.text, by: said.by.name }, answer, by.name, restored, picture)
+  const text = rethinkText(design, input.folder, changed, { text: said.text, by: said.by.name }, answer, by.name, restored, picture, await boardsByHand(await dataOf(host), input.folder))
   return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, text, kept?.ok ? [kept.name] : []))) }
+})
+
+/**
+ * Write an edit a person made in a board by hand into the board's file: an element's words, its
+ * own CSS, or its place among its siblings (`hand.ts`), and note the board as changed by hand, for
+ * the agent (`byhand.ts`). Anyone on the design may, as anyone may ask
+ * the agent to change it. Answers the mark the board's file had before and has then
+ * (`DesignRead.written`): the page that made the edit shows it already, and does not draw the board
+ * again for it, unless the file was not as the page had it (someone else wrote it meanwhile).
+ */
+export const hand = act(async (host, input: { folder: string; file: string; element: unknown; edit: unknown }): Promise<{ ok: true; stamp: string; was: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return { ok: false, error: 'No such board.' }
+  const target = handTargetOf(input.element)
+  const edit = handEditOf(input.edit)
+  if (!target || !edit) return { ok: false, error: 'No such edit.' }
+  const written = await change(host, async data => {
+    const design = await designIn(data, input.folder)
+    if (!design?.boards.some(each => each.file === input.file)) throw new DesignError('No such board.')
+    const html = await readDesignFile(data, input.folder, input.file)
+    if (html === undefined) throw new DesignError('The board is not written yet.')
+    const was = (await boardMark(data, input.folder, input.file)) ?? ''
+    const next = handEdit(html, target, edit)
+    if (Buffer.byteLength(next) > MAX_BOARD_BYTES) throw new DesignError('The board would weigh more than a board may.')
+    if (next !== html) {
+      await writeDesignFile(data, input.folder, input.file, next)
+      // The agent wrote this board otherwise: it is told so, with the next ask.
+      await noteByHand(data, input.folder, input.file)
+    }
+    return { was, stamp: (await boardMark(data, input.folder, input.file)) ?? '' }
+  })
+  return written.ok ? { ok: true, ...written.value } : written
 })

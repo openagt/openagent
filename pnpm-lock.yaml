@@ -371,6 +371,9 @@ importers:
       '@openagt/store-filesystem':
         specifier: workspace:*
         version: link:../store-filesystem
+      parse5:
+        specifier: ^8.0.1
+        version: 8.0.1
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

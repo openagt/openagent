@@ -11,6 +11,7 @@ A design is a folder, `<yyyy-mm-dd>_<slug>` (today's date and a short kebab-case
 designs put <folder>/<file> < file   write design.json or a board (<name>.html); makes the folder
 designs look <folder> [<board>] [--state <s>] [--width <px>]
                                      draw the boards as put, to PNGs you open (a page at 1280 unless --width)
+designs get <folder> [<board>]       the boards as they are now, to HTML files you change and put again
 designs show <folder>                the design as read
 designs list                         the project's designs, newest first
 designs comments <folder>            every comment thread, and which still owe an answer
@@ -71,3 +72,5 @@ A fixed-size screen inside a page board (a phone among the views) is marked `dat
 ## Comments
 
 A comment for you comes as a message: the design, board, view and element, the words, and a picture of the board with what the person drew on it. Look at the picture, change the boards with `designs put`, then answer in its thread with `designs answer <folder> <id>`: a few lines on what you changed, or why not. `designs comments <folder>` shows what was said before.
+
+People also change a board by hand, on the canvas: its words, an element's CSS (its `style`), the order of things. Their changes are in the board's file, not in your copy of it. The message says which boards were changed by hand since you wrote them, and `designs put` refuses to write over one: `designs get <folder> <board>` gives it as it is now, make your change in that file, keep theirs, and put it.

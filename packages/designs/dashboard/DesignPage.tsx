@@ -179,6 +179,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             states={shownStates}
             onState={onState}
             onSend={thread.send}
+            onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
             reach={reach}
             room={room}
             start={boardView}

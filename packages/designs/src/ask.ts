@@ -37,13 +37,20 @@ function where(design: Design, comment: Comment): string[] {
   ]
 }
 
-/** How the agent answers, the last lines of what it is sent. */
-function howToAnswer(folder: string, id: string): string {
-  return `Change the boards it is about with \`designs put\`, then answer in the comment's thread, saying what you changed: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`
+/**
+ * How the agent answers, the last lines of what it is sent: first the boards a person changed by
+ * hand since it read them (`byHand`), which are no longer as it wrote them; the last line, how to
+ * answer, which names the comment ({@link sentAsk} reads it there).
+ */
+function howToAnswer(folder: string, id: string, byHand: readonly string[]): string {
+  return [
+    ...(byHand.length > 0 ? [`Changed by hand since you wrote ${byHand.length === 1 ? 'it' : 'them'}: ${byHand.join(', ')}. Get ${byHand.length === 1 ? 'it' : 'each'} as it is now before you change it (\`designs get ${folder}\`), and keep what they changed.`] : []),
+    `Change the boards it is about with \`designs put\`, then answer in the comment's thread, saying what you changed: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
+  ].join('\n')
 }
 
-/** What an ask sends the agent. `picture` is where its picture is kept, for an agent that is not handed it. */
-export function askText(design: Design, folder: string, comment: Comment, picture: string | undefined): string {
+/** What an ask sends the agent. `picture` is where its picture is kept, for an agent that is not handed it; `byHand`, the boards changed by hand since the agent read them. */
+export function askText(design: Design, folder: string, comment: Comment, picture: string | undefined, byHand: readonly string[] = []): string {
   return [
     `${comment.by.name} commented on the design "${design.title}" (${folder}):`,
     '',
@@ -52,12 +59,12 @@ export function askText(design: Design, folder: string, comment: Comment, pictur
     ...where(design, comment),
     ...(picture !== undefined ? [`Picture: what they saw, the element ringed and what they drew over it, at ${picture}`] : comment.marks.length > 0 ? ['Picture: none could be drawn'] : []),
     '',
-    howToAnswer(folder, comment.id),
+    howToAnswer(folder, comment.id, byHand),
   ].join('\n')
 }
 
 /** What a person's reply in an ask's thread sends the agent. */
-export function replyText(design: Design, folder: string, comment: Comment, text: string, by: string): string {
+export function replyText(design: Design, folder: string, comment: Comment, text: string, by: string, byHand: readonly string[] = []): string {
   return [
     `${by} replied in the thread of comment ${comment.id} on the design "${design.title}" (${folder}):`,
     '',
@@ -65,7 +72,7 @@ export function replyText(design: Design, folder: string, comment: Comment, text
     '',
     ...where(design, comment),
     '',
-    howToAnswer(folder, comment.id),
+    howToAnswer(folder, comment.id, byHand),
   ].join('\n')
 }
 
@@ -73,7 +80,7 @@ export function replyText(design: Design, folder: string, comment: Comment, text
  * What a call for a different try sends the agent: the ask again, what it answered, and whether
  * the boards are back as they were before that answer.
  */
-export function rethinkText(design: Design, folder: string, comment: Comment, asked: { text: string; by: string }, answer: string | undefined, by: string, restored: boolean, picture: string | undefined): string {
+export function rethinkText(design: Design, folder: string, comment: Comment, asked: { text: string; by: string }, answer: string | undefined, by: string, restored: boolean, picture: string | undefined, byHand: readonly string[] = []): string {
   return [
     `${by} asked for another try at what ${asked.by === by ? 'they' : asked.by} commented on the design "${design.title}" (${folder}):`,
     '',
@@ -84,7 +91,7 @@ export function rethinkText(design: Design, folder: string, comment: Comment, as
     '',
     ...(answer !== undefined ? ['Your last try, which they did not keep:', '', ...answer.split('\n').map(line => `> ${line}`), ''] : []),
     `${restored ? 'The boards are back as they were before that try. ' : ''}Try a different way this time, not the same change again.`,
-    howToAnswer(folder, comment.id),
+    howToAnswer(folder, comment.id, byHand),
   ].join('\n')
 }
 

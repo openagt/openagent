@@ -1,14 +1,43 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn, useModuleHost } from '@openagt/ui/module'
-import { boardSays, withBridge, type BoardSays, type PickedElement } from '../src/bridge.js'
+import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type PickedElement, type Rect } from '../src/bridge.js'
 import type { Board } from '../src/design.js'
 import { useBoardHtml, type BoardAt } from './lib/client.js'
 
+/** An element as a board answers it: what it is, what editing it by hand needs (none where it cannot be edited), and whether its words are to be typed over now. */
+export interface Answered {
+  element: PickedElement
+  hand?: Hand
+  edit?: true
+}
+
+/**
+ * A board this page changed by hand: its frame shows the changes already, as the board itself made
+ * them. `marks` are the marks its file had, one after the other, from the one the page had read
+ * when the first edit was made to the one each edit left; `writing`, an edit is being written now.
+ */
+export interface OwnEdits {
+  writing: boolean
+  marks: readonly string[]
+}
+
 /** What the canvas asks one board through its bridge (`../src/bridge.ts`). */
 export interface BoardLink {
-  /** The element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
+  /** The innermost element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
   elementAt(x: number, y: number): Promise<PickedElement | null>
+  /** The element a click picks at a point, or a double click (`deeper`), by levels from what is picked now (`from`, its path). */
+  pickAt(x: number, y: number, level: 'click' | 'deeper', from?: number[]): Promise<Answered | null>
+  /** The element at a path, as it is now. */
+  element(path: number[]): Promise<Answered | null>
+  /** Let the words of the element at a path be typed over, in place: the board says `words` once the person is done. */
+  typeWords(path: number[]): void
+  /** Set the own CSS of the element at a path, and answer it as it is then. */
+  style(path: number[], css: string): Promise<Answered | null>
+  /** Where the element at a path would go among its siblings, dropped at a point: its place, and the line to draw there. */
+  place(path: number[], x: number, y: number): Promise<{ to: number; line: Rect | null } | null>
+  /** Move the element at a path to a place among its siblings, and answer it where it is then. */
+  move(path: number[], to: number): Promise<Answered | null>
   /** Scroll the board's page: a page board under a cover gets the wheel this way. */
   scrollBy(dx: number, dy: number): void
 }
@@ -22,7 +51,8 @@ const ASK_MS = 1_000
  * its cookies. Its scripts run, so it holds controls of its own; the bridge put in it first starts
  * it in `state`, and tells `onSays` what it says (its state, its size, its scroll). A fixed board
  * is drawn at its own size; a page board at the size it is given (`style`). A board not written yet
- * is its place, saying so, or that it is being written.
+ * is its place, saying so, or that it is being written. A board the person changed by hand shows the
+ * change already: it is not drawn again for the file as it was just written (`own`).
  */
 export function BoardFrame({
   board,
@@ -31,6 +61,7 @@ export function BoardFrame({
   state,
   onSays,
   link,
+  own,
   style,
   className,
 }: {
@@ -43,6 +74,8 @@ export function BoardFrame({
   onSays?: (says: BoardSays) => void
   /** Hands over the board's link once it is drawn, and null once it is gone. */
   link?: (link: BoardLink | null) => void
+  /** This page's own edits of the board by hand: while its file is as one of them left it, the frame shows that already, and is not drawn again. */
+  own?: OwnEdits | undefined
   style?: CSSProperties
   className?: string
 }) {
@@ -51,32 +84,50 @@ export function BoardFrame({
   const frame = useRef<HTMLIFrameElement>(null)
   const said = useRef(onSays)
   said.current = onSays
-  const srcDoc = useMemo(() => (typeof html === 'string' ? withBridge(html, state) : undefined), [html, state])
+  const fresh = useMemo(() => (typeof html === 'string' ? withBridge(html, state) : undefined), [html, state])
+  // What the frame was last given, and for which state: kept while the file is as this page's own edits left it.
+  const drawn = useRef<{ srcDoc: string | undefined; state: string | undefined }>({ srcDoc: undefined, state })
+  const held = own !== undefined && (own.writing || (at.stamp !== undefined && own.marks.includes(at.stamp)))
+  const srcDoc = held && drawn.current.srcDoc !== undefined && drawn.current.state === state ? drawn.current.srcDoc : fresh
+  drawn.current = { srcDoc, state }
   const size = style ?? { width: board.w, height: board.h }
 
   useEffect(() => {
     if (srcDoc === undefined) return
-    const asked = new Map<number, (element: PickedElement | null) => void>()
+    const asked = new Map<number, (says: BoardSays | null) => void>()
     let next = 0
     const onMessage = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow) return
       const says = boardSays(event.data)
       if (!says) return
-      if (says.designs === 'at') {
-        asked.get(says.ask)?.(says.element)
+      if (says.designs === 'at' || says.designs === 'place') {
+        asked.get(says.ask)?.(says)
         asked.delete(says.ask)
       } else said.current?.(says)
     }
     window.addEventListener('message', onMessage)
-    const post = (message: object) => frame.current?.contentWindow?.postMessage(message, '*')
+    const post = (message: CanvasAsks) => frame.current?.contentWindow?.postMessage(message, '*')
+    /** Ask the board, and wait for its answer a moment: null when it gives none. */
+    const ask = (message: (ask: number) => CanvasAsks): Promise<BoardSays | null> =>
+      new Promise(resolve => {
+        const id = ++next
+        asked.set(id, resolve)
+        post(message(id))
+        setTimeout(() => asked.delete(id) && resolve(null), ASK_MS)
+      })
+    const answered = (says: BoardSays | null): Answered | null => (says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}) } : null)
     link?.({
-      elementAt: (x, y) =>
-        new Promise(resolve => {
-          const ask = ++next
-          asked.set(ask, resolve)
-          post({ designs: 'at', ask, x, y })
-          setTimeout(() => asked.delete(ask) && resolve(null), ASK_MS)
-        }),
+      elementAt: (x, y) => ask(id => ({ designs: 'at', ask: id, x, y })).then(says => answered(says)?.element ?? null),
+      pickAt: (x, y, level, from) => ask(id => ({ designs: 'at', ask: id, x, y, level, ...(from ? { from } : {}) })).then(answered),
+      element: path => ask(id => ({ designs: 'element', ask: id, path })).then(answered),
+      typeWords: path => {
+        // The keys go to the board: a frame is not let take them by itself.
+        frame.current?.focus()
+        post({ designs: 'words', path })
+      },
+      style: (path, css) => ask(id => ({ designs: 'style', ask: id, path, css })).then(answered),
+      place: (path, x, y) => ask(id => ({ designs: 'place', ask: id, path, x, y })).then(says => (says?.designs === 'place' ? { to: says.to, line: says.line } : null)),
+      move: (path, to) => ask(id => ({ designs: 'move', ask: id, path, to })).then(answered),
       scrollBy: (dx, dy) => post({ designs: 'scroll-by', dx, dy }),
     })
     return () => {
