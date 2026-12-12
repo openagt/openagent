@@ -7,9 +7,9 @@
 // it draws each screen the page marks `data-screen="390x844"` at that size, scaled down to fit
 // its place, a click showing it at full size. Nothing of the dashboard is in reach of it.
 //
-// For editing a board by hand, it picks by levels, as claude.ai's canvas does: a click picks the
-// outermost thing under the pointer, or the thing beside what is picked; a double click goes one
-// level deeper, and on words lets them be typed over, in place. It sets an element's own CSS, and
+// For editing a board by hand, it picks as claude.ai's canvas does: a click picks the innermost
+// thing under the pointer, and a double click on words lets them be typed over, in place, at once.
+// It sets an element's own CSS, and
 // moves it among its siblings. It names an element by its path (which child it is, from the body
 // down, as the board's file has them), and says its tag and words, so the server finds the same
 // element in the file (`hand.ts`).
@@ -25,8 +25,8 @@ export type BoardSays =
 
 /** What the canvas asks a board. */
 export type CanvasAsks =
-  /** The element at a point: the innermost; or by levels, for a click or a double click of the hand that edits (`from`: what is picked now). */
-  | { designs: 'at'; ask: number; x: number; y: number; level?: 'click' | 'deeper'; from?: number[] }
+  /** The innermost element at a point; `edit`, a double click: its words, if it holds words alone, are to be typed over. */
+  | { designs: 'at'; ask: number; x: number; y: number; edit?: true }
   /** The element at a path, as it is now. */
   | { designs: 'element'; ask: number; path: number[] }
   /** Let the words of the element at a path be typed over; the board says `words` once the person is done. */
@@ -219,36 +219,16 @@ export function bridgeScript(state: string | undefined): string {
     if (edit) message.edit = true;
     say(message);
   };
-  // The things under a point, the outermost first. A wrapper as big as the page is no pick of its own.
-  var chainAt = function (x, y) {
+  // The innermost thing under a point, as the file has it: a screen's box stands for the screen in it.
+  var innermost = function (x, y) {
     var el = document.elementFromPoint(x, y);
     var screen = el && el.closest && el.closest('[data-designs-screen]');
-    if (screen) el = screen.firstElementChild || el;
-    var chain = [];
-    for (var at = el; at && at !== document.body && at !== document.documentElement; at = up(at)) chain.unshift(at);
-    var root = document.documentElement;
-    var page = root.scrollWidth * Math.max(root.scrollHeight, 1);
-    while (chain.length > 1) {
-      var r = chain[0].getBoundingClientRect();
-      if (r.width * r.height < page * 0.9) break;
-      chain.shift();
-    }
-    return chain;
+    if (screen && el === screen) el = screen.firstElementChild || el;
+    return el && el !== document.body && el !== document.documentElement ? el : null;
   };
   var pick = function (asked) {
-    var chain = chainAt(asked.x, asked.y);
-    if (!chain.length) return { el: null };
-    if (asked.level !== 'click' && asked.level !== 'deeper') return { el: chain[chain.length - 1] };
-    var from = byPath(asked.from);
-    var i = from ? chain.indexOf(from) : -1;
-    if (asked.level === 'deeper') {
-      if (i < 0) return { el: chain[0] };
-      if (i < chain.length - 1) return { el: chain[i + 1] };
-      return { el: from, edit: wordy(from) };
-    }
-    // What is picked, while the pointer is on it; beside it, the thing under the pointer at its level.
-    if (from) for (var k = 0; k < chain.length; k++) if (up(chain[k]) === up(from)) return { el: chain[k] };
-    return { el: chain[0] };
+    var el = innermost(asked.x, asked.y);
+    return { el: el, edit: !!(el && asked.edit && wordy(el)) };
   };
   // An element's words typed over, in place: Enter or a press elsewhere keeps them, Escape puts the old ones back.
   var typing = null;

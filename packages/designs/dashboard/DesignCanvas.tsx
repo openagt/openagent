@@ -41,9 +41,9 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // board selected are told to the page (`onView`), which keeps them in its address.
 //
 // Select also edits a board by hand, as claude.ai's canvas does (where the page is given `onHand`):
-// a click picks the outermost thing under the pointer, or the thing beside what is picked; each
-// double click goes one level deeper, and on words has them typed over in the board itself, its
-// cover lifted until Enter or Escape. The element picked has a panel (`HandPanel`): its look, and
+// the pointer outlines the innermost thing under it, and a click picks that very thing; a double
+// click on words has them typed over in the board itself at once, its cover lifted until Enter or
+// Escape. ⇧Enter picks what holds the element picked, Enter types over its words. The element picked has a panel (`HandPanel`): its look, and
 // its own CSS. A drag of it moves it among its siblings, a line showing where it would go. The
 // board makes each change itself, at once; the server writes it into the board's file, which the
 // agent writes too, and this page does not draw the board again for it (`BoardFrame`'s `own`). A
@@ -434,6 +434,14 @@ export function DesignCanvas({
         else drawings.undo()
         return
       }
+      // ⇧Enter picks what holds the element picked; Enter types over its words.
+      if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey && picked?.hand && onHand) {
+        event.preventDefault()
+        if (event.shiftKey) {
+          if (picked.hand.path.length > 1) void pickPath(picked.file, picked.hand.path.slice(0, -1))
+        } else typeOver(picked.file, picked.hand)
+        return
+      }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedMark !== null) {
         event.preventDefault()
         removeMark(selectedMark)
@@ -557,28 +565,33 @@ export function DesignCanvas({
     return true
   }
 
-  /** The path of what is picked on a board: where a click's levels go from. */
-  const pickedPath = (file: string) => (pickedNow.current?.file === file ? pickedNow.current.hand?.path : undefined)
   /**
-   * Pick at a point of a board, by levels, as the board says them: a click picks the outermost
-   * thing there, or the thing beside what is picked; a double click (`deeper`) goes one level into
-   * what is picked, and on words lets them be typed over, in place.
+   * Pick at a point of a board: the innermost thing there, as the board says it; a double click
+   * (`edit`) on words lets them be typed over, in place, at once.
    */
-  const pickAt = async (file: string, point: Point, level: 'click' | 'deeper' = 'click') => {
+  const pickAt = async (file: string, point: Point, edit = false) => {
     const where = placedOf(file)
     if (!where) return
     const link = links.current.get(file)
-    const found = await link?.pickAt(...toWindow(where, point), level, pickedPath(file))
+    const found = await link?.pickAt(...toWindow(where, point), edit)
     setPicked({ file, ...(found ? { element: found.element, ...(found.hand ? { hand: found.hand } : {}) } : {}), at: toBoard(where, point) })
     setSelectedMark(null)
     setHint(null)
-    if (found?.edit && found.hand && onHand) {
-      // The cover is lifted: nothing under the pointer is asked of the board, or outlined, while it is typed in.
-      asking.current++
-      setHover(null)
-      setTyping(file)
-      link?.typeWords(found.hand.path)
-    }
+    if (found?.edit && found.hand) typeOver(file, found.hand)
+  }
+  /** Have the words of an element picked typed over in its board: its cover lifted meanwhile. */
+  const typeOver = (file: string, of: Hand) => {
+    if (!onHand || !of.words) return
+    // Nothing under the pointer is asked of the board, or outlined, while it is typed in.
+    asking.current++
+    setHover(null)
+    setTyping(file)
+    links.current.get(file)?.typeWords(of.path)
+  }
+  /** Pick the element at a path of a board's, as it is now; none picked where there is none. */
+  const pickPath = async (file: string, path: number[]) => {
+    const now = await links.current.get(file)?.element(path)
+    if (now) setPicked(was => ({ file, element: now.element, ...(now.hand ? { hand: now.hand } : {}), at: was?.file === file ? was.at : [now.element.rect.x, now.element.rect.y] }))
   }
 
   // An edit by hand is on the board already, as the board itself made it; here it is written into
@@ -732,14 +745,15 @@ export function DesignCanvas({
       return
     }
     if ((tool !== 'select' && tool !== 'comment') || drag.current?.dragged || !onSend) return
-    // What a click here would pick, asked of the board at most once a frame: Select's by levels, the comment tool's the innermost.
+    // What a click here would pick, the innermost thing under the pointer, asked of the board at most once a frame.
     const ask = ++asking.current
     const point = toWindow(where, local(event))
     requestAnimationFrame(() => {
       if (ask !== asking.current) return
-      const link = links.current.get(file)
-      const found = tool === 'select' ? link?.pickAt(...point, 'click', pickedPath(file)).then(at => at?.element ?? null) : link?.elementAt(...point)
-      void found?.then(element => ask === asking.current && setHover(element ? { file, element } : null))
+      void links.current
+        .get(file)
+        ?.elementAt(...point)
+        .then(element => ask === asking.current && setHover(element ? { file, element } : null))
     })
   }
   const onCoverUp = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -941,7 +955,7 @@ export function DesignCanvas({
   }
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = drawsWith(tool)
-  /** Select edits the boards by hand: a double click goes deeper into a board, not into using it. */
+  /** Select edits the boards by hand: a double click types over words, it does not use the board. */
   const byHand = tool === 'select' && onHand !== undefined
 
   /** Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not resolved. */
@@ -1096,13 +1110,12 @@ export function DesignCanvas({
     const w = element.rect.w * where.scale
     const h = element.rect.h * where.scale
     return (
-      <div aria-hidden data-outline={tone} className={cn('pointer-events-none absolute rounded-[3px]', tone === 'picked' ? 'outline-2 outline-offset-1 outline-info' : 'bg-info/5 outline-1 outline-info/70')} style={{ left: x, top: y, width: w, height: h }}>
+      <div aria-hidden data-outline={tone} className={cn('pointer-events-none absolute rounded-[3px]', tone === 'picked' ? 'outline-2 outline-offset-1 outline-info' : 'outline-1 outline-info')} style={{ left: x, top: y, width: w, height: h }}>
         {tone === 'picked' && (
           <>
             {(['-top-1 -left-1', '-top-1 -right-1', '-bottom-1 -left-1', '-bottom-1 -right-1'] as const).map(corner => (
               <span key={corner} data-handle className={cn('absolute size-2 rounded-[2px] border border-info bg-white', corner)} />
             ))}
-            <span className="absolute top-full left-0 mt-1.5 rounded-sm bg-info px-1.5 py-px text-[11px] font-medium whitespace-nowrap text-white">{element.label}</span>
           </>
         )}
       </div>
@@ -1214,9 +1227,10 @@ export function DesignCanvas({
                 ) : (
                   resting === where.file &&
                   !drawing &&
+                  !byHand &&
                   tool !== 'sticky' && (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      {byHand ? '· Double-click to go deeper, and on words to type' : '· Double-click to use it'}
+                      · Double-click to use it
                     </span>
                   )
                 )}
@@ -1256,8 +1270,8 @@ export function DesignCanvas({
                     }}
                     onDoubleClick={event => {
                       rest(null)
-                      // Select goes one level deeper into the board; any other tool hands the board over, to be used.
-                      if (byHand) void pickAt(where.file, local(event), 'deeper')
+                      // Select types over the words double-clicked; any other tool hands the board over, to be used.
+                      if (byHand) void pickAt(where.file, local(event), true)
                       else setEntered(where.file)
                     }}
                     onPointerDown={onCoverDown(where.file)}

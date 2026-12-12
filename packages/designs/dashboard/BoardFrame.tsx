@@ -26,8 +26,8 @@ export interface OwnEdits {
 export interface BoardLink {
   /** The innermost element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
   elementAt(x: number, y: number): Promise<PickedElement | null>
-  /** The element a click picks at a point, or a double click (`deeper`), by levels from what is picked now (`from`, its path). */
-  pickAt(x: number, y: number, level: 'click' | 'deeper', from?: number[]): Promise<Answered | null>
+  /** The innermost element at a point, with what editing it by hand needs; `edit`, a double click: its words, if it holds words alone, are to be typed over. */
+  pickAt(x: number, y: number, edit?: boolean): Promise<Answered | null>
   /** The element at a path, as it is now. */
   element(path: number[]): Promise<Answered | null>
   /** Let the words of the element at a path be typed over, in place: the board says `words` once the person is done. */
@@ -118,7 +118,7 @@ export function BoardFrame({
     const answered = (says: BoardSays | null): Answered | null => (says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}) } : null)
     link?.({
       elementAt: (x, y) => ask(id => ({ designs: 'at', ask: id, x, y })).then(says => answered(says)?.element ?? null),
-      pickAt: (x, y, level, from) => ask(id => ({ designs: 'at', ask: id, x, y, level, ...(from ? { from } : {}) })).then(answered),
+      pickAt: (x, y, edit) => ask(id => ({ designs: 'at', ask: id, x, y, ...(edit ? { edit: true as const } : {}) })).then(answered),
       element: path => ask(id => ({ designs: 'element', ask: id, path })).then(answered),
       typeWords: path => {
         // The keys go to the board: a frame is not let take them by itself.

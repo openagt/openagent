@@ -74,35 +74,19 @@ const PAGE = `
     </ul>
   </div>`
 
-describe('the bridge, picking by levels', () => {
-  test('a click picks the outermost thing under the pointer, a wrapper as big as the page being none; the comment tool, the innermost', () => {
+describe('the bridge, picking', () => {
+  test('a click picks the innermost thing under the pointer; a wrapper as big as the page where there is nothing else', () => {
     const { at } = board(PAGE)
-    expect(at({ designs: 'at', ask: 1, x: 850, y: 40, level: 'click' })).toMatchObject({ label: 'header · Your orders Pay now', path: [0, 0] })
-    expect(at({ designs: 'at', ask: 2, x: 850, y: 40 })).toMatchObject({ label: 'b · now', path: [0, 0, 1, 0] })
-    // Where there is the wrapper alone, it is what is picked.
-    expect(at({ designs: 'at', ask: 3, x: 500, y: 500, level: 'click' })).toMatchObject({ label: expect.stringMatching(/^div · /), path: [0] })
+    expect(at({ designs: 'at', ask: 1, x: 850, y: 40 })).toMatchObject({ label: 'b · now', path: [0, 0, 1, 0], edit: undefined })
+    expect(at({ designs: 'at', ask: 2, x: 810, y: 25 })).toMatchObject({ label: 'button · Pay now', path: [0, 0, 1] })
+    expect(at({ designs: 'at', ask: 3, x: 500, y: 500 })).toMatchObject({ label: expect.stringMatching(/^div · /), path: [0] })
   })
 
-  test('a double click goes one level deeper into what is picked, each time; on words alone it has them typed over', () => {
+  test('a double click on words alone has them typed over at once; on what holds more than words, it picks it', () => {
     const { at } = board(PAGE)
-    const deeper = (from: number[] | undefined) => at({ designs: 'at', ask: 1, x: 850, y: 40, level: 'deeper', ...(from ? { from } : {}) })
-    expect(deeper(undefined).path, 'nothing picked: the outermost').toEqual([0, 0])
-    expect(deeper([0, 0]).path).toEqual([0, 0, 1])
-    expect(deeper([0, 0, 1])).toMatchObject({ path: [0, 0, 1, 0], edit: undefined })
-    expect(deeper([0, 0, 1, 0]), 'the innermost, of words alone').toMatchObject({ path: [0, 0, 1, 0], edit: true })
-    // The button holds an element: its words are not typed over as one.
-    expect(at({ designs: 'at', ask: 2, x: 810, y: 25, level: 'deeper', from: [0, 0, 1] })).toMatchObject({ path: [0, 0, 1], edit: undefined })
-    // What is picked is not under the pointer: the outermost there.
-    expect(at({ designs: 'at', ask: 3, x: 500, y: 250, level: 'deeper', from: [0, 0, 1] }).path).toEqual([0, 1])
-  })
-
-  test('a click keeps what is picked while the pointer is on it, picks the thing beside it at its level, else the outermost', () => {
-    const { at } = board(PAGE)
-    const click = (x: number, y: number, from: number[]) => at({ designs: 'at', ask: 1, x, y, level: 'click', from }).path
-    expect(click(850, 40, [0, 0, 1]), 'on it').toEqual([0, 0, 1])
-    expect(click(100, 40, [0, 0, 1]), 'beside it: the title').toEqual([0, 0, 0])
-    expect(click(500, 250, [0, 1, 0]), 'beside it: the second row').toEqual([0, 1, 1])
-    expect(click(500, 250, [0, 0, 1]), 'elsewhere').toEqual([0, 1])
+    expect(at({ designs: 'at', ask: 1, x: 100, y: 40, edit: true })).toMatchObject({ path: [0, 0, 0], edit: true })
+    expect(at({ designs: 'at', ask: 2, x: 850, y: 40, edit: true })).toMatchObject({ path: [0, 0, 1, 0], edit: true })
+    expect(at({ designs: 'at', ask: 3, x: 810, y: 25, edit: true }), 'the button holds an element').toMatchObject({ path: [0, 0, 1], edit: undefined })
   })
 
   test('an element is told for editing: its tag, its words, its own CSS, how it is drawn', () => {
@@ -168,12 +152,13 @@ describe('the bridge, editing by hand', () => {
     expect(ask({ designs: 'place', ask: 2, path: [0, 0, 1], x: 100, y: 45 })).toEqual({ designs: 'place', ask: 2, to: 0, line: { x: 19, y: 20, w: 3, h: 40 } })
   })
 
-  test('a screen the bridge boxed counts as the file has it: its box is no child of its own, and the screen is picked whole, not edited', () => {
+  test('a screen the bridge boxed counts as the file has it: its box is no child of its own, and the screen is picked, not edited', () => {
     const { at, page } = board('<main data-box="0 0 400 300"><div data-screen="390x844" data-box="0 0 390 300"><p data-box="10 10 100 20">Hi</p></div><p data-box="0 310 100 20">After</p></main>')
     expect(page.document.querySelector('[data-designs-screen]')).toBeTruthy()
-    expect(at({ designs: 'at', ask: 1, x: 20, y: 15, level: 'click' }).path).toEqual([0])
-    // One level deeper is the screen itself, not the box around it; its size is the bridge's, not its file's CSS, so it is not edited.
-    expect(at({ designs: 'at', ask: 1, x: 20, y: 15, level: 'deeper', from: [0] })).toMatchObject({ label: 'div · Hi', path: undefined })
+    // What is in a screen is picked where its file has it.
+    expect(at({ designs: 'at', ask: 1, x: 20, y: 15 }).path).toEqual([0, 0, 0])
+    // The screen itself, not the box around it; its size is the bridge's, not its file's CSS, so it is not edited.
+    expect(at({ designs: 'at', ask: 1, x: 200, y: 200 })).toMatchObject({ label: 'div · Hi', path: undefined })
     expect(at({ designs: 'element', ask: 2, path: [0, 1] })).toMatchObject({ label: 'p · After', path: [0, 1] })
     expect(at({ designs: 'element', ask: 3, path: [0, 0, 0] }), 'what is in the screen is where its file has it').toMatchObject({ label: 'p · Hi', path: [0, 0, 0] })
   })
