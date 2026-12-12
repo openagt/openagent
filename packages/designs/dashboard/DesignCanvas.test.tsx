@@ -147,9 +147,11 @@ describe('marking a board up', () => {
     expect(screen.queryByRole('toolbar', { name: 'Drawing' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const options = screen.getByRole('toolbar', { name: 'Drawing' })
-    await openMenu(within(options).getByRole('button', { name: 'Colour: Red' }))
+    expect(within(options).getByRole('radio', { name: '2 px' }).getAttribute('aria-checked'), 'thin, unless another is picked').toBe('true')
+    await openMenu(within(options).getByRole('button', { name: 'Colour: Default' }))
+    expect((await screen.findAllByRole('menuitemradio')).map(item => item.textContent)).toEqual(['Default', 'Gray', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink'])
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Blue/ }))
-    fireEvent.click(within(options).getByRole('radio', { name: 'Thick' }))
+    fireEvent.click(within(options).getByRole('radio', { name: '8 px' }))
 
     const cover = document.querySelector('[data-board-cover="a.html"]')!
     stroke(cover, 2, [700, 200], [780, 260])
@@ -167,8 +169,8 @@ describe('marking a board up', () => {
     expect([sent.kind, sent.board, sent.text, sent.state, sent.element]).toEqual(['ask', 'a.html', 'Make it green', 'dark', undefined])
     expect(sent.marks).toHaveLength(1)
     expect([sent.marks[0]!.kind, sent.marks[0]!.colour]).toEqual(['pen', '#3b82f6'])
-    // 8 on the screen at the canvas's zoom, kept in the board's pixels: wider there.
-    expect(sent.marks[0]!.width).toBeGreaterThan(8)
+    // As wide as it looks on the screen, whatever the zoom.
+    expect(sent.marks[0]!.width).toBe(8)
     expect(sent.marks[0]!.points.length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.querySelector('[data-drawn]'), 'what was drawn stays: it went with the comment').toBeTruthy()
@@ -182,21 +184,26 @@ describe('marking a board up', () => {
     stroke(cover, 2, [700, 200], [780, 260])
     const bar = await screen.findByRole('toolbar', { name: 'Drawing: what to do' })
     const path = () => document.querySelector('[data-drawn] path')
-    await openMenu(within(bar).getByRole('button', { name: 'Colour: Red' }))
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Amber/ }))
-    await waitFor(() => expect(path()!.getAttribute('stroke')).toBe('#f59e0b'))
-    await openMenu(within(bar).getByRole('button', { name: 'Line: Solid' }))
+    // 2 on the screen, drawn at the canvas's zoom: wider in the board's pixels.
+    const scale = 904 / 2680
+    expect(Number(path()!.getAttribute('stroke-width'))).toBeCloseTo(2 / scale, 3)
+    expect(path()!.getAttribute('stroke'), 'a warm grey, unless another is picked').toBe('#78716c')
+    await openMenu(within(bar).getByRole('button', { name: 'Colour: Default' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Orange/ }))
+    await waitFor(() => expect(path()!.getAttribute('stroke')).toBe('#f76b15'))
+    expect(within(screen.getByRole('toolbar', { name: 'Drawing' })).getByRole('button', { name: 'Colour: Orange' }), 'the pen draws in it from now on').toBeTruthy()
+    await openMenu(within(bar).getByRole('button', { name: 'Stroke: Solid, 2 px' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Dotted/ }))
     await waitFor(() => expect(path()!.getAttribute('stroke-dasharray')).toMatch(/^0 /))
-    // Thin: 2 on the screen at the canvas's zoom, kept in the board's pixels.
-    fireEvent.click(within(bar).getByRole('radio', { name: 'Thin' }))
-    const thin = String(Math.round((2 / (904 / 2680)) * 10) / 10)
-    expect(path()!.getAttribute('stroke-width')).toBe(thin)
+    await openMenu(within(bar).getByRole('button', { name: 'Stroke: Dotted, 2 px' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /^4 px/ }))
+    const thick = String(4 / scale)
+    await waitFor(() => expect(path()!.getAttribute('stroke-width')).toBe(thick))
     fireEvent.keyDown(window, { key: 'z', metaKey: true })
-    expect(path()!.getAttribute('stroke-width'), 'undone').not.toBe(thin)
+    expect(path()!.getAttribute('stroke-width'), 'undone').not.toBe(thick)
     expect(path()!.getAttribute('stroke-dasharray'), 'one change undone, not the one before').toMatch(/^0 /)
     fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
-    expect(path()!.getAttribute('stroke-width'), 'done again').toBe(thin)
+    expect(path()!.getAttribute('stroke-width'), 'done again').toBe(thick)
 
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('toolbar', { name: 'Drawing: what to do' })).toBeNull()
@@ -208,6 +215,46 @@ describe('marking a board up', () => {
     expect(screen.queryByRole('toolbar', { name: 'Drawing: what to do' })).toBeNull()
     fireEvent.keyDown(window, { key: 'z', metaKey: true })
     expect(document.querySelector('[data-drawn]'), 'the delete undone').toBeTruthy()
+    // Backspace deletes the drawing selected too.
+    fireEvent.pointerDown(document.querySelector('[data-drawn] > g:last-child')!, { button: 0, pointerId: 4 })
+    fireEvent.pointerUp(screen.getByRole('application'), { pointerId: 4 })
+    await screen.findByRole('toolbar', { name: 'Drawing: what to do' })
+    fireEvent.keyDown(window, { key: 'Backspace' })
+    expect(document.querySelector('[data-drawn]')).toBeNull()
+  })
+
+  test('a drawing’s bar stands over it, else under it, never over a board’s title', async () => {
+    markUp()
+    await screen.findByTitle('A · Side')
+    const top = Number.parseFloat(document.querySelector<HTMLElement>('[data-board-icons="a.html"]')!.style.top) + 2
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    stroke(cover, 2, [700, top + 250], [780, top + 260])
+    const bar = () => screen.getByRole('toolbar', { name: 'Drawing: what to do' })
+    await screen.findByRole('toolbar', { name: 'Drawing: what to do' })
+    expect(Number.parseFloat(bar().style.top), 'over it').toBeLessThan(top + 250)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    // Just under the board's title: over it, its bar would cover the title.
+    stroke(cover, 3, [700, top + 24], [780, top + 30])
+    await waitFor(() => expect(Number.parseFloat(bar().style.top), 'under it').toBeGreaterThan(top + 30))
+  })
+
+  test('the pen draws beside the boards too, on the canvas; its comment is a note on the canvas, what was drawn going with it', async () => {
+    const { onSend } = markUp()
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    stroke(screen.getByRole('application'), 2, [20, 500], [90, 560])
+    expect(document.querySelector('[data-marks-over=""] [data-drawn]'), 'in the canvas’s pixels, on no board').toBeTruthy()
+    expect(document.querySelector('[data-marks-over="a.html"]')).toBeNull()
+    const bar = await screen.findByRole('toolbar', { name: 'Drawing: what to do' })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Comment' }))
+    const card = await screen.findByRole('dialog', { name: 'Comment' })
+    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Room for a fourth here' } })
+    fireEvent.keyDown(within(card).getByRole('textbox'), { key: 'Enter' })
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; board?: string; marks: unknown[] }
+    expect([sent.kind, sent.board, sent.marks.length]).toEqual(['note', undefined, 1])
   })
 
   test('a shape drawn, the tool is Select; dragged, a drawing moves, a line by its ends and its bend; a drag is one step of undo', async () => {

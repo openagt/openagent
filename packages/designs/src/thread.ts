@@ -14,14 +14,29 @@ import { MAX_STATE, type PickedElement } from './bridge.js'
 const MAX_MARKS = 60
 const MAX_POINTS = 2_000
 
-/** The colours a mark is drawn in. */
-export const MARK_COLOURS = ['#e5484d', '#f76b15', '#f59e0b', '#30a46c', '#3b82f6', '#8e4ec6', '#d6409f', '#18181b'] as const
+/** The colours a mark is drawn in, by their names: the first, a warm grey, unless another is picked. */
+export const MARK_COLOURS = {
+  Default: '#78716c',
+  Gray: '#a1a1aa',
+  Red: '#e5484d',
+  Orange: '#f76b15',
+  Yellow: '#f5b70a',
+  Green: '#30a46c',
+  Teal: '#12a594',
+  Blue: '#3b82f6',
+  Purple: '#8e4ec6',
+  Pink: '#d6409f',
+} as const
+
+/** A mark's colour, by its value. */
+export type MarkColour = (typeof MARK_COLOURS)[keyof typeof MARK_COLOURS]
+const COLOURS: readonly string[] = Object.values(MARK_COLOURS)
 
 /**
- * One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape
- * from one point to another; each in its colour, as wide as it was drawn (in the board's pixels
- * too; unsaid, as wide as the canvas draws marks it is not told the width of), solid unless it says
- * dashed or dotted. A line or an arrow bent passes through its `bend`.
+ * One thing a person drew on a board, in the board's own pixels (or the canvas's): a stroke of the
+ * pen, or a shape from one point to another; each in its colour, as wide as it looks on the screen
+ * whatever the zoom (unsaid, as wide as the canvas draws marks it is not told the width of), solid
+ * unless it says dashed or dotted. A line or an arrow bent passes through its `bend`.
  */
 export type Mark =
   | { kind: 'pen'; colour: string; width?: number; style?: DashStyle; points: [number, number][] }
@@ -38,8 +53,8 @@ export const bends = (kind: Mark['kind']): kind is 'line' | 'arrow' => kind === 
 export const SHAPE_KINDS = ['box', 'circle', 'line', 'arrow'] as const
 export type ShapeKind = (typeof SHAPE_KINDS)[number]
 
-/** The widest a mark is drawn, in the board's pixels. */
-const MAX_WIDTH = 200
+/** The widest a mark is drawn, in pixels. */
+const MAX_WIDTH = 40
 
 /** Who wrote: a login on a machine shared by a team, else the person's git name and email. */
 export interface Writer {
@@ -155,7 +170,7 @@ export function marksOf(value: unknown): Mark[] {
   for (const entry of value.slice(0, MAX_MARKS)) {
     if (typeof entry !== 'object' || entry === null) continue
     const raw = entry as Record<string, unknown>
-    const colour = MARK_COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS[0]
+    const colour = COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS.Default
     const width = finite(raw['width']) && raw['width'] > 0 ? { width: Math.min(MAX_WIDTH, Math.round(raw['width'] * 10) / 10) } : {}
     const dash = DASH_STYLES.find(each => each === raw['style'])
     const style = dash ? { style: dash } : {}
@@ -178,17 +193,21 @@ export function stateOf(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value.slice(0, MAX_STATE) : undefined
 }
 
-/** The marks as SVG shapes, in the board's pixels: what the picture the agent is sent draws over the board, and the canvas over a comment's board. */
-export function marksSvg(marks: readonly Mark[], unsaid = 3): string {
+/**
+ * The marks as SVG shapes, in the board's pixels: what the picture the agent is sent draws over the
+ * board, and the canvas over a board drawn at `scale`, each as wide on the screen as it was drawn
+ * whatever the zoom; an arrow's head small, as wide too.
+ */
+export function marksSvg(marks: readonly Mark[], unsaid = 2, scale = 1): string {
   const head = (from: [number, number], to: [number, number], width: number) => {
     const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
-    const size = 6 + width * 3
+    const size = 3 * width + 4 / scale
     const a = (turn: number) => `${to[0] - size * Math.cos(angle + turn)},${to[1] - size * Math.sin(angle + turn)}`
     return `M${a(0.45)} L${to[0]},${to[1]} L${a(-0.45)}`
   }
   return marks
     .map(mark => {
-      const width = mark.width ?? unsaid
+      const width = (mark.width ?? unsaid) / scale
       const dashes = mark.style === 'dashed' ? ` stroke-dasharray="${width * 3} ${width * 2.5}"` : mark.style === 'dotted' ? ` stroke-dasharray="0 ${width * 2}"` : ''
       const stroke = `fill="none" stroke="${mark.colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
       if (mark.kind === 'pen') return `<path ${stroke}${dashes} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`

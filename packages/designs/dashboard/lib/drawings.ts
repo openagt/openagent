@@ -3,16 +3,17 @@ import { Y } from '@openagt/ui/module'
 import { isBoardFile } from '../../src/design.js'
 import { marksOf, stateOf, type Mark } from '../../src/thread.js'
 
-// What is drawn on a design's boards, kept in the design's live room: every page open on it draws
-// the same, a change made on one shows on the others while it is made, and the room keeps the
-// drawings after the last page leaves. A drawing stays until someone deletes it, also once it went
-// with a comment, which it then names. Each page undoes and redoes its own changes, not the others'.
+// What is drawn on a design's boards, and on its canvas between them, kept in the design's live
+// room: every page open on it draws the same, a change made on one shows on the others while it is
+// made, and the room keeps the drawings after the last page leaves. A drawing stays until someone
+// deletes it, also once it went with a comment, which it then names. Each page undoes and redoes
+// its own changes, not the others'.
 
-/** One thing drawn on a board, and where it stands. */
+/** One thing drawn on a board, or on the canvas, and where it stands. */
 export interface Drawing {
   id: string
-  /** The board it is on, by its file. */
-  file: string
+  /** The board it is on, by its file, its mark in the board's pixels; none on the canvas beside the boards, its mark in the canvas's. */
+  file?: string
   mark: Mark
   /** When it was drawn: the later ones are drawn over the earlier. */
   at: number
@@ -26,7 +27,7 @@ export interface Drawing {
 }
 
 /** What a drawing is made of: the rest is said by the store. */
-export type NewDrawing = Pick<Drawing, 'file' | 'mark'> & Partial<Pick<Drawing, 'state' | 'width'>>
+export type NewDrawing = Pick<Drawing, 'mark'> & Partial<Pick<Drawing, 'file' | 'state' | 'width'>>
 
 /** The room's map of drawings, by their ids. */
 export const DRAWINGS = 'drawings'
@@ -38,8 +39,10 @@ export function drawingOf(id: string, value: unknown): Drawing | undefined {
   const mark = marksOf([raw['mark']])[0]
   const file = raw['file']
   const at = raw['at']
-  if (!mark || typeof file !== 'string' || !isBoardFile(file) || typeof at !== 'number' || !Number.isFinite(at)) return undefined
+  if (!mark || (file !== undefined && (typeof file !== 'string' || !isBoardFile(file))) || typeof at !== 'number' || !Number.isFinite(at)) return undefined
   const word = (key: string) => (typeof raw[key] === 'string' && raw[key] !== '' ? { [key]: (raw[key] as string).slice(0, 100) } : {})
+  // On the canvas, a drawing is in no board's view.
+  if (file === undefined) return { id, mark, at, ...word('by'), ...word('asked') }
   const state = stateOf(raw['state'])
   const width = raw['width']
   return { id, file, mark, at, ...word('by'), ...word('asked'), ...(state !== undefined ? { state } : {}), ...(typeof width === 'number' && Number.isFinite(width) && width > 0 ? { width } : {}) }

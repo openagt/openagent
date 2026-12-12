@@ -12,7 +12,7 @@ test('an ask owes an answer until the agent has the last word; a note owes none'
   assert.equal(owed({ kind: 'ask', replies: [], resolved: { by, at } }), false, 'resolved, it waits on nobody')
 })
 
-test('a mark keeps the width it was drawn with, in the board\'s pixels; a line is a shape too', () => {
+test('a mark keeps the width it was drawn with, as it looks on the screen; a line is a shape too', () => {
   const marks = marksOf([
     { kind: 'line', colour: '#3b82f6', width: 12.345, from: [0, 0], to: [40, 0] },
     { kind: 'pen', colour: '#3b82f6', width: -1, points: [[0, 0]] },
@@ -21,11 +21,13 @@ test('a mark keeps the width it was drawn with, in the board\'s pixels; a line i
   assert.deepEqual(marks, [
     { kind: 'line', colour: '#3b82f6', width: 12.3, from: [0, 0], to: [40, 0] },
     { kind: 'pen', colour: '#3b82f6', points: [[0, 0]] },
-    { kind: 'box', colour: '#3b82f6', width: 200, from: [0, 0], to: [9, 9] },
+    { kind: 'box', colour: '#3b82f6', width: 40, from: [0, 0], to: [9, 9] },
   ])
   const svg = marksSvg(marks, 3)
   assert.match(svg, /<path [^>]*stroke-width="12.3"[^>]*d="M0,0 L40,0"\/>/)
   assert.match(svg, /stroke-width="3"[^>]*d="M0,0"/, 'unsaid: the width it is drawn at')
+  // Over a board drawn at a quarter of its size, as wide on the screen: four times as wide in its pixels.
+  assert.match(marksSvg([{ kind: 'line', colour: '#3b82f6', width: 2, from: [0, 0], to: [40, 0] }], 2, 0.25), /stroke-width="8"/)
 })
 
 test('marks are checked as they come from the page: known kinds and colours, numbers for points', () => {
@@ -38,7 +40,7 @@ test('marks are checked as they come from the page: known kinds and colours, num
   ])
   assert.deepEqual(marks, [
     { kind: 'pen', colour: '#3b82f6', points: [[1, 2], [3, 4]] },
-    { kind: 'box', colour: MARK_COLOURS[0], from: [0, 0], to: [10, 10] },
+    { kind: 'box', colour: MARK_COLOURS.Default, from: [0, 0], to: [10, 10] },
   ])
   assert.deepEqual(marksOf('nope'), [])
   const svg = marksSvg([...marks, { kind: 'circle', colour: '#18181b', from: [10, 10], to: [0, 0] }, { kind: 'arrow', colour: '#18181b', from: [0, 0], to: [10, 0] }])
