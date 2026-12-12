@@ -233,6 +233,16 @@ describe("a design's comments", () => {
     expect(screen.queryByText('Thinking…')).toBeNull()
   })
 
+  test('a session just started for an ask, not listed at first, is asked for again within a couple of seconds: "Thinking…" shows soon', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['run-1'] }] : null)
+    // Not listed for its first second.
+    const since = Date.now()
+    const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'run-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents }))
+    expect(await screen.findByRole('status', { name: 'Cart page design is working on your ask' }, { timeout: 3_500 })).toBeTruthy()
+  })
+
   test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'gone' })
     const startRun = vi.fn(async () => ({ ok: true as const, agentId: 'run-9' }))

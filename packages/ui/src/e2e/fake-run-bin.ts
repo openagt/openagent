@@ -469,6 +469,8 @@ async function answerComment(prompt: string, log: SessionLog, checkout: string, 
   await log.record(startEvent(prompt, extras))
   const step = async (n: number, summary: string, args: string[], stdin?: string): Promise<{ ok?: boolean } & Record<string, unknown>> => {
     const detail = `designs ${args.join(' ')}${stdin !== undefined ? ` < ${args[0] === 'answer' ? 'answer.md' : args[1]!.split('/').pop()}` : ''}`
+    // A moment at each step, as a real agent takes far longer: the canvas is seen saying it is at work.
+    await sleep(500)
     await log.record({ type: 'action', label: 'Bash', detail, summary, id: `toolu_answer_${n}` })
     const out = (await designsCommand(args, checkout, id, stdin)) as { ok?: boolean } & Record<string, unknown>
     await log.record({ type: 'output', id: `toolu_answer_${n}`, text: JSON.stringify(out) })
