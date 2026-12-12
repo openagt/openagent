@@ -10,8 +10,9 @@ import { LIVE_AWARENESS, LIVE_SYNC, LIVE_YOU, type LivePerson } from './protocol
 
 // The live rooms (`/_live`): every page open on the same thing (a design) is in one room, which
 // holds the state they share as a Yjs document and passes each change, and where each one's cursor
-// is (Yjs's awareness), on to the others. A room is loaded from its file when the first page joins,
-// kept there a moment after each change, and let go when the last one leaves.
+// is (Yjs's awareness), on to the others. Who a cursor is, the server says: the person the page
+// signed in as, whatever the page claimed. A room is loaded from its file when the first page
+// joins, kept there a moment after each change, and let go when the last one leaves.
 
 /** How long after a change the room is kept in its file: changes that come close together are kept once. */
 export const KEEP_AFTER_MS = 2_000
@@ -22,12 +23,17 @@ const PING_MS = 30_000
 interface Room {
   doc: Y.Doc
   awareness: Awareness
-  /** The pages in the room, each with the awareness clients it said it is. */
-  pages: Map<WebSocket, Set<number>>
+  /** The pages in the room: who each is, and the awareness clients it said it is. */
+  pages: Map<WebSocket, Page>
   file: string
   keep: NodeJS.Timeout | undefined
   /** Kept in its file as it is: no change since the last write. */
   kept: boolean
+}
+
+interface Page {
+  you: LivePerson | undefined
+  clients: Set<number>
 }
 
 export interface LiveRooms {
@@ -72,7 +78,7 @@ export function liveRooms(): LiveRooms {
     })
     awareness.on('update', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
       const changed = [...added, ...updated, ...removed]
-      const said = origin instanceof Object ? room.pages.get(origin as WebSocket) : undefined
+      const said = origin instanceof Object ? room.pages.get(origin as WebSocket)?.clients : undefined
       if (said) {
         for (const id of added) said.add(id)
         for (const id of removed) said.delete(id)
@@ -89,7 +95,7 @@ export function liveRooms(): LiveRooms {
     const said = room.pages.get(socket)
     if (!said) return
     room.pages.delete(socket)
-    removeAwarenessStates(room.awareness, [...said], null)
+    removeAwarenessStates(room.awareness, [...said.clients], null)
     if (room.pages.size > 0) return
     rooms.delete(key)
     await keepNow(room)
@@ -127,7 +133,7 @@ export function liveRooms(): LiveRooms {
         return
       }
       const joined = room
-      joined.pages.set(socket, new Set())
+      joined.pages.set(socket, { you, clients: new Set() })
       let alive = true
       const ping = setInterval(() => {
         if (!alive) return socket.terminate()
@@ -177,8 +183,37 @@ function heard(room: Room, socket: WebSocket, message: Uint8Array): void {
     // An answer to the page's "what do you have": what it lacks.
     if (encoding.length(encoder) > 1) send(socket, encoding.toUint8Array(encoder))
   } else if (kind === LIVE_AWARENESS) {
-    applyAwarenessUpdate(room.awareness, decoding.readVarUint8Array(decoder), socket)
+    applyAwarenessUpdate(room.awareness, stamped(room, socket, decoding.readVarUint8Array(decoder)), socket)
   } else throw new Error(`no such message: ${kind}`)
+}
+
+/**
+ * A page's awareness update as the room takes it: each state's `person` the one the page signed in
+ * as (none on a machine of one person), whoever it said; a client another page is, refused.
+ */
+function stamped(room: Room, socket: WebSocket, update: Uint8Array): Uint8Array {
+  const page = room.pages.get(socket)!
+  const decoder = decoding.createDecoder(update)
+  const encoder = encoding.createEncoder()
+  const count = decoding.readVarUint(decoder)
+  encoding.writeVarUint(encoder, count)
+  for (let at = 0; at < count; at++) {
+    const client = decoding.readVarUint(decoder)
+    const clock = decoding.readVarUint(decoder)
+    const state: unknown = JSON.parse(decoding.readVarString(decoder))
+    for (const [other, its] of room.pages) if (other !== socket && its.clients.has(client)) throw new Error(`client ${client} is another page's`)
+    encoding.writeVarUint(encoder, client)
+    encoding.writeVarUint(encoder, clock)
+    encoding.writeVarString(encoder, JSON.stringify(personOf(state, page.you)))
+  }
+  return encoding.toUint8Array(encoder)
+}
+
+/** A state with its `person` the page's own, or none; a state that is no object (a page leaving) as it is. */
+function personOf(state: unknown, you: LivePerson | undefined): unknown {
+  if (typeof state !== 'object' || state === null || Array.isArray(state)) return state
+  const { person: _claimed, ...rest } = state as Record<string, unknown>
+  return you ? { ...rest, person: you } : rest
 }
 
 /** Send every page of the room `message`, but the one it came from. */

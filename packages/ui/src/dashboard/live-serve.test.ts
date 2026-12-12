@@ -42,6 +42,9 @@ interface Page {
   awareness: Awareness
   you: Promise<LivePerson | null>
   synced: Promise<void>
+  /** Closed by the server, or by the page: with which code. */
+  closed: Promise<number>
+  socket: WebSocket
   close: () => void
 }
 
@@ -88,7 +91,8 @@ function page(port: number, room: string, headers: Record<string, string> = {}):
       encoding.writeVarUint(encoder, LIVE_SYNC)
       writeSyncStep1(encoder, doc)
       send(encoding.toUint8Array(encoder))
-      resolve({ doc, awareness, you, synced, close: () => (socket.close(), awareness.destroy()) })
+      const closed = new Promise<number>(gone => socket.once('close', code => gone(code)))
+      resolve({ doc, awareness, you, synced, closed, socket, close: () => (socket.close(), awareness.destroy()) })
     })
     const fail = (err: Error): void => {
       awareness.destroy()
@@ -211,3 +215,62 @@ test('a page is turned away from a room that is not there, from another site, an
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("a cursor's name is who its page signed in as, whatever the page says; a page that speaks for another page's cursor is let go", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'live-'))
+  const people: Record<string, { login: string; name: string }> = { rom: { login: 'rom', name: 'Rom' }, sam: { login: 'sam', name: 'Sam' } }
+  const gate: TeamGate = {
+    admits: async req => ({ admitted: true, caller: { ...people[String(req.headers['x-who'])]!, owner: false, teamOwner: 'sul' } }),
+    handle: async () => {},
+  }
+  const team = await serving(dir, gate)
+  const alone = await serving(dir)
+  // Every page closed at the end, also when a check fails: an open page keeps the test running.
+  const opened: Page[] = []
+  const enter = async (port: number, headers: Record<string, string> = {}) => {
+    const joined = await page(port, 'cart', headers)
+    opened.push(joined)
+    return joined
+  }
+  try {
+    const rom = await enter(team.port, { 'x-who': 'rom' })
+    const sam = await enter(team.port, { 'x-who': 'sam' })
+    await Promise.all([rom.synced, sam.synced])
+    rom.awareness.setLocalState({ person: { login: 'rom' }, pointer: { at: [1, 1] } })
+    // Sam's page says it is Rom.
+    sam.awareness.setLocalState({ person: { login: 'rom', name: 'Rom' }, pointer: { at: [5, 5] } })
+    const said = (id: number) => rom.awareness.getStates().get(id) as { person?: { login: string; name?: string }; pointer?: unknown } | undefined
+    await until(() => said(sam.doc.clientID) !== undefined, "Sam's cursor reaches Rom")
+    assert.deepEqual(said(sam.doc.clientID), { person: { login: 'sam', name: 'Sam' }, pointer: { at: [5, 5] } })
+
+    // A page speaking for Rom's cursor is let go, and Rom's cursor stays his.
+    const encoder = encoding.createEncoder()
+    encoding.writeVarUint(encoder, LIVE_AWARENESS)
+    const update = encoding.createEncoder()
+    encoding.writeVarUint(update, 1)
+    encoding.writeVarUint(update, rom.doc.clientID)
+    encoding.writeVarUint(update, 999)
+    encoding.writeVarString(update, JSON.stringify({ pointer: { at: [0, 0] } }))
+    encoding.writeVarUint8Array(encoder, encoding.toUint8Array(update))
+    sam.socket.send(encoding.toUint8Array(encoder))
+    assert.equal(await sam.closed, 1003)
+    const fromSam = await enter(team.port, { 'x-who': 'sam' })
+    await fromSam.synced
+    await until(() => fromSam.awareness.getStates().has(rom.doc.clientID), "Rom's cursor reaches a page that joins")
+    assert.deepEqual(fromSam.awareness.getStates().get(rom.doc.clientID), { person: { login: 'rom', name: 'Rom' }, pointer: { at: [1, 1] } })
+
+    // On a machine of one person a page names nobody.
+    const one = await enter(alone.port)
+    const two = await enter(alone.port)
+    await Promise.all([one.synced, two.synced])
+    one.awareness.setLocalState({ person: { login: 'rom' }, pointer: null })
+    await until(() => two.awareness.getStates().has(one.doc.clientID), 'the state reaches the other page')
+    assert.deepEqual(two.awareness.getStates().get(one.doc.clientID), { pointer: null })
+  } finally {
+    for (const each of opened) each.close()
+    await team.close()
+    await alone.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
