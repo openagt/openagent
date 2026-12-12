@@ -601,6 +601,17 @@ describe('a thread open', () => {
     expect(onFocus).toHaveBeenLastCalledWith(undefined)
   })
 
+  test('closed, the keyboard is on the canvas', async () => {
+    const { rerender, canvas } = opened()
+    const thread = await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    const reply = within(thread).getByRole('textbox', { name: 'Reply to the agent' })
+    reply.focus()
+    expect(document.activeElement).toBe(reply)
+    rerender(canvas(undefined))
+    // Not on the page's body, from where the page's first press would take it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('application')))
+  })
+
   test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
     const { rerender, canvas, onFocus } = opened({ ...far })

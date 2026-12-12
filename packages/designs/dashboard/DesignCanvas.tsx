@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Download, Maximize2, Minus, MousePointerClick, Plus } from 'lucide-react'
-import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
+import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, FocusHome, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { HandEdit, HandTarget } from '../src/hand.js'
@@ -1309,8 +1309,11 @@ export function DesignCanvas({
   )
 
   return (
+    // The keyboard stays on the canvas when what had it goes (a comment's box closed or sent, a thread closed): not on the page's first press, a ring around it.
+    <FocusHome landing={box} className="contents">
     <div
       ref={box}
+      tabIndex={-1}
       role="application"
       aria-label={`${design.title}: its boards on ${pageBoard ? 'a page' : 'a canvas'}`}
       onPointerDown={onPointerDown}
@@ -1322,7 +1325,7 @@ export function DesignCanvas({
         room?.point(null)
       }}
       style={GROUND}
-      className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : (tool === 'comment' || drawing) && onSend ? 'cursor-crosshair' : 'cursor-default', className)}
+      className={cn('relative min-h-0 touch-none overflow-hidden outline-none select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : (tool === 'comment' || drawing) && onSend ? 'cursor-crosshair' : 'cursor-default', className)}
     >
       {view && !pageBoard && <Dots view={view} />}
       {view && !pageBoard && (
@@ -1566,6 +1569,7 @@ export function DesignCanvas({
           )
         ))}
     </div>
+    </FocusHome>
   )
 }
 

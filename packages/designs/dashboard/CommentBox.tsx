@@ -117,6 +117,13 @@ export function CommentBox({
         aria-label="Comment"
         data-canvas-tools
         onPointerDown={event => event.stopPropagation()}
+        // Escape closes it, from its words and from its tick alike.
+        onKeyDown={event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }}
         className="menu-surface absolute z-20 w-72 max-w-[calc(100%-1rem)] cursor-default rounded-lg shadow-lg"
         style={card}
       >
@@ -133,11 +140,6 @@ export function CommentBox({
             value={text}
             onChange={event => typed(event.target.value)}
             onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                onClose()
-                return
-              }
               // Backspace at the very start of the words takes the chip out.
               if (event.key === 'Backspace' && ask && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
                 event.preventDefault()

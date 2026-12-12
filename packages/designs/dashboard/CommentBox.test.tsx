@@ -28,6 +28,14 @@ describe('the comment box', () => {
     expect(words.className).toContain('text-sm')
   })
 
+  test('Escape closes it, from its words and from its tick', () => {
+    const { onClose, words, tick } = box()
+    fireEvent.keyDown(words, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(tick, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
   test('"Ask the agent" and the @agent chip in the words are one: the chip taken out unticks the box, a tick puts it back', async () => {
     const { onSend, words, tick, chip } = box()
     expect(tick.checked).toBe(true)
