@@ -1,19 +1,25 @@
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
+import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
-import { askPage, askSize, askText, replyText } from './ask.js'
-import { pickedElement } from './bridge.js'
-import { changeComment, commentId, readComments, writeComments } from './comments.js'
-import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Design, type DesignRead } from './design.js'
+import { readFile } from 'node:fs/promises'
+import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
+import { boardsByHand, noteByHand } from './byhand.js'
+import { pickedElement, withBridge } from './bridge.js'
+import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
+import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
+import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { shootBoard } from './picture.js'
-import { designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
-import { marksOf, stateOf, type Comment, type Writer } from './thread.js'
+import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
+import { asksOf, keptAt, marksOf, owed, stateOf, type Comment, type SeenComment, type Writer } from './thread.js'
+import { asKept, isKept, keepBoards, keptIn, putBack } from './undo.js'
 import { designIn, pickBoard, writeDesignFile } from './write.js'
 
 // The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
 // session's Designs tab and the chat's cards read, cheap enough to poll; the pick; and the
-// comments, an ask sent to the session that made the design. Every design is read from the
+// comments, an ask sent to the session that made the design, its answer undone or asked again a
+// different way; and an edit a person made in a board by hand, written into the board's file.
+// Every design is read from the
 // project's data on this computer. What a caller sends is checked here, whatever its type says: it
 // comes from a page.
 
@@ -31,6 +37,19 @@ export const session = read(async (host, input: { agentId: string }): Promise<De
   return (await readDesigns(await dataOf(host))).filter(design => design.design?.session === input.agentId)
 })
 
+/** The file a design's live room is kept in (`room`): what its pages share, beside its boards. */
+export const LIVE_FILE = 'live.yjs'
+
+/**
+ * A design's live room, by its folder: every page open on the design is in it, and sees where the
+ * others are. None for a folder that is no design of the project's.
+ */
+export const room = live(async (host, input) => {
+  if (typeof input.room !== 'string' || !isDesignFolder(input.room)) return undefined
+  const data = await dataOf(host)
+  return isThere(await readDesign(data, input.room)) ? { file: designPath(data, input.room, LIVE_FILE) } : undefined
+})
+
 /** One design; null when the project has no such design. */
 export const design = read(async (host, input: { folder: string }): Promise<DesignRead | null> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return null
@@ -43,6 +62,35 @@ export const board = read(async (host, input: { folder: string; file: string }):
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return null
   const html = await readDesignFile(await dataOf(host), input.folder, input.file)
   return html === undefined ? null : { html }
+})
+
+/** The widest and the tallest a page board's picture is drawn, and the narrowest. */
+const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
+
+/** The size a board's picture is drawn at: a fixed board's own; a page board's the width and height asked, as the page shows it, within bounds. */
+export function pictureSize(board: Board, asked: { width?: unknown; height?: unknown }): { w: number; h: number } {
+  if (!board.page) return { w: board.w, h: board.h }
+  const within = (value: unknown, unsaid: number, most: number) => Math.round(Math.min(most, Math.max(PICTURE.least, typeof value === 'number' && Number.isFinite(value) ? value : unsaid)))
+  return { w: within(asked.width, board.w, PICTURE.widest), h: within(asked.height, board.h, PICTURE.tallest) }
+}
+
+/**
+ * A board's picture, a PNG in base64: the board as put, in the state asked, drawn by a Chrome of
+ * this computer, for the page to download or copy. A page board is drawn at the width and height
+ * the page shows it at.
+ */
+export const picture = read(async (host, input: { folder: string; file: string; state?: string; width?: number; height?: number }): Promise<{ ok: true; png: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return { ok: false, error: 'No such board.' }
+  const data = await dataOf(host)
+  const board = (await designIn(data, input.folder).catch(() => undefined))?.boards.find(each => each.file === input.file)
+  if (!board) return { ok: false, error: 'No such board.' }
+  const html = await readDesignFile(data, input.folder, board.file)
+  if (html === undefined) return { ok: false, error: 'The board is not written yet.' }
+  try {
+    return { ok: true, png: (await shootBoard(withBridge(html, stateOf(input.state)), pictureSize(board, input))).toString('base64') }
+  } catch (err) {
+    return { ok: false, error: `Could not draw the board: ${errorMessage(err)}` }
+  }
 })
 
 /** Pick one board of a design, by its file: written in its `design.json`. */
@@ -130,10 +178,20 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
   return { start: { prompt: text, title: `Design: ${design.title}` } }
 }
 
-/** A design's comments, the oldest first. */
-export const comments = read(async (host, input: { folder: string }): Promise<Comment[]> => {
+/**
+ * Whether the caller wrote a comment. On a machine shared by a team, by their login; what was
+ * written before the team was, by no login, is its owner's. On a machine of one person, every
+ * comment is theirs.
+ */
+const wrote = (host: RpcHost, comment: Comment): boolean => (host.caller ? (comment.by.login !== undefined ? comment.by.login === host.caller.login : host.caller.owner) : true)
+
+/** Whether the caller may delete a comment: their own, and the team's owner anyone's. */
+const mayRemove = (host: RpcHost, comment: Comment): boolean => wrote(host, comment) || host.caller?.owner === true
+
+/** A design's comments, the oldest first, each with what the caller may do with it. */
+export const comments = read(async (host, input: { folder: string }): Promise<SeenComment[]> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return []
-  return readComments(await dataOf(host), input.folder)
+  return (await readComments(await dataOf(host), input.folder)).map(comment => ({ ...comment, ...(wrote(host, comment) ? { mine: true as const } : {}), ...(mayRemove(host, comment) ? { removable: true as const } : {}) }))
 })
 
 /** What a comment is sent as. */
@@ -171,8 +229,9 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   const element = pickedElement(input.element)
   const state = stateOf(input.state)
   const now = new Date()
+  const id = commentId(now)
   const made: Comment = {
-    id: commentId(now),
+    id,
     kind,
     ...(board ? { board: board.file } : {}),
     ...(board && state !== undefined ? { state } : {}),
@@ -183,6 +242,8 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
     by: await writerOf(host),
     made: now.toISOString(),
     text,
+    // An ask keeps the boards as they were before it: what undoing its answer puts back.
+    ...(kind === 'ask' ? { kept: keptAt(id, 0) } : {}),
     replies: [],
   }
   // The picture, drawn before the comment is written: Chrome takes a moment, the project's lock none of it.
@@ -190,6 +251,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   const picture = shot !== undefined ? `comments/${made.id}.png` : undefined
   const written = await change(host, async at => {
     if (shot !== undefined) await writeDesignFile(at, input.folder, picture!, shot)
+    if (made.kept !== undefined) await keepBoards(at, input.folder, keptIn(made.kept, 'before'))
     const all = [...(await readComments(at, input.folder)), { ...made, ...(picture !== undefined ? { picture } : {}) }]
     await writeComments(at, input.folder, all)
     return all
@@ -198,7 +260,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   const saved = written.value.at(-1)!
   if (kind === 'note') return { ok: true, comment: saved }
   const kept = shot !== undefined ? await keepImage('image/png', shot).catch(() => undefined) : undefined
-  const sending = await send(host, design, written.value, askText(design, input.folder, saved, picture !== undefined ? designPath(data, input.folder, picture) : undefined), kept?.ok ? [kept.name] : [])
+  const sending = await send(host, design, written.value, askText(design, input.folder, saved, picture !== undefined ? designPath(data, input.folder, picture) : undefined, await boardsByHand(data, input.folder)), kept?.ok ? [kept.name] : [])
   return { ok: true, ...(await noted(host, input.folder, saved, sending)) }
 })
 
@@ -225,18 +287,195 @@ export const reply = act(async (host, input: { folder: string; id: string; text:
   if (text === '') return { ok: false, error: 'The reply says nothing.' }
   const by = await writerOf(host)
   const written = await change(host, async data => {
-    const changed = await changeComment(data, input.folder, input.id, comment => ({ ...comment, replies: [...comment.replies, { by, at: new Date().toISOString(), text }] }))
+    // A reply on an ask is a word to the agent: the boards are kept as they were before it.
+    const kept = await keptBefore(data, input.folder, input.id)
+    const changed = await changeComment(data, input.folder, input.id, comment => ({ ...comment, replies: [...comment.replies, { by, at: new Date().toISOString(), text, ...(kept !== undefined ? { kept } : {}) }] }))
     return { changed, all: await readComments(data, input.folder), design: await designIn(data, input.folder) }
   })
   if (!written.ok) return written
   const { changed, all, design } = written.value
   if (changed.kind === 'note' || !design) return { ok: true, comment: changed }
-  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, replyText(design, input.folder, changed, text, by.name), []))) }
+  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, replyText(design, input.folder, changed, text, by.name, await boardsByHand(await dataOf(host), input.folder)), []))) }
 })
+
+/** Keep the boards as they are before the next word of an ask's thread, and answer where; none for a note, or no such comment. */
+async function keptBefore(data: string, folder: string, id: string): Promise<string | undefined> {
+  const comment = (await readComments(data, folder)).find(each => each.id === id)
+  if (comment?.kind !== 'ask') return undefined
+  const kept = keptAt(comment.id, 1 + comment.replies.filter(reply => !reply.agent).length)
+  await keepBoards(data, folder, keptIn(kept, 'before'))
+  return kept
+}
 
 /** Note that a comment went to the session the page started for it, the one that made the design being gone. */
 export const started = act(async (host, input: { folder: string; id: string; session: string }): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isAgentId(input.session)) return { ok: false, error: 'No such comment.' }
   const written = await change(host, data => changeComment(data, input.folder, input.id, sentTo(input.session)))
   return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** What changing a thread answers: the comment as written, or why not. */
+type Changed = { ok: true; comment: Comment } | { ok: false; error: string }
+
+const named = (input: { folder: string; id: string }): boolean => typeof input.folder === 'string' && isDesignFolder(input.folder) && typeof input.id === 'string'
+
+/** Resolve a comment's thread, or open it again: anyone on the design may. Resolved, an ask waits on nobody. */
+export const resolve = act(async (host, input: { folder: string; id: string; resolved: boolean }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const by = await writerOf(host)
+  const written = await change(host, data =>
+    changeComment(data, input.folder, input.id, comment => {
+      const { resolved: _was, ...rest } = comment
+      return input.resolved === true ? { ...rest, resolved: { by, at: new Date().toISOString() } } : rest
+    }),
+  )
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** Change a comment's words: who wrote it may. What the agent was sent stays as sent; the thread says it was edited. */
+export const edit = act(async (host, input: { folder: string; id: string; text: string }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
+  if (text === '') return { ok: false, error: 'The comment says nothing.' }
+  const written = await change(host, data =>
+    changeComment(data, input.folder, input.id, comment => {
+      if (!wrote(host, comment)) throw new DesignError('Only who wrote a comment changes its words.')
+      return comment.text === text ? comment : { ...comment, text, edited: new Date().toISOString() }
+    }),
+  )
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** Delete a comment, its thread with it: who wrote it may, and the team's owner. */
+export const remove = act(async (host, input: { folder: string; id: string }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const written = await change(host, data =>
+    removeComment(data, input.folder, input.id, comment => {
+      if (!mayRemove(host, comment)) throw new DesignError('Only who wrote a comment, or the team’s owner, deletes it.')
+    }),
+  )
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/**
+ * Undo an answer: put the boards back as they were before its ask, having kept them as they are
+ * now, so the undo can be taken back. The answer says so, and every answer written since that ask,
+ * in any thread of the design: their work is gone from the boards too.
+ */
+async function undoIn(data: string, folder: string, id: string, replyAt: number, by: Writer): Promise<void> {
+  const all = await readComments(data, folder)
+  const comment = all.find(each => each.id === id)
+  const ask = comment && asksOf(comment).find(each => each.answer?.at === replyAt)
+  if (!comment || !ask?.answer) throw new DesignError('No such answer.')
+  if (ask.answer.reply.undone) throw new DesignError('This answer is undone already.')
+  if (!isKept(ask.kept)) throw new DesignError('The boards were not kept before this ask: there is nothing to put back.')
+  await keepBoards(data, folder, keptIn(ask.kept, 'after'))
+  await putBack(data, folder, keptIn(ask.kept, 'before'))
+  const at = new Date().toISOString()
+  const undone = (each: Comment, n: number) => ({ by, at, ...(each === comment && n === replyAt ? { here: true as const } : {}) })
+  await writeComments(
+    data,
+    folder,
+    all.map(each => ({ ...each, replies: each.replies.map((reply, n) => (reply.agent && !reply.undone && reply.at > ask.at ? { ...reply, undone: undone(each, n) } : reply)) })),
+  )
+}
+
+/** Take an undo back: the boards as they were when the answer was undone, if nothing changed them since. Every answer undone with it stands again. */
+async function redoIn(data: string, folder: string, id: string, replyAt: number): Promise<void> {
+  const all = await readComments(data, folder)
+  const comment = all.find(each => each.id === id)
+  const ask = comment && asksOf(comment).find(each => each.answer?.at === replyAt)
+  const undone = ask?.answer?.reply.undone
+  if (!ask || !undone?.here || !isKept(ask.kept)) throw new DesignError('This answer is not the one that was undone.')
+  if (!(await asKept(data, folder, keptIn(ask.kept, 'before')))) throw new DesignError('The boards changed since this was undone, so they are not put over.')
+  await putBack(data, folder, keptIn(ask.kept, 'after'))
+  await writeComments(
+    data,
+    folder,
+    all.map(each => ({
+      ...each,
+      replies: each.replies.map(reply => {
+        if (reply.undone?.at !== undone.at) return reply
+        const { undone: _undone, ...stands } = reply
+        return stands
+      }),
+    })),
+  )
+}
+
+/**
+ * Undo the agent's answer `reply` of a thread (its place among the replies), or take that undo
+ * back (`undone: false`). Anyone on the design may, as anyone may ask the agent to change it.
+ */
+export const undo = act(async (host, input: { folder: string; id: string; reply: number; undone: boolean }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (!named(input) || !Number.isInteger(input.reply)) return { ok: false, error: 'No such answer.' }
+  const by = await writerOf(host)
+  const written = await change(host, data => (input.undone === false ? redoIn(data, input.folder, input.id, input.reply) : undoIn(data, input.folder, input.id, input.reply, by)))
+  return written.ok ? { ok: true } : written
+})
+
+/** What a call for a different try says in its thread. */
+export const RETHINK_WORDS = 'Try this a different way.'
+
+/**
+ * Ask the agent for a different try at an ask it answered: its last try is undone (the boards back
+ * as they were before it, when they were kept), and the ask goes to the agent again with what it
+ * answered, as a new word of the thread, which owes an answer again.
+ */
+export const rethink = act(async (host, input: { folder: string; id: string }): Promise<({ ok: true; comment: Comment } & Sending) | { ok: false; error: string }> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const by = await writerOf(host)
+  const written = await change(host, async data => {
+    const design = await designIn(data, input.folder)
+    const before = (await readComments(data, input.folder)).find(each => each.id === input.id)
+    const asks = before ? asksOf(before) : []
+    const last = asks.at(-1)
+    if (!design || !before || !last) throw new DesignError('No such ask.')
+    if (before.resolved) throw new DesignError('This thread is resolved: open it again first.')
+    if (!last.answer) throw new DesignError(owed(before) ? 'The agent has not answered yet.' : 'No answer to try again.')
+    const restored = last.answer.reply.undone !== undefined || isKept(last.kept)
+    if (!last.answer.reply.undone && isKept(last.kept)) await undoIn(data, input.folder, input.id, last.answer.at, by)
+    const kept = await keptBefore(data, input.folder, input.id)
+    const changed = await changeComment(data, input.folder, input.id, comment => ({ ...comment, replies: [...comment.replies, { by, at: new Date().toISOString(), text: RETHINK_WORDS, rethink: true as const, ...(kept !== undefined ? { kept } : {}) }] }))
+    // The words tried again: the person's own last ones, not an earlier call for another try.
+    const said = asks.filter(each => !each.rethink).at(-1)!
+    const shot = changed.picture !== undefined && /^comments\/[\w.-]+\.png$/.test(changed.picture) ? await readFile(designPath(data, input.folder, changed.picture)).catch(() => undefined) : undefined
+    return { changed, all: await readComments(data, input.folder), design, said, answer: last.answer.reply.text, restored, shot, picture: shot !== undefined ? designPath(data, input.folder, changed.picture!) : undefined }
+  })
+  if (!written.ok) return written
+  const { changed, all, design, said, answer, restored, shot, picture } = written.value
+  const kept = shot !== undefined ? await keepImage('image/png', shot).catch(() => undefined) : undefined
+  const text = rethinkText(design, input.folder, changed, { text: said.text, by: said.by.name }, answer, by.name, restored, picture, await boardsByHand(await dataOf(host), input.folder))
+  return { ok: true, ...(await noted(host, input.folder, changed, await send(host, design, all, text, kept?.ok ? [kept.name] : []))) }
+})
+
+/**
+ * Write an edit a person made in a board by hand into the board's file: an element's words, its
+ * own CSS, or its place among its siblings (`hand.ts`), and note the board as changed by hand, for
+ * the agent (`byhand.ts`). Anyone on the design may, as anyone may ask
+ * the agent to change it. Answers the mark the board's file had before and has then
+ * (`DesignRead.written`): the page that made the edit shows it already, and does not draw the board
+ * again for it, unless the file was not as the page had it (someone else wrote it meanwhile).
+ */
+export const hand = act(async (host, input: { folder: string; file: string; element: unknown; edit: unknown }): Promise<{ ok: true; stamp: string; was: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return { ok: false, error: 'No such board.' }
+  const target = handTargetOf(input.element)
+  const edit = handEditOf(input.edit)
+  if (!target || !edit) return { ok: false, error: 'No such edit.' }
+  const written = await change(host, async data => {
+    const design = await designIn(data, input.folder)
+    if (!design?.boards.some(each => each.file === input.file)) throw new DesignError('No such board.')
+    const html = await readDesignFile(data, input.folder, input.file)
+    if (html === undefined) throw new DesignError('The board is not written yet.')
+    const was = (await boardMark(data, input.folder, input.file)) ?? ''
+    const next = handEdit(html, target, edit)
+    if (Buffer.byteLength(next) > MAX_BOARD_BYTES) throw new DesignError('The board would weigh more than a board may.')
+    if (next !== html) {
+      await writeDesignFile(data, input.folder, input.file, next)
+      // The agent wrote this board otherwise: it is told so, with the next ask.
+      await noteByHand(data, input.folder, input.file)
+    }
+    return { was, stamp: (await boardMark(data, input.folder, input.file)) ?? '' }
+  })
+  return written.ok ? { ok: true, ...written.value } : written
 })

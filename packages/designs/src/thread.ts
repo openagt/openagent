@@ -5,22 +5,34 @@ import { MAX_STATE, type PickedElement } from './bridge.js'
 // whole board, in the state the board was in, with what the person drew. An ask is for the agent:
 // it goes to the session that made the design, and is owed an answer until the agent's reply is
 // the last word of its thread. A note is for people, and wakes nobody.
+//
+// Each word a person sends the agent (the ask itself, a reply in its thread, a call for a different
+// try) keeps the boards as they were before it, beside the comments (`kept`): the agent's answer to
+// it can be undone, which puts them back.
 
 /** The most marks one comment holds, and points one stroke of the pen. */
 const MAX_MARKS = 60
 const MAX_POINTS = 2_000
 
 /** The colours a mark is drawn in. */
-export const MARK_COLOURS = ['#e5484d', '#f59e0b', '#3b82f6', '#18181b'] as const
+export const MARK_COLOURS = ['#e5484d', '#f76b15', '#f59e0b', '#30a46c', '#3b82f6', '#8e4ec6', '#d6409f', '#18181b'] as const
 
 /**
  * One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape
- * from one point to another; each in its colour, and as wide as it was drawn (in the board's
- * pixels too; unsaid, as wide as the canvas draws marks it is not told the width of).
+ * from one point to another; each in its colour, as wide as it was drawn (in the board's pixels
+ * too; unsaid, as wide as the canvas draws marks it is not told the width of), solid unless it says
+ * dashed or dotted. A line or an arrow bent passes through its `bend`.
  */
 export type Mark =
-  | { kind: 'pen'; colour: string; width?: number; points: [number, number][] }
-  | { kind: ShapeKind; colour: string; width?: number; from: [number, number]; to: [number, number] }
+  | { kind: 'pen'; colour: string; width?: number; style?: DashStyle; points: [number, number][] }
+  | { kind: ShapeKind; colour: string; width?: number; style?: DashStyle; from: [number, number]; to: [number, number]; bend?: [number, number] }
+
+/** How a mark's stroke is broken, if it is: solid says nothing. */
+export const DASH_STYLES = ['dashed', 'dotted'] as const
+export type DashStyle = (typeof DASH_STYLES)[number]
+
+/** Whether a shape is drawn from one end to the other, so it can be bent. */
+export const bends = (kind: Mark['kind']): kind is 'line' | 'arrow' => kind === 'line' || kind === 'arrow'
 
 /** The shapes a person draws from one point to another. */
 export const SHAPE_KINDS = ['box', 'circle', 'line', 'arrow'] as const
@@ -49,6 +61,16 @@ export interface Reply {
   agent?: true
   /** The boards the agent changed since it was asked, by their files. */
   changed?: string[]
+  /** A person's word in an ask's thread: where the boards are kept as they were before it (`Comment.kept`). */
+  kept?: string
+  /** A person's call for a different try at the ask: the words are ours, not theirs. */
+  rethink?: true
+  /**
+   * The agent's answer, undone: who put the boards back as they were before its ask, and when.
+   * Every answer after it is undone with it; `here` is on the one whose Undo it was, which is the
+   * one that takes the undo back.
+   */
+  undone?: { by: Writer; at: string; here?: true }
 }
 
 /** A comment: the first message of its thread, where it was made, and the replies. */
@@ -72,15 +94,60 @@ export interface Comment {
   picture?: string
   /** The sessions it was sent to, the last one last. */
   sessions?: string[]
+  /** An ask: where the boards are kept as they were before it, a folder beside the comments (`comments/<id>/0`). What Undo puts back. */
+  kept?: string
+  /** When who wrote it last changed its words. */
+  edited?: string
+  /** Settled: who said so, and when. It waits on nobody, and its pin leaves the canvas. */
+  resolved?: { by: Writer; at: string }
   replies: Reply[]
 }
 
-/** Whether an ask still waits on the agent: its last word is a person's. */
-export function owed(comment: Pick<Comment, 'kind' | 'replies'>): boolean {
-  if (comment.kind !== 'ask') return false
+/**
+ * A comment as a page reads it, with what the person reading may do with it: `mine`, they wrote
+ * it, so they may change its words; `removable`, they may delete it (their own, and the team's
+ * owner anyone's). Anyone resolves a thread, and opens it again.
+ */
+export interface SeenComment extends Comment {
+  mine?: true
+  removable?: true
+}
+
+/** Whether an ask still waits on the agent: its last word is a person's, and nobody resolved it. */
+export function owed(comment: Pick<Comment, 'kind' | 'replies' | 'resolved'>): boolean {
+  if (comment.kind !== 'ask' || comment.resolved) return false
   const last = comment.replies.at(-1)
   return last === undefined || last.agent !== true
 }
+
+/** One ask of a thread: a person's word to the agent, and the agent's answer to it, once it came. */
+export interface Asked {
+  /** Which message of the thread the word is: -1 the comment itself, else a reply, by its place. */
+  word: number
+  text: string
+  by: Writer
+  at: string
+  /** Where the boards are kept as they were before it. */
+  kept?: string
+  /** A call for a different try, not words of the person's. */
+  rethink?: true
+  /** The agent's answer: the reply, and its place among the replies. */
+  answer?: { reply: Reply; at: number }
+}
+
+/** The asks of a thread, the oldest first: the comment, then each word a person sent after it; each with the agent's last answer before the next. None for a note. */
+export function asksOf(comment: Pick<Comment, 'kind' | 'text' | 'by' | 'made' | 'kept' | 'replies'>): Asked[] {
+  if (comment.kind !== 'ask') return []
+  const asks: Asked[] = [{ word: -1, text: comment.text, by: comment.by, at: comment.made, ...(comment.kept !== undefined ? { kept: comment.kept } : {}) }]
+  comment.replies.forEach((reply, at) => {
+    if (reply.agent) asks.at(-1)!.answer = { reply, at }
+    else asks.push({ word: at, text: reply.text, by: reply.by, at: reply.at, ...(reply.kept !== undefined ? { kept: reply.kept } : {}), ...(reply.rethink ? { rethink: true as const } : {}) })
+  })
+  return asks
+}
+
+/** Where the boards are kept before a word of a thread: `comments/<id>/<n>`, `n` how many words the thread had. */
+export const keptAt = (id: string, words: number): string => `comments/${id}/${words}`
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const point = (value: unknown): [number, number] | undefined => (Array.isArray(value) && value.length === 2 && finite(value[0]) && finite(value[1]) ? [value[0], value[1]] : undefined)
@@ -94,14 +161,17 @@ export function marksOf(value: unknown): Mark[] {
     const raw = entry as Record<string, unknown>
     const colour = MARK_COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS[0]
     const width = finite(raw['width']) && raw['width'] > 0 ? { width: Math.min(MAX_WIDTH, Math.round(raw['width'] * 10) / 10) } : {}
+    const dash = DASH_STYLES.find(each => each === raw['style'])
+    const style = dash ? { style: dash } : {}
     const shape = SHAPE_KINDS.find(each => each === raw['kind'])
     if (raw['kind'] === 'pen' && Array.isArray(raw['points'])) {
       const points = raw['points'].slice(0, MAX_POINTS).map(point).filter((each): each is [number, number] => each !== undefined)
-      if (points.length > 0) marks.push({ kind: 'pen', colour, ...width, points })
+      if (points.length > 0) marks.push({ kind: 'pen', colour, ...width, ...style, points })
     } else if (shape) {
       const from = point(raw['from'])
       const to = point(raw['to'])
-      if (from && to) marks.push({ kind: shape, colour, ...width, from, to })
+      const bend = bends(shape) ? point(raw['bend']) : undefined
+      if (from && to) marks.push({ kind: shape, colour, ...width, ...style, from, to, ...(bend ? { bend } : {}) })
     }
   }
   return marks
@@ -123,15 +193,26 @@ export function marksSvg(marks: readonly Mark[], unsaid = 3): string {
   return marks
     .map(mark => {
       const width = mark.width ?? unsaid
+      const dashes = mark.style === 'dashed' ? ` stroke-dasharray="${width * 3} ${width * 2.5}"` : mark.style === 'dotted' ? ` stroke-dasharray="0 ${width * 2}"` : ''
       const stroke = `fill="none" stroke="${mark.colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
-      if (mark.kind === 'pen') return `<path ${stroke} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
+      if (mark.kind === 'pen') return `<path ${stroke}${dashes} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
       const [x1, y1] = mark.from
       const [x2, y2] = mark.to
-      if (mark.kind === 'arrow') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2} ${head(mark.from, mark.to, width)}"/>`
-      if (mark.kind === 'line') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2}"/>`
+      if (bends(mark.kind)) {
+        // Bent, a curve through its bend: the curve's control point is where the bend is pulled to.
+        const control = mark.bend ? controlOf(mark.from, mark.to, mark.bend) : undefined
+        const line = control ? `<path ${stroke}${dashes} d="M${x1},${y1} Q${control[0]},${control[1]} ${x2},${y2}"/>` : `<path ${stroke}${dashes} d="M${x1},${y1} L${x2},${y2}"/>`
+        // The head solid, however its line is broken.
+        return mark.kind === 'arrow' ? `${line}<path ${stroke} d="${head(control ?? mark.from, mark.to, width)}"/>` : line
+      }
       const [x, y, w, h] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
-      if (mark.kind === 'box') return `<rect ${stroke} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
-      return `<ellipse ${stroke} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
+      if (mark.kind === 'box') return `<rect ${stroke}${dashes} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
+      return `<ellipse ${stroke}${dashes} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
     })
     .join('')
+}
+
+/** The control point of the curve from `from` to `to` that passes through `bend` halfway. */
+export function controlOf(from: [number, number], to: [number, number], bend: [number, number]): [number, number] {
+  return [2 * bend[0] - (from[0] + to[0]) / 2, 2 * bend[1] - (from[1] + to[1]) / 2]
 }

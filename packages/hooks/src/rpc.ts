@@ -137,6 +137,33 @@ export function rpcKind(value: unknown): RpcKind | undefined {
   return kind === 'read' || kind === 'act' ? kind : undefined
 }
 
+/** Where one room of live state is kept between uses: what a module answers for a room it has ({@link live}). */
+export interface LiveRoom {
+  /** The file the room's state is kept in: an absolute path, in the module's own data. */
+  file: string
+}
+
+/**
+ * A module's word on its live rooms (`/_live`): the state every page open on the same thing shares
+ * as it changes, and who else is there, with their cursors. Called with the room a page asks to join,
+ * by its name (a design's folder); answers where the room is kept, or none for a name that is no
+ * room of the module's, and the page is turned away. Never called as a page's function.
+ */
+export interface LiveFunction {
+  (host: RpcHost, input: { room: string }): Promise<LiveRoom | undefined>
+  readonly live: true
+}
+
+/** A module's word on its live rooms ({@link LiveFunction}). */
+export function live(fn: (host: RpcHost, input: { room: string }) => Promise<LiveRoom | undefined>): LiveFunction {
+  return Object.assign((host: RpcHost, input: { room: string }) => fn(host, input), { live: true as const })
+}
+
+/** Whether `value` is a module's word on its live rooms ({@link live}). */
+export function isLive(value: unknown): value is LiveFunction {
+  return typeof value === 'function' && (value as { live?: unknown }).live === true
+}
+
 /**
  * The client a project's module's UI part calls its server part through, typed by the server file
  * itself (`RpcClient<typeof import('../src/server.js')>`): each of its functions by its name, called

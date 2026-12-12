@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { MARK_COLOURS, marksOf, marksSvg, owed, stateOf } from './thread.js'
+import { asksOf, MARK_COLOURS, marksOf, marksSvg, owed, stateOf, type Comment } from './thread.js'
 
 test('an ask owes an answer until the agent has the last word; a note owes none', () => {
   const by = { name: 'Ana' }
@@ -9,6 +9,7 @@ test('an ask owes an answer until the agent has the last word; a note owes none'
   assert.equal(owed({ kind: 'ask', replies: [{ by, at, text: 'Done', agent: true }] }), false)
   assert.equal(owed({ kind: 'ask', replies: [{ by, at, text: 'Done', agent: true }, { by, at, text: 'Greener' }] }), true, 'the person spoke again')
   assert.equal(owed({ kind: 'note', replies: [] }), false)
+  assert.equal(owed({ kind: 'ask', replies: [], resolved: { by, at } }), false, 'resolved, it waits on nobody')
 })
 
 test('a mark keeps the width it was drawn with, in the board\'s pixels; a line is a shape too', () => {
@@ -47,4 +48,54 @@ test('marks are checked as they come from the page: known kinds and colours, num
   assert.equal(stateOf(''), undefined)
   assert.equal(stateOf(3), undefined)
   assert.equal(stateOf('a-240'), 'a-240')
+})
+
+test('a mark may be dashed or dotted, and a line or an arrow bent: drawn as a curve through its bend', () => {
+  const marks = marksOf([
+    { kind: 'arrow', colour: '#30a46c', style: 'dashed', from: [0, 0], to: [100, 0], bend: [50, 40] },
+    { kind: 'box', colour: '#8e4ec6', style: 'wavy', from: [0, 0], to: [10, 10], bend: [5, 5] },
+    { kind: 'pen', colour: '#d6409f', style: 'dotted', points: [[0, 0], [4, 4]] },
+  ])
+  assert.deepEqual(marks, [
+    { kind: 'arrow', colour: '#30a46c', style: 'dashed', from: [0, 0], to: [100, 0], bend: [50, 40] },
+    // No such line, and a box bends not.
+    { kind: 'box', colour: '#8e4ec6', from: [0, 0], to: [10, 10] },
+    { kind: 'pen', colour: '#d6409f', style: 'dotted', points: [[0, 0], [4, 4]] },
+  ])
+  const svg = marksSvg(marks, 2)
+  // Through (50, 40) halfway: its control point is twice as far out.
+  assert.match(svg, /d="M0,0 Q50,80 100,0" stroke-dasharray="6 5"|stroke-dasharray="6 5" d="M0,0 Q50,80 100,0"/)
+  assert.match(svg, /stroke-dasharray="0 4" d="M0,0 L4,4"/)
+  // The arrow's head is solid, its line dashed.
+  assert.equal(svg.match(/stroke-dasharray/g)!.length, 2)
+})
+
+test("a thread's asks: the comment, then each word a person sent after it, each with the agent's answer to it; a note has none", () => {
+  const ana = { name: 'Ana' }
+  const agent = { name: 'Agent' }
+  const thread: Comment = {
+    id: 'c1',
+    kind: 'ask',
+    at: [0, 0],
+    marks: [],
+    by: ana,
+    made: '2026-12-12T10:00:00.000Z',
+    text: 'Make it green',
+    kept: 'comments/c1/0',
+    replies: [
+      { by: agent, at: '2026-12-12T10:01:00.000Z', text: 'Green now', agent: true },
+      { by: ana, at: '2026-12-12T10:02:00.000Z', text: 'Try this a different way.', rethink: true, kept: 'comments/c1/1' },
+      { by: agent, at: '2026-12-12T10:03:00.000Z', text: 'Teal now', agent: true },
+      { by: ana, at: '2026-12-12T10:04:00.000Z', text: 'Darker', kept: 'comments/c1/2' },
+    ],
+  }
+  assert.deepEqual(
+    asksOf(thread).map(each => [each.word, each.text, each.kept, each.rethink ?? false, each.answer?.at, each.answer?.reply.text]),
+    [
+      [-1, 'Make it green', 'comments/c1/0', false, 0, 'Green now'],
+      [1, 'Try this a different way.', 'comments/c1/1', true, 2, 'Teal now'],
+      [3, 'Darker', 'comments/c1/2', false, undefined, undefined],
+    ],
+  )
+  assert.deepEqual(asksOf({ ...thread, kind: 'note' }), [])
 })

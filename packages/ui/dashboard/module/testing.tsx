@@ -9,7 +9,9 @@ import { ModulesContext, mountedOf, type Mounted, type MountedModules } from '..
 import { settingsPath } from '../lib/route.js'
 export { mountedOf } from '../lib/use-modules.js'
 export { onProjectsChanged, ShellProjectsContext } from '../lib/shell-projects.js'
-import { ModuleHostContext, type ModuleCallResult, type ModuleCommandResult, type ModuleHost, type UiModuleDefinition, type UiRender } from './index.js'
+import { Awareness } from 'y-protocols/awareness'
+import * as Y from 'yjs'
+import { ModuleHostContext, type LiveConnection, type ModuleCallResult, type ModuleCommandResult, type ModuleHost, type UiModuleDefinition, type UiRender } from './index.js'
 
 // What a module's tests need of the dashboard, faked (`@openagt/ui/module/testing`, which
 // `moduleTests` in `./vite.ts` resolves): a host whose every service is a spy, and a render inside
@@ -33,6 +35,7 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     runComputerCommand: nothing,
     call: nothing,
     callComputer: nothing,
+    live: () => offlineRoom(),
     openAgent: () => {},
     agentHref: (projectId, agentId) => `/${projectId}/${agentId}`,
     openPage: () => {},
@@ -54,6 +57,14 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
   }
   const spies = Object.entries(host).map(([name, service]) => [name, vi.isMockFunction(service) ? service : vi.fn(service as (...args: unknown[]) => unknown)])
   return { package: pkg, ...Object.fromEntries(spies) } as FakeHost
+}
+
+/** A live room no server is behind: its document and awareness are the page's alone, and nobody else ever joins. */
+export function offlineRoom(): LiveConnection {
+  const doc = new Y.Doc()
+  const awareness = new Awareness(doc)
+  awareness.setLocalState(null)
+  return { doc, awareness, you: () => null, connected: () => false, onStatus: () => () => {}, close: () => (awareness.destroy(), doc.destroy()) }
 }
 
 /** A command's outputs, keyed by project, then by its arguments joined with spaces. */

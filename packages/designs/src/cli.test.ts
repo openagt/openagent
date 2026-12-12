@@ -8,6 +8,7 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
 import { CALLER_ENV } from '@openagt/hooks'
 import { projectDataDir } from '@openagt/store-filesystem'
+import { boardsByHand, noteByHand } from './byhand.js'
 import { runCli, type CliDeps } from './cli.js'
 import { writeComments } from './comments.js'
 
@@ -205,6 +206,49 @@ test('look draws the boards as they were put, each at its size and in its state,
     assert.match(drawn[1]!.html, /state: "tabs"/)
     assert.deepEqual(drawn[1]!.size, { w: 1280, h: 900 })
     assert.equal((await run(root, ['look', FOLDER, 'z'], '', env, { look })).json.reason, 'no-board')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a board changed by hand is not put over from the copy the agent has: get gives it as it is now, and then it is put', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>')
+    const data = await projectDataDir(root)
+    // A person changed A's words on the canvas.
+    await writeFile(join(data, 'designs', FOLDER, 'a.html'), '<h1>A, by hand</h1>')
+    await noteByHand(data, FOLDER, 'a.html')
+    assert.deepEqual(await boardsByHand(data, FOLDER), ['a.html'])
+
+    const over = await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, again</h1>')
+    assert.equal(over.code, 1)
+    assert.equal(over.json.reason, 'changed-by-hand')
+    assert.match(over.stderr, new RegExp(`designs get ${FOLDER} a\\.html`))
+    assert.equal(await readFile(join(data, 'designs', FOLDER, 'a.html'), 'utf8'), '<h1>A, by hand</h1>', 'their change stays')
+    assert.equal((await run(root, ['put', `${FOLDER}/b.html`], '<h1>B2</h1>')).code, 0, 'a board nobody changed is put as ever')
+
+    const got = await run(root, ['get', FOLDER], '', { TMPDIR: root })
+    assert.equal(got.code, 0, got.stderr)
+    assert.deepEqual(got.json.boards.map((each: { board: string; byHand?: boolean }) => [each.board, each.byHand ?? false]), [
+      ['a.html', true],
+      ['b.html', false],
+    ])
+    assert.equal(await readFile(got.json.boards[0].file, 'utf8'), '<h1>A, by hand</h1>')
+    assert.equal(await readFile(got.json.boards[1].file, 'utf8'), '<h1>B2</h1>')
+    // Read as it is now, it is the agent's to put again.
+    assert.deepEqual(await boardsByHand(data, FOLDER), [])
+    assert.equal((await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, by hand, and more</h1>')).code, 0)
+
+    // One board named, by its file or its name; one the design has not is refused, as is a folder that is no design.
+    await noteByHand(data, FOLDER, 'b.html')
+    const one = await run(root, ['get', FOLDER, 'a'], '', { TMPDIR: root })
+    assert.deepEqual(one.json.boards.map((each: { board: string }) => each.board), ['a.html'])
+    assert.deepEqual(await boardsByHand(data, FOLDER), ['b.html'], 'a board not read stays on the list')
+    assert.equal((await run(root, ['get', FOLDER, 'zz.html'], '', { TMPDIR: root })).json.reason, 'no-board')
+    assert.equal((await run(root, ['get', '2026-01-01_none'], '', { TMPDIR: root })).json.reason, 'no-design')
   } finally {
     await cleanup()
   }

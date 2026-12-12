@@ -18,6 +18,11 @@ test('the chat finds the design files a command line puts, however the agent wri
     { folder: '2026-12-11_a', file: 'a.html' },
     { folder: '2026-12-11_a', file: 'b.html' },
   ])
+  // As a session wrote it: the folder set once, then named by it.
+  assert.deepEqual(putsIn('cd /repo && D=2026-12-12_simple-landing-page && cat > /tmp/d.json <<\'EOF\'\n{}\nEOF\ndesigns put $D/design.json < /tmp/d.json >/dev/null && for f in a b; do designs put "${D}/$f.html" < /tmp/$f.html; done'), [
+    { folder: '2026-12-12_simple-landing-page', file: 'design.json' },
+  ])
+  assert.deepEqual(putsIn('designs put $NOWHERE/design.json'), [], 'a name it never set')
   assert.deepEqual(putsIn('designs list'), [])
   assert.deepEqual(putsIn('mydesigns put 2026-12-11_a/a.html'), [], 'only the designs command')
 })

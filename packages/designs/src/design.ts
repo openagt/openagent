@@ -108,10 +108,14 @@ export function designFolderAt(path: string): string | undefined {
  * chat finds in the agent's commands to draw a design's card under them.
  */
 export function putsIn(command: string): DesignFileName[] {
+  // A name the line set before it puts (`D=2026-12-12_landing && designs put $D/design.json`) is read as what it was set to.
+  const names = new Map<string, string>()
+  for (const set of command.matchAll(/(?:^|[\n;&|(\s])([A-Za-z_]\w*)=(['"]?)([^\s'"<>|;&$`]+)\2(?=[\s;&|)]|$)/g)) names.set(set[1]!, set[3]!)
+  const named = (word: string): string => word.replace(/\$\{(\w+)\}|\$(\w+)/g, (all, braced: string | undefined, bare: string | undefined) => names.get(braced ?? bare ?? '') ?? all)
   const found: DesignFileName[] = []
   for (const match of command.matchAll(/(?:^|[\n;&|(`])\s*designs\s+put\s+['"]?([^\s'"<>|;&]+)/g)) {
-    const named = designFileAt(match[1]!)
-    if (named) found.push(named)
+    const file = designFileAt(named(match[1]!))
+    if (file) found.push(file)
   }
   return found
 }
@@ -258,3 +262,6 @@ export interface DesignRead {
   /** How many comments it has, and how many of its asks wait on the agent. */
   comments?: { all: number; owed: number }
 }
+
+/** When a design was made, as its design.json says; one with none yet, its folder's date: what the newest first are sorted by. */
+export const madeOf = (read: DesignRead): string => read.design?.made ?? read.folder.slice(0, 10)

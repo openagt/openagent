@@ -37,7 +37,8 @@
 //             `<checkout>/.openagent/go` before its last board, so it is certainly still writing it;
 //   "commented on the design"  a person asked about a design from its canvas (`@openagt/designs`'s
 //             message): the coding agent puts a board answering it, beside the one asked about,
-//             and answers in the comment's thread, with the real designs command.
+//             and answers in the comment's thread, with the real designs command. Asked for
+//             another try at it ("Rethink this"), it does the same in another colour.
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
@@ -456,8 +457,9 @@ async function designsCommand(args: string[], cwd: string, id: string, stdin?: s
 
 /**
  * What the coding agent does with a person's ask from a design's canvas, as the designs skill asks:
- * reads the design, puts a new board beside the one asked about, the element asked about marked
- * out in it, and answers in the comment's thread. The real designs command does each.
+ * reads the design, gets the board asked about as it is now (a person may have changed it by hand),
+ * puts a new board beside it, the element asked about marked out in it, and answers in the
+ * comment's thread. The real designs command does each.
  */
 async function answerComment(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras): Promise<string> {
   const [, , folder] = ASKED.exec(prompt)!
@@ -475,17 +477,24 @@ async function answerComment(prompt: string, log: SessionLog, checkout: string, 
   const shown = (await step(0, 'Read the design', ['show', folder!])) as { design: { title: string; boards: Array<{ file: string; title: string; x: number; y: number; w: number; h: number }> } & Record<string, unknown> }
   const boards = shown.design.boards
   const asked = boards.find(board => board.file === file) ?? boards[0]!
-  const html = await readFile(join(await projectDataDir(checkout), 'designs', folder!, asked.file), 'utf8')
+  // The board as it is now, with what the person changed in it by hand.
+  const got = (await step(1, `Get board ${asked.title.split(' · ')[0]} as it is now`, ['get', folder!, asked.file])) as { boards?: Array<{ file?: string }> }
+  const html = await readFile(got.boards![0]!.file!, 'utf8')
   // The answer: the element asked about made the page's loudest thing, a board of its own beside the one asked about.
-  const look = `<style>${selector ?? 'body'}{outline:3px solid #16a34a!important;outline-offset:4px;background:#dcfce7!important;color:#14532d!important}</style>`
+  // Asked for another try (the designs' "Rethink this"), it is blue this time.
+  const again = /asked for another try/.test(prompt)
+  const [edge, fill, ink, colour] = again ? ['#2563eb', '#dbeafe', '#1e3a8a', 'blue'] : ['#16a34a', '#dcfce7', '#14532d', 'green']
+  const look = `<style>${selector ?? 'body'}{outline:3px solid ${edge}!important;outline-offset:4px;background:${fill}!important;color:${ink}!important}</style>`
   const changed = html.replace(/<\/head>/i, `${look}</head>`)
   const name = asked.file.replace(/\.html$/, '')
   const next = { file: `${name}-2.html`, title: `${asked.title.split(' · ')[0]}2 · As asked`, x: Math.max(...boards.map(board => board.x + board.w)) + 120, y: asked.y, w: asked.w, h: asked.h }
   const { boards: _boards, ...facts } = shown.design
-  await step(1, 'Put the design', ['put', `${folder}/design.json`], JSON.stringify({ ...facts, boards: [...boards.filter(board => board.file !== next.file), next] }, null, 2))
-  await step(2, `Put board ${next.title}`, ['put', `${folder}/${next.file}`], changed)
-  const said = `I put ${next.title.split(' · ')[0]} beside ${asked.title.split(' · ')[0]}: ${selector !== undefined ? 'the element you picked' : 'the board'} stands out now, in green, so it is the first thing seen.`
-  await step(3, 'Answer the comment', ['answer', folder!, comment], said)
+  await step(2, 'Put the design', ['put', `${folder}/design.json`], JSON.stringify({ ...facts, boards: [...boards.filter(board => board.file !== next.file), next] }, null, 2))
+  // Its own board of the last ask, should the person have changed it by hand since: read, then put over.
+  if (boards.some(board => board.file === next.file)) await step(3, `Get board ${next.title.split(' · ')[0]} as it is now`, ['get', folder!, next.file])
+  await step(4, `Put board ${next.title}`, ['put', `${folder}/${next.file}`], changed)
+  const said = `I put ${next.title.split(' · ')[0]} beside ${asked.title.split(' · ')[0]}: ${selector !== undefined ? 'the element you picked' : 'the board'} stands out now, in ${colour}, so it is the first thing seen.`
+  await step(5, 'Answer the comment', ['answer', folder!, comment], said)
   await log.record({ type: 'text', text: said })
   return said
 }

@@ -17,9 +17,12 @@ import type { ModuleAgent, ModuleAgentsWanted } from '../../src/dashboard/module
 import { callModule, runComputerCommand, runModuleCommand, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '@openagt/hooks/rpc'
 import { DaemonDown } from '../lib/use-daemon-health.js'
+import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
-export type { ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
+/** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
+export * as Y from 'yjs'
+export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
 export type * from '@openagt/hooks/ui'
 export { defineUiModule, ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
 
@@ -74,6 +77,13 @@ export interface ModuleHost {
    * types it by the server file.
    */
   callComputer(name: string, input: object): Promise<ModuleCallResult>
+  /**
+   * Join room `room` of the live function `name` of the module's own server part (`live` of
+   * `@openagt/hooks/rpc`), in one project: a document every page open on the same thing shares as
+   * it changes, and who else is there and where (Yjs's awareness), in Team mode by their sign-in.
+   * The caller closes it when done.
+   */
+  live(projectId: string, name: string, room: string): LiveConnection
   /** Open one agent's page in the dashboard: its live feed while it runs, its record after. */
   openAgent(projectId: string, agentId: string): void
   /** The address of one agent's page: a link's `href`, for a link that also opens in a new tab. */
@@ -156,7 +166,7 @@ export interface ModuleHostPerson {
 }
 
 /** What the dashboard knows about the module it is serving: every service but the commands and the reads, which it binds to the package. */
-export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runComputerCommand' | 'call' | 'callComputer'>
+export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runComputerCommand' | 'call' | 'callComputer' | 'live'>
 
 /** The host for one module: the dashboard's services, and its commands bound to the module's own package. */
 export function moduleHost(base: ModuleHostBase): ModuleHost {
@@ -167,6 +177,7 @@ export function moduleHost(base: ModuleHostBase): ModuleHost {
     runComputerCommand: (args, command, input) => runComputerCommand(base.package, args, command, input),
     call: (projectId, name, input) => callModule(base.package, name, projectId, input),
     callComputer: (name, input) => callModule(base.package, name, null, input),
+    live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
   }
 }
 

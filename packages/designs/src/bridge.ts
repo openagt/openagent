@@ -6,16 +6,64 @@
 // the board in the state the canvas gives it (`designs.state`), so a link opens the same view; and
 // it draws each screen the page marks `data-screen="390x844"` at that size, scaled down to fit
 // its place, a click showing it at full size. Nothing of the dashboard is in reach of it.
+//
+// For editing a board by hand, it picks by levels, as claude.ai's canvas does: a click picks the
+// outermost thing under the pointer, or the thing beside what is picked; a double click goes one
+// level deeper, and on words lets them be typed over, in place. It sets an element's own CSS, and
+// moves it among its siblings. It names an element by its path (which child it is, from the body
+// down, as the board's file has them), and says its tag and words, so the server finds the same
+// element in the file (`hand.ts`).
 
 /** What a board says to the canvas. */
 export type BoardSays =
   | { designs: 'state'; state: string }
   | { designs: 'size'; w: number; h: number }
   | { designs: 'scroll'; x: number; y: number }
-  | { designs: 'at'; ask: number; element: PickedElement | null }
+  | { designs: 'at'; ask: number; element: PickedElement | null; hand?: Hand; edit?: true }
+  | { designs: 'place'; ask: number; to: number; line: Rect | null }
+  | { designs: 'words'; path: number[]; text?: string }
 
 /** What the canvas asks a board. */
-export type CanvasAsks = { designs: 'at'; ask: number; x: number; y: number } | { designs: 'scroll-by'; dx: number; dy: number }
+export type CanvasAsks =
+  /** The element at a point: the innermost; or by levels, for a click or a double click of the hand that edits (`from`: what is picked now). */
+  | { designs: 'at'; ask: number; x: number; y: number; level?: 'click' | 'deeper'; from?: number[] }
+  /** The element at a path, as it is now. */
+  | { designs: 'element'; ask: number; path: number[] }
+  /** Let the words of the element at a path be typed over; the board says `words` once the person is done. */
+  | { designs: 'words'; path: number[] }
+  /** Set the own CSS of the element at a path; answered as `at`. */
+  | { designs: 'style'; ask: number; path: number[]; css: string }
+  /** Where the element at a path would go among its siblings, dropped at a point; answered as `place`. */
+  | { designs: 'place'; ask: number; path: number[]; x: number; y: number }
+  /** Move the element at a path to a place among its siblings; answered as `at`. */
+  | { designs: 'move'; ask: number; path: number[]; to: number }
+  | { designs: 'scroll-by'; dx: number; dy: number }
+
+/** A box on a board's page, in its pixels. */
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** What editing an element by hand needs of it: where it is in the board's file, and how it looks now. */
+export interface Hand {
+  /** Which child it is of its parent, and so on from the body. */
+  path: number[]
+  tag: string
+  /** It holds words alone: they can be typed over. */
+  words: boolean
+  /** The start of its words, spaces as one: what the server tells it by. */
+  said: string
+  /** Its own CSS: its `style`, as written. */
+  css: string
+  /** How it is drawn now, by CSS property: its colour, its size of type, its padding. */
+  looks: Record<string, string>
+}
+
+/** The CSS properties the Properties panel shows of an element. */
+export const LOOKS = ['color', 'background-color', 'font-size', 'font-weight', 'text-align', 'padding', 'margin', 'border-radius', 'opacity'] as const
 
 /** An element a person picked in a board: what it is in words, a selector the agent finds it by, and where it is on the board's page. */
 export interface PickedElement {
@@ -37,8 +85,39 @@ export function boardSays(data: unknown): BoardSays | undefined {
   if (said['designs'] === 'state' && typeof said['state'] === 'string') return { designs: 'state', state: said['state'].slice(0, MAX_STATE) }
   if (said['designs'] === 'size' && finite(said['w']) && finite(said['h'])) return { designs: 'size', w: said['w'], h: said['h'] }
   if (said['designs'] === 'scroll' && finite(said['x']) && finite(said['y'])) return { designs: 'scroll', x: said['x'], y: said['y'] }
-  if (said['designs'] === 'at' && finite(said['ask'])) return { designs: 'at', ask: said['ask'], element: pickedElement(said['element']) }
+  if (said['designs'] === 'at' && finite(said['ask'])) {
+    const hand = handOf(said['hand'])
+    return { designs: 'at', ask: said['ask'], element: pickedElement(said['element']), ...(hand ? { hand } : {}), ...(said['edit'] === true ? { edit: true as const } : {}) }
+  }
+  if (said['designs'] === 'place' && finite(said['ask']) && finite(said['to'])) return { designs: 'place', ask: said['ask'], to: Math.max(0, Math.round(said['to'])), line: rectOf(said['line']) }
+  const path = pathOf(said['path'])
+  if (said['designs'] === 'words' && path) return { designs: 'words', path, ...(typeof said['text'] === 'string' ? { text: said['text'].slice(0, MAX_WORDS) } : {}) }
   return undefined
+}
+
+/** The longest words one element is given by hand. */
+const MAX_WORDS = 20_000
+
+const pathOf = (value: unknown): number[] | undefined => (Array.isArray(value) && value.length > 0 && value.length <= 200 && value.every(n => typeof n === 'number' && Number.isInteger(n) && n >= 0) ? (value as number[]) : undefined)
+
+function rectOf(value: unknown): Rect | null {
+  if (typeof value !== 'object' || value === null) return null
+  const raw = value as Record<string, unknown>
+  const n = (key: string) => (typeof raw[key] === 'number' && Number.isFinite(raw[key]) ? (raw[key] as number) : undefined)
+  const [x, y, w, h] = [n('x'), n('y'), n('w'), n('h')]
+  return x === undefined || y === undefined || w === undefined || h === undefined ? null : { x, y, w, h }
+}
+
+/** What a page said of an element for editing it, checked; none for anything else. */
+export function handOf(value: unknown): Hand | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const raw = value as Record<string, unknown>
+  const path = pathOf(raw['path'])
+  if (!path || typeof raw['tag'] !== 'string' || !/^[a-z][a-z0-9-]*$/.test(raw['tag']) || typeof raw['said'] !== 'string' || typeof raw['css'] !== 'string') return undefined
+  const given = typeof raw['looks'] === 'object' && raw['looks'] !== null ? (raw['looks'] as Record<string, unknown>) : {}
+  const looks: Record<string, string> = {}
+  for (const name of LOOKS) if (typeof given[name] === 'string') looks[name] = (given[name] as string).slice(0, 200)
+  return { path, tag: raw['tag'], words: raw['words'] === true, said: raw['said'].slice(0, 400), css: raw['css'].slice(0, MAX_WORDS), looks }
 }
 
 /** An element a page sent, checked; null for anything else. */
@@ -90,14 +169,173 @@ export function bridgeScript(state: string | undefined): string {
       rect: { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height }
     };
   };
+  // Editing by hand. An element's parent and children as the board's file has them: a screen's box
+  // is the bridge's, and stands for the screen in it; what the bridge added is no child.
+  var up = function (el) { var p = el.parentElement; return p && p.hasAttribute('data-designs-screen') ? p.parentElement : p; };
+  var kids = function (parent) {
+    var out = [];
+    Array.prototype.forEach.call(parent.children, function (c) {
+      if (c.hasAttribute('data-designs-full') || c.hasAttribute('data-designs-bridge')) return;
+      out.push(c.hasAttribute('data-designs-screen') && c.firstElementChild ? c.firstElementChild : c);
+    });
+    return out;
+  };
+  var pathOf = function (el) {
+    var path = [];
+    for (var at = el; at && at !== document.body; at = up(at)) {
+      var parent = up(at);
+      var index = parent ? kids(parent).indexOf(at) : -1;
+      if (index < 0) return null;
+      path.unshift(index);
+    }
+    return path.length ? path : null;
+  };
+  var byPath = function (path) {
+    var at = document.body;
+    for (var i = 0; at && path && i < path.length; i++) at = kids(at)[path[i]];
+    return at && at !== document.body ? at : null;
+  };
+  var said = function (el) { return (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 300); };
+  // Words can be typed over where an element holds words alone.
+  var wordy = function (el) {
+    if (/^(script|style|img|input|textarea|select|svg|canvas|video|iframe|br|hr)$/i.test(el.tagName)) return false;
+    for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName !== 'BR') return false;
+    return /\\S/.test(el.textContent || '');
+  };
+  var LOOKS = ${JSON.stringify(LOOKS)};
+  var hand = function (el) {
+    // A screen is sized by the bridge: its style is not the file's.
+    if (!el || el.hasAttribute('data-screen') || (el.closest && el.closest('[data-designs-full]'))) return null;
+    var path = pathOf(el);
+    if (!path) return null;
+    var computed = window.getComputedStyle(el), looks = {};
+    LOOKS.forEach(function (name) { looks[name] = computed.getPropertyValue(name); });
+    return { path: path, tag: el.tagName.toLowerCase(), words: wordy(el), said: said(el), css: el.getAttribute('style') || '', looks: looks };
+  };
+  var answer = function (ask, el, edit) {
+    var message = { designs: 'at', ask: ask, element: el && el !== document.documentElement ? describe(el) : null };
+    var held = message.element ? hand(el) : null;
+    if (held) message.hand = held;
+    if (edit) message.edit = true;
+    say(message);
+  };
+  // The things under a point, the outermost first. A wrapper as big as the page is no pick of its own.
+  var chainAt = function (x, y) {
+    var el = document.elementFromPoint(x, y);
+    var screen = el && el.closest && el.closest('[data-designs-screen]');
+    if (screen) el = screen.firstElementChild || el;
+    var chain = [];
+    for (var at = el; at && at !== document.body && at !== document.documentElement; at = up(at)) chain.unshift(at);
+    var root = document.documentElement;
+    var page = root.scrollWidth * Math.max(root.scrollHeight, 1);
+    while (chain.length > 1) {
+      var r = chain[0].getBoundingClientRect();
+      if (r.width * r.height < page * 0.9) break;
+      chain.shift();
+    }
+    return chain;
+  };
+  var pick = function (asked) {
+    var chain = chainAt(asked.x, asked.y);
+    if (!chain.length) return { el: null };
+    if (asked.level !== 'click' && asked.level !== 'deeper') return { el: chain[chain.length - 1] };
+    var from = byPath(asked.from);
+    var i = from ? chain.indexOf(from) : -1;
+    if (asked.level === 'deeper') {
+      if (i < 0) return { el: chain[0] };
+      if (i < chain.length - 1) return { el: chain[i + 1] };
+      return { el: from, edit: wordy(from) };
+    }
+    // What is picked, while the pointer is on it; beside it, the thing under the pointer at its level.
+    if (from) for (var k = 0; k < chain.length; k++) if (up(chain[k]) === up(from)) return { el: chain[k] };
+    return { el: chain[0] };
+  };
+  // An element's words typed over, in place: Enter or a press elsewhere keeps them, Escape puts the old ones back.
+  var typing = null;
+  var words = function (el) {
+    var path = el && pathOf(el);
+    if (typing || !path || !wordy(el)) return;
+    var was = el.innerHTML, had = el.getAttribute('contenteditable');
+    typing = el;
+    el.setAttribute('contenteditable', 'plaintext-only');
+    if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
+    el.focus();
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (e) {}
+    var done = function (keep) {
+      if (typing !== el) return;
+      typing = null;
+      el.removeEventListener('blur', onBlur);
+      el.removeEventListener('keydown', onKey);
+      if (had === null) el.removeAttribute('contenteditable'); else el.setAttribute('contenteditable', had);
+      var text = (el.innerText || el.textContent || '').replace(/\\u00a0/g, ' ').replace(/\\n+$/, '');
+      if (!keep || !/\\S/.test(text) || el.innerHTML === was) {
+        el.innerHTML = was;
+        say({ designs: 'words', path: path });
+      } else say({ designs: 'words', path: path, text: text });
+    };
+    var onBlur = function () { done(true); };
+    var onKey = function (event) {
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); done(false); el.blur(); }
+      else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); el.blur(); }
+    };
+    el.addEventListener('blur', onBlur);
+    el.addEventListener('keydown', onKey);
+  };
+  // Where an element would go among its siblings, dropped at a point: before the first one whose
+  // middle is after the point, along the way they are laid; and the line to draw there.
+  var place = function (el, x, y) {
+    var parent = up(el);
+    var all = kids(parent);
+    var others = all.filter(function (c) { return c !== el; });
+    var rects = others.map(function (c) { return c.getBoundingClientRect(); });
+    var a = all[0].getBoundingClientRect(), b = all.length > 1 ? all[1].getBoundingClientRect() : null;
+    var row = !!b && Math.abs(a.top - b.top) < Math.min(a.height, b.height) / 2;
+    var to = others.length;
+    for (var i = 0; i < rects.length; i++) {
+      if (row ? x < rects[i].left + rects[i].width / 2 : y < rects[i].top + rects[i].height / 2) { to = i; break; }
+    }
+    var line = null;
+    if (rects.length) {
+      var r = rects[Math.min(to, rects.length - 1)], last = to >= rects.length;
+      line = row ? { x: (last ? r.right : r.left) - 1, y: r.top, w: 3, h: r.height } : { x: r.left, y: (last ? r.bottom : r.top) - 1, w: r.width, h: 3 };
+      line.x += window.scrollX;
+      line.y += window.scrollY;
+    }
+    return { to: to, line: line };
+  };
+  var holder = function (el) { var p = el.parentElement; return p && p.hasAttribute('data-designs-screen') ? p : el; };
   window.addEventListener('message', function (event) {
     if (event.source !== to) return;
     var asked = event.data || {};
     if (asked.designs === 'at') {
-      var el = document.elementFromPoint(asked.x, asked.y);
-      var screen = el && el.closest && el.closest('[data-designs-screen]');
-      if (screen) el = screen.firstElementChild || el;
-      say({ designs: 'at', ask: asked.ask, element: el && el !== document.documentElement ? describe(el) : null });
+      var picked = pick(asked);
+      answer(asked.ask, picked.el, picked.edit);
+    } else if (asked.designs === 'element') answer(asked.ask, byPath(asked.path));
+    else if (asked.designs === 'words') words(byPath(asked.path));
+    else if (asked.designs === 'style') {
+      var styled = byPath(asked.path);
+      if (styled && hand(styled)) {
+        if (asked.css) styled.setAttribute('style', String(asked.css)); else styled.removeAttribute('style');
+      }
+      answer(asked.ask, styled);
+    } else if (asked.designs === 'place') {
+      var dragged = byPath(asked.path);
+      var at = dragged ? place(dragged, asked.x, asked.y) : { to: 0, line: null };
+      say({ designs: 'place', ask: asked.ask, to: at.to, line: at.line });
+    } else if (asked.designs === 'move') {
+      var moved = byPath(asked.path);
+      if (moved) {
+        var others = kids(up(moved)).filter(function (c) { return c !== moved; });
+        up(moved).insertBefore(holder(moved), others[asked.to] ? holder(others[asked.to]) : null);
+      }
+      answer(asked.ask, moved);
     } else if (asked.designs === 'scroll-by') window.scrollBy(asked.dx, asked.dy);
   });
   var size = function () {

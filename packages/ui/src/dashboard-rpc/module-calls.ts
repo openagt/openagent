@@ -1,11 +1,11 @@
 import { contextProjects, resolveProjectPath, runHostOf } from './context.js'
 import { findComputerModule, findProjectModule } from '../project-modules.js'
-import { callModuleFunction, computerHost, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
+import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
 import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef, RunFacts, RunFound, RunQuestion, RunRef } from '@openagt/hooks'
-import type { ModuleOn } from '@openagt/hooks/rpc'
+import type { LiveRoom, ModuleOn, RpcHost } from '@openagt/hooks/rpc'
 import { readRunEvents } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
@@ -24,6 +24,23 @@ export type { ModuleCallResult } from '../dashboard/module-host.js'
  */
 export async function callModule(projectId: string | null, pkg: string, name: string, input: unknown): Promise<ModuleCallResult> {
   if (projectId === null) return callComputerModule(pkg, name, input)
+  const found = await projectModule(projectId, pkg)
+  if (!found.ok) return found
+  return callModuleFunction(found.server, name, found.host, input)
+}
+
+/**
+ * Where room `room` of a module's live function `name` is kept, in one project (`@openagt/hooks/rpc`'s
+ * `live`): none for an unknown project, a package that is no module of it, or a room the module
+ * does not have.
+ */
+export async function moduleLiveRoom(projectId: string, pkg: string, name: string, room: string): Promise<LiveRoom | undefined> {
+  const found = await projectModule(projectId, pkg)
+  return found.ok ? liveRoomOf(found.server, name, found.host, room) : undefined
+}
+
+/** A module's server part in one project, and the host its functions are given there; or why there is none. */
+async function projectModule(projectId: string, pkg: string): Promise<{ ok: true; server: string; host: RpcHost } | { ok: false; error: string }> {
   const root = await resolveProjectPath(projectId)
   const module = root ? await findProjectModule(root, pkg).catch(() => undefined) : undefined
   if (!root) return { ok: false, error: 'unknown project' }
@@ -40,7 +57,7 @@ export async function callModule(projectId: string | null, pkg: string, name: st
     note: (agentId, act) => noteOnRun(projectId, root, agentId, act),
     modulesOn: async opts => modulesOn(await project(), opts?.every === true),
   })
-  return callModuleFunction(module.server, name, host, input)
+  return { ok: true, server: module.server, host }
 }
 
 /** What every function is handed of this computer: its projects, and OpenAgent's accounts at the git hosts, as the modules' `account.access` answers for them. */

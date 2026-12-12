@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, Link2, MessageCircle } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronLeft, History, Link2, MessageCircle } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -20,14 +20,18 @@ import {
 } from '@openagt/ui/module'
 import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/design.js'
 import { owed } from '../src/thread.js'
+import { AsksCard } from './AsksCard.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
-import { CommentsPanel } from './CommentsPanel.js'
+import { CommentsPanel, keeps, type Shown } from './CommentsPanel.js'
+import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
 import { sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
+import { useDesignRoom } from './lib/live.js'
+import { PeopleHere } from './LivePeople.js'
 import { useReach } from './lib/reach.js'
-import { statesOf, withStates } from './lib/states.js'
+import { boardViewOf, statesOf, withBoardView, withStates, type BoardView } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
 
@@ -37,11 +41,14 @@ const READ_EVERY_MS = 3_000
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
- * options, and Copy link. Read again every few seconds, so a design being written fills in, and the
- * agent's answers come. The boards' states are kept in the address, so Copy link opens the same
- * view; an open comment shows its board in the state it was made on.
+ * options, and Copy link. Comments opens the panel of its threads, whose menu says which are listed
+ * and pinned on the canvas. An answer of the agent's that comes while the page is open shows in one
+ * line at the canvas's corner, with Undo and "Rethink this"; the clock in the bar opens every ask
+ * so far, each with its Undo. A link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
+ * agent's answers come. The boards' states are kept in the address, and the board shown alone or
+ * selected, so Copy link opens the same view; an open comment shows its board in the state it was made on.
  */
-export function DesignPage({ projectId, folder }: { projectId: string; folder: string }) {
+export function DesignPage({ projectId, folder, comment }: { projectId: string; folder: string; /** The comment a link opens the design on. */ comment?: string | undefined }) {
   const host = useModuleHost()
   const { value: read, state, reload } = usePolled<DesignRead | null | undefined>(
     () => designsClient(host).design(projectId, { folder }),
@@ -58,10 +65,21 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   const thread = useComments(host, projectId, folder)
   const { reach } = useReach(host, projectId, made, thread.comments)
   const people = usePeople(host, projectId, thread.comments, maker)
+  const room = useDesignRoom(host, projectId, folder)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
-  const [focused, setFocused] = useState<string | undefined>(undefined)
-  const [panel, setPanel] = useState(false)
+  // The board the address shows, alone or selected: where the canvas starts, and what it says since.
+  const [boardView, setBoardView] = useState<BoardView>(() => (typeof window === 'undefined' ? {} : boardViewOf(window.location.search)))
+  const onView = (view: BoardView) => {
+    if (withBoardView('', view) === withBoardView('', boardView)) return
+    setBoardView(view)
+    host.adjustPage(undefined, withBoardView(window.location.search, view))
+  }
+  const [focused, setFocused] = useState<string | undefined>(comment)
+  const [panel, setPanel] = useState(comment !== undefined)
   const [lit, setLit] = useState<string | undefined>(undefined)
+  // Which comments the panel lists and the canvas pins, and whether it pins any.
+  const [shown, setShown] = useState<Shown>('open')
+  const [pins, setPins] = useState(true)
   const focusedComment = thread.comments.find(comment => comment.id === focused)
   // An open comment shows its board as it was when the comment was made.
   const shownStates = focusedComment?.board !== undefined && focusedComment.state !== undefined ? { ...states, [focusedComment.board]: focusedComment.state } : states
@@ -76,6 +94,18 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
     if (id !== undefined) setPanel(true)
   }
   const owedCount = thread.comments.filter(owed).length
+  // The asks so far, and whether they show: only the last one, in a line, or all of them. An
+  // answer that comes while the page is open shows by itself; one from before waits to be opened.
+  const asks = designAsks(thread.comments)
+  const [asksShown, setAsksShown] = useState<'no' | 'last' | 'all'>('no')
+  const lastAnswer = asks.find(ask => ask.answer)?.answer?.reply.at
+  // The last answer there was when the comments were last read; null until they are read once.
+  const seenAnswer = useRef<string | null>(null)
+  useEffect(() => {
+    if (!thread.read) return
+    if (seenAnswer.current !== null && lastAnswer !== undefined && lastAnswer > seenAnswer.current) setAsksShown(was => (was === 'no' ? 'last' : was))
+    seenAnswer.current = lastAnswer ?? ''
+  }, [thread.read, lastAnswer])
 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
@@ -120,36 +150,85 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
                 {owedCount > 0 ? <span className="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold text-warning">{owedCount} owed</span> : thread.comments.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{thread.comments.length}</span>}
               </Button>
             )}
+            {made && asks.length > 0 && (
+              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown !== 'no'} onClick={() => setAsksShown(asksShown === 'no' ? 'all' : 'no')} className={cn('px-2', asksShown !== 'no' && 'bg-accent')}>
+                <History aria-hidden className="size-3.5" />
+              </Button>
+            )}
+            <PeopleHere others={room.others} />
             {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
-            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${Object.keys(states).length > 0 ? `?${withStates('', states)}` : ''}`} />
+            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${linkQuery(boardView, states)}`} />
           </div>
         </>
       }
     >
       {made ? (
-        <DesignCanvas
-          design={made}
-          written={read.written}
-          at={{ projectId, folder }}
-          writing={working ? writingBoard(read)?.file : undefined}
-          fitKey={`${projectId}/${folder}`}
-          comments={thread.comments}
-          people={people}
-          focused={focused}
-          lit={lit}
-          onFocus={focus}
-          states={shownStates}
-          onState={onState}
-          onSend={thread.send}
-          reach={reach}
-          className="flex-1"
-        />
+        <div className="relative flex min-w-0 flex-1">
+          <DesignCanvas
+            design={made}
+            written={read.written}
+            at={{ projectId, folder }}
+            writing={working ? writingBoard(read)?.file : undefined}
+            fitKey={`${projectId}/${folder}`}
+            comments={thread.comments}
+            pins={pins ? thread.comments.filter(comment => keeps(shown, comment)).map(comment => comment.id) : []}
+            people={people}
+            focused={focused}
+            lit={lit}
+            onFocus={focus}
+            states={shownStates}
+            onState={onState}
+            onSend={thread.send}
+            onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
+            reach={reach}
+            room={room}
+            start={boardView}
+            onView={onView}
+            className="flex-1"
+          />
+          {asksShown !== 'no' && (
+            <AsksCard
+              asks={asks}
+              list={asksShown === 'all'}
+              onList={list => setAsksShown(list ? 'all' : 'last')}
+              onOpen={focus}
+              onClose={() => setAsksShown('no')}
+              presses={id => ({ onUndo: (reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done)), onRethink: () => thread.rethink(id) })}
+            />
+          )}
+        </div>
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
       )}
-      {made && panel && <CommentsPanel comments={thread.comments} design={made} people={people} open={focused} onOpen={setFocused} onReply={thread.reply} onPointed={setLit} onClose={() => setPanel(false)} />}
+      {made && panel && (
+        <CommentsPanel
+          comments={thread.comments}
+          design={made}
+          people={people}
+          open={focused}
+          onOpen={setFocused}
+          onReply={thread.reply}
+          onPointed={setLit}
+          onClose={() => setPanel(false)}
+          shown={shown}
+          onShown={setShown}
+          pins={pins}
+          onPins={setPins}
+          onResolve={thread.resolve}
+          onEdit={thread.edit}
+          onDelete={thread.remove}
+          onUndo={(id, reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done))}
+          onRethink={thread.rethink}
+        />
+      )}
     </Frame>
   )
+}
+
+/** What Copy link adds to the design's address: the board shown alone or selected, and the boards' views. */
+function linkQuery(view: BoardView, states: Readonly<Record<string, string>>): string {
+  const query = withStates(withBoardView('', view), states)
+  return query === '' ? '' : `?${query}`
 }
 
 /** The page: its bar, and the canvas filling the rest of the window. */

@@ -1,13 +1,14 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
-import { board, comment, comments, design, list, pick, reply, session, started } from './server.js'
+import { changeComment } from './comments.js'
+import { board, comment, comments, design, edit, hand, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -42,6 +43,11 @@ test("the designs are read from the project's data, wherever its sessions wrote 
     assert.deepEqual(await board(host, { folder: '2026-12-01_old', file: 'a.html' }), { html: '<p>old</p>' })
     assert.equal(await board(host, { folder: '2026-12-10_new', file: 'b.html' }), null, 'not written yet')
     assert.equal(await board(host, { folder: '2026-12-01_old', file: '../../README.md' }), null)
+
+    // A design's live room is kept beside its boards; a folder that is no design of the project's has none.
+    assert.deepEqual(await room(host, { room: '2026-12-01_old' }), { file: join(data, '2026-12-01_old', LIVE_FILE) })
+    assert.equal(await room(host, { room: '2026-12-02_none' }), undefined)
+    assert.equal(await room(host, { room: '../2026-12-01_old' }), undefined)
 
     const picked = await pick(host, { folder: '2026-12-10_new', board: 'b.html' })
     assert.equal(picked.ok, true)
@@ -121,5 +127,295 @@ test('an ask goes to the session that made the design, waking it, a picture with
     assert.equal((await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: '  ' })).ok, false)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('designs of one day come newest first by when each was made, not by their names: a session\'s tab shows the last one it made', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-order-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const made = async (folder: string, at: string) => {
+      await mkdir(join(data, folder), { recursive: true })
+      await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: folder, session: 's1', made: at, boards: [{ file: 'a.html' }] }))
+    }
+    // As a session made them: the plain one first, then two more, whose names sort before it.
+    await made('2026-12-12_simple-landing-page', '2026-12-12T02:32:00.000Z')
+    await made('2026-12-12_landing-page-bolder', '2026-12-12T02:37:00.000Z')
+    await made('2026-12-12_landing-page-from-scratch', '2026-12-12T02:47:00.000Z')
+    await made('2026-12-11_yesterday', '2026-12-11T20:00:00.000Z')
+    const host = rpcHost({ root, settings: memorySettings() })
+    const newest = ['2026-12-12_landing-page-from-scratch', '2026-12-12_landing-page-bolder', '2026-12-12_simple-landing-page', '2026-12-11_yesterday']
+    assert.deepEqual((await list(host, {})).map(each => each.folder), newest)
+    assert.deepEqual((await session(host, { agentId: 's1' })).map(each => each.folder), newest)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('a thread is resolved by anyone, its words changed by who wrote it, and it is deleted by who wrote it or the team\'s owner', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-threads-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const folder = '2026-12-10_pay'
+    await mkdir(join(data, folder, 'comments'), { recursive: true })
+    await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
+    const as = (login: string, owner = false) => rpcHost({ root, settings: memorySettings(), caller: { login, name: login, owner, teamOwner: 'olga' }, run: async () => undefined })
+    const [ana, ben, olga] = [as('ana'), as('ben'), as('olga', true)]
+    const note = async (host: ReturnType<typeof as>, text: string) => {
+      const made = await comment(host, { folder, kind: 'note', board: 'a.html', marks: [], at: [0, 0], text })
+      assert.ok(made.ok)
+      return made.comment.id
+    }
+    const first = await note(ana, 'Tighter')
+    const second = await note(ana, 'Bolder')
+
+    // Each reader is told what they may do with each thread.
+    const seen = async (host: ReturnType<typeof as>) => (await comments(host, { folder })).map(each => [each.text, each.mine ?? false, each.removable ?? false])
+    assert.deepEqual(await seen(ana), [['Tighter', true, true], ['Bolder', true, true]])
+    assert.deepEqual(await seen(ben), [['Tighter', false, false], ['Bolder', false, false]])
+    assert.deepEqual(await seen(olga), [['Tighter', false, true], ['Bolder', false, true]], 'the owner deletes anyone\'s')
+
+    // Anyone resolves, and opens again; resolved, nothing is owed.
+    const asked = await comment(ana, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Greener' })
+    assert.ok(asked.ok)
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 1)
+    const resolved = await resolve(ben, { folder, id: asked.comment.id, resolved: true })
+    assert.ok(resolved.ok)
+    assert.equal(resolved.comment.resolved?.by.login, 'ben')
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 0, 'a resolved ask waits on nobody')
+    const reopened = await resolve(ana, { folder, id: asked.comment.id, resolved: false })
+    assert.ok(reopened.ok && reopened.comment.resolved === undefined)
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 1)
+
+    // Its words: who wrote it, nobody else, not even the owner.
+    assert.deepEqual(await edit(ben, { folder, id: first, text: 'Looser' }), { ok: false, error: 'Only who wrote a comment changes its words.' })
+    assert.equal((await edit(olga, { folder, id: first, text: 'Looser' })).ok, false)
+    const edited = await edit(ana, { folder, id: first, text: '  Much tighter ' })
+    assert.ok(edited.ok)
+    assert.equal(edited.comment.text, 'Much tighter')
+    assert.ok(edited.comment.edited !== undefined, 'it says it was edited')
+    assert.equal((await edit(ana, { folder, id: first, text: ' ' })).ok, false)
+
+    // Deleted: by who wrote it, or the owner; its picture goes with it.
+    assert.equal((await remove(ben, { folder, id: first })).ok, false)
+    await writeFile(join(data, folder, 'comments', `${asked.comment.id}.png`), 'png')
+    const all = JSON.parse(await readFile(join(data, folder, 'comments.json'), 'utf8')) as Array<{ id: string; picture?: string }>
+    await writeFile(join(data, folder, 'comments.json'), JSON.stringify(all.map(each => (each.id === asked.comment.id ? { ...each, picture: `comments/${each.id}.png` } : each))))
+    assert.equal((await remove(ana, { folder, id: asked.comment.id })).ok, true)
+    await assert.rejects(access(join(data, folder, 'comments', `${asked.comment.id}.png`)), 'its picture is gone with it')
+    assert.equal((await remove(olga, { folder, id: second })).ok, true, 'the owner deletes a teammate\'s')
+    assert.deepEqual((await comments(ana, { folder })).map(each => each.text), ['Much tighter'])
+    assert.equal((await remove(ana, { folder, id: 'c-none' })).ok, false)
+
+    // On a machine of one person, every comment is theirs.
+    const alone = rpcHost({ root, settings: memorySettings() })
+    assert.deepEqual((await comments(alone, { folder })).map(each => [each.mine, each.removable]), [[true, true]])
+    assert.equal((await edit(alone, { folder, id: first, text: 'Mine now' })).ok, true)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("a board's picture is drawn at the board's size, a page board's at the width and height the page shows it at, within bounds", async () => {
+  const fixed = { file: 'a.html', title: 'A', x: 0, y: 0, w: 1280, h: 800 }
+  const page = { ...fixed, file: 'page.html', page: true as const }
+  assert.deepEqual(pictureSize(fixed, { width: 390, height: 5000 }), { w: 1280, h: 800 }, 'a fixed board is its own size, whatever is asked')
+  assert.deepEqual(pictureSize(page, { width: 390.4, height: 2400 }), { w: 390, h: 2400 })
+  assert.deepEqual(pictureSize(page, {}), { w: 1280, h: 800 }, 'unsaid: the size its design gives it')
+  assert.deepEqual(pictureSize(page, { width: 9e9, height: '1' }), { w: 4000, h: 800 })
+  assert.deepEqual(pictureSize(page, { width: 3, height: 9e9 }), { w: 200, h: 8000 })
+
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-picture-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    await mkdir(join(data, '2026-12-10_pay'), { recursive: true })
+    await writeFile(join(data, '2026-12-10_pay', 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', w: 200, h: 100 }, { file: 'b.html' }] }))
+    await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><p>Pay</p>')
+    const host = rpcHost({ root, settings: memorySettings() })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: 'z.html' }), { ok: false, error: 'No such board.' })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: '../a.html' }), { ok: false, error: 'No such board.' })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: 'b.html' }), { ok: false, error: 'The board is not written yet.' })
+    // Drawn by this computer's Chrome: a PNG where there is one, else why not, in words.
+    const drawn = await picture(host, { folder: '2026-12-10_pay', file: 'a.html' })
+    if (drawn.ok) assert.equal(Buffer.from(drawn.png, 'base64').subarray(1, 4).toString(), 'PNG')
+    else assert.match(drawn.error, /^Could not draw the board: /)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("an answer is undone: the boards go back as they were before its ask, and the undo is taken back; a different try undoes the last one and asks again", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-undo-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const folder = '2026-12-10_pay'
+    const at = (file: string) => join(data, folder, file)
+    const boards = async () => JSON.parse(await readFile(at('design.json'), 'utf8')).boards.map((each: { file: string }) => each.file) as string[]
+    await mkdir(join(data, folder), { recursive: true })
+    await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
+    await writeFile(at('a.html'), '<p>first</p>')
+    const said: string[] = []
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, teamOwner: 'ana' }, run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
+    // The agent's work for an ask, as `designs put` and `designs answer` leave it.
+    const answers = async (id: string, html: string, more: string | undefined, text: string) => {
+      await writeFile(at('a.html'), html)
+      if (more !== undefined) {
+        await writeFile(at(more), '<p>more</p>')
+        await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }, { file: more, title: 'More', w: 400, h: 300 }] }))
+      }
+      await changeComment(join(data, '..'), folder, id, each => ({ ...each, replies: [...each.replies, { by: { name: 'Agent' }, at: new Date().toISOString(), text, agent: true as const }] }))
+    }
+    const thread = async (id: string) => (await comments(host, { folder })).find(each => each.id === id)!
+
+    const one = await comment(host, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Make it green' })
+    assert.ok(one.ok)
+    const first = one.ok ? one.comment.id : ''
+    assert.equal(one.ok && one.comment.kept, `comments/${first}/0`)
+    assert.equal(await readFile(at(`comments/${first}/0/before/a.html`), 'utf8'), '<p>first</p>', 'the boards are kept as they were before the ask')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: false, error: 'No such answer.' }, 'nothing to undo before the agent answers')
+    await answers(first, '<p>green</p>', 'b.html', 'It is green now')
+
+    // A second ask, in its own thread, answered after.
+    const two = await comment(host, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'And bigger' })
+    const second = two.ok ? two.comment.id : ''
+    await answers(second, '<p>green and big</p>', undefined, 'Bigger')
+    // The person picks the board the first answer made.
+    assert.ok((await pick(host, { folder, board: 'b.html' })).ok)
+
+    // Undo the first: before it, there was one board, saying "first". Every answer since is undone with it.
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+    assert.deepEqual(await boards(), ['a.html'])
+    assert.equal((await design(host, { folder }))?.design?.status, 'open', 'the option picked is gone with its board')
+    assert.equal((await thread(first)).replies[0]!.undone?.here, true)
+    assert.equal((await thread(first)).replies[0]!.undone?.by.login, 'ana')
+    const also = (await thread(second)).replies[0]!.undone
+    assert.ok(also && also.here === undefined, 'the later answer is undone too, and is not the one to take it back')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: false, error: 'This answer is undone already.' })
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'This answer is not the one that was undone.' })
+
+    // Taken back: the boards as both answers left them, and both stand again.
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: false }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>green and big</p>')
+    assert.deepEqual(await boards(), ['a.html', 'b.html'])
+    assert.equal((await thread(first)).replies[0]!.undone, undefined)
+    assert.equal((await thread(second)).replies[0]!.undone, undefined)
+
+    // Undo the second alone: back to what the first answer left. Where the design stands is the person's, not the
+    // agent's work: a pick made since stays. Changed since, an undo is not taken back over the change.
+    assert.ok((await pick(host, { folder, board: 'b.html' })).ok)
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>green</p>')
+    assert.deepEqual(await boards(), ['a.html', 'b.html'])
+    assert.deepEqual([(await design(host, { folder }))?.design?.status, (await design(host, { folder }))?.design?.picked], ['picked', 'b.html'])
+    assert.equal((await thread(first)).replies[0]!.undone, undefined, 'an earlier answer stands')
+    await writeFile(at('a.html'), '<p>by hand</p>')
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'The boards changed since this was undone, so they are not put over.' })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>by hand</p>')
+    await writeFile(at('a.html'), '<p>green</p>')
+
+    // A different try at the first ask: its answer is undone, and the agent is asked again, told what it tried.
+    said.length = 0
+    const again = await rethink(host, { folder, id: first })
+    assert.ok(again.ok)
+    assert.equal(again.ok && again.sent, 'maker')
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+    const tried = await thread(first)
+    assert.equal(tried.replies[0]!.undone?.here, true)
+    assert.deepEqual([tried.replies[1]!.rethink, tried.replies[1]!.kept, tried.replies[1]!.text], [true, `comments/${first}/1`, 'Try this a different way.'])
+    assert.equal((await design(host, { folder }))?.comments?.owed, 1, 'the thread owes an answer again')
+    assert.match(said[0]!, /^Ana asked for another try at what they commented on the design "Pay" \(2026-12-10_pay\):\n\n> Make it green\n/)
+    assert.match(said[0]!, /Your last try, which they did not keep:\n\n> It is green now\n/)
+    assert.match(said[0]!, /The boards are back as they were before that try\. Try a different way this time/)
+    assert.match(said[0]!, new RegExp(`designs answer 2026-12-10_pay ${first} < answer\\.md`))
+    assert.deepEqual(await rethink(host, { folder, id: first }), { ok: false, error: 'The agent has not answered yet.' })
+    // The new try answered, and undone: back to before the try, which is before the first answer too.
+    await answers(first, '<p>teal</p>', undefined, 'Teal this time')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 2, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+
+    // A reply in the thread is a word to the agent too: its answer is undone to before the reply.
+    await undo(host, { folder, id: first, reply: 2, undone: false })
+    const replied = await reply(host, { folder, id: first, text: 'Darker' })
+    assert.equal(replied.ok && replied.comment.replies.at(-1)!.kept, `comments/${first}/2`)
+    await answers(first, '<p>dark teal</p>', undefined, 'Darker')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 4, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>teal</p>')
+
+    // A resolved thread is not tried again; a note has nothing to undo; a comment deleted takes what it kept with it.
+    await resolve(host, { folder, id: second, resolved: true })
+    assert.deepEqual(await rethink(host, { folder, id: second }), { ok: false, error: 'This thread is resolved: open it again first.' })
+    const note = await comment(host, { folder, kind: 'note', board: 'a.html', marks: [], at: [0, 0], text: 'Hm' })
+    assert.equal(note.ok && note.comment.kept, undefined)
+    assert.equal((await rethink(host, { folder, id: note.ok ? note.comment.id : '' })).ok, false)
+    await access(at(`comments/${second}/0/before/design.json`))
+    assert.ok((await remove(host, { folder, id: second })).ok)
+    await assert.rejects(access(at(`comments/${second}`)))
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("an edit made in a board by hand is written into the board's file, and the file's mark answered; an element not in the file as drawn, a board not of the design, are refused", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-hand-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const folder = join(await projectDataDir(root), 'designs', '2026-12-10_pay')
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }, { file: 'b.html', title: 'B', w: 400, h: 300 }] }))
+    const page = '<!doctype html><html><head></head><body><h1>Pay now</h1><p>One</p><p>Two</p></body></html>'
+    await writeFile(join(folder, 'a.html'), page)
+    await writeFile(join(folder, 'stray.html'), page)
+    const host = rpcHost({ root, settings: memorySettings() })
+    const at = { folder: '2026-12-10_pay', file: 'a.html' }
+    const h1 = { path: [0], tag: 'h1', said: 'Pay now' }
+    const file = () => readFile(join(folder, 'a.html'), 'utf8')
+
+    const before = (await design(host, { folder: at.folder }))?.written['a.html']
+    const words = await hand(host, { ...at, element: h1, edit: { kind: 'words', text: 'Pay later' } })
+    assert.ok(words.ok)
+    assert.equal(await file(), page.replace('Pay now', 'Pay later'))
+    // The marks are the ones the design is read with, before and after: the page that made the edit knows the file is as it left it.
+    const read = await design(host, { folder: at.folder })
+    assert.equal(words.ok && words.stamp, read?.written['a.html'])
+    assert.equal(words.ok && words.was, before)
+    assert.notEqual(before, read?.written['a.html'])
+
+    const styled = await hand(host, { ...at, element: { ...h1, said: 'Pay later' }, edit: { kind: 'style', css: 'color: green' } })
+    assert.ok(styled.ok)
+    const moved = await hand(host, { ...at, element: { path: [2], tag: 'p', said: 'Two' }, edit: { kind: 'move', to: 0 } })
+    assert.ok(moved.ok)
+    assert.equal(await file(), '<!doctype html><html><head></head><body><p>Two</p><h1 style="color: green">Pay later</h1><p>One</p></body></html>')
+
+    // The agent wrote the board otherwise: the next ask tells it which boards are no longer as it wrote them.
+    const said: InboxLine[] = []
+    const asking = rpcHost({ root, settings: memorySettings(), run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line) })
+    const asked = await comment(asking, { folder: at.folder, kind: 'ask', board: 'b.html', marks: [], at: [0, 0], text: 'Make B like A' })
+    assert.ok(asked.ok && asked.sent === 'maker')
+    const text = said[0]?.kind === 'message' ? said[0].text : ''
+    assert.match(text, /\nChanged by hand since you wrote it: a\.html\. Get it as it is now before you change it \(`designs get 2026-12-10_pay`\), and keep what they changed\.\n/)
+    assert.match(text.split('\n').at(-1)!, /designs answer 2026-12-10_pay \S+ < answer\.md/, 'how to answer stays its last line')
+
+    // The page saw other words than the file has: its script drew them, or the agent rewrote the board meanwhile.
+    const stale = await hand(host, { ...at, element: h1, edit: { kind: 'words', text: 'x' } })
+    assert.ok(!stale.ok && /not in its file as it is drawn/.test(stale.error))
+    const refused = async (input: Parameters<typeof hand>[1], error: RegExp | string) => {
+      const done = await hand(host, input)
+      assert.ok(!done.ok, JSON.stringify(input))
+      assert.match(done.error, typeof error === 'string' ? new RegExp(error) : error)
+    }
+    await refused({ ...at, file: 'stray.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ ...at, file: 'b.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'not written yet')
+    await refused({ ...at, file: '../a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ folder: '../x', file: 'a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
+    await refused({ ...at, element: { path: ['0'], tag: 'h1', said: '' }, edit: { kind: 'words', text: 'x' } }, 'No such edit')
+    await refused({ ...at, element: { path: [0], tag: 'p', said: 'Two' }, edit: { kind: 'script', text: 'x' } }, 'No such edit')
+    assert.equal(await readFile(join(folder, 'stray.html'), 'utf8'), page)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

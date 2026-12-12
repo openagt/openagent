@@ -7,7 +7,7 @@ import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, 
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
-import { Checkout, OpenFile, RunCalls } from './ToolCalls.js'
+import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
 /** What a reader gets of the chat's moving row: its words less their copy the band of light shows. */
 const shownText = (el: Element): string | null => {
@@ -90,6 +90,25 @@ describe('EventList conversation rows', () => {
     const boxes = screen.getAllByLabelText('Your message')
     expect(boxes).toHaveLength(2)
     expect(boxes[1]!.textContent).toBe('second')
+  })
+
+  test("a message a module sent for the person is drawn by the module in the chat (`chat.message`), the others as ever", () => {
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'make the cart page' } },
+      { kind: 'driver', event: { type: 'text', text: 'done' } },
+      { kind: 'driver', event: { type: 'steered', text: 'Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder' } },
+    ]
+    const Row = ({ text }: { text: string }) => <p>Asked in a design: {text.split('\n')[2]}</p>
+    const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent: text => text.startsWith('Ana commented on the design'), View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
+    rendered(
+      <ModulesContext.Provider value={modules}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+          <EventList events={events} stick={false} />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getByText('Asked in a design: > Bolder')).toBeTruthy()
+    expect(screen.getAllByLabelText('Your message').map(box => box.textContent)).toEqual(['make the cart page'])
   })
 
   test('a prompt is a grey box on the right, and neither it nor the reply wears a label', () => {

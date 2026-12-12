@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { DesignRead } from '../../src/design.js'
 import { filterDesigns, statusCounts, type ProjectDesign } from './list.js'
-import { designPath, routeOf } from './route.js'
+import { commentPath, designPath, routeOf } from './route.js'
 import { askedWords, boardsWords, writingBoard } from './words.js'
 import { designsPut } from '../CallCards.js'
 
@@ -33,6 +33,9 @@ describe('a design in words', () => {
     expect(routeOf('p', ['session', 'run-1', '2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf(null, ['2026-12-11_cart'])).toEqual({ view: 'unknown' })
     expect(routeOf('p', ['nope'])).toEqual({ view: 'unknown' })
+    // A design open on one of its comments.
+    expect(routeOf('p', commentPath('2026-12-11_cart', 'cabc12'))).toEqual({ view: 'design', projectId: 'p', folder: '2026-12-11_cart', comment: 'cabc12' })
+    expect(routeOf('p', ['2026-12-11_cart', '../x'])).toEqual({ view: 'unknown' })
   })
 
   test('the filters keep a status, and the search finds a design by its title, who asked and its session', () => {

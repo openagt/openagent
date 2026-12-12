@@ -1,7 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
-import { statusWords } from '../src/design.js'
+import { madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
 import { designPath } from './lib/route.js'
@@ -27,7 +27,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
     async () => {
       const each = await Promise.all(projects.map(async project => ({ project, read: await projectDesigns(host, project) })))
       return {
-        designs: each.flatMap(({ read }) => read.designs).sort((a, b) => (b.design?.made ?? b.folder).localeCompare(a.design?.made ?? a.folder)),
+        designs: each.flatMap(({ read }) => read.designs).sort((a, b) => madeOf(b).localeCompare(madeOf(a)) || b.folder.localeCompare(a.folder)),
         sessions: Object.assign({}, ...each.map(({ read }) => read.sessions)),
         errors: each.flatMap(({ project, read }) => (read.error !== undefined ? [{ projectName: project.name, error: read.error }] : [])),
       }

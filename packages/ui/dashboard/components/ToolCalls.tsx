@@ -647,6 +647,33 @@ function CallCards({ calls }: { calls: readonly ({ type: 'action' } & Call)[] })
 }
 
 /**
+ * A person's message, as the module that sent it for them draws it (`chat.message`): a comment on
+ * a design, say, as one short row in place of everything the agent was sent. Any other message,
+ * and every one where no run is known, is drawn as every message is (`children`).
+ */
+export function ModuleMessage({ text, at, children }: { text: string; at?: string | undefined; children: ReactNode }) {
+  const run = useContext(CallRun)
+  const views = useViewsAt('chat.message', run?.projectId)
+  const view = run ? views.find(each => claims(each.sent, text)) : undefined
+  if (!run || !view) return <>{children}</>
+  const View = view.View
+  return (
+    <ModuleSlot package={view.package} label="message in the chat">
+      <View {...run} text={text} {...(at !== undefined ? { at } : {})} />
+    </ModuleSlot>
+  )
+}
+
+/** Whether a module says a message is its own; one that fails to say has none. */
+function claims(sent: (text: string) => boolean, text: string): boolean {
+  try {
+    return sent(text) === true
+  } catch {
+    return false
+  }
+}
+
+/**
  * An image a call read or made, as the chat shows it: where the page loads it, its file's name,
  * and what opens its file beside the chat, for a file of the run's checkout where a pane shows those.
  */

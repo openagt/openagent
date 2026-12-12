@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boardSays, MAX_STATE, pickedElement, withBridge } from './bridge.js'
+import { boardSays, handOf, MAX_STATE, pickedElement, withBridge } from './bridge.js'
 
 test('the bridge goes first in the head, after the doctype, so the page keeps its mode and its scripts find designs.state', () => {
   const page = '<!doctype html><html><head><title>x</title></head><body></body></html>'
@@ -25,4 +25,20 @@ test("what a board says is checked, a frame's message being anyone's", () => {
   assert.deepEqual(boardSays({ designs: 'at', ask: 3, element: 'nope' }), { designs: 'at', ask: 3, element: null })
   for (const wrong of [null, 'state', {}, { designs: 'state', state: 1 }, { designs: 'size', w: Infinity, h: 1 }, { designs: 'at' }, { designs: 'open', url: 'x' }]) assert.equal(boardSays(wrong), undefined, JSON.stringify(wrong))
   assert.deepEqual(pickedElement({ label: 'p', selector: 'p', rect: { x: 'a' } }), { label: 'p', selector: 'p', rect: { x: 0, y: 0, w: 0, h: 0 } })
+})
+
+test("what a board says of an element for editing it by hand is checked too: its path numbers, its looks the ones the panel shows", () => {
+  const element = { label: 'h1 · Pay', selector: 'h1', rect: { x: 1, y: 2, w: 3, h: 4 } }
+  const hand = { path: [0, 2], tag: 'h1', words: true, said: 'Pay', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', position: 'fixed', padding: 4 } }
+  assert.deepEqual(boardSays({ designs: 'at', ask: 1, element, hand, edit: true }), { designs: 'at', ask: 1, element, hand: { ...hand, looks: { color: 'rgb(255, 0, 0)' } }, edit: true })
+  assert.deepEqual(boardSays({ designs: 'at', ask: 1, element, hand: { ...hand, path: [0, '2'] }, edit: 'yes' }), { designs: 'at', ask: 1, element })
+  for (const wrong of [null, {}, { ...hand, path: [] }, { ...hand, path: [-1] }, { ...hand, tag: 'h1 onload=x' }, { ...hand, said: 1 }, { ...hand, css: null }]) assert.equal(handOf(wrong), undefined, JSON.stringify(wrong))
+  assert.equal(handOf({ ...hand, words: 'yes' })?.words, false)
+  // Where a dragged element would go, and the words typed over in one.
+  assert.deepEqual(boardSays({ designs: 'place', ask: 2, to: 1.4, line: { x: 0, y: 10, w: 100, h: 3 } }), { designs: 'place', ask: 2, to: 1, line: { x: 0, y: 10, w: 100, h: 3 } })
+  assert.deepEqual(boardSays({ designs: 'place', ask: 2, to: -3, line: { x: 'a' } }), { designs: 'place', ask: 2, to: 0, line: null })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 'New words' }), { designs: 'words', path: [0, 1], text: 'New words' })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 5 }), { designs: 'words', path: [0, 1] })
+  assert.equal(boardSays({ designs: 'words', path: 'body', text: 'x' }), undefined)
+  assert.equal(boardSays({ designs: 'place', ask: 2 }), undefined)
 })

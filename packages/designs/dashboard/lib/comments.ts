@@ -1,21 +1,27 @@
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { Comment } from '../../src/thread.js'
+import type { HandEdit, HandTarget } from '../../src/hand.js'
+import type { Comment, SeenComment } from '../../src/thread.js'
 import type { NewComment } from '../../src/server.js'
 import { designsClient } from './client.js'
 
 // A design's comments as a page reads them, and how one is sent: an ask goes to the session that
 // made the design, which the server wakes; when that session is gone, the page starts a new one
-// with it, as a person's press starts a run, and notes on the comment that it went there.
+// with it, as a person's press starts a run, and notes on the comment that it went there. An
+// answer of the agent's is undone, or asked again a different way, through the same server; and
+// so is an edit made in a board by hand written into the board's file.
 
 /** What sending a comment or a reply came to: the comment as written, and where it went or why it did not. */
 export type Sent = { ok: true; comment: Comment; session?: string; warning?: string } | { ok: false; error: string }
+
+/** What resolving, editing or deleting a comment came to. */
+export type Changed = { ok: true } | { ok: false; error: string }
 
 /** How often a design's comments are read again: often, so the agent's answer shows as it comes. */
 const READ_EVERY_MS = 3_000
 
 export function useComments(host: ModuleHost, projectId: string, folder: string) {
   const client = designsClient(host)
-  const { value: comments, reload } = usePolled<Comment[]>(() => client.comments(projectId, { folder }), [], READ_EVERY_MS, [projectId, folder], { remember: `designs:comments:${projectId}:${folder}` })
+  const { value: comments, state, reload } = usePolled<SeenComment[]>(() => client.comments(projectId, { folder }), [], READ_EVERY_MS, [projectId, folder], { remember: `designs:comments:${projectId}:${folder}` })
 
   /** Where a comment went once the server sent it, or the session the page starts for it. */
   const landed = async (result: Awaited<ReturnType<typeof client.comment>>): Promise<Sent> => {
@@ -34,10 +40,32 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     return sent
   }
 
+  /** A change of one thread, then the comments read again, so it shows at once. */
+  const changed = async (change: Promise<{ ok: true } | { ok: false; error: string }>): Promise<Changed> => {
+    const result = await change
+    if (!result.ok) return result
+    await reload()
+    return { ok: true }
+  }
+
   return {
     comments,
+    /** The comments are this OpenAgent's answer of now, not yet unread, nor an earlier visit's. */
+    read: state === 'fresh',
     reload,
     send: async (comment: Omit<NewComment, 'folder'>): Promise<Sent> => landed(await client.comment(projectId, { folder, ...comment })),
     reply: async (id: string, text: string): Promise<Sent> => landed(await client.reply(projectId, { folder, id, text })),
+    /** Resolve a thread, or open it again. */
+    resolve: (id: string, resolved: boolean): Promise<Changed> => changed(client.resolve(projectId, { folder, id, resolved })),
+    /** Change a comment's words. */
+    edit: (id: string, text: string): Promise<Changed> => changed(client.edit(projectId, { folder, id, text })),
+    /** Delete a comment and its thread. */
+    remove: (id: string): Promise<Changed> => changed(client.remove(projectId, { folder, id })),
+    /** Undo the agent's answer at `reply` of a thread's replies: the boards go back as they were before its ask. Or take that undo back. */
+    undo: (id: string, reply: number, undone: boolean): Promise<Changed> => changed(client.undo(projectId, { folder, id, reply, undone })),
+    /** Ask the agent for a different try at a thread's last ask. */
+    rethink: async (id: string): Promise<Sent> => landed(await client.rethink(projectId, { folder, id })),
+    /** Write an edit made in a board by hand into the board's file. */
+    hand: (file: string, element: HandTarget, edit: HandEdit) => client.hand(projectId, { folder, file, element, edit }),
   }
 }
