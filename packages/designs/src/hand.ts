@@ -24,8 +24,8 @@ export interface HandTarget {
   said: string
 }
 
-/** One edit by hand: an element's words, its own CSS (its `style`), or its place among the children of its parent. */
-export type HandEdit = { kind: 'words'; text: string } | { kind: 'style'; css: string } | { kind: 'move'; to: number }
+/** One edit by hand: an element's words, its own CSS (its `style`), its place among the children of its parent, or a link's address (its `href`). */
+export type HandEdit = { kind: 'words'; text: string } | { kind: 'style'; css: string } | { kind: 'move'; to: number } | { kind: 'link'; href: string }
 
 /** How much of an element's words tell it from another. */
 export const SAID_LENGTH = 300
@@ -51,6 +51,8 @@ export function handEditOf(value: unknown): HandEdit | undefined {
   if (raw['kind'] === 'words' && typeof raw['text'] === 'string' && raw['text'].length <= MAX_EDIT) return { kind: 'words', text: raw['text'] }
   if (raw['kind'] === 'style' && typeof raw['css'] === 'string' && raw['css'].length <= MAX_EDIT) return { kind: 'style', css: raw['css'] }
   if (raw['kind'] === 'move' && typeof raw['to'] === 'number' && Number.isInteger(raw['to']) && raw['to'] >= 0) return { kind: 'move', to: raw['to'] }
+  // No script for an address: the board is the agent's page, not a way to run what a link says.
+  if (raw['kind'] === 'link' && typeof raw['href'] === 'string' && raw['href'].length <= 2_000 && !/^\s*javascript:/i.test(raw['href'])) return { kind: 'link', href: raw['href'].trim() }
   return undefined
 }
 
@@ -94,14 +96,10 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
     const text = edit.text.split('\n').map(escapeText).join('<br>')
     return html.slice(0, at.startTag!.endOffset) + text + html.slice(at.endTag ? at.endTag.startOffset : at.endOffset)
   }
-  if (edit.kind === 'style') {
-    const css = edit.css.replace(/\s+/g, ' ').trim()
-    const was = at.attrs?.['style']
-    if (was) return html.slice(0, css === '' ? trimBefore(html, was.startOffset) : was.startOffset) + (css === '' ? '' : `style="${escapeAttr(css)}"`) + html.slice(was.endOffset)
-    if (css === '') return html
-    // After the tag's name, before its other attributes.
-    const after = at.startTag!.startOffset + 1 + element.tagName.length
-    return `${html.slice(0, after)} style="${escapeAttr(css)}"${html.slice(after)}`
+  if (edit.kind === 'style') return withAttribute(html, element, 'style', edit.css.replace(/\s+/g, ' ').trim())
+  if (edit.kind === 'link') {
+    if (element.tagName !== 'a') throw new DesignError('Only a link takes an address: pick the link itself.')
+    return withAttribute(html, element, 'href', edit.href)
   }
   // Its place among its parent's elements: their texts change places, what stands between them stays where it is.
   const siblings = elements(parent)
@@ -120,6 +118,17 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
     end = here.endOffset
   })
   return out + html.slice(end)
+}
+
+/** A board's HTML with one attribute of an element set, in the place it had, else after the tag's name; an empty value takes it away. */
+function withAttribute(html: string, element: Element, name: string, value: string): string {
+  const at = element.sourceCodeLocation!
+  const was = at.attrs?.[name]
+  if (was) return html.slice(0, value === '' ? trimBefore(html, was.startOffset) : was.startOffset) + (value === '' ? '' : `${name}="${escapeAttr(value)}"`) + html.slice(was.endOffset)
+  if (value === '') return html
+  // After the tag's name, before its other attributes.
+  const after = at.startTag!.startOffset + 1 + element.tagName.length
+  return `${html.slice(0, after)} ${name}="${escapeAttr(value)}"${html.slice(after)}`
 }
 
 /** Where the spaces before `offset` start: an attribute taken out takes the space before it. */

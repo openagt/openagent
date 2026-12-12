@@ -1,30 +1,21 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Check, ChevronDown, MessageSquarePlus, Trash2 } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import { ChevronDown, MessageSquarePlus, Trash2 } from 'lucide-react'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import { MARK_COLOURS, type DashStyle } from '../src/thread.js'
 
 // The small bars of the canvas's drawing, as claude.ai's canvas has them: over the toolbar while
-// the pen or a shape is the tool, how it draws (its colour, width and line); and over what is
-// selected, what to do with it: a drawing's colour, width and line, delete it, and the bubble that
-// opens a comment on it; an element or a board, the bubble alone.
+// the pen or a shape is the tool, how it draws (its colour, its width, its line); and over a drawing
+// selected, its colour, its stroke (its line and its width), the bubble that opens a comment on it,
+// and delete. Over a board selected by its title, the bubble alone.
 
-export const COLOUR_NAMES: Record<string, string> = {
-  '#e5484d': 'Red',
-  '#f76b15': 'Orange',
-  '#f59e0b': 'Amber',
-  '#30a46c': 'Green',
-  '#3b82f6': 'Blue',
-  '#8e4ec6': 'Violet',
-  '#d6409f': 'Pink',
-  '#18181b': 'Ink',
-}
+/** The colours' names, by their values. */
+export const COLOUR_NAMES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(MARK_COLOURS).map(([name, value]) => [value, name]))
 
-/** The widths a mark is drawn in, as wide on the screen as they say whatever the zoom: the board keeps them in its own pixels. */
-export const WIDTHS = [
-  { label: 'Thin', px: 2 },
-  { label: 'Medium', px: 4 },
-  { label: 'Thick', px: 8 },
-] as const
+/** The widths a mark is drawn in, as wide on the screen as they say, whatever the zoom. */
+export const WIDTHS = [1, 2, 4, 8] as const
+
+/** The width a mark is drawn in unless another is picked: thin. */
+export const WIDTH = 2
 
 /** The lines a mark is drawn with: solid, said by no style. */
 const LINES: readonly { style: DashStyle | undefined; label: string; dashes?: string }[] = [
@@ -35,7 +26,7 @@ const LINES: readonly { style: DashStyle | undefined; label: string; dashes?: st
 
 const BAR = 'flex items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline'
 
-/** How a mark is drawn, as a bar chooses it: its colour, its width (by its place in WIDTHS), its line. */
+/** How a mark is drawn, as a bar chooses it: its colour, its width in pixels on the screen, its line. */
 export interface Look {
   colour: string
   width: number
@@ -45,16 +36,16 @@ export interface Look {
   onStyle: (style: DashStyle | undefined) => void
 }
 
-const Swatch = ({ colour }: { colour: string }) => <span aria-hidden className="size-3.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: colour }} />
+const Swatch = ({ colour }: { colour: string }) => <span aria-hidden className="size-3.5 shrink-0 rounded-full ring-1 ring-foreground/30" style={{ backgroundColor: colour }} />
 
-const Line = ({ dashes }: { dashes?: string | undefined }) => (
-  <svg aria-hidden width="18" height="4" className="shrink-0">
-    <line x1="2" y1="2" x2="16" y2="2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={dashes} />
+const Line = ({ dashes, width = 2 }: { dashes?: string | undefined; width?: number }) => (
+  <svg aria-hidden width="18" height="10" className="shrink-0">
+    <line x1="2" y1="5" x2="16" y2="5" stroke="currentColor" strokeWidth={Math.min(width, 6)} strokeLinecap="round" strokeDasharray={dashes} />
   </svg>
 )
 
 /** A press that opens a list to choose from, its choice shown on it. */
-function ListPress({ label, shown, children }: { label: string; shown: ReactNode; children: ReactNode }) {
+function ListPress({ label, shown, side = 'top', children }: { label: string; shown: ReactNode; side?: 'top' | 'bottom' | undefined; children: ReactNode }) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -64,101 +55,129 @@ function ListPress({ label, shown, children }: { label: string; shown: ReactNode
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent side="top" align="center" className="min-w-36">
+      <DropdownMenuContent side={side} align="center" className="min-w-36">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
-function Looks({ colour, width, style, onColour, onWidth, onStyle }: Look) {
+/** The colour, from the named ones, the one drawn with ticked. */
+function ColourPress({ colour, onColour, side }: Pick<Look, 'colour' | 'onColour'> & { side?: 'top' | 'bottom' }) {
   return (
-    <>
-      <ListPress label={`Colour: ${COLOUR_NAMES[colour] ?? colour}`} shown={<Swatch colour={colour} />}>
-        <DropdownMenuRadioGroup value={colour} onValueChange={(to: string) => onColour(to)}>
-          {MARK_COLOURS.map(each => (
-            <DropdownMenuRadioItem key={each} value={each}>
-              <Swatch colour={each} />
-              <span className="flex-1">{COLOUR_NAMES[each]}</span>
-              {each === colour && <Check aria-hidden className="size-3.5" />}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </ListPress>
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
-      <div role="radiogroup" aria-label="Width" className="flex items-center gap-0.5">
-        {WIDTHS.map((each, at) => (
-          <Tooltip key={each.label}>
-            <TooltipTrigger
-              render={<button type="button" role="radio" aria-checked={width === at} aria-label={each.label} onClick={() => onWidth(at)} className={cn('focus-ring flex size-7 items-center justify-center rounded-md hover:bg-accent', width === at && 'bg-accent')} />}
-            >
-              <span aria-hidden className="w-4 rounded-full bg-foreground" style={{ height: each.px }} />
-            </TooltipTrigger>
-            <TooltipContent>{each.label}</TooltipContent>
-          </Tooltip>
+    <ListPress label={`Colour: ${COLOUR_NAMES[colour] ?? colour}`} shown={<Swatch colour={colour} />} side={side}>
+      <DropdownMenuRadioGroup value={colour} onValueChange={(to: string) => onColour(to)}>
+        {Object.entries(MARK_COLOURS).map(([name, value]) => (
+          <DropdownMenuRadioItem key={value} value={value}>
+            <Swatch colour={value} />
+            <span className="flex-1">{name}</span>
+            <MenuTick on={value === colour} />
+          </DropdownMenuRadioItem>
         ))}
-      </div>
-      <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
-      <ListPress label={`Line: ${LINES.find(each => each.style === style)?.label ?? 'Solid'}`} shown={<Line dashes={LINES.find(each => each.style === style)?.dashes} />}>
+      </DropdownMenuRadioGroup>
+    </ListPress>
+  )
+}
+
+const lineOf = (style: DashStyle | undefined) => LINES.find(each => each.style === style) ?? LINES[0]!
+
+/** The line's look and its width, in one list. */
+function StrokePress({ width, style, onWidth, onStyle, side }: Pick<Look, 'width' | 'style' | 'onWidth' | 'onStyle'> & { side?: 'top' | 'bottom' }) {
+  return (
+    <ListPress label={`Stroke: ${lineOf(style).label}, ${width} px`} shown={<Line dashes={lineOf(style).dashes} width={width} />} side={side}>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Line</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={style ?? 'solid'} onValueChange={(to: string) => onStyle(to === 'solid' ? undefined : (to as DashStyle))}>
           {LINES.map(each => (
             <DropdownMenuRadioItem key={each.label} value={each.style ?? 'solid'}>
               <Line dashes={each.dashes} />
               <span className="flex-1">{each.label}</span>
-              {each.style === style && <Check aria-hidden className="size-3.5" />}
+              <MenuTick on={each.style === style} />
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Width</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={String(width)} onValueChange={(to: string) => onWidth(Number(to))}>
+          {WIDTHS.map(each => (
+            <DropdownMenuRadioItem key={each} value={String(each)}>
+              <Line width={each} />
+              <span className="flex-1 tabular-nums">{each} px</span>
+              <MenuTick on={each === width} />
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+    </ListPress>
+  )
+}
+
+const Divider = () => <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
+
+/** The pen's or a shape's colour, width and line, just above the toolbar while it is the tool. */
+export function ToolOptions({ colour, width, style, onColour, onWidth, onStyle }: Look) {
+  return (
+    <div data-canvas-tools role="toolbar" aria-label="Drawing" className={cn(BAR, 'absolute bottom-16 left-1/2 -translate-x-1/2 cursor-default')}>
+      <ColourPress colour={colour} onColour={onColour} />
+      <Divider />
+      <div role="radiogroup" aria-label="Width" className="flex items-center gap-0.5">
+        {WIDTHS.map(each => (
+          <Tooltip key={each}>
+            <TooltipTrigger render={<button type="button" role="radio" aria-checked={width === each} aria-label={`${each} px`} onClick={() => onWidth(each)} className={cn('focus-ring flex size-7 items-center justify-center rounded-md hover:bg-accent', width === each && 'bg-accent')} />}>
+              <span aria-hidden className="w-4 rounded-full bg-foreground" style={{ height: each }} />
+            </TooltipTrigger>
+            <TooltipContent>{each} px</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+      <Divider />
+      <ListPress label={`Line: ${lineOf(style).label}`} shown={<Line dashes={lineOf(style).dashes} />}>
+        <DropdownMenuRadioGroup value={style ?? 'solid'} onValueChange={(to: string) => onStyle(to === 'solid' ? undefined : (to as DashStyle))}>
+          {LINES.map(each => (
+            <DropdownMenuRadioItem key={each.label} value={each.style ?? 'solid'}>
+              <Line dashes={each.dashes} />
+              <span className="flex-1">{each.label}</span>
+              <MenuTick on={each.style === style} />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </ListPress>
-    </>
-  )
-}
-
-/** The pen's or a shape's colour, width and line, just above the toolbar while it is the tool. */
-export function ToolOptions(look: Look) {
-  return (
-    <div data-canvas-tools role="toolbar" aria-label="Drawing" className={cn(BAR, 'absolute bottom-16 left-1/2 -translate-x-1/2 cursor-default')}>
-      <Looks {...look} />
     </div>
   )
 }
 
-/** The width in WIDTHS nearest to `width` of a board's pixels, drawn at `scale`. */
-export function nearestWidth(width: number, scale: number): number {
-  const shown = width * scale
-  let best = 0
-  WIDTHS.forEach((each, at) => {
-    if (Math.abs(each.px - shown) < Math.abs(WIDTHS[best]!.px - shown)) best = at
-  })
-  return best
+/** The bar over a drawing selected: its colour, its stroke, the bubble, delete. Under the drawing (`below`), its lists open downward. */
+export function DrawingBar({ style, below, look, onDelete, onComment }: { style: CSSProperties; below: boolean; look: Look; onDelete: () => void; onComment: () => void }) {
+  const side = below ? 'bottom' : 'top'
+  return (
+    <div data-canvas-tools data-selection-bar role="toolbar" aria-label="Drawing: what to do" onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 cursor-default', !below && '-translate-y-full')} style={style}>
+      <ColourPress colour={look.colour} onColour={look.onColour} side={side} />
+      <StrokePress width={look.width} style={look.style} onWidth={look.onWidth} onStyle={look.onStyle} side={side} />
+      <Divider />
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Comment" onClick={onComment} />}>
+          <MessageSquarePlus aria-hidden className="size-4" />
+        </TooltipTrigger>
+        <TooltipContent>Comment, or ask the agent</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={onDelete} />}>
+          <Trash2 aria-hidden className="size-4" />
+        </TooltipTrigger>
+        <TooltipContent>
+          Delete <kbd className="ml-1 font-sans text-muted-foreground">⌫</kbd>
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  )
 }
 
-/**
- * The bar over what is selected: a drawing's colour, width and line and its delete, then the
- * bubble, which opens a comment on it; an element or a board has the bubble alone.
- */
-export function SelectionBar({ style, look, onDelete, onComment, what }: { style: CSSProperties; look?: Look | undefined; onDelete?: () => void; onComment: () => void; what: string }) {
+/** The bar over a whole board, selected by its title: the bubble, which opens a comment on it. */
+export function SelectionBar({ style, onComment, what }: { style: CSSProperties; onComment: () => void; what: string }) {
   return (
     <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`${what}: what to do`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
-      {look && (
-        <>
-          <Looks {...look} />
-          <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
-        </>
-      )}
-      {onDelete && (
-        <>
-          <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={onDelete} />}>
-              <Trash2 aria-hidden className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent>
-              Delete <kbd className="ml-1 font-sans text-muted-foreground">⌫</kbd>
-            </TooltipContent>
-          </Tooltip>
-          <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
-        </>
-      )}
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Comment" onClick={onComment} />}>
           <MessageSquarePlus aria-hidden className="size-4" />

@@ -20,7 +20,7 @@ import {
   type UiPaneProps,
 } from '@openagt/ui/module'
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
-import { CommentCard } from './CommentCard.js'
+import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
@@ -29,10 +29,11 @@ import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
+import { showDesign, useShownDesign } from './lib/shown.js'
 import { statusTone, writingBoard } from './lib/words.js'
 
 // The Designs tab beside a session's chat: the designs the session made, live as its agent writes
-// them, the newest shown, on the same canvas as Designs has, a board being written ringed; the
+// them, the newest shown (or the one whose card in the chat was clicked), on the same canvas as Designs has, a board being written ringed; the
 // others a pick away in the title; and "Open in Designs". On a project's own page, the way to the
 // Designs page.
 
@@ -60,7 +61,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
     [projectId, agentId, activity],
     { remember: `designs:pane:${projectId}:${agentId}` },
   )
-  const [picked, setPicked] = useState<string | undefined>(undefined)
+  const picked = useShownDesign(projectId, agentId)
   const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
@@ -69,7 +70,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneTitle>
-        <DesignPicker designs={designs} shown={shown} onPick={setPicked} />
+        <DesignPicker designs={designs} shown={shown} onPick={folder => showDesign(projectId, agentId, folder)} />
       </PaneTitle>
       <PaneActions>
         <a
@@ -90,7 +91,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   )
 }
 
-/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread over the canvas. */
+/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread beside it. */
 function PaneCanvas({ projectId, read, design, working }: { projectId: string; read: DesignRead; design: Design; working: boolean }) {
   const host = useModuleHost()
   const thread = useComments(host, projectId, read.folder)
@@ -100,6 +101,11 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
   const [states, setStates] = useState<Record<string, string>>({})
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const open = thread.comments.find(comment => comment.id === focused)
+  // The list of comments open over the canvas, which it lists and the canvas pins, and whether it pins any.
+  const [listed, setListed] = useState(false)
+  const [shown, setShown] = useState<Shown>('open')
+  const [pins, setPins] = useState(true)
+  const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
     <div className="relative flex min-h-0 flex-1">
       <DesignCanvas
@@ -109,9 +115,13 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         writing={working ? writingBoard(read)?.file : undefined}
         fitKey={read.folder}
         comments={thread.comments}
+        pins={pins ? thread.comments.filter(comment => keeps(shown, comment)).map(comment => comment.id) : []}
         people={people}
         focused={focused}
         onFocus={setFocused}
+        read={thread.read}
+        onReply={thread.reply}
+        presses={presses}
         states={open?.board !== undefined && open.state !== undefined ? { ...states, [open.board]: open.state } : states}
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
@@ -120,18 +130,24 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         room={room}
         className="flex-1"
       />
-      {open && (
-        <div className="absolute top-2 right-2 left-2 z-20 max-h-[calc(100%-5rem)] overflow-y-auto sm:left-auto sm:w-80">
-          <CommentCard
-            comment={open}
-            design={design}
-            people={people}
-            open
-            onOpen={() => setFocused(undefined)}
-            onReply={text => thread.reply(open.id, text)}
-            presses={{ onResolve: resolved => thread.resolve(open.id, resolved), onEdit: text => thread.edit(open.id, text), onDelete: () => thread.remove(open.id), onUndo: (reply, undone) => thread.undo(open.id, reply, undone), onRethink: () => thread.rethink(open.id) }}
-          />
-        </div>
+      <PaneActions>
+        <CommentsMenu compact comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />
+      </PaneActions>
+      {listed && (
+        <CommentsList
+          comments={thread.comments}
+          design={design}
+          people={people}
+          open={focused}
+          shown={shown}
+          onShown={setShown}
+          onOpen={id => {
+            setFocused(id)
+            setListed(false)
+          }}
+          onResolve={thread.resolve}
+          onClose={() => setListed(false)}
+        />
       )}
     </div>
   )

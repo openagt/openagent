@@ -120,11 +120,11 @@ test('an ask goes to the session that made the design, waking it, a picture with
     assert.equal(said.at(-1)![0], 'fresh', 'the thread goes on with the session that took it up')
 
     assert.deepEqual(await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'z.html', marks: [], at: [0, 0], text: 'x' }), { ok: false, error: 'No such board.' })
-    // A note may stand on the canvas beside the boards; an ask is about a board.
+    // A note may stand on the canvas beside the boards, with what was drawn there in the canvas's pixels; an ask is about a board.
     const beside = await comment(host, { folder: '2026-12-10_pay', kind: 'note', marks: [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [9, 9] }], at: [-200, 40], text: 'Room for a fourth option here' })
     assert.ok(beside.ok)
     assert.equal(beside.ok && beside.comment.board, undefined)
-    assert.deepEqual(beside.ok && [beside.comment.at, beside.comment.marks], [[-200, 40], []])
+    assert.deepEqual(beside.ok && [beside.comment.at, beside.comment.marks], [[-200, 40], [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [9, 9] }]])
     assert.deepEqual(await comment(host, { folder: '2026-12-10_pay', kind: 'ask', marks: [], at: [0, 0], text: 'x' }), { ok: false, error: 'No such board.' })
     assert.equal((await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: '  ' })).ok, false)
   } finally {

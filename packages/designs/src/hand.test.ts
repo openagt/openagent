@@ -40,6 +40,14 @@ test("an element's own CSS is written as its style: changed, added, or taken awa
   assert.equal(handEdit(BOARD, h1, { kind: 'style', css: '' }), BOARD)
 })
 
+test("a link's address is written as its href; another element takes none", () => {
+  assert.equal(handEdit(BOARD, link, { kind: 'link', href: '/menu?a=1&b="2"' }), BOARD.replace('href="#"', 'href="/menu?a=1&amp;b=&quot;2&quot;"'))
+  assert.equal(handEdit(BOARD.replace(' href="#"', ''), link, { kind: 'link', href: '#menu' }), BOARD.replace('<a class="btn" href="#"', '<a href="#menu" class="btn"'))
+  assert.throws(() => handEdit(BOARD, h1, { kind: 'link', href: '#x' }), /Only a link takes an address/)
+  assert.deepEqual(handEditOf({ kind: 'link', href: ' #menu ' }), { kind: 'link', href: '#menu' })
+  assert.equal(handEditOf({ kind: 'link', href: 'JavaScript:alert(1)' }), undefined)
+})
+
 test('an element is moved among the children of its parent: their texts change places, the rest stays', () => {
   const moved = handEdit(BOARD, { path: [1, 2], tag: 'li', said: 'Three' }, { kind: 'move', to: 0 })
   assert.equal(moved, BOARD.replace('<li>One\n    <li>Two <b>bold</b>\n    <li>Three\n  ', '<li>Three\n  <li>One\n    <li>Two <b>bold</b>\n    '))

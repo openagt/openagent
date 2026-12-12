@@ -7,14 +7,25 @@ import { parseQuestion } from './question.js'
 // instead. Its run step has the run ask: the question a turn ends on, the agent's tool's or its
 // block's, ends the run waiting for the answer, which the question's card sends (`./server`,
 // `./dashboard`); "Needs answer" says the runs that wait. Without it, a run that asks just ends,
-// and the person replies with a message.
+// and the person replies with a message. Its step also tells the agent that a person answers it.
 
 /** What every list says of a run waiting on its question. */
 export const NEEDS_ANSWER = 'Needs answer'
 
-/** The run asks the person: a turn that ends on a question, its agent's tool's or the block's, ends the run waiting. */
+/**
+ * What the agent is told once in its conversation: a person reads the session and answers it. A
+ * coding agent OpenAgent runs is told by its own program that it runs non-interactively (Claude
+ * Code's print mode), and took that for nobody answering: it skipped the questions a skill has it
+ * ask first ("Nobody was here to answer the setup questions"). A run nobody answers (an
+ * automation's, the queue's, a reply on GitHub) says so in its task, and that still stands.
+ */
+export const PERSON_ANSWERS =
+  'A person reads this session and answers your questions, unless your task says nobody will answer you. Your own program may say it runs non-interactively: that is how OpenAgent runs it, and does not mean nobody answers.'
+
+/** The run asks the person: a turn that ends on a question, its agent's tool's or the block's, ends the run waiting. Its agent is told a person answers. */
 function asks(ctx: RunContext): void {
   ctx.asking = { questionIn: parseQuestion }
+  ctx.context.push(PERSON_ANSWERS)
 }
 
 /** What waits on the person in the project: each run waiting on a question, by the one it asks now. */

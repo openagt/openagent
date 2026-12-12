@@ -16,8 +16,8 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
-import type { ToolStep } from '../lib/tool-calls.js'
+import { BackgroundLine, CallCards, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
+import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
 import {
@@ -124,6 +124,8 @@ interface ChatOfRows {
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
+  /** The rows of the turn the agent works on now: the modules' cards under their steps say so. */
+  goingOn: ReadonlySet<RunEvent>
 }
 
 /**
@@ -132,7 +134,7 @@ interface ChatOfRows {
  * words (`words`), else the terminal's. `message`: the row's text, when it is a message; `own`, the person's;
  * `answer`, the answer it was; `answeredHere`, the answer just given in its question's place.
  */
-function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
+function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
   if (answer) return <Answer {...answer} sent={sentWith(e, true)} />
   if (answeredHere) return <Answer {...answeredHere} />
@@ -149,16 +151,17 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
   if (restart) return <RestartCard stop={restart} hover={stoppedHover({ openagent: 'restart' }, e.at)} />
   if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
   if (message !== null) {
-    // The agent's reply, shown whole, and the last of a finished turn with its footer.
-    if (!footer) return <Reply text={message} images={replyImages(e)} />
+    // The agent's reply, shown whole, and the last of a finished turn with what its folded steps made and its footer.
+    if (!footer && !cards) return <Reply text={message} images={replyImages(e)} />
     return (
       <div className="group/reply flex min-w-0 flex-1 flex-col gap-1.5">
         <Reply text={message} images={replyImages(e)} />
+        {cards}
         {footer}
       </div>
     )
   }
-  if (steps) return <ToolCalls steps={steps} />
+  if (steps) return <ToolCalls steps={steps} live={chat.goingOn.has(e)} />
   if (choiceRow?.passed) return <PassedChoice choice={choiceRow.choice} footer={footer} />
   if (choiceRow && choiceRow.pick === undefined && chat.asks) {
     // The question the agent waits on, answered here, under what it said.
@@ -487,9 +490,19 @@ export function EventList({
     )
   }
   const behindFold = new Set(folds.filter(isFolded).flatMap(fold => [...fold.hidden]))
+  // A folded turn's answer has the modules' cards of the steps behind its line under it: what the
+  // turn made (a design) stays in sight with the answer, one click from its steps.
+  const foldedCalls = new Map<RunEvent, ({ type: 'action' } & Call)[]>()
+  for (const fold of folds) {
+    if (!isFolded(fold) || textOf(fold.last) === null) continue
+    const calls = [...fold.hidden].flatMap(e => (steps.get(e) ?? []).filter((step): step is { type: 'action' } & Call => step.type === 'action'))
+    if (calls.length > 0) foldedCalls.set(fold.last, calls)
+  }
   // The part going on has its line too, counting, where its fold's line will be: under the prompt,
   // or, once the agent was woken, before the first row it made since.
   const lastPrompt = working ? [...rows].reverse().find(isPrompt) : undefined
+  // The rows of the turn going on, from its prompt or since the agent was woken: what their steps made is new.
+  const goingOn = new Set(working ? rows.slice(lastPrompt !== undefined ? rows.indexOf(lastPrompt) + 1 : 0).filter(e => (parts.partOf.get(e) ?? 0) >= parts.live) : [])
   // Stop was pressed on the turn going on: the last row says so until its end, whatever the agent does or waits on meanwhile.
   const stopping = working ? stopPressed(events) : undefined
   const livePart = lastPrompt !== undefined && parts.partOf.has(lastPrompt) ? parts.live : 0
@@ -517,6 +530,7 @@ export function EventList({
     byOther,
     restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
+    goingOn,
   }
 
   return (
@@ -582,7 +596,7 @@ export function EventList({
                   {!foldedAt(i) && startedRows(i)}
                   {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
                   {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
-                    <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
+                    <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                     {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                         Code's has none: the column it takes would narrow a message being written as it lands. */}
                     {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (

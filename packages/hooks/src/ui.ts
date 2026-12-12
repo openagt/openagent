@@ -147,10 +147,18 @@ export interface UiPrChecksProps extends UiRunProps {
   pr: PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 }
 
-/** What a card under a row of a run's steps is given (`chat.call`): the run, and the command lines of the row that ran the card's command. */
+/**
+ * What a card under a row of a run's steps is given (`chat.call`): the run, the command lines of
+ * the row that ran the card's command, and whether the row is of the turn going on. A finished
+ * turn folded behind its line has its card under its answer, given the calls of all its steps.
+ */
 export interface UiCallProps extends UiRunProps {
   /** Each command line of the row that names the card's command, in the order run, with whether it failed. */
   calls: readonly { command: string; failed?: true }[]
+  /** The row is of the turn the agent works on now, not of one before: what it made is new to the person, to show beside the chat (`ModuleHost.openPane`). */
+  live?: true
+  /** Drawn under a folded turn's answer, for every step behind its line, rather than under one row of them: what the whole turn made or changed. */
+  answer?: true
 }
 
 /** What a module's own drawing of a message of a run's chat is given (`chat.message`): the run, the message as it was sent, and when. */

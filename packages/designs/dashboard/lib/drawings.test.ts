@@ -34,6 +34,15 @@ describe('the drawings of a design', () => {
     expect(a.current.all).toEqual([])
   })
 
+  test('a drawing on the canvas, beside the boards, is the room’s too, in no board’s view', () => {
+    const { a, b } = twoPages()
+    let id = ''
+    act(() => void (id = a.current.add({ mark: { ...LINE, from: [-300, -40] } })))
+    expect(b.current.all).toEqual([expect.objectContaining({ id, mark: { ...LINE, from: [-300, -40] }, by: 'ana' })])
+    expect(b.current.all[0]!.file).toBeUndefined()
+    expect(drawingOf('x', { at: 1, mark: LINE, state: 'dark', width: 390 }), 'a view is a board’s').toEqual({ id: 'x', at: 1, mark: LINE })
+  })
+
   test('a drag is one step of undo, each change of it going on from the last', () => {
     const { a } = twoPages()
     let id = ''
@@ -46,8 +55,9 @@ describe('the drawings of a design', () => {
   })
 
   test('what a page put in the room is drawn only as a drawing: a colour of ours, a board of the design’s, numbers', () => {
-    expect(drawingOf('x', { file: 'a.html', at: 1, mark: { ...LINE, colour: '"/><script>alert(1)</script>' } })!.mark.colour).toBe('#e5484d')
+    expect(drawingOf('x', { file: 'a.html', at: 1, mark: { ...LINE, colour: '"/><script>alert(1)</script>' } })!.mark.colour).toBe('#78716c')
     expect(drawingOf('x', { file: '../x.html', at: 1, mark: LINE })).toBeUndefined()
+    expect(drawingOf('x', { file: 7, at: 1, mark: LINE })).toBeUndefined()
     expect(drawingOf('x', { file: 'a.html', at: 1, mark: { kind: 'line', colour: '#3b82f6', from: ['0', 0], to: [1, 1] } })).toBeUndefined()
     expect(drawingOf('x', { file: 'a.html', mark: LINE }), 'no time').toBeUndefined()
     const doc = new Y.Doc()

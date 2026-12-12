@@ -103,14 +103,40 @@ export function pinAt(element: PickedElement | undefined, marks: readonly Mark[]
   return [Math.round(pressed[0]), Math.round(pressed[1])]
 }
 
+/** How tall a board's title row is on the screen, its icons with it. */
+export const TITLE_H = 20
+
 /**
- * Where a board's title goes, above it: 20px up, but never over the board above it, which a small
- * zoom leaves only a few pixels from it (the narrow session tab): there it sits tight under that board.
+ * Where a board's title row goes, above it: just above, so it never sits on the board; and never
+ * on the board above it, which a small zoom leaves only a few pixels from it (the narrow session
+ * tab): with no room for it there, none.
  */
-export function titleTop(placed: Placed, all: readonly Placed[]): number {
+export function titleTop(placed: Placed, all: readonly Placed[]): number | undefined {
+  const top = placed.top - TITLE_H - 2
   const above = all
     .filter(other => other !== placed && other.left < placed.left + placed.w * placed.scale && other.left + other.w * other.scale > placed.left && other.top < placed.top)
     .map(other => other.top + other.h * other.scale)
     .filter(bottom => bottom <= placed.top)
-  return Math.max(placed.top - 20, ...above.map(bottom => bottom + 2))
+  return above.some(bottom => bottom > top) ? undefined : top
+}
+
+/** A pin on the screen: whose, and where. */
+export interface PinAt {
+  id: string
+  x: number
+  y: number
+}
+
+/**
+ * Pins near one another on the screen, as one: each group is the pins within `gap` of its first,
+ * placed where its first is. A pin set apart (`alone`, the one open) is never in a group with others.
+ */
+export function pinGroups(pins: readonly PinAt[], gap: number, alone?: string): PinAt[][] {
+  const groups: PinAt[][] = []
+  for (const pin of pins) {
+    const near = pin.id === alone ? undefined : groups.find(group => group[0]!.id !== alone && Math.hypot(group[0]!.x - pin.x, group[0]!.y - pin.y) < gap)
+    if (near) near.push(pin)
+    else groups.push([pin])
+  }
+  return groups
 }

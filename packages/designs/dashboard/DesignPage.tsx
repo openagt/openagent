@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, History, Link2, MessageCircle } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Check, ChevronLeft, History, Link2 } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -19,11 +19,10 @@ import {
   type ModuleAgent,
 } from '@openagt/ui/module'
 import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/design.js'
-import { owed } from '../src/thread.js'
 import { AsksCard } from './AsksCard.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
-import { CommentsPanel, keeps, type Shown } from './CommentsPanel.js'
+import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
 import { sessionName, useAgent } from './lib/list.js'
@@ -41,10 +40,11 @@ const READ_EVERY_MS = 3_000
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
- * options, and Copy link. Comments opens the panel of its threads, whose menu says which are listed
- * and pinned on the canvas. An answer of the agent's that comes while the page is open shows in one
- * line at the canvas's corner, with Undo and "Rethink this"; the clock in the bar opens every ask
- * so far, each with its Undo. A link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
+ * options, and Copy link. Comments' menu shows all the comments in a list over the canvas (which
+ * says which it lists, and the canvas pins), hides their pins, or resolves them all; a comment opens
+ * as its thread beside its pin. An answer of the agent's that comes while the page is open is said at
+ * the canvas's foot, with Undo; the clock in the bar opens every ask so far, each with its Undo. A
+ * link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
  * agent's answers come. The boards' states are kept in the address, and the board shown alone or
  * selected, so Copy link opens the same view; an open comment shows its board in the state it was made on.
  */
@@ -75,9 +75,10 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     host.adjustPage(undefined, withBoardView(window.location.search, view))
   }
   const [focused, setFocused] = useState<string | undefined>(comment)
-  const [panel, setPanel] = useState(comment !== undefined)
+  // The list of comments is open over the canvas; the comment whose row is pointed at.
+  const [listed, setListed] = useState(false)
   const [lit, setLit] = useState<string | undefined>(undefined)
-  // Which comments the panel lists and the canvas pins, and whether it pins any.
+  // Which comments the list holds and the canvas pins, and whether it pins any.
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
   const focusedComment = thread.comments.find(comment => comment.id === focused)
@@ -89,23 +90,11 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     setStates(next)
     host.adjustPage(undefined, withStates(window.location.search, next))
   }
-  const focus = (id: string | undefined) => {
-    setFocused(id)
-    if (id !== undefined) setPanel(true)
-  }
-  const owedCount = thread.comments.filter(owed).length
-  // The asks so far, and whether they show: only the last one, in a line, or all of them. An
-  // answer that comes while the page is open shows by itself; one from before waits to be opened.
+  // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
-  const [asksShown, setAsksShown] = useState<'no' | 'last' | 'all'>('no')
-  const lastAnswer = asks.find(ask => ask.answer)?.answer?.reply.at
-  // The last answer there was when the comments were last read; null until they are read once.
-  const seenAnswer = useRef<string | null>(null)
-  useEffect(() => {
-    if (!thread.read) return
-    if (seenAnswer.current !== null && lastAnswer !== undefined && lastAnswer > seenAnswer.current) setAsksShown(was => (was === 'no' ? 'last' : was))
-    seenAnswer.current = lastAnswer ?? ''
-  }, [thread.read, lastAnswer])
+  const [asksShown, setAsksShown] = useState(false)
+  const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
+  const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
@@ -143,15 +132,9 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             </span>
           </Crumb>
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
-            {made && (
-              <Button variant="outline" size="sm" aria-pressed={panel} onClick={() => setPanel(!panel)} className={cn(panel && 'bg-accent')}>
-                <MessageCircle aria-hidden className="size-3.5" />
-                <span className="max-sm:sr-only">Comments</span>
-                {owedCount > 0 ? <span className="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold text-warning">{owedCount} owed</span> : thread.comments.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{thread.comments.length}</span>}
-              </Button>
-            )}
+            {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown !== 'no'} onClick={() => setAsksShown(asksShown === 'no' ? 'all' : 'no')} className={cn('px-2', asksShown !== 'no' && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown} onClick={() => setAsksShown(!asksShown)} className={cn('px-2', asksShown && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}
@@ -175,7 +158,10 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             people={people}
             focused={focused}
             lit={lit}
-            onFocus={focus}
+            onFocus={setFocused}
+            read={thread.read}
+            onReply={thread.reply}
+            presses={presses}
             states={shownStates}
             onState={onState}
             onSend={thread.send}
@@ -186,40 +172,28 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {asksShown !== 'no' && (
-            <AsksCard
-              asks={asks}
-              list={asksShown === 'all'}
-              onList={list => setAsksShown(list ? 'all' : 'last')}
-              onOpen={focus}
-              onClose={() => setAsksShown('no')}
-              presses={id => ({ onUndo: (reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done)), onRethink: () => thread.rethink(id) })}
+          {asksShown && <AsksCard asks={asks} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
+          {listed && (
+            <CommentsList
+              comments={thread.comments}
+              design={made}
+              people={people}
+              open={focused}
+              shown={shown}
+              onShown={setShown}
+              onOpen={id => {
+                setFocused(id)
+                setListed(false)
+                setLit(undefined)
+              }}
+              onResolve={thread.resolve}
+              onPointed={setLit}
+              onClose={() => setListed(false)}
             />
           )}
         </div>
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
-      )}
-      {made && panel && (
-        <CommentsPanel
-          comments={thread.comments}
-          design={made}
-          people={people}
-          open={focused}
-          onOpen={setFocused}
-          onReply={thread.reply}
-          onPointed={setLit}
-          onClose={() => setPanel(false)}
-          shown={shown}
-          onShown={setShown}
-          pins={pins}
-          onPins={setPins}
-          onResolve={thread.resolve}
-          onEdit={thread.edit}
-          onDelete={thread.remove}
-          onUndo={(id, reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done))}
-          onRethink={thread.rethink}
-        />
       )}
     </Frame>
   )

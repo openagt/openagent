@@ -18,6 +18,7 @@ import { callModule, runComputerCommand, runModuleCommand, type ModuleCallResult
 import type { ComputerRpcClient, RpcClient } from '@openagt/hooks/rpc'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
+import { panesPage, setPaneOpen } from '../lib/panes.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
@@ -155,6 +156,12 @@ export interface ModuleHost {
   watchScreen(projectId: string, agentId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | undefined>
   /** Send the live screen of a run what the person did on it, as JSON; whether the screen took it. */
   sendToScreen(projectId: string, agentId: string, input: unknown): Promise<boolean>
+  /**
+   * Open one of the module's own panes (`chat.pane`, by its id) beside a run's chat: its tab opened
+   * and shown, the side panel open, kept for the run's page as a person's own pick is. A card in the
+   * chat opens its pane by itself when the turn going on made what the pane shows (`UiCallProps.live`).
+   */
+  openPane(projectId: string, agentId: string, pane: string): void
 }
 
 /** A person of a project, as its git host knows them. */
@@ -166,7 +173,7 @@ export interface ModuleHostPerson {
 }
 
 /** What the dashboard knows about the module it is serving: every service but the commands and the reads, which it binds to the package. */
-export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runComputerCommand' | 'call' | 'callComputer' | 'live'>
+export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runComputerCommand' | 'call' | 'callComputer' | 'live' | 'openPane'>
 
 /** The host for one module: the dashboard's services, and its commands bound to the module's own package. */
 export function moduleHost(base: ModuleHostBase): ModuleHost {
@@ -178,6 +185,7 @@ export function moduleHost(base: ModuleHostBase): ModuleHost {
     call: (projectId, name, input) => callModule(base.package, name, projectId, input),
     callComputer: (name, input) => callModule(base.package, name, null, input),
     live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
+    openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), `${base.package}/${pane}`, true),
   }
 }
 

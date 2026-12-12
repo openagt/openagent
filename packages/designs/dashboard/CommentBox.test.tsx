@@ -8,11 +8,12 @@ afterEach(cleanup)
 
 function box(more: { ask?: boolean; canAsk?: boolean } = {}) {
   const onSend = vi.fn(async (_text: string, _ask: boolean) => ({ ok: true as const }))
-  renderWithHost(<CommentBox label="button · Pay" boardTitle="A · Side" state={undefined} marks={[]} reach={{ name: 'Cart page design', words: 'It ended: this wakes it' }} ask={more.ask ?? true} canAsk={more.canAsk ?? true} style={{ left: 0, top: 0 }} onSend={onSend} onClose={() => {}} />, designsHost(() => null))
+  const onClose = vi.fn()
+  renderWithHost(<CommentBox me={{ name: 'Suleiman Shahbari' }} pin={{ left: 100, top: 100 }} card={{ left: 130, top: 80 }} reach={{ name: 'Cart page design', words: 'It ended: this wakes it' }} ask={more.ask ?? true} canAsk={more.canAsk ?? true} onSend={onSend} onClose={onClose} />, designsHost(() => null))
   const words = screen.getByRole('textbox', { name: 'Your comment' }) as HTMLTextAreaElement
-  const tick = screen.getByRole('checkbox', { name: /Ask the agent/ }) as HTMLInputElement
+  const tick = screen.getByRole('checkbox') as HTMLInputElement
   const chip = () => document.querySelector('[data-agent-chip]')
-  return { onSend, words, tick, chip }
+  return { onSend, onClose, words, tick, chip }
 }
 
 describe('the comment box', () => {
@@ -31,6 +32,7 @@ describe('the comment box', () => {
     expect(chip()).toBeNull()
     expect(tick.checked).toBe(false)
     expect(screen.getByRole('button', { name: 'Keep the note' })).toBeTruthy()
+    expect(screen.getByText('Ask the agent'), 'the tick says what it does, checked or not').toBeTruthy()
 
     fireEvent.click(tick)
     expect(chip()).toBeTruthy()
@@ -45,6 +47,20 @@ describe('the comment box', () => {
     expect(words.value).toBe('Greener')
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     await waitFor(() => expect(onSend).toHaveBeenCalledWith('Greener', true))
+  })
+
+  test('a pin with the writer’s first letter, the box beside it, no chips: Enter sends, Shift+Enter is a new line, Escape closes it', async () => {
+    const { onSend, onClose, words } = box()
+    expect(document.querySelector('[data-draft-pin]')!.textContent).toBe('S')
+    const card = screen.getByRole('dialog', { name: 'Comment' })
+    expect(card.textContent).toBe('@agentAsk the agent')
+    fireEvent.change(words, { target: { value: 'Bigger' } })
+    fireEvent.keyDown(words, { key: 'Enter', shiftKey: true })
+    expect(onSend, 'a new line').not.toHaveBeenCalled()
+    fireEvent.keyDown(words, { key: 'Enter' })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Bigger', true))
+    fireEvent.keyDown(words, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalled()
   })
 
   test('a note on the canvas takes no chip: it cannot go to the agent', () => {

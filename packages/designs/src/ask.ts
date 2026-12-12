@@ -15,7 +15,7 @@ export function askPage(html: string, comment: Pick<Comment, 'state' | 'element'
   const ring = comment.element
     ? `<rect x="${comment.element.rect.x - 3}" y="${comment.element.rect.y - 3}" width="${comment.element.rect.w + 6}" height="${comment.element.rect.h + 6}" rx="4" fill="none" stroke="#3b6cf6" stroke-width="3"/>`
     : ''
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" style="overflow:visible;display:block">${ring}${marksSvg(comment.marks)}</svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" style="overflow:visible;display:block">${ring}${marksSvg(comment.marks.map(mark => ({ ...mark, width: Math.max(3, mark.width ?? 0) })))}</svg>`
   // Over everything the page draws, at its own coordinates, once it has drawn.
   const over = `<script>addEventListener('load', function () { var d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none'; d.innerHTML = ${JSON.stringify(svg).replace(/</g, '\\u003c')}; document.body.appendChild(d); });</script>`
   return withBridge(html, comment.state, over)
