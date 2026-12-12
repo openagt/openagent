@@ -5,7 +5,7 @@ import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 import { forgetRemembered } from '../lib/use-async.js'
 
 // Settings › Updates (#2452), Suleiman's pick: a card says where the update stands, what runs and
-// when it was released (#2753), with the one press that fits over when it looked; rows say where
+// when it was released (#2753), with the one press that fits, Check again over how long ago it looked; rows say where
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
 // "Update automatically", then the latest updates, or those coming in the one out. A commit of main
 // is named by its place under main's newest (`main~3`). The page looks for one as it opens. Only a tab behind what OpenAgent serves
@@ -65,9 +65,10 @@ async function line(status: HTMLElement, text: string): Promise<void> {
 /** A moment `hours` ago. */
 const ago = (hours: number): string => new Date(Date.now() - hours * 3600_000).toISOString()
 
-test('a git checkout opened on the latest main: it looks by itself, says it is up to date, main and when it was released, with Check again over when it checked; its rows say GitHub main', async () => {
+test('a git checkout opened on the latest main: it looks by itself, says it is up to date, main and when it was released, with Check again over how long ago it looked; its rows say GitHub main', async () => {
   let looked = false
-  update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'main', running: COMMIT, state: looked ? { step: 'current', at: '2026-12-04T09:00:00Z' } : { step: 'idle' } }))
+  const at = new Date(Date.now() - 20_000).toISOString()
+  update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'main', running: COMMIT, state: looked ? { step: 'current', at } : { step: 'idle' } }))
   update.checkOpenAgentUpdate.mockImplementation(async () => {
     looked = true
     return update.onOpenAgentUpdate()
@@ -77,7 +78,7 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
   inTeam({ on: false })
   const status = await card('Up to date')
   await line(status, 'main (released 3h ago)')
-  const checked = within(status).getByText(/^Checked /)
+  const checked = within(status).getByText(/^Checked 2\ds ago$/)
   expect(within(status).getByRole('button', { name: 'Check again' }).compareDocumentPosition(checked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(screen.getByText('Updates from')).toBeTruthy()
@@ -109,7 +110,7 @@ test('updates on main: the card says how many, what runs by its place under main
   inTeam({ on: false })
   const status = await card('3 updates on main')
   await line(status, 'main~3 (released 1d ago)')
-  expect(within(status).getByText(/^Checked /)).toBeTruthy()
+  expect(within(status).queryByText(/^Checked /), 'said under Check again only').toBeNull()
   expect(within(status).queryByRole('button', { name: 'Check again' })).toBeNull()
   fireEvent.click(within(status).getByRole('button', { name: 'Update now' }))
   expect(await screen.findByText('Updating to main')).toBeTruthy()
@@ -164,6 +165,7 @@ test('a teammate sees the page and checks again, but neither updates nor switche
   const status = await card('3 updates on main')
   expect(within(status).queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
+  expect(within(status).getByText(/^Checked /)).toBeTruthy()
   expect(screen.getByText('Only @dan updates OpenAgent on this machine.')).toBeTruthy()
   const theirs = await screen.findByRole('switch', { name: 'Update automatically' })
   expect(theirs.hasAttribute('disabled') || theirs.getAttribute('aria-disabled') === 'true' || theirs.hasAttribute('data-disabled')).toBe(true)

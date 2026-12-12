@@ -14,7 +14,7 @@ import {
 } from '../rpc/update.js'
 import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
-import { formatClock, formatDateTime, formatElapsed, formatRelative } from '../lib/format-date.js'
+import { formatAge, formatClock, formatDateTime, formatElapsed, formatRelative } from '../lib/format-date.js'
 import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
@@ -30,7 +30,7 @@ import { RowUpdateMark } from './UpdateMark.js'
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
 // where it stands, with what runs and when it was released (#2753), and the one press that fits
-// (Check again, Update now, Try again) over when it last looked; under it, rows say where updates
+// (Check again, Update now, Try again), Check again over how long ago it last looked; under it, rows say where updates
 // come from and the owner's "Update automatically"; last, the latest updates, or those coming in the
 // one out. A commit of main is named by its place under main's newest (`main~3`). The page looks for
 // an update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
@@ -152,7 +152,7 @@ export function UpdateRowMark() {
   return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
-/** How the card says where the update stands: its icon, its words, the grey line under them, its press, and when it looked, under the press. */
+/** How the card says where the update stands: its icon, its words, the grey line under them, its press, and when it looked, said under Check again. */
 interface Status {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   tone: string
@@ -224,12 +224,15 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
 /** The press each status offers: building something is the owner's; a teammate checks again. */
 const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try again' } as const
 
-/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits over when it looked; a failure with the end of its log. */
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago"); a failure with the end of its log. */
 function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
-  const now = useNow(update.state.step === 'building')
+  const step = update.state.step
+  // A second at a time while it builds, and while it says how long ago it looked.
+  const now = useNow(step === 'building' || step === 'current' || step === 'available')
   const status = statusOf(update, list, searching, now)
   const Icon = status.icon
   const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
+  const checked = press === 'check' ? status.checked : undefined
   const { state } = update
   return (
     <div className={cn(cardSurface, 'p-4')}>
@@ -239,14 +242,16 @@ function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate
           <p className="text-sm font-medium">{status.title}</p>
           {status.line !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{status.line}</p>}
         </div>
-        {(press !== undefined || status.checked !== undefined) && (
+        {press !== undefined && (
           <div className="flex shrink-0 flex-col items-end gap-1">
-            {press !== undefined && (
-              <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
-                {PRESS_WORDS[press]}
-              </Button>
+            <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
+              {PRESS_WORDS[press]}
+            </Button>
+            {checked !== undefined && (
+              <time dateTime={checked} title={formatDateTime(checked)} className="text-xs text-faint-foreground">
+                {`Checked ${formatAge(checked)}`}
+              </time>
             )}
-            {status.checked !== undefined && <p className="text-xs text-faint-foreground">{`Checked ${formatClock(status.checked)}`}</p>}
           </div>
         )}
       </div>
