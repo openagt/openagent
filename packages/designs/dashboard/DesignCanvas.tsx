@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Download, Maximize2, Minus, MousePointerClick, Plus, Sparkles, Square } from 'lucide-react'
 import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, FocusHome, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
@@ -356,6 +356,21 @@ export function DesignCanvas({
     const observer = new ResizeObserver(([entry]) => entry && setSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
     observer.observe(element)
     return () => observer.disconnect()
+  }, [])
+
+  // How much of the canvas's foot the stack over the toolbar takes ("Thinking…", what landed, the
+  // ask bar): a thread open stays clear of it.
+  const [foot, setFoot] = useState(0)
+  const footObserver = useRef<ResizeObserver | null>(null)
+  const footRef = useCallback((element: HTMLDivElement | null) => {
+    footObserver.current?.disconnect()
+    footObserver.current = null
+    if (!element) return setFoot(0)
+    const measure = () => setFoot(element.offsetHeight + Number.parseFloat(getComputedStyle(element).bottom || '0'))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    footObserver.current = new ResizeObserver(measure)
+    footObserver.current.observe(element)
   }, [])
 
   // Another design shown: nothing of the last one stays picked. Not as the canvas starts, on what its link picked.
@@ -1426,8 +1441,10 @@ export function DesignCanvas({
     const [x, y] = toScreen(where, comment.at)
     const w = 320
     const left = x + 20 + w <= size.w - 8 ? x + 20 : Math.max(8, x - 12 - w)
-    const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - 260))
-    return { left, top, maxHeight: Math.max(160, size.h - top - 72) }
+    // Its foot above the toolbar, and above the stack over it when there is one.
+    const clear = Math.max(72, foot + 12)
+    const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - clear - 188))
+    return { left, top, maxHeight: Math.max(160, size.h - top - clear) }
   }
 
   const zoom = view && !pageBoard && (
@@ -1728,7 +1745,7 @@ export function DesignCanvas({
         />
       )}
       {(landed.length > 0 || hint !== null || work || askOpen) && (
-        <div data-canvas-tools className={cn('pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 *:pointer-events-auto', drawing ? 'bottom-28' : 'bottom-16')}>
+        <div ref={footRef} data-canvas-tools className={cn('pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 *:pointer-events-auto', drawing ? 'bottom-28' : 'bottom-16')}>
           <Landed asks={landed} presses={presses} onRead={id => onFocus?.(id)} onGone={dismiss} />
           {work && <Thinking work={work} onRefused={setHint} />}
           {hint !== null && (
