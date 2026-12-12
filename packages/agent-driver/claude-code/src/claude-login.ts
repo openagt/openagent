@@ -133,7 +133,7 @@ export function notSignedIn(shown: string): string {
 /** Where Claude Code's sign-in page is, as the link it drew says it: the whole address, however the screen wrapped its words. */
 const SIGN_IN_LINK = /\x1b\]8;[^;\x07\x1b]*;(https:\/\/[^\x07\x1b\s]+\/oauth\/authorize\?[^\x07\x1b\s]+)(?:\x07|\x1b\\)/
 
-/** The sign-in page Claude Code offers for a browser on another device, once it drew it. */
+/** The sign-in page Claude Code offers to open elsewhere (a private window, a browser on another device), once it drew it. */
 export function signInUrl(shown: string): string | undefined {
   return SIGN_IN_LINK.exec(shown)?.[1]
 }

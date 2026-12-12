@@ -6,6 +6,13 @@ import { AccountsCard, ConnectAgent, OverviewAccounts } from './AccountsCard.js'
 
 const HOUR = 3_600_000
 
+/** The clipboard, as a press that copies writes to it. */
+function stubClipboard() {
+  const writeText = vi.fn(() => Promise.resolve())
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  return writeText
+}
+
 type Agents = { claude: unknown[]; codex: unknown[] }
 
 /**
@@ -391,10 +398,15 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
   })
 
-  test('with no browser here, Claude: the page to open, and the code goes to the command on standard input, never among its arguments', async () => {
-    const calls = renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
-    const link = await screen.findByRole('link', { name: /Open Claude and press Authorize/ })
+  test('with no browser here, Claude: the page to open in a private window, its link to copy, and the code goes to the command on standard input, never among its arguments', async () => {
+    const writeText = stubClipboard()
+    const calls = renderAdding(() => ({ claude: { noBrowser: true, adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
+    const link = await screen.findByRole('link', { name: /Open Claude/ })
     expect(link.getAttribute('href')).toBe('https://claude.example/sign-in')
+    expect(screen.getByRole('status').textContent).toMatch(/^Open the link in a private window, sign in to Dani's Claude account/)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link for a private window' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://claude.example/sign-in'))
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
     fireEvent.change(screen.getByRole('textbox', { name: 'Code from Claude' }), { target: { value: 'the-code' } })
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(calls.find(call => call.args[0] === 'add-code')).toEqual({ args: ['add-code', 'claude'], input: 'the-code' }))
@@ -413,10 +425,21 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
   })
 
-  test('with no browser here, Codex: the code to type, and where', async () => {
+  test("with a browser here, Claude: the page it opened will do, signed in to the account; else the link goes into a private window (#2756)", async () => {
+    renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
+    expect(await screen.findByText(/^If the page this computer's browser opened is signed in to Dani's Claude account, press Authorize there\. Else: Open the link in a private window/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy link for a private window' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Code from Claude' })).toBeTruthy()
+  })
+
+  test('with no browser here, Codex: the code to type, and where, in a private window', async () => {
+    const writeText = stubClipboard()
     renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://auth.example/device', code: 'ABCD-1234' } }, codex: {} }))
     expect(await screen.findByText('ABCD-1234')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'auth.example/device' })).toBeTruthy()
+    expect(screen.getByText(/in a private window signed in to Dani's ChatGPT account/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link for a private window' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://auth.example/device'))
   })
 
   test('with no browser here, signing in is said in its own words', async () => {
