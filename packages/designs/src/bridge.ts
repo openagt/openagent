@@ -33,6 +33,8 @@ export type CanvasAsks =
   | { designs: 'words'; path: number[] }
   /** Set the own CSS of the element at a path; answered as `at`. */
   | { designs: 'style'; ask: number; path: number[]; css: string }
+  /** Set the address of the link at a path; answered as `at`. */
+  | { designs: 'link'; ask: number; path: number[]; href: string }
   /** Where the element at a path would go among its siblings, dropped at a point; answered as `place`. */
   | { designs: 'place'; ask: number; path: number[]; x: number; y: number }
   /** Move the element at a path to a place among its siblings; answered as `at`. */
@@ -60,10 +62,34 @@ export interface Hand {
   css: string
   /** How it is drawn now, by CSS property: its colour, its size of type, its padding. */
   looks: Record<string, string>
+  /** What it is, and what holds it, in a word or two each, as a design tool's layers name them: the outermost first, the element itself last, one for each step of its path. */
+  layers: string[]
+  /** A link's address. */
+  href?: string
 }
 
 /** The CSS properties the Properties panel shows of an element. */
-export const LOOKS = ['color', 'background-color', 'font-size', 'font-weight', 'text-align', 'padding', 'margin', 'border-radius', 'opacity'] as const
+export const LOOKS = [
+  'color',
+  'background-color',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-decoration-line',
+  'line-height',
+  'letter-spacing',
+  'text-align',
+  'width',
+  'height',
+  'padding',
+  'margin',
+  'border-radius',
+  'border-top-style',
+  'border-top-width',
+  'border-top-color',
+  'opacity',
+] as const
 
 /** An element a person picked in a board: what it is in words, a selector the agent finds it by, and where it is on the board's page. */
 export interface PickedElement {
@@ -117,7 +143,9 @@ export function handOf(value: unknown): Hand | undefined {
   const given = typeof raw['looks'] === 'object' && raw['looks'] !== null ? (raw['looks'] as Record<string, unknown>) : {}
   const looks: Record<string, string> = {}
   for (const name of LOOKS) if (typeof given[name] === 'string') looks[name] = (given[name] as string).slice(0, 200)
-  return { path, tag: raw['tag'], words: raw['words'] === true, said: raw['said'].slice(0, 400), css: raw['css'].slice(0, MAX_WORDS), looks }
+  const layers = Array.isArray(raw['layers']) && raw['layers'].length === path.length && raw['layers'].every(each => typeof each === 'string') ? (raw['layers'] as string[]).map(each => each.slice(0, 80)) : path.map(() => '')
+  const href = typeof raw['href'] === 'string' ? { href: raw['href'].slice(0, 2_000) } : {}
+  return { path, tag: raw['tag'], words: raw['words'] === true, said: raw['said'].slice(0, 400), css: raw['css'].slice(0, MAX_WORDS), looks, layers, ...href }
 }
 
 /** An element a page sent, checked; null for anything else. */
@@ -203,6 +231,17 @@ export function bridgeScript(state: string | undefined): string {
     return /\\S/.test(el.textContent || '');
   };
   var LOOKS = ${JSON.stringify(LOOKS)};
+  // An element in a word or two, as a design tool's layers name it: what it is, and the start of its words.
+  var KINDS = { h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', p: 'Text', span: 'Text', a: 'Link', button: 'Button', img: 'Image', svg: 'Icon', ul: 'List', ol: 'List', li: 'Item', nav: 'Nav', header: 'Header', footer: 'Footer', section: 'Section', main: 'Main', form: 'Form', input: 'Field', label: 'Label', table: 'Table' };
+  var named = function (el) {
+    var tag = el.tagName.toLowerCase(), kind = KINDS[tag];
+    if (!kind) {
+      var shown = window.getComputedStyle(el);
+      kind = /flex/.test(shown.display) ? (/column/.test(shown.flexDirection) ? 'Column' : 'Row') : /grid/.test(shown.display) ? 'Grid' : 'Box';
+    }
+    var words = text(el);
+    return kind + (words ? ' \u201c' + (words.length > 24 ? words.slice(0, 23) + '\u2026' : words) + '\u201d' : '');
+  };
   var hand = function (el) {
     // A screen is sized by the bridge: its style is not the file's.
     if (!el || el.hasAttribute('data-screen') || (el.closest && el.closest('[data-designs-full]'))) return null;
@@ -210,7 +249,11 @@ export function bridgeScript(state: string | undefined): string {
     if (!path) return null;
     var computed = window.getComputedStyle(el), looks = {};
     LOOKS.forEach(function (name) { looks[name] = computed.getPropertyValue(name); });
-    return { path: path, tag: el.tagName.toLowerCase(), words: wordy(el), said: said(el), css: el.getAttribute('style') || '', looks: looks };
+    var layers = [];
+    for (var at = el; at && at !== document.body; at = up(at)) layers.unshift(named(at));
+    var held = { path: path, tag: el.tagName.toLowerCase(), words: wordy(el), said: said(el), css: el.getAttribute('style') || '', looks: looks, layers: layers };
+    if (held.tag === 'a') held.href = el.getAttribute('href') || '';
+    return held;
   };
   var answer = function (ask, el, edit) {
     var message = { designs: 'at', ask: ask, element: el && el !== document.documentElement ? describe(el) : null };
@@ -305,6 +348,12 @@ export function bridgeScript(state: string | undefined): string {
         if (asked.css) styled.setAttribute('style', String(asked.css)); else styled.removeAttribute('style');
       }
       answer(asked.ask, styled);
+    } else if (asked.designs === 'link') {
+      var linked = byPath(asked.path);
+      if (linked && linked.tagName === 'A' && hand(linked)) {
+        if (asked.href) linked.setAttribute('href', String(asked.href)); else linked.removeAttribute('href');
+      }
+      answer(asked.ask, linked);
     } else if (asked.designs === 'place') {
       var dragged = byPath(asked.path);
       var at = dragged ? place(dragged, asked.x, asked.y) : { to: 0, line: null };

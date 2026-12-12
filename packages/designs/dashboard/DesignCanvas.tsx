@@ -11,6 +11,7 @@ import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
 import { Dots, GROUND } from './Dots.js'
+import { ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { useDrawings, type Drawing } from './lib/drawings.js'
@@ -43,8 +44,11 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // Select also edits a board by hand, as claude.ai's canvas does (where the page is given `onHand`):
 // the pointer outlines the innermost thing under it, and a click picks that very thing; a double
 // click on words has them typed over in the board itself at once, its cover lifted until Enter or
-// Escape. ⇧Enter picks what holds the element picked, Enter types over its words. The element picked has a panel (`HandPanel`): its look, and
-// its own CSS. A drag of it moves it among its siblings, a line showing where it would go. The
+// Escape. ⇧Enter picks what holds the element picked, Enter types over its words. The element
+// picked has a small bar over it (`ElementBar`): its words' style, size, bold, colour, align, a
+// link's address, the bubble, and Properties, which opens its panel (`HandPanel`): the layers that
+// hold it, all of its look, and its own CSS; the panel stays open for the next element picked,
+// until closed. A drag of the element moves it among its siblings, a line showing where it would go. The
 // board makes each change itself, at once; the server writes it into the board's file, which the
 // agent writes too, and this page does not draw the board again for it (`BoardFrame`'s `own`). A
 // double click no longer hands the board over then: the icon over it does, and its menu.
@@ -233,6 +237,8 @@ export function DesignCanvas({
   // board was drawn again after an edit refused; and where the element being dragged would go
   // among its siblings.
   const [typing, setTyping] = useState<string | null>(null)
+  // The panel of the picked element's look is open: opened from its bar, it stays open until closed.
+  const [panelOpen, setPanelOpen] = useState(false)
   const [owns, setOwns] = useState<Readonly<Record<string, OwnEdits>>>({})
   const ownsNow = useRef(owns)
   const writtenNow = useRef(written)
@@ -623,6 +629,13 @@ export function DesignCanvas({
   }
   /** What is picked, as the board has it after an edit: its box, its words, its CSS. */
   const repick = (file: string, now: { element: PickedElement; hand?: Hand } | null | undefined) => now && setPicked(was => (was?.file === file && was.element ? { file, element: now.element, ...(now.hand ? { hand: now.hand } : {}), at: was.at } : was))
+  /** What is picked, read again from its board: as the board draws it now, not as it was when picked. */
+  const refresh = async (file: string) => {
+    const was = pickedNow.current
+    if (was?.file !== file || !was.hand) return
+    const now = await links.current.get(file)?.element(was.hand.path)
+    if (now?.hand && pickedNow.current?.file === file && pickedNow.current.hand?.path.join() === was.hand.path.join()) repick(file, now)
+  }
   /** The board is done with the words typed over: kept, they are written into its file. */
   const typed = async (file: string, path: number[], text: string | undefined) => {
     setTyping(null)
@@ -644,6 +657,15 @@ export function DesignCanvas({
     write(last.file, last.of, { kind: 'style', css: last.css })
   }
   useEffect(() => writeStyle, [])
+  /** A link's address, set from the bar: on the board at once, and written. */
+  const relink = async (href: string) => {
+    const was = pickedNow.current
+    if (!was?.hand) return
+    const now = await links.current.get(was.file)?.link(was.hand.path, href)
+    if (!now?.hand) return
+    repick(was.file, now)
+    write(was.file, was.hand, { kind: 'link', href })
+  }
   const restyle = async (css: string) => {
     const was = pickedNow.current
     if (!was?.hand) return
@@ -903,7 +925,11 @@ export function DesignCanvas({
       setLive(was => ({ ...was, [file]: said.state }))
       onState?.(file, said.state)
     } else if (said.designs === 'scroll') setScrolls(was => ({ ...was, [file]: [said.x, said.y] }))
-    else if (said.designs === 'size') setPageSizes(was => (was[file]?.w === said.w && was[file]?.h === said.h ? was : { ...was, [file]: { w: said.w, h: said.h } }))
+    else if (said.designs === 'size') {
+      setPageSizes(was => (was[file]?.w === said.w && was[file]?.h === said.h ? was : { ...was, [file]: { w: said.w, h: said.h } }))
+      // The board drawn again, or laid out anew: what is picked is read as it is now.
+      void refresh(file)
+    }
     else if (said.designs === 'words') void typed(file, said.path, said.text)
   }
   const linkOf = (file: string) => (link: BoardLink | null) => {
@@ -1015,7 +1041,7 @@ export function DesignCanvas({
     return { x, y, w: near.w * where.scale, h: near.h * where.scale }
   }
   /** The bar over what is selected: centred over it, kept in the view. */
-  const barOver = (rect: { x: number; y: number; w: number; h: number }) => ({ left: Math.min(Math.max(rect.x + rect.w / 2, 170), size.w - 170), top: Math.max(52, rect.y - 10) })
+  const barOver = (rect: { x: number; y: number; w: number; h: number }, half = 170) => ({ left: Math.min(Math.max(rect.x + rect.w / 2, half), size.w - half), top: Math.max(52, rect.y - 10) })
 
   /**
    * The drawing selected, marked as selected: a dashed box around it; a line or an arrow, its ends
@@ -1090,7 +1116,24 @@ export function DesignCanvas({
     const rect = onScreen(picked.file, picked.element ? picked.element.rect : { x: 0, y: 0, w: board?.w ?? 0, h: 0 })
     if (!rect) return null
     // Over an element, clear of its handles; over a whole board, clear of its title.
-    return <SelectionBar what={picked.element ? picked.element.label : `The whole of ${board?.title ?? picked.file}`} style={barOver({ ...rect, y: rect.y - (picked.element ? 4 : 22) })} onComment={() => commentOnPicked(picked)} />
+    if (!picked.element) return <SelectionBar what={`The whole of ${board?.title ?? picked.file}`} style={barOver({ ...rect, y: rect.y - 22 })} onComment={() => commentOnPicked(picked)} />
+    const hand = byHand ? picked.hand : undefined
+    // Over the element, clear of its handles.
+    return (
+      <ElementBar
+        what={picked.element.label}
+        hand={hand}
+        panel={panelOpen}
+        style={barOver({ ...rect, y: rect.y - 4 }, hand && !panelOpen ? 230 : 60)}
+        onStyle={css => void restyle(css)}
+        onLink={href => void relink(href)}
+        onComment={() => commentOnPicked(picked)}
+        onPanel={() => {
+          if (!panelOpen) void refresh(picked.file)
+          setPanelOpen(!panelOpen)
+        }}
+      />
+    )
   }
 
   /** The side the picked element's panel stands at: the right; the left when the element was pressed under the right, so the next press there is the board's still. */
@@ -1359,7 +1402,9 @@ export function DesignCanvas({
           {hint}
         </p>
       )}
-      {byHand && picked?.element && picked.hand && <HandPanel what={picked.element.label} hand={picked.hand} side={panelSide(picked.file, picked.at)} onStyle={css => void restyle(css)} />}
+      {byHand && panelOpen && picked?.element && picked.hand && (
+        <HandPanel what={picked.element.label} hand={picked.hand} side={panelSide(picked.file, picked.at)} onStyle={css => void restyle(css)} onLayer={path => void pickPath(picked.file, path)} onClose={() => setPanelOpen(false)} />
+      )}
       {pageBoard && <AloneBar boards={design.boards} board={pageBoard} size={sized} onBoard={showAlone} onSize={sizeAlone} {...(pages ? {} : { onBack: () => showAlone(undefined) })} />}
       {(view || pageBoard) &&
         (onSend ? (

@@ -30,7 +30,10 @@ test("what a board says is checked, a frame's message being anyone's", () => {
 test("what a board says of an element for editing it by hand is checked too: its path numbers, its looks the ones the panel shows", () => {
   const element = { label: 'h1 · Pay', selector: 'h1', rect: { x: 1, y: 2, w: 3, h: 4 } }
   const hand = { path: [0, 2], tag: 'h1', words: true, said: 'Pay', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', position: 'fixed', padding: 4 } }
-  assert.deepEqual(boardSays({ designs: 'at', ask: 1, element, hand, edit: true }), { designs: 'at', ask: 1, element, hand: { ...hand, looks: { color: 'rgb(255, 0, 0)' } }, edit: true })
+  assert.deepEqual(boardSays({ designs: 'at', ask: 1, element, hand, edit: true }), { designs: 'at', ask: 1, element, hand: { ...hand, looks: { color: 'rgb(255, 0, 0)' }, layers: ['', ''] }, edit: true })
+  // Its layers, one for each step of its path; a link's address.
+  assert.deepEqual(handOf({ ...hand, layers: ['Header', 'Heading “Pay”'], href: '#pay' }), { ...hand, looks: { color: 'rgb(255, 0, 0)' }, layers: ['Header', 'Heading “Pay”'], href: '#pay' })
+  assert.deepEqual(handOf({ ...hand, layers: ['Header'] })?.layers, ['', ''])
   assert.deepEqual(boardSays({ designs: 'at', ask: 1, element, hand: { ...hand, path: [0, '2'] }, edit: 'yes' }), { designs: 'at', ask: 1, element })
   for (const wrong of [null, {}, { ...hand, path: [] }, { ...hand, path: [-1] }, { ...hand, tag: 'h1 onload=x' }, { ...hand, said: 1 }, { ...hand, css: null }]) assert.equal(handOf(wrong), undefined, JSON.stringify(wrong))
   assert.equal(handOf({ ...hand, words: 'yes' })?.words, false)

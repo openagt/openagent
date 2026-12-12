@@ -680,11 +680,14 @@ describe('the others on the design', () => {
 })
 
 describe('a board edited by hand', () => {
+  beforeEach(() => {
+    Element.prototype.getAnimations ??= () => []
+  })
   // The element the fake board answers: as big as its board, so a press anywhere on the board is on it.
   const H1 = { label: 'h1 · Your orders', selector: 'h1', rect: { x: 0, y: 0, w: 1280, h: 800 } }
   // What holds it, picked by ⇧Enter.
   const HEADER = { label: 'header · Your orders', selector: 'header', rect: { x: 0, y: 0, w: 1280, h: 800 } }
-  const handOf = (path: number[], more: object = {}) => ({ path, tag: 'h1', words: true, said: 'Your orders', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px' }, ...more })
+  const handOf = (path: number[], more: object = {}) => ({ path, tag: 'h1', words: true, said: 'Your orders', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '400' }, layers: path.map((_n, at) => (at === path.length - 1 ? 'Heading “Your orders”' : at === 1 ? 'Header' : 'Box')), ...more })
   type Asked = { designs: string; ask?: number; edit?: true; path?: number[]; css?: string; to?: number; x?: number; y?: number }
   // A point of board A, clear of where the panel stands at the canvas's right.
   const ON_A = { clientX: 600, clientY: 250 }
@@ -697,6 +700,8 @@ describe('a board edited by hand', () => {
     const canvas = (stamp: string) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': stamp }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" onSend={async () => ({ ok: false as const, error: 'not sent' })} onHand={onHand} />
     const { rerender } = renderWithHost(canvas('2'), host)
     const asked: Asked[] = []
+    // The words the element says, as the board has them now.
+    let words = 'Your orders'
     /** The frame of board A as it is now, answering. */
     const answering = async () => {
       const frame = (await screen.findByTitle('A · Side')) as HTMLIFrameElement
@@ -715,7 +720,7 @@ describe('a board edited by hand', () => {
             : message.designs === 'element'
               ? message.path!.length === 2
                 ? at(handOf(message.path!, { tag: 'header', words: false, said: 'Your orders' }), { element: HEADER })
-                : at(handOf(message.path!, { said: 'All orders' }))
+                : at(handOf(message.path!, { said: words, looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '700' } }))
               : message.designs === 'style'
                 ? at(handOf(message.path!, { css: message.css }))
                 : message.designs === 'place'
@@ -729,13 +734,21 @@ describe('a board edited by hand', () => {
     }
     const { frame, say } = await answering()
     const cover = () => document.querySelector<HTMLElement>('[data-board-cover="a.html"]')!
+    /** A click on the element, and its panel opened from its bar, unless it is open. */
     const click = async () => {
       fireEvent.pointerDown(cover(), { button: 0, pointerId: 1, ...ON_A })
       fireEvent.pointerUp(cover(), { pointerId: 1, ...ON_A })
+      const bar = await screen.findByRole('toolbar', { name: 'h1 · Your orders: what to do' })
+      const properties = within(bar).getByRole('button', { name: 'Properties' })
+      if (properties.getAttribute('aria-pressed') !== 'true') fireEvent.click(properties)
       return screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
     }
     const of = (kind: string) => asked.filter(each => each.designs === kind)
-    return { onHand, asked, of, say, frame, cover, click, rerender, canvas, answering, setHtml: (next: typeof html) => void (html = next) }
+    const say2 = (data: { designs: string; text?: string; path?: number[] }) => {
+      if (data.designs === 'words' && data.text !== undefined) words = data.text
+      say(data)
+    }
+    return { onHand, asked, of, say: say2, frame, cover, click, rerender, canvas, answering, setHtml: (next: typeof html) => void (html = next) }
   }
 
   test('the pointer outlines the innermost thing under it, a click picks that very thing, ⇧Enter what holds it; the board is still used, by its icon or its menu', async () => {
@@ -761,6 +774,28 @@ describe('a board edited by hand', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Use A · Side: click and type in it' }))
     expect(screen.getByText('· In use: Esc to leave')).toBeTruthy()
+  })
+
+  test('the panel does not open by itself: the bar opens it, reading the element as the board draws it now; it stays open for the next element, until closed', async () => {
+    const { of, cover } = await edited()
+    fireEvent.pointerDown(cover(), { button: 0, pointerId: 1, ...ON_A })
+    fireEvent.pointerUp(cover(), { pointerId: 1, ...ON_A })
+    const bar = await screen.findByRole('toolbar', { name: 'h1 · Your orders: what to do' })
+    expect(screen.queryByRole('complementary', { name: /its look$/ })).toBeNull()
+    expect(within(bar).getByRole('button', { name: 'Bold' }).getAttribute('aria-pressed'), 'as picked: regular').toBe('false')
+    fireEvent.click(within(bar).getByRole('button', { name: 'Properties' }))
+    const panel = await screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
+    // Read again as it is now: bold since.
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Weight' }).textContent).toBe('Bold'))
+    expect(of('element').at(-1)?.path).toEqual([0, 0, 1])
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('complementary', { name: /its look$/ })).toBeNull()
+    fireEvent.pointerDown(cover(), { button: 0, pointerId: 1, ...ON_A })
+    fireEvent.pointerUp(cover(), { pointerId: 1, ...ON_A })
+    const again = await screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
+    fireEvent.click(within(again).getByRole('button', { name: 'Close the properties' }))
+    expect(screen.queryByRole('complementary', { name: /its look$/ })).toBeNull()
+    expect(screen.getByRole('toolbar', { name: 'h1 · Your orders: what to do' })).toBeTruthy()
   })
 
   test("a double click on words has them typed over in the board at once, its cover lifted; kept, they are written into the board's file; not kept, nothing is", async () => {
@@ -871,8 +906,9 @@ describe('a board edited by hand', () => {
     await typeOver(canvas)
     await waitFor(() => expect(onHand).toHaveBeenCalledTimes(1))
     // The panel shows the element as the board has it after the words: then its size is set.
-    const panel = await screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
     await waitFor(() => expect(canvas.of('element')).toHaveLength(1))
+    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'h1 · Your orders: what to do' })).getByRole('button', { name: 'Properties' }))
+    const panel = await screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
     await act(async () => void (await new Promise(resolve => setTimeout(resolve, 30))))
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Size' }), { target: { value: '20px' } })
     fireEvent.keyDown(within(panel).getByRole('textbox', { name: 'Size' }), { key: 'Enter' })

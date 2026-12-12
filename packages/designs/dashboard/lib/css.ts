@@ -55,3 +55,27 @@ export function hexOf(colour: string): string | undefined {
   if (!said || (said[4] !== undefined && said[4] !== '1' && said[4] !== '100%')) return undefined
   return `#${[said[1]!, said[2]!, said[3]!].map(each => Math.min(255, Number(each)).toString(16).padStart(2, '0')).join('')}`
 }
+
+/** The text styles a design tool offers, each a size, a weight and a line height. */
+export const TEXT_STYLES = [
+  { name: 'Heading 1', size: 48, weight: 700, line: '1.1' },
+  { name: 'Heading 2', size: 32, weight: 700, line: '1.2' },
+  { name: 'Heading 3', size: 24, weight: 600, line: '1.3' },
+  { name: 'Body', size: 16, weight: 400, line: '1.5' },
+  { name: 'Small', size: 13, weight: 400, line: '1.4' },
+] as const
+
+export type TextStyle = (typeof TEXT_STYLES)[number]
+
+/** The text style an element is drawn in, by its size and weight as the board draws them; none for any other. */
+export function textStyleOf(looks: Readonly<Record<string, string>>): TextStyle | undefined {
+  const size = Math.round(Number.parseFloat(looks['font-size'] ?? ''))
+  const weight = Number(looks['font-weight'])
+  return TEXT_STYLES.find(each => each.size === size && each.weight === weight)
+}
+
+/** Some CSS with several properties set, one after the other (`withProperty`). */
+export const withProperties = (css: string, set: Readonly<Record<string, string>>): string => Object.entries(set).reduce((was, [property, value]) => withProperty(was, property, value), css)
+
+/** Some CSS in a text style. */
+export const inTextStyle = (css: string, style: TextStyle): string => withProperties(css, { 'font-size': `${style.size}px`, 'font-weight': String(style.weight), 'line-height': style.line })

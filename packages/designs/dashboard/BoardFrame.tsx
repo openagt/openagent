@@ -34,6 +34,8 @@ export interface BoardLink {
   typeWords(path: number[]): void
   /** Set the own CSS of the element at a path, and answer it as it is then. */
   style(path: number[], css: string): Promise<Answered | null>
+  /** Set the address of the link at a path, and answer it as it is then. */
+  link(path: number[], href: string): Promise<Answered | null>
   /** Where the element at a path would go among its siblings, dropped at a point: its place, and the line to draw there. */
   place(path: number[], x: number, y: number): Promise<{ to: number; line: Rect | null } | null>
   /** Move the element at a path to a place among its siblings, and answer it where it is then. */
@@ -126,6 +128,7 @@ export function BoardFrame({
         post({ designs: 'words', path })
       },
       style: (path, css) => ask(id => ({ designs: 'style', ask: id, path, css })).then(answered),
+      link: (path, href) => ask(id => ({ designs: 'link', ask: id, path, href })).then(answered),
       place: (path, x, y) => ask(id => ({ designs: 'place', ask: id, path, x, y })).then(says => (says?.designs === 'place' ? { to: says.to, line: says.line } : null)),
       move: (path, to) => ask(id => ({ designs: 'move', ask: id, path, to })).then(answered),
       scrollBy: (dx, dy) => post({ designs: 'scroll-by', dx, dy }),
