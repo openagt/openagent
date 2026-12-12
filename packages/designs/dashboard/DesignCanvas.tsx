@@ -11,7 +11,7 @@ import { CommentHover } from './CommentCard.js'
 import { Dots, GROUND } from './Dots.js'
 import { penTo, pinAt, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Placed, type Point, type Tool } from './lib/annotate.js'
 import type { Sent } from './lib/comments.js'
-import type { SessionNames } from './lib/list.js'
+import { NO_PEOPLE, type People } from './lib/people.js'
 import { Toolbar } from './Toolbar.js'
 import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
@@ -58,13 +58,19 @@ interface Picked {
   at: Point
 }
 
-/** An ask or a note being written: about what, and where its card is. */
+/** An ask or a note being written: about what, and where its card is. A note may be on no board, on the canvas beside them. */
 interface Draft {
   kind: 'ask' | 'note'
-  file: string
+  /** The board, by its file; none for a note on the canvas, `at` then in the canvas's own pixels. */
+  file?: string
   element?: PickedElement
   at: Point
 }
+
+/** How long the pointer rests on a board before its title says it can be used. */
+const USE_HINT_MS = 600
+/** How a comment's marks are drawn while it is neither open nor pointed at: there, not in the way. */
+const FAINT = 0.3
 
 export function DesignCanvas({
   design,
@@ -73,8 +79,9 @@ export function DesignCanvas({
   writing,
   fitKey,
   comments = [],
-  sessions = {},
+  people = NO_PEOPLE,
   focused,
+  lit,
   onFocus,
   states = {},
   onState,
@@ -91,9 +98,12 @@ export function DesignCanvas({
   /** The canvas fits its boards again when this changes (another design shown). */
   fitKey: string
   comments?: readonly Comment[]
-  sessions?: SessionNames
-  /** The comment open, by its id: its marks are drawn, its pin ringed. */
+  /** Who wrote in the comments, and the sessions they went to: their pins' cards name them. */
+  people?: People
+  /** The comment open, by its id: its marks are drawn clearly, its pin ringed. */
   focused?: string | undefined
+  /** The comment pointed at beside the canvas (its card in the comments panel): its marks drawn clearly. */
+  lit?: string | undefined
   onFocus?: (id: string | undefined) => void
   /** The state each board starts in, by its file: a link's, or the open comment's. */
   states?: Readonly<Record<string, string>>
@@ -129,6 +139,11 @@ export function DesignCanvas({
   const [scrolls, setScrolls] = useState<Record<string, Point>>({})
   const [live, setLive] = useState<Record<string, string>>({})
   const [pageFile, setPageFile] = useState<string | undefined>(undefined)
+  // The board the pointer rests on, once it has a moment: its title says it can be used.
+  const [resting, setResting] = useState<string | null>(null)
+  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // The comment whose pin is pointed at: its marks drawn clearly.
+  const [pinLit, setPinLit] = useState<string | undefined>(undefined)
   const links = useRef(new Map<string, BoardLink>())
   const compact = size.w > 0 && size.w < NARROW
 
@@ -173,6 +188,15 @@ export function DesignCanvas({
     return design.boards.map(board => ({ file: board.file, left: board.x * view.scale + view.x, top: board.y * view.scale + view.y, w: board.w, h: board.h, scale: view.scale, scrollX: 0, scrollY: 0 }))
   }, [pageBoard, compact, scrolls, size.w, size.h, view, design.boards])
   const placedOf = (file: string) => placed.find(each => each.file === file)
+  /** The canvas itself, placed as a board is, at its origin: where a note beside the boards stands. A page has none. */
+  const canvas: Placed | undefined = view && !pageBoard ? { file: '', left: view.x, top: view.y, w: 0, h: 0, scale: view.scale, scrollX: 0, scrollY: 0 } : undefined
+  const whereOf = (file: string | undefined) => (file === undefined ? canvas : placedOf(file))
+  const rest = (file: string | null) => {
+    clearTimeout(restTimer.current)
+    if (file === null) setResting(null)
+    else restTimer.current = setTimeout(() => setResting(file), USE_HINT_MS)
+  }
+  useEffect(() => () => clearTimeout(restTimer.current), [])
   const boardOf = (file: string): Board | undefined => design.boards.find(board => board.file === file)
 
   // The wheel and Safari's pinch: listened to here, not through React, so their scroll of the page can be stopped.
@@ -233,7 +257,8 @@ export function DesignCanvas({
         else if (pending || picked) {
           setPending(null)
           setPicked(null)
-        } else setTool('select')
+        } else if (focused !== undefined) onFocus?.(undefined)
+        else setTool('select')
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
@@ -248,7 +273,7 @@ export function DesignCanvas({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [draft, entered, pending, picked, onSend])
+  }, [draft, entered, pending, picked, focused, onFocus, onSend])
 
   useEffect(() => {
     if (hint === null) return
@@ -292,10 +317,15 @@ export function DesignCanvas({
     setPanning(false)
     if (press.dragged) return
     if (press.cover !== undefined && tool === 'select') void pickAt(press.cover, local(event))
-    else if (press.cover === undefined) {
-      // A click beside the boards hands the canvas back, and lets go of what was picked.
+    else if (press.cover === undefined && tool === 'sticky' && onSend && canvas) {
+      // A sticky note goes anywhere: beside the boards, it stands on the canvas.
+      const [x, y] = toBoard(canvas, local(event))
+      setDraft({ kind: 'note', at: [Math.round(x), Math.round(y)] })
+    } else if (press.cover === undefined) {
+      // A click beside the boards hands the canvas back, lets go of what was picked, and closes the comment open.
       setEntered(null)
       setPicked(null)
+      if (focused !== undefined) onFocus?.(undefined)
     }
   }
 
@@ -367,13 +397,14 @@ export function DesignCanvas({
 
   const send = async (text: string): Promise<{ ok: true } | { ok: false; error: string }> => {
     if (!draft || !onSend) return { ok: false, error: 'Nothing to send.' }
-    const marks = pending?.file === draft.file ? pending.marks : []
-    const board = boardOf(draft.file)
-    const state = live[draft.file] ?? states[draft.file]
-    const width = board?.page ? placedOf(draft.file)?.w : undefined
+    const file = draft.file
+    const marks = file !== undefined && pending?.file === file ? pending.marks : []
+    const board = file !== undefined ? boardOf(file) : undefined
+    const state = file !== undefined ? (live[file] ?? states[file]) : undefined
+    const width = board?.page && file !== undefined ? placedOf(file)?.w : undefined
     const sent = await onSend({
       kind: draft.kind,
-      board: draft.file,
+      ...(file !== undefined ? { board: file } : {}),
       text,
       at: draft.kind === 'ask' ? pinAt(draft.element, marks, draft.at) : draft.at,
       ...(state !== undefined ? { state } : {}),
@@ -384,7 +415,7 @@ export function DesignCanvas({
     if (!sent.ok) return sent
     setDraft(null)
     setPicked(null)
-    if (pending?.file === draft.file) setPending(null)
+    if (file !== undefined && pending?.file === file) setPending(null)
     setTool('select')
     onFocus?.(sent.comment.id)
     if (sent.warning !== undefined) setHint(sent.warning)
@@ -400,21 +431,37 @@ export function DesignCanvas({
   const linkOf = (file: string) => (link: BoardLink | null) => (link ? links.current.set(file, link) : links.current.delete(file))
 
   const middle = (factor: number) => view && setView(zoomAt(view, size.w / 2, size.h / 2, factor))
-  const focusedComment = comments.find(comment => comment.id === focused)
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = tool === 'pen' || tool === 'arrow' || tool === 'box' || tool === 'circle'
 
-  /** The marks over one board: what is being drawn, what was drawn and not sent yet, and the open comment's. */
+  /** Whether a comment's marks are drawn clearly: it is open, or its pin or its card is pointed at. */
+  const isLit = (comment: Comment) => comment.id === focused || comment.id === lit || comment.id === pinLit
+  /**
+   * Whether a comment's marks fit the board as shown: the board in the view it was made on, a page
+   * at the width it had. Clearly drawn, they are shown anyway, as the board is put in its view.
+   */
+  const fits = (comment: Comment, where: Placed) => {
+    const shown = live[where.file] ?? states[where.file]
+    return (comment.state === undefined || comment.state === shown) && (comment.width === undefined || Math.abs(comment.width - where.w) < 2)
+  }
+
+  /**
+   * The marks over one board: every comment's, faint, and clear while it is open or pointed at;
+   * then what was drawn and not sent yet, and what is being drawn.
+   */
   const marksOver = (where: Placed) => {
-    const marks = [
-      ...(focusedComment?.board === where.file && focusedComment.width === undefined ? focusedComment.marks : []),
-      ...(focusedComment?.board === where.file && focusedComment.width !== undefined && Math.abs(focusedComment.width - where.w) < 2 ? focusedComment.marks : []),
-      ...(pending?.file === where.file ? pending.marks : []),
-      ...(stroke?.file === where.file ? [stroke.mark] : []),
-    ]
-    if (marks.length === 0) return null
     const width = Math.max(3, 2 / where.scale)
-    return <g key={where.file} transform={`translate(${where.left - where.scrollX * where.scale} ${where.top - where.scrollY * where.scale}) scale(${where.scale})`} dangerouslySetInnerHTML={{ __html: marksSvg(marks, width) }} />
+    const kept = comments.filter(comment => comment.board === where.file && comment.marks.length > 0 && (isLit(comment) || fits(comment, where)))
+    const drawn = [...(pending?.file === where.file ? pending.marks : []), ...(stroke?.file === where.file ? [stroke.mark] : [])]
+    if (kept.length === 0 && drawn.length === 0) return null
+    return (
+      <g key={where.file} transform={`translate(${where.left - where.scrollX * where.scale} ${where.top - where.scrollY * where.scale}) scale(${where.scale})`}>
+        {kept.map(comment => (
+          <g key={comment.id} data-marks={comment.id} data-lit={isLit(comment)} opacity={isLit(comment) ? 1 : FAINT} dangerouslySetInnerHTML={{ __html: marksSvg(comment.marks, width) }} />
+        ))}
+        {drawn.length > 0 && <g dangerouslySetInnerHTML={{ __html: marksSvg(drawn, width) }} />}
+      </g>
+    )
   }
 
   const outline = (file: string, element: PickedElement, tone: 'hover' | 'picked') => {
@@ -430,8 +477,8 @@ export function DesignCanvas({
     )
   }
 
-  const cardAt = (file: string, point: Point) => {
-    const where = placedOf(file)
+  const cardAt = (file: string | undefined, point: Point) => {
+    const where = whereOf(file)
     const [x, y] = where ? toScreen(where, point) : [size.w / 2, size.h / 2]
     const height = draft?.kind === 'note' ? 230 : 320
     const top = y + 16 + height > size.h - 64 ? Math.max(8, y - height - 16) : y + 16
@@ -469,7 +516,7 @@ export function DesignCanvas({
       onPointerCancel={onPointerUp}
       onPointerLeave={() => setHover(null)}
       style={GROUND}
-      className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default', className)}
+      className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : 'cursor-default', className)}
     >
       {view && !pageBoard && <Dots view={view} />}
       {view && !pageBoard && (
@@ -513,13 +560,30 @@ export function DesignCanvas({
               >
                 {board.title}
                 {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
+                {inUse ? (
+                  <span data-use-hint className="ml-1.5 text-faint-foreground">
+                    · In use: Esc to leave
+                  </span>
+                ) : (
+                  resting === where.file &&
+                  !drawing &&
+                  tool !== 'sticky' && (
+                    <span data-use-hint className="ml-1.5 text-faint-foreground">
+                      · Double-click to use it
+                    </span>
+                  )
+                )}
               </button>
             )}
             <div
               data-board-cover={where.file}
               aria-hidden
-              title={inUse || drawing || tool === 'sticky' ? undefined : 'Double-click to use the board'}
-              onDoubleClick={() => setEntered(where.file)}
+              onPointerEnter={() => rest(where.file)}
+              onPointerLeave={() => rest(null)}
+              onDoubleClick={() => {
+                rest(null)
+                setEntered(where.file)
+              }}
               onPointerDown={onCoverDown(where.file)}
               onPointerMove={onCoverMove(where.file)}
               onPointerUp={onCoverUp}
@@ -543,24 +607,34 @@ export function DesignCanvas({
       {hover && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
       {picked?.element && outline(picked.file, picked.element, 'picked')}
       {comments.map(comment => {
-        const where = placedOf(comment.board)
+        const where = whereOf(comment.board)
         if (!where) return null
         const [x, y] = toScreen(where, comment.at)
         if (pageBoard && (y < where.top - 8 || y > where.top + where.h)) return null
         return (
-          <Pin key={comment.id} comment={comment} design={design} sessions={sessions} at={[x, y]} index={comments.indexOf(comment) + 1} focused={comment.id === focused} onClick={() => onFocus?.(comment.id === focused ? undefined : comment.id)} />
+          <Pin
+            key={comment.id}
+            comment={comment}
+            design={design}
+            people={people}
+            at={[x, y]}
+            index={comments.indexOf(comment) + 1}
+            focused={comment.id === focused}
+            onClick={() => onFocus?.(comment.id === focused ? undefined : comment.id)}
+            onPointed={pointed => setPinLit(was => (pointed ? comment.id : was === comment.id ? undefined : was))}
+          />
         )
       })}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
       {panning && <div data-pan-cover className="absolute inset-0" />}
       {draft && (
         <AskCard
-          key={`${draft.kind}:${draft.file}`}
+          key={`${draft.kind}:${draft.file ?? ''}`}
           kind={draft.kind}
           element={draft.element}
-          boardTitle={boardOf(draft.file)?.title ?? draft.file}
-          state={live[draft.file] ?? states[draft.file]}
-          marks={pending?.file === draft.file ? pending.marks : []}
+          boardTitle={draft.file === undefined ? undefined : (boardOf(draft.file)?.title ?? draft.file)}
+          state={draft.file === undefined ? undefined : (live[draft.file] ?? states[draft.file])}
+          marks={draft.file !== undefined && pending?.file === draft.file ? pending.marks : []}
           reach={reach}
           style={cardAt(draft.file, draft.at)}
           onSend={send}
@@ -596,7 +670,26 @@ export function DesignCanvas({
 }
 
 /** A comment's pin: numbered while owed an answer, a tick once answered, a note's yellow; its card on hover. */
-function Pin({ comment, design, sessions, at, index, focused, onClick }: { comment: Comment; design: Design; sessions: SessionNames; at: Point; index: number; focused: boolean; onClick: () => void }) {
+function Pin({
+  comment,
+  design,
+  people,
+  at,
+  index,
+  focused,
+  onClick,
+  onPointed,
+}: {
+  comment: Comment
+  design: Design
+  people: People
+  at: Point
+  index: number
+  focused: boolean
+  onClick: () => void
+  /** The pointer came onto the pin, or left it. */
+  onPointed: (pointed: boolean) => void
+}) {
   const tone = comment.kind === 'note' ? 'bg-amber-300 text-amber-950' : owed(comment) ? 'bg-warning text-white' : 'bg-foreground text-background'
   return (
     <HoverCard>
@@ -609,6 +702,8 @@ function Pin({ comment, design, sessions, at, index, focused, onClick }: { comme
             data-owed={owed(comment)}
             aria-label={`Comment ${index}: ${comment.text.slice(0, 60)}`}
             onClick={onClick}
+            onPointerEnter={() => onPointed(true)}
+            onPointerLeave={() => onPointed(false)}
             className={cn('absolute flex size-6 -translate-y-full items-center justify-center rounded-[12px_12px_12px_3px] text-[11px] font-semibold shadow-md ring-2 ring-background', tone, focused && 'scale-110 ring-info')}
             style={{ left: at[0], top: at[1] }}
           />
@@ -617,7 +712,7 @@ function Pin({ comment, design, sessions, at, index, focused, onClick }: { comme
         {comment.kind === 'note' ? '✎' : owed(comment) ? index : '✓'}
       </HoverCardTrigger>
       <HoverCardContent side="right" align="start" sideOffset={10} className="p-0">
-        <CommentHover comment={comment} design={design} sessions={sessions} />
+        <CommentHover comment={comment} design={design} people={people} />
       </HoverCardContent>
     </HoverCard>
   )

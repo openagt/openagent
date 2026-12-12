@@ -4,7 +4,6 @@ import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashbo
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, SchedulerMark, personName } from './PersonMark.js'
-import { effortLabel } from '../lib/effort.js'
 import type { ComponentType } from 'react'
 import type { AgentMeta, AgentStatus, RecentAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { waitingKey } from '../../src/client.js'
@@ -25,6 +24,7 @@ import { RunMark } from './RunMark.js'
 import { waitingTone } from './WaitingList.js'
 import { agentOf, modelName, useAgents, useNamesRuns } from '../lib/agents.js'
 import { PackageLogo } from './Logins.js'
+import { RanOn } from './RanOn.js'
 import { PR_MARKS, runPrs, type RunPr } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
@@ -1114,8 +1114,6 @@ function HistoryRow({
     ...(startedOn ? [{ fact: 'Started on', said: startedOn, node: <Laptop className="size-3 shrink-0" aria-hidden /> }] : []),
     ...(host ? [{ fact: 'Runs on', said: hostLabel ?? 'another host', node: <HOST_ICON className="size-3 shrink-0" aria-hidden /> }] : []),
   ]
-  // A run whose model its record does not say is its coding agent's logo alone.
-  const ranOn = ran ? [...(model ? [model] : []), ...(model && effort ? [effortLabel(effort)] : [])] : undefined
   const marks = (
     <>
       {/* The mark stands where a status word would, and carries that word for a reader who
@@ -1223,7 +1221,7 @@ function HistoryRow({
             </span>
           )}
         </span>
-        {(scheduled !== undefined || person || ranOn) && (
+        {(scheduled !== undefined || person || ran) && (
           <span data-card="foot" className="flex items-center gap-3 border-t border-border px-3 py-2">
             {scheduled !== undefined ? (
               <>
@@ -1243,13 +1241,7 @@ function HistoryRow({
                 </span>
               </>
             )}
-            {ran && ranOn && (
-              <span role="img" aria-label={[ran.label, ...ranOn].join(' · ')} className={cn('flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap', !person && scheduled === undefined && 'flex-1')}>
-                <PackageLogo svg={ran.logo} className="size-3.5 shrink-0" />
-                {ranOn[0] && <span>{ranOn[0]}</span>}
-                {ranOn[1] && <span className="text-muted-foreground">· {ranOn[1]}</span>}
-              </span>
-            )}
+            {ran && <RanOn ran={ran} model={model} effort={effort} className={cn(!person && scheduled === undefined && 'flex-1')} />}
           </span>
         )}
       </TooltipContent>

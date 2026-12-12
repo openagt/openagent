@@ -350,6 +350,7 @@ export { SettingsFoot, SettingsItem, SettingsItems, SettingsSection, SettingsRow
 export { Avatar } from '../components/PersonMenu.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
+export { AgentRanOn } from '../components/RanOn.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
 // A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).

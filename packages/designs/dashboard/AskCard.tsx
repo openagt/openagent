@@ -25,7 +25,8 @@ export function AskCard({
 }: {
   kind: 'ask' | 'note'
   element: PickedElement | undefined
-  boardTitle: string
+  /** The board it is on; none for a note on the canvas. */
+  boardTitle: string | undefined
   state: string | undefined
   marks: readonly Mark[]
   reach: Reach
@@ -55,13 +56,19 @@ export function AskCard({
         </Button>
       </div>
       <div className="flex flex-wrap gap-1.5 px-3 pt-2">
-        <span className={cn('inline-flex max-w-full items-center rounded-full border px-2 py-px text-xs', ask ? 'border-info/30 bg-info/10 text-info' : 'border-amber-400/60')}>
-          <span className="truncate">{element?.label ?? 'The whole board'}</span>
-        </span>
-        <span className="inline-flex max-w-full items-center rounded-full border border-border px-2 py-px text-xs opacity-80">
-          <span className="truncate">on {boardTitle}</span>
-        </span>
-        {state !== undefined && <span className="inline-flex items-center rounded-full border border-border px-2 py-px font-mono text-xs opacity-80">{state}</span>}
+        {boardTitle === undefined ? (
+          <span className="inline-flex max-w-full items-center rounded-full bg-amber-950/10 px-2 py-px text-xs">On the canvas</span>
+        ) : (
+          <>
+            <span className={cn('inline-flex max-w-full items-center rounded-full px-2 py-px text-xs', ask ? 'bg-info/10 text-info' : 'bg-amber-950/10')}>
+              <span className="truncate">{element?.label ?? 'The whole board'}</span>
+            </span>
+            <span className={cn('inline-flex max-w-full items-center rounded-full px-2 py-px text-xs', ask ? 'bg-accent text-muted-foreground' : 'bg-amber-950/10')}>
+              <span className="truncate">on {boardTitle}</span>
+            </span>
+          </>
+        )}
+        {state !== undefined && <span className={cn('inline-flex items-center rounded-full px-2 py-px font-mono text-xs', ask ? 'bg-accent text-muted-foreground' : 'bg-amber-950/10')}>{state}</span>}
       </div>
       <div className="px-3 pt-2">
         <Textarea

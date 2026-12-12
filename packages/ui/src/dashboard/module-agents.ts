@@ -21,9 +21,10 @@ export interface ModuleAgent {
   person?: string
   /** What it cost so far, in US dollars. */
   cost?: number
-  /** The coding agent that runs it, by its `run.agent` id, and its model. */
+  /** The coding agent that runs it, by its `run.agent` id, its model, and how hard it thinks (`high`). */
   driver?: string
   model?: string
+  effort?: string
   /** Its pull request, with how it stands as the git host last said (`merged`: the sidebar's merged run), once read. */
   pr?: { number: number; url: string; state?: AgentMeta['prState'] }
   /**
@@ -64,6 +65,7 @@ export function moduleAgentOf(agent: AgentMeta): ModuleAgent {
     ...(agent.cost !== undefined ? { cost: agent.cost } : {}),
     ...(agent.driver ? { driver: agent.driver } : {}),
     ...(agent.model ? { model: agent.model } : {}),
+    ...(agent.effort ? { effort: agent.effort } : {}),
     ...(agent.pr ? { pr: { ...agent.pr, ...(agent.prState ? { state: agent.prState } : {}) } } : {}),
     ...prsOf(agent),
     ...(agent.under ? { in: SESSIONS_ID } : {}),
