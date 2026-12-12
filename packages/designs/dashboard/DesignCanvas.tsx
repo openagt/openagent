@@ -1163,7 +1163,11 @@ export function DesignCanvas({
   // A board renamed, copied or deleted from its menu: written into the design, and a step of the
   // page's history, so ⌘Z takes it back: the old title, the copy gone, the deleted board back.
   const [renaming, setRenaming] = useState<string | null>(null)
-  const boards = (doing: Promise<{ ok: true } | { ok: false; error: string }> | undefined, done?: () => void) => void doing?.then(result => (result.ok ? done?.() : setHint(result.error)), said)
+  // The view stays where it is: the boards changing by the person's hand is no reason to fit them again.
+  const boards = (doing: Promise<{ ok: true } | { ok: false; error: string }> | undefined, done?: () => void) => {
+    moved.current = true
+    void doing?.then(result => (result.ok ? done?.() : setHint(result.error)), said)
+  }
   const renameBoard = (file: string, title: string) => {
     setRenaming(null)
     const was = boardOf(file)?.title
@@ -1171,12 +1175,14 @@ export function DesignCanvas({
     if (!onBoards || was === undefined || next === '' || next === was) return
     boards(onBoards.rename(file, next), () => history.did({ undo: () => boards(onBoards.rename(file, was)), redo: () => boards(onBoards.rename(file, next)) }))
   }
-  const duplicateBoard = (file: string) =>
+  const duplicateBoard = (file: string) => {
+    moved.current = true
     void onBoards?.duplicate(file).then(made => {
       if (!made.ok) return setHint(made.error)
       history.did({ undo: () => boards(onBoards.remove(made.copy)), redo: () => boards(onBoards.restore(made.copy)) })
       setPicked({ file: made.copy, at: [0, 0] })
     }, said)
+  }
   const deleteBoard = (file: string) => {
     const title = boardOf(file)?.title ?? file
     boards(onBoards?.remove(file), () => {
