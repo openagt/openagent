@@ -906,7 +906,7 @@ describe('a board edited by hand', () => {
   // What holds it, picked by ⇧Enter.
   const HEADER = { label: 'header · Your orders', selector: 'header', rect: { x: 0, y: 0, w: 1280, h: 800 } }
   const handOf = (path: number[], more: object = {}) => ({ path, tag: 'h1', words: true, said: 'Your orders', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '400' }, layers: path.map((_n, at) => (at === path.length - 1 ? 'Heading “Your orders”' : at === 1 ? 'Header' : 'Box')), ...more })
-  type Asked = { designs: string; ask?: number; edit?: true; path?: number[]; css?: string; to?: number; x?: number; y?: number }
+  type Asked = { designs: string; ask?: number; edit?: true; path?: number[]; css?: string; html?: string; to?: number; x?: number; y?: number }
   // A point of board A, clear of where the panel stands at the canvas's right.
   const ON_A = { clientX: 600, clientY: 250 }
 
@@ -941,6 +941,8 @@ describe('a board edited by hand', () => {
                 : at(handOf(message.path!, { said: words, looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '700' } }))
               : message.designs === 'style'
                 ? at(handOf(message.path!, { css: message.css }))
+                : message.designs === 'line'
+                  ? ((words = String(message.html)), at(handOf(message.path!, { said: words })))
                 : message.designs === 'place'
                   ? { designs: 'place', ask: message.ask, to: place, line: { x: 0, y: 400, w: 1280, h: 3 } }
                   : message.designs === 'move'
@@ -1110,6 +1112,56 @@ describe('a board edited by hand', () => {
     asked.length = 0
     await click()
     await waitFor(() => expect(asked).toEqual([expect.objectContaining({ designs: 'at' })]))
+  })
+
+  test('⌘Z takes back the last thing done, a drawing or an edit by hand, in the order done, on the board and in its file; ⇧⌘Z does it again', async () => {
+    const canvas = await edited()
+    const { onHand, of, click, cover } = canvas
+    const z = (shiftKey = false) => fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey })
+    // Words typed over, then a look set, then a line drawn.
+    await typeOver(canvas)
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(1))
+    const panel = await click()
+    const size = within(panel).getByRole('textbox', { name: 'Size' })
+    fireEvent.change(size, { target: { value: '20px' } })
+    fireEvent.keyDown(size, { key: 'Enter' })
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    HTMLElement.prototype.setPointerCapture = () => {}
+    fireEvent.pointerDown(cover(), { button: 0, pointerId: 2, clientX: 600, clientY: 200 })
+    fireEvent.pointerMove(cover(), { pointerId: 2, clientX: 680, clientY: 260 })
+    fireEvent.pointerUp(cover(), { pointerId: 2, clientX: 680, clientY: 260 })
+    expect(document.querySelector('[data-drawn]')).toBeTruthy()
+
+    z()
+    expect(document.querySelector('[data-drawn]'), 'the line, drawn last, goes first').toBeNull()
+    expect(onHand).toHaveBeenCalledTimes(2)
+    z()
+    // The look as it was before, set on the board and written into the file.
+    await waitFor(() => expect(of('style').at(-1)).toMatchObject({ path: [0, 0, 1], css: 'color: red' }))
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'style', css: 'color: red' }))
+    z()
+    // The words as they were: the board is given them back, and the file, found by the words it has now.
+    await waitFor(() => expect(of('line')).toEqual([expect.objectContaining({ path: [0, 0, 1], html: 'Your orders' })]))
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'All orders' }, { kind: 'words', html: 'Your orders' }))
+    z()
+    expect(onHand, 'nothing left to take back').toHaveBeenCalledTimes(4)
+
+    z(true)
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'Your orders' }, { kind: 'words', text: 'All orders' }))
+    z(true)
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'style', css: 'color: red; font-size: 20px' }))
+    z(true)
+    await waitFor(() => expect(document.querySelector('[data-drawn]'), 'the line again, last').toBeTruthy())
+    // A new thing done, there is nothing to do again.
+    z()
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    await typeOver(canvas)
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(7))
+    z(true)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(document.querySelector('[data-drawn]')).toBeNull()
+    expect(onHand).toHaveBeenCalledTimes(7)
   })
 
   /** Type over the words of an element, as a person does, and keep them. */

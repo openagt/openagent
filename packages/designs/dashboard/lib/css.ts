@@ -83,6 +83,12 @@ export function textStyleName(tag: string, looks: Readonly<Record<string, string
   return textStyleOf(looks)?.name ?? (level !== undefined ? `Heading ${level}` : tag === 'small' ? 'Small' : 'Body')
 }
 
+/** The properties two pieces of CSS say differently: set in one and not the other, or to another value. */
+export function changedBetween(a: string, b: string): string[] {
+  const [was, now] = [new Map(declarationsOf(a)), new Map(declarationsOf(b))]
+  return [...new Set([...was.keys(), ...now.keys()])].filter(property => was.get(property) !== now.get(property))
+}
+
 /** Some CSS with several properties set, one after the other (`withProperty`). */
 export const withProperties = (css: string, set: Readonly<Record<string, string>>): string => Object.entries(set).reduce((was, [property, value]) => withProperty(was, property, value), css)
 

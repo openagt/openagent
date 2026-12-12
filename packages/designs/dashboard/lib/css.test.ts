@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { cssLines, cssOf, declarationsOf, hexOf, textStyleName, withProperty } from './css.js'
+import { cssLines, cssOf, declarationsOf, hexOf, textStyleName, withProperty, changedBetween } from './css.js'
 
 describe("an element's own CSS", () => {
   test('is read into its declarations, a `;` in a string or in brackets being no end of one', () => {
@@ -42,4 +42,11 @@ describe("an element's own CSS", () => {
     expect(textStyleName('button', {})).toBe('Body')
     expect(textStyleName('small', { 'font-size': '11px', 'font-weight': '400' })).toBe('Small')
   })
+})
+
+test('the properties two pieces of CSS say differently: set to another value, added or taken away', () => {
+  expect(changedBetween('color: red; padding: 4px', 'color: blue; padding: 4px')).toEqual(['color'])
+  expect(changedBetween('color: red', 'color: red; font-weight: 700')).toEqual(['font-weight'])
+  expect(changedBetween('color: red; margin: 0', 'margin: 0')).toEqual(['color'])
+  expect(changedBetween('color: red', ' color:red ;')).toEqual([])
 })

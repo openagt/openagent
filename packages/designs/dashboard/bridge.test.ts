@@ -171,6 +171,19 @@ describe('the bridge, editing by hand', () => {
     expect(page.document.querySelector('p')!.hasAttribute('contenteditable')).toBe(false)
   })
 
+  test('a line of words is put back as it was, for a typing taken back: in an element of words alone, never with what runs, never over more than a line', () => {
+    const { at, page } = board(PAGE)
+    const h1 = page.document.querySelector('h1')!
+    expect(at({ designs: 'line', ask: 1, path: [0, 0, 0], html: 'All <em onclick="x()">orders</em><script>x()</script><div>today</div>' }).hand).toMatchObject({ said: 'All orderstoday', words: true })
+    expect(h1.innerHTML).toBe('All <em>orders</em>today')
+    // No words at all would leave nothing to pick: it stays as it is.
+    at({ designs: 'line', ask: 2, path: [0, 0, 0], html: ' ' })
+    expect(h1.innerHTML).toBe('All <em>orders</em>today')
+    // The bar holds a heading and a button: no line of words to set.
+    at({ designs: 'line', ask: 3, path: [0, 0], html: 'Gone' })
+    expect(page.document.querySelector('header')!.children).toHaveLength(2)
+  })
+
   test('a dragged element is placed among its siblings by where it is dropped, a line there; and moved', () => {
     const { ask, at, page } = board(PAGE)
     const rows = () => [...page.document.querySelectorAll('li')].map(li => li.textContent)

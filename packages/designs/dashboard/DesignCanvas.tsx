@@ -18,7 +18,9 @@ import { Dots, GROUND } from './Dots.js'
 import { ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
-import { useDrawings, type Drawing } from './lib/drawings.js'
+import { changedBetween } from './lib/css.js'
+import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
+import { useHistory } from './lib/history.js'
 import { DrawingBar, SelectionBar, ToolOptions, WIDTH, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
 import { NO_PEOPLE, pictureOf, type People } from './lib/people.js'
@@ -268,7 +270,11 @@ export function DesignCanvas({
   const [redraws, setRedraws] = useState<Readonly<Record<string, number>>>({})
   const [placing, setPlacing] = useState<{ file: string; line: Rect | null } | null>(null)
   // What is drawn on the boards, the room's, and the drawing selected.
-  const drawings = useDrawings(room?.doc, room?.login)
+  // All this page did, in the order done: ⌘Z takes back the last of it, a drawing or an edit by hand alike.
+  const history = useHistory()
+  const drawingsNow = useRef<Drawings | undefined>(undefined)
+  const drawings = useDrawings(room?.doc, room?.login, () => history.did({ undo: () => drawingsNow.current?.undo(), redo: () => drawingsNow.current?.redo() }))
+  drawingsNow.current = drawings
   const [selectedMark, setSelectedMark] = useState<string | null>(null)
   // What is being drawn, on a board or (no file) on the canvas: as the page draws it, and as it is
   // by the last move of the pointer, which come faster than the page is drawn again.
@@ -466,10 +472,10 @@ export function DesignCanvas({
         return
       }
       const key = event.key.toLowerCase()
-      if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y') && onSend) {
+      if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y') && (onSend || onHand)) {
         event.preventDefault()
-        if (event.shiftKey || key === 'y') drawings.redo()
-        else drawings.undo()
+        if (event.shiftKey || key === 'y') history.redo()
+        else history.undo()
         return
       }
       // ⇧Enter picks what holds the element picked; Enter types over its words.
@@ -694,20 +700,43 @@ export function DesignCanvas({
     const now = await links.current.get(file)?.element(was.hand.path)
     if (now?.hand && pickedNow.current?.file === file && pickedNow.current.hand?.path.join() === was.hand.path.join()) repick(file, now)
   }
+  // An edit by hand is a step of the page's history. Taken back, the element is as it was before
+  // it, on the board and in its file; done again, as it was after. Each way is one more edit by
+  // hand: set on the board, then written, of the element as the board has it then.
+  interface Turn {
+    /** Where the element is before this turn. */
+    at: number[]
+    set: (link: BoardLink) => Promise<{ element: PickedElement; hand?: Hand } | null>
+    edit: HandEdit
+  }
+  const turn = async (file: string, { at, set, edit }: Turn) => {
+    // A look still waiting to be written is written first: the file is as the board is.
+    writeStyle()
+    const link = links.current.get(file)
+    const was = await link?.element(at)
+    if (!link || !was?.hand) return
+    const now = await set(link)
+    if (!now?.hand) return
+    write(file, was.hand, edit)
+    setPicked(shown => (shown?.file === file && shown.hand?.path.join() === at.join() ? { file, element: now.element, ...(now.hand ? { hand: now.hand } : {}), at: shown.at } : shown))
+  }
+  const did = (file: string, back: Turn, again: Turn) => history.did({ undo: () => turn(file, back), redo: () => turn(file, again) })
   /** The board is done with the words typed over: kept, they are written into its file. */
-  const typed = async (file: string, path: number[], kept: { text?: string; html: string } | undefined) => {
+  const typed = async (file: string, path: number[], kept: { text?: string; html: string; was: string } | undefined) => {
     setTyping(null)
     // The keys are the canvas's again (Escape, the tools'), not the board's the words were typed in.
     if (document.activeElement instanceof HTMLIFrameElement && box.current?.contains(document.activeElement)) document.activeElement.blur()
     const was = pickedNow.current
     if (kept === undefined || was?.file !== file || !was.hand || was.hand.path.join() !== path.join()) return
     // Words alone are written as words; a line with things set among them, as the line it is now.
-    write(file, was.hand, kept.text !== undefined ? { kind: 'words', text: kept.text } : { kind: 'words', html: kept.html })
+    const edit: HandEdit = kept.text !== undefined ? { kind: 'words', text: kept.text } : { kind: 'words', html: kept.html }
+    write(file, was.hand, edit)
+    did(file, { at: path, set: link => link.line(path, kept.was), edit: { kind: 'words', html: kept.was } }, { at: path, set: link => link.line(path, kept.html), edit })
     repick(file, await links.current.get(file)?.element(path))
   }
   // The CSS of the element picked, set from its panel: shown on the board at once, written once
   // the person rests (a colour well says every shade on its way).
-  const styling = useRef<{ file: string; of: Hand; css: string; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const styling = useRef<{ file: string; of: Hand; css: string; step: { before: string; after: string }; timer: ReturnType<typeof setTimeout> } | null>(null)
   const writeStyle = () => {
     const last = styling.current
     styling.current = null
@@ -724,6 +753,8 @@ export function DesignCanvas({
     if (!now?.hand) return
     repick(was.file, now)
     write(was.file, was.hand, { kind: 'link', href })
+    const [path, before] = [was.hand.path, was.hand.href ?? '']
+    did(was.file, { at: path, set: link => link.link(path, before), edit: { kind: 'link', href: before } }, { at: path, set: link => link.link(path, href), edit: { kind: 'link', href } })
   }
   const restyle = async (css: string) => {
     const was = pickedNow.current
@@ -731,10 +762,17 @@ export function DesignCanvas({
     const now = await links.current.get(was.file)?.style(was.hand.path, css)
     if (!now?.hand) return
     repick(was.file, now)
+    const [file, path] = [was.file, was.hand.path]
     // Another element's CSS waiting to be written goes first.
-    if (styling.current && (styling.current.file !== was.file || styling.current.of.path.join() !== was.hand.path.join())) writeStyle()
-    if (styling.current) clearTimeout(styling.current.timer)
-    styling.current = { file: was.file, of: was.hand, css, timer: setTimeout(writeStyle, STYLE_REST_MS) }
+    const waiting = styling.current?.file === file && styling.current.of.path.join() === path.join() ? styling.current : (writeStyle(), null)
+    if (waiting) clearTimeout(waiting.timer)
+    // One step of the history for one thing set: every shade a colour well says on its way is the
+    // same step, and another property set right after is the next one.
+    const goesOn = waiting !== null && changedBetween(waiting.step.after, css).every(property => changedBetween(waiting.step.before, waiting.step.after).includes(property))
+    const step = goesOn ? waiting.step : { before: was.hand.css, after: css }
+    step.after = css
+    styling.current = { file, of: was.hand, css, step, timer: setTimeout(writeStyle, STYLE_REST_MS) }
+    if (!goesOn) did(file, { at: path, set: link => link.style(path, step.before), edit: { kind: 'style', css: step.before } }, { at: path, set: link => link.style(path, step.after), edit: { kind: 'style', css: step.after } })
   }
   // The element picked, dragged: it goes where it is dropped among its siblings.
   const reorder = useRef<{ file: string; pointerId: number; from: Point; hand: Hand; moved: boolean } | null>(null)
@@ -748,6 +786,8 @@ export function DesignCanvas({
     if (!now) return
     repick(file, now)
     write(file, of, { kind: 'move', to: place.to })
+    const [from, moved] = [of.path[of.path.length - 1]!, [...of.path.slice(0, -1), place.to]]
+    did(file, { at: moved, set: link => link.move(moved, from), edit: { kind: 'move', to: from } }, { at: of.path, set: link => link.move(of.path, place.to), edit: { kind: 'move', to: place.to } })
   }
 
   // A cover's own presses, for the tools that draw or place on a board.
@@ -998,7 +1038,7 @@ export function DesignCanvas({
       // The board drawn again, or laid out anew: what is picked is read as it is now.
       void refresh(file)
     }
-    else if (said.designs === 'words') void typed(file, said.path, said.html !== undefined ? { html: said.html, ...(said.text !== undefined ? { text: said.text } : {}) } : undefined)
+    else if (said.designs === 'words') void typed(file, said.path, said.html !== undefined && said.was !== undefined ? { html: said.html, was: said.was, ...(said.text !== undefined ? { text: said.text } : {}) } : undefined)
   }
   const linkOf = (file: string) => (link: BoardLink | null) => {
     if (link) return void links.current.set(file, link)

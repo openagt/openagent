@@ -37,6 +37,8 @@ export type CanvasAsks =
   | { designs: 'style'; ask: number; path: number[]; css: string }
   /** Set the address of the link at a path; answered as `at`. */
   | { designs: 'link'; ask: number; path: number[]; href: string }
+  /** Set what the element at a path holds to a line of words, as it was typed over (`words`) before or after: what taking the typing back, or doing it again, puts there. Only in an element that holds a line of words. */
+  | { designs: 'line'; ask: number; path: number[]; html: string }
   /** Where the element at a path would go among its siblings, dropped at a point; answered as `place`. */
   | { designs: 'place'; ask: number; path: number[]; x: number; y: number }
   /** Move the element at a path to a place among its siblings; answered as `at`. */
@@ -413,6 +415,15 @@ export function bridgeScript(state: string | undefined): string {
         if (asked.css) styled.setAttribute('style', String(asked.css)); else styled.removeAttribute('style');
       }
       answer(asked.ask, styled);
+    } else if (asked.designs === 'line') {
+      var lined = byPath(asked.path);
+      if (lined && !typing && hand(lined) && wordy(lined)) {
+        var held = lined.innerHTML;
+        lined.innerHTML = String(asked.html);
+        tidy(lined);
+        if (!wordy(lined)) lined.innerHTML = held;
+      }
+      answer(asked.ask, lined);
     } else if (asked.designs === 'link') {
       var linked = byPath(asked.path);
       if (linked && linked.tagName === 'A' && hand(linked)) {
