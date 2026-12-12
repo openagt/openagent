@@ -2,18 +2,24 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Italic, Link2, MessageSquarePlus, SlidersHorizontal, Underline } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { Hand } from '../src/bridge.js'
-import { hexOf, inTextStyle, TEXT_STYLES, textStyleName, withProperty } from './lib/css.js'
+import { BORDERS, hasBorder, hasFill, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withBorder, withProperty } from './lib/css.js'
 
-// The small bar over an element picked on a board, as claude.ai's canvas has it: for words, their
-// text style and size; bold, italic, underline, colour, align and a link's address; then the bubble,
-// which opens a comment on it, and Properties, which opens the panel of all of its look. Each
-// change is set on the element's own CSS, shown on the board at once and written into its file.
-// While the panel is open, the bar is the bubble and Properties alone.
+// The small bar over an element picked on a board, as a design tool has it. For words: their text
+// style and size; bold, italic, underline, colour, align and a link's address. For a box (a card, a
+// section, a button: what holds no words of its own, or is filled or edged): its fill, its edge and
+// how round its corners are. A box with words has both, short: no align, and a link's address on a
+// link alone. Then the bubble, which opens a comment on it, and Properties, which opens the panel
+// of all of its look. Each change is set on the element's own CSS, shown on the board at once and
+// written into its file. While the panel is open, the bar is the bubble and Properties alone.
 
 const BAR = 'flex items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline'
 
 /** The sizes of type the bar offers, in pixels. */
 const SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 72] as const
+
+/** How round the bar makes a box's corners, in pixels; the last one a pill. */
+const RADII = [0, 2, 4, 6, 8, 12, 16, 24, 999] as const
+const radiusLabel = (radius: number): string => (radius >= 999 ? 'Full' : String(radius))
 
 export const ALIGNS = [
   { value: 'left', label: 'Left', Icon: AlignLeft },
@@ -66,6 +72,63 @@ function ListPress({ label, shown, value, options, onPick, className }: { label:
 }
 
 const Divider = () => <span aria-hidden className="mx-0.5 h-5 w-px bg-hairline" />
+
+/** A colour well as a press of the bar: what it colours shown on it, the browser's own picker under it. */
+function ColourPress({ label, value, onSet, children }: { label: string; value: string; onSet: (value: string) => void; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<label className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'relative cursor-pointer')} />}>
+        {children}
+        <input type="color" aria-label={label} value={value} onChange={event => onSet(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** A box's look: its fill, its edge (how it is drawn, and in what colour once it is), how round its corners are. */
+function BoxLook({ hand, onStyle }: { hand: Hand; onStyle: (css: string) => void }) {
+  const { looks } = hand
+  const set = (property: string, value: string) => onStyle(withProperty(hand.css, property, value))
+  const fill = hasFill(looks) ? hexOf(looks['background-color'] ?? '') : undefined
+  const border = hasBorder(looks) ? (looks['border-top-style'] ?? 'none') : 'none'
+  const edge = hexOf(looks['border-top-color'] ?? '') ?? '#000000'
+  const radius = Math.round(Number.parseFloat(looks['border-radius'] ?? '0')) || 0
+  return (
+    <>
+      <ColourPress label="Fill" value={fill ?? '#ffffff'} onSet={to => set('background-color', to)}>
+        {/* No fill: a square struck through, as a design tool draws "none". */}
+        <span aria-hidden className="size-4 rounded-sm ring-1 ring-foreground/30" style={hasFill(looks) ? { backgroundColor: looks['background-color'] } : { backgroundImage: 'linear-gradient(to top right, transparent 46%, var(--destructive) 46%, var(--destructive) 54%, transparent 54%)' }} />
+      </ColourPress>
+      <ListPress
+        label="Border"
+        shown={<span aria-hidden className="size-4 rounded-sm border-2 border-foreground/70" style={{ borderStyle: border === 'none' ? 'solid' : border, opacity: border === 'none' ? 0.35 : 1 }} />}
+        value={BORDERS.some(each => each.value === border) ? border : ''}
+        options={BORDERS}
+        onPick={to => onStyle(withBorder(hand.css, looks, to))}
+      />
+      {border !== 'none' && (
+        <ColourPress label="Border colour" value={edge} onSet={to => set('border-color', to)}>
+          <span aria-hidden className="size-4 rounded-full border-[3px]" style={{ borderColor: edge }} />
+        </ColourPress>
+      )}
+      <ListPress
+        label="Corner radius"
+        shown={
+          <>
+            <svg aria-hidden viewBox="0 0 16 16" className="size-4 fill-none stroke-current" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M3 13V8a5 5 0 0 1 5-5h5" />
+            </svg>
+            <span className="min-w-3 text-left text-xs tabular-nums">{radiusLabel(radius)}</span>
+          </>
+        }
+        value={String(Math.min(radius, 999))}
+        options={[...new Set([...RADII, Math.min(radius, 999)])].sort((a, b) => a - b).map(each => ({ value: String(each), label: <span className="tabular-nums">{radiusLabel(each)}</span> }))}
+        onPick={to => set('border-radius', `${to}px`)}
+      />
+    </>
+  )
+}
 
 /** A link's address, set from a small box. */
 function LinkPress({ hand, onLink }: { hand: Hand; onLink: (href: string) => void }) {
@@ -152,9 +215,12 @@ export function ElementBar({
   const colour = hexOf(looks['color'] ?? '') ?? '#000000'
   const underlined = /underline/.test(looks['text-decoration-line'] ?? '')
   const full = hand !== undefined && !panel
+  // A box: what holds no words of its own, or is filled or edged (a button, a tag). Its look is in the bar, with its words' if it has words.
+  const box = full && (!hand.words || hasFill(looks) || hasBorder(looks))
+  const words = full && hand.words
   return (
     <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`${what}: what to do`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
-      {full && hand.words && (
+      {words && (
         <>
           <ListPress
             label="Text style"
@@ -173,7 +239,7 @@ export function ElementBar({
           <Divider />
         </>
       )}
-      {full && (
+      {words && (
         <>
           <Press label="Bold" on={isBold(looks)} onClick={() => set('font-weight', isBold(looks) ? '400' : '700')}>
             <Bold aria-hidden className="size-4" />
@@ -184,15 +250,17 @@ export function ElementBar({
           <Press label="Underline" on={underlined} onClick={() => set('text-decoration', underlined ? 'none' : 'underline')}>
             <Underline aria-hidden className="size-4" />
           </Press>
-          <Tooltip>
-            <TooltipTrigger render={<label className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'relative cursor-pointer')} />}>
-              <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/30" style={{ backgroundColor: colour }} />
-              <input type="color" aria-label="Colour" value={colour} onChange={event => set('color', event.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
-            </TooltipTrigger>
-            <TooltipContent>Colour</TooltipContent>
-          </Tooltip>
-          <ListPress label="Align" shown={<AlignIcon aria-hidden className="size-4" />} value={align} options={ALIGNS.map(each => ({ value: each.value, label: each.label }))} onPick={to => set('text-align', to)} />
-          <LinkPress hand={hand} onLink={onLink} />
+          <ColourPress label="Colour" value={colour} onSet={to => set('color', to)}>
+            <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/30" style={{ backgroundColor: colour }} />
+          </ColourPress>
+          {!box && <ListPress label="Align" shown={<AlignIcon aria-hidden className="size-4" />} value={align} options={ALIGNS.map(each => ({ value: each.value, label: each.label }))} onPick={to => set('text-align', to)} />}
+          {(!box || hand.tag === 'a') && <LinkPress hand={hand} onLink={onLink} />}
+          <Divider />
+        </>
+      )}
+      {box && (
+        <>
+          <BoxLook hand={hand} onStyle={onStyle} />
           <Divider />
         </>
       )}

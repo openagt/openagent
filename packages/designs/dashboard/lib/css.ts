@@ -86,5 +86,23 @@ export function textStyleName(tag: string, looks: Readonly<Record<string, string
 /** Some CSS with several properties set, one after the other (`withProperty`). */
 export const withProperties = (css: string, set: Readonly<Record<string, string>>): string => Object.entries(set).reduce((was, [property, value]) => withProperty(was, property, value), css)
 
+/** How a box's edge is drawn, as the bar and the panel offer it. */
+export const BORDERS = [
+  { value: 'none', label: 'None' },
+  { value: 'solid', label: 'Solid' },
+  { value: 'dashed', label: 'Dashed' },
+  { value: 'dotted', label: 'Dotted' },
+] as const
+
+/** Whether the board draws an edge around an element: a style, and a width to draw it in. */
+export const hasBorder = (looks: Readonly<Record<string, string>>): boolean => (looks['border-top-style'] ?? 'none') !== 'none' && Number.parseFloat(looks['border-top-width'] ?? '0') > 0
+
+/** Whether the board fills an element: a colour behind it that is not see-through all the way. */
+export const hasFill = (looks: Readonly<Record<string, string>>): boolean => !/^(|transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/.test((looks['background-color'] ?? '').trim())
+
+/** Some CSS with the element's edge drawn in a style: one pixel wide where the board draws it with no width yet. */
+export const withBorder = (css: string, looks: Readonly<Record<string, string>>, style: string): string =>
+  style === 'none' ? withProperty(css, 'border-style', 'none') : withProperties(css, { 'border-style': style, ...(Number.parseFloat(looks['border-top-width'] ?? '0') > 0 ? {} : { 'border-width': '1px' }) })
+
 /** Some CSS in a text style. */
 export const inTextStyle = (css: string, style: TextStyle): string => withProperties(css, { 'font-size': `${style.size}px`, 'font-weight': String(style.weight), 'line-height': style.line })

@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Segmented, Textarea, buttonVariants, cn } from '@openagt/ui/module'
 import type { Hand } from '../src/bridge.js'
 import { ALIGNS, alignOf } from './ElementBar.js'
-import { cssLines, cssOf, declarationsOf, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withProperties, withProperty } from './lib/css.js'
+import { BORDERS, cssLines, cssOf, declarationsOf, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withBorder, withProperty } from './lib/css.js'
 
 // The panel of an element picked on a board, for changing it by hand, as claude.ai's canvas has
 // it, opened from the bar over the element: at its top the layers that hold the element, each a
@@ -24,13 +24,6 @@ const WEIGHTS = [
   { value: '700', label: 'Bold' },
   { value: '800', label: 'Extra bold' },
   { value: '900', label: 'Black' },
-] as const
-
-const BORDERS = [
-  { value: 'none', label: 'None' },
-  { value: 'solid', label: 'Solid' },
-  { value: 'dashed', label: 'Dashed' },
-  { value: 'dotted', label: 'Dotted' },
 ] as const
 
 /** A value as a person reads it: a font by its first family, a length to a tenth of a pixel. */
@@ -163,8 +156,7 @@ export function HandPanel({
   const textStyle = textStyleName(hand.tag, looks)
   const opacity = Math.round(Number(looks['opacity'] ?? '1') * 100)
   const border = looks['border-top-style'] ?? 'none'
-  const setBorder = (style: string) =>
-    onStyle(style === 'none' ? withProperty(hand.css, 'border-style', 'none') : withProperties(hand.css, { 'border-style': style, ...(Number.parseFloat(looks['border-top-width'] ?? '0') > 0 ? {} : { 'border-width': '1px' }) }))
+  const setBorder = (style: string) => onStyle(withBorder(hand.css, looks, style))
   return (
     <aside
       data-canvas-tools
