@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
 import {
   checkOpenAgentUpdate,
@@ -8,6 +8,7 @@ import {
   setUpdateAutomatically,
   startOpenAgentUpdate,
   type OpenAgentUpdate,
+  type UpdateChange,
   type UpdateList,
   type UpdateStep,
 } from '../rpc/update.js'
@@ -28,10 +29,11 @@ import { RowUpdateMark } from './UpdateMark.js'
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
-// where it stands, with the one press that fits (Check again, Update now, Try again), and what runs
-// and how new it is (#2753); under it, rows say where updates come from and the owner's "Update
-// automatically"; last, the latest updates, or those coming in the one out. The page looks for an
-// update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
+// where it stands, with what runs and when it was released (#2753), and the one press that fits
+// (Check again, Update now, Try again) over when it last looked; under it, rows say where updates
+// come from and the owner's "Update automatically"; last, the latest updates, or those coming in the
+// one out. A commit of main is named by its place under main's newest (`main~3`). The page looks for
+// an update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
 // notice, above the card.
 
 /** How often the page asks while an update goes, and while none does. */
@@ -96,7 +98,7 @@ export function UpdateSettings() {
   return (
     <SettingsSection>
       <PageSync outdated={outdated} />
-      <StatusCard update={update} runningAt={runningAt(update, list)} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
+      <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
           {error ?? looking.error}
@@ -128,12 +130,6 @@ function Value({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>
 }
 
-/** When what runs landed on main, or was released: the first of the latest updates, which is what runs, once the list is read; unknown while an update is out. */
-function runningAt(update: OpenAgentUpdate, list: UpdateList | null | undefined): string | undefined {
-  const first = list && !list.coming ? list.changes[0] : undefined
-  return first?.id === update.running ? first.at : undefined
-}
-
 /** Only in a tab behind what OpenAgent serves: it was updated under the page, which loads the new version at its next page, or now by Reload. */
 function PageSync({ outdated }: { outdated: boolean }) {
   if (!outdated) return null
@@ -156,51 +152,71 @@ export function UpdateRowMark() {
   return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
-/** How the card says where the update stands: its icon, its words, the grey line under them, and its press. */
+/** How the card says where the update stands: its icon, its words, the grey line under them, its press, and when it looked, under the press. */
 interface Status {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   tone: string
   spin?: boolean
   title: string
-  line?: string
+  line?: ReactNode
   press?: 'check' | 'update' | 'retry'
+  checked?: string
 }
 
-/** What runs, and how new it is when `at` says it: "Runs 0.69.7, released 2d ago", "Runs 9f2e1a4, landed on main 3h ago". */
-function runsLine(update: OpenAgentUpdate, at: string | undefined): string {
-  const runs = `Runs ${shortId(update.running)}`
-  return at === undefined ? runs : `${runs}, ${update.from === 'main' ? 'landed on main' : 'released'} ${formatRelative(at)}`
+/** A commit or a release as the page names it: a commit of main by its place under main's newest (`main~3`) once the list says it, else its short hash; a release by its version. */
+function nameOf(id: string, list: UpdateList | null | undefined): string {
+  const known = list ? [list.running, ...list.changes].find(change => change.id === id) : undefined
+  return known?.name ?? shortId(id)
 }
 
-/** Where the update stands, as the card says it; `runningAt`, when what runs came out; `searching`, the page is looking for one. */
-function statusOf(update: OpenAgentUpdate, runningAt: string | undefined, searching: boolean, now: number): Status {
+/** What runs, as the card says it: "main~3 (released 22m ago)", "0.69.7 (released 2d ago)". */
+function Runs({ running }: { running: UpdateChange }) {
+  return (
+    <>
+      <span className="font-mono">{running.name ?? shortId(running.id)}</span>
+      {running.at !== undefined && (
+        <>
+          {' (released '}
+          <time dateTime={running.at} title={formatDateTime(running.at)}>
+            {formatRelative(running.at)}
+          </time>
+          {')'}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Where the update stands, as the card says it; `list`, what runs and the updates listed, once read; `searching`, the page is looking for one. */
+function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, searching: boolean, now: number): Status {
   const { state } = update
   const main = update.from === 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = runsLine(update, runningAt)
+  const runs = list ? <Runs running={list.running} /> : undefined
   if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…' }
   switch (state.step) {
     case 'idle':
       return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', line: runs, press: 'check' }
     case 'current':
-      return { icon: CheckCircle2, tone: 'text-success', title: 'Up to date', line: `${runs} · checked ${formatClock(state.at)}`, press: 'check' }
+      return { icon: CheckCircle2, tone: 'text-success', title: 'Up to date', line: runs, press: 'check', checked: state.at }
     case 'available':
       return {
         icon: CircleArrowUp,
         tone: 'text-info',
         title: main ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} on main` : `OpenAgent ${state.to} is out`,
-        line: `${runs} · checked ${formatClock(state.at)}`,
+        line: runs,
         press: 'update',
+        checked: state.at,
       }
     case 'building':
-      return { ...busy, title: `Updating to ${shortId(state.to)}`, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
+      return { ...busy, title: `Updating to ${nameOf(state.to, list)}`, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
     case 'restarting':
-      return { ...busy, title: `Updating to ${shortId(state.to)}`, line: 'Starting again: the sessions pause, and go on by themselves' }
+      return { ...busy, title: `Updating to ${nameOf(state.to, list)}`, line: 'Starting again: the sessions pause, and go on by themselves' }
     case 'built':
-      return { icon: CheckCircle2, tone: 'text-info', title: `${shortId(state.to)} is ready`, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
+      return { icon: CheckCircle2, tone: 'text-info', title: `${nameOf(state.to, list)} is ready`, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
       return state.to !== undefined
-        ? { icon: CircleAlert, tone: 'text-danger', title: `The ${main ? 'build' : 'install'} of ${shortId(state.to)} failed`, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
+        ? { icon: CircleAlert, tone: 'text-danger', title: `The ${main ? 'build' : 'install'} of ${nameOf(state.to, list)} failed`, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
         : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }
@@ -208,10 +224,10 @@ function statusOf(update: OpenAgentUpdate, runningAt: string | undefined, search
 /** The press each status offers: building something is the owner's; a teammate checks again. */
 const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try again' } as const
 
-/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits; a failure with the end of its log. */
-function StatusCard({ update, runningAt, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; runningAt: string | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits over when it looked; a failure with the end of its log. */
+function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const now = useNow(update.state.step === 'building')
-  const status = statusOf(update, runningAt, searching, now)
+  const status = statusOf(update, list, searching, now)
   const Icon = status.icon
   const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
   const { state } = update
@@ -223,10 +239,15 @@ function StatusCard({ update, runningAt, searching, owner, pressed, onCheck, onU
           <p className="text-sm font-medium">{status.title}</p>
           {status.line !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{status.line}</p>}
         </div>
-        {press !== undefined && (
-          <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
-            {PRESS_WORDS[press]}
-          </Button>
+        {(press !== undefined || status.checked !== undefined) && (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {press !== undefined && (
+              <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
+                {PRESS_WORDS[press]}
+              </Button>
+            )}
+            {status.checked !== undefined && <p className="text-xs text-faint-foreground">{`Checked ${formatClock(status.checked)}`}</p>}
+          </div>
         )}
       </div>
       {state.step === 'failed' && state.to !== undefined && (
@@ -240,14 +261,14 @@ function StatusCard({ update, runningAt, searching, owner, pressed, onCheck, onU
   )
 }
 
-/** The latest updates up to what runs, or those coming in the one out: each its commit (or version), its title and when, then where all of them are. */
+/** The latest updates up to what runs, or those coming in the one out: each its commit (`main~3`, else its hash) or version, its title and when, then where all of them are. */
 function Updates({ list }: { list: UpdateList }) {
   return (
     <Section title={list.coming ? 'Coming in this update' : 'Recent updates'}>
       <ul className="divide-y divide-hairline">
         {list.changes.map(change => (
           <li key={change.id} className="flex min-w-0 items-baseline gap-3 py-3 text-sm">
-            <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{shortId(change.id)}</span>
+            <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{change.name ?? shortId(change.id)}</span>
             {change.url !== undefined ? (
               <a href={change.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline">
                 {change.title ?? ''}

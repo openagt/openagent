@@ -41,6 +41,8 @@ export interface OpenAgentUpdate {
 
 /** The updates Settings lists: those coming in the update out (`coming`), else the last ones up to what runs; and where all of them are read. */
 export interface UpdateList {
+  /** What runs, said as an update is: its name, and when it landed or was released, as far as they are known. */
+  running: UpdateChange
   coming: boolean
   changes: UpdateChange[]
   all?: string
@@ -168,7 +170,9 @@ export function updater(opts: UpdaterOptions): Updater {
       const to = 'to' in state ? state.to : undefined
       const all = await source.all(...(to !== undefined ? [running, to] : [])).catch(() => undefined)
       const changes = to !== undefined ? await source.changes(running, to, LIST_MAX) : await source.recent(running, LIST_MAX)
-      return { coming: to !== undefined, changes, ...(all !== undefined ? { all } : {}) }
+      // What runs is the first of the last ones; with an update out, it is read on its own.
+      const [said] = to !== undefined ? await source.recent(running, 1) : changes
+      return { running: said?.id === running ? said : { id: running }, coming: to !== undefined, changes, ...(all !== undefined ? { all } : {}) }
     },
     update(how = {}) {
       job ??= run(how.auto === true).finally(() => {

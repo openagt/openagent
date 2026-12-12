@@ -37,7 +37,7 @@ async function freePort(): Promise<number> {
 
 /** An update that ends on `end`, from `from`. */
 function ending(from: OpenAgentUpdate['from'], end: UpdateStep): Updater {
-  return { read: async () => ({ from, running: 'a', state: { step: 'idle' } }), check: async () => ({ step: 'idle' }), update: async () => end, changes: async () => [], list: async () => ({ coming: false, changes: [] }) }
+  return { read: async () => ({ from, running: 'a', state: { step: 'idle' } }), check: async () => ({ step: 'idle' }), update: async () => end, changes: async () => [], list: async () => ({ running: { id: 'a' }, coming: false, changes: [] }) }
 }
 
 test('with no dashboard on the port, the update is made ready here, and the next start runs it: a checkout built, an install from npm installed', async () => {

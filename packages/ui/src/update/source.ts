@@ -15,6 +15,8 @@ export type UpdateFrom = 'main' | 'npm'
 export interface UpdateChange {
   /** The commit's hash, or the release's version. */
   id: string
+  /** A commit of main by its place under main's newest, as a person names it: `main`, `main~3`. None for a release, or a commit main does not hold. */
+  name?: string
   /** What it brought: the commit's title, or the title of the commit the release was made from. */
   title?: string
   /** When it landed on main, or was released (ISO). */

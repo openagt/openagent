@@ -133,6 +133,16 @@ export const BUILD_COMMANDS: readonly (readonly [string, readonly string[]])[] =
 /** A commit as a caller names it: a full or short hash, never an option git would take. */
 const COMMIT = /^[0-9a-f]{7,64}$/
 
+/** What `git name-rev` says of a commit of origin's main, the name a person reads in it. */
+const ON_MAIN = new RegExp(`^remotes/origin/(${MAIN}(?:~\\d+)?)$`)
+
+/** Each of `commits` by its place under origin's main, `main` or `main~3`; none for one main does not hold. */
+async function namesOf(checkout: string, commits: string[]): Promise<(string | undefined)[]> {
+  if (commits.length === 0) return []
+  const out = await git(checkout, ['name-rev', '--name-only', `--refs=refs/remotes/origin/${MAIN}`, ...commits]).catch(() => '')
+  return out.split('\n').map(said => ON_MAIN.exec(said)?.[1])
+}
+
 /**
  * The updates of a git checkout: origin's main, each commit of it built in a folder of its own, a
  * worktree of the same repository in this user's state folder.
@@ -149,13 +159,15 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
   const log = async (range: string, max: number): Promise<UpdateChange[]> => {
     const out = await git(opts.home, ['log', '--format=%H%x1f%s%x1f%cI', `--max-count=${max}`, range]).catch(() => '')
     const at = await repo()
-    return out
+    const commits = out
       .split('\n')
       .filter(line => line !== '')
-      .map(line => {
-        const [id = '', title = '', when = ''] = line.split('\x1f')
-        return { id, title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title) } : {}) }
-      })
+      .map(line => line.split('\x1f'))
+    const names = await namesOf(opts.home, commits.map(([id = '']) => id))
+    return commits.map(([id = '', title = '', when = ''], index) => {
+      const name = names[index]
+      return { id, ...(name !== undefined ? { name } : {}), title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title) } : {}) }
+    })
   }
   return {
     from: 'main',

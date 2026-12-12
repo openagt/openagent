@@ -45,6 +45,7 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
   const started = Date.now()
   const changes: UpdateChange[] = TITLES.map((title, at) => ({
     id: from === 'main' ? HASHES[at]! : VERSIONS[at]!,
+    ...(from === 'main' ? { name: at === 0 ? 'main' : `main~${at}` } : {}),
     title,
     at: new Date(started - AGES[at]! * 60_000).toISOString(),
     url: changeUrl(REPO, HASHES[at]!, title),

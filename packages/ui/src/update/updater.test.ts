@@ -263,8 +263,8 @@ test("the commits an update brought, newest first, each linked on GitHub to the 
     const update = checkoutUpdater({ home, running: home })
     git(home, 'fetch', '-q', 'origin')
     const at = (hash: string): string => new Date(git(home, 'show', '-s', '--format=%cI', hash)).toISOString()
-    // An origin on disk: nothing is linked.
-    assert.deepEqual(await update.changes(from, fix), [{ id: fix, title: 'fix', at: at(fix) }])
+    // An origin on disk: nothing is linked. Main's newest is named so.
+    assert.deepEqual(await update.changes(from, fix), [{ id: fix, name: 'main', title: 'fix', at: at(fix) }])
     git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
     const work = join(root, 'work')
     execFileSync('sh', ['-c', 'echo b > b'], { cwd: work })
@@ -273,9 +273,10 @@ test("the commits an update brought, newest first, each linked on GitHub to the 
     git(work, 'push', '-q', join(root, 'origin'), 'HEAD:main')
     git(home, 'fetch', '-q', join(root, 'origin'), 'main')
     const merged = git(home, 'rev-parse', 'FETCH_HEAD')
+    // One origin's main does not hold has no name.
     assert.deepEqual(await update.changes(from, merged), [
       { id: merged, title: 'A closed ticket stays (#2629) (#2632)', at: at(merged), url: 'https://github.com/openagt/openagent/pull/2632' },
-      { id: fix, title: 'fix', at: at(fix), url: `https://github.com/openagt/openagent/commit/${fix}` },
+      { id: fix, name: 'main', title: 'fix', at: at(fix), url: `https://github.com/openagt/openagent/commit/${fix}` },
     ])
     assert.deepEqual(await update.changes('--all', merged), [])
     assert.deepEqual(await update.changes(from, 'f'.repeat(40)), [], 'a commit the repository lacks')
@@ -284,7 +285,7 @@ test("the commits an update brought, newest first, each linked on GitHub to the 
   }
 })
 
-test('Settings lists the last commits up to what runs, then, once a newer main is out, those coming in it; all of them on GitHub', async () => {
+test('Settings lists the last commits up to what runs, then, once a newer main is out, those coming in it; all of them on GitHub; each, and what runs, by its place under main', async () => {
   const { root, home, push } = await repos()
   try {
     git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
@@ -292,7 +293,11 @@ test('Settings lists the last commits up to what runs, then, once a newer main i
     const first = git(home, 'rev-parse', 'HEAD')
     const update = updater({ source: checkoutSource({ home, running: home }) })
     const recent = await update.list()
-    assert.deepEqual({ ...recent, changes: recent.changes.map(change => change.id) }, { coming: false, changes: [first], all: 'https://github.com/openagt/openagent/commits/main' })
+    assert.deepEqual(
+      { ...recent, running: [recent.running.id, recent.running.name], changes: recent.changes.map(change => change.id) },
+      { running: [first, 'main'], coming: false, changes: [first], all: 'https://github.com/openagt/openagent/commits/main' },
+    )
+    assert.equal(recent.running, recent.changes[0])
     const second = push('second')
     const third = push('third')
     git(home, 'remote', 'set-url', 'origin', origin)
@@ -300,9 +305,18 @@ test('Settings lists the last commits up to what runs, then, once a newer main i
     git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
     const coming = await update.list()
     assert.deepEqual(
-      { ...coming, changes: coming.changes.map(change => change.title) },
-      { coming: true, changes: ['third', 'second'], all: `https://github.com/openagt/openagent/compare/${first}...${third}` },
+      { ...coming, running: [coming.running.id, coming.running.name, coming.running.title], changes: coming.changes.map(change => [change.name, change.title]) },
+      {
+        running: [first, 'main~2', 'first'],
+        coming: true,
+        changes: [
+          ['main', 'third'],
+          ['main~1', 'second'],
+        ],
+        all: `https://github.com/openagt/openagent/compare/${first}...${third}`,
+      },
     )
+    assert.ok(coming.running.at, 'when what runs landed')
     assert.equal(coming.changes[1]?.id, second)
   } finally {
     await rm(root, { recursive: true, force: true })
