@@ -457,8 +457,8 @@ async function designsCommand(args: string[], cwd: string, id: string, stdin?: s
 
 /**
  * What the coding agent does with a person's ask from a design's canvas, as the designs skill asks:
- * reads the design, gets the board asked about as it is now (a person may have changed it by hand),
- * puts a new board beside it, the element asked about marked out in it, and answers in the
+ * reads the design, gets it as it is now (a person may have changed a board by hand, or renamed,
+ * copied or deleted one), puts a new board beside the one asked about, the element asked about marked out in it, and answers in the
  * comment's thread. The real designs command does each.
  */
 async function answerComment(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras): Promise<string> {
@@ -477,9 +477,9 @@ async function answerComment(prompt: string, log: SessionLog, checkout: string, 
   const shown = (await step(0, 'Read the design', ['show', folder!])) as { design: { title: string; boards: Array<{ file: string; title: string; x: number; y: number; w: number; h: number }> } & Record<string, unknown> }
   const boards = shown.design.boards
   const asked = boards.find(board => board.file === file) ?? boards[0]!
-  // The board as it is now, with what the person changed in it by hand.
-  const got = (await step(1, `Get board ${asked.title.split(' · ')[0]} as it is now`, ['get', folder!, asked.file])) as { boards?: Array<{ file?: string }> }
-  const html = await readFile(got.boards![0]!.file!, 'utf8')
+  // The design as it is now, with what the person changed in it by hand: its boards, and which boards there are.
+  const got = (await step(1, 'Get the design as it is now', ['get', folder!])) as { boards?: Array<{ board?: string; file?: string }> }
+  const html = await readFile(got.boards!.find(board => board.board === asked.file)!.file!, 'utf8')
   // The answer: the element asked about made the page's loudest thing, a board of its own beside the one asked about.
   // Asked for another try (the designs' "Rethink this"), it is blue this time.
   const again = /asked for another try/.test(prompt)
