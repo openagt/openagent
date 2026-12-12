@@ -58,7 +58,7 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 
 ## A board
 
-One whole HTML page: CSS in a `<style>`, pictures as inline SVG, nothing fetched (it runs sandboxed, with no network): embed what it needs, the product's font as base64. Scripts may run its controls.
+One whole HTML page: CSS in a `<style>`, pictures as inline SVG. Fonts come from Google Fonts by its `<link>` (the canvas and `designs look` both load them); a product's own font that isn't there is embedded as base64. Nothing else is fetched: it runs sandboxed, so embed what it needs. Scripts may run its controls.
 
 A board with controls names the view it shows, so a link, a comment or an option opens that view: call `designs.setState('<a few words>')` each time a control changes it, and start from `designs.state` (`null` for none).
 
