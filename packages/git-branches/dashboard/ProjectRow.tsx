@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { DiffStat, HandoffOffers, ViewsAt, WorkRow, useModuleHost, type UiWorkProps } from '@openagt/ui/module'
-import { handoffSays, useHandoff, useWorktree } from './calls.js'
+import { handoffSays, useHandoff, useWorktree, type Handoff } from './calls.js'
 import { Committing } from './Committing.js'
 import { HandoffSummary } from './HandoffSummary.js'
 
@@ -25,12 +25,12 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
   const host = useModuleHost()
   // The run's checkout, read while it works and again the moment a turn starts or ends.
   const checkout = useWorktree(host, projectId, agentId, working)
-  // What the branch holds (#1023), read once the run has ended: while it is still writing to the
-  // branch there is nothing to hand off yet. While the run's clean-up is going, its checkout is
+  // What the branch holds (#1023), read once the run has ended, and while it works for what it
+  // pushed: that is its work already, though nothing is handed off yet. While the run's clean-up is going, its checkout is
   // being removed, and an empty branch is deleted with it, so a publish offered then turned into
   // "Branch gone" moments later: the answer is only shown then for a branch with commits of its
   // own, which the clean-up keeps.
-  const read = useHandoff(host, { projectId, agentId }, { ended, saving, working })
+  const read = useHandoff(host, { projectId, agentId }, { ended, saving, working, whileWorking: true })
   const kept = read.handoff !== null && read.handoff.exists && !read.handoff.empty
   const { handoff, state } = saving && !kept ? { handoff: null, state: 'unknown' as const } : read
   const known = state !== 'unknown'
@@ -47,7 +47,9 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
   // An ended run's row comes up once its branch is read, all of it at once: shown on the pull
   // request alone, it came up with the request's number and grew the work and the next step a
   // moment later. So does a run not known yet to be going or ended.
-  const shows = !over && (ended ? (known ? pr !== undefined || handoffSays(handoff) || held : held) : working ? pr !== undefined || checkout?.checkout?.dirty === true || held : held)
+  // While it works, commits it pushed are its work already: the row says them, before any pull request.
+  const pushed = working && handoff?.pushed === true && !handoff.empty ? handoff : null
+  const shows = !over && (ended ? (known ? pr !== undefined || handoffSays(handoff) || held : held) : working ? pr !== undefined || checkout?.checkout?.dirty === true || pushed !== null || held : held)
   // The branch is the checkout's, and with none the branch read's; with neither, the one the row
   // last said: the checkout's read answers without one for the moment its folder is being removed.
   const branch = checkout?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
@@ -68,7 +70,7 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
         ) : ended && known ? (
           <HandoffSummary handoff={handoff} />
         ) : (
-          <WorkingSummary projectId={projectId} agentId={agentId} working={working} />
+          <WorkingSummary projectId={projectId} agentId={agentId} working={working} pushed={pushed} />
         )
       }
       pr={pr}
@@ -79,14 +81,15 @@ export function ProjectRow({ projectId, agentId, working, ended, saving, project
 }
 
 /**
- * What the row says until the ended run's branch is read: "Committing…", and the modules'
- * summaries. A just-stopped run keeps showing them until its branch is read, so the summary swaps
- * once, to what the branch holds, instead of blanking for the beat the read takes (#1030).
+ * What the row says until the ended run's branch is read: what it pushed so far, "Committing…",
+ * and the modules' summaries. A just-stopped run keeps showing them until its branch is read, so
+ * the summary swaps once, to what the branch holds, instead of blanking for the beat the read takes (#1030).
  */
-function WorkingSummary({ projectId, agentId, working }: { projectId: string; agentId: string; working: boolean }) {
+function WorkingSummary({ projectId, agentId, working, pushed }: { projectId: string; agentId: string; working: boolean; pushed: Handoff | null }) {
   const props = { projectId, agentId, working }
   return (
     <>
+      {pushed && <HandoffSummary handoff={pushed} />}
       <Committing {...props} />
       <ViewsAt place="chat.summary" projectId={projectId} props={props} label="run summary" />
     </>

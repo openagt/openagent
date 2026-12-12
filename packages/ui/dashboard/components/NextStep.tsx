@@ -9,7 +9,8 @@ import { WorkRowPlace } from './WorkRow.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the
 // row under the box: the session's pull requests, as the modules draw them (`chat.labels`), or, with
-// none, the step that waits by its press's words. Its card opens on the box itself, at the box's
+// none, the step that waits by its press's words. While the session works the modules' labels are
+// drawn with no request too: they read its requests, and so find one it opens on the way. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
 // label on a touch screen. It shows one repo's row as the Activity panel says it (the modules'
 // `chat.work` rows): a pull request's label opens its own request's row (`data-pr-url`), with its
@@ -170,14 +171,12 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
         stay()
       }}
     >
-      {labels.prs.length > 0 ? (
-        <ViewsAt place="chat.labels" projectId={labels.projectId} props={labels} label="session labels" />
-      ) : (
-        now.count > 0 && (
-          <button type="button" aria-label={`Next step: ${words}`} aria-expanded={shown} className={LABEL} onClick={stay}>
-            {words}
-          </button>
-        )
+      {/* Drawn while the session works, with no request yet: the modules' labels read its requests, and so find one it opens. */}
+      {(labels.prs.length > 0 || labels.working) && <ViewsAt place="chat.labels" projectId={labels.projectId} props={labels} label="session labels" />}
+      {labels.prs.length === 0 && now.count > 0 && (
+        <button type="button" aria-label={`Next step: ${words}`} aria-expanded={shown} className={LABEL} onClick={stay}>
+          {words}
+        </button>
       )}
     </span>
   )

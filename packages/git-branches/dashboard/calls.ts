@@ -82,16 +82,19 @@ export interface Standing {
   saving?: boolean
   /** The run works: the answer read before it did is no longer what its branch holds. */
   working?: boolean
+  /** Read while the run works too: what it pushed is its work already, before it ends. */
+  whileWorking?: boolean
 }
 
 /**
- * What the run's branch, or a copy's, holds, read once the run has ended, remembered per run in
+ * What the run's branch, or a copy's, holds, read once the run has ended (or while it works, asked
+ * `whileWorking`), remembered per run in
  * this browser too, so going back to a run, or loading it again, shows its last answer at once
  * while it is read again; another run's answer is never shown. Polled rather than read once: a
  * push or a merge from here (or from a terminal) changes what the branch holds. Read every second
  * while the branch is still settling after a turn ({@link useSettling}), every fifteen at rest.
  */
-export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false, working = false }: Standing): { handoff: Handoff | null; state: ReadState } {
+export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false, working = false, whileWorking = false }: Standing): { handoff: Handoff | null; state: ReadState } {
   const key = `git-branches:handoff:${on.projectId}:${on.agentId}${on.repo !== undefined ? `:${on.repo}` : ''}`
   // A run that works again writes to its branch: the answer remembered from before is not the
   // one shown when the run ends, which would put the last step back for a moment.
@@ -99,7 +102,8 @@ export function useHandoff(host: ModuleHost, on: WorkOn, { ended, saving = false
     if (working) forgetRemembered(key)
   }, [working, key])
   const [everyMs, setEveryMs] = useState(REST_MS)
-  const { value, state, reload, refresh } = usePolled<Handoff | null>(ended ? () => readHandoff(host, on) : null, null, everyMs, [on.projectId, on.agentId, on.repo, ended], { remember: key, stored: true })
+  const reads = ended || (working && whileWorking)
+  const { value, state, reload, refresh } = usePolled<Handoff | null>(reads ? () => readHandoff(host, on) : null, null, everyMs, [on.projectId, on.agentId, on.repo, reads], { remember: key, stored: true })
   // The run's turn has just ended: its branch is read every second until it has something to say,
   // since the run's own last commit lands moments after its turn does.
   const settling = useSettling(working, handoffSays(value))
