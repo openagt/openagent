@@ -11,16 +11,24 @@ const MAX_MARKS = 60
 const MAX_POINTS = 2_000
 
 /** The colours a mark is drawn in. */
-export const MARK_COLOURS = ['#e5484d', '#f59e0b', '#3b82f6', '#18181b'] as const
+export const MARK_COLOURS = ['#e5484d', '#f76b15', '#f59e0b', '#30a46c', '#3b82f6', '#8e4ec6', '#d6409f', '#18181b'] as const
 
 /**
  * One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape
- * from one point to another; each in its colour, and as wide as it was drawn (in the board's
- * pixels too; unsaid, as wide as the canvas draws marks it is not told the width of).
+ * from one point to another; each in its colour, as wide as it was drawn (in the board's pixels
+ * too; unsaid, as wide as the canvas draws marks it is not told the width of), solid unless it says
+ * dashed or dotted. A line or an arrow bent passes through its `bend`.
  */
 export type Mark =
-  | { kind: 'pen'; colour: string; width?: number; points: [number, number][] }
-  | { kind: ShapeKind; colour: string; width?: number; from: [number, number]; to: [number, number] }
+  | { kind: 'pen'; colour: string; width?: number; style?: DashStyle; points: [number, number][] }
+  | { kind: ShapeKind; colour: string; width?: number; style?: DashStyle; from: [number, number]; to: [number, number]; bend?: [number, number] }
+
+/** How a mark's stroke is broken, if it is: solid says nothing. */
+export const DASH_STYLES = ['dashed', 'dotted'] as const
+export type DashStyle = (typeof DASH_STYLES)[number]
+
+/** Whether a shape is drawn from one end to the other, so it can be bent. */
+export const bends = (kind: Mark['kind']): kind is 'line' | 'arrow' => kind === 'line' || kind === 'arrow'
 
 /** The shapes a person draws from one point to another. */
 export const SHAPE_KINDS = ['box', 'circle', 'line', 'arrow'] as const
@@ -94,14 +102,17 @@ export function marksOf(value: unknown): Mark[] {
     const raw = entry as Record<string, unknown>
     const colour = MARK_COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS[0]
     const width = finite(raw['width']) && raw['width'] > 0 ? { width: Math.min(MAX_WIDTH, Math.round(raw['width'] * 10) / 10) } : {}
+    const dash = DASH_STYLES.find(each => each === raw['style'])
+    const style = dash ? { style: dash } : {}
     const shape = SHAPE_KINDS.find(each => each === raw['kind'])
     if (raw['kind'] === 'pen' && Array.isArray(raw['points'])) {
       const points = raw['points'].slice(0, MAX_POINTS).map(point).filter((each): each is [number, number] => each !== undefined)
-      if (points.length > 0) marks.push({ kind: 'pen', colour, ...width, points })
+      if (points.length > 0) marks.push({ kind: 'pen', colour, ...width, ...style, points })
     } else if (shape) {
       const from = point(raw['from'])
       const to = point(raw['to'])
-      if (from && to) marks.push({ kind: shape, colour, ...width, from, to })
+      const bend = bends(shape) ? point(raw['bend']) : undefined
+      if (from && to) marks.push({ kind: shape, colour, ...width, ...style, from, to, ...(bend ? { bend } : {}) })
     }
   }
   return marks
@@ -123,15 +134,26 @@ export function marksSvg(marks: readonly Mark[], unsaid = 3): string {
   return marks
     .map(mark => {
       const width = mark.width ?? unsaid
+      const dashes = mark.style === 'dashed' ? ` stroke-dasharray="${width * 3} ${width * 2.5}"` : mark.style === 'dotted' ? ` stroke-dasharray="0 ${width * 2}"` : ''
       const stroke = `fill="none" stroke="${mark.colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
-      if (mark.kind === 'pen') return `<path ${stroke} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
+      if (mark.kind === 'pen') return `<path ${stroke}${dashes} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
       const [x1, y1] = mark.from
       const [x2, y2] = mark.to
-      if (mark.kind === 'arrow') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2} ${head(mark.from, mark.to, width)}"/>`
-      if (mark.kind === 'line') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2}"/>`
+      if (bends(mark.kind)) {
+        // Bent, a curve through its bend: the curve's control point is where the bend is pulled to.
+        const control = mark.bend ? controlOf(mark.from, mark.to, mark.bend) : undefined
+        const line = control ? `<path ${stroke}${dashes} d="M${x1},${y1} Q${control[0]},${control[1]} ${x2},${y2}"/>` : `<path ${stroke}${dashes} d="M${x1},${y1} L${x2},${y2}"/>`
+        // The head solid, however its line is broken.
+        return mark.kind === 'arrow' ? `${line}<path ${stroke} d="${head(control ?? mark.from, mark.to, width)}"/>` : line
+      }
       const [x, y, w, h] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
-      if (mark.kind === 'box') return `<rect ${stroke} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
-      return `<ellipse ${stroke} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
+      if (mark.kind === 'box') return `<rect ${stroke}${dashes} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
+      return `<ellipse ${stroke}${dashes} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
     })
     .join('')
+}
+
+/** The control point of the curve from `from` to `to` that passes through `bend` halfway. */
+export function controlOf(from: [number, number], to: [number, number], bend: [number, number]): [number, number] {
+  return [2 * bend[0] - (from[0] + to[0]) / 2, 2 * bend[1] - (from[1] + to[1]) / 2]
 }

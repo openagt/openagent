@@ -48,3 +48,23 @@ test('marks are checked as they come from the page: known kinds and colours, num
   assert.equal(stateOf(3), undefined)
   assert.equal(stateOf('a-240'), 'a-240')
 })
+
+test('a mark may be dashed or dotted, and a line or an arrow bent: drawn as a curve through its bend', () => {
+  const marks = marksOf([
+    { kind: 'arrow', colour: '#30a46c', style: 'dashed', from: [0, 0], to: [100, 0], bend: [50, 40] },
+    { kind: 'box', colour: '#8e4ec6', style: 'wavy', from: [0, 0], to: [10, 10], bend: [5, 5] },
+    { kind: 'pen', colour: '#d6409f', style: 'dotted', points: [[0, 0], [4, 4]] },
+  ])
+  assert.deepEqual(marks, [
+    { kind: 'arrow', colour: '#30a46c', style: 'dashed', from: [0, 0], to: [100, 0], bend: [50, 40] },
+    // No such line, and a box bends not.
+    { kind: 'box', colour: '#8e4ec6', from: [0, 0], to: [10, 10] },
+    { kind: 'pen', colour: '#d6409f', style: 'dotted', points: [[0, 0], [4, 4]] },
+  ])
+  const svg = marksSvg(marks, 2)
+  // Through (50, 40) halfway: its control point is twice as far out.
+  assert.match(svg, /d="M0,0 Q50,80 100,0" stroke-dasharray="6 5"|stroke-dasharray="6 5" d="M0,0 Q50,80 100,0"/)
+  assert.match(svg, /stroke-dasharray="0 4" d="M0,0 L4,4"/)
+  // The arrow's head is solid, its line dashed.
+  assert.equal(svg.match(/stroke-dasharray/g)!.length, 2)
+})

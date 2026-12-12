@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { LiveConnection, LivePerson, ModuleHost } from '@openagt/ui/module'
+import type { LiveConnection, LivePerson, ModuleHost, Y } from '@openagt/ui/module'
 import type { Point } from './annotate.js'
 
-// A design's live room (the server's `room`): every page open on the design is in it, and, in Team
-// mode, each says where its pointer is, which the others draw as a cursor with the person's name,
-// and the design's header shows who is there. On a machine of one person nobody is said to be there.
+// A design's live room (the server's `room`): every page open on the design is in it. Its document
+// holds what is drawn on the boards (`drawings.ts`). In Team mode each page says where its pointer
+// is, which the others draw as a cursor with the person's name, and the design's header shows who is
+// there; on a machine of one person nobody is said to be there.
 
 /** Where a pointer is: on a board, in its own pixels; or on the canvas beside the boards, in the canvas's. */
 export interface Pointer {
@@ -22,8 +23,12 @@ export interface Present {
   pointer?: Pointer | undefined
 }
 
-/** What a design's room gives its page: who else is there, and how to say where this page's pointer is. */
+/** What a design's room gives its page: its document, who this page is, who else is there, and how to say where this page's pointer is. */
 export interface DesignRoom {
+  /** The room's document, once joined. */
+  doc: Y.Doc | undefined
+  /** This page's person, by login: in Team mode, once the server said. */
+  login: string | undefined
   others: readonly Present[]
   /** Say where this page's pointer is now: none when it left the design. Said at most once a frame. */
   point: (pointer: Pointer | null) => void
@@ -49,6 +54,7 @@ interface Said {
 export function useDesignRoom(host: ModuleHost, projectId: string, folder: string): DesignRoom {
   const [connection, setConnection] = useState<LiveConnection | undefined>(undefined)
   const [others, setOthers] = useState<readonly Present[]>([])
+  const [login, setLogin] = useState<string | undefined>(undefined)
   // The host as it is now: a host made anew on a render is no reason to leave the room and join again.
   const hostNow = useRef(host)
   hostNow.current = host
@@ -68,6 +74,7 @@ export function useDesignRoom(host: ModuleHost, projectId: string, folder: strin
     const said = (): void => {
       const you = room.you()
       if (you && !room.awareness.getLocalState()) room.awareness.setLocalState({ person: you, pointer: null } satisfies Said)
+      setLogin(you?.login)
     }
     room.awareness.on('change', read)
     const stop = room.onStatus(said)
@@ -78,6 +85,7 @@ export function useDesignRoom(host: ModuleHost, projectId: string, folder: strin
       room.close()
       setConnection(undefined)
       setOthers([])
+      setLogin(undefined)
     }
   }, [projectId, folder])
 
@@ -96,5 +104,5 @@ export function useDesignRoom(host: ModuleHost, projectId: string, folder: strin
     },
     [connection],
   )
-  return { others, point }
+  return { doc: connection?.doc, login, others, point }
 }

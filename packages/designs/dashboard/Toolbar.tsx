@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Circle, Hand, MousePointer2, Pen, Shapes, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
+import { ArrowUpRight, Circle, Hand, MousePointer2, Pen, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import type { ShapeKind } from '../src/thread.js'
 import type { Tool } from './lib/annotate.js'
 
 // The canvas's tools, at its foot beside the zoom (Suleiman's pick A): Select (a board, or an
 // element in it), Hand, Pen, Shapes (a box, a circle, a line, an arrow), Sticky note, and Ask the
-// agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour and width
-// are in the bar over the toolbar while one of them is the tool (`MarkBars.tsx`).
+// agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour, width and
+// line are in the bar over the toolbar while one of them is the tool (`MarkBars.tsx`). Shapes shows
+// the last shape drawn with, as claude.ai's canvas does.
 
 const SHAPES = [
   { tool: 'box', label: 'Box', key: 'R', Icon: Square },
@@ -28,6 +30,7 @@ function ToolPress({ label, keyName, on, onClick, children }: { label: string; k
 
 export function Toolbar({
   tool,
+  lastShape,
   onTool,
   onAsk,
   compact,
@@ -35,6 +38,8 @@ export function Toolbar({
   zoom,
 }: {
   tool: Tool
+  /** The shape last drawn with: Shapes shows it. */
+  lastShape: ShapeKind
   onTool: (tool: Tool) => void
   onAsk: () => void
   /** Narrow, as in the session tab: Ask the agent is its mark alone. */
@@ -45,7 +50,7 @@ export function Toolbar({
   zoom?: ReactNode
 }) {
   const shape = SHAPES.find(each => each.tool === tool)
-  const ShapeIcon = shape?.Icon ?? Shapes
+  const ShapeIcon = (shape ?? SHAPES.find(each => each.tool === lastShape) ?? SHAPES[0]).Icon
   return (
     <div data-canvas-tools role="toolbar" aria-label="Tools" className="absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline">
       <ToolPress label="Select" keyName="V" on={tool === 'select'} onClick={() => onTool('select')}>

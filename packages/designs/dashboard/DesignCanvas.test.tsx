@@ -146,7 +146,8 @@ describe('marking a board up', () => {
     expect(screen.queryByRole('toolbar', { name: 'Drawing' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const options = screen.getByRole('toolbar', { name: 'Drawing' })
-    fireEvent.click(within(options).getByRole('radio', { name: 'Blue' }))
+    await openMenu(within(options).getByRole('button', { name: 'Colour: Red' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Blue/ }))
     fireEvent.click(within(options).getByRole('radio', { name: 'Thick' }))
 
     const cover = document.querySelector('[data-board-cover="a.html"]')!
@@ -171,25 +172,75 @@ describe('marking a board up', () => {
     expect(sent.marks[0]!.width).toBeGreaterThan(8)
     expect(sent.marks[0]!.points.length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.querySelector('[data-drawn]'), 'what was drawn went with it').toBeNull()
+    expect(document.querySelector('[data-drawn]'), 'what was drawn stays: it went with the comment').toBeTruthy()
   })
 
-  test("a mark's bar: its colour, delete; Escape lets it go, and Select takes it again", async () => {
+  test("a drawing's bar: its colour, width and line, delete; ⌘Z and ⇧⌘Z undo and redo each; Escape lets it go, and Select takes it again", async () => {
     markUp()
     await screen.findByTitle('A · Side')
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const cover = document.querySelector('[data-board-cover="a.html"]')!
     stroke(cover, 2, [700, 200], [780, 260])
     const bar = await screen.findByRole('toolbar', { name: 'Drawing: what to do' })
-    fireEvent.click(within(bar).getByRole('radio', { name: 'Amber' }))
-    expect(document.querySelector('[data-drawn] path')!.getAttribute('stroke')).toBe('#f59e0b')
+    const path = () => document.querySelector('[data-drawn] path')
+    await openMenu(within(bar).getByRole('button', { name: 'Colour: Red' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Amber/ }))
+    await waitFor(() => expect(path()!.getAttribute('stroke')).toBe('#f59e0b'))
+    await openMenu(within(bar).getByRole('button', { name: 'Line: Solid' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Dotted/ }))
+    await waitFor(() => expect(path()!.getAttribute('stroke-dasharray')).toMatch(/^0 /))
+    // Thin: 2 on the screen at the canvas's zoom, kept in the board's pixels.
+    fireEvent.click(within(bar).getByRole('radio', { name: 'Thin' }))
+    const thin = String(Math.round((2 / (904 / 2680)) * 10) / 10)
+    expect(path()!.getAttribute('stroke-width')).toBe(thin)
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(path()!.getAttribute('stroke-width'), 'undone').not.toBe(thin)
+    expect(path()!.getAttribute('stroke-dasharray'), 'one change undone, not the one before').toMatch(/^0 /)
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    expect(path()!.getAttribute('stroke-width'), 'done again').toBe(thin)
+
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('toolbar', { name: 'Drawing: what to do' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     fireEvent.pointerDown(document.querySelector('[data-drawn] > g:last-child')!, { button: 0, pointerId: 3 })
+    fireEvent.pointerUp(screen.getByRole('application'), { pointerId: 3 })
     fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Drawing: what to do' })).getByRole('button', { name: 'Delete' }))
     expect(document.querySelector('[data-drawn]')).toBeNull()
     expect(screen.queryByRole('toolbar', { name: 'Drawing: what to do' })).toBeNull()
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(document.querySelector('[data-drawn]'), 'the delete undone').toBeTruthy()
+  })
+
+  test('a shape drawn, the tool is Select; dragged, a drawing moves, a line by its ends and its bend; a drag is one step of undo', async () => {
+    markUp()
+    await screen.findByTitle('A · Side')
+    const canvas = screen.getByRole('application')
+    await openMenu(screen.getByRole('button', { name: 'Shapes' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Line/ }))
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    stroke(cover, 2, [700, 200], [800, 200])
+    expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
+    const d = () => document.querySelector('[data-drawn] path')!.getAttribute('d')!
+    const drawn = d()
+    expect(drawn).not.toContain('Q')
+    const drag = (from: Element, id: number, [x, y]: [number, number], [dx, dy]: [number, number]) => {
+      fireEvent.pointerDown(from, { button: 0, pointerId: id, clientX: x, clientY: y })
+      fireEvent.pointerMove(canvas, { pointerId: id, clientX: x + dx / 2, clientY: y + dy / 2 })
+      fireEvent.pointerMove(canvas, { pointerId: id, clientX: x + dx, clientY: y + dy })
+      fireEvent.pointerUp(canvas, { pointerId: id, clientX: x + dx, clientY: y + dy })
+    }
+    // Bent by its middle.
+    drag(document.querySelector('[data-mark-handle="bend"]')!, 4, [750, 200], [0, 60])
+    await waitFor(() => expect(d()).toContain('Q'))
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    expect(d(), 'the whole drag undone at once').toBe(drawn)
+    // An end moved, then all of it.
+    drag(document.querySelector('[data-mark-handle="to"]')!, 5, [800, 200], [0, 40])
+    await waitFor(() => expect(d()).not.toBe(drawn))
+    const start = (path: string) => path.match(/^M(-?[\d.]+),(-?[\d.]+)/)!.slice(1).map(Number)
+    expect(start(d()), 'its other end stays').toEqual(start(drawn))
+    drag(document.querySelector('[data-drawn] > g:last-child')!, 6, [710, 202], [30, 0])
+    await waitFor(() => expect(start(d())[0]).toBeGreaterThan(start(drawn)[0]!))
   })
 
   test('an element picked has handles and the bar; its bubble opens the box on it, what was drawn on its board going with it; unchecked, a note', async () => {
@@ -244,6 +295,11 @@ describe('marking a board up', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalled())
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html' })
     expect((onSend.mock.calls[0]![0] as { marks: unknown[] }).marks).toHaveLength(2)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // They stay, but went: the next ask is about nothing drawn.
+    expect(document.querySelectorAll('[data-drawn]')).toHaveLength(2)
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
   })
 
   test('a sticky note goes as a note, for people', async () => {
@@ -286,18 +342,18 @@ describe('marking a board up', () => {
     expect(await screen.findByRole('button', { name: /^Comment 1: Room for a fourth/ })).toBeTruthy()
   })
 
-  test("a comment's marks stay on its board, faint, and clear while its pin is pointed at or it is open", async () => {
+  test("a comment's marks, as they went with it, are drawn over its board while its pin is pointed at or it is open", async () => {
     const marked: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [{ kind: 'box', colour: '#e5484d', from: [10, 10], to: [200, 120] }], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
     const elsewhere: Comment = { ...marked, id: 'c2', state: 'dark', text: 'In the dark' }
     markUp([marked, elsewhere])
     const pin = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
-    const marks = () => document.querySelector('[data-marks="c1"]')!
-    expect(marks().getAttribute('opacity')).toBe('0.3')
-    expect(document.querySelector('[data-marks="c2"]'), 'made in another view of the board: not drawn over this one').toBeNull()
+    const marks = () => document.querySelector('[data-marks="c1"]')
+    expect(marks(), 'the drawings themselves are on the board: not drawn twice').toBeNull()
     fireEvent.pointerEnter(pin)
-    expect(marks().getAttribute('opacity')).toBe('1')
+    expect(marks()).toBeTruthy()
+    expect(document.querySelector('[data-marks="c2"]')).toBeNull()
     fireEvent.pointerLeave(pin)
-    expect(marks().getAttribute('opacity')).toBe('0.3')
+    expect(marks()).toBeNull()
   })
 
   test('the comment open is closed by Escape, or a click beside the boards', async () => {
@@ -317,7 +373,7 @@ describe('marking a board up', () => {
     const marked: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [{ kind: 'box', colour: '#e5484d', from: [10, 10], to: [200, 120] }], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
     markUp([marked], 'c1')
     await screen.findByRole('button', { name: /^Comment 1/ })
-    expect(document.querySelector('[data-marks="c1"]')!.getAttribute('opacity')).toBe('1')
+    expect(document.querySelector('[data-marks="c1"]')).toBeTruthy()
   })
 
   test('no browser tooltip on a board: resting on it, its title says it can be used, in muted words', async () => {
@@ -352,7 +408,7 @@ describe('the others on the design', () => {
       { id: 9, person: { login: 'ghost' }, colour: '#30a46c', pointer: { file: 'gone.html', at: [0, 0] as [number, number] } },
     ]
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
-    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" room={{ others, point }} />, host)
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" room={{ doc: undefined, login: undefined, others, point }} />, host)
     await screen.findByTitle('A · Side')
     // Fitted at 904 / 2680, 48 from the left: board A starts 1400 in.
     const scale = 904 / 2680

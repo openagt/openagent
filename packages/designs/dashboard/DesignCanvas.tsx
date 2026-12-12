@@ -4,13 +4,14 @@ import { Button, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, Tooltip
 import type { BoardSays, PickedElement } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { NewComment } from '../src/server.js'
-import { MARK_COLOURS, marksSvg, owed, type Comment, type Mark } from '../src/thread.js'
+import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type ShapeKind } from '../src/thread.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
 import { Dots, GROUND } from './Dots.js'
-import { boardAt, drawsWith, marksBounds, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type Placed, type Point, type Tool } from './lib/annotate.js'
-import { SelectionBar, ToolOptions, WIDTHS } from './MarkBars.js'
+import { bendOf, boardAt, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { useDrawings, type Drawing } from './lib/drawings.js'
+import { nearestWidth, SelectionBar, ToolOptions, WIDTHS, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
 import { NO_PEOPLE, type People } from './lib/people.js'
 import { Toolbar } from './Toolbar.js'
@@ -28,12 +29,17 @@ import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type
 //
 // The foot's tools mark the boards up, as claude.ai's canvas does: Select picks an element of a
 // board (the board says which, through its bridge) or, by its title, the whole board; the pen and
-// the shapes draw on a board, in its own pixels, in the colour and width of the bar over the
-// toolbar. What was just drawn or picked stays selected, a small bar over it: its colour, delete,
-// and the bubble, which opens a comment box beside it. The box asks the agent (the session that
-// made the design) unless "Ask the agent" is unchecked: then it is a note for people. What was
-// drawn since the last comment goes with the next one on its board. A sticky note is written where
-// it is pressed. Each comment is a pin on its board, its card on hover.
+// the shapes draw on a board, in its own pixels, in the colour, width and line of the bar over the
+// toolbar; a shape drawn, the tool is Select again. What is drawn is the design's live room's
+// (`lib/drawings.ts`): everyone on the design sees it, while it is drawn or changed, and it stays
+// until deleted. What was just drawn or picked stays selected, a small bar over it: a drawing's
+// colour, width, line and delete, and the bubble, which opens a comment box beside it. A drawing
+// selected is dragged to move it, a line's ends and bend by their handles; ⌘Z and ⇧⌘Z undo and redo
+// this page's own changes. The box asks the agent (the session that made the design) unless "Ask
+// the agent" is unchecked: then it is a note for people. What this page drew on the board and sent
+// with no comment yet goes with the next one there. A sticky note is written where it is pressed.
+// Each comment is a pin on its board, its card on hover; its marks are drawn while it is open or
+// pointed at.
 
 /** Whose design it is: its project, and its folder. */
 export interface CanvasAt {
@@ -79,17 +85,21 @@ interface Draft {
   near: Box
 }
 
-/** A mark drawn and not yet sent with a comment, on its board. */
-interface Drawn {
-  id: number
+/** A drawing being dragged: which, what of it, from where, and the change to write next. */
+interface Moving {
+  id: string
   file: string
+  part: MarkPart
+  pointerId: number
+  from: Point
   mark: Mark
+  /** Written once already: the next write goes on from it, one step of undo. */
+  written: boolean
+  next?: Mark
 }
 
 /** How long the pointer rests on a board before its title says it can be used. */
 const USE_HINT_MS = 600
-/** How a comment's marks are drawn while it is neither open nor pointed at: there, not in the way. */
-const FAINT = 0.3
 
 export function DesignCanvas({
   design,
@@ -154,12 +164,17 @@ export function DesignCanvas({
   const [colour, setColour] = useState<string>(MARK_COLOURS[0])
   // The width the pen and the shapes draw with, by its place in WIDTHS.
   const [widthAt, setWidthAt] = useState(1)
+  const [dash, setDash] = useState<DashStyle | undefined>(undefined)
+  const [lastShape, setLastShape] = useState<ShapeKind>('box')
+  const chooseTool = (next: Tool) => {
+    if ((SHAPE_KINDS as readonly string[]).includes(next)) setLastShape(next as ShapeKind)
+    setTool(next)
+  }
   const [hover, setHover] = useState<{ file: string; element: PickedElement } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
-  // What was drawn since the last comment, every board's, and the one of it selected.
-  const [drawn, setDrawn] = useState<Drawn[]>([])
-  const [selectedMark, setSelectedMark] = useState<number | null>(null)
-  const nextMark = useRef(1)
+  // What is drawn on the boards, the room's, and the drawing selected.
+  const drawings = useDrawings(room?.doc, room?.login)
+  const [selectedMark, setSelectedMark] = useState<string | null>(null)
   const [stroke, setStroke] = useState<{ file: string; mark: Mark } | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hint, setHint] = useState<string | null>(null)
@@ -194,7 +209,6 @@ export function DesignCanvas({
     moved.current = false
     setEntered(null)
     setPicked(null)
-    setDrawn([])
     setSelectedMark(null)
     setDraft(null)
   }, [fitKey])
@@ -275,7 +289,7 @@ export function DesignCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // The tools' keys, Escape, and the undo of the last mark drawn.
+  // The tools' keys, Escape, and the undo and redo of this page's drawing.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (typedInto(event.target)) return
@@ -289,11 +303,11 @@ export function DesignCanvas({
         else setTool('select')
         return
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
-        const last = drawn.at(-1)
-        if (!last) return
+      const key = event.key.toLowerCase()
+      if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y') && onSend) {
         event.preventDefault()
-        removeMark(last.id)
+        if (event.shiftKey || key === 'y') drawings.redo()
+        else drawings.undo()
         return
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedMark !== null) {
@@ -302,12 +316,13 @@ export function DesignCanvas({
         return
       }
       if (event.metaKey || event.ctrlKey || event.altKey || !onSend) return
-      const keyed = TOOL_KEYS[event.key.toLowerCase()]
-      if (keyed) setTool(keyed)
+      const keyed = TOOL_KEYS[key]
+      if (keyed) chooseTool(keyed)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [draft, entered, drawn, selectedMark, picked, focused, onFocus, onSend])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend])
 
   useEffect(() => {
     if (hint === null) return
@@ -337,6 +352,7 @@ export function DesignCanvas({
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (room) room.point(pointerAt(local(event)))
+    if (moveTo(event)) return
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     const dx = event.clientX - press.x
@@ -352,6 +368,13 @@ export function DesignCanvas({
     setView(panBy(press.from, dx, dy))
   }
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (moving.current?.pointerId === event.pointerId) {
+      cancelAnimationFrame(moveFrame.current ?? 0)
+      moveFrame.current = undefined
+      writeMove()
+      moving.current = null
+      return
+    }
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     drag.current = null
@@ -370,6 +393,43 @@ export function DesignCanvas({
       setSelectedMark(null)
       if (focused !== undefined) onFocus?.(undefined)
     }
+  }
+
+  // A drawing selected is dragged by Select: all of it, or a line's end or bend by its handle. Each
+  // frame's place is written to the room, so the others see it move; the drag is one step of undo.
+  const moving = useRef<Moving | null>(null)
+  const moveFrame = useRef<number | undefined>(undefined)
+  useEffect(() => () => cancelAnimationFrame(moveFrame.current ?? 0), [])
+  const writeMove = () => {
+    const move = moving.current
+    if (!move?.next) return
+    drawings.change(move.id, move.next, move.written)
+    move.written = true
+    delete move.next
+  }
+  const startMove = (event: ReactPointerEvent<Element>, drawing: Drawing, part: MarkPart) => {
+    const where = placedOf(drawing.file)
+    if (!where || !onSend) return
+    event.stopPropagation()
+    box.current?.setPointerCapture?.(event.pointerId)
+    moving.current = { id: drawing.id, file: drawing.file, part, pointerId: event.pointerId, from: toBoard(where, local(event)), mark: drawing.mark, written: false }
+  }
+  /** The drawing being dragged follows the pointer: whether one is. */
+  const moveTo = (event: ReactPointerEvent<HTMLDivElement>): boolean => {
+    const move = moving.current
+    if (!move || move.pointerId !== event.pointerId) return false
+    const where = placedOf(move.file)
+    if (!where) return true
+    const [x, y] = toBoard(where, local(event))
+    const [dx, dy] = [x - move.from[0], y - move.from[1]]
+    // A press that does not move is a click: what it selected stays where it is.
+    if (!move.written && move.next === undefined && Math.hypot(dx, dy) * where.scale < CLICK_SLOP) return true
+    move.next = movedMark(move.mark, move.part, dx, dy)
+    moveFrame.current ??= requestAnimationFrame(() => {
+      moveFrame.current = undefined
+      writeMove()
+    })
+    return true
   }
 
   /** Pick the element under a point of a board, as the board says it is. */
@@ -394,7 +454,8 @@ export function DesignCanvas({
       event.currentTarget.setPointerCapture(event.pointerId)
       // As wide on the screen as the bar says, kept in the board's pixels.
       const width = Math.round((WIDTHS[widthAt]!.px / where.scale) * 10) / 10
-      setStroke({ file, mark: tool === 'pen' ? { kind: 'pen', colour, width, points: [[Math.round(point[0]), Math.round(point[1])]] } : { kind: tool, colour, width, from: point, to: point } })
+      const style = dash ? { style: dash } : {}
+      setStroke({ file, mark: tool === 'pen' ? { kind: 'pen', colour, width, ...style, points: [[Math.round(point[0]), Math.round(point[1])]] } : { kind: tool, colour, width, ...style, from: point, to: point } })
       setPicked(null)
       setSelectedMark(null)
     } else if (tool === 'sticky') {
@@ -428,26 +489,38 @@ export function DesignCanvas({
   }
   const onCoverUp = () => {
     if (!stroke) return
-    const mark = stroke.mark.kind === 'pen' ? stroke.mark : shapeOf(stroke.mark.kind, stroke.mark.colour, stroke.mark.from, stroke.mark.to, stroke.mark.width)
+    const drew = stroke.mark
+    const mark = drew.kind === 'pen' ? drew : shapeOf(drew.kind, drew.colour, drew.from, drew.to, drew.width, drew.style)
     if (mark) {
-      // A mark just drawn stays selected, its bar over it: what to do next.
-      const id = nextMark.current++
-      setDrawn(was => [...was, { id, file: stroke.file, mark }])
+      // Drawn on the board as it is shown now: in its view, a page at its width.
+      const state = live[stroke.file] ?? states[stroke.file]
+      const width = boardOf(stroke.file)?.page ? placedOf(stroke.file)?.w : undefined
+      const id = drawings.add({ file: stroke.file, mark, ...(state !== undefined ? { state } : {}), ...(width !== undefined ? { width } : {}) })
+      // A mark just drawn stays selected, its bar over it: what to do next. A shape drawn, the tool is Select, to move it; the pen goes on.
       setSelectedMark(id)
+      if (drew.kind !== 'pen') setTool('select')
     }
     setStroke(null)
   }
 
-  const removeMark = (id: number) => {
-    setDrawn(was => was.filter(each => each.id !== id))
+  const removeMark = (id: string) => {
+    drawings.remove(id)
     setSelectedMark(was => (was === id ? null : was))
   }
-  const recolour = (id: number, to: string) => setDrawn(was => was.map(each => (each.id === id ? { ...each, mark: { ...each.mark, colour: to } } : each)))
-  const drawnOn = (file: string) => drawn.filter(each => each.file === file).map(each => each.mark)
+  /** Whether a drawing is this page's person's: all are on a machine of one person. */
+  const isMine = (drawing: Drawing) => room?.login === undefined || drawing.by === undefined || drawing.by === room.login
+  /** Whether a drawing shows on its board as the board is shown now. */
+  const shows = (drawing: Drawing) => {
+    const where = placedOf(drawing.file)
+    return where !== undefined && fits(drawing, where)
+  }
+  /** The drawings that go with a comment on board `file`: the one selected, and what this page's person drew there and sent with none yet. */
+  const goingWith = (file: string) => drawings.all.filter(each => each.file === file && shows(each) && (each.id === selectedMark || (each.asked === undefined && isMine(each))))
+  const drawnOn = (file: string) => goingWith(file).map(each => each.mark)
 
   /** Open the comment box on a mark drawn: about the drawing on its board, every mark of it going with it. */
-  const commentOnMark = (id: number, ask = true) => {
-    const chosen = drawn.find(each => each.id === id)
+  const commentOnMark = (id: string, ask = true) => {
+    const chosen = drawings.all.find(each => each.id === id)
     if (!chosen) return
     const marks = drawnOn(chosen.file)
     setDraft({ ask, file: chosen.file, label: 'Drawing', at: pinAt(undefined, marks, [0, 0]), near: marksBounds([chosen.mark])! })
@@ -467,13 +540,13 @@ export function DesignCanvas({
   }
 
   /**
-   * The toolbar's Ask the agent: the comment box on what is selected, else on what was drawn since
-   * the last comment, else on the one board there is.
+   * The toolbar's Ask the agent: the comment box on what is selected, else on what this page's
+   * person drew last and sent with no comment yet, else on the one board there is.
    */
   const ask = () => {
-    if (selectedMark !== null && drawn.some(each => each.id === selectedMark)) return commentOnMark(selectedMark)
+    if (selectedMark !== null && drawings.all.some(each => each.id === selectedMark)) return commentOnMark(selectedMark)
     if (picked) return commentOnPicked(picked)
-    const last = drawn.at(-1)
+    const last = drawings.all.filter(each => each.asked === undefined && isMine(each) && shows(each)).at(-1)
     if (last) {
       const marks = drawnOn(last.file)
       return setDraft({ ask: true, file: last.file, label: 'Drawing', at: pinAt(undefined, marks, [0, 0]), near: marksBounds(marks)! })
@@ -486,7 +559,8 @@ export function DesignCanvas({
   const send = async (text: string, asking: boolean): Promise<{ ok: true } | { ok: false; error: string }> => {
     if (!draft || !onSend) return { ok: false, error: 'Nothing to send.' }
     const file = draft.file
-    const marks = file !== undefined ? drawnOn(file) : []
+    const going = file !== undefined ? goingWith(file) : []
+    const marks = going.map(each => each.mark)
     const board = file !== undefined ? boardOf(file) : undefined
     const state = file !== undefined ? (live[file] ?? states[file]) : undefined
     const width = board?.page && file !== undefined ? placedOf(file)?.w : undefined
@@ -503,8 +577,11 @@ export function DesignCanvas({
     if (!sent.ok) return sent
     setDraft(null)
     setPicked(null)
-    // What was drawn on its board went with it.
-    if (file !== undefined) setDrawn(was => was.filter(each => each.file !== file))
+    // What was drawn on its board went with it: it stays, and says so.
+    drawings.asked(
+      going.map(each => each.id),
+      sent.comment.id,
+    )
     setSelectedMark(null)
     setTool('select')
     onFocus?.(sent.comment.id)
@@ -526,46 +603,45 @@ export function DesignCanvas({
 
   /** Whether a comment's marks are drawn clearly: it is open, or its pin or its card is pointed at. */
   const isLit = (comment: Comment) => comment.id === focused || comment.id === lit || comment.id === pinLit
-  /**
-   * Whether a comment's marks fit the board as shown: the board in the view it was made on, a page
-   * at the width it had. Clearly drawn, they are shown anyway, as the board is put in its view.
-   */
-  const fits = (comment: Comment, where: Placed) => {
+  /** Whether what was made on a board (a comment, a drawing) fits the board as shown: in the view it was made on, a page at the width it had. */
+  const fits = (made: { state?: string | undefined; width?: number | undefined }, where: Placed) => {
     const shown = live[where.file] ?? states[where.file]
-    return (comment.state === undefined || comment.state === shown) && (comment.width === undefined || Math.abs(comment.width - where.w) < 2)
+    return (made.state === undefined || made.state === shown) && (made.width === undefined || Math.abs(made.width - where.w) < 2)
   }
 
   /**
-   * The marks over one board: every comment's, faint, and clear while it is open or pointed at;
-   * then what was drawn and not sent yet, each a press of Select to select it, and what is being drawn.
+   * The marks over one board: what is drawn on it as shown, each a press of Select to select and
+   * drag it, and what is being drawn; over them the marks a comment went with, while it is open or
+   * pointed at, as they were when it went.
    */
   const marksOver = (where: Placed) => {
     const width = Math.max(3, 2 / where.scale)
-    const kept = comments.filter(comment => comment.board === where.file && comment.marks.length > 0 && (isLit(comment) || fits(comment, where)))
-    const mine = drawn.filter(each => each.file === where.file)
+    const kept = comments.filter(comment => comment.board === where.file && comment.marks.length > 0 && isLit(comment))
+    const shown = drawings.all.filter(each => each.file === where.file && fits(each, where))
     const now = stroke?.file === where.file ? stroke.mark : undefined
-    if (kept.length === 0 && mine.length === 0 && !now) return null
+    if (kept.length === 0 && shown.length === 0 && !now) return null
+    const selecting = tool === 'select' && onSend !== undefined
     return (
       <g key={where.file} transform={`translate(${where.left - where.scrollX * where.scale} ${where.top - where.scrollY * where.scale}) scale(${where.scale})`}>
-        {kept.map(comment => (
-          <g key={comment.id} data-marks={comment.id} data-lit={isLit(comment)} opacity={isLit(comment) ? 1 : FAINT} dangerouslySetInnerHTML={{ __html: marksSvg(comment.marks, width) }} />
-        ))}
-        {mine.map(each => (
+        {shown.map(each => (
           <g key={each.id} data-drawn={each.id} data-selected={each.id === selectedMark}>
             <g dangerouslySetInnerHTML={{ __html: marksSvg([each.mark], width) }} />
-            {/* Wider than the mark, unseen: what a press of Select takes it by. */}
+            {/* Wider than the mark, unseen, solid: what a press of Select takes it by. */}
             <g
-              className={cn(tool === 'select' && onSend ? 'cursor-pointer' : 'pointer-events-none')}
-              style={tool === 'select' && onSend ? { pointerEvents: 'stroke' } : undefined}
+              className={cn(selecting ? 'cursor-move' : 'pointer-events-none')}
+              style={selecting ? { pointerEvents: 'stroke' } : undefined}
               onPointerDown={event => {
-                if (tool !== 'select') return
-                event.stopPropagation()
+                if (!selecting || event.button !== 0) return
                 setPicked(null)
                 setSelectedMark(each.id)
+                startMove(event, each, 'all')
               }}
-              dangerouslySetInnerHTML={{ __html: marksSvg([{ ...each.mark, colour: 'transparent', width: (each.mark.width ?? width) + 12 / where.scale }]) }}
+              dangerouslySetInnerHTML={{ __html: marksSvg([solid({ ...each.mark, colour: 'transparent', width: (each.mark.width ?? width) + 12 / where.scale })]) }}
             />
           </g>
+        ))}
+        {kept.map(comment => (
+          <g key={comment.id} data-marks={comment.id} data-lit dangerouslySetInnerHTML={{ __html: marksSvg(comment.marks, width) }} />
         ))}
         {now && <g dangerouslySetInnerHTML={{ __html: marksSvg([now], width) }} />}
       </g>
@@ -580,10 +656,61 @@ export function DesignCanvas({
     return { x, y, w: near.w * where.scale, h: near.h * where.scale }
   }
   /** The bar over what is selected: centred over it, kept in the view. */
-  const barOver = (rect: { x: number; y: number; w: number; h: number }) => ({ left: Math.min(Math.max(rect.x + rect.w / 2, 120), size.w - 120), top: Math.max(52, rect.y - 10) })
-  const chosenMark = selectedMark !== null ? drawn.find(each => each.id === selectedMark) : undefined
+  const barOver = (rect: { x: number; y: number; w: number; h: number }) => ({ left: Math.min(Math.max(rect.x + rect.w / 2, 170), size.w - 170), top: Math.max(52, rect.y - 10) })
 
-  /** The bar over what is selected: a mark (its colour, delete, the bubble), or an element or a board (the bubble). */
+  /**
+   * The drawing selected, marked as selected: a dashed box around it; a line or an arrow, its ends
+   * and its bend, each a handle to drag.
+   */
+  const selectedMarks = () => {
+    if (!chosenMark || !onSend || draft) return null
+    const where = placedOf(chosenMark.file)
+    const rect = onScreen(chosenMark.file, marksBounds([chosenMark.mark])!)
+    if (!where || !rect) return null
+    const mark = chosenMark.mark
+    if (!bends(mark.kind)) {
+      const pad = ((mark.width ?? 3) * where.scale) / 2 + 4
+      return <div aria-hidden data-mark-selected className="pointer-events-none absolute rounded-[3px] outline-1 outline-info outline-dashed" style={{ left: rect.x - pad, top: rect.y - pad, width: rect.w + 2 * pad, height: rect.h + 2 * pad }} />
+    }
+    const line = mark as Extract<Mark, { from: Point }>
+    const handles: [MarkPart, Point][] = [
+      ['from', line.from],
+      ['bend', bendOf(line)],
+      ['to', line.to],
+    ]
+    return handles.map(([part, point]) => {
+      const [x, y] = toScreen(where, point)
+      return (
+        <span
+          key={part}
+          aria-hidden
+          data-mark-handle={part}
+          onPointerDown={event => tool === 'select' && event.button === 0 && startMove(event, chosenMark, part)}
+          className={cn('absolute size-2.5 -translate-x-1/2 -translate-y-1/2 cursor-move border border-info bg-white', part === 'bend' ? 'rounded-full' : 'rounded-[2px]')}
+          style={{ left: x, top: y }}
+        />
+      )
+    })
+  }
+  const chosenMark = selectedMark !== null ? drawings.all.find(each => each.id === selectedMark && shows(each)) : undefined
+
+  /** How the drawing selected is drawn, as its bar changes it. */
+  const lookOf = (drawing: Drawing): Look | undefined => {
+    const where = placedOf(drawing.file)
+    if (!where) return undefined
+    const mark = drawing.mark
+    const restyled = (style: DashStyle | undefined): Mark => (style ? { ...mark, style } : solid(mark))
+    return {
+      colour: mark.colour,
+      width: nearestWidth(mark.width ?? 3, where.scale),
+      style: mark.style,
+      onColour: colour => drawings.change(drawing.id, { ...mark, colour }),
+      onWidth: at => drawings.change(drawing.id, { ...mark, width: Math.round((WIDTHS[at]!.px / where.scale) * 10) / 10 }),
+      onStyle: style => drawings.change(drawing.id, restyled(style)),
+    }
+  }
+
+  /** The bar over what is selected: a drawing (how it is drawn, delete, the bubble), or an element or a board (the bubble). */
   const selectionBar = () => {
     if (chosenMark) {
       const rect = onScreen(chosenMark.file, marksBounds([chosenMark.mark])!)
@@ -592,9 +719,8 @@ export function DesignCanvas({
       return (
         <SelectionBar
           what="Drawing"
-          style={barOver({ ...rect, y: rect.y - pad })}
-          colour={chosenMark.mark.colour}
-          onColour={to => recolour(chosenMark.id, to)}
+          style={barOver({ ...rect, y: rect.y - pad - 6 })}
+          look={lookOf(chosenMark)}
           onDelete={() => removeMark(chosenMark.id)}
           onComment={() => commentOnMark(chosenMark.id)}
         />
@@ -761,6 +887,7 @@ export function DesignCanvas({
       </svg>
       {hover && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
       {picked?.element && outline(picked.file, picked.element, 'picked')}
+      {selectedMarks()}
       {onSend && !draft && selectionBar()}
       {comments.map(comment => {
         const where = whereOf(comment.board)
@@ -822,8 +949,8 @@ export function DesignCanvas({
       {(view || pageBoard) &&
         (onSend ? (
           <>
-            {drawing && <ToolOptions colour={colour} onColour={setColour} width={widthAt} onWidth={setWidthAt} />}
-            <Toolbar tool={tool} onTool={setTool} onAsk={ask} compact={compact} pageView={pageBoard !== undefined} zoom={zoom || undefined} />
+            {drawing && <ToolOptions colour={colour} onColour={setColour} width={widthAt} onWidth={setWidthAt} style={dash} onStyle={setDash} />}
+            <Toolbar tool={tool} lastShape={lastShape} onTool={chooseTool} onAsk={ask} compact={compact} pageView={pageBoard !== undefined} zoom={zoom || undefined} />
           </>
         ) : (
           zoom && (
@@ -883,6 +1010,12 @@ function Pin({
       </HoverCardContent>
     </HoverCard>
   )
+}
+
+/** A mark drawn solid. */
+function solid(mark: Mark): Mark {
+  const { style: _dashed, ...rest } = mark
+  return rest
 }
 
 function Press({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {

@@ -1,5 +1,5 @@
 import type { PickedElement } from '../../src/bridge.js'
-import { SHAPE_KINDS, type Mark, type ShapeKind } from '../../src/thread.js'
+import { SHAPE_KINDS, type DashStyle, type Mark, type ShapeKind } from '../../src/thread.js'
 
 // Where a board is on the screen, and what the person draws on it: a board's own pixels (its
 // page's, scrolled or not) to the screen's and back, the marks a drag makes, and where a comment's
@@ -53,9 +53,24 @@ export function penTo(mark: Extract<Mark, { kind: 'pen' }>, point: Point): Extra
 }
 
 /** A shape dragged from one point to another; none for a drag too short to be one. */
-export function shapeOf(kind: ShapeKind, colour: string, from: Point, to: Point, width?: number): Mark | undefined {
+export function shapeOf(kind: ShapeKind, colour: string, from: Point, to: Point, width?: number, style?: DashStyle): Mark | undefined {
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return undefined
-  return { kind, colour, ...(width !== undefined ? { width } : {}), from: [Math.round(from[0]), Math.round(from[1])], to: [Math.round(to[0]), Math.round(to[1])] }
+  return { kind, colour, ...(width !== undefined ? { width } : {}), ...(style ? { style } : {}), from: [Math.round(from[0]), Math.round(from[1])], to: [Math.round(to[0]), Math.round(to[1])] }
+}
+
+/** What of a drawing is dragged: all of it, or one end or the bend of a line or an arrow. */
+export type MarkPart = 'all' | 'from' | 'to' | 'bend'
+
+/** Where a line's bend is: where it was bent to, else halfway along it. */
+export const bendOf = (mark: Extract<Mark, { from: Point }>): Point => mark.bend ?? [Math.round((mark.from[0] + mark.to[0]) / 2), Math.round((mark.from[1] + mark.to[1]) / 2)]
+
+/** A drawing with its part `part` dragged by `dx`, `dy` of the board's pixels. */
+export function movedMark(mark: Mark, part: MarkPart, dx: number, dy: number): Mark {
+  const by = ([x, y]: Point): Point => [Math.round(x + dx), Math.round(y + dy)]
+  if (mark.kind === 'pen') return { ...mark, points: mark.points.map(by) }
+  if (part === 'all') return { ...mark, from: by(mark.from), to: by(mark.to), ...(mark.bend ? { bend: by(mark.bend) } : {}) }
+  if (part === 'bend') return { ...mark, bend: by(bendOf(mark)) }
+  return { ...mark, [part]: by(mark[part]) }
 }
 
 /** A box in a board's pixels (or the canvas's): where a comment's box opens beside, a selection's bar stands over. */
@@ -71,7 +86,7 @@ export const pointBox = ([x, y]: Point): Box => ({ x, y, w: 0, h: 0 })
 
 /** The box a set of marks covers, in the board's pixels; none for no marks. */
 export function marksBounds(marks: readonly Mark[]): { x: number; y: number; w: number; h: number } | undefined {
-  const points = marks.flatMap(mark => (mark.kind === 'pen' ? mark.points : [mark.from, mark.to]))
+  const points = marks.flatMap(mark => (mark.kind === 'pen' ? mark.points : mark.bend ? [mark.from, mark.to, mark.bend] : [mark.from, mark.to]))
   if (points.length === 0) return undefined
   const xs = points.map(p => p[0])
   const ys = points.map(p => p[1])

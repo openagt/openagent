@@ -20,6 +20,8 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
+/** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
+export * as Y from 'yjs'
 export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
 export type * from '@openagt/hooks/ui'
 export { defineUiModule, ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'

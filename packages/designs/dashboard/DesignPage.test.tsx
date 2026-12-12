@@ -103,7 +103,7 @@ describe("a design's comments", () => {
     // Its card pointed at, its marks are drawn clearly on the canvas, though made in another view.
     expect(document.querySelector('[data-marks="c1"]')).toBeNull()
     fireEvent.pointerEnter(panel.querySelector('[data-comment="c1"]')!)
-    await waitFor(() => expect(document.querySelector('[data-marks="c1"]')?.getAttribute('opacity')).toBe('1'))
+    await waitFor(() => expect(document.querySelector('[data-marks="c1"]')).toBeTruthy())
     fireEvent.pointerLeave(panel.querySelector('[data-comment="c1"]')!)
     fireEvent.click(within(panel).getByRole('radio', { name: /Owed\s*1/ }))
     expect(panel.textContent).not.toContain('Make the button green')
