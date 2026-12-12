@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { RunOrder, type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
-import ask, { NEEDS_ANSWER } from './module.js'
+import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
 // ask; and what it says waits on the person.
@@ -25,6 +25,15 @@ test("its step, before the agent's turns, has the run ask: a message ending on t
   await step.run(ctx)
   assert.equal(ctx.asking?.questionIn('Done.'), undefined)
   assert.equal(ctx.asking?.questionIn('```await-choices\n{ "title": "Ship it?", "options": [{ "label": "Yes" }] }\n```')?.title, 'Ship it?')
+})
+
+test("its step tells the agent a person answers it: its own program's \"non-interactive\" is not nobody answering; a task that says nobody will answer still stands", async () => {
+  const [step] = ask.hooks['run.step']!
+  const ctx = fakeRun()
+  await step!.run(ctx)
+  assert.deepEqual(ctx.context, [PERSON_ANSWERS])
+  assert.match(PERSON_ANSWERS, /^A person reads this session and answers your questions, unless your task says nobody will answer you\./)
+  assert.match(PERSON_ANSWERS, /non-interactively: that is how OpenAgent runs it, and does not mean nobody answers\./)
 })
 
 test('a run waiting on a question needs an answer: one item per run, by the question it asks now', async () => {
