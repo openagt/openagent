@@ -57,6 +57,15 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     reply: async (id: string, text: string): Promise<Sent> => landed(await client.reply(projectId, { folder, id, text })),
     /** Resolve a thread, or open it again. */
     resolve: (id: string, resolved: boolean): Promise<Changed> => changed(client.resolve(projectId, { folder, id, resolved })),
+    /** Resolve every thread not resolved yet. */
+    resolveAll: async (): Promise<Changed> => {
+      for (const comment of comments.filter(each => each.resolved === undefined)) {
+        const done = await client.resolve(projectId, { folder, id: comment.id, resolved: true })
+        if (!done.ok) return done
+      }
+      await reload()
+      return { ok: true }
+    },
     /** Change a comment's words. */
     edit: (id: string, text: string): Promise<Changed> => changed(client.edit(projectId, { folder, id, text })),
     /** Delete a comment and its thread. */

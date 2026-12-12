@@ -20,6 +20,7 @@ import {
   type UiPaneProps,
 } from '@openagt/ui/module'
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
+import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
@@ -99,6 +100,10 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
   const [states, setStates] = useState<Record<string, string>>({})
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const open = thread.comments.find(comment => comment.id === focused)
+  // The list of comments open over the canvas, which it lists and the canvas pins, and whether it pins any.
+  const [listed, setListed] = useState(false)
+  const [shown, setShown] = useState<Shown>('open')
+  const [pins, setPins] = useState(true)
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
     <div className="relative flex min-h-0 flex-1">
@@ -109,6 +114,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         writing={working ? writingBoard(read)?.file : undefined}
         fitKey={read.folder}
         comments={thread.comments}
+        pins={pins ? thread.comments.filter(comment => keeps(shown, comment)).map(comment => comment.id) : []}
         people={people}
         focused={focused}
         onFocus={setFocused}
@@ -123,6 +129,25 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         room={room}
         className="flex-1"
       />
+      <PaneActions>
+        <CommentsMenu compact comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />
+      </PaneActions>
+      {listed && (
+        <CommentsList
+          comments={thread.comments}
+          design={design}
+          people={people}
+          open={focused}
+          shown={shown}
+          onShown={setShown}
+          onOpen={id => {
+            setFocused(id)
+            setListed(false)
+          }}
+          onResolve={thread.resolve}
+          onClose={() => setListed(false)}
+        />
+      )}
     </div>
   )
 }

@@ -114,3 +114,24 @@ export function titleTop(placed: Placed, all: readonly Placed[]): number {
     .filter(bottom => bottom <= placed.top)
   return Math.max(placed.top - 20, ...above.map(bottom => bottom + 2))
 }
+
+/** A pin on the screen: whose, and where. */
+export interface PinAt {
+  id: string
+  x: number
+  y: number
+}
+
+/**
+ * Pins near one another on the screen, as one: each group is the pins within `gap` of its first,
+ * placed where its first is. A pin set apart (`alone`, the one open) is never in a group with others.
+ */
+export function pinGroups(pins: readonly PinAt[], gap: number, alone?: string): PinAt[][] {
+  const groups: PinAt[][] = []
+  for (const pin of pins) {
+    const near = pin.id === alone ? undefined : groups.find(group => group[0]!.id !== alone && Math.hypot(group[0]!.x - pin.x, group[0]!.y - pin.y) < gap)
+    if (near) near.push(pin)
+    else groups.push([pin])
+  }
+  return groups
+}

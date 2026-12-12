@@ -386,7 +386,7 @@ describe('marking a board up', () => {
 
   test("a comment's marks, as they went with it, are drawn over its board while its pin is pointed at or it is open", async () => {
     const marked: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [{ kind: 'box', colour: '#e5484d', from: [10, 10], to: [200, 120] }], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
-    const elsewhere: Comment = { ...marked, id: 'c2', state: 'dark', text: 'In the dark' }
+    const elsewhere: Comment = { ...marked, id: 'c2', at: [900, 600], state: 'dark', text: 'In the dark' }
     markUp([marked, elsewhere])
     const pin = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
     const marks = () => document.querySelector('[data-marks="c1"]')
@@ -524,19 +524,33 @@ describe('a thread open', () => {
     expect(onFocus).toHaveBeenLastCalledWith(undefined)
   })
 
-  test('its pin out of view, the canvas moves to it', async () => {
+  test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
-    const { rerender, canvas } = opened({ ...far })
+    const { rerender, canvas, onFocus } = opened({ ...far })
     rerender(canvas(undefined))
     await screen.findByTitle('A · Side')
-    const pin = () => document.querySelector<HTMLElement>('[data-pin="c1"]')!
-    // Fitted, the pin at the board's bottom right, in the canvas's right part, where the thread has no room.
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    const before = Number.parseFloat(pin().style.left)
-    expect(before).toBeGreaterThan(1000 - 360)
+    const pin = () => document.querySelector<HTMLElement>('[data-pin="c1"]')
+    expect(Number.parseFloat(pin()!.style.left), 'fitted: in the canvas’s right part, where the thread has no room').toBeGreaterThan(1000 - 360)
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(pin(), 'out of view').toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^More comments\s*1/ }))
+    expect(onFocus).toHaveBeenLastCalledWith('c1')
     rerender(canvas('c1'))
-    await waitFor(() => expect(Number.parseFloat(pin().style.left)).toBeLessThan(1000 - 360))
+    await waitFor(() => expect(Number.parseFloat(pin()!.style.left)).toBeLessThan(1000 - 360))
+    expect(screen.queryByRole('button', { name: /^More comments/ })).toBeNull()
+  })
+
+  test('pins: the writer’s first letter, a dot while an answer is owed; near ones are one, with how many, which zooms in to them', async () => {
+    const near: Comment = { ...ASKED, id: 'c2', at: [130, 130], by: { name: 'Rom' }, text: 'Bigger', replies: [] }
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[ASKED, near]} />, host)
+    const group = await screen.findByRole('button', { name: '2 comments here: zoom in to them' })
+    expect(group.textContent).toBe('2')
+    fireEvent.click(group)
+    const ana = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
+    expect(ana.textContent).toBe('A')
+    expect(ana.getAttribute('data-owed')).toBe('false')
+    expect(screen.getByRole('button', { name: /^Comment 2: Bigger/ }).querySelector('.bg-warning'), 'an answer owed').toBeTruthy()
   })
 })
 

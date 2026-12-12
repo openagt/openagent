@@ -9,18 +9,19 @@ import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type Da
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
-import { CommentHover } from './CommentCard.js'
+import { CommentRow } from './Comments.js'
+import { WriterMark } from './CommentBox.js'
 import { Landed } from './Landed.js'
 import { Thread, type ThreadPresses } from './Thread.js'
 import { useLanded } from './lib/asks.js'
 import { Dots, GROUND } from './Dots.js'
 import { ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
-import { bendOf, boardAt, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { useDrawings, type Drawing } from './lib/drawings.js'
 import { nearestWidth, SelectionBar, ToolOptions, WIDTHS, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
-import { NO_PEOPLE, type People } from './lib/people.js'
+import { NO_PEOPLE, pictureOf, type People } from './lib/people.js'
 import { boardPng, copyPng, download, pngName } from './lib/picture.js'
 import { designPath } from './lib/route.js'
 import { withBoardView, withStates, type AloneSize, type BoardView } from './lib/states.js'
@@ -85,6 +86,9 @@ export interface CanvasAt {
  * toolbar's band (16 under it, 36 of its own).
  */
 const FIT_ROOM = { top: FIT_PADDING + 20, right: FIT_PADDING, bottom: FIT_PADDING + 52, left: FIT_PADDING }
+
+/** Pins nearer than this on the screen are drawn as one, with how many. */
+const PIN_GAP = 22
 
 /** How far a press may move and still be a click, not a drag. */
 const CLICK_SLOP = 3
@@ -1190,6 +1194,27 @@ export function DesignCanvas({
     )
   }
 
+  /**
+   * The comments' pins as drawn now: those near one another on the screen as one, with how many;
+   * and the comments whose pins are out of the view, which "More comments" goes to.
+   */
+  const pinsShown = (() => {
+    const at: { id: string; x: number; y: number }[] = []
+    const away: string[] = []
+    for (const comment of comments) {
+      const where = whereOf(comment.board)
+      if (!where || !pinned(comment)) continue
+      const [x, y] = toScreen(where, comment.at)
+      if (pageBoard && (y < where.top - 8 || y > where.top + where.h * where.scale)) continue
+      if (x < 0 || y < 0 || x > size.w || y > size.h) {
+        if (!pageBoard && size.w > 0) away.push(comment.id)
+        continue
+      }
+      at.push({ id: comment.id, x, y })
+    }
+    return { groups: pinGroups(at, PIN_GAP, focused), away }
+  })()
+
   /** Where a comment's pin goes on the screen, and its card beside it, kept in the view: right of the pin, else left of it. */
   const draftAt = (made: Draft) => {
     const point = made.file !== undefined && (made.element || goingWith(made.file).length > 0) ? pinAt(made.element, drawnOn(made.file), made.at) : made.at
@@ -1391,25 +1416,48 @@ export function DesignCanvas({
       {placing?.line && lineAt(placing.file, placing.line)}
       {selectedMarks()}
       {onSend && !draft && selectionBar()}
-      {comments.map(comment => {
-        const where = whereOf(comment.board)
-        if (!where || !pinned(comment)) return null
-        const [x, y] = toScreen(where, comment.at)
-        if (pageBoard && (y < where.top - 8 || y > where.top + where.h * where.scale)) return null
-        return (
+      {pinsShown.groups.map(group =>
+        group.length === 1 ? (
           <Pin
-            key={comment.id}
-            comment={comment}
+            key={group[0]!.id}
+            comment={comments.find(comment => comment.id === group[0]!.id)!}
             design={design}
             people={people}
-            at={[x, y]}
-            index={comments.indexOf(comment) + 1}
-            focused={comment.id === focused}
-            onClick={() => onFocus?.(comment.id === focused ? undefined : comment.id)}
-            onPointed={pointed => setPinLit(was => (pointed ? comment.id : was === comment.id ? undefined : was))}
+            at={[group[0]!.x, group[0]!.y]}
+            index={comments.findIndex(comment => comment.id === group[0]!.id) + 1}
+            focused={group[0]!.id === focused}
+            onClick={() => onFocus?.(group[0]!.id === focused ? undefined : group[0]!.id)}
+            onPointed={pointed => setPinLit(was => (pointed ? group[0]!.id : was === group[0]!.id ? undefined : was))}
           />
-        )
-      })}
+        ) : (
+          <button
+            key={group.map(pin => pin.id).join()}
+            type="button"
+            data-canvas-tools
+            data-pins={group.map(pin => pin.id).join(' ')}
+            aria-label={`${group.length} comments here: zoom in to them`}
+            onClick={() => {
+              // Zoomed in on them, they stand apart; on a page, which has no zoom, the first opens.
+              if (view && !pageBoard) setView(zoomAt(view, group[0]!.x, group[0]!.y, 2))
+              else onFocus?.(group[0]!.id)
+            }}
+            className="absolute flex size-7 -translate-y-full items-center justify-center rounded-[14px_14px_14px_3px] bg-foreground text-xs font-semibold text-background shadow-md ring-2 ring-background"
+            style={{ left: group[0]!.x, top: group[0]!.y }}
+          >
+            {group.length}
+          </button>
+        ),
+      )}
+      {pinsShown.away.length > 0 && (
+        <button
+          type="button"
+          data-canvas-tools
+          onClick={() => onFocus?.(pinsShown.away[0])}
+          className="focus-ring absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-card py-1 pr-3 pl-2 text-xs shadow-md ring-1 ring-hairline hover:bg-accent"
+        >
+          More comments <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background tabular-nums">{pinsShown.away.length}</span>
+        </button>
+      )}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
       {panning && <div data-pan-cover className="absolute inset-0" />}
       {room?.others.map(present => {
@@ -1473,7 +1521,7 @@ export function DesignCanvas({
   )
 }
 
-/** A comment's pin: numbered while owed an answer, a tick once answered, a note's yellow; its card on hover. */
+/** A comment's pin: its writer's picture, else the first letter of their name; a dot while an answer is owed; faded once resolved. A short look at it on hover. */
 function Pin({
   comment,
   design,
@@ -1494,7 +1542,6 @@ function Pin({
   /** The pointer came onto the pin, or left it. */
   onPointed: (pointed: boolean) => void
 }) {
-  const tone = comment.resolved ? 'bg-muted text-muted-foreground' : comment.kind === 'note' ? 'bg-amber-300 text-amber-950' : owed(comment) ? 'bg-warning text-white' : 'bg-foreground text-background'
   return (
     <HoverCard>
       <HoverCardTrigger
@@ -1509,15 +1556,16 @@ function Pin({
             onClick={onClick}
             onPointerEnter={() => onPointed(true)}
             onPointerLeave={() => onPointed(false)}
-            className={cn('absolute flex size-6 -translate-y-full items-center justify-center rounded-[12px_12px_12px_3px] text-[11px] font-semibold shadow-md ring-2 ring-background', tone, focused && 'scale-110 ring-info')}
+            className={cn('absolute -translate-y-full rounded-[14px_14px_14px_3px] bg-background p-0.5 shadow-md transition-transform', comment.resolved && 'opacity-60', focused && 'scale-110 ring-2 ring-info')}
             style={{ left: at[0], top: at[1] }}
           />
         }
       >
-        {comment.resolved ? '✓' : comment.kind === 'note' ? '✎' : owed(comment) ? index : '✓'}
+        <WriterMark name={comment.by.name} picture={pictureOf(people, comment.by)} className={cn('rounded-[12px_12px_12px_2px]', comment.kind === 'note' && 'bg-amber-300 text-amber-950')} />
+        {owed(comment) && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-warning ring-2 ring-background" />}
       </HoverCardTrigger>
-      <HoverCardContent side="right" align="start" sideOffset={10} className="p-0">
-        <CommentHover comment={comment} design={design} people={people} />
+      <HoverCardContent side="right" align="start" sideOffset={10} className="w-72 p-3">
+        <CommentRow comment={comment} design={design} people={people} />
       </HoverCardContent>
     </HoverCard>
   )

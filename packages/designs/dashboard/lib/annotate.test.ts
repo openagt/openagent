@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { penTo, pinAt, shapeOf, titleTop, toBoard, toScreen, type Placed } from './annotate.js'
+import { penTo, pinAt, pinGroups, shapeOf, titleTop, toBoard, toScreen, type Placed } from './annotate.js'
 import { statesOf, withStates } from './states.js'
 import { askedSession, reachWords } from './reach.js'
 import type { Comment } from '../../src/thread.js'
@@ -24,6 +24,17 @@ describe('marking a board', () => {
     expect(pinAt(element, [], [0, 0])).toEqual([110, 20])
     expect(pinAt(undefined, [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [50, 60] }], [0, 0])).toEqual([50, 60])
     expect(pinAt(undefined, [], [5.4, 6.6])).toEqual([5, 7])
+  })
+
+  test('pins near one another on the screen are one, at the first; the one open stays apart', () => {
+    const pins = [
+      { id: 'a', x: 0, y: 0 },
+      { id: 'b', x: 10, y: 10 },
+      { id: 'c', x: 100, y: 0 },
+      { id: 'd', x: 5, y: 0 },
+    ]
+    expect(pinGroups(pins, 24).map(group => group.map(pin => pin.id))).toEqual([['a', 'b', 'd'], ['c']])
+    expect(pinGroups(pins, 24, 'b').map(group => group.map(pin => pin.id))).toEqual([['a', 'd'], ['b'], ['c']])
   })
 
   test('a title stands just above its board, and never over the board above it, however small the canvas draws them', () => {
