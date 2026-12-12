@@ -1,10 +1,11 @@
 import { withBridge } from './bridge.js'
-import type { Board, Design } from './design.js'
+import { isDesignFolder, type Board, type Design } from './design.js'
 import { marksSvg, type Comment } from './thread.js'
 
 // What an ask sends the agent: a picture of the board as the person saw it, the element they
 // picked ringed and what they drew over it, and the words, saying where the comment is and how the
-// agent answers in its thread.
+// agent answers in its thread. And the same read back from what was sent (`sentAsk`), for the
+// session's Log, which shows it as one short row.
 
 /** The tallest a picture of a page board is drawn, in its pixels. */
 const MAX_PICTURE_H = 4_000
@@ -66,4 +67,62 @@ export function replyText(design: Design, folder: string, comment: Comment, text
     '',
     howToAnswer(folder, comment.id),
   ].join('\n')
+}
+
+/**
+ * What a call for a different try sends the agent: the ask again, what it answered, and whether
+ * the boards are back as they were before that answer.
+ */
+export function rethinkText(design: Design, folder: string, comment: Comment, asked: { text: string; by: string }, answer: string | undefined, by: string, restored: boolean, picture: string | undefined): string {
+  return [
+    `${by} asked for another try at what ${asked.by === by ? 'they' : asked.by} commented on the design "${design.title}" (${folder}):`,
+    '',
+    ...asked.text.split('\n').map(line => `> ${line}`),
+    '',
+    ...where(design, comment),
+    ...(picture !== undefined ? [`Picture: what they saw, the element ringed and what they drew over it, at ${picture}`] : []),
+    '',
+    ...(answer !== undefined ? ['Your last try, which they did not keep:', '', ...answer.split('\n').map(line => `> ${line}`), ''] : []),
+    `${restored ? 'The boards are back as they were before that try. ' : ''}Try a different way this time, not the same change again.`,
+    howToAnswer(folder, comment.id),
+  ].join('\n')
+}
+
+/** A message this module sent a session for a person, read back from its text: what it was, the design and the comment it is about, and the person's words. */
+export interface SentAsk {
+  kind: 'ask' | 'reply' | 'rethink'
+  /** Who asked, as the message names them. */
+  by: string
+  /** The design, by its title then and its folder. */
+  title: string
+  folder: string
+  /** The comment, by its id. */
+  id: string
+  /** The person's own words, without the rest of what the agent was sent. */
+  words: string
+}
+
+const SENT: readonly { kind: SentAsk['kind']; first: RegExp }[] = [
+  { kind: 'rethink', first: /^(?<by>.+?) asked for another try at what .+? commented on the design "(?<title>.*)" \((?<folder>[^()\s]+)\):$/ },
+  { kind: 'ask', first: /^(?<by>.+?) commented on the design "(?<title>.*)" \((?<folder>[^()\s]+)\):$/ },
+  { kind: 'reply', first: /^(?<by>.+?) replied in the thread of comment \S+ on the design "(?<title>.*)" \((?<folder>[^()\s]+)\):$/ },
+]
+
+/** What a message of a session is, when this module sent it ({@link askText}, {@link replyText}, {@link rethinkText}); none for any other message. */
+export function sentAsk(text: string): SentAsk | undefined {
+  const lines = text.split('\n')
+  for (const { kind, first } of SENT) {
+    const said = first.exec(lines[0] ?? '')?.groups
+    if (!said || !isDesignFolder(said['folder']!)) continue
+    const id = new RegExp(`designs answer ${said['folder']!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ([\\w-]+) <`).exec(lines.at(-1) ?? '')?.[1]
+    if (id === undefined) return undefined
+    // The person's words: the first quoted lines, after the line that names them.
+    const quoted: string[] = []
+    for (const line of lines.slice(2)) {
+      if (!line.startsWith('>')) break
+      quoted.push(line.replace(/^> ?/, ''))
+    }
+    return { kind, by: said['by']!, title: said['title']!, folder: said['folder']!, id, words: quoted.join('\n') }
+  }
+  return undefined
 }

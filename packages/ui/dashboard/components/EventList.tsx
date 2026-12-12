@@ -16,7 +16,7 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, Dots, LiveRow, StepPictureViewer, ToolCalls, stepsImages } from './ToolCalls.js'
+import { BackgroundLine, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls, stepsImages } from './ToolCalls.js'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
@@ -138,7 +138,11 @@ function RowBody({ e, message, own, answer, answeredHere, footer, steps, choiceR
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
-    return <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+    return (
+      <ModuleMessage text={message} at={e.at}>
+        <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+      </ModuleMessage>
+    )
   }
   // OpenAgent's own stop to restart: its card, who and when on hover, and whether the session went on. An update's is no row.
   const restart = chat.restarts.get(e)

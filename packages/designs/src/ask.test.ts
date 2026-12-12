@@ -1,0 +1,26 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { askText, replyText, rethinkText, sentAsk } from './ask.js'
+import type { Design } from './design.js'
+import type { Comment } from './thread.js'
+
+const design: Design = { title: 'Pay (new)', status: 'open', made: '2026-12-10T00:00:00.000Z', boards: [{ file: 'a.html', title: 'A · Big button', x: 0, y: 0, w: 400, h: 300 }] }
+const comment: Comment = { id: 'cabc12', kind: 'ask', board: 'a.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green\n> and keep the words', replies: [] }
+const folder = '2026-12-10_pay'
+
+test('what an ask, a reply and a call for a different try send the agent is read back: which design and comment, and the words alone', () => {
+  assert.deepEqual(sentAsk(askText(design, folder, comment, '/data/designs/2026-12-10_pay/comments/cabc12.png')), { kind: 'ask', by: 'Ana', title: 'Pay (new)', folder, id: 'cabc12', words: 'Make it green\n> and keep the words' })
+  assert.deepEqual(sentAsk(replyText(design, folder, comment, 'Greener', 'Sam')), { kind: 'reply', by: 'Sam', title: 'Pay (new)', folder, id: 'cabc12', words: 'Greener' })
+  const again = rethinkText(design, folder, comment, { text: 'Make it green', by: 'Ana' }, 'It is green now', 'Sam', true, undefined)
+  assert.deepEqual(sentAsk(again), { kind: 'rethink', by: 'Sam', title: 'Pay (new)', folder, id: 'cabc12', words: 'Make it green' })
+  assert.match(again, /^Sam asked for another try at what Ana commented on the design/)
+  assert.match(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /^Ana asked for another try at what they commented/)
+  assert.doesNotMatch(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /back as they were|Your last try/)
+})
+
+test('any other message is none of ours, whatever it quotes', () => {
+  assert.equal(sentAsk('Make the cart page'), undefined)
+  assert.equal(sentAsk('Ana commented on the design "Pay" (2026-12-10_pay):\n\n> x'), undefined, 'no comment named to answer')
+  assert.equal(sentAsk('Ana commented on the design "Pay" (../secret):\n\n> x\n\ndesigns answer ../secret c1 < answer.md'), undefined)
+  assert.equal(sentAsk(`Please read this:\n${askText(design, folder, comment, undefined)}`), undefined, 'only as the whole message')
+})

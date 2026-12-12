@@ -45,6 +45,8 @@ export function CommentsPanel({
   onResolve,
   onEdit,
   onDelete,
+  onUndo,
+  onRethink,
 }: {
   comments: readonly SeenComment[]
   design: Design | undefined
@@ -64,6 +66,10 @@ export function CommentsPanel({
   onResolve: (id: string, resolved: boolean) => Promise<Changed>
   onEdit: (id: string, text: string) => Promise<Changed>
   onDelete: (id: string) => Promise<Changed>
+  /** Undo an answer of the agent's in a thread, by its place among the replies, or take the undo back. */
+  onUndo: (id: string, reply: number, undone: boolean) => Promise<Changed>
+  /** Ask the agent for a different try at a thread's last ask. */
+  onRethink: (id: string) => Promise<Sent>
 }) {
   const list = useRef<HTMLDivElement>(null)
   const count = (each: Shown) => comments.filter(comment => keeps(each, comment)).length
@@ -119,7 +125,7 @@ export function CommentsPanel({
               onOpen={() => onOpen(comment.id === open ? undefined : comment.id)}
               onReply={text => onReply(comment.id, text)}
               onPointed={pointed => onPointed?.(pointed ? comment.id : undefined)}
-              presses={{ onResolve: resolved => onResolve(comment.id, resolved), onEdit: text => onEdit(comment.id, text), onDelete: () => onDelete(comment.id) }}
+              presses={{ onResolve: resolved => onResolve(comment.id, resolved), onEdit: text => onEdit(comment.id, text), onDelete: () => onDelete(comment.id), onUndo: (reply, undone) => onUndo(comment.id, reply, undone), onRethink: () => onRethink(comment.id) }}
             />
           ))
         )}

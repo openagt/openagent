@@ -19,7 +19,7 @@ A word in the prompt picks what the scripted agent does:
 | `leave` | its coding agent leaves a small web server running and ends: the session's Activity panel and the Overview list it under Left running, with Open and Stop |
 | `scratch` | its coding agent keeps a log and a screenshot in its session's scratch folder (its `TMPDIR`): the Files pane shows them under Scratch, with the disk they take |
 | `design` | its coding agent puts a design with the designs command, its design.json first, then its four boards one by one: the session's Designs tab fills in, and the chat has the design's card; with `unfinished`, it waits for `<checkout>/.openagent/go` before its last board |
-| `commented on the design` | a person's ask from a design's canvas, as the designs plugin sends it: its coding agent puts a board beside the one asked about, the element asked about marked out in it, and answers in the comment's thread, all with the real designs command |
+| `commented on the design` | a person's ask from a design's canvas, as the designs plugin sends it: its coding agent puts a board beside the one asked about, the element asked about marked out in it, and answers in the comment's thread, all with the real designs command; asked for another try at it ("Rethink this"), it does the same in another colour |
 | `refuse` | the host refuses it, and the page says why |
 | `agents` | its coding agent starts subagents of its own, one of which fails, and it keeps working until it is stopped; with `many`, more of them |
 | `background` | its coding agent leaves the test run going in the background and waits on it, until `<checkout>/.openagent/go` or it is stopped |

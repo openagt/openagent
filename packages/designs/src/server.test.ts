@@ -7,7 +7,8 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
-import { board, comment, comments, design, edit, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, room, session, started } from './server.js'
+import { changeComment } from './comments.js'
+import { board, comment, comments, design, edit, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -241,6 +242,119 @@ test("a board's picture is drawn at the board's size, a page board's at the widt
     const drawn = await picture(host, { folder: '2026-12-10_pay', file: 'a.html' })
     if (drawn.ok) assert.equal(Buffer.from(drawn.png, 'base64').subarray(1, 4).toString(), 'PNG')
     else assert.match(drawn.error, /^Could not draw the board: /)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("an answer is undone: the boards go back as they were before its ask, and the undo is taken back; a different try undoes the last one and asks again", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-undo-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const folder = '2026-12-10_pay'
+    const at = (file: string) => join(data, folder, file)
+    const boards = async () => JSON.parse(await readFile(at('design.json'), 'utf8')).boards.map((each: { file: string }) => each.file) as string[]
+    await mkdir(join(data, folder), { recursive: true })
+    await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
+    await writeFile(at('a.html'), '<p>first</p>')
+    const said: string[] = []
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, teamOwner: 'ana' }, run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
+    // The agent's work for an ask, as `designs put` and `designs answer` leave it.
+    const answers = async (id: string, html: string, more: string | undefined, text: string) => {
+      await writeFile(at('a.html'), html)
+      if (more !== undefined) {
+        await writeFile(at(more), '<p>more</p>')
+        await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }, { file: more, title: 'More', w: 400, h: 300 }] }))
+      }
+      await changeComment(join(data, '..'), folder, id, each => ({ ...each, replies: [...each.replies, { by: { name: 'Agent' }, at: new Date().toISOString(), text, agent: true as const }] }))
+    }
+    const thread = async (id: string) => (await comments(host, { folder })).find(each => each.id === id)!
+
+    const one = await comment(host, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Make it green' })
+    assert.ok(one.ok)
+    const first = one.ok ? one.comment.id : ''
+    assert.equal(one.ok && one.comment.kept, `comments/${first}/0`)
+    assert.equal(await readFile(at(`comments/${first}/0/before/a.html`), 'utf8'), '<p>first</p>', 'the boards are kept as they were before the ask')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: false, error: 'No such answer.' }, 'nothing to undo before the agent answers')
+    await answers(first, '<p>green</p>', 'b.html', 'It is green now')
+
+    // A second ask, in its own thread, answered after.
+    const two = await comment(host, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'And bigger' })
+    const second = two.ok ? two.comment.id : ''
+    await answers(second, '<p>green and big</p>', undefined, 'Bigger')
+    // The person picks the board the first answer made.
+    assert.ok((await pick(host, { folder, board: 'b.html' })).ok)
+
+    // Undo the first: before it, there was one board, saying "first". Every answer since is undone with it.
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+    assert.deepEqual(await boards(), ['a.html'])
+    assert.equal((await design(host, { folder }))?.design?.status, 'open', 'the option picked is gone with its board')
+    assert.equal((await thread(first)).replies[0]!.undone?.here, true)
+    assert.equal((await thread(first)).replies[0]!.undone?.by.login, 'ana')
+    const also = (await thread(second)).replies[0]!.undone
+    assert.ok(also && also.here === undefined, 'the later answer is undone too, and is not the one to take it back')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: true }), { ok: false, error: 'This answer is undone already.' })
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'This answer is not the one that was undone.' })
+
+    // Taken back: the boards as both answers left them, and both stand again.
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 0, undone: false }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>green and big</p>')
+    assert.deepEqual(await boards(), ['a.html', 'b.html'])
+    assert.equal((await thread(first)).replies[0]!.undone, undefined)
+    assert.equal((await thread(second)).replies[0]!.undone, undefined)
+
+    // Undo the second alone: back to what the first answer left. Where the design stands is the person's, not the
+    // agent's work: a pick made since stays. Changed since, an undo is not taken back over the change.
+    assert.ok((await pick(host, { folder, board: 'b.html' })).ok)
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>green</p>')
+    assert.deepEqual(await boards(), ['a.html', 'b.html'])
+    assert.deepEqual([(await design(host, { folder }))?.design?.status, (await design(host, { folder }))?.design?.picked], ['picked', 'b.html'])
+    assert.equal((await thread(first)).replies[0]!.undone, undefined, 'an earlier answer stands')
+    await writeFile(at('a.html'), '<p>by hand</p>')
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'The boards changed since this was undone, so they are not put over.' })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>by hand</p>')
+    await writeFile(at('a.html'), '<p>green</p>')
+
+    // A different try at the first ask: its answer is undone, and the agent is asked again, told what it tried.
+    said.length = 0
+    const again = await rethink(host, { folder, id: first })
+    assert.ok(again.ok)
+    assert.equal(again.ok && again.sent, 'maker')
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+    const tried = await thread(first)
+    assert.equal(tried.replies[0]!.undone?.here, true)
+    assert.deepEqual([tried.replies[1]!.rethink, tried.replies[1]!.kept, tried.replies[1]!.text], [true, `comments/${first}/1`, 'Try this a different way.'])
+    assert.equal((await design(host, { folder }))?.comments?.owed, 1, 'the thread owes an answer again')
+    assert.match(said[0]!, /^Ana asked for another try at what they commented on the design "Pay" \(2026-12-10_pay\):\n\n> Make it green\n/)
+    assert.match(said[0]!, /Your last try, which they did not keep:\n\n> It is green now\n/)
+    assert.match(said[0]!, /The boards are back as they were before that try\. Try a different way this time/)
+    assert.match(said[0]!, new RegExp(`designs answer 2026-12-10_pay ${first} < answer\\.md`))
+    assert.deepEqual(await rethink(host, { folder, id: first }), { ok: false, error: 'The agent has not answered yet.' })
+    // The new try answered, and undone: back to before the try, which is before the first answer too.
+    await answers(first, '<p>teal</p>', undefined, 'Teal this time')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 2, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>first</p>')
+
+    // A reply in the thread is a word to the agent too: its answer is undone to before the reply.
+    await undo(host, { folder, id: first, reply: 2, undone: false })
+    const replied = await reply(host, { folder, id: first, text: 'Darker' })
+    assert.equal(replied.ok && replied.comment.replies.at(-1)!.kept, `comments/${first}/2`)
+    await answers(first, '<p>dark teal</p>', undefined, 'Darker')
+    assert.deepEqual(await undo(host, { folder, id: first, reply: 4, undone: true }), { ok: true })
+    assert.equal(await readFile(at('a.html'), 'utf8'), '<p>teal</p>')
+
+    // A resolved thread is not tried again; a note has nothing to undo; a comment deleted takes what it kept with it.
+    await resolve(host, { folder, id: second, resolved: true })
+    assert.deepEqual(await rethink(host, { folder, id: second }), { ok: false, error: 'This thread is resolved: open it again first.' })
+    const note = await comment(host, { folder, kind: 'note', board: 'a.html', marks: [], at: [0, 0], text: 'Hm' })
+    assert.equal(note.ok && note.comment.kept, undefined)
+    assert.equal((await rethink(host, { folder, id: note.ok ? note.comment.id : '' })).ok, false)
+    await access(at(`comments/${second}/0/before/design.json`))
+    assert.ok((await remove(host, { folder, id: second })).ok)
+    await assert.rejects(access(at(`comments/${second}`)))
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

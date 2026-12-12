@@ -153,6 +153,14 @@ export interface UiCallProps extends UiRunProps {
   calls: readonly { command: string; failed?: true }[]
 }
 
+/** What a module's own drawing of a message of a run's chat is given (`chat.message`): the run, the message as it was sent, and when. */
+export interface UiMessageProps extends UiRunProps {
+  /** The message's text, as the agent read it. */
+  text: string
+  /** When it was sent. */
+  at?: string
+}
+
 /** What a strip above a run's chat is given: the run, and the host it runs on. */
 export interface UiRunNoticeProps extends UiRunProps {
   /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
@@ -421,6 +429,20 @@ export interface ViewPlaces {
       command: string
     }
     props: UiCallProps
+  }
+  /**
+   * A person's message in a run's chat, drawn the module's way in place of the message as sent:
+   * one the module itself sent for them, which says more than they wrote (designs': a comment on a
+   * design, as one short row that opens to the person's words and the agent's answer). Drawn only
+   * for a message `sent` says is the module's; any other is drawn as every message is.
+   */
+  'chat.message': {
+    entry: {
+      id: string
+      /** Whether a message is one the module sent, by its text as the agent read it. */
+      sent(text: string): boolean
+    }
+    props: UiMessageProps
   }
   /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
   'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }

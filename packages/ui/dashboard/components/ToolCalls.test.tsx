@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { CallRun, Checkout, LiveRow, OpenChange, OpenFile, RunCalls, runsCommand, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, runsCommand, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
-import type { UiCallProps } from '@openagt/hooks/ui'
+import type { UiCallProps, UiMessageProps } from '@openagt/hooks/ui'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { SAMPLE_CALLS } from '../test-utils.js'
@@ -578,5 +578,49 @@ describe("a module's card under a row of steps that ran its command (`chat.call`
     expect(runsCommand('ls designs/', 'designs')).toBe(false)
     expect(runsCommand('mydesigns put', 'designs')).toBe(false)
     expect(runsCommand('designs.sh', 'designs')).toBe(false)
+  })
+})
+
+describe("a message a module sent for the person, drawn the module's way (`chat.message`)", () => {
+  const Row = ({ agentId, text, at }: UiMessageProps) => <p>{`${agentId} asked in a design: ${text.split('\n')[2]} (${at ?? 'no time'})`}</p>
+  const sent = (text: string) => {
+    if (text === 'broken') throw new Error('the module fails to say')
+    return text.startsWith('Ana commented on the design')
+  }
+  const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
+  const message = (text: string, projectId = 'p1', at?: string) => (
+    <ModulesContext.Provider value={modules}>
+      <CallRun.Provider value={{ projectId, agentId: 'run-1', working: false }}>
+        <ModuleMessage text={text} at={at}>
+          <p>as every message: {text}</p>
+        </ModuleMessage>
+      </CallRun.Provider>
+    </ModulesContext.Provider>
+  )
+
+  test('a message the module says is its own is drawn by it, in place of the message as sent, given the run, the text and when', () => {
+    render(message('Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder\n\nBoard: A', 'p1', '2026-12-12T10:00:00.000Z'))
+    expect(screen.getByText('run-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
+    expect(screen.queryByText(/as every message/)).toBeNull()
+  })
+
+  test('any other message is drawn as every message is: one not the module\'s, one in a project the module is not on, one it fails on, and one outside a run', () => {
+    render(message('Make the cart page'))
+    expect(screen.getByText('as every message: Make the cart page')).toBeTruthy()
+    cleanup()
+    render(message('Ana commented on the design "Cart" (2026-12-11_cart):', 'p2'))
+    expect(screen.getByText(/as every message: Ana commented/)).toBeTruthy()
+    cleanup()
+    render(message('broken'))
+    expect(screen.getByText('as every message: broken')).toBeTruthy()
+    cleanup()
+    render(
+      <ModulesContext.Provider value={modules}>
+        <ModuleMessage text="Ana commented on the design">
+          <p>no run known</p>
+        </ModuleMessage>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getByText('no run known')).toBeTruthy()
   })
 })

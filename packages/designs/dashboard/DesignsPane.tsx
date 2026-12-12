@@ -128,7 +128,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
             open
             onOpen={() => setFocused(undefined)}
             onReply={text => thread.reply(open.id, text)}
-            presses={{ onResolve: resolved => thread.resolve(open.id, resolved), onEdit: text => thread.edit(open.id, text), onDelete: () => thread.remove(open.id) }}
+            presses={{ onResolve: resolved => thread.resolve(open.id, resolved), onEdit: text => thread.edit(open.id, text), onDelete: () => thread.remove(open.id), onUndo: (reply, undone) => thread.undo(open.id, reply, undone), onRethink: () => thread.rethink(open.id) }}
           />
         </div>
       )}

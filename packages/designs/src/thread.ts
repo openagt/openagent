@@ -5,6 +5,10 @@ import { MAX_STATE, type PickedElement } from './bridge.js'
 // whole board, in the state the board was in, with what the person drew. An ask is for the agent:
 // it goes to the session that made the design, and is owed an answer until the agent's reply is
 // the last word of its thread. A note is for people, and wakes nobody.
+//
+// Each word a person sends the agent (the ask itself, a reply in its thread, a call for a different
+// try) keeps the boards as they were before it, beside the comments (`kept`): the agent's answer to
+// it can be undone, which puts them back.
 
 /** The most marks one comment holds, and points one stroke of the pen. */
 const MAX_MARKS = 60
@@ -57,6 +61,16 @@ export interface Reply {
   agent?: true
   /** The boards the agent changed since it was asked, by their files. */
   changed?: string[]
+  /** A person's word in an ask's thread: where the boards are kept as they were before it (`Comment.kept`). */
+  kept?: string
+  /** A person's call for a different try at the ask: the words are ours, not theirs. */
+  rethink?: true
+  /**
+   * The agent's answer, undone: who put the boards back as they were before its ask, and when.
+   * Every answer after it is undone with it; `here` is on the one whose Undo it was, which is the
+   * one that takes the undo back.
+   */
+  undone?: { by: Writer; at: string; here?: true }
 }
 
 /** A comment: the first message of its thread, where it was made, and the replies. */
@@ -80,6 +94,8 @@ export interface Comment {
   picture?: string
   /** The sessions it was sent to, the last one last. */
   sessions?: string[]
+  /** An ask: where the boards are kept as they were before it, a folder beside the comments (`comments/<id>/0`). What Undo puts back. */
+  kept?: string
   /** When who wrote it last changed its words. */
   edited?: string
   /** Settled: who said so, and when. It waits on nobody, and its pin leaves the canvas. */
@@ -103,6 +119,35 @@ export function owed(comment: Pick<Comment, 'kind' | 'replies' | 'resolved'>): b
   const last = comment.replies.at(-1)
   return last === undefined || last.agent !== true
 }
+
+/** One ask of a thread: a person's word to the agent, and the agent's answer to it, once it came. */
+export interface Asked {
+  /** Which message of the thread the word is: -1 the comment itself, else a reply, by its place. */
+  word: number
+  text: string
+  by: Writer
+  at: string
+  /** Where the boards are kept as they were before it. */
+  kept?: string
+  /** A call for a different try, not words of the person's. */
+  rethink?: true
+  /** The agent's answer: the reply, and its place among the replies. */
+  answer?: { reply: Reply; at: number }
+}
+
+/** The asks of a thread, the oldest first: the comment, then each word a person sent after it; each with the agent's last answer before the next. None for a note. */
+export function asksOf(comment: Pick<Comment, 'kind' | 'text' | 'by' | 'made' | 'kept' | 'replies'>): Asked[] {
+  if (comment.kind !== 'ask') return []
+  const asks: Asked[] = [{ word: -1, text: comment.text, by: comment.by, at: comment.made, ...(comment.kept !== undefined ? { kept: comment.kept } : {}) }]
+  comment.replies.forEach((reply, at) => {
+    if (reply.agent) asks.at(-1)!.answer = { reply, at }
+    else asks.push({ word: at, text: reply.text, by: reply.by, at: reply.at, ...(reply.kept !== undefined ? { kept: reply.kept } : {}), ...(reply.rethink ? { rethink: true as const } : {}) })
+  })
+  return asks
+}
+
+/** Where the boards are kept before a word of a thread: `comments/<id>/<n>`, `n` how many words the thread had. */
+export const keptAt = (id: string, words: number): string => `comments/${id}/${words}`
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const point = (value: unknown): [number, number] | undefined => (Array.isArray(value) && value.length === 2 && finite(value[0]) && finite(value[1]) ? [value[0], value[1]] : undefined)

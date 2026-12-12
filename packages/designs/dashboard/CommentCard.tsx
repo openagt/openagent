@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { ArrowUp, Check, CheckCheck, Ellipsis, Loader2, StickyNote } from 'lucide-react'
 import { AgentRanOn, Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, PersonMark, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
 import { boardShort, type Design } from '../src/design.js'
-import { owed, type Comment, type Reply, type SeenComment } from '../src/thread.js'
+import { asksOf, owed, type Asked, type Comment, type Reply, type SeenComment } from '../src/thread.js'
+import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
 import type { Changed, Sent } from './lib/comments.js'
 import { sessionName } from './lib/list.js'
 import { pictureOf, type People } from './lib/people.js'
@@ -13,6 +14,8 @@ import { pictureOf, type People } from './lib/people.js'
 // comments panel lists them, and a pin's hover card is one. In the panel, a thread is resolved by
 // its tick (anyone may, and opens it again), and its "…" changes its words (who wrote it) or
 // deletes it (who wrote it, and the team's owner), as claude.ai's canvas has them on a thread.
+// Under each answer of the agent's: Undo, which puts the boards back as they were before its ask,
+// and on the last one "Rethink this", which asks the agent for a different try.
 
 /** Where a comment stands, in a word and a mark. */
 export function standing(comment: Comment): { word: string; tone: 'owed' | 'answered' | 'note' | 'resolved' } {
@@ -88,7 +91,7 @@ export function CommentHover({ comment, design, people }: { comment: Comment; de
  * A reply: a person's by their picture and first name; the agent's by its session's name and what
  * ran it, as the sidebar Log's session card says it (the model by its maker's logo, how hard it thought).
  */
-function ReplyLine({ reply, design, people }: { reply: Reply; design: Design | undefined; people: People }) {
+function ReplyLine({ reply, design, people, children }: { reply: Reply; design: Design | undefined; people: People; children?: ReactNode }) {
   const session = reply.agent && reply.by.session !== undefined ? people.sessions[reply.by.session] : undefined
   return (
     <li className="space-y-1">
@@ -106,7 +109,7 @@ function ReplyLine({ reply, design, people }: { reply: Reply; design: Design | u
         )}
         <span className="shrink-0">· {formatRelative(reply.at)}</span>
       </span>
-      <p className="text-sm whitespace-pre-wrap break-words">{reply.text}</p>
+      <p className={cn('text-sm whitespace-pre-wrap break-words', (reply.rethink || reply.undone) && 'text-muted-foreground', reply.undone && 'line-through decoration-muted-foreground/50')}>{reply.text}</p>
       {reply.changed && reply.changed.length > 0 && (
         <span className="flex flex-wrap gap-1.5">
           {reply.changed.map(file => {
@@ -115,12 +118,13 @@ function ReplyLine({ reply, design, people }: { reply: Reply; design: Design | u
           })}
         </span>
       )}
+      {children}
     </li>
   )
 }
 
-/** What is done with a thread beside replying in it: resolve it or open it again, change its words, delete it. */
-export interface ThreadPresses {
+/** What is done with a thread beside replying in it: resolve it or open it again, change its words, delete it; and with the agent's answers in it. */
+export interface ThreadPresses extends AnswerPresses {
   onResolve: (resolved: boolean) => Promise<Changed>
   onEdit: (text: string) => Promise<Changed>
   onDelete: () => Promise<Changed>
@@ -169,6 +173,9 @@ export function CommentCard({
       if (saved.ok) setEditing(null)
       return saved
     }, 'Could not change the comment')
+  // The ask each answer of the agent's answers, by the answer's place among the replies.
+  const asks = asksOf(comment)
+  const answered = new Map<number, Asked>(asks.flatMap(ask => (ask.answer ? [[ask.answer.at, ask] as const] : [])))
   return (
     <article data-comment={comment.id} aria-current={open ? 'true' : undefined} onPointerEnter={() => onPointed?.(true)} onPointerLeave={() => onPointed?.(false)} className={cn('menu-surface relative overflow-hidden rounded-lg', open && 'ring-2 ring-primary/40')}>
       {editing === null ? (
@@ -252,7 +259,9 @@ export function CommentCard({
       {comment.replies.length > 0 && (
         <ul aria-label="Replies" className="space-y-3 border-t border-border px-3 py-3">
           {comment.replies.map((reply, at) => (
-            <ReplyLine key={at} reply={reply} design={design} people={people} />
+            <ReplyLine key={at} reply={reply} design={design} people={people}>
+              {presses && answered.has(at) && <AnswerActions ask={answered.get(at)!} rethink={answered.get(at) === asks.at(-1) && comment.resolved === undefined} presses={presses} />}
+            </ReplyLine>
           ))}
         </ul>
       )}

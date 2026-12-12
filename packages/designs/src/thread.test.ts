@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { MARK_COLOURS, marksOf, marksSvg, owed, stateOf } from './thread.js'
+import { asksOf, MARK_COLOURS, marksOf, marksSvg, owed, stateOf, type Comment } from './thread.js'
 
 test('an ask owes an answer until the agent has the last word; a note owes none', () => {
   const by = { name: 'Ana' }
@@ -68,4 +68,34 @@ test('a mark may be dashed or dotted, and a line or an arrow bent: drawn as a cu
   assert.match(svg, /stroke-dasharray="0 4" d="M0,0 L4,4"/)
   // The arrow's head is solid, its line dashed.
   assert.equal(svg.match(/stroke-dasharray/g)!.length, 2)
+})
+
+test("a thread's asks: the comment, then each word a person sent after it, each with the agent's answer to it; a note has none", () => {
+  const ana = { name: 'Ana' }
+  const agent = { name: 'Agent' }
+  const thread: Comment = {
+    id: 'c1',
+    kind: 'ask',
+    at: [0, 0],
+    marks: [],
+    by: ana,
+    made: '2026-12-12T10:00:00.000Z',
+    text: 'Make it green',
+    kept: 'comments/c1/0',
+    replies: [
+      { by: agent, at: '2026-12-12T10:01:00.000Z', text: 'Green now', agent: true },
+      { by: ana, at: '2026-12-12T10:02:00.000Z', text: 'Try this a different way.', rethink: true, kept: 'comments/c1/1' },
+      { by: agent, at: '2026-12-12T10:03:00.000Z', text: 'Teal now', agent: true },
+      { by: ana, at: '2026-12-12T10:04:00.000Z', text: 'Darker', kept: 'comments/c1/2' },
+    ],
+  }
+  assert.deepEqual(
+    asksOf(thread).map(each => [each.word, each.text, each.kept, each.rethink ?? false, each.answer?.at, each.answer?.reply.text]),
+    [
+      [-1, 'Make it green', 'comments/c1/0', false, 0, 'Green now'],
+      [1, 'Try this a different way.', 'comments/c1/1', true, 2, 'Teal now'],
+      [3, 'Darker', 'comments/c1/2', false, undefined, undefined],
+    ],
+  )
+  assert.deepEqual(asksOf({ ...thread, kind: 'note' }), [])
 })

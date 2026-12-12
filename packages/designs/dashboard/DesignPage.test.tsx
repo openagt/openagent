@@ -203,6 +203,109 @@ describe("a design's comments", () => {
     expect(listedNow()).toHaveLength(3)
   })
 
+  test("under the agent's answer: Undo puts the boards back and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const kept = { ...ASKED, kept: 'comments/c1/0' }
+    // A thread with two asks answered: only its last answer can be tried again.
+    const twice: Comment = {
+      ...ASKED,
+      id: 'c4',
+      text: 'Round the corners',
+      kept: 'comments/c4/0',
+      replies: [
+        { by: { name: 'Agent' }, at: '2026-12-12T11:00:00.000Z', text: 'Rounded.', agent: true },
+        { by: { name: 'Ana Lee' }, at: '2026-12-12T11:01:00.000Z', text: 'More', kept: 'comments/c4/1' },
+        { by: { name: 'Agent' }, at: '2026-12-12T11:02:00.000Z', text: 'Rounder.', agent: true },
+      ],
+    }
+    // An ask whose boards were not kept before it: its answer has nothing to put back.
+    let all: Comment[] = [kept, twice, { ...OWED, kept: 'comments/c2/0' }, { ...ASKED, id: 'c5', text: 'No boards kept' }]
+    const host = designsHost((name, input) => {
+      if (name === 'design') return design
+      if (name === 'comments') return all
+      if (name === 'undo') {
+        const undone = input['undone'] === true
+        all = all.map(each => (each.id === input['id'] ? { ...each, replies: each.replies.map((reply, at) => (at !== input['reply'] ? reply : undone ? { ...reply, undone: { by: { name: 'Sam Roe' }, at: '2026-12-12T12:00:00.000Z', here: true as const } } : { by: reply.by, at: reply.at, text: reply.text, agent: true as const })) } : each))
+        return { ok: true }
+      }
+      if (name === 'rethink') {
+        all = all.map(each => (each.id === input['id'] ? { ...each, replies: [...each.replies, { by: { name: 'Sam Roe' }, at: '2026-12-12T12:01:00.000Z', text: 'Try this a different way.', rethink: true as const }] } : each))
+        return { ok: true, comment: all[0], sent: 'run-1' }
+      }
+      return null
+    })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    fireEvent.click(await screen.findByRole('button', { name: /Comments/ }))
+    const panel = await screen.findByRole('complementary', { name: 'Comments' })
+    const card = (id: string) => panel.querySelector<HTMLElement>(`[data-comment="${id}"]`)!
+    await waitFor(() => expect(card('c4')).toBeTruthy())
+    // No answer, nothing to undo or try again.
+    expect(within(card('c2')).queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(within(card('c2')).queryByRole('button', { name: 'Rethink this' })).toBeNull()
+    expect(within(card('c5')).queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(within(card('c5')).getByRole('button', { name: 'Rethink this' })).toBeTruthy()
+    // Each answer has its Undo; only the thread's last one a different try.
+    expect(within(card('c4')).getAllByRole('button', { name: 'Undo' })).toHaveLength(2)
+    expect(within(card('c4')).getAllByRole('button', { name: 'Rethink this' })).toHaveLength(1)
+    expect(card('c4').querySelectorAll('[data-answer-actions]')[0]!.textContent).toBe('Undo')
+
+    fireEvent.click(within(card('c1')).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'undo', { folder: '2026-12-11_cart', id: 'c1', reply: 0, undone: true }))
+    expect(await within(card('c1')).findByText('Undone by Sam')).toBeTruthy()
+    expect(within(card('c1')).queryByRole('button', { name: 'Undo' })).toBeNull()
+    fireEvent.click(within(card('c1')).getByRole('button', { name: 'Redo' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'undo', { folder: '2026-12-11_cart', id: 'c1', reply: 0, undone: false }))
+    expect(await within(card('c1')).findByRole('button', { name: 'Undo' })).toBeTruthy()
+
+    fireEvent.click(within(card('c1')).getByRole('button', { name: 'Rethink this' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'rethink', { folder: '2026-12-11_cart', id: 'c1' }))
+    // Asked again, the thread waits on the agent: nothing to try again until it answers.
+    expect(await within(card('c1')).findByText('Try this a different way.')).toBeTruthy()
+    expect(within(card('c1')).queryByRole('button', { name: 'Rethink this' })).toBeNull()
+    expect(within(card('c1')).getByText(/Answer owed/)).toBeTruthy()
+  })
+
+  test("an answer that comes while the page is open shows in one line, with its Undo; the clock in the bar lists every ask, the newest first; a link to a comment opens the design on it", async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const old = { ...ASKED, kept: 'comments/c1/0' }
+    let all: Comment[] = [old, { ...OWED, kept: 'comments/c2/0' }]
+    const host = designsHost((name, input) => {
+      if (name === 'design') return design
+      if (name === 'comments') return all
+      if (name === 'undo') return { ok: true, said: input }
+      return null
+    })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" comment="c2" />, host)
+    // The link's comment is open in the panel.
+    const panel = await screen.findByRole('complementary', { name: 'Comments' })
+    await waitFor(() => expect(panel.querySelector('[data-comment="c2"]')?.getAttribute('aria-current')).toBe('true'))
+    // Answers from before the page was opened wait behind the clock.
+    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
+
+    // The agent answers the owed ask now.
+    all = [old, { ...OWED, kept: 'comments/c2/0', replies: [{ by: { name: 'Agent' }, at: '2026-12-12T12:00:00.000Z', text: 'The total is bold now.\nIn A.', agent: true }] }]
+    const line = await screen.findByRole('region', { name: "The agent's answers" }, { timeout: 8_000 })
+    expect(within(line).getByRole('heading').textContent).toBe('The last ask')
+    expect(within(line).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c2:-1'])
+    expect(line.textContent).toContain('“And the total bolder”')
+    expect(line.textContent).toContain('The total is bold now.')
+    expect(line.textContent).not.toContain('In A.')
+    fireEvent.click(within(line).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'undo', { folder: '2026-12-11_cart', id: 'c2', reply: 0, undone: true }))
+
+    // The earlier asks, under it.
+    fireEvent.click(within(line).getByRole('button', { name: /Earlier · 1/ }))
+    expect(within(line).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c2:-1', 'c1:-1'])
+    // An ask's words open its comment.
+    fireEvent.click(within(line).getByRole('button', { name: /Make the button green/ }))
+    await waitFor(() => expect(panel.querySelector('[data-comment="c1"]')?.getAttribute('aria-current')).toBe('true'))
+    fireEvent.click(within(line).getByRole('button', { name: "Close the agent's answers" }))
+    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
+    // The clock opens them all again.
+    fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
+    expect(within(screen.getByRole('region', { name: "The agent's answers" })).getAllByRole('listitem')).toHaveLength(2)
+  }, 15_000)
+
   test('a thread is resolved by its tick; its "…" edits it for who wrote it and deletes it for who may', async () => {
     Element.prototype.getAnimations ??= () => []
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })

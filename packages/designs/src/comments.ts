@@ -45,7 +45,7 @@ export async function changeComment(data: string, folder: string, id: string, ch
 }
 
 
-/** Delete one comment of a design, its thread and the picture it was sent with. Throws a {@link DesignError} when there is no such comment. */
+/** Delete one comment of a design, its thread, the picture it was sent with and the boards kept before its asks. Throws a {@link DesignError} when there is no such comment. */
 export async function removeComment(data: string, folder: string, id: string, may: (comment: Comment) => void = () => {}): Promise<Comment> {
   const comments = await readComments(data, folder)
   const gone = comments.find(comment => comment.id === id)
@@ -54,5 +54,7 @@ export async function removeComment(data: string, folder: string, id: string, ma
   await writeComments(data, folder, comments.filter(comment => comment !== gone))
   // Its picture is named by the comment itself, never by a page: `comments/<id>.png`.
   if (gone.picture !== undefined && /^comments\/[\w.-]+\.png$/.test(gone.picture)) await rm(designPath(data, folder, gone.picture), { force: true })
+  // And the boards kept before each of its asks: `comments/<id>/`.
+  if (/^[\w-]+$/.test(gone.id)) await rm(designPath(data, folder, `comments/${gone.id}`), { recursive: true, force: true })
   return gone
 }
