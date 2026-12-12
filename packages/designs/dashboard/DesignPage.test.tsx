@@ -38,6 +38,41 @@ describe('a design open', () => {
     expect(await screen.findByText('Picked A')).toBeTruthy()
   })
 
+  test('Share: Copy link first, then the design as a PNG, a PDF or its HTML files; one picked is made by the server, with the views the boards are shown in, and downloaded', async () => {
+    Element.prototype.getAnimations ??= () => []
+    const saved: Array<{ name: string; type: string }> = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (saved.push({ name: '', type: blob.type }), 'blob:made'), revokeObjectURL: () => {} }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.at(-1)!.name = this.download
+    })
+    window.history.replaceState(null, '', '/p/designs/2026-12-11_cart?view=a.html:dark')
+    try {
+      let refuse = false
+      const design = listed('2026-12-11_cart', { title: 'Cart page options' })
+      const host = designsHost((name, input) => {
+        if (name === 'exported') return refuse ? { ok: false, error: 'Could not make the file: no Chrome on this computer' } : { ok: true, name: `2026-12-11_cart.${input['as'] === 'html' ? 'zip' : String(input['as'])}`, type: 'application/pdf', data: btoa('%PDF') }
+        return name === 'design' ? design : null
+      })
+      renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+      await screen.findByRole('heading', { name: 'Cart page options' })
+      await openMenu(screen.getByRole('button', { name: 'Share' }))
+      expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Copy link', 'Download as PNGOne picture of every board', 'Download as PDFA page per board', "Download as HTMLThe design's files, zipped"])
+      fireEvent.click(screen.getByRole('menuitem', { name: /Download as PDF/ }))
+      await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'exported', { folder: '2026-12-11_cart', as: 'pdf', states: { 'a.html': 'dark' } }))
+      await waitFor(() => expect(saved).toEqual([{ name: '2026-12-11_cart.pdf', type: 'application/pdf' }]))
+      // One the server could not make says why, beside the menu.
+      refuse = true
+      await openMenu(await screen.findByRole('button', { name: 'Share' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Download as PNG/ }))
+      expect((await screen.findByRole('alert')).textContent).toBe('Could not make the file: no Chrome on this computer')
+      expect(saved).toHaveLength(1)
+    } finally {
+      click.mockRestore()
+      window.history.replaceState(null, '', '/')
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('the address keeps the board shown alone, or the one selected: a link opens on it, and Copy link says it', async () => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -58,7 +93,8 @@ describe('a design open', () => {
       const host = designsHost(name => (name === 'design' ? design : null))
       renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
       expect(await screen.findByRole('toolbar', { name: 'A · Side: alone' })).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+      await openMenu(screen.getByRole('button', { name: 'Share' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }))
       await waitFor(() => expect(writeText).toHaveBeenCalled())
       expect(new URL(writeText.mock.calls[0]![0]).searchParams.get('board')).toBe('a.html')
       // Back on the canvas, the address says so; a board selected there is kept in it.
@@ -66,7 +102,8 @@ describe('a design open', () => {
       await waitFor(() => expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, ''))
       fireEvent.click(await screen.findByRole('button', { name: 'Today' }))
       await waitFor(() => expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'selected=today.html'))
-      fireEvent.click(screen.getByRole('button', { name: /Copy link|Copied/ }))
+      await openMenu(screen.getByRole('button', { name: /Share|Link copied/ }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }))
       await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
       expect(new URL(writeText.mock.calls[1]![0]).search).toBe('?selected=today.html')
     } finally {

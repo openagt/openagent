@@ -10,6 +10,7 @@ import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
 import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
+import { EXPORTS, exportDesign, type ExportAs } from './export.js'
 import { shootBoard } from './picture.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type Reply, type SeenComment, type Writer } from './thread.js'
@@ -67,6 +68,24 @@ export const board = read(async (host, input: { folder: string; file: string }):
 
 /** The widest and the tallest a page board's picture is drawn, and the narrowest. */
 const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
+
+/**
+ * A design as one file to keep, in base64, for the page to download: a PNG of every board as on the
+ * canvas, a PDF with a page per board, or a zip of its HTML files (`exportDesign`). The boards are
+ * in the views the page shows them in (`states`, by file). Chrome of this computer draws the first two.
+ */
+export const exported = read(async (host, input: { folder: string; as: ExportAs; states?: Record<string, string> }): Promise<{ ok: true; name: string; type: string; data: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !EXPORTS.includes(input.as)) return { ok: false, error: 'No such design.' }
+  const data = await dataOf(host)
+  const design = await designIn(data, input.folder).catch(() => undefined)
+  if (!design) return { ok: false, error: 'No such design.' }
+  try {
+    const made = await exportDesign(data, input.folder, design, input.as, typeof input.states === 'object' && input.states !== null ? input.states : {})
+    return { ok: true, name: made.name, type: made.type, data: made.bytes.toString('base64') }
+  } catch (err) {
+    return { ok: false, error: `Could not make the file: ${errorMessage(err)}` }
+  }
+})
 
 /** The size a board's picture is drawn at: a fixed board's own; a page board's the width and height asked, as the page shows it, within bounds. */
 export function pictureSize(board: Board, asked: { width?: unknown; height?: unknown }): { w: number; h: number } {

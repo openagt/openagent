@@ -508,7 +508,20 @@ export function bridgeScript(state: string | undefined): string {
  * `designs.state` set: after its doctype, which must stay first, or the page is drawn in quirks mode.
  */
 export function withBridge(html: string, state: string | undefined, extra = ''): string {
-  const script = bridgeScript(state) + extra
+  return atHead(html, bridgeScript(state) + extra)
+}
+
+/**
+ * A board's HTML to keep as a file of its own, outside OpenAgent: with `designs` as its scripts
+ * know it (the view it starts in, `setState`), and nothing else of the bridge. A board with
+ * controls works opened in a browser.
+ */
+export function standalone(html: string, state: string | undefined): string {
+  return atHead(html, `<script>window.designs = { state: ${JSON.stringify(state ?? null).replace(/</g, '\\u003c')}, setState: function (state) { this.state = String(state) } }</script>`)
+}
+
+/** `script` put first in a page: at the start of its head, else after its doctype, else before it all. */
+function atHead(html: string, script: string): string {
   const head = /<head(\s[^>]*)?>/i.exec(html)
   if (head) return html.slice(0, head.index + head[0].length) + script + html.slice(head.index + head[0].length)
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html)
