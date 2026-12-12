@@ -15,6 +15,7 @@ beforeEach(() => {
       observe() {
         this.told([{ contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
       }
+      unobserve() {}
       disconnect() {}
     },
   )
@@ -458,6 +459,187 @@ describe('marking a board up', () => {
     markUp([comment])
     const pin = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
     expect(pin.getAttribute('data-owed')).toBe('true')
+  })
+})
+
+describe('one board alone, and the keys', () => {
+  beforeEach(() => {
+    Element.prototype.getAnimations ??= () => []
+  })
+
+  function open(more: object = {}, answer: (name: string, input: Record<string, unknown>) => unknown = () => null) {
+    const onView = vi.fn()
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : answer(name, input)), [], { pageHref: (segment: string, path: string[] = [], projectId?: string) => `/${projectId}/${segment}/${path.join('/')}` })
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" onSend={vi.fn()} onView={onView} {...more} />, host)
+    return { host, onView }
+  }
+  const alone = () => document.querySelector<HTMLElement>('[data-board-alone]')
+  const percent = () => screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent
+
+  test('the icon over a board opens it alone: a bar with the way back, the other boards, and Fit or Fill; the page is told which board', async () => {
+    const { onView } = open()
+    await screen.findByTitle('A · Side')
+    // The icons show while the pointer is on the board.
+    const icons = document.querySelector<HTMLElement>('[data-board-icons="a.html"]')!
+    expect(icons.className).toContain('opacity-0')
+    fireEvent.pointerEnter(document.querySelector('[data-board-cover="a.html"]')!)
+    expect(icons.className).not.toContain('opacity-0')
+    fireEvent.click(within(icons).getByRole('button', { name: 'Open A · Side alone' }))
+
+    const bar = await screen.findByRole('toolbar', { name: 'A · Side: alone' })
+    expect(onView).toHaveBeenLastCalledWith({ board: 'a.html' })
+    expect(screen.queryByTitle('Today'), 'the other boards are not drawn').toBeNull()
+    expect(screen.queryByRole('button', { name: /^Zoom \d+%/ }), 'no canvas to zoom').toBeNull()
+    // Fit: all of it in the view, 1000 by 600 less the room around it; Fill: as wide as the view.
+    const fitted = Math.min(952 / 1280, 488 / 800)
+    expect(Number.parseFloat(alone()!.style.width)).toBeCloseTo(1280 * fitted, 1)
+    expect(Number.parseFloat(alone()!.style.height)).toBeCloseTo(800 * fitted, 1)
+    fireEvent.click(within(bar).getByRole('radio', { name: 'Fill' }))
+    expect(Number.parseFloat(alone()!.style.width)).toBeCloseTo(952, 1)
+    expect(onView).toHaveBeenLastCalledWith({ board: 'a.html', size: 'fill' })
+    fireEvent.click(within(bar).getByRole('radio', { name: 'Fit' }))
+    expect(onView, 'the way a fixed board is by itself is not said').toHaveBeenLastCalledWith({ board: 'a.html' })
+    fireEvent.click(within(bar).getByRole('radio', { name: 'Fill' }))
+    // Taller than the view now: the wheel moves it up, no further than its foot.
+    const top = () => Number.parseFloat(alone()!.style.top)
+    const before = top()
+    act(() => void screen.getByRole('application').dispatchEvent(new WheelEvent('wheel', { deltaY: 60, bubbles: true, cancelable: true })))
+    expect(top()).toBe(before - 60)
+    act(() => void screen.getByRole('application').dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true, cancelable: true })))
+    expect(top()).toBeCloseTo(before - (800 * (952 / 1280) - 488), 1)
+
+    // The other boards, by the board's title.
+    await openMenu(within(bar).getByRole('button', { name: 'Board: A · Side' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Today' }))
+    expect(await screen.findByRole('toolbar', { name: 'Today: alone' })).toBeTruthy()
+    expect(onView).toHaveBeenLastCalledWith({ board: 'today.html' })
+    expect(screen.getByTitle('Today')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all boards' }))
+    expect(await screen.findByTitle('A · Side')).toBeTruthy()
+    expect(alone()).toBeNull()
+    expect(onView).toHaveBeenLastCalledWith({})
+  })
+
+  test('a link opens the canvas on one board alone, and Escape goes back to all of them; or with one board selected', async () => {
+    const { onView } = open({ start: { board: 'a.html', size: 'fill' } })
+    expect(await screen.findByRole('toolbar', { name: 'A · Side: alone' })).toBeTruthy()
+    expect((screen.getByRole('radio', { name: 'Fill' }) as HTMLElement).getAttribute('aria-checked')).toBe('true')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(alone()).toBeNull()
+    expect(onView).toHaveBeenLastCalledWith({})
+    cleanup()
+
+    const selected = open({ start: { selected: 'a.html' } })
+    expect((await screen.findByRole('button', { name: /^A · Side/ })).className).toContain('text-info')
+    expect(selected.onView).toHaveBeenLastCalledWith({ selected: 'a.html' })
+    // Another board selected by its title: the page is told.
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(selected.onView).toHaveBeenLastCalledWith({ selected: 'today.html' })
+  })
+
+  test('⇧1 fits all boards, ⇧0 goes to 100%, ⇧2 zooms to the board selected, and says so when none is', async () => {
+    open()
+    await screen.findByTitle('A · Side')
+    expect(percent()).toBe('34%')
+    fireEvent.keyDown(window, { key: ')', code: 'Digit0', shiftKey: true })
+    expect(percent()).toBe('100%')
+    fireEvent.keyDown(window, { key: '!', code: 'Digit1', shiftKey: true })
+    expect(percent()).toBe('34%')
+    fireEvent.keyDown(window, { key: '@', code: 'Digit2', shiftKey: true })
+    expect(percent(), 'nothing selected: nothing zooms').toBe('34%')
+    expect(await screen.findByText(/Select a board first/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
+    fireEvent.keyDown(window, { key: '@', code: 'Digit2', shiftKey: true })
+    // 1280 by 800 in 1000 by 600, less the room a fit leaves: 432 of 800 high.
+    expect(percent()).toBe('54%')
+    // Without Shift, 2 is no key of the canvas's.
+    fireEvent.keyDown(window, { key: '!', code: 'Digit1', shiftKey: true })
+    fireEvent.keyDown(window, { key: '2', code: 'Digit2' })
+    expect(percent()).toBe('34%')
+  })
+
+  test("a board's right-click menu: open it alone, copy a link that opens it alone, copy its picture or download it, as the server draws it", async () => {
+    const png = btoa('PNG-drawn')
+    const { host } = open({}, name => (name === 'picture' ? { ok: true, png } : null))
+    const say = async (title: string, data: object) => {
+      const frame = (await screen.findByTitle(title)) as HTMLIFrameElement
+      await new Promise(resolve => {
+        frame.addEventListener('load', resolve, { once: true })
+        setTimeout(resolve, 300)
+      })
+      act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow })))
+    }
+    await say('A · Side', { designs: 'state', state: 'dark' })
+    const writeText = vi.fn(async (_text: string) => {})
+    const write = vi.fn(async (_items: unknown[]) => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText, write } })
+    vi.stubGlobal('ClipboardItem', class { constructor(readonly items: Record<string, Promise<Blob>>) {} })
+    const made = vi.fn((_blob: Blob) => 'blob:made')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: made, revokeObjectURL: () => {} }))
+    const menu = async () => {
+      fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
+      return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
+    }
+    expect(await menu()).toEqual(['Open alone', 'Copy link to this board', 'Copy as PNG', 'Download PNG'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link to this board' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    const link = new URL(writeText.mock.calls[0]![0])
+    expect(link.pathname).toBe('/p/designs/2026-12-11_cart')
+    expect([link.searchParams.get('board'), link.searchParams.get('view')], 'the board alone, in the view it shows').toEqual(['a.html', 'a.html:dark'])
+    expect(await screen.findByText(/Link copied/)).toBeTruthy()
+
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as PNG' }))
+    await waitFor(() => expect(write).toHaveBeenCalled())
+    expect(host.call).toHaveBeenCalledWith('p', 'picture', { folder: '2026-12-11_cart', file: 'a.html', state: 'dark' })
+    const copied = await (write.mock.calls[0]![0] as Array<{ items: Record<string, Promise<Blob>> }>)[0]!.items['image/png']!
+    expect([copied.type, await copied.text()]).toEqual(['image/png', 'PNG-drawn'])
+    expect(await screen.findByText('Copied as PNG.')).toBeTruthy()
+
+    await menu()
+    const pressed = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      pressed.mock.contexts.push(this)
+    })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Download PNG' }))
+    await waitFor(() => expect(pressed).toHaveBeenCalled())
+    expect((pressed.mock.contexts[0] as HTMLAnchorElement).download).toBe('2026-12-11_cart-a.png')
+
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open alone' }))
+    expect(await screen.findByRole('toolbar', { name: 'A · Side: alone' })).toBeTruthy()
+  })
+
+  test('a picture that cannot be drawn says why', async () => {
+    open({}, name => (name === 'picture' ? { ok: false, error: 'Could not draw the board: no Chrome on this computer' } : null))
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Download A · Side as PNG' }))
+    expect(await screen.findByText(/no Chrome on this computer/)).toBeTruthy()
+  })
+
+  test('a design of pages alone is always one page at a time, with no way back to a canvas', async () => {
+    const pages = { title: 'Product', status: 'open' as const, boards: [{ file: 'one.html', title: 'One', x: 0, y: 0, w: 1280, h: 1000, page: true as const }, { file: 'two.html', title: 'Two', x: 1400, y: 0, w: 1280, h: 1000, page: true as const }] }
+    const onView = vi.fn()
+    renderWithHost(<DesignCanvas design={pages} written={{ 'one.html': '1', 'two.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_product' }} fitKey="product" onSend={vi.fn()} onView={onView} />, designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null)))
+    const bar = await screen.findByRole('toolbar', { name: 'One: alone' })
+    expect(within(bar).queryByRole('button', { name: 'Back to all boards' })).toBeNull()
+    // A page fills the view, as wide as it is, at its own scale.
+    expect((within(bar).getByRole('radio', { name: 'Fill' }) as HTMLElement).getAttribute('aria-checked')).toBe('true')
+    expect(alone()!.style.width).toBe('952px')
+    expect((await screen.findByTitle('One') as HTMLIFrameElement).style.transform).toBe('')
+    // Fitted, it is drawn at the size its design gives it, scaled so all of it is seen.
+    fireEvent.click(within(bar).getByRole('radio', { name: 'Fit' }))
+    expect(Number.parseFloat(alone()!.style.height)).toBeCloseTo(488, 1)
+    expect((screen.getByTitle('One') as HTMLIFrameElement).style.width).toBe('1280px')
+    expect(onView, 'the first page as it opens is not said, another size is').toHaveBeenCalledWith({})
+    expect(onView).toHaveBeenLastCalledWith({ board: 'one.html', size: 'fit' })
+    // Escape leaves no page for a canvas the design has not: the page shown stays.
+    await openMenu(within(bar).getByRole('button', { name: 'Board: One' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Two' }))
+    expect(await screen.findByRole('toolbar', { name: 'Two: alone' })).toBeTruthy()
+    expect(onView).toHaveBeenLastCalledWith({ board: 'two.html' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByRole('toolbar', { name: 'Two: alone' })).toBeTruthy()
   })
 })
 

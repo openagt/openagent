@@ -38,6 +38,43 @@ describe('a design open', () => {
     expect(await screen.findByText('Picked A')).toBeTruthy()
   })
 
+  test('the address keeps the board shown alone, or the one selected: a link opens on it, and Copy link says it', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe() {
+          this.told([{ contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const writeText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    window.history.replaceState(null, '', '/p/designs/2026-12-11_cart?board=a.html')
+    try {
+      const design = listed('2026-12-11_cart', { title: 'Cart page options' })
+      const host = designsHost(name => (name === 'design' ? design : null))
+      renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+      expect(await screen.findByRole('toolbar', { name: 'A · Side: alone' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+      await waitFor(() => expect(writeText).toHaveBeenCalled())
+      expect(new URL(writeText.mock.calls[0]![0]).searchParams.get('board')).toBe('a.html')
+      // Back on the canvas, the address says so; a board selected there is kept in it.
+      fireEvent.click(screen.getByRole('button', { name: 'Back to all boards' }))
+      await waitFor(() => expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, ''))
+      fireEvent.click(await screen.findByRole('button', { name: 'Today' }))
+      await waitFor(() => expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'selected=today.html'))
+      fireEvent.click(screen.getByRole('button', { name: /Copy link|Copied/ }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
+      expect(new URL(writeText.mock.calls[1]![0]).search).toBe('?selected=today.html')
+    } finally {
+      window.history.replaceState(null, '', '/')
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('a folder the project does not hold says so', async () => {
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_gone" />, designsHost(() => null))
     expect(await screen.findByText(/No such design in this project/)).toBeTruthy()

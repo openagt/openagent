@@ -3,9 +3,9 @@ import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { askPage, askSize, askText, replyText } from './ask.js'
-import { pickedElement } from './bridge.js'
+import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
-import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Design, type DesignRead } from './design.js'
+import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Board, type Design, type DesignRead } from './design.js'
 import { shootBoard } from './picture.js'
 import { designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { marksOf, stateOf, type Comment, type SeenComment, type Writer } from './thread.js'
@@ -56,6 +56,35 @@ export const board = read(async (host, input: { folder: string; file: string }):
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return null
   const html = await readDesignFile(await dataOf(host), input.folder, input.file)
   return html === undefined ? null : { html }
+})
+
+/** The widest and the tallest a page board's picture is drawn, and the narrowest. */
+const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
+
+/** The size a board's picture is drawn at: a fixed board's own; a page board's the width and height asked, as the page shows it, within bounds. */
+export function pictureSize(board: Board, asked: { width?: unknown; height?: unknown }): { w: number; h: number } {
+  if (!board.page) return { w: board.w, h: board.h }
+  const within = (value: unknown, unsaid: number, most: number) => Math.round(Math.min(most, Math.max(PICTURE.least, typeof value === 'number' && Number.isFinite(value) ? value : unsaid)))
+  return { w: within(asked.width, board.w, PICTURE.widest), h: within(asked.height, board.h, PICTURE.tallest) }
+}
+
+/**
+ * A board's picture, a PNG in base64: the board as put, in the state asked, drawn by a Chrome of
+ * this computer, for the page to download or copy. A page board is drawn at the width and height
+ * the page shows it at.
+ */
+export const picture = read(async (host, input: { folder: string; file: string; state?: string; width?: number; height?: number }): Promise<{ ok: true; png: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return { ok: false, error: 'No such board.' }
+  const data = await dataOf(host)
+  const board = (await designIn(data, input.folder).catch(() => undefined))?.boards.find(each => each.file === input.file)
+  if (!board) return { ok: false, error: 'No such board.' }
+  const html = await readDesignFile(data, input.folder, board.file)
+  if (html === undefined) return { ok: false, error: 'The board is not written yet.' }
+  try {
+    return { ok: true, png: (await shootBoard(withBridge(html, stateOf(input.state)), pictureSize(board, input))).toString('base64') }
+  } catch (err) {
+    return { ok: false, error: `Could not draw the board: ${errorMessage(err)}` }
+  }
 })
 
 /** Pick one board of a design, by its file: written in its `design.json`. */

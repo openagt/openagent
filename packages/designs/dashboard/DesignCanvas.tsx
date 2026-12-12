@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Minus, Plus } from 'lucide-react'
-import { Button, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto } from '@openagt/ui/module'
+import { Download, Maximize2, Minus, Plus } from 'lucide-react'
+import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, PickedElement } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { NewComment } from '../src/server.js'
 import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type ShapeKind } from '../src/thread.js'
+import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
@@ -14,18 +15,28 @@ import { useDrawings, type Drawing } from './lib/drawings.js'
 import { nearestWidth, SelectionBar, ToolOptions, WIDTHS, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
 import { NO_PEOPLE, type People } from './lib/people.js'
+import { boardPng, copyPng, download, pngName } from './lib/picture.js'
+import { designPath } from './lib/route.js'
+import { withBoardView, withStates, type AloneSize, type BoardView } from './lib/states.js'
 import { Toolbar } from './Toolbar.js'
 import { LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
-import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
+import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
-// green ring. A design of page boards is shown as a page instead: one board, as wide as the view,
-// scrolled within. A board is a frame, which takes every wheel and pointer event over it: a clear
+// green ring. A board is a frame, which takes every wheel and pointer event over it: a clear
 // cover lies over each board, so the canvas gets them, and a double click lifts a board's cover, to
 // use the board itself, until Escape or a click beside it.
+//
+// One board is shown alone, as claude.ai's canvas shows one: from the icon over a board the pointer
+// is on, or its right-click menu. A bar at the top has the way back to all boards, the other
+// boards, and Fit (all of the board in view) or Fill (as wide as the view, scrolled within). A
+// design of page boards is always shown so, one page at a time. A board's right-click menu also
+// copies a link that opens it alone, and copies or downloads its picture, which the server draws.
+// ⇧1 fits all boards, ⇧0 goes to 100%, ⇧2 zooms to the board selected. The board alone and the
+// board selected are told to the page (`onView`), which keeps them in its address.
 //
 // The foot's tools mark the boards up, as claude.ai's canvas does: Select picks an element of a
 // board (the board says which, through its bridge) or, by its title, the whole board; the pen and
@@ -63,8 +74,8 @@ const CLICK_SLOP = 3
 /** Narrower than this, the foot's Ask the agent is its mark alone, and a page has less room around it. */
 const NARROW = 560
 
-/** The room around a page board in the page view, and under it for the foot. */
-const PAGE_ROOM = { wide: 24, narrow: 8, foot: 64 }
+/** The room around a board shown alone: beside it, over it for its bar, and under it for the foot. */
+const PAGE_ROOM = { wide: 24, narrow: 8, top: 48, foot: 64 }
 
 /** What is picked: an element of a board, or the whole board, and where it was pressed. */
 interface Picked {
@@ -123,6 +134,8 @@ export function DesignCanvas({
   onSend,
   reach,
   room,
+  start,
+  onView,
   className,
 }: {
   design: Design
@@ -153,8 +166,13 @@ export function DesignCanvas({
   reach?: Reach
   /** The design's live room: the others' cursors are drawn, and this page's pointer said. */
   room?: DesignRoom | undefined
+  /** The board the canvas starts on, as a link says: one alone, or one selected. Read once. */
+  start?: BoardView | undefined
+  /** The board shown alone, or the one selected, changed: what the page keeps in its address. */
+  onView?: (view: BoardView) => void
   className?: string
 }) {
+  const host = useModuleHost()
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setViewState] = useState<View | null>(null)
@@ -179,7 +197,10 @@ export function DesignCanvas({
     setTool(next)
   }
   const [hover, setHover] = useState<{ file: string; element: PickedElement } | null>(null)
-  const [picked, setPicked] = useState<Picked | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(() => {
+    const selected = design.boards.find(board => board.file === start?.selected)
+    return selected ? { file: selected.file, at: [selected.w - 16, 16] } : null
+  })
   // What is drawn on the boards, the room's, and the drawing selected.
   const drawings = useDrawings(room?.doc, room?.login)
   const [selectedMark, setSelectedMark] = useState<string | null>(null)
@@ -188,7 +209,14 @@ export function DesignCanvas({
   const [hint, setHint] = useState<string | null>(null)
   const [scrolls, setScrolls] = useState<Record<string, Point>>({})
   const [live, setLive] = useState<Record<string, string>>({})
-  const [pageFile, setPageFile] = useState<string | undefined>(undefined)
+  // The board shown alone, by its file; how it is sized, when not the way its kind is by itself; and how far a board wider than tall is moved up.
+  const [aloneFile, setAloneFile] = useState<string | undefined>(start?.board)
+  const [aloneSize, setAloneSize] = useState<AloneSize | undefined>(start?.size)
+  const [alonePan, setAlonePan] = useState(0)
+  // How big each board's page says it is: a page board's picture is as tall as its page.
+  const [pageSizes, setPageSizes] = useState<Record<string, { w: number; h: number }>>({})
+  // The board the pointer is on: its icons show.
+  const [over, setOver] = useState<string | null>(null)
   // The board the pointer rests on, once it has a moment: its title says it can be used.
   const [resting, setResting] = useState<string | null>(null)
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -197,9 +225,26 @@ export function DesignCanvas({
   const links = useRef(new Map<string, BoardLink>())
   const compact = size.w > 0 && size.w < NARROW
 
-  // A design whose every board is a page is shown as a page, one board at a time.
+  // A design whose every board is a page is shown as a page, one board at a time: it has no canvas to go back to.
   const pages = design.boards.length > 0 && design.boards.every(board => board.page)
-  const pageBoard = pages ? (design.boards.find(board => board.file === pageFile) ?? design.boards[0]!) : undefined
+  const pageBoard = design.boards.find(board => board.file === aloneFile) ?? (pages ? design.boards[0]! : undefined)
+  // A page fills the view, as wide as it is; a fixed board fits in it, all of it seen.
+  const sized: AloneSize = aloneSize ?? (pageBoard?.page ? 'fill' : 'fit')
+  const sizeAlone = (to: AloneSize) => {
+    // The way its kind is by itself is not said: the link stays short.
+    setAloneSize(to === (pageBoard?.page ? 'fill' : 'fit') ? undefined : to)
+    setAlonePan(0)
+  }
+  /** Show one board alone, or all of them again. */
+  const showAlone = (file: string | undefined) => {
+    setAloneFile(file)
+    setAloneSize(undefined)
+    setAlonePan(0)
+    setEntered(null)
+    setDraft(null)
+    setHover(null)
+    if (file !== undefined) setPicked(null)
+  }
   const bounds = boundsOf(design.boards)
   const boundsKey = `${bounds.x}:${bounds.y}:${bounds.w}:${bounds.h}`
   const pickedBoard = pickedOption(design)?.board
@@ -213,13 +258,28 @@ export function DesignCanvas({
     return () => observer.disconnect()
   }, [])
 
+  // Another design shown: nothing of the last one stays picked. Not as the canvas starts, on what its link picked.
+  const shownFor = useRef(fitKey)
   useEffect(() => {
+    if (shownFor.current === fitKey) return
+    shownFor.current = fitKey
     moved.current = false
     setEntered(null)
     setPicked(null)
     setSelectedMark(null)
     setDraft(null)
+    setAloneFile(undefined)
+    setAloneSize(undefined)
   }, [fitKey])
+  // The board alone and the board selected, told to the page as they change.
+  // A design of pages opens on its first page, as wide as the view: only another page, or another size, is said.
+  const saidBoard = aloneFile !== undefined || aloneSize !== undefined ? pageBoard?.file : undefined
+  const selectedBoard = picked && !picked.element ? picked.file : undefined
+  const viewed = useRef(onView)
+  viewed.current = onView
+  useEffect(() => {
+    viewed.current?.({ ...(saidBoard !== undefined ? { board: saidBoard } : {}), ...(saidBoard !== undefined && aloneSize !== undefined ? { size: aloneSize } : {}), ...(saidBoard === undefined && selectedBoard !== undefined ? { selected: selectedBoard } : {}) })
+  }, [saidBoard, aloneSize, selectedBoard])
   useEffect(() => {
     if (size.w === 0 || size.h === 0) return
     setViewState(was => (was === null || !moved.current ? fitView(bounds, size.w, size.h, 1, FIT_ROOM) : was))
@@ -232,11 +292,18 @@ export function DesignCanvas({
     if (pageBoard) {
       const room = compact ? PAGE_ROOM.narrow : PAGE_ROOM.wide
       const scroll = scrolls[pageBoard.file] ?? [0, 0]
-      return [{ file: pageBoard.file, left: room, top: room, w: Math.max(1, size.w - 2 * room), h: Math.max(1, size.h - room - PAGE_ROOM.foot), scale: 1, scrollX: scroll[0], scrollY: scroll[1] }]
+      const inside = { w: Math.max(1, size.w - 2 * room), h: Math.max(1, size.h - PAGE_ROOM.top - PAGE_ROOM.foot) }
+      // A page that fills is as wide as the view, at its own scale, scrolled within.
+      if (pageBoard.page && sized === 'fill') return [{ file: pageBoard.file, left: room, top: PAGE_ROOM.top, w: inside.w, h: inside.h, scale: 1, scrollX: scroll[0], scrollY: scroll[1] }]
+      // Else the board at its own size, scaled: to the view's width, or so all of it is seen, never bigger than it is.
+      const scale = sized === 'fill' ? inside.w / pageBoard.w : Math.min(1, inside.w / pageBoard.w, inside.h / pageBoard.h)
+      return [{ file: pageBoard.file, left: (size.w - pageBoard.w * scale) / 2, top: PAGE_ROOM.top + alonePan, w: pageBoard.w, h: pageBoard.h, scale, scrollX: scroll[0], scrollY: scroll[1] }]
     }
     if (!view) return []
     return design.boards.map(board => ({ file: board.file, left: board.x * view.scale + view.x, top: board.y * view.scale + view.y, w: board.w, h: board.h, scale: view.scale, scrollX: 0, scrollY: 0 }))
-  }, [pageBoard, compact, scrolls, size.w, size.h, view, design.boards])
+  }, [pageBoard, sized, alonePan, compact, scrolls, size.w, size.h, view, design.boards])
+  /** How far a board alone reaches under the view: what the wheel moves it up by, when it fills the view's width and is taller than it. */
+  const aloneUnder = pageBoard && placed[0] ? Math.max(0, placed[0].h * placed[0].scale - (size.h - PAGE_ROOM.top - PAGE_ROOM.foot)) : 0
   const placedOf = (file: string) => placed.find(each => each.file === file)
   /** The canvas itself, placed as a board is, at its origin: where a note beside the boards stands. A page has none. */
   const canvas: Placed | undefined = view && !pageBoard ? { file: '', left: view.x, top: view.y, w: 0, h: 0, scale: view.scale, scrollX: 0, scrollY: 0 } : undefined
@@ -250,8 +317,8 @@ export function DesignCanvas({
   const boardOf = (file: string): Board | undefined => design.boards.find(board => board.file === file)
 
   // The wheel and Safari's pinch: listened to here, not through React, so their scroll of the page can be stopped.
-  const pageRef = useRef(pageBoard)
-  pageRef.current = pageBoard
+  const pageRef = useRef<{ file: string; under: number } | undefined>(undefined)
+  pageRef.current = pageBoard ? { file: pageBoard.file, under: pageBoard.page && sized === 'fill' ? 0 : aloneUnder } : undefined
   useEffect(() => {
     const element = box.current
     if (!element) return
@@ -262,9 +329,10 @@ export function DesignCanvas({
     const onWheel = (event: WheelEvent) => {
       const page = pageRef.current
       if (page) {
-        // A page scrolls under its cover as it would bare.
         event.preventDefault()
-        links.current.get(page.file)?.scrollBy(event.deltaX, event.deltaY)
+        // A board taller than the view moves up and down in it; else its page scrolls under its cover as it would bare.
+        if (page.under > 0) setAlonePan(was => Math.min(0, Math.max(-page.under, was - event.deltaY)))
+        else links.current.get(page.file)?.scrollBy(event.deltaX, event.deltaY)
         return
       }
       const current = viewRef.current
@@ -308,7 +376,17 @@ export function DesignCanvas({
           setSelectedMark(null)
           setPicked(null)
         } else if (focused !== undefined) onFocus?.(undefined)
-        else setTool('select')
+        else if (tool !== 'select') setTool('select')
+        else if (aloneFile !== undefined && !pages) showAlone(undefined)
+        return
+      }
+      // ⇧1 fits all boards, ⇧0 goes to 100%, ⇧2 zooms to the board selected: by the key's place, whatever its layout types with Shift.
+      if (event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && /^Digit[012]$/.test(event.code)) {
+        if (pageBoard || !view) return
+        event.preventDefault()
+        if (event.code === 'Digit1') fitAll()
+        else if (event.code === 'Digit0') middle(1 / view.scale)
+        else zoomToSelected()
         return
       }
       const key = event.key.toLowerCase()
@@ -330,7 +408,7 @@ export function DesignCanvas({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend])
+  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, pages, pageBoard, view, size.w, size.h, boundsKey])
 
   useEffect(() => {
     if (hint === null) return
@@ -652,10 +730,50 @@ export function DesignCanvas({
       setLive(was => ({ ...was, [file]: said.state }))
       onState?.(file, said.state)
     } else if (said.designs === 'scroll') setScrolls(was => ({ ...was, [file]: [said.x, said.y] }))
+    else if (said.designs === 'size') setPageSizes(was => (was[file]?.w === said.w && was[file]?.h === said.h ? was : { ...was, [file]: { w: said.w, h: said.h } }))
   }
   const linkOf = (file: string) => (link: BoardLink | null) => (link ? links.current.set(file, link) : links.current.delete(file))
 
   const middle = (factor: number) => view && setView(zoomAt(view, size.w / 2, size.h / 2, factor))
+  const fitAll = () => setView(fitView(bounds, size.w, size.h, 1, FIT_ROOM))
+  /** Zoom to the board selected: the one picked by its title, or the one what is picked or drawn is on. */
+  const zoomToSelected = () => {
+    const file = picked?.file ?? drawings.all.find(each => each.id === selectedMark)?.file
+    const board = file !== undefined ? boardOf(file) : undefined
+    if (board) setView(fitView(board, size.w, size.h, MAX_SCALE, FIT_ROOM))
+    else setHint('Select a board first, by its title: then ⇧2 zooms to it.')
+  }
+
+  /** The address that opens the design on one board alone, in the view the board shows now. */
+  const linkTo = (file: string) => {
+    const state = live[file] ?? states[file]
+    const query = withStates(withBoardView('', { board: file }), state !== undefined ? { [file]: state } : {})
+    return `${new URL(host.pageHref('designs', designPath(at.folder), at.projectId), window.location.href).href}?${query}`
+  }
+  const copyLink = (file: string) =>
+    void navigator.clipboard?.writeText(linkTo(file)).then(
+      () => setHint('Link copied: it opens this board alone.'),
+      () => setHint('Could not copy the link.'),
+    )
+  /** A board's picture, as it is shown now: a page at the width it has alone, as tall as its page. */
+  const pngOf = (file: string): Promise<Blob> => {
+    const board = boardOf(file)
+    const state = live[file] ?? states[file]
+    const shownAlone = pageBoard?.file === file ? placedOf(file) : undefined
+    return boardPng(host, { ...at, file }, { ...(state !== undefined ? { state } : {}), ...(board?.page ? { width: shownAlone?.w ?? board.w, height: pageSizes[file]?.h } : {}) })
+  }
+  const said = (err: unknown) => setHint(err instanceof Error ? err.message : String(err))
+  const downloadPng = (file: string) => {
+    setHint('Drawing the picture…')
+    pngOf(file).then(png => {
+      download(png, pngName({ folder: at.folder, file }))
+      setHint(null)
+    }, said)
+  }
+  const copyAsPng = (file: string) => {
+    setHint('Drawing the picture…')
+    copyPng(pngOf(file)).then(() => setHint('Copied as PNG.'), said)
+  }
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = drawsWith(tool)
 
@@ -830,15 +948,20 @@ export function DesignCanvas({
       </Press>
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="sm" aria-label={`Zoom ${percent(view.scale)}: to 100%`} className="w-14 justify-center tabular-nums" onClick={() => middle(1 / view.scale)} />}>{percent(view.scale)}</TooltipTrigger>
-        <TooltipContent>Zoom to 100%</TooltipContent>
+        <TooltipContent>
+          Zoom to 100% <kbd className="ml-1 font-sans text-muted-foreground">⇧0</kbd>
+        </TooltipContent>
       </Tooltip>
       <Press label="Zoom in" onClick={() => middle(ZOOM_STEP)}>
         <Plus aria-hidden className="size-4" />
       </Press>
       {!compact && (
-        <Button variant="ghost" size="sm" onClick={() => setView(fitView(bounds, size.w, size.h, 1, FIT_ROOM))}>
-          Fit
-        </Button>
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="ghost" size="sm" onClick={fitAll} />}>Fit</TooltipTrigger>
+          <TooltipContent>
+            Fit all boards <kbd className="ml-1 font-sans text-muted-foreground">⇧1</kbd>
+          </TooltipContent>
+        </Tooltip>
       )}
     </>
   )
@@ -871,7 +994,7 @@ export function DesignCanvas({
       )}
       {pageBoard &&
         placed.map(where => (
-          <div key={where.file} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w, height: where.h }}>
+          <div key={where.file} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
             <BoardFrame
               board={pageBoard}
               at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
@@ -879,7 +1002,7 @@ export function DesignCanvas({
               state={states[pageBoard.file]}
               onSays={says(pageBoard.file)}
               link={linkOf(pageBoard.file)}
-              style={{ width: where.w, height: where.h }}
+              style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
             />
           </div>
         ))}
@@ -916,29 +1039,58 @@ export function DesignCanvas({
                 )}
               </button>
             )}
-            <div
-              data-board-cover={where.file}
-              aria-hidden
-              onPointerEnter={() => rest(where.file)}
-              onPointerLeave={() => rest(null)}
-              onDoubleClick={() => {
-                rest(null)
-                setEntered(where.file)
-              }}
-              onPointerDown={onCoverDown(where.file)}
-              onPointerMove={onCoverMove(where.file)}
-              onPointerUp={onCoverUp(where.file)}
-              className={cn(
-                'absolute ring-1 ring-hairline',
-                isPicked && 'ring-2 ring-success',
-                where.file === writing && 'ring-2 ring-info',
-                picked?.file === where.file && !picked.element && 'ring-2 ring-info',
-                inUse && 'pointer-events-none ring-2 ring-primary',
-                (drawing || tool === 'comment') && 'cursor-crosshair',
-                tool === 'sticky' && 'cursor-copy',
-              )}
-              style={{ left: where.left, top: where.top, width, height }}
-            />
+            {!pageBoard && (
+              <div data-canvas-tools data-board-icons={where.file} className={cn('absolute flex -translate-x-full gap-0.5 transition-opacity focus-within:opacity-100 hover:opacity-100', over === where.file ? 'opacity-100' : 'opacity-0')} style={{ left: where.left + width, top: titleTop(where, placed) - 2 }}>
+                <BoardPress label={`Open ${board.title} alone`} onClick={() => showAlone(where.file)}>
+                  <Maximize2 aria-hidden className="size-3" />
+                </BoardPress>
+                <BoardPress label={`Download ${board.title} as PNG`} onClick={() => downloadPng(where.file)}>
+                  <Download aria-hidden className="size-3" />
+                </BoardPress>
+              </div>
+            )}
+            <ContextMenu>
+              <ContextMenuTrigger
+                render={
+                  <div
+                    data-board-cover={where.file}
+                    aria-hidden
+                    onPointerEnter={() => {
+                      rest(where.file)
+                      setOver(where.file)
+                    }}
+                    onPointerLeave={() => {
+                      rest(null)
+                      setOver(was => (was === where.file ? null : was))
+                    }}
+                    onDoubleClick={() => {
+                      rest(null)
+                      setEntered(where.file)
+                    }}
+                    onPointerDown={onCoverDown(where.file)}
+                    onPointerMove={onCoverMove(where.file)}
+                    onPointerUp={onCoverUp(where.file)}
+                    className={cn(
+                      'absolute ring-1 ring-hairline',
+                      isPicked && 'ring-2 ring-success',
+                      where.file === writing && 'ring-2 ring-info',
+                      picked?.file === where.file && !picked.element && 'ring-2 ring-info',
+                      inUse && 'pointer-events-none ring-2 ring-primary',
+                      (drawing || tool === 'comment') && 'cursor-crosshair',
+                      tool === 'sticky' && 'cursor-copy',
+                    )}
+                    style={{ left: where.left, top: where.top, width, height }}
+                  />
+                }
+              />
+              <DropdownMenuContent className="min-w-48">
+                {pageBoard ? !pages && <DropdownMenuItem onClick={() => showAlone(undefined)}>Back to all boards</DropdownMenuItem> : <DropdownMenuItem onClick={() => showAlone(where.file)}>Open alone</DropdownMenuItem>}
+                <DropdownMenuItem onClick={() => copyLink(where.file)}>Copy link to this board</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => copyAsPng(where.file)}>Copy as PNG</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadPng(where.file)}>Download PNG</DropdownMenuItem>
+              </DropdownMenuContent>
+            </ContextMenu>
           </Fragment>
         )
       })}
@@ -953,7 +1105,7 @@ export function DesignCanvas({
         const where = whereOf(comment.board)
         if (!where || !pinned(comment)) return null
         const [x, y] = toScreen(where, comment.at)
-        if (pageBoard && (y < where.top - 8 || y > where.top + where.h)) return null
+        if (pageBoard && (y < where.top - 8 || y > where.top + where.h * where.scale)) return null
         return (
           <Pin
             key={comment.id}
@@ -997,15 +1149,7 @@ export function DesignCanvas({
           {hint}
         </p>
       )}
-      {pageBoard && design.boards.length > 1 && (
-        <div data-canvas-tools className="absolute top-2 right-2 flex gap-0.5 rounded-lg bg-card p-0.5 text-xs shadow-sm ring-1 ring-hairline">
-          {design.boards.map(board => (
-            <button key={board.file} type="button" aria-pressed={board.file === pageBoard.file} onClick={() => setPageFile(board.file)} className={cn('rounded-md px-2 py-1', board.file === pageBoard.file && 'bg-accent font-medium')}>
-              {board.title}
-            </button>
-          ))}
-        </div>
-      )}
+      {pageBoard && <AloneBar boards={design.boards} board={pageBoard} size={sized} onBoard={showAlone} onSize={sizeAlone} {...(pages ? {} : { onBack: () => showAlone(undefined) })} />}
       {(view || pageBoard) &&
         (onSend ? (
           <>
@@ -1083,6 +1227,16 @@ function Press({ label, onClick, children }: { label: string; onClick: () => voi
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** A small press over a board the pointer is on. */
+function BoardPress({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<button type="button" aria-label={label} onClick={onClick} className="focus-ring flex size-5 items-center justify-center rounded-sm bg-card text-muted-foreground shadow-sm ring-1 ring-hairline hover:text-foreground" />}>{children}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )

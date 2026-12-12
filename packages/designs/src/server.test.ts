@@ -7,7 +7,7 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
-import { board, comment, comments, design, edit, list, LIVE_FILE, pick, remove, reply, resolve, room, session, started } from './server.js'
+import { board, comment, comments, design, edit, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, room, session, started } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -212,6 +212,35 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     const alone = rpcHost({ root, settings: memorySettings() })
     assert.deepEqual((await comments(alone, { folder })).map(each => [each.mine, each.removable]), [[true, true]])
     assert.equal((await edit(alone, { folder, id: first, text: 'Mine now' })).ok, true)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("a board's picture is drawn at the board's size, a page board's at the width and height the page shows it at, within bounds", async () => {
+  const fixed = { file: 'a.html', title: 'A', x: 0, y: 0, w: 1280, h: 800 }
+  const page = { ...fixed, file: 'page.html', page: true as const }
+  assert.deepEqual(pictureSize(fixed, { width: 390, height: 5000 }), { w: 1280, h: 800 }, 'a fixed board is its own size, whatever is asked')
+  assert.deepEqual(pictureSize(page, { width: 390.4, height: 2400 }), { w: 390, h: 2400 })
+  assert.deepEqual(pictureSize(page, {}), { w: 1280, h: 800 }, 'unsaid: the size its design gives it')
+  assert.deepEqual(pictureSize(page, { width: 9e9, height: '1' }), { w: 4000, h: 800 })
+  assert.deepEqual(pictureSize(page, { width: 3, height: 9e9 }), { w: 200, h: 8000 })
+
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-picture-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    await mkdir(join(data, '2026-12-10_pay'), { recursive: true })
+    await writeFile(join(data, '2026-12-10_pay', 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', w: 200, h: 100 }, { file: 'b.html' }] }))
+    await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><p>Pay</p>')
+    const host = rpcHost({ root, settings: memorySettings() })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: 'z.html' }), { ok: false, error: 'No such board.' })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: '../a.html' }), { ok: false, error: 'No such board.' })
+    assert.deepEqual(await picture(host, { folder: '2026-12-10_pay', file: 'b.html' }), { ok: false, error: 'The board is not written yet.' })
+    // Drawn by this computer's Chrome: a PNG where there is one, else why not, in words.
+    const drawn = await picture(host, { folder: '2026-12-10_pay', file: 'a.html' })
+    if (drawn.ok) assert.equal(Buffer.from(drawn.png, 'base64').subarray(1, 4).toString(), 'PNG')
+    else assert.match(drawn.error, /^Could not draw the board: /)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

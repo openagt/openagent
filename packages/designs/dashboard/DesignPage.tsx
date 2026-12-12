@@ -29,7 +29,7 @@ import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
 import { useReach } from './lib/reach.js'
-import { statesOf, withStates } from './lib/states.js'
+import { boardViewOf, statesOf, withBoardView, withStates, type BoardView } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
 
@@ -41,8 +41,8 @@ const READ_EVERY_MS = 3_000
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
  * options, and Copy link. Comments opens the panel of its threads, whose menu says which are listed
  * and pinned on the canvas. Read again every few seconds, so a design being written fills in, and the
- * agent's answers come. The boards' states are kept in the address, so Copy link opens the same
- * view; an open comment shows its board in the state it was made on.
+ * agent's answers come. The boards' states are kept in the address, and the board shown alone or
+ * selected, so Copy link opens the same view; an open comment shows its board in the state it was made on.
  */
 export function DesignPage({ projectId, folder }: { projectId: string; folder: string }) {
   const host = useModuleHost()
@@ -63,6 +63,13 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   const people = usePeople(host, projectId, thread.comments, maker)
   const room = useDesignRoom(host, projectId, folder)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
+  // The board the address shows, alone or selected: where the canvas starts, and what it says since.
+  const [boardView, setBoardView] = useState<BoardView>(() => (typeof window === 'undefined' ? {} : boardViewOf(window.location.search)))
+  const onView = (view: BoardView) => {
+    if (withBoardView('', view) === withBoardView('', boardView)) return
+    setBoardView(view)
+    host.adjustPage(undefined, withBoardView(window.location.search, view))
+  }
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState(false)
   const [lit, setLit] = useState<string | undefined>(undefined)
@@ -129,7 +136,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
             )}
             <PeopleHere others={room.others} />
             {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
-            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${Object.keys(states).length > 0 ? `?${withStates('', states)}` : ''}`} />
+            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${linkQuery(boardView, states)}`} />
           </div>
         </>
       }
@@ -152,6 +159,8 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
           onSend={thread.send}
           reach={reach}
           room={room}
+          start={boardView}
+          onView={onView}
           className="flex-1"
         />
       ) : (
@@ -178,6 +187,12 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
       )}
     </Frame>
   )
+}
+
+/** What Copy link adds to the design's address: the board shown alone or selected, and the boards' views. */
+function linkQuery(view: BoardView, states: Readonly<Record<string, string>>): string {
+  const query = withStates(withBoardView('', view), states)
+  return query === '' ? '' : `?${query}`
 }
 
 /** The page: its bar, and the canvas filling the rest of the window. */
