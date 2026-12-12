@@ -19,7 +19,9 @@ designs pick <folder> <option>       record the option picked, only when the per
 designs built <folder> <pr-url>      once the PR building it is open: its body links the design
 ```
 
-Put `design.json` first, then the boards in its order. To change a design, put again the files that change, `design.json` whole.
+Put `design.json` first, then each board as soon as it is written, in its order: the person watches the design fill in. Don't write the boards elsewhere to put them all at the end. To change a design, put again the files that change, `design.json` whole.
+
+One thing asked, one design. When the person asks again for the same thing (another try, bolder, from scratch), change that design: put its boards again, or add boards. Make a new design only for something else.
 
 ## Make it good
 
