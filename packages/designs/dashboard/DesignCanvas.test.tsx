@@ -176,6 +176,36 @@ describe('marking a board up', () => {
     expect(document.querySelector('[data-drawn]'), 'what was drawn stays: it went with the comment').toBeTruthy()
   })
 
+  test('a stroke of the pen ends where the pointer is let go, however fast it was drawn', async () => {
+    markUp()
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    // The moves and the release come before the page is drawn again, as a quick drag's do.
+    act(() => {
+      fireEvent.pointerDown(cover, { button: 0, pointerId: 2, clientX: 700, clientY: 200 })
+      fireEvent.pointerMove(cover, { pointerId: 2, clientX: 740, clientY: 220 })
+      fireEvent.pointerMove(cover, { pointerId: 2, clientX: 790, clientY: 240 })
+      fireEvent.pointerUp(cover, { pointerId: 2, clientX: 850, clientY: 260 })
+    })
+    const over = document.querySelector('[data-marks-over="a.html"]')!
+    const [left, top, scale] = /translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.-]+)\)/.exec(over.getAttribute('transform')!)!.slice(1).map(Number) as [number, number, number]
+    const points = over.querySelector('[data-drawn] path')!.getAttribute('d')!.slice(1).split(' L').map(point => point.split(',').map(Number))
+    expect(points, 'where it went down, each move, and where it was let go').toHaveLength(4)
+    expect(points.at(-1)).toEqual([Math.round((850 - left) / scale), Math.round((260 - top) / scale)])
+    // Beside the boards, on the canvas, the same.
+    const canvas = screen.getByRole('application')
+    act(() => {
+      fireEvent.pointerDown(canvas, { button: 0, pointerId: 3, clientX: 20, clientY: 500 })
+      fireEvent.pointerMove(canvas, { pointerId: 3, clientX: 50, clientY: 520 })
+      fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 90, clientY: 560 })
+    })
+    const beside = document.querySelector('[data-marks-over=""]')!
+    const [x, y, zoom] = /translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.-]+)\)/.exec(beside.getAttribute('transform')!)!.slice(1).map(Number) as [number, number, number]
+    const drawn = beside.querySelector('[data-drawn] path')!.getAttribute('d')!.slice(1).split(' L').map(point => point.split(',').map(Number))
+    expect(drawn.at(-1)).toEqual([Math.round((90 - x) / zoom), Math.round((560 - y) / zoom)])
+  })
+
   test("a drawing's bar: its colour, width and line, delete; ⌘Z and ⇧⌘Z undo and redo each; Escape lets it go, and Select takes it again", async () => {
     markUp()
     await screen.findByTitle('A · Side')

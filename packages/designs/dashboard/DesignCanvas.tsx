@@ -127,6 +127,12 @@ interface Draft {
   drawn?: string
 }
 
+/** What is being drawn: on a board, by its file, or (none) on the canvas. */
+interface Stroke {
+  file: string | undefined
+  mark: Mark
+}
+
 /** A drawing being dragged: which, what of it, from where, and the change to write next. */
 interface Moving {
   id: string
@@ -264,8 +270,14 @@ export function DesignCanvas({
   // What is drawn on the boards, the room's, and the drawing selected.
   const drawings = useDrawings(room?.doc, room?.login)
   const [selectedMark, setSelectedMark] = useState<string | null>(null)
-  // What is being drawn, on a board or (no file) on the canvas.
-  const [stroke, setStroke] = useState<{ file: string | undefined; mark: Mark } | null>(null)
+  // What is being drawn, on a board or (no file) on the canvas: as the page draws it, and as it is
+  // by the last move of the pointer, which come faster than the page is drawn again.
+  const [stroke, setStrokeDrawn] = useState<Stroke | null>(null)
+  const strokeNow = useRef<Stroke | null>(null)
+  const setStroke = (next: Stroke | null) => {
+    strokeNow.current = next
+    setStrokeDrawn(next)
+  }
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hint, setHint] = useState<string | null>(null)
   const [scrolls, setScrolls] = useState<Record<string, Point>>({})
@@ -533,7 +545,7 @@ export function DesignCanvas({
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (room) room.point(pointerAt(local(event)))
     if (moveTo(event)) return
-    if (stroke && stroke.file === undefined && canvas) return drawTo(toBoard(canvas, local(event)))
+    if (strokeNow.current && strokeNow.current.file === undefined && canvas) return drawTo(toBoard(canvas, local(event)))
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     const dx = event.clientX - press.x
@@ -556,7 +568,8 @@ export function DesignCanvas({
       moving.current = null
       return
     }
-    if (stroke && stroke.file === undefined) return endStroke(false)
+    // What is drawn ends where the pointer is let go; a press taken away (`pointercancel`) says no place.
+    if (strokeNow.current && strokeNow.current.file === undefined) return endStroke(false, canvas && event.type === 'pointerup' ? toBoard(canvas, local(event)) : undefined)
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     drag.current = null
@@ -749,14 +762,19 @@ export function DesignCanvas({
     setPicked(null)
     setSelectedMark(null)
   }
-  const drawTo = (point: Point) => setStroke(was => was && { ...was, mark: was.mark.kind === 'pen' ? penTo(was.mark, point) : { ...was.mark, to: point } })
+  /** What is being drawn goes on to a point; `end`, the point the pointer is let go at, which a stroke of the pen ends at however near its last. */
+  const drawTo = (point: Point, end = false) => {
+    const was = strokeNow.current
+    if (was) setStroke({ ...was, mark: was.mark.kind === 'pen' ? penTo(was.mark, point, end) : { ...was.mark, to: point } })
+  }
   /**
    * What was drawn is kept, the room's, and stays selected, its bar over it: what to do next. A shape
    * drawn, the tool is Select, to move it; the pen goes on. The comment tool's drag (`commenting`):
-   * the box opens beside what it drew.
+   * the box opens beside what it drew. It ends at `at`, where the pointer was let go.
    */
-  const endStroke = (commenting: boolean) => {
-    const drawn = stroke
+  const endStroke = (commenting: boolean, at?: Point) => {
+    if (at) drawTo(at, true)
+    const drawn = strokeNow.current
     setStroke(null)
     if (!drawn) return
     const drew = drawn.mark
@@ -805,7 +823,7 @@ export function DesignCanvas({
   const onCoverMove = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
     const where = placedOf(file)
     if (!where) return
-    if (stroke && stroke.file === file) return drawTo(toBoard(where, local(event)))
+    if (strokeNow.current?.file === file) return drawTo(toBoard(where, local(event)))
     const press = commenting.current
     if (press && press.file === file) {
       // The comment tool's press moved: it draws, from where it went down.
@@ -857,12 +875,13 @@ export function DesignCanvas({
     }
     const press = commenting.current?.file === file ? commenting.current : null
     commenting.current = null
-    if (!stroke) {
+    if (!strokeNow.current) {
       // The comment tool's click: the box opens beside the element under it.
       if (press) void commentAt(file, local(event))
       return
     }
-    endStroke(press !== null)
+    const where = placedOf(file)
+    endStroke(press !== null, where && toBoard(where, local(event)))
   }
 
   /** The comment tool's click on a board: the box opens beside the element under the point, else at the point. */
