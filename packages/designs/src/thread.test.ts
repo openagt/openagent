@@ -9,6 +9,7 @@ test('an ask owes an answer until the agent has the last word; a note owes none'
   assert.equal(owed({ kind: 'ask', replies: [{ by, at, text: 'Done', agent: true }] }), false)
   assert.equal(owed({ kind: 'ask', replies: [{ by, at, text: 'Done', agent: true }, { by, at, text: 'Greener' }] }), true, 'the person spoke again')
   assert.equal(owed({ kind: 'note', replies: [] }), false)
+  assert.equal(owed({ kind: 'ask', replies: [], resolved: { by, at } }), false, 'resolved, it waits on nobody')
 })
 
 test('a mark keeps the width it was drawn with, in the board\'s pixels; a line is a shape too', () => {

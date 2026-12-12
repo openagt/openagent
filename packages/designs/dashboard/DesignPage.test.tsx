@@ -92,7 +92,7 @@ describe("a design's comments", () => {
     const open = await screen.findByRole('button', { name: /Comments\s*1 owed/ })
     fireEvent.click(open)
     const panel = await screen.findByRole('complementary', { name: 'Comments' })
-    expect(within(panel).getByRole('radio', { name: /All\s*3/ })).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Which comments: Open' }).textContent).toMatch(/Open\s*3/)
     expect(panel.textContent).toContain('Make the button green')
     expect(panel.textContent).toContain('Done: A2 has it green.')
     expect(panel.textContent).toContain('Changed A')
@@ -105,12 +105,6 @@ describe("a design's comments", () => {
     fireEvent.pointerEnter(panel.querySelector('[data-comment="c1"]')!)
     await waitFor(() => expect(document.querySelector('[data-marks="c1"]')).toBeTruthy())
     fireEvent.pointerLeave(panel.querySelector('[data-comment="c1"]')!)
-    fireEvent.click(within(panel).getByRole('radio', { name: /Owed\s*1/ }))
-    expect(panel.textContent).not.toContain('Make the button green')
-    expect(panel.textContent).toContain('And the total bolder')
-    fireEvent.click(within(panel).getByRole('radio', { name: /Notes\s*1/ }))
-    expect(panel.textContent).toContain('Ask legal about the words')
-    fireEvent.click(within(panel).getByRole('radio', { name: /Owed/ }))
     fireEvent.click(within(panel).getByRole('button', { name: /And the total bolder/ }))
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Reply to the agent' }), { target: { value: 'Bolder still' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Send the reply' }))
@@ -139,5 +133,84 @@ describe("a design's comments", () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
     await waitFor(() => expect(startRun).toHaveBeenCalledWith('p', 'Ana commented on the design…', { land: false, title: 'Design: Cart page options' }))
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'started', { folder: '2026-12-11_cart', id: 'c9', session: 'run-9' }))
+  })
+
+  test('the comments menu lists the open threads, the resolved, your own or all, and the canvas pins the ones listed, or none', async () => {
+    Element.prototype.getAnimations ??= () => []
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const RESOLVED = { ...ASKED, id: 'c4', text: 'Settled last week', resolved: { by: { name: 'Ben' }, at: '2026-12-12T12:00:00.000Z' } }
+    const host = designsHost(name => (name === 'design' ? design : name === 'comments' ? [{ ...ASKED, mine: true }, OWED, RESOLVED] : null))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    fireEvent.click(await screen.findByRole('button', { name: /Comments/ }))
+    const panel = await screen.findByRole('complementary', { name: 'Comments' })
+    const listedNow = () => [...panel.querySelectorAll<HTMLElement>('[data-comment]')].map(card => card.dataset['comment'])
+    const pinned = () => [...document.querySelectorAll<HTMLElement>('[data-pin]')].map(pin => pin.dataset['pin']).sort()
+    await waitFor(() => expect(listedNow()).toEqual(['c2', 'c1']))
+    expect(pinned(), 'the open ones are pinned').toEqual(['c1', 'c2'])
+    const pickShown = async (was: string, to: RegExp) => {
+      await openMenu(within(panel).getByRole('button', { name: `Which comments: ${was}` }))
+      fireEvent.click(await screen.findByRole('menuitemradio', { name: to }))
+    }
+    await pickShown('Open', /Resolved\s*1/)
+    await waitFor(() => expect(listedNow()).toEqual(['c4']))
+    expect(pinned()).toEqual(['c4'])
+    await pickShown('Resolved', /Mine\s*1/)
+    await waitFor(() => expect(listedNow()).toEqual(['c1']))
+    await pickShown('Mine', /All\s*3/)
+    await waitFor(() => expect(listedNow()).toEqual(['c4', 'c2', 'c1']))
+    expect(pinned()).toEqual(['c1', 'c2', 'c4'])
+    // The pins hidden: the threads stay listed.
+    await openMenu(within(panel).getByRole('button', { name: 'Which comments: All' }))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Pins on the canvas' }))
+    await waitFor(() => expect(pinned()).toEqual([]))
+    expect(listedNow()).toHaveLength(3)
+  })
+
+  test('a thread is resolved by its tick; its "…" edits it for who wrote it and deletes it for who may', async () => {
+    Element.prototype.getAnimations ??= () => []
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    let all: Array<Comment & { mine?: true; removable?: true }> = [{ ...OWED, mine: true, removable: true }, { ...NOTE, removable: true }, ASKED]
+    const host = designsHost((name, input) => {
+      if (name === 'design') return design
+      if (name === 'comments') return all
+      const at = all.findIndex(each => each.id === input['id'])
+      if (name === 'resolve') all = all.map((each, i) => (i === at ? { ...each, resolved: { by: { name: 'Ana Lee' }, at: '2026-12-12T12:00:00.000Z' } } : each))
+      if (name === 'edit') all = all.map((each, i) => (i === at ? { ...each, text: String(input['text']), edited: '2026-12-12T12:00:00.000Z' } : each))
+      if (name === 'remove') all = all.filter((_each, i) => i !== at)
+      return name === 'resolve' || name === 'edit' || name === 'remove' ? { ok: true, comment: OWED } : null
+    })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    fireEvent.click(await screen.findByRole('button', { name: /Comments/ }))
+    const panel = await screen.findByRole('complementary', { name: 'Comments' })
+    const card = (id: string) => panel.querySelector<HTMLElement>(`[data-comment="${id}"]`)!
+    await waitFor(() => expect(card('c2')).toBeTruthy())
+    // Someone else's: no "…" at all; a note you may delete but did not write: Delete alone.
+    expect(within(card('c1')).queryByRole('button', { name: 'More' })).toBeNull()
+    await openMenu(within(card('c3')).getByRole('button', { name: 'More' }))
+    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toEqual(['Delete'])
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Delete' }), { key: 'Escape' })
+
+    await openMenu(within(card('c2')).getByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    const words = within(card('c2')).getByRole('textbox', { name: "The comment's words" }) as HTMLTextAreaElement
+    expect(words.value).toBe('And the total bolder')
+    fireEvent.change(words, { target: { value: 'And the total much bolder' } })
+    fireEvent.click(within(card('c2')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'edit', { folder: '2026-12-11_cart', id: 'c2', text: 'And the total much bolder' }))
+    await waitFor(() => expect(card('c2').textContent).toContain('And the total much bolder'))
+    expect(card('c2').textContent).toContain('edited')
+
+    // Resolved, it leaves the open ones, and the canvas.
+    expect(document.querySelector('[data-pin="c2"]')).toBeTruthy()
+    fireEvent.click(within(card('c2')).getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'resolve', { folder: '2026-12-11_cart', id: 'c2', resolved: true }))
+    await waitFor(() => expect(card('c2')).toBeNull())
+    expect(document.querySelector('[data-pin="c2"]')).toBeNull()
+
+    await openMenu(within(card('c3')).getByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'remove', { folder: '2026-12-11_cart', id: 'c3' }))
+    await waitFor(() => expect(card('c3')).toBeNull())
   })
 })

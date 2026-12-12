@@ -124,7 +124,7 @@ describe('marking a board up', () => {
   test('the tools sit at the foot beside the zoom; Ask with nothing picked says what to do', async () => {
     markUp()
     const tools = await screen.findByRole('toolbar', { name: 'Tools' })
-    for (const name of ['Select', 'Hand', 'Pen', 'Shapes', 'Sticky note: for people, it wakes nobody', 'Ask the agent', 'Zoom out', 'Fit']) expect(within(tools).getByRole('button', { name })).toBeTruthy()
+    for (const name of ['Select', 'Hand', 'Pen', 'Shapes', 'Sticky note: for people, it wakes nobody', 'Comment: click an element, or drag to draw', 'Ask the agent', 'Zoom out', 'Fit']) expect(within(tools).getByRole('button', { name })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
     expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
@@ -279,6 +279,51 @@ describe('marking a board up', () => {
     expect((onSend.mock.calls[0]![0] as { marks: unknown[] }).marks).toHaveLength(1)
   })
 
+  test('the comment tool comments in one move: a click opens the box beside the element under it, and asks about it', async () => {
+    const { onSend } = markUp()
+    const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 10, y: 20, w: 100, h: 40 } }
+    await answering('A · Side', element)
+    fireEvent.keyDown(window, { key: 'c' })
+    expect(screen.getByRole('button', { name: 'Comment: click an element, or drag to draw' }).getAttribute('aria-pressed')).toBe('true')
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    fireEvent.pointerDown(cover, { button: 0, pointerId: 1, clientX: 720, clientY: 230 })
+    fireEvent.pointerUp(cover, { button: 0, pointerId: 1, clientX: 720, clientY: 230 })
+    const card = await screen.findByRole('dialog', { name: 'Comment' })
+    expect(card.textContent).toContain('button · Pay')
+    expect(document.querySelector('[data-drawn]'), 'a click draws nothing').toBeNull()
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Your comment' }), { target: { value: 'Make it green' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', element, text: 'Make it green', marks: [] })
+    // Sent, the tool is Select again.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true'))
+  })
+
+  test('the comment tool: a drag draws, and the box opens beside what it drew; closed unsent, the drawing is taken back; sent, it goes with the comment and stays', async () => {
+    const { onSend } = markUp()
+    await answering('A · Side', null)
+    fireEvent.click(screen.getByRole('button', { name: 'Comment: click an element, or drag to draw' }))
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    stroke(cover, 2, [700, 200], [780, 260])
+    let card = await screen.findByRole('dialog', { name: 'Comment' })
+    expect(card.textContent).toContain('Drawing')
+    expect(within(card).getByRole('img', { name: '1 mark go with it' })).toBeTruthy()
+    expect(document.querySelectorAll('[data-drawn]')).toHaveLength(1)
+    fireEvent.click(within(card).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.querySelector('[data-drawn]'), 'no comment, no drawing').toBeNull()
+
+    stroke(cover, 3, [700, 300], [760, 340])
+    card = await screen.findByRole('dialog', { name: 'Comment' })
+    fireEvent.change(within(card).getByRole('textbox', { name: 'Your comment' }), { target: { value: 'This part' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; marks: Array<{ kind: string }> }
+    expect([sent.kind, sent.marks.map(mark => mark.kind)]).toEqual(['ask', ['pen']])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.querySelectorAll('[data-drawn]'), 'it went with the comment: it stays').toHaveLength(1)
+  })
+
   test("the toolbar's Ask the agent opens the box on what was drawn since the last comment", async () => {
     const { onSend } = markUp()
     await screen.findByTitle('A · Side')
@@ -388,6 +433,24 @@ describe('marking a board up', () => {
     expect(document.querySelector('[data-use-hint]')).toBeNull()
     fireEvent.doubleClick(cover)
     expect(screen.getByText('· In use: Esc to leave')).toBeTruthy()
+  })
+
+  test('the pins drawn are the ones the page lists: unsaid, the threads not resolved; the open one always', async () => {
+    const open: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
+    const resolved: Comment = { ...open, id: 'c2', text: 'Settled', resolved: { by: { name: 'Ben' }, at: '2026-12-12T11:00:00.000Z' } }
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const canvas = (more: object) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[open, resolved]} {...more} />
+    const { rerender } = renderWithHost(canvas({}), host)
+    await screen.findByRole('button', { name: /^Comment 1/ })
+    const pins = () => [...document.querySelectorAll<HTMLElement>('[data-pin]')].map(pin => pin.dataset['pin'])
+    expect(pins()).toEqual(['c1'])
+    rerender(canvas({ pins: ['c2'] }))
+    expect(pins()).toEqual(['c2'])
+    expect(document.querySelector('[data-pin="c2"]')!.getAttribute('data-resolved')).toBe('true')
+    rerender(canvas({ pins: [] }))
+    expect(pins(), 'pins hidden').toEqual([])
+    rerender(canvas({ pins: [], focused: 'c1' }))
+    expect(pins(), 'the comment open keeps its pin').toEqual(['c1'])
   })
 
   test('a comment is a pin on its board, and an answer owed shows on it', async () => {

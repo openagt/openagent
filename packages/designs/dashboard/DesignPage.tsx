@@ -22,7 +22,7 @@ import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/desi
 import { owed } from '../src/thread.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
-import { CommentsPanel } from './CommentsPanel.js'
+import { CommentsPanel, keeps, type Shown } from './CommentsPanel.js'
 import { useComments } from './lib/comments.js'
 import { sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
@@ -39,7 +39,8 @@ const READ_EVERY_MS = 3_000
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
- * options, and Copy link. Read again every few seconds, so a design being written fills in, and the
+ * options, and Copy link. Comments opens the panel of its threads, whose menu says which are listed
+ * and pinned on the canvas. Read again every few seconds, so a design being written fills in, and the
  * agent's answers come. The boards' states are kept in the address, so Copy link opens the same
  * view; an open comment shows its board in the state it was made on.
  */
@@ -65,6 +66,9 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState(false)
   const [lit, setLit] = useState<string | undefined>(undefined)
+  // Which comments the panel lists and the canvas pins, and whether it pins any.
+  const [shown, setShown] = useState<Shown>('open')
+  const [pins, setPins] = useState(true)
   const focusedComment = thread.comments.find(comment => comment.id === focused)
   // An open comment shows its board as it was when the comment was made.
   const shownStates = focusedComment?.board !== undefined && focusedComment.state !== undefined ? { ...states, [focusedComment.board]: focusedComment.state } : states
@@ -138,6 +142,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
           writing={working ? writingBoard(read)?.file : undefined}
           fitKey={`${projectId}/${folder}`}
           comments={thread.comments}
+          pins={pins ? thread.comments.filter(comment => keeps(shown, comment)).map(comment => comment.id) : []}
           people={people}
           focused={focused}
           lit={lit}
@@ -152,7 +157,25 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
       )}
-      {made && panel && <CommentsPanel comments={thread.comments} design={made} people={people} open={focused} onOpen={setFocused} onReply={thread.reply} onPointed={setLit} onClose={() => setPanel(false)} />}
+      {made && panel && (
+        <CommentsPanel
+          comments={thread.comments}
+          design={made}
+          people={people}
+          open={focused}
+          onOpen={setFocused}
+          onReply={thread.reply}
+          onPointed={setLit}
+          onClose={() => setPanel(false)}
+          shown={shown}
+          onShown={setShown}
+          pins={pins}
+          onPins={setPins}
+          onResolve={thread.resolve}
+          onEdit={thread.edit}
+          onDelete={thread.remove}
+        />
+      )}
     </Frame>
   )
 }

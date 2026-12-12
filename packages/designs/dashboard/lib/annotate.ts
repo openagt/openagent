@@ -34,13 +34,13 @@ export function boardAt(placed: readonly Placed[], [sx, sy]: Point): Placed | un
 }
 
 /** The tools of the canvas's foot. */
-export type Tool = 'select' | 'hand' | 'pen' | ShapeKind | 'sticky'
+export type Tool = 'select' | 'hand' | 'pen' | ShapeKind | 'sticky' | 'comment'
 
 /** Whether a tool draws: the pen, or a shape. */
 export const drawsWith = (tool: Tool): tool is 'pen' | ShapeKind => tool === 'pen' || (SHAPE_KINDS as readonly string[]).includes(tool)
 
 /** The key each tool is picked by, as design tools have them. */
-export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen', r: 'box', o: 'circle', l: 'line', a: 'arrow', n: 'sticky' }
+export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen', r: 'box', o: 'circle', l: 'line', a: 'arrow', n: 'sticky', c: 'comment' }
 
 /** A pen's stroke ends with a point no nearer the last than this, in the board's pixels: a stroke of a few hundred points, not thousands. */
 const PEN_STEP = 2

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { DesignError } from './design.js'
 import { designPath } from './read.js'
 import type { Comment } from './thread.js'
@@ -44,3 +44,15 @@ export async function changeComment(data: string, folder: string, id: string, ch
   return next
 }
 
+
+/** Delete one comment of a design, its thread and the picture it was sent with. Throws a {@link DesignError} when there is no such comment. */
+export async function removeComment(data: string, folder: string, id: string, may: (comment: Comment) => void = () => {}): Promise<Comment> {
+  const comments = await readComments(data, folder)
+  const gone = comments.find(comment => comment.id === id)
+  if (!gone) throw new DesignError(`design ${folder} has no comment ${id}`)
+  may(gone)
+  await writeComments(data, folder, comments.filter(comment => comment !== gone))
+  // Its picture is named by the comment itself, never by a page: `comments/<id>.png`.
+  if (gone.picture !== undefined && /^comments\/[\w.-]+\.png$/.test(gone.picture)) await rm(designPath(data, folder, gone.picture), { force: true })
+  return gone
+}

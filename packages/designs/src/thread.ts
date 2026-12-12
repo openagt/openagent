@@ -80,12 +80,26 @@ export interface Comment {
   picture?: string
   /** The sessions it was sent to, the last one last. */
   sessions?: string[]
+  /** When who wrote it last changed its words. */
+  edited?: string
+  /** Settled: who said so, and when. It waits on nobody, and its pin leaves the canvas. */
+  resolved?: { by: Writer; at: string }
   replies: Reply[]
 }
 
-/** Whether an ask still waits on the agent: its last word is a person's. */
-export function owed(comment: Pick<Comment, 'kind' | 'replies'>): boolean {
-  if (comment.kind !== 'ask') return false
+/**
+ * A comment as a page reads it, with what the person reading may do with it: `mine`, they wrote
+ * it, so they may change its words; `removable`, they may delete it (their own, and the team's
+ * owner anyone's). Anyone resolves a thread, and opens it again.
+ */
+export interface SeenComment extends Comment {
+  mine?: true
+  removable?: true
+}
+
+/** Whether an ask still waits on the agent: its last word is a person's, and nobody resolved it. */
+export function owed(comment: Pick<Comment, 'kind' | 'replies' | 'resolved'>): boolean {
+  if (comment.kind !== 'ask' || comment.resolved) return false
   const last = comment.replies.at(-1)
   return last === undefined || last.agent !== true
 }

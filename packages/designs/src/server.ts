@@ -4,11 +4,11 @@ import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { askPage, askSize, askText, replyText } from './ask.js'
 import { pickedElement } from './bridge.js'
-import { changeComment, commentId, readComments, writeComments } from './comments.js'
+import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
 import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, type Design, type DesignRead } from './design.js'
 import { shootBoard } from './picture.js'
 import { designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
-import { marksOf, stateOf, type Comment, type Writer } from './thread.js'
+import { marksOf, stateOf, type Comment, type SeenComment, type Writer } from './thread.js'
 import { designIn, pickBoard, writeDesignFile } from './write.js'
 
 // The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
@@ -143,10 +143,20 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
   return { start: { prompt: text, title: `Design: ${design.title}` } }
 }
 
-/** A design's comments, the oldest first. */
-export const comments = read(async (host, input: { folder: string }): Promise<Comment[]> => {
+/**
+ * Whether the caller wrote a comment. On a machine shared by a team, by their login; what was
+ * written before the team was, by no login, is its owner's. On a machine of one person, every
+ * comment is theirs.
+ */
+const wrote = (host: RpcHost, comment: Comment): boolean => (host.caller ? (comment.by.login !== undefined ? comment.by.login === host.caller.login : host.caller.owner) : true)
+
+/** Whether the caller may delete a comment: their own, and the team's owner anyone's. */
+const mayRemove = (host: RpcHost, comment: Comment): boolean => wrote(host, comment) || host.caller?.owner === true
+
+/** A design's comments, the oldest first, each with what the caller may do with it. */
+export const comments = read(async (host, input: { folder: string }): Promise<SeenComment[]> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return []
-  return readComments(await dataOf(host), input.folder)
+  return (await readComments(await dataOf(host), input.folder)).map(comment => ({ ...comment, ...(wrote(host, comment) ? { mine: true as const } : {}), ...(mayRemove(host, comment) ? { removable: true as const } : {}) }))
 })
 
 /** What a comment is sent as. */
@@ -251,5 +261,48 @@ export const reply = act(async (host, input: { folder: string; id: string; text:
 export const started = act(async (host, input: { folder: string; id: string; session: string }): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isAgentId(input.session)) return { ok: false, error: 'No such comment.' }
   const written = await change(host, data => changeComment(data, input.folder, input.id, sentTo(input.session)))
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** What changing a thread answers: the comment as written, or why not. */
+type Changed = { ok: true; comment: Comment } | { ok: false; error: string }
+
+const named = (input: { folder: string; id: string }): boolean => typeof input.folder === 'string' && isDesignFolder(input.folder) && typeof input.id === 'string'
+
+/** Resolve a comment's thread, or open it again: anyone on the design may. Resolved, an ask waits on nobody. */
+export const resolve = act(async (host, input: { folder: string; id: string; resolved: boolean }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const by = await writerOf(host)
+  const written = await change(host, data =>
+    changeComment(data, input.folder, input.id, comment => {
+      const { resolved: _was, ...rest } = comment
+      return input.resolved === true ? { ...rest, resolved: { by, at: new Date().toISOString() } } : rest
+    }),
+  )
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** Change a comment's words: who wrote it may. What the agent was sent stays as sent; the thread says it was edited. */
+export const edit = act(async (host, input: { folder: string; id: string; text: string }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const text = typeof input.text === 'string' ? input.text.trim().slice(0, MAX_TEXT) : ''
+  if (text === '') return { ok: false, error: 'The comment says nothing.' }
+  const written = await change(host, data =>
+    changeComment(data, input.folder, input.id, comment => {
+      if (!wrote(host, comment)) throw new DesignError('Only who wrote a comment changes its words.')
+      return comment.text === text ? comment : { ...comment, text, edited: new Date().toISOString() }
+    }),
+  )
+  return written.ok ? { ok: true, comment: written.value } : written
+})
+
+/** Delete a comment, its thread with it: who wrote it may, and the team's owner. */
+export const remove = act(async (host, input: { folder: string; id: string }): Promise<Changed> => {
+  if (!named(input)) return { ok: false, error: 'No such comment.' }
+  const written = await change(host, data =>
+    removeComment(data, input.folder, input.id, comment => {
+      if (!mayRemove(host, comment)) throw new DesignError('Only who wrote a comment, or the team’s owner, deletes it.')
+    }),
+  )
   return written.ok ? { ok: true, comment: written.value } : written
 })

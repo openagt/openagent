@@ -38,8 +38,11 @@ import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type
 // this page's own changes. The box asks the agent (the session that made the design) unless "Ask
 // the agent" is unchecked: then it is a note for people. What this page drew on the board and sent
 // with no comment yet goes with the next one there. A sticky note is written where it is pressed.
-// Each comment is a pin on its board, its card on hover; its marks are drawn while it is open or
-// pointed at.
+// The comment tool comments in one move: a click on a board opens the box beside the element under
+// it, a drag draws with the pen's look and opens the box beside what was drawn, which is taken back
+// if the box is closed unsent. Each comment is a pin on its board, its card on hover; its marks are
+// drawn while it is open or pointed at. The pins drawn are the ones the page lists (`pins`): unsaid,
+// the threads not resolved.
 
 /** Whose design it is: its project, and its folder. */
 export interface CanvasAt {
@@ -83,6 +86,8 @@ interface Draft {
   at: Point
   /** What its box opens beside. */
   near: Box
+  /** The drawing the comment tool drew for it, by its id: taken back if the box is closed unsent. */
+  drawn?: string
 }
 
 /** A drawing being dragged: which, what of it, from where, and the change to write next. */
@@ -108,6 +113,7 @@ export function DesignCanvas({
   writing,
   fitKey,
   comments = [],
+  pins,
   people = NO_PEOPLE,
   focused,
   lit,
@@ -128,6 +134,8 @@ export function DesignCanvas({
   /** The canvas fits its boards again when this changes (another design shown). */
   fitKey: string
   comments?: readonly Comment[]
+  /** The comments whose pins are drawn, by their ids; unsaid, the ones not resolved. The open one's always is. */
+  pins?: readonly string[] | undefined
   /** Who wrote in the comments, and the sessions they went to: their pins' cards name them. */
   people?: People
   /** The comment open, by its id: its marks are drawn clearly, its pin ringed. */
@@ -294,7 +302,7 @@ export function DesignCanvas({
     const onKey = (event: KeyboardEvent) => {
       if (typedInto(event.target)) return
       if (event.key === 'Escape') {
-        if (draft) setDraft(null)
+        if (draft) closeDraft()
         else if (entered) setEntered(null)
         else if (selectedMark !== null || picked) {
           setSelectedMark(null)
@@ -381,8 +389,8 @@ export function DesignCanvas({
     setPanning(false)
     if (press.dragged) return
     if (press.cover !== undefined && tool === 'select') void pickAt(press.cover, local(event))
-    else if (press.cover === undefined && tool === 'sticky' && onSend && canvas) {
-      // A sticky note goes anywhere: beside the boards, it stands on the canvas.
+    else if (press.cover === undefined && (tool === 'sticky' || tool === 'comment') && onSend && canvas) {
+      // A sticky note goes anywhere, and so does the comment tool's: beside the boards, it stands on the canvas, a note for people.
       const [x, y] = toBoard(canvas, local(event))
       const at: Point = [Math.round(x), Math.round(y)]
       setDraft({ ask: false, label: 'On the canvas', at, near: pointBox(at) })
@@ -444,6 +452,10 @@ export function DesignCanvas({
 
   // A cover's own presses, for the tools that draw or place on a board.
   const asking = useRef(0)
+  // The comment tool's press on a board, until it lets go: where it went down.
+  const commenting = useRef<{ file: string; pointerId: number; from: Point } | null>(null)
+  /** How the pen draws now: as wide on the screen as the bar says, kept in the board's pixels. */
+  const penLook = (where: Placed) => ({ colour, width: Math.round((WIDTHS[widthAt]!.px / where.scale) * 10) / 10, ...(dash ? { style: dash } : {}) })
   const onCoverDown = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !onSend) return
     const where = placedOf(file)
@@ -452,16 +464,21 @@ export function DesignCanvas({
     if (drawsWith(tool)) {
       event.stopPropagation()
       event.currentTarget.setPointerCapture(event.pointerId)
-      // As wide on the screen as the bar says, kept in the board's pixels.
-      const width = Math.round((WIDTHS[widthAt]!.px / where.scale) * 10) / 10
-      const style = dash ? { style: dash } : {}
-      setStroke({ file, mark: tool === 'pen' ? { kind: 'pen', colour, width, ...style, points: [[Math.round(point[0]), Math.round(point[1])]] } : { kind: tool, colour, width, ...style, from: point, to: point } })
+      const look = penLook(where)
+      setStroke({ file, mark: tool === 'pen' ? { kind: 'pen', ...look, points: [[Math.round(point[0]), Math.round(point[1])]] } : { kind: tool, ...look, from: point, to: point } })
       setPicked(null)
       setSelectedMark(null)
     } else if (tool === 'sticky') {
       event.stopPropagation()
       const at: Point = [Math.round(point[0]), Math.round(point[1])]
       setDraft({ ask: false, file, label: `On ${boardOf(file)?.title ?? file}`, at, near: pointBox(at) })
+    } else if (tool === 'comment') {
+      // A click or a drag, told apart once it moves or lets go.
+      event.stopPropagation()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      commenting.current = { file, pointerId: event.pointerId, from: local(event) }
+      setPicked(null)
+      setSelectedMark(null)
     } else if (pageBoard && tool === 'select') {
       // A page has no canvas to pan: a press picks.
       event.stopPropagation()
@@ -476,7 +493,17 @@ export function DesignCanvas({
       setStroke({ file, mark: stroke.mark.kind === 'pen' ? penTo(stroke.mark, point) : { ...stroke.mark, to: point } })
       return
     }
-    if (tool !== 'select' || drag.current?.dragged || !onSend) return
+    const press = commenting.current
+    if (press && press.file === file) {
+      // The comment tool's press moved: it draws, from where it went down.
+      const now = local(event)
+      if (Math.hypot(now[0] - press.from[0], now[1] - press.from[1]) < CLICK_SLOP) return
+      const [x, y] = toBoard(where, press.from)
+      setStroke({ file, mark: penTo({ kind: 'pen', ...penLook(where), points: [[Math.round(x), Math.round(y)]] }, toBoard(where, now)) })
+      setHover(null)
+      return
+    }
+    if ((tool !== 'select' && tool !== 'comment') || drag.current?.dragged || !onSend) return
     // The element under the pointer, asked of the board at most once a frame.
     const ask = ++asking.current
     requestAnimationFrame(() => {
@@ -487,8 +514,14 @@ export function DesignCanvas({
         .then(element => ask === asking.current && setHover(element ? { file, element } : null))
     })
   }
-  const onCoverUp = () => {
-    if (!stroke) return
+  const onCoverUp = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
+    const press = commenting.current?.file === file ? commenting.current : null
+    commenting.current = null
+    if (!stroke) {
+      // The comment tool's click: the box opens beside the element under it.
+      if (press) void commentAt(file, local(event))
+      return
+    }
     const drew = stroke.mark
     const mark = drew.kind === 'pen' ? drew : shapeOf(drew.kind, drew.colour, drew.from, drew.to, drew.width, drew.style)
     if (mark) {
@@ -499,8 +532,33 @@ export function DesignCanvas({
       // A mark just drawn stays selected, its bar over it: what to do next. A shape drawn, the tool is Select, to move it; the pen goes on.
       setSelectedMark(id)
       if (drew.kind !== 'pen') setTool('select')
+      // The comment tool's drag: the box opens beside what it drew.
+      if (press) setDraft({ ask: true, file: stroke.file, label: 'Drawing', at: pinAt(undefined, [mark], [0, 0]), near: marksBounds([mark])!, drawn: id })
     }
     setStroke(null)
+  }
+
+  /** The comment tool's click on a board: the box opens beside the element under the point, else at the point. */
+  const commentAt = async (file: string, point: Point) => {
+    const where = placedOf(file)
+    if (!where) return
+    const element = await links.current.get(file)?.elementAt(...toWindow(where, point))
+    const at = toBoard(where, point)
+    setHover(null)
+    if (element) {
+      const chosen: Picked = { file, element, at }
+      setPicked(chosen)
+      commentOnPicked(chosen)
+    } else {
+      const pressed: Point = [Math.round(at[0]), Math.round(at[1])]
+      setDraft({ ask: true, file, label: `On ${boardOf(file)?.title ?? file}`, at: pressed, near: pointBox(pressed) })
+    }
+  }
+
+  /** Close the comment box unsent: what the comment tool drew for it is taken back. */
+  const closeDraft = () => {
+    if (draft?.drawn !== undefined) removeMark(draft.drawn)
+    setDraft(null)
   }
 
   const removeMark = (id: string) => {
@@ -601,6 +659,8 @@ export function DesignCanvas({
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = drawsWith(tool)
 
+  /** Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not resolved. */
+  const pinned = (comment: Comment) => comment.id === focused || (pins ? pins.includes(comment.id) : comment.resolved === undefined)
   /** Whether a comment's marks are drawn clearly: it is open, or its pin or its card is pointed at. */
   const isLit = (comment: Comment) => comment.id === focused || comment.id === lit || comment.id === pinLit
   /** Whether what was made on a board (a comment, a drawing) fits the board as shown: in the view it was made on, a page at the width it had. */
@@ -797,7 +857,7 @@ export function DesignCanvas({
         room?.point(null)
       }}
       style={GROUND}
-      className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : 'cursor-default', className)}
+      className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : tool === 'comment' && onSend ? 'cursor-crosshair' : 'cursor-default', className)}
     >
       {view && !pageBoard && <Dots view={view} />}
       {view && !pageBoard && (
@@ -867,14 +927,14 @@ export function DesignCanvas({
               }}
               onPointerDown={onCoverDown(where.file)}
               onPointerMove={onCoverMove(where.file)}
-              onPointerUp={onCoverUp}
+              onPointerUp={onCoverUp(where.file)}
               className={cn(
                 'absolute ring-1 ring-hairline',
                 isPicked && 'ring-2 ring-success',
                 where.file === writing && 'ring-2 ring-info',
                 picked?.file === where.file && !picked.element && 'ring-2 ring-info',
                 inUse && 'pointer-events-none ring-2 ring-primary',
-                drawing && 'cursor-crosshair',
+                (drawing || tool === 'comment') && 'cursor-crosshair',
                 tool === 'sticky' && 'cursor-copy',
               )}
               style={{ left: where.left, top: where.top, width, height }}
@@ -891,7 +951,7 @@ export function DesignCanvas({
       {onSend && !draft && selectionBar()}
       {comments.map(comment => {
         const where = whereOf(comment.board)
-        if (!where) return null
+        if (!where || !pinned(comment)) return null
         const [x, y] = toScreen(where, comment.at)
         if (pageBoard && (y < where.top - 8 || y > where.top + where.h)) return null
         return (
@@ -929,7 +989,7 @@ export function DesignCanvas({
           canAsk={draft.file !== undefined}
           style={boxBeside(draft.file, draft.near)}
           onSend={send}
-          onClose={() => setDraft(null)}
+          onClose={closeDraft}
         />
       )}
       {hint !== null && (
@@ -984,7 +1044,7 @@ function Pin({
   /** The pointer came onto the pin, or left it. */
   onPointed: (pointed: boolean) => void
 }) {
-  const tone = comment.kind === 'note' ? 'bg-amber-300 text-amber-950' : owed(comment) ? 'bg-warning text-white' : 'bg-foreground text-background'
+  const tone = comment.resolved ? 'bg-muted text-muted-foreground' : comment.kind === 'note' ? 'bg-amber-300 text-amber-950' : owed(comment) ? 'bg-warning text-white' : 'bg-foreground text-background'
   return (
     <HoverCard>
       <HoverCardTrigger
@@ -994,6 +1054,7 @@ function Pin({
             data-canvas-tools
             data-pin={comment.id}
             data-owed={owed(comment)}
+            data-resolved={comment.resolved !== undefined}
             aria-label={`Comment ${index}: ${comment.text.slice(0, 60)}`}
             onClick={onClick}
             onPointerEnter={() => onPointed(true)}
@@ -1003,7 +1064,7 @@ function Pin({
           />
         }
       >
-        {comment.kind === 'note' ? '✎' : owed(comment) ? index : '✓'}
+        {comment.resolved ? '✓' : comment.kind === 'note' ? '✎' : owed(comment) ? index : '✓'}
       </HoverCardTrigger>
       <HoverCardContent side="right" align="start" sideOffset={10} className="p-0">
         <CommentHover comment={comment} design={design} people={people} />

@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithHost } from '@openagt/ui/module/testing'
+import { CommentBox } from './CommentBox.js'
+import { designsHost } from './test-host.js'
+
+afterEach(cleanup)
+
+function box(more: { ask?: boolean; canAsk?: boolean } = {}) {
+  const onSend = vi.fn(async (_text: string, _ask: boolean) => ({ ok: true as const }))
+  renderWithHost(<CommentBox label="button · Pay" boardTitle="A · Side" state={undefined} marks={[]} reach={{ name: 'Cart page design', words: 'It ended: this wakes it' }} ask={more.ask ?? true} canAsk={more.canAsk ?? true} style={{ left: 0, top: 0 }} onSend={onSend} onClose={() => {}} />, designsHost(() => null))
+  const words = screen.getByRole('textbox', { name: 'Your comment' }) as HTMLTextAreaElement
+  const tick = screen.getByRole('checkbox', { name: /Ask the agent/ }) as HTMLInputElement
+  const chip = () => document.querySelector('[data-agent-chip]')
+  return { onSend, words, tick, chip }
+}
+
+describe('the comment box', () => {
+  test('"Ask the agent" and the @agent chip in the words are one: the chip taken out unticks the box, a tick puts it back', async () => {
+    const { onSend, words, tick, chip } = box()
+    expect(tick.checked).toBe(true)
+    expect(chip()?.textContent).toBe('@agent')
+
+    // Backspace at the very start of the words takes the chip out; anywhere else it is the words' own.
+    fireEvent.change(words, { target: { value: 'Greener' } })
+    words.setSelectionRange(3, 3)
+    fireEvent.keyDown(words, { key: 'Backspace' })
+    expect(chip(), 'not at the start: the chip stays').toBeTruthy()
+    words.setSelectionRange(0, 0)
+    fireEvent.keyDown(words, { key: 'Backspace' })
+    expect(chip()).toBeNull()
+    expect(tick.checked).toBe(false)
+    expect(screen.getByRole('button', { name: 'Keep the note' })).toBeTruthy()
+
+    fireEvent.click(tick)
+    expect(chip()).toBeTruthy()
+    // A press on the chip takes it out too.
+    fireEvent.click(chip()!)
+    expect(tick.checked).toBe(false)
+
+    // Typed first, "@agent" is the chip, and no part of the words.
+    fireEvent.change(words, { target: { value: '@agent Greener' } })
+    expect(chip()).toBeTruthy()
+    expect(tick.checked).toBe(true)
+    expect(words.value).toBe('Greener')
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Greener', true))
+  })
+
+  test('a note on the canvas takes no chip: it cannot go to the agent', () => {
+    const { words, tick, chip } = box({ ask: false, canAsk: false })
+    expect(tick.disabled).toBe(true)
+    fireEvent.change(words, { target: { value: '@agent do it' } })
+    expect(chip()).toBeNull()
+    expect(words.value).toBe('@agent do it')
+  })
+})

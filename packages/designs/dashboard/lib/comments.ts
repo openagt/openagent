@@ -1,5 +1,5 @@
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { Comment } from '../../src/thread.js'
+import type { Comment, SeenComment } from '../../src/thread.js'
 import type { NewComment } from '../../src/server.js'
 import { designsClient } from './client.js'
 
@@ -10,12 +10,15 @@ import { designsClient } from './client.js'
 /** What sending a comment or a reply came to: the comment as written, and where it went or why it did not. */
 export type Sent = { ok: true; comment: Comment; session?: string; warning?: string } | { ok: false; error: string }
 
+/** What resolving, editing or deleting a comment came to. */
+export type Changed = { ok: true } | { ok: false; error: string }
+
 /** How often a design's comments are read again: often, so the agent's answer shows as it comes. */
 const READ_EVERY_MS = 3_000
 
 export function useComments(host: ModuleHost, projectId: string, folder: string) {
   const client = designsClient(host)
-  const { value: comments, reload } = usePolled<Comment[]>(() => client.comments(projectId, { folder }), [], READ_EVERY_MS, [projectId, folder], { remember: `designs:comments:${projectId}:${folder}` })
+  const { value: comments, reload } = usePolled<SeenComment[]>(() => client.comments(projectId, { folder }), [], READ_EVERY_MS, [projectId, folder], { remember: `designs:comments:${projectId}:${folder}` })
 
   /** Where a comment went once the server sent it, or the session the page starts for it. */
   const landed = async (result: Awaited<ReturnType<typeof client.comment>>): Promise<Sent> => {
@@ -34,10 +37,24 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     return sent
   }
 
+  /** A change of one thread, then the comments read again, so it shows at once. */
+  const changed = async (change: Promise<{ ok: true } | { ok: false; error: string }>): Promise<Changed> => {
+    const result = await change
+    if (!result.ok) return result
+    await reload()
+    return { ok: true }
+  }
+
   return {
     comments,
     reload,
     send: async (comment: Omit<NewComment, 'folder'>): Promise<Sent> => landed(await client.comment(projectId, { folder, ...comment })),
     reply: async (id: string, text: string): Promise<Sent> => landed(await client.reply(projectId, { folder, id, text })),
+    /** Resolve a thread, or open it again. */
+    resolve: (id: string, resolved: boolean): Promise<Changed> => changed(client.resolve(projectId, { folder, id, resolved })),
+    /** Change a comment's words. */
+    edit: (id: string, text: string): Promise<Changed> => changed(client.edit(projectId, { folder, id, text })),
+    /** Delete a comment and its thread. */
+    remove: (id: string): Promise<Changed> => changed(client.remove(projectId, { folder, id })),
   }
 }

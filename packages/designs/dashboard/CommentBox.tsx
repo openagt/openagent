@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Loader2, X } from 'lucide-react'
 import { Button, Textarea, cn, useAction } from '@openagt/ui/module'
 import { marksSvg, type Mark } from '../src/thread.js'
@@ -7,7 +7,12 @@ import { marksBounds } from './lib/annotate.js'
 // The box a comment is written in, beside what it is about (a drawing, an element, a board), as
 // claude.ai's canvas has it: what it is about, the words, and a checked "Ask the agent", which
 // sends it to the session that made the design, as claude.ai's "@Claude" queues it for Claude.
-// Unchecked, it is a note for people, and wakes nobody.
+// Unchecked, it is a note for people, and wakes nobody. The tick and the @agent chip at the start
+// of the words are one thing said twice: the chip taken out (Backspace at the start of the words,
+// or a press on it) unticks the box, a tick puts it back, and so does typing "@agent" first.
+
+/** The chip that says a comment is for the agent, as it is typed. */
+export const AGENT_CHIP = '@agent'
 
 /** How sending an ask reaches the session it goes to, in a few words. */
 export type Reach = { name: string; words: string } | undefined
@@ -45,6 +50,21 @@ export function CommentBox({
   const { busy, error, run } = useAction()
   const send = () => run(() => onSend(text.trim(), ask), ask ? 'Could not ask the agent' : 'Could not keep the note')
   const bounds = marksBounds(marks)
+  const field = useRef<HTMLTextAreaElement>(null)
+  // The chip stands where the words start: their first line begins after it.
+  const chip = useRef<HTMLButtonElement>(null)
+  const [indent, setIndent] = useState(0)
+  useLayoutEffect(() => setIndent(ask && chip.current ? chip.current.offsetWidth + 6 : 0), [ask])
+  const typed = (value: string) => {
+    // "@agent" typed first is the chip.
+    const named = canAsk && !ask ? /^@agent\s/i.exec(value) : null
+    if (named) setAsk(true)
+    setText(named ? value.slice(named[0].length) : value)
+  }
+  const unask = () => {
+    setAsk(false)
+    field.current?.focus()
+  }
   return (
     <div role="dialog" aria-label="Comment" data-canvas-tools onPointerDown={event => event.stopPropagation()} className="menu-surface absolute z-20 w-80 max-w-[calc(100%-1rem)] cursor-default overflow-hidden rounded-lg shadow-lg" style={style}>
       <div className="flex items-center gap-1.5 px-3 pt-3">
@@ -62,19 +82,33 @@ export function CommentBox({
         </Button>
       </div>
       <div className="flex gap-2 px-3 pt-2">
-        <Textarea
-          autoFocus
-          value={text}
-          onChange={event => setText(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Escape') onClose()
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && text.trim()) void send()
-          }}
-          rows={3}
-          aria-label="Your comment"
-          placeholder={ask ? 'What should the agent change?' : 'A note for the team…'}
-          className="resize-none text-sm"
-        />
+        <div className="relative min-w-0 flex-1">
+          {ask && (
+            <button ref={chip} type="button" data-agent-chip aria-label={`${AGENT_CHIP}: take it out, and it is a note for people`} onClick={unask} className="absolute top-[9px] left-[11px] rounded-sm bg-primary/10 px-1 text-sm leading-5 font-medium text-primary hover:bg-primary/20">
+              {AGENT_CHIP}
+            </button>
+          )}
+          <Textarea
+            ref={field}
+            autoFocus
+            value={text}
+            onChange={event => typed(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape') onClose()
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && text.trim()) void send()
+              // Backspace at the very start of the words takes the chip out.
+              if (event.key === 'Backspace' && ask && event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0) {
+                event.preventDefault()
+                setAsk(false)
+              }
+            }}
+            rows={3}
+            aria-label="Your comment"
+            placeholder={ask ? 'What should the agent change?' : 'A note for the team…'}
+            className="resize-none text-sm"
+            style={{ textIndent: indent }}
+          />
+        </div>
         {bounds && (
           <svg
             role="img"

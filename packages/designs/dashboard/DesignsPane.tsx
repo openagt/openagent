@@ -121,7 +121,15 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
       />
       {open && (
         <div className="absolute top-2 right-2 left-2 z-20 max-h-[calc(100%-5rem)] overflow-y-auto sm:left-auto sm:w-80">
-          <CommentCard comment={open} design={design} people={people} open onOpen={() => setFocused(undefined)} onReply={text => thread.reply(open.id, text)} />
+          <CommentCard
+            comment={open}
+            design={design}
+            people={people}
+            open
+            onOpen={() => setFocused(undefined)}
+            onReply={text => thread.reply(open.id, text)}
+            presses={{ onResolve: resolved => thread.resolve(open.id, resolved), onEdit: text => thread.edit(open.id, text), onDelete: () => thread.remove(open.id) }}
+          />
         </div>
       )}
     </div>

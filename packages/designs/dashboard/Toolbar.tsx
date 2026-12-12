@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Circle, Hand, MousePointer2, Pen, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
+import { ArrowUpRight, Circle, Hand, MessageCircle, MousePointer2, Pen, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { ShapeKind } from '../src/thread.js'
 import type { Tool } from './lib/annotate.js'
 
 // The canvas's tools, at its foot beside the zoom (Suleiman's pick A): Select (a board, or an
-// element in it), Hand, Pen, Shapes (a box, a circle, a line, an arrow), Sticky note, and Ask the
-// agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour, width and
+// element in it), Hand, Pen, Shapes (a box, a circle, a line, an arrow), Sticky note, Comment (a
+// click on an element, or a drag that draws, opens the comment box beside it: a comment in one
+// move, as claude.ai's canvas has it), and Ask the agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour, width and
 // line are in the bar over the toolbar while one of them is the tool (`MarkBars.tsx`). Shapes shows
 // the last shape drawn with, as claude.ai's canvas does.
 
@@ -90,6 +91,9 @@ export function Toolbar({
       </DropdownMenu>
       <ToolPress label="Sticky note: for people, it wakes nobody" keyName="N" on={tool === 'sticky'} onClick={() => onTool('sticky')}>
         <StickyNote aria-hidden className="size-4" />
+      </ToolPress>
+      <ToolPress label="Comment: click an element, or drag to draw" keyName="C" on={tool === 'comment'} onClick={() => onTool('comment')}>
+        <MessageCircle aria-hidden className="size-4" />
       </ToolPress>
       <span aria-hidden className="mx-1 h-5 w-px bg-hairline" />
       {compact ? (

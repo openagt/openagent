@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
-import { board, comment, comments, design, list, LIVE_FILE, pick, reply, room, session, started } from './server.js'
+import { board, comment, comments, design, edit, list, LIVE_FILE, pick, remove, reply, resolve, room, session, started } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -147,6 +147,71 @@ test('designs of one day come newest first by when each was made, not by their n
     const newest = ['2026-12-12_landing-page-from-scratch', '2026-12-12_landing-page-bolder', '2026-12-12_simple-landing-page', '2026-12-11_yesterday']
     assert.deepEqual((await list(host, {})).map(each => each.folder), newest)
     assert.deepEqual((await session(host, { agentId: 's1' })).map(each => each.folder), newest)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test('a thread is resolved by anyone, its words changed by who wrote it, and it is deleted by who wrote it or the team\'s owner', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-threads-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const folder = '2026-12-10_pay'
+    await mkdir(join(data, folder, 'comments'), { recursive: true })
+    await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
+    const as = (login: string, owner = false) => rpcHost({ root, settings: memorySettings(), caller: { login, name: login, owner, teamOwner: 'olga' }, run: async () => undefined })
+    const [ana, ben, olga] = [as('ana'), as('ben'), as('olga', true)]
+    const note = async (host: ReturnType<typeof as>, text: string) => {
+      const made = await comment(host, { folder, kind: 'note', board: 'a.html', marks: [], at: [0, 0], text })
+      assert.ok(made.ok)
+      return made.comment.id
+    }
+    const first = await note(ana, 'Tighter')
+    const second = await note(ana, 'Bolder')
+
+    // Each reader is told what they may do with each thread.
+    const seen = async (host: ReturnType<typeof as>) => (await comments(host, { folder })).map(each => [each.text, each.mine ?? false, each.removable ?? false])
+    assert.deepEqual(await seen(ana), [['Tighter', true, true], ['Bolder', true, true]])
+    assert.deepEqual(await seen(ben), [['Tighter', false, false], ['Bolder', false, false]])
+    assert.deepEqual(await seen(olga), [['Tighter', false, true], ['Bolder', false, true]], 'the owner deletes anyone\'s')
+
+    // Anyone resolves, and opens again; resolved, nothing is owed.
+    const asked = await comment(ana, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Greener' })
+    assert.ok(asked.ok)
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 1)
+    const resolved = await resolve(ben, { folder, id: asked.comment.id, resolved: true })
+    assert.ok(resolved.ok)
+    assert.equal(resolved.comment.resolved?.by.login, 'ben')
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 0, 'a resolved ask waits on nobody')
+    const reopened = await resolve(ana, { folder, id: asked.comment.id, resolved: false })
+    assert.ok(reopened.ok && reopened.comment.resolved === undefined)
+    assert.equal((await design(ana, { folder }))?.comments?.owed, 1)
+
+    // Its words: who wrote it, nobody else, not even the owner.
+    assert.deepEqual(await edit(ben, { folder, id: first, text: 'Looser' }), { ok: false, error: 'Only who wrote a comment changes its words.' })
+    assert.equal((await edit(olga, { folder, id: first, text: 'Looser' })).ok, false)
+    const edited = await edit(ana, { folder, id: first, text: '  Much tighter ' })
+    assert.ok(edited.ok)
+    assert.equal(edited.comment.text, 'Much tighter')
+    assert.ok(edited.comment.edited !== undefined, 'it says it was edited')
+    assert.equal((await edit(ana, { folder, id: first, text: ' ' })).ok, false)
+
+    // Deleted: by who wrote it, or the owner; its picture goes with it.
+    assert.equal((await remove(ben, { folder, id: first })).ok, false)
+    await writeFile(join(data, folder, 'comments', `${asked.comment.id}.png`), 'png')
+    const all = JSON.parse(await readFile(join(data, folder, 'comments.json'), 'utf8')) as Array<{ id: string; picture?: string }>
+    await writeFile(join(data, folder, 'comments.json'), JSON.stringify(all.map(each => (each.id === asked.comment.id ? { ...each, picture: `comments/${each.id}.png` } : each))))
+    assert.equal((await remove(ana, { folder, id: asked.comment.id })).ok, true)
+    await assert.rejects(access(join(data, folder, 'comments', `${asked.comment.id}.png`)), 'its picture is gone with it')
+    assert.equal((await remove(olga, { folder, id: second })).ok, true, 'the owner deletes a teammate\'s')
+    assert.deepEqual((await comments(ana, { folder })).map(each => each.text), ['Much tighter'])
+    assert.equal((await remove(ana, { folder, id: 'c-none' })).ok, false)
+
+    // On a machine of one person, every comment is theirs.
+    const alone = rpcHost({ root, settings: memorySettings() })
+    assert.deepEqual((await comments(alone, { folder })).map(each => [each.mine, each.removable]), [[true, true]])
+    assert.equal((await edit(alone, { folder, id: first, text: 'Mine now' })).ok, true)
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
