@@ -183,6 +183,19 @@ function LinkPress({ hand, onLink }: { hand: Hand; onLink: (href: string) => voi
   )
 }
 
+/** What the bar shows of an element: its words' look, its box's look, or both; neither while its panel is open, or for one not edited. */
+function shows(hand: Hand | undefined, panel: boolean): { words: boolean; box: boolean } {
+  if (hand === undefined || panel) return { words: false, box: false }
+  // A box: what holds no words of its own, or is filled or edged (a button, a tag).
+  return { words: hand.words, box: !hand.words || hasFill(hand.looks) || hasBorder(hand.looks) }
+}
+
+/** Half the bar's width, about: what keeps it whole in the view, centred over its element. */
+export function barHalf(hand: Hand | undefined, panel: boolean): number {
+  const { words, box } = shows(hand, panel)
+  return 44 + (words ? (box ? 160 : 186) : 0) + (box ? 86 : 0)
+}
+
 export function ElementBar({
   what,
   hand,
@@ -214,13 +227,10 @@ export function ElementBar({
   const AlignIcon = (ALIGNS.find(each => each.value === align) ?? ALIGNS[0]).Icon
   const colour = hexOf(looks['color'] ?? '') ?? '#000000'
   const underlined = /underline/.test(looks['text-decoration-line'] ?? '')
-  const full = hand !== undefined && !panel
-  // A box: what holds no words of its own, or is filled or edged (a button, a tag). Its look is in the bar, with its words' if it has words.
-  const box = full && (!hand.words || hasFill(looks) || hasBorder(looks))
-  const words = full && hand.words
+  const { words, box } = shows(hand, panel)
   return (
     <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`${what}: what to do`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
-      {words && (
+      {words && hand && (
         <>
           <ListPress
             label="Text style"
@@ -239,7 +249,7 @@ export function ElementBar({
           <Divider />
         </>
       )}
-      {words && (
+      {words && hand && (
         <>
           <Press label="Bold" on={isBold(looks)} onClick={() => set('font-weight', isBold(looks) ? '400' : '700')}>
             <Bold aria-hidden className="size-4" />
@@ -258,7 +268,7 @@ export function ElementBar({
           <Divider />
         </>
       )}
-      {box && (
+      {box && hand && (
         <>
           <BoxLook hand={hand} onStyle={onStyle} />
           <Divider />

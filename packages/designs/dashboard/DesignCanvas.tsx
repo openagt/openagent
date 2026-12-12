@@ -15,7 +15,7 @@ import { Landed } from './Landed.js'
 import { Thread, type ThreadPresses } from './Thread.js'
 import { useLanded } from './lib/asks.js'
 import { Dots, GROUND } from './Dots.js'
-import { ElementBar } from './ElementBar.js'
+import { barHalf, ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { changedBetween } from './lib/css.js'
@@ -1241,7 +1241,7 @@ export function DesignCanvas({
         what={picked.element.label}
         hand={hand}
         panel={panelOpen}
-        style={barOver({ ...rect, y: rect.y - 4 }, hand && !panelOpen ? 230 : 60)}
+        style={barOver({ ...rect, y: rect.y - 4 }, barHalf(hand, panelOpen))}
         onStyle={css => void restyle(css)}
         onLink={href => void relink(href)}
         onComment={() => commentOnPicked(picked)}
