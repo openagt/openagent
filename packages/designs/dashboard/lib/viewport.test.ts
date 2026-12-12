@@ -42,45 +42,18 @@ describe('the canvas’s pan and zoom', () => {
   })
 })
 
-test("at 100% the dots are React Flow's, a 1px dot every 20; at 150% one of 1.5px every 30; at 200% the next level's, 1px every 20 again", () => {
-  expect(dotGrid({ x: 0, y: 0, scale: 1 })).toEqual({ level: 20, gap: 20, between: 0, radius: 0.5, x: 0, y: 0 })
-  expect(dotGrid({ x: 45, y: -20, scale: 1.5 })).toEqual({ level: 20, gap: 30, between: 0, radius: 0.75, x: 15, y: -20 })
-  expect(dotGrid({ x: 45, y: 0, scale: 2 })).toEqual({ level: 10, gap: 20, between: 0, radius: 0.5, x: 5, y: 0 })
+test("the dots are React Flow's: a dot every 20 of the canvas, its gap and size times the zoom, carried by the pan", () => {
+  expect(dotGrid({ x: 0, y: 0, scale: 1 })).toEqual({ gap: 20, radius: 0.5, opacity: 1, x: 0, y: 0 })
+  expect(dotGrid({ x: 45, y: -20, scale: 2 })).toEqual({ gap: 40, radius: 1, opacity: 1, x: 5, y: -20 })
+  expect(dotGrid({ x: 0, y: 0, scale: 0.5 })).toMatchObject({ gap: 10, opacity: 1 })
 })
 
-test('at every zoom the level drawn is 20 × 2^k pixels of the canvas, 20 to 40 apart on the screen, and moves with the pan', () => {
-  for (let scale = 0.02; scale <= 4; scale *= 1.07) {
-    const grid = dotGrid({ x: 1000, y: -1000, scale })
-    expect(Number.isInteger(Math.log2(grid.level / 20))).toBe(true)
-    expect(grid.gap).toBeCloseTo(grid.level * scale, 9)
-    expect(grid.gap).toBeGreaterThanOrEqual(20 - 1e-9)
-    expect(grid.gap).toBeLessThan(40)
-    expect(grid.x).toBeCloseTo(1000 % grid.gap, 9)
-  }
-  // 23%, where a design sits fitted: the 160 level, 37px apart, the 80's dots most of the way in.
-  const fitted = dotGrid({ x: 0, y: 0, scale: 0.23 })
-  expect(fitted).toMatchObject({ level: 160 })
-  expect(fitted.gap).toBeCloseTo(36.8)
-  expect(fitted.between).toBeGreaterThan(0.5)
-})
-
-test("the next level's dots fade in from 30 pixels apart and are all in at 40, where it takes over: the dots never jump", () => {
-  expect(dotGrid({ x: 0, y: 0, scale: 29 / 20 }).between).toBe(0)
-  expect(dotGrid({ x: 0, y: 0, scale: 35 / 20 }).between).toBeCloseTo(0.5)
-  // Just under 200%: the 20 level 40 apart with the 10's all in between is the 10 level 20 apart.
-  const before = dotGrid({ x: 0, y: 0, scale: 1.99999 })
-  const after = dotGrid({ x: 0, y: 0, scale: 2 })
-  expect(before.between).toBeCloseTo(1, 3)
-  expect(before.gap / 2).toBeCloseTo(after.gap, 3)
-  expect(before.radius).toBeCloseTo(after.radius, 3)
-  // And a dot's size goes smoothly with every zoom step, from 1px among dots 20 apart to 2px among dots 40 apart.
-  let last = dotGrid({ x: 0, y: 0, scale: 0.02 }).radius
-  for (let scale = 0.02; scale <= 4; scale *= 1.01) {
-    const { radius } = dotGrid({ x: 0, y: 0, scale })
-    expect(Math.abs(radius - last)).toBeLessThan(0.02)
-    expect(radius).toBeGreaterThanOrEqual(0.5 - 1e-9)
-    expect(radius).toBeLessThanOrEqual(1)
-    last = radius
+test('far out, where they would be grain, they fade out from 10 apart to 6, a little with each zoom step', () => {
+  expect(dotGrid({ x: 0, y: 0, scale: 0.4 }).opacity).toBeCloseTo(0.5)
+  expect(dotGrid({ x: 0, y: 0, scale: 0.3 }).opacity).toBe(0)
+  expect(dotGrid({ x: 0, y: 0, scale: 0.1 }).opacity).toBe(0)
+  for (let scale = 0.02; scale <= 4; scale *= 1.05) {
+    expect(Math.abs(dotGrid({ x: 0, y: 0, scale }).opacity - dotGrid({ x: 0, y: 0, scale: scale * 1.05 }).opacity)).toBeLessThan(0.2)
   }
 })
 

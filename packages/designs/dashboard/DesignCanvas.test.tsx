@@ -50,10 +50,10 @@ describe('the canvas', () => {
     expect(frame.getAttribute('srcdoc')).toMatch(/^<script data-designs-bridge>[^]*<\/script><p>a\.html<\/p>$/)
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
-    // Fitted at 34% (904 / 2680): the dots' 80 level, 27px apart on the screen, 1.35px each.
+    // Fitted at 34% (904 / 2680): React Flow's dots, every 20 of the canvas times the zoom, 6.7px apart, mostly faded out.
     const pattern = document.querySelector('pattern')!
-    expect(Number(pattern.getAttribute('width'))).toBeCloseTo((80 * 904) / 2680, 3)
-    expect(Number(pattern.querySelector('circle')!.getAttribute('r'))).toBeCloseTo((80 * 904) / 2680 / 40, 3)
+    expect(Number(pattern.getAttribute('width'))).toBeCloseTo((20 * 904) / 2680, 3)
+    expect(Number(pattern.querySelector('circle')!.getAttribute('r'))).toBeCloseTo((20 * 904) / 2680 / 40, 3)
     // 2680 wide in 1000, 48 around it.
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
