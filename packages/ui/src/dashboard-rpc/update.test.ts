@@ -28,7 +28,7 @@ function updater(): Updater & { asked: number; looked: number } {
       return state
     },
     changes: async (from: string, to: string) => [{ id: to, title: `from ${from.slice(0, 7)}` }],
-    list: async () => ({ coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] }),
+    list: async () => ({ running: { id: 'a'.repeat(40), title: 'what runs' }, coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] }),
   }
   return one
 }
@@ -46,7 +46,7 @@ test('what changed and what Settings lists are read by anyone who may see the da
   setDashboardContext(testDashboardContext({ openAgentUpdate: updater() }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
   assert.deepEqual(await asCaller(teammate, () => updateChanges('a'.repeat(40), 'b'.repeat(40))), [{ id: 'b'.repeat(40), title: 'from aaaaaaa' }])
-  assert.deepEqual(await asCaller(teammate, () => onUpdateList()), { coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] })
+  assert.deepEqual(await asCaller(teammate, () => onUpdateList()), { running: { id: 'a'.repeat(40), title: 'what runs' }, coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] })
 })
 
 test('anyone who may see the dashboard looks for an update: it only looks, and answers with what runs and what is out', async () => {

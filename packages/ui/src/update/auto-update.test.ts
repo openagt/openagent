@@ -15,7 +15,7 @@ function watched() {
     check: async () => (seen.checks++, { step: 'current', at: 'now' }),
     update: async how => (seen.updates.push(how), { step: 'current', at: 'now' } as UpdateStep),
     changes: async () => [],
-    list: async () => ({ coming: false, changes: [] }),
+    list: async () => ({ running: { id: 'a'.repeat(40) }, coming: false, changes: [] }),
   }
   const settings = {
     get: async (setting: typeof UPDATE_AUTOMATICALLY) => {

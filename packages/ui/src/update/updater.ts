@@ -41,9 +41,13 @@ export interface OpenAgentUpdate {
 
 /** The updates Settings lists: those coming in the update out (`coming`), else the last ones up to what runs; and where all of them are read. */
 export interface UpdateList {
+  /** What runs, said as an update is: its name, when it landed or was released, and its page (a commit's on GitHub, npm's releases), as far as they are known. */
+  running: UpdateChange
   coming: boolean
   changes: UpdateChange[]
   all?: string
+  /** Where the newest is read: main's commits on GitHub, or npm's releases. */
+  newest?: string
 }
 
 export interface Updater {
@@ -166,9 +170,19 @@ export function updater(opts: UpdaterOptions): Updater {
     async list() {
       const running = await source.running()
       const to = 'to' in state ? state.to : undefined
-      const all = await source.all(...(to !== undefined ? [running, to] : [])).catch(() => undefined)
+      const newest = await source.all().catch(() => undefined)
+      const all = to !== undefined ? await source.all(running, to).catch(() => undefined) : newest
       const changes = to !== undefined ? await source.changes(running, to, LIST_MAX) : await source.recent(running, LIST_MAX)
-      return { coming: to !== undefined, changes, ...(all !== undefined ? { all } : {}) }
+      // What runs is the first of the last ones; with an update out, it is read on its own.
+      const [said] = to !== undefined ? await source.recent(running, 1) : changes
+      const page = await source.page(running).catch(() => undefined)
+      return {
+        running: { ...(said?.id === running ? said : { id: running }), ...(page !== undefined ? { url: page } : {}) },
+        coming: to !== undefined,
+        changes,
+        ...(all !== undefined ? { all } : {}),
+        ...(newest !== undefined ? { newest } : {}),
+      }
     },
     update(how = {}) {
       job ??= run(how.auto === true).finally(() => {

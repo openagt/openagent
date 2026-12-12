@@ -15,6 +15,8 @@ export type UpdateFrom = 'main' | 'npm'
 export interface UpdateChange {
   /** The commit's hash, or the release's version. */
   id: string
+  /** A commit of main by its place under main's newest, as a person names it: `main`, `main~3`. None for a release, or a commit main does not hold. */
+  name?: string
   /** What it brought: the commit's title, or the title of the commit the release was made from. */
   title?: string
   /** When it landed on main, or was released (ISO). */
@@ -47,8 +49,10 @@ export interface UpdateSource {
   changes(from: string, to: string, max: number): Promise<UpdateChange[]>
   /** The last updates up to `to`, it first, at most `max`. */
   recent(to: string, max: number): Promise<UpdateChange[]>
-  /** Where every update is read: those from `from` to `to` when both are given; else all of them. */
+  /** Where every update is read: those from `from` to `to` when both are given; else all of them, the newest first (main's commits, npm's releases). */
   all(from?: string, to?: string): Promise<string | undefined>
+  /** Where `id` itself is read: a commit's page on GitHub; a release among npm's releases. */
+  page(id: string): Promise<string | undefined>
 }
 
 /** The file a folder gets once it is made ready in full: only a folder with it is ever run. */
