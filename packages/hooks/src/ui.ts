@@ -427,8 +427,6 @@ export interface ViewPlaces {
       id: string
       /** The command whose runs the card is about, as it is typed: `designs`. */
       command: string
-      /** Which image files the command makes for the agent alone, by their paths: the chat does not show the agent looking at them (designs': `designs look`'s pictures). */
-      hides?(path: string): boolean
     }
     props: UiCallProps
   }

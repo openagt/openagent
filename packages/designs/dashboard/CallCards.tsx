@@ -8,8 +8,7 @@ import { boardsWords } from './lib/words.js'
 
 // A design's card in a session's chat, under the step that put its design.json: its boards drawn
 // small, its title, how far it is written ("3 of 4 boards · writing D"), and Open in Designs. Read
-// again every few seconds while the session works, so the card fills in with its boards. The
-// pictures `designs look` draws are the agent's to look at: the chat leaves them out.
+// again every few seconds while the session works, so the card fills in with its boards.
 
 /** The designs a row of steps put the design.json of, each once, in the order put. */
 export function designsPut(calls: UiCallProps['calls']): string[] {
@@ -20,9 +19,6 @@ export function designsPut(calls: UiCallProps['calls']): string[] {
   }
   return folders
 }
-
-/** Whether an image file is a picture `designs look` drew for the agent to look at (`designs-look-<folder>-…/<board>.png`): the chat does not show it. */
-export const isLookPicture = (path: string): boolean => /(?:^|\/)designs-look-\d{4}-\d{2}-\d{2}_[^/]+\/[^/]+\.png$/.test(path)
 
 export function DesignCallCards({ projectId, working, calls }: UiCallProps) {
   const folders = designsPut(calls)

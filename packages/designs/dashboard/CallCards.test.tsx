@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { renderWithHost } from '@openagt/ui/module/testing'
-import { DesignCallCards, isLookPicture } from './CallCards.js'
+import { DesignCallCards } from './CallCards.js'
 import { designsHost, listed } from './test-host.js'
 
 afterEach(() => {
@@ -24,13 +24,5 @@ describe('a design’s card in the chat', () => {
   test('none under a step that only put boards', () => {
     const { container } = renderWithHost(<DesignCallCards projectId="p" agentId="run-1" working={false} calls={[{ command: 'designs put 2026-12-11_cart/a.html < a.html' }]} />, designsHost(() => null))
     expect(container.textContent).toBe('')
-  })
-
-  test('the pictures `designs look` draws are the agent’s alone: the chat leaves them out, and no other', () => {
-    expect(isLookPicture('/tmp/run/designs-look-2026-12-11_cart-Ab12cd/a.png')).toBe(true)
-    expect(isLookPicture('designs-look-2026-12-11_cart-Ab12cd/phone-a.png')).toBe(true)
-    expect(isLookPicture('/tmp/run/designs-get-2026-12-11_cart-Ab12cd/a.png')).toBe(false)
-    expect(isLookPicture('/repo/docs/designs-look.png')).toBe(false)
-    expect(isLookPicture('/tmp/shots/page.png')).toBe(false)
   })
 })

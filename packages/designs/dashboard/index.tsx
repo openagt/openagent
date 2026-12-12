@@ -10,7 +10,7 @@ import { DesignsModulePage } from './DesignsModulePage.js'
 import { DesignsPane } from './DesignsPane.js'
 import { sentAsk } from '../src/ask.js'
 import { AskRow } from './AskRow.js'
-import { DesignCallCards, isLookPicture } from './CallCards.js'
+import { DesignCallCards } from './CallCards.js'
 
 export default defineUiModule({
   name: 'designs',
@@ -19,7 +19,7 @@ export default defineUiModule({
       // Under Tickets, the last of the pages at the order every other leaves unsaid.
       { place: 'app.page', id: 'designs', label: 'Designs', icon: Palette, order: 60, View: DesignsModulePage },
       { place: 'chat.pane', id: 'designs', label: 'Designs', icon: Palette, View: DesignsPane },
-      { place: 'chat.call', id: 'designs', command: 'designs', hides: isLookPicture, View: DesignCallCards },
+      { place: 'chat.call', id: 'designs', command: 'designs', View: DesignCallCards },
       { place: 'chat.message', id: 'designs', sent: text => sentAsk(text) !== undefined, View: AskRow },
     ],
   },

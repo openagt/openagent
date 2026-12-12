@@ -782,7 +782,7 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('img', { name: 'Image 1: Not on this computer' })).toBeTruthy()
   })
 
-  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a row of steps shows those its calls read or made under it, as the agent saw them, and the person's message is as they typed it", async () => {
+  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
     const chart = `${'c'.repeat(64)}.png`
     const logo = `${'d'.repeat(64)}.svg`
     const shot = `${'e'.repeat(64)}.png`
@@ -806,12 +806,17 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('[data-typed]')?.textContent).toBe('Show me ![logo](logo.svg)')
     const reply = [...container.querySelectorAll<HTMLElement>('[data-images]')]
     expect(reply.map(said => JSON.parse(said.dataset.images!))).toEqual([{ 'logo.svg': `/_images/${logo}`, '/w/chart.png': `/_images/${chart}` }])
-    // Under the row, each as the store kept it: not the file, which may have changed since.
-    const pictures = within(screen.getByRole('list', { name: 'Images' }))
-    expect(pictures.getAllByRole('button').map(press => [press.getAttribute('aria-label'), press.querySelector('img')!.getAttribute('src')])).toEqual([
+    // The agent's own looks are not shown under the row: only in the call, once opened, each as the store kept it, not the file, which may have changed since.
+    expect(screen.queryByRole('list', { name: 'Images' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Ran 1 command/ }))
+    fireEvent.click(screen.getByRole('button', { name: /python3 plot\.py/ }))
+    fireEvent.click(screen.getByRole('button', { name: /page\.png/ }))
+    const looks = screen.getAllByRole('list', { name: 'Images' })
+    expect(looks.flatMap(list => within(list).getAllByRole('button').map(press => [press.getAttribute('aria-label'), press.querySelector('img')!.getAttribute('src')]))).toEqual([
       ['Open chart.png', `/_images/${chart}`],
       ['Open page.png', `/_images/${shot}`],
     ])
+    const pictures = within(looks[1]!)
     fireEvent.click(pictures.getByRole('button', { name: 'Open page.png' }))
     const large = await screen.findByRole('dialog', { name: 'Image' })
     expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${shot}`)
@@ -821,34 +826,10 @@ describe('EventList, the session being set up', () => {
     fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
     // A file of the checkout's has its button beside its name, which opens it there.
-    fireEvent.click(pictures.getByRole('button', { name: 'Open chart.png' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open chart.png' }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Image' })).getByRole('button', { name: 'Open chart.png in the side panel' }))
     expect(opened).toEqual(['chart.png'])
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
-  })
-
-  test("a picture a module's command made for the agent alone (`chat.call`'s `hides`) is not shown under its row", () => {
-    const look = `${'f'.repeat(64)}.png`
-    const shot = `${'e'.repeat(64)}.png`
-    const events: RunEvent[] = [
-      { kind: 'driver', event: { type: 'start', prompt: 'Make the cart page' } },
-      { kind: 'driver', event: { type: 'action', label: 'Read', detail: '/tmp/s/designs-look-2026-12-11_cart-x1/a.png', id: 't1' } },
-      { kind: 'driver', event: { type: 'output', id: 't1', text: '', images: [{ name: look, path: '/tmp/s/designs-look-2026-12-11_cart-x1/a.png' }] } },
-      { kind: 'driver', event: { type: 'action', label: 'Read', detail: '/tmp/shots/page.png', id: 't2' } },
-      { kind: 'driver', event: { type: 'output', id: 't2', text: '', images: [{ name: shot, path: '/tmp/shots/page.png' }] } },
-    ]
-    const Card = () => null
-    const hides = (path: string) => path.includes('/designs-look-')
-    const { modules } = card
-    rendered(
-      <ModulesContext.Provider value={{ ...modules, options: { ...modules.options, 'composer.images': [imageStore()] }, views: { ...modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', hides, View: Card, package: '@openagt/designs', projects: ['p1'] }] } }}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
-          <EventList events={events} working stick={false} />
-        </CallRun.Provider>
-      </ModulesContext.Provider>,
-    )
-    const pictures = within(screen.getByRole('list', { name: 'Images' }))
-    expect(pictures.getAllByRole('img').map(img => img.getAttribute('src'))).toEqual([`/_images/${shot}`])
   })
 
   test('once the agent began the chat has no row for its set-up, as T3 Code has none', () => {
@@ -1701,16 +1682,15 @@ describe('EventList finished turns', () => {
     expect(screen.queryByText('Half way.')).toBeNull()
   })
 
-  test('the images its steps read or made are small at the end of its line while it is folded, and under their own row, larger, once opened', () => {
+  test("the images its steps read or made are the agent's own: not at its line, nor under their row, but in their step once it is opened", () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
     render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
-    const line = screen.getByRole('button', { name: 'Worked for 2m 11s' }).parentElement!
-    expect(within(line).getByRole('button', { name: 'Open chart.png' }).querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
-    expect(within(line).getByRole('group', { name: 'Images' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open chart.png' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
-    expect(within(line).queryByRole('button', { name: 'Open chart.png' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open chart.png' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /echo one/ }))
     const under = screen.getByRole('list', { name: 'Images' })
     expect(within(under).getByRole('button', { name: 'Open chart.png' }).closest('li')!.className).toContain('max-w-[min(230px,100%)]')
     expect(screen.getAllByRole('button', { name: 'Open chart.png' })).toHaveLength(1)
@@ -1722,6 +1702,7 @@ describe('EventList finished turns', () => {
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
     const events = [...turn.slice(0, 3), made, ...turn.slice(3, 6)]
     const { rerender } = render(<EventList events={events} working stick={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /echo one/ }))
     fireEvent.click(within(screen.getByRole('list', { name: 'Images' })).getByRole('button', { name: 'Open chart.png' }))
     expect((await screen.findByRole('dialog', { name: 'Image' })).querySelector('img')!.getAttribute('src')).toBe(`/_images/${chart}`)
     rerender(<EventList events={[...events, settled(131)]} stick={false} />)

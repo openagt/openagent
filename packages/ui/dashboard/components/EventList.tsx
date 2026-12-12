@@ -16,7 +16,7 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls, stepsImages } from './ToolCalls.js'
+import { BackgroundLine, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
@@ -481,7 +481,6 @@ export function EventList({
           continued={fold.continued || (fold.part === 0 && wentOnFrom(fold.prompt ?? cutTurn.find(isPrompt)))}
           open={!isFolded(fold)}
           endedAt={fold.last.at}
-          images={[...fold.hidden].flatMap(row => stepsImages(steps.get(row) ?? []))}
           onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
         />
       </MessageScrollerItem>
