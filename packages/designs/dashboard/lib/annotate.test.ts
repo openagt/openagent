@@ -37,17 +37,17 @@ describe('marking a board', () => {
     expect(pinGroups(pins, 24, 'b').map(group => group.map(pin => pin.id))).toEqual([['a', 'd'], ['b'], ['c']])
   })
 
-  test('a title stands just above its board, and never over the board above it, however small the canvas draws them', () => {
+  test('a title stands just above its board, and never on the board above it: with no room, there is none', () => {
     const top = placed('a.html', 0, 0)
-    // 120 apart on the canvas, 30 on the screen at a quarter: the title keeps clear of the board above.
+    // 120 apart on the canvas, 30 on the screen at a quarter: room for it.
     const under = placed('b.html', 0, 200 + 30)
-    expect(titleTop(under, [top, under])).toBe(210)
-    // A tenth: 12 apart, the title tight under the board above.
+    expect(titleTop(under, [top, under])).toBe(208)
+    // A tenth: 12 apart, no room.
     const small = [placed('a.html', 0, 0, 0.1), placed('b.html', 0, 80 + 12, 0.1)]
-    expect(titleTop(small[1]!, small)).toBe(82)
+    expect(titleTop(small[1]!, small)).toBeUndefined()
     // A board beside, not above, takes no room.
     const beside = placed('c.html', 400, 0)
-    expect(titleTop(placed('d.html', 0, 100), [beside])).toBe(80)
+    expect(titleTop(placed('d.html', 0, 100), [beside])).toBe(78)
   })
 })
 

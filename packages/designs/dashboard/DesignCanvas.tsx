@@ -17,7 +17,7 @@ import { useLanded } from './lib/asks.js'
 import { Dots, GROUND } from './Dots.js'
 import { ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
-import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { useDrawings, type Drawing } from './lib/drawings.js'
 import { DrawingBar, SelectionBar, ToolOptions, WIDTH, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
@@ -1154,7 +1154,7 @@ export function DesignCanvas({
     const half = 90
     const left = Math.min(Math.max(rect.x + rect.w / 2, half), size.w - half)
     const above = rect.y - pad - 8
-    const titles = pageBoard ? [] : placed.map(where => ({ left: where.left, right: where.left + where.w * where.scale, top: titleTop(where, placed), bottom: where.top }))
+    const titles = pageBoard ? [] : placed.map(where => ({ left: where.left, right: where.left + where.w * where.scale, top: titleTop(where, placed) ?? where.top, bottom: where.top }))
     const covers = titles.some(title => title.left < left + half && title.right > left - half && title.top < above && title.bottom > above - BAR_H)
     if (!covers && above - BAR_H >= 52) return { style: { left, top: above }, below: false }
     return { style: { left, top: rect.y + rect.h + pad + 8 }, below: true }
@@ -1337,51 +1337,51 @@ export function DesignCanvas({
         const height = where.h * where.scale
         const isPicked = pickedBoard === where.file
         const inUse = using(where.file)
+        const titleAt = pageBoard ? undefined : titleTop(where, placed)
         return (
           <Fragment key={where.file}>
-            {!pageBoard && (
-              <button
-                type="button"
-                data-canvas-tools
-                onClick={() => onSend && setPicked({ file: where.file, at: [board.w - 16, 16] })}
-                className={cn('absolute truncate text-left text-xs leading-4 text-muted-foreground hover:text-foreground', picked?.file === where.file && !picked.element && 'text-info')}
-                style={{ left: where.left, top: titleTop(where, placed), maxWidth: Math.max(width, 96) }}
-              >
-                {board.title}
-                {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
-                {typing === where.file ? (
-                  <span data-use-hint className="ml-1.5 text-faint-foreground">
-                    · Typing: Enter keeps it, Esc does not
-                  </span>
-                ) : inUse ? (
-                  <span data-use-hint className="ml-1.5 text-faint-foreground">
-                    · In use: Esc to leave
-                  </span>
-                ) : (
-                  resting === where.file &&
-                  !drawing &&
-                  !byHand &&
-                  tool !== 'sticky' && (
+            {/* Its title at the left, as wide as the board at most, cut short with an ellipsis; its icons at the right while it is pointed at. */}
+            {titleAt !== undefined && (
+              <div data-canvas-tools data-board-title={where.file} className="group/title absolute flex items-center gap-1" style={{ left: where.left, top: titleAt, width, height: TITLE_H }}>
+                <button
+                  type="button"
+                  onClick={() => onSend && setPicked({ file: where.file, at: [board.w - 16, 16] })}
+                  className={cn('min-w-0 truncate text-left text-xs leading-4 text-muted-foreground hover:text-foreground', picked?.file === where.file && !picked.element && 'text-info')}
+                >
+                  {board.title}
+                  {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
+                  {typing === where.file ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      · Double-click to use it
+                      · Typing: Enter keeps it, Esc does not
                     </span>
-                  )
-                )}
-              </button>
-            )}
-            {!pageBoard && (
-              <div data-canvas-tools data-board-icons={where.file} className={cn('absolute flex -translate-x-full gap-0.5 transition-opacity focus-within:opacity-100 hover:opacity-100', over === where.file ? 'opacity-100' : 'opacity-0')} style={{ left: where.left + width, top: titleTop(where, placed) - 2 }}>
-                {byHand && (
-                  <BoardPress label={`Use ${board.title}: click and type in it`} onClick={() => setEntered(where.file)}>
-                    <MousePointerClick aria-hidden className="size-3" />
+                  ) : inUse ? (
+                    <span data-use-hint className="ml-1.5 text-faint-foreground">
+                      · In use: Esc to leave
+                    </span>
+                  ) : (
+                    resting === where.file &&
+                    !drawing &&
+                    !byHand &&
+                    tool !== 'sticky' && (
+                      <span data-use-hint className="ml-1.5 text-faint-foreground">
+                        · Double-click to use it
+                      </span>
+                    )
+                  )}
+                </button>
+                <div data-board-icons={where.file} className={cn('ml-auto shrink-0 gap-0.5 group-focus-within/title:flex group-hover/title:flex', over === where.file ? 'flex' : 'hidden')}>
+                  {byHand && (
+                    <BoardPress label={`Use ${board.title}: click and type in it`} onClick={() => setEntered(where.file)}>
+                      <MousePointerClick aria-hidden className="size-3" />
+                    </BoardPress>
+                  )}
+                  <BoardPress label={`Open ${board.title} alone`} onClick={() => showAlone(where.file)}>
+                    <Maximize2 aria-hidden className="size-3" />
                   </BoardPress>
-                )}
-                <BoardPress label={`Open ${board.title} alone`} onClick={() => showAlone(where.file)}>
-                  <Maximize2 aria-hidden className="size-3" />
-                </BoardPress>
-                <BoardPress label={`Download ${board.title} as PNG`} onClick={() => downloadPng(where.file)}>
-                  <Download aria-hidden className="size-3" />
-                </BoardPress>
+                  <BoardPress label={`Download ${board.title} as PNG`} onClick={() => downloadPng(where.file)}>
+                    <Download aria-hidden className="size-3" />
+                  </BoardPress>
+                </div>
               </div>
             )}
             <ContextMenu>

@@ -226,7 +226,7 @@ describe('marking a board up', () => {
   test('a drawing’s bar stands over it, else under it, never over a board’s title', async () => {
     markUp()
     await screen.findByTitle('A · Side')
-    const top = Number.parseFloat(document.querySelector<HTMLElement>('[data-board-icons="a.html"]')!.style.top) + 2
+    const top = Number.parseFloat(document.querySelector<HTMLElement>('[data-board-title="a.html"]')!.style.top)
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const cover = document.querySelector('[data-board-cover="a.html"]')!
     stroke(cover, 2, [700, top + 250], [780, top + 260])
@@ -620,9 +620,9 @@ describe('one board alone, and the keys', () => {
     await screen.findByTitle('A · Side')
     // The icons show while the pointer is on the board.
     const icons = document.querySelector<HTMLElement>('[data-board-icons="a.html"]')!
-    expect(icons.className).toContain('opacity-0')
+    expect(icons.className).toMatch(/(^| )hidden( |$)/)
     fireEvent.pointerEnter(document.querySelector('[data-board-cover="a.html"]')!)
-    expect(icons.className).not.toContain('opacity-0')
+    expect(icons.className).not.toMatch(/(^| )hidden( |$)/)
     fireEvent.click(within(icons).getByRole('button', { name: 'Open A · Side alone' }))
 
     const bar = await screen.findByRole('toolbar', { name: 'A · Side: alone' })
@@ -747,6 +747,25 @@ describe('one board alone, and the keys', () => {
     await menu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open alone' }))
     expect(await screen.findByRole('toolbar', { name: 'A · Side: alone' })).toBeTruthy()
+  })
+
+  test('a board’s title row is as wide as the board, its title cut short there, its icons at its right; with no room above a board, none', async () => {
+    const boards = [
+      { file: 'a.html', title: 'A rather long title for a board this narrow', x: 0, y: 0, w: 400, h: 300 },
+      { file: 'b.html', title: 'B', x: 0, y: 310, w: 400, h: 300 },
+      { file: 'c.html', title: 'C', x: 500, y: 0, w: 400, h: 300 },
+    ]
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={{ title: 'Cart', status: 'open' as const, boards }} written={{ 'a.html': '1', 'b.html': '1', 'c.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="narrow" onSend={vi.fn()} />, host)
+    await screen.findByTitle('C')
+    const row = (file: string) => document.querySelector<HTMLElement>(`[data-board-title="${file}"]`)
+    const a = row('a.html')!
+    const c = row('c.html')!
+    expect(Number.parseFloat(a.style.width), 'as wide as its board').toBeLessThan(Number.parseFloat(c.style.left) - Number.parseFloat(a.style.left))
+    expect(a.querySelector('button')!.className).toContain('truncate')
+    expect(a.querySelector('[data-board-icons]')!.className).toContain('ml-auto')
+    // 10 apart on the canvas: no room for B's title between A and B; its menu does what its icons would.
+    expect(row('b.html')).toBeNull()
   })
 
   test('a picture that cannot be drawn says why', async () => {
