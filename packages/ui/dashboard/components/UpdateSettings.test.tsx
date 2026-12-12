@@ -5,9 +5,9 @@ import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 import { forgetRemembered } from '../lib/use-async.js'
 
 // Settings › Updates (#2452), Suleiman's pick: a card says where the update stands with the one
-// press that fits, rows say where updates come from (GitHub main for a git checkout, npm's releases
-// for an install from npm), what runs and "Update automatically", then the latest updates, or those
-// coming in the one out. The page looks for one as it opens. Only a tab behind what OpenAgent serves
+// press that fits, and what runs and how new it is (#2753); rows say where updates come from (GitHub
+// main for a git checkout, npm's releases for an install from npm) and "Update automatically", then
+// the latest updates, or those coming in the one out. The page looks for one as it opens. Only a tab behind what OpenAgent serves
 // (#2637) has a Reload notice.
 
 const update = vi.hoisted(() => ({
@@ -56,21 +56,22 @@ async function card(title: string | RegExp): Promise<HTMLElement> {
   return (await screen.findByText(title)).closest('[role=status]')!.parentElement!.parentElement!
 }
 
-test('a git checkout opened on the latest main: it looks by itself, says it is up to date and when it checked, with Check again; its rows say GitHub main and the commit that runs', async () => {
+test('a git checkout opened on the latest main: it looks by itself, says it is up to date, the commit that runs, when it landed and when it checked, with Check again; its rows say GitHub main', async () => {
   let looked = false
   update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'main', running: COMMIT, state: looked ? { step: 'current', at: '2026-12-04T09:00:00Z' } : { step: 'idle' } }))
   update.checkOpenAgentUpdate.mockImplementation(async () => {
     looked = true
     return update.onOpenAgentUpdate()
   })
+  update.onUpdateList.mockResolvedValue({ coming: false, changes: [{ id: COMMIT, title: 'A box follows the other tab (#2729)', at: new Date(Date.now() - 3 * 3600_000).toISOString() }] })
   inTeam({ on: false })
   const status = await card('Up to date')
-  expect(within(status).getByText(/^Checked /)).toBeTruthy()
+  expect(await within(status).findByText(/^Runs 0123456, landed on main 3h ago · checked /)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(screen.getByText('Updates from')).toBeTruthy()
   expect(screen.getByText('GitHub main')).toBeTruthy()
   expect(screen.getByText('A git checkout on this machine')).toBeTruthy()
-  expect(screen.getByText('0123456')).toBeTruthy()
+  expect(screen.queryByText('Running')).toBeNull()
   const calls = update.checkOpenAgentUpdate.mock.calls.length
   fireEvent.click(within(status).getByRole('button', { name: 'Check again' }))
   await vi.waitFor(() => expect(update.checkOpenAgentUpdate).toHaveBeenCalledTimes(calls + 1))
@@ -102,15 +103,24 @@ test('updates on main: the card says how many, Update now starts the update, and
   expect(screen.queryByRole('button', { name: /Update now|Check again/ })).toBeNull()
 })
 
-test('an install from npm: the card says the release out, the rows say npm releases and the version that runs', async () => {
+test('an install from npm: the card says the release out and the version that runs, the rows say npm releases', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'npm', running: '0.69.6', state: { step: 'available', to: '0.69.7', behind: 1, at: '2026-12-04T09:00:00Z' } })
+  update.onUpdateList.mockResolvedValue({ coming: true, changes: [{ id: '0.69.7', at: new Date(Date.now() - 3600_000).toISOString() }] })
   inTeam({ on: false })
   const status = await card('OpenAgent 0.69.7 is out')
   expect(within(status).getByRole('button', { name: 'Update now' })).toBeTruthy()
+  expect(within(status).getByText(/^Runs 0\.69\.6 · checked /)).toBeTruthy()
   expect(screen.getByText('npm releases')).toBeTruthy()
   expect(screen.getByText('Installed from npm on this machine')).toBeTruthy()
-  expect(screen.getByText('0.69.6')).toBeTruthy()
   expect(screen.getByText('Installs each new release once it is out, then starts again into it.')).toBeTruthy()
+})
+
+test('an install from npm up to date: the card says the version that runs and when it was released', async () => {
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'npm', running: '0.69.7', state: { step: 'current', at: '2026-12-04T09:00:00Z' } })
+  update.onUpdateList.mockResolvedValue({ coming: false, changes: [{ id: '0.69.7', at: new Date(Date.now() - 2 * 86_400_000).toISOString() }, { id: '0.69.6' }] })
+  inTeam({ on: false })
+  const status = await card('Up to date')
+  expect(await within(status).findByText(/^Runs 0\.69\.7, released 2d ago · checked /)).toBeTruthy()
 })
 
 test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent goes on as it was', async () => {

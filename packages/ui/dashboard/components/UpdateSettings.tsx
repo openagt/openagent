@@ -28,10 +28,11 @@ import { RowUpdateMark } from './UpdateMark.js'
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
-// where it stands, with the one press that fits (Check again, Update now, Try again); under it, rows
-// say where updates come from, what runs, and the owner's "Update automatically"; last, the latest
-// updates, or those coming in the one out. The page looks for an update as it opens. Only a tab
-// behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload notice, above the card.
+// where it stands, with the one press that fits (Check again, Update now, Try again), and what runs
+// and how new it is (#2753); under it, rows say where updates come from and the owner's "Update
+// automatically"; last, the latest updates, or those coming in the one out. The page looks for an
+// update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
+// notice, above the card.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -95,14 +96,13 @@ export function UpdateSettings() {
   return (
     <SettingsSection>
       <PageSync outdated={outdated} />
-      <StatusCard update={update} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
+      <StatusCard update={update} runningAt={runningAt(update, list)} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
           {error ?? looking.error}
         </p>
       )}
       <SettingsRow label="Updates from" description={main ? 'A git checkout on this machine' : 'Installed from npm on this machine'} control={<Value>{main ? 'GitHub main' : 'npm releases'}</Value>} />
-      <SettingsRow label="Running" control={<Value mono={main}>{shortId(update.running)}</Value>} />
       {typeof auto === 'boolean' && (
         <ToggleRow
           label="Update automatically"
@@ -124,8 +124,14 @@ export function UpdateSettings() {
 }
 
 /** A row's value, at its right. */
-function Value({ mono = false, children }: { mono?: boolean; children: string }) {
-  return <span className={cn('text-sm text-muted-foreground', mono && 'font-mono')}>{children}</span>
+function Value({ children }: { children: string }) {
+  return <span className="text-sm text-muted-foreground">{children}</span>
+}
+
+/** When what runs landed on main, or was released: the first of the latest updates, which is what runs, once the list is read; unknown while an update is out. */
+function runningAt(update: OpenAgentUpdate, list: UpdateList | null | undefined): string | undefined {
+  const first = list && !list.coming ? list.changes[0] : undefined
+  return first?.id === update.running ? first.at : undefined
 }
 
 /** Only in a tab behind what OpenAgent serves: it was updated under the page, which loads the new version at its next page, or now by Reload. */
@@ -160,23 +166,30 @@ interface Status {
   press?: 'check' | 'update' | 'retry'
 }
 
-/** Where the update stands, as the card says it; `searching`, the page is looking for one. */
-function statusOf(update: OpenAgentUpdate, searching: boolean, now: number): Status {
+/** What runs, and how new it is when `at` says it: "Runs 0.69.7, released 2d ago", "Runs 9f2e1a4, landed on main 3h ago". */
+function runsLine(update: OpenAgentUpdate, at: string | undefined): string {
+  const runs = `Runs ${shortId(update.running)}`
+  return at === undefined ? runs : `${runs}, ${update.from === 'main' ? 'landed on main' : 'released'} ${formatRelative(at)}`
+}
+
+/** Where the update stands, as the card says it; `runningAt`, when what runs came out; `searching`, the page is looking for one. */
+function statusOf(update: OpenAgentUpdate, runningAt: string | undefined, searching: boolean, now: number): Status {
   const { state } = update
   const main = update.from === 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
+  const runs = runsLine(update, runningAt)
   if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…' }
   switch (state.step) {
     case 'idle':
-      return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', press: 'check' }
+      return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', line: runs, press: 'check' }
     case 'current':
-      return { icon: CheckCircle2, tone: 'text-success', title: 'Up to date', line: `Checked ${formatClock(state.at)}`, press: 'check' }
+      return { icon: CheckCircle2, tone: 'text-success', title: 'Up to date', line: `${runs} · checked ${formatClock(state.at)}`, press: 'check' }
     case 'available':
       return {
         icon: CircleArrowUp,
         tone: 'text-info',
         title: main ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} on main` : `OpenAgent ${state.to} is out`,
-        line: `Checked ${formatClock(state.at)}`,
+        line: `${runs} · checked ${formatClock(state.at)}`,
         press: 'update',
       }
     case 'building':
@@ -196,9 +209,9 @@ function statusOf(update: OpenAgentUpdate, searching: boolean, now: number): Sta
 const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try again' } as const
 
 /** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits; a failure with the end of its log. */
-function StatusCard({ update, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
+function StatusCard({ update, runningAt, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; runningAt: string | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const now = useNow(update.state.step === 'building')
-  const status = statusOf(update, searching, now)
+  const status = statusOf(update, runningAt, searching, now)
   const Icon = status.icon
   const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
   const { state } = update
