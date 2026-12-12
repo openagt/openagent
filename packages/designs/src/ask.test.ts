@@ -32,9 +32,10 @@ test('the boards changed by hand since the agent read them are named in each, be
   assert.doesNotMatch(askText(design, folder, comment, undefined), /by hand/)
 })
 
-test('each asks for the boards changed in place, a new board only for options or a new screen', () => {
+test('each asks for the boards changed in place, a new board only for options or a new screen, and words to pick from in words', () => {
   for (const text of [askText(design, folder, comment, undefined), replyText(design, folder, comment, 'Greener', 'Sam'), rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, 'y', 'Sam', true, undefined)]) {
     assert.match(text, /Change the boards it is about in place with `designs put` \(a new board only when they ask for options or a new screen\)/)
+    assert.match(text, /A question, or words to pick from \(titles, names\), changes no board: answer it in words\./)
   }
 })
 

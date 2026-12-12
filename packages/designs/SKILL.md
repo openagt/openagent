@@ -24,6 +24,8 @@ Put `design.json` first, then each board as soon as it is written, in its order:
 
 One thing asked, one design. Every later ask about it (bolder, another try, start from scratch, dark, a comment on a board) changes the boards it is about in place: put them again under the same file, title and place. Don't keep the old one beside it to compare: an answer's Undo brings it back. Add a board only when the person asks for options ("give me 3 versions") or for a screen the design doesn't have yet. Make a new design only for something else.
 
+A question, or words to pick from ("give me 3 titles", names, a tagline), is answered in words alone: change no board, and add no switcher to one. Once the person picks, put the pick in.
+
 ## Make it good
 
 - **Match the product exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
