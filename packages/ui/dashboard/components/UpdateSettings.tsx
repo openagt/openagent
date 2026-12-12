@@ -165,11 +165,11 @@ interface Status {
   checked?: string
 }
 
-/** A commit (in mono) or a release, linked to where it is read once that is known. */
+/** A commit (in mono) or a release, linked to where it is read once that is known: underlined, so it reads as a link. */
 function Linked({ href, mono, children }: { href: string | undefined; mono: boolean; children: string }) {
   if (href === undefined) return <span className={cn(mono && 'font-mono')}>{children}</span>
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={cn('underline-offset-2 hover:text-foreground hover:underline', mono && 'font-mono')}>
+    <a href={href} target="_blank" rel="noreferrer" className={cn('underline underline-offset-2 hover:text-foreground', mono && 'font-mono')}>
       {children}
     </a>
   )
