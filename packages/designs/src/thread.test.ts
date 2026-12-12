@@ -11,6 +11,22 @@ test('an ask owes an answer until the agent has the last word; a note owes none'
   assert.equal(owed({ kind: 'note', replies: [] }), false)
 })
 
+test('a mark keeps the width it was drawn with, in the board\'s pixels; a line is a shape too', () => {
+  const marks = marksOf([
+    { kind: 'line', colour: '#3b82f6', width: 12.345, from: [0, 0], to: [40, 0] },
+    { kind: 'pen', colour: '#3b82f6', width: -1, points: [[0, 0]] },
+    { kind: 'box', colour: '#3b82f6', width: 9999, from: [0, 0], to: [9, 9] },
+  ])
+  assert.deepEqual(marks, [
+    { kind: 'line', colour: '#3b82f6', width: 12.3, from: [0, 0], to: [40, 0] },
+    { kind: 'pen', colour: '#3b82f6', points: [[0, 0]] },
+    { kind: 'box', colour: '#3b82f6', width: 200, from: [0, 0], to: [9, 9] },
+  ])
+  const svg = marksSvg(marks, 3)
+  assert.match(svg, /<path [^>]*stroke-width="12.3"[^>]*d="M0,0 L40,0"\/>/)
+  assert.match(svg, /stroke-width="3"[^>]*d="M0,0"/, 'unsaid: the width it is drawn at')
+})
+
 test('marks are checked as they come from the page: known kinds and colours, numbers for points', () => {
   const marks = marksOf([
     { kind: 'pen', colour: '#3b82f6', points: [[1, 2], [3, 4], ['x', 1]] },

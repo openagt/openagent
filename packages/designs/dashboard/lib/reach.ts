@@ -1,7 +1,7 @@
 import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
 import type { Design } from '../../src/design.js'
 import type { Comment } from '../../src/thread.js'
-import type { Reach } from '../AskCard.js'
+import type { Reach } from '../CommentBox.js'
 import { sessionName, useAgent } from './list.js'
 
 // The session a design's asks go to, as the server picks it (`send` in `../../src/server.ts`): the

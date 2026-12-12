@@ -44,7 +44,7 @@ function Head({ comment, design }: { comment: Comment; design: Design | undefine
         {word} · {formatRelative(comment.replies.at(-1)?.at ?? comment.made)}
       </span>
       <span role="list" className="flex flex-wrap gap-1.5 pt-0.5">
-        <Chip>{comment.board === undefined ? 'On the canvas' : comment.element ? comment.element.label : `The whole of ${board ? boardShort(board) : comment.board}`}</Chip>
+        <Chip>{comment.board === undefined ? 'On the canvas' : comment.element ? comment.element.label : comment.marks.length > 0 ? `On ${board ? boardShort(board) : comment.board}` : `The whole of ${board ? boardShort(board) : comment.board}`}</Chip>
         {board && comment.element && <Chip>{boardShort(board)}</Chip>}
         {comment.state !== undefined && <Chip mono>{comment.state}</Chip>}
         {comment.marks.length > 0 && <Chip>{`Drawing · ${comment.marks.length} mark${comment.marks.length === 1 ? '' : 's'}`}</Chip>}

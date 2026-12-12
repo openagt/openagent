@@ -13,10 +13,21 @@ const MAX_POINTS = 2_000
 /** The colours a mark is drawn in. */
 export const MARK_COLOURS = ['#e5484d', '#f59e0b', '#3b82f6', '#18181b'] as const
 
-/** One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape from one point to another. */
+/**
+ * One thing a person drew on a board, in the board's own pixels: a stroke of the pen, or a shape
+ * from one point to another; each in its colour, and as wide as it was drawn (in the board's
+ * pixels too; unsaid, as wide as the canvas draws marks it is not told the width of).
+ */
 export type Mark =
-  | { kind: 'pen'; colour: string; points: [number, number][] }
-  | { kind: 'arrow' | 'box' | 'circle'; colour: string; from: [number, number]; to: [number, number] }
+  | { kind: 'pen'; colour: string; width?: number; points: [number, number][] }
+  | { kind: ShapeKind; colour: string; width?: number; from: [number, number]; to: [number, number] }
+
+/** The shapes a person draws from one point to another. */
+export const SHAPE_KINDS = ['box', 'circle', 'line', 'arrow'] as const
+export type ShapeKind = (typeof SHAPE_KINDS)[number]
+
+/** The widest a mark is drawn, in the board's pixels. */
+const MAX_WIDTH = 200
 
 /** Who wrote: a login on a machine shared by a team, else the person's git name and email. */
 export interface Writer {
@@ -82,13 +93,15 @@ export function marksOf(value: unknown): Mark[] {
     if (typeof entry !== 'object' || entry === null) continue
     const raw = entry as Record<string, unknown>
     const colour = MARK_COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS[0]
+    const width = finite(raw['width']) && raw['width'] > 0 ? { width: Math.min(MAX_WIDTH, Math.round(raw['width'] * 10) / 10) } : {}
+    const shape = SHAPE_KINDS.find(each => each === raw['kind'])
     if (raw['kind'] === 'pen' && Array.isArray(raw['points'])) {
       const points = raw['points'].slice(0, MAX_POINTS).map(point).filter((each): each is [number, number] => each !== undefined)
-      if (points.length > 0) marks.push({ kind: 'pen', colour, points })
-    } else if (raw['kind'] === 'arrow' || raw['kind'] === 'box' || raw['kind'] === 'circle') {
+      if (points.length > 0) marks.push({ kind: 'pen', colour, ...width, points })
+    } else if (shape) {
       const from = point(raw['from'])
       const to = point(raw['to'])
-      if (from && to) marks.push({ kind: raw['kind'], colour, from, to })
+      if (from && to) marks.push({ kind: shape, colour, ...width, from, to })
     }
   }
   return marks
@@ -100,8 +113,8 @@ export function stateOf(value: unknown): string | undefined {
 }
 
 /** The marks as SVG shapes, in the board's pixels: what the picture the agent is sent draws over the board, and the canvas over a comment's board. */
-export function marksSvg(marks: readonly Mark[], width = 3): string {
-  const head = (from: [number, number], to: [number, number]) => {
+export function marksSvg(marks: readonly Mark[], unsaid = 3): string {
+  const head = (from: [number, number], to: [number, number], width: number) => {
     const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
     const size = 6 + width * 3
     const a = (turn: number) => `${to[0] - size * Math.cos(angle + turn)},${to[1] - size * Math.sin(angle + turn)}`
@@ -109,11 +122,13 @@ export function marksSvg(marks: readonly Mark[], width = 3): string {
   }
   return marks
     .map(mark => {
+      const width = mark.width ?? unsaid
       const stroke = `fill="none" stroke="${mark.colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
       if (mark.kind === 'pen') return `<path ${stroke} d="M${mark.points.map(p => `${p[0]},${p[1]}`).join(' L')}"/>`
       const [x1, y1] = mark.from
       const [x2, y2] = mark.to
-      if (mark.kind === 'arrow') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2} ${head(mark.from, mark.to)}"/>`
+      if (mark.kind === 'arrow') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2} ${head(mark.from, mark.to, width)}"/>`
+      if (mark.kind === 'line') return `<path ${stroke} d="M${x1},${y1} L${x2},${y2}"/>`
       const [x, y, w, h] = [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)]
       if (mark.kind === 'box') return `<rect ${stroke} x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>`
       return `<ellipse ${stroke} cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}"/>`
