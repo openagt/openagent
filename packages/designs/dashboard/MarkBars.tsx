@@ -36,7 +36,7 @@ export interface Look {
   onStyle: (style: DashStyle | undefined) => void
 }
 
-const Swatch = ({ colour }: { colour: string }) => <span aria-hidden className="size-3.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: colour }} />
+const Swatch = ({ colour }: { colour: string }) => <span aria-hidden className="size-3.5 shrink-0 rounded-full ring-1 ring-foreground/30" style={{ backgroundColor: colour }} />
 
 const Line = ({ dashes, width = 2 }: { dashes?: string | undefined; width?: number }) => (
   <svg aria-hidden width="18" height="10" className="shrink-0">

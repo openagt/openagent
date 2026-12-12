@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Hand } from '../src/bridge.js'
 import { openMenu } from '@openagt/ui/module/testing'
-import { HandPanel } from './HandPanel.js'
+import { HandPanel, shown } from './HandPanel.js'
 
 afterEach(cleanup)
 
@@ -95,5 +95,24 @@ describe("the panel of an element picked on a board", () => {
     rerender(<HandPanel what="h1 · Orders" hand={{ ...HAND, path: [0, 0], tag: 'h1', css: '' }} onStyle={onStyle} onLayer={() => {}} onClose={() => {}} />)
     expect((screen.getByRole('textbox', { name: "The element's CSS" }) as HTMLTextAreaElement).value).toBe('')
     expect(screen.getByText('<h1>')).toBeTruthy()
+  })
+})
+
+describe('a value in the panel, as a person reads it', () => {
+  test('a font by its first family, a length to a tenth of a pixel; other values as they are', () => {
+    expect(shown('font-family', '"IBM Plex Sans", ui-sans-serif, system-ui')).toBe('IBM Plex Sans')
+    expect(shown('height', '37.6953px')).toBe('37.7px')
+    expect(shown('margin', '0px 0px 18px')).toBe('0px 0px 18px')
+    expect(shown('letter-spacing', '-0.52px')).toBe('-0.5px')
+    expect(shown('color', 'rgb(28, 25, 23)')).toBe('rgb(28, 25, 23)')
+  })
+
+  test('a long length shows rounded, and leaving its field without typing writes nothing', () => {
+    const onStyle = vi.fn()
+    render(<HandPanel what="a · Pay" hand={{ ...HAND, looks: { ...HAND.looks, height: '37.6953px' } }} onStyle={onStyle} onLayer={() => {}} onClose={() => {}} />)
+    const height = screen.getByRole('textbox', { name: 'Height' }) as HTMLInputElement
+    expect(height.value).toBe('37.7px')
+    fireEvent.blur(height)
+    expect(onStyle).not.toHaveBeenCalled()
   })
 })

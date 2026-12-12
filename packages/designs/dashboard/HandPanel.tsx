@@ -33,6 +33,12 @@ const BORDERS = [
   { value: 'dotted', label: 'Dotted' },
 ] as const
 
+/** A value as a person reads it: a font by its first family, a length to a tenth of a pixel. */
+export function shown(property: string, value: string): string {
+  if (property === 'font-family') return value.split(',')[0]!.trim().replace(/^["']|["']$/g, '')
+  return value.replace(/(-?\d+\.\d+)px/g, (_, n: string) => `${Math.round(Number(n) * 10) / 10}px`)
+}
+
 /**
  * A value typed, set when the person is done with it: Enter, or leaving the field. It shows what
  * the board draws, again after each change (`drawn`), so a value the board did not take does not
@@ -153,7 +159,7 @@ export function HandPanel({
   const changed = cssOf(declarationsOf(code)) !== cssOf(declarationsOf(hand.css))
   const looks = hand.looks
   const set = (property: string) => (value: string) => onStyle(withProperty(hand.css, property, value))
-  const typed = (label: string, property: string) => <Typed label={label} value={looks[property] ?? ''} drawn={hand} onSet={set(property)} />
+  const typed = (label: string, property: string) => <Typed label={label} value={shown(property, looks[property] ?? '')} drawn={hand} onSet={set(property)} />
   const textStyle = textStyleOf(looks)
   const opacity = Math.round(Number(looks['opacity'] ?? '1') * 100)
   const border = looks['border-top-style'] ?? 'none'

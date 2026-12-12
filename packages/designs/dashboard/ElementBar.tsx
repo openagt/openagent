@@ -186,7 +186,7 @@ export function ElementBar({
           </Press>
           <Tooltip>
             <TooltipTrigger render={<label className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'relative cursor-pointer')} />}>
-              <span aria-hidden className="size-4 rounded-full ring-1 ring-black/15" style={{ backgroundColor: colour }} />
+              <span aria-hidden className="size-4 rounded-full ring-1 ring-foreground/30" style={{ backgroundColor: colour }} />
               <input type="color" aria-label="Colour" value={colour} onChange={event => set('color', event.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
             </TooltipTrigger>
             <TooltipContent>Colour</TooltipContent>

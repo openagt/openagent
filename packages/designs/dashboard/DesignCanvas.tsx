@@ -1572,7 +1572,8 @@ function Pin({
   onPointed: (pointed: boolean) => void
 }) {
   return (
-    <HoverCard>
+    // An open thread already says what the preview would: no preview over it.
+    <HoverCard {...(focused ? { open: false } : {})}>
       <HoverCardTrigger
         render={
           <button
