@@ -449,6 +449,14 @@ export interface ViewPlaces {
       id: string
       /** Whether a message is one the module sent, by its text as the agent read it. */
       sent(text: string): boolean
+      /**
+       * Whether the agent answered a message of the module's somewhere else than the chat, by the
+       * command lines it ran since: designs', in the comment's thread (`designs answer`), which
+       * the message's own row shows. What the agent says last in the chat then says it a second
+       * time: the chat keeps those words behind the turn's line, with its steps, one click away,
+       * and not under it as its answer.
+       */
+      answered?(text: string, calls: readonly { command: string; failed?: true }[]): boolean
     }
     props: UiMessageProps
   }

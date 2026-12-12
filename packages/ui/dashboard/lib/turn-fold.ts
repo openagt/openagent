@@ -10,6 +10,10 @@
 // A message the person sent while it worked parts the turn too: what came before it is behind the
 // line above the message, with no answer left out (it had not answered yet), and what came after
 // is behind a line of its own, "Continued for 1m 20s".
+//
+// A part whose answer went somewhere else than the chat (a module's message, answered in the
+// module's own place: a comment on a design, in its thread) has what the agent said last behind
+// its line too: the message's own row shows the answer, and the chat does not say it twice.
 
 import type { RunEvent } from '@openagt/hooks'
 import { isPrompt } from '../../src/client.js'
@@ -30,6 +34,8 @@ export interface FoldRow {
   kept: boolean
   /** The row reports a failure, or is of a part the person stopped: its part did not finish. */
   failure: boolean
+  /** A reply that says again what was answered somewhere else (`chat.message`'s `answered`): as its part's last one, it is behind the line too. */
+  aside?: boolean
 }
 
 /** One folded part of a turn: `hidden` are the rows behind its line. */
@@ -44,6 +50,8 @@ export interface TurnFold<Row> {
   first: Row
   /** The part's last row. */
   last: Row
+  /** The part's answer went somewhere else than the chat: its last words are behind the line with the rest. */
+  aside: boolean
   hidden: Set<Row>
 }
 
@@ -70,9 +78,10 @@ export function turnFolds<Row>(rows: readonly Row[], says: (row: Row) => FoldRow
       const cut = parts.get(part + 1)?.[0]?.steer === true
       const answer = cut ? undefined : [...said].reverse().find(row => row.reply)
       if (answer === undefined && !cut) continue
-      const hidden = said.filter(row => row.steps || (row.reply && row !== answer && !row.kept)).map(row => row.row)
+      const aside = answer?.aside === true && !answer.kept
+      const hidden = said.filter(row => row.steps || (row.reply && (row !== answer || aside) && !row.kept)).map(row => row.row)
       if (hidden.length === 0) continue
-      folds.push({ prompt: turn.prompt, part, continued, first: said[0]!.row, last: (answer ?? said.at(-1)!).row, hidden: new Set(hidden) })
+      folds.push({ prompt: turn.prompt, part, continued, first: said[0]!.row, last: (answer ?? said.at(-1)!).row, aside, hidden: new Set(hidden) })
     }
   })
   return folds

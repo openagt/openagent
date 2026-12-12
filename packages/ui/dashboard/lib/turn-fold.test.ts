@@ -2,13 +2,22 @@ import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
 import { stoppedWork, turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
-// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.
-const says = (row: string): FoldRow => ({ steer: row[0] === 'm', part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: row[0] === 'r' || row[0] === 'k', kept: row[0] === 'k', failure: row[0] === 'x' })
+// Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, a a reply that says again what was answered elsewhere, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.
+const says = (row: string): FoldRow => ({ steer: row[0] === 'm', part: Number(row.split('@')[1] ?? 0), boundary: row[0] === 'P', steps: row[0] === 's', reply: 'rka'.includes(row[0]!), kept: row[0] === 'k', failure: row[0] === 'x', aside: row[0] === 'a' })
 const folds = (rows: string[], open?: number) => turnFolds(rows, says, open).map(fold => ({ prompt: fold.prompt, answer: fold.last, hidden: [...fold.hidden] }))
 
 describe('turnFolds', () => {
   test('a finished turn hides its steps and the replies before its last one', () => {
     expect(folds(['P1', 'r1', 's1', 'r2', 's2', 'r3'])).toEqual([{ prompt: 'P1', answer: 'r3', hidden: ['r1', 's1', 'r2', 's2'] }])
+  })
+
+  test('a turn answered somewhere else than the chat has its last words behind its line too, with its steps; said earlier in the turn, they are as any reply', () => {
+    expect(folds(['P1', 's1', 'r1', 's2', 'a1'])).toEqual([{ prompt: 'P1', answer: 'a1', hidden: ['s1', 'r1', 's2', 'a1'] }])
+    expect(turnFolds(['P1', 's1', 'a1'], says, undefined)[0]!.aside).toBe(true)
+    // With no step to hide either: its words alone are behind the line.
+    expect(folds(['P1', 'a1'])).toEqual([{ prompt: 'P1', answer: 'a1', hidden: ['a1'] }])
+    expect(folds(['P1', 's1', 'a1', 's2', 'r2'])).toEqual([{ prompt: 'P1', answer: 'r2', hidden: ['s1', 'a1', 's2'] }])
+    expect(turnFolds(['P1', 's1', 'r1'], says, undefined)[0]!.aside).toBe(false)
   })
 
   test('a reply the person answered is kept, and steps after the last reply are hidden too', () => {

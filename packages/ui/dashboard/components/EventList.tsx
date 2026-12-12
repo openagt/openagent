@@ -16,7 +16,8 @@ import { SessionLine, type SessionSetup } from './SessionLine.js'
 import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFold } from '../lib/turn-fold.js'
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
-import { BackgroundLine, CallCards, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
+import { answeredElsewhere, BackgroundLine, CallCards, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
+import { useViewsAt } from './Places.js'
 import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
@@ -450,6 +451,39 @@ export function EventList({
   const fromTurnStart = cutTurn.length > 0 ? [...cutTurn, ...events] : events
   const parts = turnParts(fromTurnStart)
   const stopped = stoppedWork(fromTurnStart)
+  // A message a module sent for the person and says was answered in its own place (`chat.message`'s
+  // `answered`: a comment on a design, in its thread): what the agent said last in that part of the
+  // turn says it again, and goes behind the part's line. Judged by the commands the part ran.
+  const messageViews = useViewsAt('chat.message', projectId)
+  const saidElsewhere = new Set<RunEvent>()
+  {
+    let opener: { text: string; part: number } | undefined
+    let ran: { command: string; failed?: true }[] = []
+    let last: RunEvent | undefined
+    const close = (): void => {
+      const text = opener?.text
+      if (last !== undefined && text !== undefined && messageViews.some(view => answeredElsewhere(view, text, ran))) saidElsewhere.add(last)
+      ran = []
+      last = undefined
+    }
+    for (const e of rows) {
+      const part = parts.partOf.get(e) ?? 0
+      const sent = isPrompt(e) || steeredText(e) !== undefined ? textOf(e) : null
+      if (sent !== null) {
+        close()
+        opener = { text: sent, part }
+        continue
+      }
+      // Woken again after its end, the turn is in a part of its own, which answers nothing.
+      if (opener && part !== opener.part) {
+        close()
+        opener = undefined
+      }
+      for (const step of steps.get(e) ?? []) if (step.type === 'action' && step.detail !== undefined) ran.push({ command: step.whole ?? step.detail, ...(step.output?.failed === true ? { failed: true as const } : {}) })
+      if (textOf(e) !== null) last = e
+    }
+    close()
+  }
   const folds = turnFolds(
     rows,
     e => ({
@@ -461,6 +495,7 @@ export function EventList({
       steps: steps.has(e) || e.kind === 'screen',
       kept: asked.has(e),
       failure: isFailure(e) || stopped.has(e),
+      aside: saidElsewhere.has(e),
     }),
     stillOpen ? parts.live : undefined,
   )
@@ -473,11 +508,15 @@ export function EventList({
   const spans = folds.map(fold => ({ fold, from: fold.part > 0 ? rows.indexOf(fold.first) - 1 : fold.prompt ? rows.indexOf(fold.prompt) : -1, to: rows.indexOf(fold.last) }))
   // The folded turn a place between two rows is in: what stands there (a subagent's row) is behind the turn's line too.
   const foldedAt = (at: number): boolean => spans.some(span => span.from < at && at <= span.to && isFolded(span.fold))
+  /** The commands of the steps behind a fold's line. */
+  const foldCalls = (fold: TurnFold<RunEvent>): ({ type: 'action' } & Call)[] => [...fold.hidden].flatMap(e => (steps.get(e) ?? []).filter((step): step is { type: 'action' } & Call => step.type === 'action'))
   const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
     if (!fold) return null
     const key = foldKey(fold)
+    // Its answer behind the line with the rest, the modules' cards of its steps stand under the line.
+    const cards = fold.aside && isFolded(fold) ? foldCalls(fold) : []
     return (
-      <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className={ROW}>
+      <MessageScrollerItem key={`fold-${key}`} messageId={`fold-${key}`} className={cn(ROW, cards.length > 0 && 'flex-col items-stretch gap-1.5')}>
         <FoldLine
           ms={work.get(fold.prompt ?? cutTurn.find(isPrompt))?.[fold.part]}
           // The turn OpenAgent went on with after it started again continues the one it stopped.
@@ -486,6 +525,7 @@ export function EventList({
           endedAt={fold.last.at}
           onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
         />
+        {cards.length > 0 && <CallCards calls={cards} answer />}
       </MessageScrollerItem>
     )
   }
@@ -494,8 +534,8 @@ export function EventList({
   // turn made (a design) stays in sight with the answer, one click from its steps.
   const foldedCalls = new Map<RunEvent, ({ type: 'action' } & Call)[]>()
   for (const fold of folds) {
-    if (!isFolded(fold) || textOf(fold.last) === null) continue
-    const calls = [...fold.hidden].flatMap(e => (steps.get(e) ?? []).filter((step): step is { type: 'action' } & Call => step.type === 'action'))
+    if (!isFolded(fold) || fold.aside || textOf(fold.last) === null) continue
+    const calls = foldCalls(fold)
     if (calls.length > 0) foldedCalls.set(fold.last, calls)
   }
   // The part going on has its line too, counting, where its fold's line will be: under the prompt,

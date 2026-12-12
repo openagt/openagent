@@ -1669,6 +1669,53 @@ describe('EventList finished turns', () => {
     expect(text.indexOf('The session paused for 8s and went on by itself.')).toBeLessThan(text.indexOf('Continued for 3s'))
   })
 
+  test("a turn a module says was answered in its own place (`chat.message`'s `answered`) has its last words behind its line too, the module's cards under the line; any other turn has its answer as ever", () => {
+    const comment = 'Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder'
+    const answer = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'designs answer 2026-12-11_cart c1 < answer.md', id: `answer-${seconds}` }, at: at(seconds) })
+    const events: RunEvent[] = [
+      prompt(comment, 0),
+      ran('one', 5),
+      answer(8),
+      said('The total is bolder now.', 10),
+      settled(11),
+      // A turn the person asked for in the chat itself: answered in the chat.
+      prompt('and the header?', 20),
+      ran('two', 25),
+      said('The header is next.', 30),
+      settled(31),
+      // A comment the agent did not answer in its thread: what it said in the chat is all there is.
+      prompt(comment, 40),
+      ran('three', 45),
+      said('I could not find that board.', 50),
+      settled(51),
+    ]
+    const Row = () => <p>Asked in Cart</p>
+    const Card = ({ calls }: { calls: readonly { command: string }[] }) => <p>Card of {calls.length} calls</p>
+    const sent = (text: string) => text.startsWith('Ana commented on the design')
+    const modules = mountedOf({
+      views: {
+        'chat.message': [{ place: 'chat.message', id: 'designs', sent, answered: (_text, calls) => calls.some(call => call.command.startsWith('designs answer')), View: Row, package: '@openagt/designs', projects: ['p1'] }],
+        'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }],
+      },
+    })
+    rendered(
+      <ModulesContext.Provider value={modules}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+          <EventList events={events} stick={false} projectId="p1" />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getAllByText('Asked in Cart')).toHaveLength(2)
+    expect(screen.queryByText('The total is bolder now.'), 'said in the thread already').toBeNull()
+    expect(screen.getByText('The header is next.')).toBeTruthy()
+    expect(screen.getByText('I could not find that board.')).toBeTruthy()
+    // What the turn made stays in sight, under its line; its words are one click away, never gone.
+    const lines = screen.getAllByRole('button', { name: /^Worked for/ })
+    expect(lines[0]!.closest('[data-message-id]')!.textContent).toContain('Card of 1 calls')
+    fireEvent.click(lines[0]!)
+    expect(screen.getByText('The total is bolder now.')).toBeTruthy()
+  })
+
   test('its steps and what the agent wrote on the way are behind one line, which says how long it worked and opens them', () => {
     render(<EventList events={turn} stick={false} />)
     expect(screen.getByText('All done.')).toBeTruthy()
