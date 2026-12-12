@@ -285,7 +285,7 @@ test("the commits an update brought, newest first, each linked on GitHub to the 
   }
 })
 
-test('Settings lists the last commits up to what runs, then, once a newer main is out, those coming in it; all of them on GitHub; each, and what runs, by its place under main', async () => {
+test('Settings lists the last commits up to what runs, then, once a newer main is out, those coming in it; all of them on GitHub; each, and what runs, by its place under main; what runs linked to its commit, and main’s commits as where the newest is', async () => {
   const { root, home, push } = await repos()
   try {
     git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
@@ -293,11 +293,11 @@ test('Settings lists the last commits up to what runs, then, once a newer main i
     const first = git(home, 'rev-parse', 'HEAD')
     const update = updater({ source: checkoutSource({ home, running: home }) })
     const recent = await update.list()
+    const commits = 'https://github.com/openagt/openagent/commits/main'
     assert.deepEqual(
-      { ...recent, running: [recent.running.id, recent.running.name], changes: recent.changes.map(change => change.id) },
-      { running: [first, 'main'], coming: false, changes: [first], all: 'https://github.com/openagt/openagent/commits/main' },
+      { ...recent, running: [recent.running.id, recent.running.name, recent.running.url], changes: recent.changes.map(change => change.id) },
+      { running: [first, 'main', `https://github.com/openagt/openagent/commit/${first}`], coming: false, changes: [first], all: commits, newest: commits },
     )
-    assert.equal(recent.running, recent.changes[0])
     const second = push('second')
     const third = push('third')
     git(home, 'remote', 'set-url', 'origin', origin)
@@ -314,6 +314,7 @@ test('Settings lists the last commits up to what runs, then, once a newer main i
           ['main~1', 'second'],
         ],
         all: `https://github.com/openagt/openagent/compare/${first}...${third}`,
+        newest: commits,
       },
     )
     assert.ok(coming.running.at, 'when what runs landed')

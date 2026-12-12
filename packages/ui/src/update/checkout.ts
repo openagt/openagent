@@ -202,6 +202,10 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
       if (at === undefined) return undefined
       return from !== undefined && to !== undefined ? `${at}/compare/${from}...${to}` : `${at}/commits/${MAIN}`
     },
+    async page(id) {
+      const at = await repo()
+      return at !== undefined && COMMIT.test(id) ? `${at}/commit/${id}` : undefined
+    },
   }
 }
 

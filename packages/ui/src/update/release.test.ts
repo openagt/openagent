@@ -132,23 +132,25 @@ test('the next update keeps the release that runs and drops the older ones; an i
   }
 })
 
-test('Settings lists the last releases up to what runs, then those coming in the update, each with its commit’s title, linked; all of them on npm; what runs with when it was released, either way', async () => {
+test('Settings lists the last releases up to what runs, then those coming in the update, each with its commit’s title, linked; all of them on npm; what runs with when it was released, either way, linked to npm’s releases', async () => {
   const { root, home, env } = await install()
   try {
     const update = updater({ source: source(home, env) })
     const all = 'https://www.npmjs.com/package/@openagt/dashboard?activeTab=versions'
     const five = { id: '0.69.5', at: '2026-12-11T04:38:50.901Z', title: 'Five (#5)', url: 'https://github.com/openagt/openagent/pull/5' }
     assert.deepEqual(await update.list(), {
-      running: five,
+      running: { ...five, url: all },
       coming: false,
       changes: [five, { id: '0.69.4', at: '2026-12-10T04:00:00.000Z' }],
       all,
+      newest: all,
     })
     await update.check()
     const coming = await update.list()
     assert.deepEqual(coming.changes.map(change => change.id), ['0.69.7', '0.69.6'])
     assert.equal(coming.coming, true)
-    assert.deepEqual(coming.running, five)
+    assert.deepEqual(coming.running, { ...five, url: all })
+    assert.equal(coming.newest, all)
     assert.deepEqual((await update.changes('0.69.5', '0.69.6')).map(change => change.title), ['Six (#6)'])
     assert.deepEqual(await update.changes('--all', '0.69.6'), [])
   } finally {

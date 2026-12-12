@@ -29,8 +29,9 @@ import { RowUpdateMark } from './UpdateMark.js'
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
-// where it stands, with what runs and when it was released (#2753), and the one press that fits
-// (Check again, Update now, Try again), Check again over how long ago it last looked; under it, rows say where updates
+// where it stands ("Update to main", linked to where it is read), what runs, when it was released and
+// how far behind it is (#2753), and the one press that fits (Check again, Update now, Try again),
+// Check again over how long ago it last looked; under it, rows say where updates
 // come from and the owner's "Update automatically"; last, the latest updates, or those coming in the
 // one out. A commit of main is named by its place under main's newest (`main~3`). The page looks for
 // an update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
@@ -157,7 +158,7 @@ interface Status {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   tone: string
   spin?: boolean
-  title: string
+  title: ReactNode
   line?: ReactNode
   press?: 'check' | 'update' | 'retry'
   checked?: string
@@ -169,17 +170,39 @@ function nameOf(id: string, list: UpdateList | null | undefined): string {
   return known?.name ?? shortId(id)
 }
 
-/** What runs, as the card says it: "main~3 (released 22m ago)", "0.69.7 (released 2d ago)". */
-function Runs({ running }: { running: UpdateChange }) {
+/** A commit (in mono) or a release, linked to where it is read once that is known. */
+function Linked({ href, mono, children }: { href: string | undefined; mono: boolean; children: string }) {
+  if (href === undefined) return <span className={cn(mono && 'font-mono')}>{children}</span>
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={cn('hover:underline', mono && 'font-mono')}>
+      {children}
+    </a>
+  )
+}
+
+/** What runs, as the card says it, linked to its page: "Currently using main~3 (released 4h ago, 3 versions behind)", "Currently using 0.69.7 (released 2d ago)". */
+function Runs({ running, main, behind }: { running: UpdateChange; main: boolean; behind?: number }) {
+  const age = running.at !== undefined && (
+    <>
+      {'released '}
+      <time dateTime={running.at} title={formatDateTime(running.at)}>
+        {formatRelative(running.at)}
+      </time>
+    </>
+  )
+  const lag = behind !== undefined && behind > 0 && `${behind} ${behind === 1 ? 'version' : 'versions'} behind`
   return (
     <>
-      <span className="font-mono">{running.name ?? shortId(running.id)}</span>
-      {running.at !== undefined && (
+      {'Currently using '}
+      <Linked href={running.url} mono={main}>
+        {running.name ?? shortId(running.id)}
+      </Linked>
+      {(age || lag) && (
         <>
-          {' (released '}
-          <time dateTime={running.at} title={formatDateTime(running.at)}>
-            {formatRelative(running.at)}
-          </time>
+          {' ('}
+          {age}
+          {age && lag && ', '}
+          {lag}
           {')'}
         </>
       )}
@@ -192,7 +215,7 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
   const { state } = update
   const main = update.from === 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = list ? <Runs running={list.running} /> : undefined
+  const runs = list ? <Runs running={list.running} main={main} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
   if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…' }
   switch (state.step) {
     case 'idle':
@@ -203,7 +226,14 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
       return {
         icon: CircleArrowUp,
         tone: 'text-info',
-        title: main ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} on main` : `OpenAgent ${state.to} is out`,
+        title: (
+          <>
+            {'Update to '}
+            <Linked href={list?.newest} mono={main}>
+              {main ? 'main' : state.to}
+            </Linked>
+          </>
+        ),
         line: runs,
         press: 'update',
         checked: state.at,

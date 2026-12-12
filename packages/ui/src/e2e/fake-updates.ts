@@ -17,6 +17,9 @@ export const DEMO_UPDATES_ENV = 'DEMO_UPDATES'
 
 const REPO = 'https://github.com/openagt/openagent'
 
+/** npm's list of the package's releases. */
+const VERSIONS_PAGE = 'https://www.npmjs.com/package/@openagt/dashboard?activeTab=versions'
+
 /** OpenAgent's last commits, newest first, as the demo's main has them. */
 const TITLES = [
   "A box open in two tabs follows the other's draft while it still shows what that one kept (#2729)",
@@ -68,7 +71,7 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
     drop: async () => {},
     changes: async (older, newer, max) => (ids.includes(older) && ids.includes(newer) ? between(older, newer).slice(0, max) : []),
     recent: async (to, max) => (ids.includes(to) ? changes.slice(ids.indexOf(to), ids.indexOf(to) + max) : []),
-    all: async (older, newer) =>
-      from === 'npm' ? 'https://www.npmjs.com/package/@openagt/dashboard?activeTab=versions' : older !== undefined && newer !== undefined ? `${REPO}/compare/${older}...${newer}` : `${REPO}/commits/main`,
+    all: async (older, newer) => (from === 'npm' ? VERSIONS_PAGE : older !== undefined && newer !== undefined ? `${REPO}/compare/${older}...${newer}` : `${REPO}/commits/main`),
+    page: async id => (from === 'npm' ? VERSIONS_PAGE : `${REPO}/commit/${id}`),
   }
 }

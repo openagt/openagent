@@ -131,6 +131,8 @@ export function releaseSource(opts: ReleaseSourceOptions): UpdateSource {
   const name = opts.running.name
   const releases = releasesOf(opts.home, opts.env)
   const repo = repoOf(packageIn(opts.running.dir)?.repository)
+  /** npm's list of the package's releases, the newest first. */
+  const versions = `https://www.npmjs.com/package/${name}?activeTab=versions`
   /** The last document read: the lists read it rather than ask npm again. */
   let read: Packument | undefined
   /** The titles read, by version: a release never changes. */
@@ -209,6 +211,7 @@ export function releaseSource(opts: ReleaseSourceOptions): UpdateSource {
       if (!doc) return []
       return said(doc, released(doc).filter(version => compareVersions(version, to) <= 0).reverse().slice(0, max))
     },
-    all: async () => `https://www.npmjs.com/package/${name}?activeTab=versions`,
+    all: async () => versions,
+    page: async () => versions,
   }
 }
