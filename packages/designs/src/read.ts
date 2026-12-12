@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DESIGN_FILE, DESIGNS_DIR, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, parseDesign, type DesignRead } from './design.js'
+import { DESIGN_FILE, DESIGNS_DIR, DesignError, isBoardFile, isDesignFolder, madeOf, MAX_BOARD_BYTES, parseDesign, type DesignRead } from './design.js'
 import { owed, type Comment } from './thread.js'
 
 // The designs of a project, read from its data (`data`, the project's directory in the person's
@@ -36,10 +36,14 @@ export async function readDesign(data: string, folder: string): Promise<DesignRe
   }
 }
 
-/** Every design of the project, the newest folder first: a folder's name starts with its date. */
+/**
+ * Every design of the project, the newest first: by when it was made, to the second (two of one day
+ * are told apart by their time, not their names); one with no design.json yet by its folder's date.
+ */
 export async function readDesigns(data: string): Promise<DesignRead[]> {
-  const folders = (await readdir(join(data, DESIGNS_DIR)).catch((): string[] => [])).filter(isDesignFolder).sort().reverse()
-  return Promise.all(folders.map(folder => readDesign(data, folder)))
+  const folders = (await readdir(join(data, DESIGNS_DIR)).catch((): string[] => [])).filter(isDesignFolder)
+  const designs = await Promise.all(folders.map(folder => readDesign(data, folder)))
+  return designs.sort((a, b) => madeOf(b).localeCompare(madeOf(a)) || b.folder.localeCompare(a.folder))
 }
 
 /** Whether design `folder` is there: its design.json, or a board of it, written. */

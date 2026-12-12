@@ -258,3 +258,6 @@ export interface DesignRead {
   /** How many comments it has, and how many of its asks wait on the agent. */
   comments?: { all: number; owed: number }
 }
+
+/** When a design was made, as its design.json says; one with none yet, its folder's date: what the newest first are sorted by. */
+export const madeOf = (read: DesignRead): string => read.design?.made ?? read.folder.slice(0, 10)

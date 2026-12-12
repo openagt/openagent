@@ -128,3 +128,26 @@ test('an ask goes to the session that made the design, waking it, a picture with
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('designs of one day come newest first by when each was made, not by their names: a session\'s tab shows the last one it made', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-order-')))
+  try {
+    await git(['init', '-q', '-b', 'main'], root)
+    const data = join(await projectDataDir(root), 'designs')
+    const made = async (folder: string, at: string) => {
+      await mkdir(join(data, folder), { recursive: true })
+      await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: folder, session: 's1', made: at, boards: [{ file: 'a.html' }] }))
+    }
+    // As a session made them: the plain one first, then two more, whose names sort before it.
+    await made('2026-12-12_simple-landing-page', '2026-12-12T02:32:00.000Z')
+    await made('2026-12-12_landing-page-bolder', '2026-12-12T02:37:00.000Z')
+    await made('2026-12-12_landing-page-from-scratch', '2026-12-12T02:47:00.000Z')
+    await made('2026-12-11_yesterday', '2026-12-11T20:00:00.000Z')
+    const host = rpcHost({ root, settings: memorySettings() })
+    const newest = ['2026-12-12_landing-page-from-scratch', '2026-12-12_landing-page-bolder', '2026-12-12_simple-landing-page', '2026-12-11_yesterday']
+    assert.deepEqual((await list(host, {})).map(each => each.folder), newest)
+    assert.deepEqual((await session(host, { agentId: 's1' })).map(each => each.folder), newest)
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
