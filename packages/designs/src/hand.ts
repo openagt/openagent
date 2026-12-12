@@ -1,4 +1,5 @@
-import { parse, type DefaultTreeAdapterMap } from 'parse5'
+import { parse, parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5'
+import { INLINE_TAGS } from './bridge.js'
 import { DesignError } from './design.js'
 
 // An edit a person made in a board by hand, written into the board's HTML file: the same file the
@@ -10,6 +11,12 @@ import { DesignError } from './design.js'
 // The page names the element as it stands in the page drawn, which the board's own scripts may
 // have changed since. So the element found in the file must be the one meant: the same tag, saying
 // the same words. Else nothing is written, and the person is told to ask the agent.
+//
+// Words typed over are written as words alone, or, where the element holds a line of words with
+// things set among them (a break, a word stressed, a link, an icon), as that line: what the page
+// sends of it is read as a browser reads it and written again with nothing but a line's own
+// elements in it, no script and no handler. An element that holds anything else, or a handler of
+// the board's own, is not typed over: it would lose it.
 
 type Node = DefaultTreeAdapterMap['childNode']
 type Element = DefaultTreeAdapterMap['element']
@@ -24,8 +31,12 @@ export interface HandTarget {
   said: string
 }
 
-/** One edit by hand: an element's words, its own CSS (its `style`), its place among the children of its parent, or a link's address (its `href`). */
-export type HandEdit = { kind: 'words'; text: string } | { kind: 'style'; css: string } | { kind: 'move'; to: number } | { kind: 'link'; href: string }
+/**
+ * One edit by hand: an element's words, alone (`text`) or as a line with what is set among them
+ * (`html`); its own CSS (its `style`); its place among the children of its parent; or a link's
+ * address (its `href`).
+ */
+export type HandEdit = { kind: 'words'; text: string } | { kind: 'words'; html: string } | { kind: 'style'; css: string } | { kind: 'move'; to: number } | { kind: 'link'; href: string }
 
 /** How much of an element's words tell it from another. */
 export const SAID_LENGTH = 300
@@ -48,6 +59,7 @@ const escapeAttr = (text: string): string => text.replace(/&/g, '&amp;').replace
 export function handEditOf(value: unknown): HandEdit | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const raw = value as Record<string, unknown>
+  if (raw['kind'] === 'words' && typeof raw['html'] === 'string' && raw['html'].length <= MAX_EDIT) return { kind: 'words', html: raw['html'] }
   if (raw['kind'] === 'words' && typeof raw['text'] === 'string' && raw['text'].length <= MAX_EDIT) return { kind: 'words', text: raw['text'] }
   if (raw['kind'] === 'style' && typeof raw['css'] === 'string' && raw['css'].length <= MAX_EDIT) return { kind: 'style', css: raw['css'] }
   if (raw['kind'] === 'move' && typeof raw['to'] === 'number' && Number.isInteger(raw['to']) && raw['to'] >= 0) return { kind: 'move', to: raw['to'] }
@@ -91,10 +103,13 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
   const { element, parent } = find(html, target)
   const at = element.sourceCodeLocation!
   if (edit.kind === 'words') {
-    // Words are changed where an element holds words alone: one with elements in it would lose them.
-    if (elements(element).some(each => each.tagName !== 'br')) throw new DesignError('This element holds more than words: double-click deeper, to the words themselves.')
-    const text = edit.text.split('\n').map(escapeText).join('<br>')
-    return html.slice(0, at.startTag!.endOffset) + text + html.slice(at.endTag ? at.endTag.startOffset : at.endOffset)
+    const MORE = 'This element holds more than words: double-click deeper, to the words themselves.'
+    // Words alone are changed where an element holds words alone: one with elements in it would lose them.
+    if ('text' in edit && elements(element).some(each => each.tagName !== 'br')) throw new DesignError(MORE)
+    // A line of words, where it holds nothing but a line's own: anything else in it, or a handler of the board's, would be lost.
+    if ('html' in edit && !isLine(element)) throw new DesignError(MORE)
+    const inner = 'html' in edit ? lineOf(edit.html) : edit.text.split('\n').map(escapeText).join('<br>')
+    return html.slice(0, at.startTag!.endOffset) + inner + html.slice(at.endTag ? at.endTag.startOffset : at.endOffset)
   }
   if (edit.kind === 'style') return withAttribute(html, element, 'style', edit.css.replace(/\s+/g, ' ').trim())
   if (edit.kind === 'link') {
@@ -118,6 +133,41 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
     end = here.endOffset
   })
   return out + html.slice(end)
+}
+
+const INLINE: readonly string[] = INLINE_TAGS
+const SVG = 'http://www.w3.org/2000/svg'
+/** What is never written into a line of words, its content with it: what runs, or draws another page. */
+const NEVER = new Set(['script', 'style', 'iframe', 'object', 'embed', 'template', 'foreignobject', 'set', 'animate', 'animatetransform', 'animatemotion'])
+/** Whether an attribute runs something: a handler, or an address that is a script. */
+const runs = (attr: { name: string; value: string }): boolean => /^on/i.test(attr.name) || /^\s*javascript:/i.test(attr.value.replace(/[\u0000-\u0020]/g, ''))
+/** Whether an element is an icon's own shape: inside an `svg`, not the `svg` itself. */
+const inIcon = (element: Element): boolean => element.namespaceURI === SVG && element.tagName !== 'svg'
+
+/** Whether an element of the file holds a line of words and no more: every element in it one a line holds, or an icon's own shape, none with a handler. */
+function isLine(element: Element): boolean {
+  return elements(element).every(each => !each.attrs.some(attr => /^on/i.test(attr.name)) && (inIcon(each) || INLINE.includes(each.tagName)) && isLine(each))
+}
+
+/**
+ * A line of words as a page sent it, safe to write into a board's file: read as a browser reads
+ * it, then written again with a line's own elements alone. Any other element is taken out, its
+ * words staying; what runs is taken out whole, and so is every handler and every address that is a script.
+ */
+export function lineOf(html: string): string {
+  const clean = (parent: { childNodes: Node[] }): void => {
+    parent.childNodes = parent.childNodes.flatMap((node): Node[] => {
+      if (!isElement(node)) return node.nodeName === '#text' ? [node] : []
+      if (NEVER.has(node.tagName.toLowerCase())) return []
+      clean(node)
+      if (!inIcon(node) && !INLINE.includes(node.tagName)) return node.childNodes
+      node.attrs = node.attrs.filter(attr => !runs(attr) && attr.name !== 'contenteditable')
+      return [node]
+    })
+  }
+  const line = parseFragment(html)
+  clean(line)
+  return serialize(line)
 }
 
 /** A board's HTML with one attribute of an element set, in the place it had, else after the tag's name; an empty value takes it away. */

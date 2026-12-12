@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { DesignError } from './design.js'
-import { handEdit, handEditOf, handTargetOf, type HandTarget } from './hand.js'
+import { handEdit, handEditOf, handTargetOf, lineOf, type HandTarget } from './hand.js'
 
 // A board as an agent writes one: its own formatting, a comment, an entity, a list with no closing tags.
 const BOARD = `<!doctype html>
@@ -31,6 +31,26 @@ test("an element's words are changed in the board's file, and nothing else in it
   assert.equal(handEdit(BOARD, { path: [1, 0], tag: 'li', said: 'One' }, { kind: 'words', text: 'First' }), BOARD.replace('<li>One\n    <li>Two', '<li>First<li>Two'))
   // One that holds elements would lose them.
   assert.throws(() => handEdit(BOARD, { path: [1, 1], tag: 'li', said: 'Two bold' }, { kind: 'words', text: 'x' }), /holds more than words/)
+})
+
+test('a line of words is written with what is set among them, and nothing that runs: no script, no handler, no element a line does not hold', () => {
+  const HERO = '<main>\n  <h1 class="hero">Baked before<br>the street <em>wakes up.</em></h1>\n  <a class="btn" href="#menu">See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg></a>\n  <div><p>One</p> two</div>\n  <p>Go <b onclick="go()">now</b></p>\n</main>'
+  const hero: HandTarget = { path: [0, 0], tag: 'h1', said: 'Baked beforethe street wakes up.' }
+  assert.equal(handEdit(HERO, hero, { kind: 'words', html: 'Baked early,<br>while the street <em>sleeps.</em>' }), HERO.replace('Baked before<br>the street <em>wakes up.</em>', 'Baked early,<br>while the street <em>sleeps.</em>'))
+  // An icon among the words stays, its shapes with it.
+  const button: HandTarget = { path: [0, 1], tag: 'a', said: 'See the menu' }
+  assert.equal(handEdit(HERO, button, { kind: 'words', html: 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>' }), HERO.replace('See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg>', 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>'))
+  // Whatever a page sends: what runs is taken out whole, a block is taken out with its words staying, a handler and a script's address go.
+  assert.equal(lineOf('Hi <script>alert(1)</script><em onclick="x()" class="a">there</em><div>and <b>more</b></div><img src=x onerror=alert(1)><a href="java\tscript:alert(1)" title="t">go</a>'), 'Hi <em class="a">there</em>and <b>more</b><a title="t">go</a>')
+  assert.equal(lineOf('<svg onload="x()"><script>x()</script><foreignObject><iframe src="x"></iframe></foreignObject><circle r="2" onclick="x()"></circle><a href="javascript:x()"><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text'), '<svg><circle r="2"></circle><a><path d="M0 0"></path></a></svg>&lt;script&gt; &amp; text')
+  assert.equal(lineOf('<style>*{x:y}</style><iframe src="x"></iframe><span contenteditable="true" style="color: red">x</span>'), '<span style="color: red">x</span>')
+  // An element that holds more than a line, or a handler of the board's own, is not typed over: it would lose it.
+  assert.throws(() => handEdit(HERO, { path: [0, 2], tag: 'div', said: 'One two' }, { kind: 'words', html: 'x' }), /holds more than words/)
+  assert.throws(() => handEdit(HERO, { path: [0, 3], tag: 'p', said: 'Go now' }, { kind: 'words', html: 'Go <b>later</b>' }), /holds more than words/)
+  // Words alone are still not written over a line with things in it: they would be lost.
+  assert.throws(() => handEdit(HERO, hero, { kind: 'words', text: 'x' }), /holds more than words/)
+  assert.deepEqual(handEditOf({ kind: 'words', html: '<em>x</em>', text: 'x' }), { kind: 'words', html: '<em>x</em>' })
+  assert.equal(handEditOf({ kind: 'words', html: 'x'.repeat(20_001) }), undefined)
 })
 
 test("an element's own CSS is written as its style: changed, added, or taken away", () => {

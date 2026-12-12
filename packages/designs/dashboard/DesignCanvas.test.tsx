@@ -962,7 +962,7 @@ describe('a board edited by hand', () => {
       return screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
     }
     const of = (kind: string) => asked.filter(each => each.designs === kind)
-    const say2 = (data: { designs: string; text?: string; path?: number[] }) => {
+    const say2 = (data: { designs: string; text?: string; html?: string; was?: string; path?: number[] }) => {
       if (data.designs === 'words' && data.text !== undefined) words = data.text
       say(data)
     }
@@ -1019,7 +1019,8 @@ describe('a board edited by hand', () => {
   test("a double click on words has them typed over in the board at once, its cover lifted; kept, they are written into the board's file; not kept, nothing is", async () => {
     const { onHand, of, say, cover } = await edited()
     fireEvent.doubleClick(cover(), ON_A)
-    await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1] }]))
+    // From the point double-clicked, in the board's own window.
+    await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1], x: expect.any(Number), y: expect.any(Number) }]))
     expect(of('at').at(-1)).toMatchObject({ edit: true })
     expect(screen.getByText('· Typing: Enter keeps it, Esc does not')).toBeTruthy()
     expect(cover().className).toContain('pointer-events-none')
@@ -1037,13 +1038,18 @@ describe('a board edited by hand', () => {
     // Enter types over the words of the element picked, too.
     fireEvent.keyDown(window, { key: 'Enter' })
     await waitFor(() => expect(of('words')).toHaveLength(2))
-    say({ designs: 'words', path: [0, 0, 1], text: 'All orders' })
+    say({ designs: 'words', path: [0, 0, 1], text: 'All orders', html: 'All orders', was: 'Your orders' })
     // Told to the server as the element was before the words changed, so it is found in the file.
     await waitFor(() => expect(onHand).toHaveBeenCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'Your orders' }, { kind: 'words', text: 'All orders' }))
     // Words of another element than the one picked are no edit of this page's.
-    say({ designs: 'words', path: [0, 5], text: 'Not mine' })
+    say({ designs: 'words', path: [0, 5], text: 'Not mine', html: 'Not mine', was: 'x' })
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(onHand).toHaveBeenCalledTimes(1)
+    // A line with a word stressed among its words is written as the line it is now.
+    fireEvent.keyDown(window, { key: 'Enter' })
+    await waitFor(() => expect(of('words')).toHaveLength(3))
+    say({ designs: 'words', path: [0, 0, 1], html: 'All <em>orders</em>', was: 'All orders' })
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'words', html: 'All <em>orders</em>' }))
   })
 
   test("the panel's Properties set the element's CSS on the board at once, and it is written once the person rests; its Code tab sets all of it", async () => {
@@ -1110,7 +1116,7 @@ describe('a board edited by hand', () => {
   const typeOver = async ({ say, cover }: Awaited<ReturnType<typeof edited>>) => {
     fireEvent.doubleClick(cover(), ON_A)
     await screen.findByText(/Typing:/)
-    say({ designs: 'words', path: [0, 0, 1], text: 'All orders' })
+    say({ designs: 'words', path: [0, 0, 1], text: 'All orders', html: 'All orders', was: 'Your orders' })
   }
 
   test("the board is not drawn again for this page's own edits, whichever of them the page reads, and is for anyone else's", async () => {

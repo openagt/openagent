@@ -641,16 +641,16 @@ export function DesignCanvas({
     setPicked({ file, ...(found ? { element: found.element, ...(found.hand ? { hand: found.hand } : {}) } : {}), at: toBoard(where, point) })
     setSelectedMark(null)
     setHint(null)
-    if (found?.edit && found.hand) typeOver(file, found.hand)
+    if (found?.edit && found.hand) typeOver(file, found.hand, toWindow(where, point))
   }
-  /** Have the words of an element picked typed over in its board: its cover lifted meanwhile. */
-  const typeOver = (file: string, of: Hand) => {
+  /** Have the words of an element picked typed over in its board, from the point double-clicked if there is one: its cover lifted meanwhile. */
+  const typeOver = (file: string, of: Hand, at?: Point) => {
     if (!onHand || !of.words) return
     // Nothing under the pointer is asked of the board, or outlined, while it is typed in.
     asking.current++
     setHover(null)
     setTyping(file)
-    links.current.get(file)?.typeWords(of.path)
+    links.current.get(file)?.typeWords(of.path, at)
   }
   /** Pick the element at a path of a board's, as it is now; none picked where there is none. */
   const pickPath = async (file: string, path: number[]) => {
@@ -695,13 +695,14 @@ export function DesignCanvas({
     if (now?.hand && pickedNow.current?.file === file && pickedNow.current.hand?.path.join() === was.hand.path.join()) repick(file, now)
   }
   /** The board is done with the words typed over: kept, they are written into its file. */
-  const typed = async (file: string, path: number[], text: string | undefined) => {
+  const typed = async (file: string, path: number[], kept: { text?: string; html: string } | undefined) => {
     setTyping(null)
     // The keys are the canvas's again (Escape, the tools'), not the board's the words were typed in.
     if (document.activeElement instanceof HTMLIFrameElement && box.current?.contains(document.activeElement)) document.activeElement.blur()
     const was = pickedNow.current
-    if (text === undefined || was?.file !== file || !was.hand || was.hand.path.join() !== path.join()) return
-    write(file, was.hand, { kind: 'words', text })
+    if (kept === undefined || was?.file !== file || !was.hand || was.hand.path.join() !== path.join()) return
+    // Words alone are written as words; a line with things set among them, as the line it is now.
+    write(file, was.hand, kept.text !== undefined ? { kind: 'words', text: kept.text } : { kind: 'words', html: kept.html })
     repick(file, await links.current.get(file)?.element(path))
   }
   // The CSS of the element picked, set from its panel: shown on the board at once, written once
@@ -997,7 +998,7 @@ export function DesignCanvas({
       // The board drawn again, or laid out anew: what is picked is read as it is now.
       void refresh(file)
     }
-    else if (said.designs === 'words') void typed(file, said.path, said.text)
+    else if (said.designs === 'words') void typed(file, said.path, said.html !== undefined ? { html: said.html, ...(said.text !== undefined ? { text: said.text } : {}) } : undefined)
   }
   const linkOf = (file: string) => (link: BoardLink | null) => {
     if (link) return void links.current.set(file, link)
