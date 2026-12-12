@@ -218,6 +218,16 @@ function ranCommand(call: ToolCall, detail: string | undefined): string | undefi
  * printed, grey; a call that failed says its exit code when it has one.
  */
 function CallDetail(sent: Call) {
+  const pictures = useStepImages(sent.output?.images ?? [])
+  return (
+    <>
+      <CallGiven {...sent} />
+      {pictures.length > 0 && <StepPictures pictures={pictures} />}
+    </>
+  )
+}
+
+function CallGiven(sent: Call) {
   const { call: given, reading, failed } = useWholeCall(sent)
   const { whole, output } = given
   const call = callOf(useContext(RunCalls), given)
@@ -562,7 +572,6 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
   const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
-  const pictures = useStepImages(stepsImages(calls))
   if (shown.length === 0) return null
   if (calls.length === 0 || (shown.length === 1 && shown[0]!.type === 'thought')) {
     return (
@@ -609,7 +618,6 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
             {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
           </div>
         ))}
-      {pictures.length > 0 && <StepPictures pictures={pictures} />}
       <CallCards calls={calls} />
     </div>
   )
@@ -685,7 +693,7 @@ interface StepImage {
 }
 
 /**
- * The images the calls read or made, each once, from this computer's store, as the agent saw them:
+ * The images a call read or made, each once, from this computer's store, as the agent saw them:
  * a file edited since is still the image it was. None where no module keeps images.
  */
 function useStepImages(images: readonly KeptImage[]): StepImage[] {
@@ -703,17 +711,6 @@ function useStepImages(images: readonly KeptImage[]): StepImage[] {
     const opens = openFile && path !== undefined && inFilesPane(path, checkout) ? { openFile: () => openFile(path) } : {}
     return [{ name: image.name, src: store.option.src(image.name), label, ...opens }]
   })
-}
-
-/** The images the calls of a stretch of steps read or made, small at the end of the line that stands for it: a turn folded to its line. */
-export function CallImages({ images }: { images: readonly KeptImage[] }) {
-  const pictures = useStepImages(images)
-  return pictures.length > 0 ? <StepImages pictures={pictures} /> : null
-}
-
-/** The images the calls among `steps` read or made, the newest last. */
-export function stepsImages(steps: readonly ToolStep[]): KeptImage[] {
-  return steps.flatMap(step => (step.type === 'action' ? (step.output?.images ?? []) : []))
 }
 
 /**
@@ -735,13 +732,14 @@ export function StepPictureViewer({ children }: { children: ReactNode }) {
 }
 
 /**
- * The images the steps of a row read or made, under it, as T3 Code shows one: each 230px wide at
- * most, the newest last. A click shows one large, its file's name under it.
+ * The images a call read or made, under it once it is opened: the agent's own looks, which the
+ * chat shows only there (an image meant for the person, the agent names in its message). Each
+ * 230px wide at most, the newest last. A click shows one large, its file's name under it.
  */
 function StepPictures({ pictures }: { pictures: readonly StepImage[] }) {
   const show = useContext(ShowStepPicture)
   return (
-    <ul aria-label="Images" className="mt-1 mb-2 flex flex-wrap gap-2 pl-6.5">
+    <ul aria-label="Images" className="mb-3 ml-0.5 flex flex-wrap gap-2">
       {pictures.map(picture => (
         <StepPicture key={picture.name} picture={picture} onOpen={() => show(picture)} />
       ))}
@@ -760,31 +758,5 @@ function StepPicture({ picture, onOpen }: { picture: StepImage; onOpen: () => vo
         <img src={picture.src} alt={picture.label} draggable={false} onError={() => setBroken(true)} className="block max-h-80 w-auto max-w-full rounded-lg bg-white object-contain ring-1 ring-hairline" />
       </button>
     </li>
-  )
-}
-
-/**
- * The images the steps of a folded turn read or made, as Claude Code on the web shows one: small,
- * at its line's end, the newest last. A click shows one large, its file's name under it.
- */
-function StepImages({ pictures }: { pictures: readonly StepImage[] }) {
-  const show = useContext(ShowStepPicture)
-  return (
-    <span role="group" aria-label="Images" className="-my-1 flex items-center gap-1">
-      {pictures.map(picture => (
-        <StepThumbnail key={picture.name} picture={picture} onOpen={() => show(picture)} />
-      ))}
-    </span>
-  )
-}
-
-function StepThumbnail({ picture, onOpen }: { picture: StepImage; onOpen: () => void }) {
-  const [broken, setBroken] = useState(false)
-  // One this computer no longer keeps (a record from another computer) is no thumbnail.
-  if (broken) return null
-  return (
-    <button type="button" title={picture.label} aria-label={`Open ${picture.label}`} onClick={onOpen} className="focus-ring size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md bg-white ring-1 ring-hairline">
-      <img src={picture.src} alt="" draggable={false} onError={() => setBroken(true)} className="size-full object-cover" />
-    </button>
   )
 }

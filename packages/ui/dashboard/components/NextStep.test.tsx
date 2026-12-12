@@ -39,8 +39,9 @@ const Rows = () => (
 )
 const rows: MountedView<'chat.work'> = { place: 'chat.work', id: 'rows', View: Rows, package: '@openagt/git-branches', projects: ['p1'] }
 /** The session's pull requests as the git host's module labels them: a link each, with its address. */
-const Labels = ({ prs }: UiChatLabelsProps) => (
+const Labels = ({ prs, working }: UiChatLabelsProps) => (
   <>
+    {prs.length === 0 && working && <span>reading the requests</span>}
     {prs.map(pr => (
       <a key={pr.url} href={pr.url} data-pr-url={pr.url}>{`#${pr.number}`}</a>
     ))}
@@ -81,6 +82,15 @@ describe("the next step's label, under the message box", () => {
     steps = { 'test-project': undefined }
     render(draw())
     expect(label().childElementCount).toBe(0)
+  })
+
+  test("while the session works with no pull request yet, the git host's labels are drawn all the same, to read its requests and find one it opens", () => {
+    steps = { 'oa-newuser': 'Commit' }
+    render(draw({ ...work, working: true, ended: false }))
+    expect(screen.getByText('reading the requests')).toBeTruthy()
+    cleanup()
+    render(draw())
+    expect(screen.queryByText('reading the requests')).toBeNull()
   })
 
   test("with pull requests it is their labels, as the git host's module draws them, and no step's words", () => {

@@ -15,7 +15,8 @@ import { choicesOf, DESIGN_FILE, DesignError, designFileAt, designFolderAt, desi
 import { describeInRequest, type PictureOf, type RequestNote } from './pr.js'
 import { shootBoard } from './picture.js'
 import { isThere, readDesign, readDesignFile, readDesigns } from './read.js'
-import { owed } from './thread.js'
+import { asksOf, owed } from './thread.js'
+import { isKept, keepBoards, keptIn } from './undo.js'
 import { completeDesign, designIn, markBuilt, pickBoard, writeDesignFile } from './write.js'
 
 /**
@@ -99,7 +100,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       if (Buffer.byteLength(content) > MAX_BOARD_BYTES) throw new Refused({ ok: false, reason: 'too-big', path }, `a board weighs ${MAX_BOARD_BYTES / 1024 / 1024} MB at most: put its pictures in it as SVG, small`)
       // A board a person changed by hand is not written over from the copy the agent has, which is without their changes.
       const written = await write(ctx, async data => ((await boardsByHand(data, named.folder)).includes(named.file) ? false : (await writeDesignFile(data, named.folder, named.file, content), true)))
-      if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed by hand since you wrote it: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
+      if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it, by hand or by an undo: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
       return { ok: true, file: path }
     }
     let put: unknown
@@ -191,17 +192,21 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
   async answer(args, ctx) {
     const { positionals } = parseCommandArgs(args, {}, 2)
     const folder = folderArg(positionals[0]!)
-    const text = (await ctx.io.stdin()).trim()
+    const text = plainText((await ctx.io.stdin()).trim())
     if (text === '') throw new Refused({ ok: false, reason: 'no-text' }, 'the answer is read from stdin: say what you changed')
     const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
     const comment = await write(ctx, async data => {
       const read = await readDesign(data, folder)
-      return changeComment(data, folder, positionals[1]!, comment => {
+      const answered = await changeComment(data, folder, positionals[1]!, comment => {
         // The boards written since the person last spoke in the thread: what the agent changed for it.
         const asked = Date.parse(comment.replies.filter(reply => !reply.agent).at(-1)?.at ?? comment.made)
         const changed = Object.entries(read.written).filter(([, stamp]) => Number(stamp.split(':')[0]) > asked).map(([file]) => file)
         return { ...comment, replies: [...comment.replies, { by: { name: 'Agent', ...(session !== undefined ? { session } : {}) }, at: new Date().toISOString(), text, agent: true as const, ...(changed.length > 0 ? { changed } : {}) }] }
       }).catch(err => (err instanceof DesignError ? err : Promise.reject(err)))
+      // The boards as the answer leaves them, beside those kept before its ask: what its Undo takes out.
+      const kept = answered instanceof DesignError ? undefined : asksOf(answered).at(-1)?.kept
+      if (isKept(kept)) await keepBoards(data, folder, keptIn(kept, 'after'))
+      return answered
     })
     if (comment instanceof DesignError) throw new Refused({ ok: false, reason: 'no-comment', folder, comment: positionals[1] }, comment.message)
     return { ok: true, folder, comment }
@@ -223,6 +228,9 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     return { ok: true, folder, design, request }
   },
 }
+
+/** An answer as a thread shows it, plain: without the marks of bold, italics and code it would show as they are typed. */
+export const plainText = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/`([^`\n]+)`/g, '$1')
 
 /** The project's data, from anywhere in the repository; outside one, the not-a-repo refusal. */
 async function dataOf({ io, git }: Ctx): Promise<string> {

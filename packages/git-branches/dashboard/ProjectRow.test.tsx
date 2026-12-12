@@ -76,12 +76,25 @@ describe('while the agent works', () => {
     expect(row()!.getAttribute('aria-label')).toBe('shop: its work')
     expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-y')
     expect(call).toHaveBeenCalledWith('p1', 'worktree', { agentId: `${id}-b` })
-    // No branch is read while the run is still writing it.
-    expect(reads('handoff')).toHaveLength(0)
     worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: false } }
     rerender(<ProjectRow {...props({ ...WORKING, agentId: `${id}-b` })} />)
     await settle()
     expect(row()).toBeTruthy()
+  })
+
+  test('the row comes once it pushed commits, its checkout clean and no pull request yet, saying what they hold; commits not pushed bring none', async () => {
+    worktree = { branch: 'agent-add-hello2', checkout: { path: '/w', dirty: false } }
+    handoff = { ...PUSHED, pushed: false }
+    const first = draw(WORKING)
+    await waitFor(() => expect(reads('handoff')).toHaveLength(1))
+    await settle()
+    expect(row()).toBeNull()
+    first.unmount()
+    handoff = PUSHED
+    draw({ ...WORKING, agentId: `${id}-b` })
+    await waitFor(() => expect(row()).toBeTruthy())
+    expect(within(row()!).getByLabelText('1 commit · 1 file · pushed')).toBeTruthy()
+    expect(within(row()!).queryByRole('button', { name: 'Next step' })).toBeNull()
   })
 
   test('a checkout read that comes back with no branch, as one taken while the checkout is removed, leaves the row the branch it said', async () => {

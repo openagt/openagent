@@ -7,8 +7,8 @@ import { MAX_STATE, type PickedElement } from './bridge.js'
 // the last word of its thread. A note is for people, and wakes nobody.
 //
 // Each word a person sends the agent (the ask itself, a reply in its thread, a call for a different
-// try) keeps the boards as they were before it, beside the comments (`kept`): the agent's answer to
-// it can be undone, which puts them back.
+// try) keeps the boards as they were before it, beside the comments (`kept`), and the agent's answer
+// as they were then: that answer can be undone, which takes its change, and only it, out of them.
 
 /** The most marks one comment holds, and points one stroke of the pen. */
 const MAX_MARKS = 60
@@ -65,12 +65,8 @@ export interface Reply {
   kept?: string
   /** A person's call for a different try at the ask: the words are ours, not theirs. */
   rethink?: true
-  /**
-   * The agent's answer, undone: who put the boards back as they were before its ask, and when.
-   * Every answer after it is undone with it; `here` is on the one whose Undo it was, which is the
-   * one that takes the undo back.
-   */
-  undone?: { by: Writer; at: string; here?: true }
+  /** The agent's answer, undone: who took its change out of the boards, and when. Every other change stays. */
+  undone?: { by: Writer; at: string }
 }
 
 /** A comment: the first message of its thread, where it was made, and the replies. */
@@ -94,7 +90,7 @@ export interface Comment {
   picture?: string
   /** The sessions it was sent to, the last one last. */
   sessions?: string[]
-  /** An ask: where the boards are kept as they were before it, a folder beside the comments (`comments/<id>/0`). What Undo puts back. */
+  /** An ask: where the boards are kept as they were before it and when it was answered, a folder beside the comments (`comments/<id>/0`). What Undo takes back. */
   kept?: string
   /** When who wrote it last changed its words. */
   edited?: string

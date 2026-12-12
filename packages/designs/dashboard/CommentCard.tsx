@@ -14,7 +14,7 @@ import { pictureOf, type People } from './lib/people.js'
 // comments panel lists them, and a pin's hover card is one. In the panel, a thread is resolved by
 // its tick (anyone may, and opens it again), and its "…" changes its words (who wrote it) or
 // deletes it (who wrote it, and the team's owner), as claude.ai's canvas has them on a thread.
-// Under each answer of the agent's: Undo, which puts the boards back as they were before its ask,
+// Under each answer of the agent's: Undo, which takes that answer's change, and only it, out of the boards,
 // and on the last one "Rethink this", which asks the agent for a different try.
 
 /** Where a comment stands, in a word and a mark. */

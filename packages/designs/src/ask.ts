@@ -44,8 +44,8 @@ function where(design: Design, comment: Comment): string[] {
  */
 function howToAnswer(folder: string, id: string, byHand: readonly string[]): string {
   return [
-    ...(byHand.length > 0 ? [`Changed by hand since you wrote ${byHand.length === 1 ? 'it' : 'them'}: ${byHand.join(', ')}. Get ${byHand.length === 1 ? 'it' : 'each'} as it is now before you change it (\`designs get ${folder}\`), and keep what they changed.`] : []),
-    `Change the boards it is about with \`designs put\`, then answer in the comment's thread, saying what you changed: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
+    ...(byHand.length > 0 ? [`Changed since you wrote ${byHand.length === 1 ? 'it' : 'them'}, by hand or by an undo: ${byHand.join(', ')}. Get ${byHand.length === 1 ? 'it' : 'each'} as it is now before you change it (\`designs get ${folder}\`), and keep what they changed.`] : []),
+    `Change the boards it is about in place with \`designs put\` (a new board only when they ask for options or a new screen). A question, or words to pick from (titles, names), changes no board: answer it in words. Then answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes, and end your turn with no message of your own: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
   ].join('\n')
 }
 
@@ -78,7 +78,7 @@ export function replyText(design: Design, folder: string, comment: Comment, text
 
 /**
  * What a call for a different try sends the agent: the ask again, what it answered, and whether
- * the boards are back as they were before that answer.
+ * that answer's change is taken out of the boards.
  */
 export function rethinkText(design: Design, folder: string, comment: Comment, asked: { text: string; by: string }, answer: string | undefined, by: string, restored: boolean, picture: string | undefined, byHand: readonly string[] = []): string {
   return [
@@ -90,7 +90,7 @@ export function rethinkText(design: Design, folder: string, comment: Comment, as
     ...(picture !== undefined ? [`Picture: what they saw, the element ringed and what they drew over it, at ${picture}`] : []),
     '',
     ...(answer !== undefined ? ['Your last try, which they did not keep:', '', ...answer.split('\n').map(line => `> ${line}`), ''] : []),
-    `${restored ? 'The boards are back as they were before that try. ' : ''}Try a different way this time, not the same change again.`,
+    `${restored ? 'That try is taken out of the boards. ' : ''}Try a different way this time, not the same change again.`,
     howToAnswer(folder, comment.id, byHand),
   ].join('\n')
 }

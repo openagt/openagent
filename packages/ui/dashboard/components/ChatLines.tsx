@@ -1,11 +1,11 @@
-import type { By, KeptImage } from '@openagt/hooks'
+import type { By } from '@openagt/hooks'
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
 import { actWords } from '../../src/client.js'
 import { formatClock, formatElapsed } from '../lib/format-date.js'
 import type { RowWords } from '../lib/row-words.js'
 import { useNow } from '../lib/use-now.js'
-import { CallImages, OpenChevron } from './ToolCalls.js'
+import { OpenChevron } from './ToolCalls.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 // The chat's lines that are no message: a rule where the session stopped, a row in the chat's own
@@ -107,9 +107,8 @@ export function ScreenRow({ label, onOpen }: { label: string; onOpen?: (() => vo
 /**
  * A finished turn's line, under its prompt, as T3 Code's: how long the agent worked. A click opens
  * the turn: the steps it took and what it wrote on the way. Under the pointer, it says when the turn ended.
- * Folded, the line holds the images its steps read or made, small at its end, as the steps' own rows do.
  */
-export function FoldLine({ ms, continued, open, endedAt, images, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; images: readonly KeptImage[]; onToggle: () => void }) {
+export function FoldLine({ ms, continued, open, endedAt, onToggle }: { ms: number | undefined; /** The part began at a message sent while the agent worked. */ continued: boolean; open: boolean; endedAt: string | undefined; onToggle: () => void }) {
   return (
     <div className="group/fold flex min-w-0 flex-1 items-center border-b border-foreground/5 pb-2 font-sans text-sm text-muted-foreground">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex items-center gap-1 rounded-sm hover:text-foreground">
@@ -122,7 +121,6 @@ export function FoldLine({ ms, continued, open, endedAt, images, onToggle }: { m
             {formatClock(endedAt)}
           </Hovered>
         )}
-        {!open && <CallImages images={images} />}
       </span>
     </div>
   )

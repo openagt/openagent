@@ -15,7 +15,7 @@ test('what an ask, a reply and a call for a different try send the agent is read
   assert.deepEqual(sentAsk(again), { kind: 'rethink', by: 'Sam', title: 'Pay (new)', folder, id: 'cabc12', words: 'Make it green' })
   assert.match(again, /^Sam asked for another try at what Ana commented on the design/)
   assert.match(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /^Ana asked for another try at what they commented/)
-  assert.doesNotMatch(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /back as they were|Your last try/)
+  assert.doesNotMatch(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /taken out of the boards|Your last try/)
 })
 
 test('the boards changed by hand since the agent read them are named in each, before how to answer, and the message is read back the same', () => {
@@ -25,11 +25,19 @@ test('the boards changed by hand since the agent read them are named in each, be
     rethinkText(design, folder, comment, { text: 'Make it green', by: 'Ana' }, 'It is green now', 'Sam', true, undefined, ['a.html', 'b.html']),
   ]
   for (const text of texts) {
-    assert.match(text, /\nChanged by hand since you wrote them: a\.html, b\.html\. Get each as it is now before you change it \(`designs get 2026-12-10_pay`\), and keep what they changed\.\nChange the boards/)
+    assert.match(text, /\nChanged since you wrote them, by hand or by an undo: a\.html, b\.html\. Get each as it is now before you change it \(`designs get 2026-12-10_pay`\), and keep what they changed\.\nChange the boards/)
     assert.equal(sentAsk(text)?.id, 'cabc12')
   }
-  assert.match(askText(design, folder, comment, undefined, ['a.html']), /Changed by hand since you wrote it: a\.html\. Get it as it is now/)
+  assert.match(askText(design, folder, comment, undefined, ['a.html']), /Changed since you wrote it, by hand or by an undo: a\.html\. Get it as it is now/)
   assert.doesNotMatch(askText(design, folder, comment, undefined), /by hand/)
+})
+
+test('each asks for the boards changed in place, a new board only for options or a new screen, words to pick from in words, and one short plain answer in the thread alone', () => {
+  for (const text of [askText(design, folder, comment, undefined), replyText(design, folder, comment, 'Greener', 'Sam'), rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, 'y', 'Sam', true, undefined)]) {
+    assert.match(text, /Change the boards it is about in place with `designs put` \(a new board only when they ask for options or a new screen\)/)
+    assert.match(text, /A question, or words to pick from \(titles, names\), changes no board: answer it in words\./)
+    assert.match(text, /answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes, and end your turn with no message of your own: `designs answer/)
+  }
 })
 
 test('any other message is none of ours, whatever it quotes', () => {
