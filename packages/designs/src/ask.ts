@@ -45,7 +45,7 @@ function where(design: Design, comment: Comment): string[] {
 function howToAnswer(folder: string, id: string, byHand: readonly string[]): string {
   return [
     ...(byHand.length > 0 ? [`Changed since you wrote ${byHand.length === 1 ? 'it' : 'them'}, by hand or by an undo: ${byHand.join(', ')}. Get ${byHand.length === 1 ? 'it' : 'each'} as it is now before you change it (\`designs get ${folder}\`), and keep what they changed.`] : []),
-    `Change the boards it is about with \`designs put\`, then answer in the comment's thread, saying what you changed: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
+    `Change the boards it is about in place with \`designs put\` (a new board only when they ask for options or a new screen), then answer in the comment's thread, saying what you changed: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
   ].join('\n')
 }
 

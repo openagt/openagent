@@ -32,6 +32,12 @@ test('the boards changed by hand since the agent read them are named in each, be
   assert.doesNotMatch(askText(design, folder, comment, undefined), /by hand/)
 })
 
+test('each asks for the boards changed in place, a new board only for options or a new screen', () => {
+  for (const text of [askText(design, folder, comment, undefined), replyText(design, folder, comment, 'Greener', 'Sam'), rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, 'y', 'Sam', true, undefined)]) {
+    assert.match(text, /Change the boards it is about in place with `designs put` \(a new board only when they ask for options or a new screen\)/)
+  }
+})
+
 test('any other message is none of ours, whatever it quotes', () => {
   assert.equal(sentAsk('Make the cart page'), undefined)
   assert.equal(sentAsk('Ana commented on the design "Pay" (2026-12-10_pay):\n\n> x'), undefined, 'no comment named to answer')

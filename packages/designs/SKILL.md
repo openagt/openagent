@@ -22,7 +22,7 @@ designs built <folder> <pr-url>      once the PR building it is open: its body l
 
 Put `design.json` first, then each board as soon as it is written, in its order: the person watches the design fill in. Don't write the boards elsewhere to put them all at the end. To change a design, put again the files that change, `design.json` whole.
 
-One thing asked, one design. When the person asks again for the same thing (another try, bolder, from scratch), change that design: put its boards again, or add boards. Make a new design only for something else.
+One thing asked, one design. Every later ask about it (bolder, another try, start from scratch, dark, a comment on a board) changes the boards it is about in place: put them again under the same file, title and place. Don't keep the old one beside it to compare: an answer's Undo brings it back. Add a board only when the person asks for options ("give me 3 versions") or for a screen the design doesn't have yet. Make a new design only for something else.
 
 ## Make it good
 
