@@ -827,6 +827,30 @@ describe('EventList, the session being set up', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
   })
 
+  test("a picture a module's command made for the agent alone (`chat.call`'s `hides`) is not shown under its row", () => {
+    const look = `${'f'.repeat(64)}.png`
+    const shot = `${'e'.repeat(64)}.png`
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'start', prompt: 'Make the cart page' } },
+      { kind: 'driver', event: { type: 'action', label: 'Read', detail: '/tmp/s/designs-look-2026-12-11_cart-x1/a.png', id: 't1' } },
+      { kind: 'driver', event: { type: 'output', id: 't1', text: '', images: [{ name: look, path: '/tmp/s/designs-look-2026-12-11_cart-x1/a.png' }] } },
+      { kind: 'driver', event: { type: 'action', label: 'Read', detail: '/tmp/shots/page.png', id: 't2' } },
+      { kind: 'driver', event: { type: 'output', id: 't2', text: '', images: [{ name: shot, path: '/tmp/shots/page.png' }] } },
+    ]
+    const Card = () => null
+    const hides = (path: string) => path.includes('/designs-look-')
+    const { modules } = card
+    rendered(
+      <ModulesContext.Provider value={{ ...modules, options: { ...modules.options, 'composer.images': [imageStore()] }, views: { ...modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', hides, View: Card, package: '@openagt/designs', projects: ['p1'] }] } }}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
+          <EventList events={events} working stick={false} />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    const pictures = within(screen.getByRole('list', { name: 'Images' }))
+    expect(pictures.getAllByRole('img').map(img => img.getAttribute('src'))).toEqual([`/_images/${shot}`])
+  })
+
   test('once the agent began the chat has no row for its set-up, as T3 Code has none', () => {
     const { rerender } = render(<EventList events={[prompt, said, { ...prompt }]} setup={setup} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', 'turn:2'])

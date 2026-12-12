@@ -665,9 +665,12 @@ export function ModuleMessage({ text, at, children }: { text: string; at?: strin
 }
 
 /** Whether a module says a message is its own; one that fails to say has none. */
-function claims(sent: (text: string) => boolean, text: string): boolean {
+const claims = (sent: (text: string) => boolean, text: string): boolean => saysSo(() => sent(text))
+
+/** Whether a module's answer to a question is yes; one that fails to answer says no. */
+function saysSo(asked: () => boolean): boolean {
   try {
-    return sent(text) === true
+    return asked() === true
   } catch {
     return false
   }
@@ -686,18 +689,22 @@ interface StepImage {
 
 /**
  * The images the calls read or made, each once, from this computer's store, as the agent saw them:
- * a file edited since is still the image it was. None where no module keeps images.
+ * a file edited since is still the image it was. None where no module keeps images, and none a
+ * module's command made for the agent alone (`chat.call`'s `hides`).
  */
 function useStepImages(images: readonly KeptImage[]): StepImage[] {
   const store = useImageStore()
   const openFile = useContext(OpenFile)
   const checkout = useContext(Checkout)
+  const run = useContext(CallRun)
+  const commands = useViewsAt('chat.call', run?.projectId)
   if (!store) return []
   const seen = new Set<string>()
   return images.flatMap(image => {
     if (seen.has(image.name)) return []
     seen.add(image.name)
     const { path } = image
+    if (path !== undefined && commands.some(command => command.hides !== undefined && saysSo(() => command.hides!(path)))) return []
     const label = path !== undefined ? path.slice(path.lastIndexOf('/') + 1) : 'Image'
     // A file outside the checkout (a screenshot in /tmp) is none of the files the pane shows.
     const opens = openFile && path !== undefined && inFilesPane(path, checkout) ? { openFile: () => openFile(path) } : {}
