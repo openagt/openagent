@@ -67,7 +67,7 @@ describe("a design's comments", () => {
     at: [10, 10],
     element: { label: 'button · Pay', selector: 'button#pay', rect: { x: 0, y: 0, w: 10, h: 10 } },
     marks: [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [20, 20] }],
-    by: { name: 'Ana Lee' },
+    by: { name: 'Ana Lee', email: 'ana@example.com' },
     made: '2026-12-12T10:00:00.000Z',
     text: 'Make the button green',
     sessions: ['run-1'],
@@ -86,6 +86,7 @@ describe("a design's comments", () => {
         return null
       },
       [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
+      { people: async (_projectId: string, emails: string[]) => emails.map(email => ({ email, login: 'ana', avatar: 'https://avatars.example/ana.png' })) },
     )
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     const open = await screen.findByRole('button', { name: /Comments\s*1 owed/ })
@@ -95,6 +96,15 @@ describe("a design's comments", () => {
     expect(panel.textContent).toContain('Make the button green')
     expect(panel.textContent).toContain('Done: A2 has it green.')
     expect(panel.textContent).toContain('Changed A')
+    // Each writer by their picture, as the sidebar's Log has it: the git host's, for their email.
+    await waitFor(() => expect(panel.querySelector('[data-comment="c1"] [data-card="foot"] img')?.getAttribute('src')).toBe('https://avatars.example/ana.png'))
+    // The agent's answer by its session's name.
+    expect(panel.querySelector('[data-comment="c1"] ul')!.textContent).toContain('Cart page design')
+    // Its card pointed at, its marks are drawn clearly on the canvas, though made in another view.
+    expect(document.querySelector('[data-marks="c1"]')).toBeNull()
+    fireEvent.pointerEnter(panel.querySelector('[data-comment="c1"]')!)
+    await waitFor(() => expect(document.querySelector('[data-marks="c1"]')?.getAttribute('opacity')).toBe('1'))
+    fireEvent.pointerLeave(panel.querySelector('[data-comment="c1"]')!)
     fireEvent.click(within(panel).getByRole('radio', { name: /Owed\s*1/ }))
     expect(panel.textContent).not.toContain('Make the button green')
     expect(panel.textContent).toContain('And the total bolder')

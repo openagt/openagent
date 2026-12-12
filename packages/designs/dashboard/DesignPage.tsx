@@ -24,7 +24,8 @@ import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
 import { CommentsPanel } from './CommentsPanel.js'
 import { useComments } from './lib/comments.js'
-import { commentSessions, sessionName, useAgent, useSessionNames } from './lib/list.js'
+import { sessionName, useAgent } from './lib/list.js'
+import { usePeople } from './lib/people.js'
 import { useReach } from './lib/reach.js'
 import { statesOf, withStates } from './lib/states.js'
 import { designPath } from './lib/route.js'
@@ -56,13 +57,14 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
   const { reach } = useReach(host, projectId, made, thread.comments)
-  const sessions = useSessionNames(host, projectId, [...(maker !== undefined ? [maker] : []), ...commentSessions(thread.comments)])
+  const people = usePeople(host, projectId, thread.comments, maker)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState(false)
+  const [lit, setLit] = useState<string | undefined>(undefined)
   const focusedComment = thread.comments.find(comment => comment.id === focused)
   // An open comment shows its board as it was when the comment was made.
-  const shownStates = focusedComment?.state !== undefined ? { ...states, [focusedComment.board]: focusedComment.state } : states
+  const shownStates = focusedComment?.board !== undefined && focusedComment.state !== undefined ? { ...states, [focusedComment.board]: focusedComment.state } : states
   const onState = (file: string, said: string) => {
     if (states[file] === said) return
     const next = { ...states, [file]: said }
@@ -132,8 +134,9 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
           writing={working ? writingBoard(read)?.file : undefined}
           fitKey={`${projectId}/${folder}`}
           comments={thread.comments}
-          sessions={sessions}
+          people={people}
           focused={focused}
+          lit={lit}
           onFocus={focus}
           states={shownStates}
           onState={onState}
@@ -144,7 +147,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
       )}
-      {made && panel && <CommentsPanel comments={thread.comments} design={made} sessions={sessions} open={focused} onOpen={setFocused} onReply={thread.reply} onClose={() => setPanel(false)} />}
+      {made && panel && <CommentsPanel comments={thread.comments} design={made} people={people} open={focused} onOpen={setFocused} onReply={thread.reply} onPointed={setLit} onClose={() => setPanel(false)} />}
     </Frame>
   )
 }

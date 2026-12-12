@@ -91,7 +91,7 @@ async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promi
 
 /** Who writes: the caller on a machine shared by a team, else the person's own name and email in git. */
 async function writerOf(host: RpcHost): Promise<Writer> {
-  if (host.caller) return { name: host.caller.name ?? host.caller.login }
+  if (host.caller) return { name: host.caller.name ?? host.caller.login, login: host.caller.login, ...(host.caller.avatar !== undefined ? { avatar: host.caller.avatar } : {}) }
   const git = nodeGitRunner()
   const said = async (key: string) => (await git(['config', key], host.root).catch(() => '')).trim() || undefined
   const [name, email] = await Promise.all([said('user.name'), said('user.email')])
@@ -140,7 +140,8 @@ export const comments = read(async (host, input: { folder: string }): Promise<Co
 export interface NewComment {
   folder: string
   kind: 'ask' | 'note'
-  board: string
+  /** The board, by its file; none for a note on the canvas. */
+  board?: string
   text: string
   at: [number, number]
   state?: string
@@ -151,7 +152,8 @@ export interface NewComment {
 
 /**
  * Make a comment on a board. An ask goes to the agent with a picture of the board as the person
- * saw it, the element ringed and what they drew over it; a note wakes nobody.
+ * saw it, the element ringed and what they drew over it; a note wakes nobody, and may be put on the
+ * canvas beside the boards (no `board`).
  */
 export const comment = act(async (host, input: NewComment): Promise<({ ok: true; comment: Comment } & Sending) | { ok: false; error: string }> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return { ok: false, error: 'No such design.' }
@@ -160,8 +162,11 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   if (text === '') return { ok: false, error: kind === 'ask' ? 'Say what to change.' : 'The note says nothing.' }
   const data = await dataOf(host)
   const design = await designIn(data, input.folder).catch(() => undefined)
-  const board = design?.boards.find(each => each.file === input.board)
-  if (!design || !board) return { ok: false, error: 'No such board.' }
+  if (!design) return { ok: false, error: 'No such design.' }
+  const board = design.boards.find(each => each.file === input.board)
+  // A note may stand on the canvas, on no board; an ask is about a board.
+  const onCanvas = kind === 'note' && (input.board === undefined || input.board === '')
+  if (!board && !onCanvas) return { ok: false, error: 'No such board.' }
   const at = Array.isArray(input.at) && input.at.every(n => typeof n === 'number' && Number.isFinite(n)) ? ([input.at[0], input.at[1]] as [number, number]) : ([0, 0] as [number, number])
   const element = pickedElement(input.element)
   const state = stateOf(input.state)
@@ -169,19 +174,19 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
   const made: Comment = {
     id: commentId(now),
     kind,
-    board: board.file,
-    ...(state !== undefined ? { state } : {}),
-    ...(board.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
+    ...(board ? { board: board.file } : {}),
+    ...(board && state !== undefined ? { state } : {}),
+    ...(board?.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
     at,
-    ...(element ? { element } : {}),
-    marks: marksOf(input.marks),
+    ...(board && element ? { element } : {}),
+    marks: board ? marksOf(input.marks) : [],
     by: await writerOf(host),
     made: now.toISOString(),
     text,
     replies: [],
   }
   // The picture, drawn before the comment is written: Chrome takes a moment, the project's lock none of it.
-  const shot = kind === 'ask' ? await pictureOf(data, input.folder, board, made).catch(() => undefined) : undefined
+  const shot = kind === 'ask' && board ? await pictureOf(data, input.folder, board, made).catch(() => undefined) : undefined
   const picture = shot !== undefined ? `comments/${made.id}.png` : undefined
   const written = await change(host, async at => {
     if (shot !== undefined) await writeDesignFile(at, input.folder, picture!, shot)

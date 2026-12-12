@@ -5,7 +5,7 @@ import type { Design } from '../src/design.js'
 import { owed, type Comment } from '../src/thread.js'
 import { CommentCard } from './CommentCard.js'
 import type { Sent } from './lib/comments.js'
-import type { SessionNames } from './lib/list.js'
+import type { People } from './lib/people.js'
 
 // The comments of a design open, beside its canvas: every comment as its card, the newest first,
 // the ones owed an answer, or the notes alone; the one open shows its thread and a box to reply in.
@@ -15,18 +15,21 @@ type Shown = 'all' | 'owed' | 'notes'
 export function CommentsPanel({
   comments,
   design,
-  sessions,
+  people,
   open,
   onOpen,
   onReply,
+  onPointed,
   onClose,
 }: {
   comments: readonly Comment[]
   design: Design | undefined
-  sessions: SessionNames
+  people: People
   open: string | undefined
   onOpen: (id: string | undefined) => void
   onReply: (id: string, text: string) => Promise<Sent>
+  /** The comment whose card is pointed at, or none. */
+  onPointed?: (id: string | undefined) => void
   onClose: () => void
 }) {
   const [shown, setShown] = useState<Shown>('all')
@@ -62,7 +65,7 @@ export function CommentsPanel({
             {comments.length === 0 ? 'No comment yet. Pick an element or draw on a board, then Ask the agent, or leave a sticky note.' : 'None here.'}
           </p>
         ) : (
-          kept.map(comment => <CommentCard key={comment.id} comment={comment} design={design} sessions={sessions} open={comment.id === open} onOpen={() => onOpen(comment.id === open ? undefined : comment.id)} onReply={text => onReply(comment.id, text)} />)
+          kept.map(comment => <CommentCard key={comment.id} comment={comment} design={design} people={people} open={comment.id === open} onOpen={() => onOpen(comment.id === open ? undefined : comment.id)} onReply={text => onReply(comment.id, text)} onPointed={pointed => onPointed?.(pointed ? comment.id : undefined)} />)
         )}
       </div>
     </aside>

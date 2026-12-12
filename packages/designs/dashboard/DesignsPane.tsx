@@ -22,7 +22,7 @@ import {
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentCard } from './CommentCard.js'
 import { useComments } from './lib/comments.js'
-import { commentSessions, useSessionNames } from './lib/list.js'
+import { usePeople } from './lib/people.js'
 import { useReach } from './lib/reach.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
@@ -94,7 +94,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
   const host = useModuleHost()
   const thread = useComments(host, projectId, read.folder)
   const { reach } = useReach(host, projectId, design, thread.comments)
-  const sessions = useSessionNames(host, projectId, [...(design.session !== undefined ? [design.session] : []), ...commentSessions(thread.comments)])
+  const people = usePeople(host, projectId, thread.comments, design.session)
   const [states, setStates] = useState<Record<string, string>>({})
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const open = thread.comments.find(comment => comment.id === focused)
@@ -107,10 +107,10 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         writing={working ? writingBoard(read)?.file : undefined}
         fitKey={read.folder}
         comments={thread.comments}
-        sessions={sessions}
+        people={people}
         focused={focused}
         onFocus={setFocused}
-        states={open?.state !== undefined ? { ...states, [open.board]: open.state } : states}
+        states={open?.board !== undefined && open.state !== undefined ? { ...states, [open.board]: open.state } : states}
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
         reach={reach}
@@ -118,7 +118,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
       />
       {open && (
         <div className="absolute top-2 right-2 left-2 z-20 max-h-[calc(100%-5rem)] overflow-y-auto sm:left-auto sm:w-80">
-          <CommentCard comment={open} design={design} sessions={sessions} open onOpen={() => setFocused(undefined)} onReply={text => thread.reply(open.id, text)} />
+          <CommentCard comment={open} design={design} people={people} open onOpen={() => setFocused(undefined)} onReply={text => thread.reply(open.id, text)} />
         </div>
       )}
     </div>

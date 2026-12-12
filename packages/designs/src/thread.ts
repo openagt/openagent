@@ -22,6 +22,9 @@ export type Mark =
 export interface Writer {
   name: string
   email?: string
+  /** On a machine shared by a team: their GitHub login, and their picture there as of their sign-in. */
+  login?: string
+  avatar?: string
   /** The agent's reply: the session that wrote it. */
   session?: string
 }
@@ -41,12 +44,13 @@ export interface Reply {
 export interface Comment {
   id: string
   kind: 'ask' | 'note'
-  board: string
+  /** The board it is on, by its file; none for a note put on the canvas beside the boards. */
+  board?: string
   /** The board's state when it was made (`a-240-dark`). */
   state?: string
   /** The width a page board had when it was made: what its marks are drawn at. */
   width?: number
-  /** Where its pin is, on the board. */
+  /** Where its pin is: on its board, in the board's pixels; on the canvas, in design.json's. */
   at: [number, number]
   element?: PickedElement
   marks: Mark[]

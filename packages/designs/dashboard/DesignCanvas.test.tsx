@@ -98,11 +98,11 @@ describe('marking a board up', () => {
     Element.prototype.getAnimations ??= () => []
   })
 
-  function markUp(comments: Comment[] = []) {
+  function markUp(comments: Comment[] = [], lit?: string) {
     const onSend = vi.fn(async (comment: object) => ({ ok: true as const, comment: { id: 'c1', ...comment } as unknown as Comment, session: 'run-1' }))
     const onState = vi.fn()
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
-    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={comments} onSend={onSend} onState={onState} reach={{ name: 'Cart page design', words: 'It is running: it reads your ask now.' }} />, host)
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={comments} lit={lit} onSend={onSend} onState={onState} reach={{ name: 'Cart page design', words: 'It is running: it reads your ask now.' }} />, host)
     return { onSend, onState }
   }
   /** The board's frame answering as the bridge in it does: the element at a point, its state. */
@@ -183,6 +183,80 @@ describe('marking a board up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep the note' }))
     await waitFor(() => expect(onSend).toHaveBeenCalled())
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'note', board: 'today.html', text: 'Ask legal', marks: [] })
+  })
+
+  test('a sticky note goes anywhere: beside the boards, on the canvas, by its own pixels', async () => {
+    const { onSend } = markUp()
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Sticky note: for people, it wakes nobody' }))
+    const canvas = screen.getByRole('application')
+    // The top left corner: room the fit leaves around the boards, no board under it.
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    const card = await screen.findByRole('dialog', { name: 'Sticky note' })
+    expect(card.textContent).toContain('On the canvas')
+    fireEvent.change(card.querySelector('textarea')!, { target: { value: 'Room for a fourth' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the note' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; board?: string; at: [number, number] }
+    expect(sent.kind).toBe('note')
+    expect(sent.board).toBeUndefined()
+    // Left of and above the first board, which stands at 0, 0.
+    expect(sent.at[0]).toBeLessThan(0)
+    expect(sent.at[1]).toBeLessThan(0)
+  })
+
+  test('a note on the canvas is a pin there', async () => {
+    markUp([{ id: 'c1', kind: 'note', at: [-100, -100], marks: [], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Room for a fourth', replies: [] }])
+    expect(await screen.findByRole('button', { name: /^Comment 1: Room for a fourth/ })).toBeTruthy()
+  })
+
+  test("a comment's marks stay on its board, faint, and clear while its pin is pointed at or it is open", async () => {
+    const marked: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [{ kind: 'box', colour: '#e5484d', from: [10, 10], to: [200, 120] }], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
+    const elsewhere: Comment = { ...marked, id: 'c2', state: 'dark', text: 'In the dark' }
+    markUp([marked, elsewhere])
+    const pin = await screen.findByRole('button', { name: /^Comment 1: Make it green/ })
+    const marks = () => document.querySelector('[data-marks="c1"]')!
+    expect(marks().getAttribute('opacity')).toBe('0.3')
+    expect(document.querySelector('[data-marks="c2"]'), 'made in another view of the board: not drawn over this one').toBeNull()
+    fireEvent.pointerEnter(pin)
+    expect(marks().getAttribute('opacity')).toBe('1')
+    fireEvent.pointerLeave(pin)
+    expect(marks().getAttribute('opacity')).toBe('0.3')
+  })
+
+  test('the comment open is closed by Escape, or a click beside the boards', async () => {
+    const onFocus = vi.fn()
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" focused="c1" onFocus={onFocus} onSend={vi.fn()} />, host)
+    const canvas = await screen.findByRole('application')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onFocus).toHaveBeenLastCalledWith(undefined)
+    onFocus.mockClear()
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    expect(onFocus).toHaveBeenLastCalledWith(undefined)
+  })
+
+  test('a comment pointed at beside the canvas has its marks drawn clearly', async () => {
+    const marked: Comment = { id: 'c1', kind: 'ask', board: 'a.html', at: [100, 100], marks: [{ kind: 'box', colour: '#e5484d', from: [10, 10], to: [200, 120] }], by: { name: 'Ana' }, made: '2026-12-12T10:00:00.000Z', text: 'Make it green', replies: [] }
+    markUp([marked], 'c1')
+    await screen.findByRole('button', { name: /^Comment 1/ })
+    expect(document.querySelector('[data-marks="c1"]')!.getAttribute('opacity')).toBe('1')
+  })
+
+  test('no browser tooltip on a board: resting on it, its title says it can be used, in muted words', async () => {
+    markUp()
+    await screen.findByTitle('A · Side')
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    expect(document.querySelectorAll('[data-board-cover][title]')).toHaveLength(0)
+    fireEvent.pointerEnter(cover)
+    expect(document.querySelector('[data-use-hint]'), 'not at once').toBeNull()
+    expect(await screen.findByText('· Double-click to use it', {}, { timeout: 2000 })).toBeTruthy()
+    fireEvent.pointerLeave(cover)
+    expect(document.querySelector('[data-use-hint]')).toBeNull()
+    fireEvent.doubleClick(cover)
+    expect(screen.getByText('· In use: Esc to leave')).toBeTruthy()
   })
 
   test('a comment is a pin on its board, and an answer owed shows on it', async () => {

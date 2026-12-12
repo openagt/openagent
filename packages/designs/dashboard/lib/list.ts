@@ -59,14 +59,17 @@ export function statusCounts(designs: readonly DesignRead[]): Record<DesignStatu
   return counts
 }
 
-/** The names of the sessions `ids`, read every little while: the ones a design's comments went to, and their answers came from. */
-export function useSessionNames(host: ModuleHost, projectId: string, ids: readonly string[]): SessionNames {
+/** Sessions of a project, by id: what the comments of a design say of the sessions they went to and their answers came from. */
+export type Sessions = Readonly<Record<string, ModuleAgent>>
+
+/** The sessions `ids`, read every little while: the ones a design's comments went to, and their answers came from. */
+export function useSessions(host: ModuleHost, projectId: string, ids: readonly string[]): Sessions {
   const key = [...new Set(ids)].sort().join(',')
   const [missing, setMissing] = useState(false)
   const since = useRef({ key, at: Date.now() })
   if (since.current.key !== key) since.current = { key, at: Date.now() }
-  const { value } = usePolled<SessionNames>(
-    key === '' ? null : async () => Object.fromEntries((await host.agents(projectId, { ids: key.split(',') })).map(agent => [agent.id, sessionName(agent)])),
+  const { value } = usePolled<Sessions>(
+    key === '' ? null : async () => Object.fromEntries((await host.agents(projectId, { ids: key.split(',') })).map(agent => [agent.id, agent])),
     {},
     // A session just started may not be listed yet: asked again soon, until it is.
     missing ? SOON_MS : 30_000,
