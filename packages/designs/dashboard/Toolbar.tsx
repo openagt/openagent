@@ -1,20 +1,19 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Circle, Hand, MousePointer2, Pen, Shapes, Sparkles, Square, StickyNote } from 'lucide-react'
+import { ArrowUpRight, Circle, Hand, MousePointer2, Pen, Shapes, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
-import { MARK_COLOURS } from '../src/thread.js'
 import type { Tool } from './lib/annotate.js'
 
 // The canvas's tools, at its foot beside the zoom (Suleiman's pick A): Select (a board, or an
-// element in it), Hand, Pen, Shapes (an arrow, a box, a circle, and the colour they and the pen
-// draw in), Sticky note, and Ask the agent. Each tool has its key, as a design tool's has.
+// element in it), Hand, Pen, Shapes (a box, a circle, a line, an arrow), Sticky note, and Ask the
+// agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour and width
+// are in the bar over the toolbar while one of them is the tool (`MarkBars.tsx`).
 
 const SHAPES = [
-  { tool: 'arrow', label: 'Arrow', key: 'A', Icon: ArrowUpRight },
   { tool: 'box', label: 'Box', key: 'R', Icon: Square },
   { tool: 'circle', label: 'Circle', key: 'O', Icon: Circle },
+  { tool: 'line', label: 'Line', key: 'L', Icon: Slash },
+  { tool: 'arrow', label: 'Arrow', key: 'A', Icon: ArrowUpRight },
 ] as const
-
-const COLOUR_NAMES: Record<string, string> = { '#e5484d': 'Red', '#f59e0b': 'Amber', '#3b82f6': 'Blue', '#18181b': 'Ink' }
 
 function ToolPress({ label, keyName, on, onClick, children }: { label: string; keyName: string; on: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -30,8 +29,6 @@ function ToolPress({ label, keyName, on, onClick, children }: { label: string; k
 export function Toolbar({
   tool,
   onTool,
-  colour,
-  onColour,
   onAsk,
   compact,
   pageView,
@@ -39,8 +36,6 @@ export function Toolbar({
 }: {
   tool: Tool
   onTool: (tool: Tool) => void
-  colour: string
-  onColour: (colour: string) => void
   onAsk: () => void
   /** Narrow, as in the session tab: Ask the agent is its mark alone. */
   compact: boolean
@@ -86,20 +81,6 @@ export function Toolbar({
               <kbd className="font-sans text-xs text-muted-foreground">{each.key}</kbd>
             </DropdownMenuItem>
           ))}
-          <div role="radiogroup" aria-label="Colour" className="flex gap-2 border-t border-border px-2 pt-2 pb-1">
-            {MARK_COLOURS.map(each => (
-              <button
-                key={each}
-                type="button"
-                role="radio"
-                aria-checked={colour === each}
-                aria-label={COLOUR_NAMES[each]}
-                onClick={() => onColour(each)}
-                className={cn('focus-ring size-4.5 rounded-full', colour === each && 'ring-2 ring-offset-2 ring-offset-card')}
-                style={{ backgroundColor: each, ['--tw-ring-color' as string]: each }}
-              />
-            ))}
-          </div>
         </DropdownMenuContent>
       </DropdownMenu>
       <ToolPress label="Sticky note: for people, it wakes nobody" keyName="N" on={tool === 'sticky'} onClick={() => onTool('sticky')}>
@@ -111,7 +92,7 @@ export function Toolbar({
           <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" onClick={onAsk} />}>
             <Sparkles aria-hidden className="size-4" />
           </TooltipTrigger>
-          <TooltipContent>Ask the agent: about what is picked, with what is drawn</TooltipContent>
+          <TooltipContent>Ask the agent: about what is selected, with what is drawn</TooltipContent>
         </Tooltip>
       ) : (
         <Button size="sm" onClick={onAsk}>

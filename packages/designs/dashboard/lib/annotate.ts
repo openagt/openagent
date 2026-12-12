@@ -1,5 +1,5 @@
 import type { PickedElement } from '../../src/bridge.js'
-import type { Mark } from '../../src/thread.js'
+import { SHAPE_KINDS, type Mark, type ShapeKind } from '../../src/thread.js'
 
 // Where a board is on the screen, and what the person draws on it: a board's own pixels (its
 // page's, scrolled or not) to the screen's and back, the marks a drag makes, and where a comment's
@@ -34,10 +34,13 @@ export function boardAt(placed: readonly Placed[], [sx, sy]: Point): Placed | un
 }
 
 /** The tools of the canvas's foot. */
-export type Tool = 'select' | 'hand' | 'pen' | 'arrow' | 'box' | 'circle' | 'sticky'
+export type Tool = 'select' | 'hand' | 'pen' | ShapeKind | 'sticky'
+
+/** Whether a tool draws: the pen, or a shape. */
+export const drawsWith = (tool: Tool): tool is 'pen' | ShapeKind => tool === 'pen' || (SHAPE_KINDS as readonly string[]).includes(tool)
 
 /** The key each tool is picked by, as design tools have them. */
-export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen', a: 'arrow', r: 'box', o: 'circle', n: 'sticky' }
+export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen', r: 'box', o: 'circle', l: 'line', a: 'arrow', n: 'sticky' }
 
 /** A pen's stroke ends with a point no nearer the last than this, in the board's pixels: a stroke of a few hundred points, not thousands. */
 const PEN_STEP = 2
@@ -50,10 +53,21 @@ export function penTo(mark: Extract<Mark, { kind: 'pen' }>, point: Point): Extra
 }
 
 /** A shape dragged from one point to another; none for a drag too short to be one. */
-export function shapeOf(kind: 'arrow' | 'box' | 'circle', colour: string, from: Point, to: Point): Mark | undefined {
+export function shapeOf(kind: ShapeKind, colour: string, from: Point, to: Point, width?: number): Mark | undefined {
   if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return undefined
-  return { kind, colour, from: [Math.round(from[0]), Math.round(from[1])], to: [Math.round(to[0]), Math.round(to[1])] }
+  return { kind, colour, ...(width !== undefined ? { width } : {}), from: [Math.round(from[0]), Math.round(from[1])], to: [Math.round(to[0]), Math.round(to[1])] }
 }
+
+/** A box in a board's pixels (or the canvas's): where a comment's box opens beside, a selection's bar stands over. */
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The box a point stands for: a point with no size. */
+export const pointBox = ([x, y]: Point): Box => ({ x, y, w: 0, h: 0 })
 
 /** The box a set of marks covers, in the board's pixels; none for no marks. */
 export function marksBounds(marks: readonly Mark[]): { x: number; y: number; w: number; h: number } | undefined {
