@@ -178,6 +178,9 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
     assert.equal((await run(root, ['comments', FOLDER])).json.comments[0].owed, false)
     assert.equal((await run(root, ['answer', FOLDER, 'c9'], 'x')).json.reason, 'no-comment')
     assert.equal((await run(root, ['answer', FOLDER, 'c1'], '  ')).json.reason, 'no-text')
+    // The thread shows words plain: the marks of markdown are taken out.
+    const marked = await run(root, ['answer', FOLDER, 'c1'], 'Made **B** bigger, with `font-size` and __more__ room.')
+    assert.equal(marked.json.comment.replies.at(-1).text, 'Made B bigger, with font-size and more room.')
   } finally {
     await cleanup()
   }

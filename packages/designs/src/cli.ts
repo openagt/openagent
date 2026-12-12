@@ -192,7 +192,7 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
   async answer(args, ctx) {
     const { positionals } = parseCommandArgs(args, {}, 2)
     const folder = folderArg(positionals[0]!)
-    const text = (await ctx.io.stdin()).trim()
+    const text = plainText((await ctx.io.stdin()).trim())
     if (text === '') throw new Refused({ ok: false, reason: 'no-text' }, 'the answer is read from stdin: say what you changed')
     const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
     const comment = await write(ctx, async data => {
@@ -228,6 +228,9 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     return { ok: true, folder, design, request }
   },
 }
+
+/** An answer as a thread shows it, plain: without the marks of bold, italics and code it would show as they are typed. */
+export const plainText = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/`([^`\n]+)`/g, '$1')
 
 /** The project's data, from anywhere in the repository; outside one, the not-a-repo refusal. */
 async function dataOf({ io, git }: Ctx): Promise<string> {

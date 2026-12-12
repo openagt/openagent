@@ -36,7 +36,7 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 - **Real words**: the product's own labels and realistic data, at real lengths.
 - **Leave out**: lorem ipsum, emoji for icons, gradients, glows or shadows the product doesn't use, new fonts or colours, decoration, fake browser frames, arrows and notes explaining the design.
 - **Look once.** `designs look <folder>` (a page also at `--width 390`), open every PNG, fix what is wrong in one pass, look at what you fixed, and stop.
-- **Reply** with the folder, one line per option, which you recommend and why, and one question whose answer would decide.
+- **Reply in one or two plain lines**, once: what you made or changed, and which option you recommend and why (each board already says what it does). The person sees the boards: no pixel sizes or CSS, no list of every tweak, no markdown, nothing about looking at it, files or commits. A question only when its answer would decide.
 
 ## design.json
 
@@ -73,6 +73,6 @@ A fixed-size screen inside a page board (a phone among the views) is marked `dat
 
 ## Comments
 
-A comment for you comes as a message: the design, board, view and element, the words, and a picture of the board with what the person drew on it. Look at the picture, change the boards with `designs put`, then answer in its thread with `designs answer <folder> <id>`: a few lines on what you changed, or why not. `designs comments <folder>` shows what was said before.
+A comment for you comes as a message: the design, board, view and element, the words, and a picture of the board with what the person drew on it. Look at the picture, change the boards with `designs put`, then answer in its thread with `designs answer <folder> <id>`: one or two plain lines on what you changed, or why not. That is your whole answer: end your turn without a message of your own, or the person reads it twice. `designs comments <folder>` shows what was said before.
 
 People also change a board by hand, on the canvas: its words, an element's CSS (its `style`), the order of things. Their changes are in the board's file, not in your copy of it. An Undo on one of your answers changes the boards too. The message says which boards were changed since you wrote them, and `designs put` refuses to write over one: `designs get <folder> <board>` gives it as it is now, make your change in that file, keep theirs, and put it.
